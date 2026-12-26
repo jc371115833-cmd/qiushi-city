@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run from the worktree root. Leave dependency installation to developers.
+exec node game/tools/commit-note.mjs hook "$1"
