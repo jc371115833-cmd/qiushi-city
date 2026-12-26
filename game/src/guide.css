@@ -1,0 +1,173 @@
+/* 操作手册与设置 */
+.welcome{border-radius:13px;padding:23px 28px;background:linear-gradient(115deg,#ffc64c,#ffe758);color:#132933;display:flex;align-items:center;gap:25px}
+.welcome>i{width:65px;height:65px;display:grid;place-items:center;background:#192e37;border-radius:16px;transform:rotate(-8deg);color:var(--sun);flex-shrink:0}
+#panel .welcome p{font-size:15px;line-height:1.72;margin-top:6px}
+.guide{margin-top:18px;columns:2;column-gap:16px}
+.key-card{break-inside:avoid;border:1px solid var(--line);padding:19px 21px;border-radius:14px;background:#ffffff05;margin-bottom:16px}
+.key-card h3{color:var(--mint);margin-bottom:14px}
+.key-card>div{display:grid;grid-template-columns:78px 1fr;gap:14px;font-size:14px;margin:11px 0}
+.key-card kbd{min-height:24px;border:1px solid #ffffff33;color:#ffdc67;background:#0e1b22}
+#panel .key-card p{font-size:14px;color:#d9e4e8;margin-bottom:8px;line-height:1.8}
+.configuration{display:grid;grid-template-columns:1fr 1fr;gap:clamp(31px,4.15vw,72px);max-width:970px;margin:6px auto;padding-bottom:25px}
+.quality{display:flex;align-items:stretch;gap:6px;margin-top:15px}
+.quality button{font-size:15px;color:#d8e4e8;padding:9px 5px;flex:1;border-radius:9px;background:#ffffff0c}
+.quality button.selected{background:var(--sun);color:var(--coal)}
+.configuration .muted{margin:14px 0 20px}
+.configuration .button-row,.configuration .setting+.subhead{margin-top:25px}
+.setting{display:flex;align-items:center;text-align:left;justify-content:space-between;width:100%;gap:22px;padding:14px 0 15px;border-bottom:1px solid #ffffff18}
+.setting b{font-size:16px;display:block}
+.setting small{margin-top:3px}
+button.setting:hover{color:var(--sun)}
+.switch{width:45px;height:25px;border-radius:15px;background:#ffffff30;padding:3px;flex-shrink:0}
+.switch::after{content:'';display:block;width:19px;height:19px;background:white;border-radius:50%;transition:transform .18s ease}
+.on .switch{background:var(--mint)}
+.on .switch::after{transform:translateX(20px);background:#122932}
+.range input{width:55%;accent-color:#73f4cb;height:18px;cursor:pointer;margin:0}
+.range output{font-size:14px;color:var(--mint);font-weight:800}
+.credits{max-width:855px;margin:10px auto}
+.credits h3{margin:26px 0 10px;color:var(--sun)}
+.credits p{color:#dae6eb;margin:12px 0;font-size:15px}
+.credits .sources{display:flex;flex-wrap:wrap;gap:3px 18px}
+.credits .button-row{margin:24px 0}
+@media(max-width:1020px){
+  .book nav{gap:21px}
+  .book nav kbd,.book nav svg{display:none}
+  .badges{grid-template-columns:1fr 1fr}
+  .stats{gap:7px 16px}
+  .pick-ride{font-size:13px}
+  .locker{gap:10px}
+  .cover-job .actor{right:-2%;bottom:0}
+  .job-values{gap:16px}
+}
+@media(max-height:630px),(max-width:760px){
+  #panel{--book-w:calc(100vw - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right)));--book-h:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));--head:54px;--pad:17px;--radius:13px}
+  #panel-root.book{max-height:100dvh}
+  .book nav{gap:21px}
+  .book nav button{font-size:15px;gap:5px}
+  .book nav kbd{display:none}
+  #panel .close-book{height:32px;width:32px}
+  .book header strong{font-size:20px}
+  .btn{font-size:14px;padding:8px 12px;min-height:38px}
+  .button-row{gap:7px}
+  .jobs{grid-template-columns:minmax(202px,.7fr) 1.44fr;gap:15px}
+  .list-job{gap:9px;padding:9px 10px}
+  .list-job>.rank,.list-job em{display:none}
+  .list-job b{font-size:14px}
+  .list-job>i{width:31px;height:31px}
+  .list-job svg{height:17px;width:17px}
+  #panel h2{font-size:22px}
+  .cover-job{min-height:105px;padding:16px 18px}
+  .cover-job .actor{width:129px;bottom:-8%;right:4%}
+  .cover-job h2{margin:4px 0}
+  .job-text{padding:15px 18px 0;font-size:14px}
+  #panel .job-text p{font-size:14px;line-height:1.75}
+  .job-text .quote{margin-bottom:10px}
+  .job-values{margin:13px 0 7px;font-size:14px}
+  .job-detail .button-row{padding:14px 18px 18px}
+  .job-detail .primary{min-width:114px}
+  .rides{grid-template-columns:minmax(212px,.77fr) 1fr}
+  .subnav{gap:9px;margin:0 0 12px}
+  .subnav button{font-size:14px;padding:8px 14px}
+  .ride-preview{gap:13px;padding:15px}
+  .ride-preview>.ride{width:min(80%,270px)}
+  .pick-ride>.ride{width:min(93%,108px)}
+  .stats{gap:8px 15px}
+  .stats b{font-size:14px}
+  .profile{padding:5px 13px 0 6px;margin-bottom:12px}
+  .profile .outfit-view{width:79px}
+  #panel .profile small{font-size:11px}
+  .postmarks{grid-template-columns:repeat(3,1fr)}
+  .badge{padding:12px;gap:9px}
+  .badge b{font-size:14px}
+  .key-card{padding:14px}
+  .key-card>div{grid-template-columns:61px 1fr;gap:12px}
+  #panel .key-card p,.key-card>div,.key-card kbd{font-size:13px}
+  .setting b{font-size:15px}
+  .setting{gap:9px}
+  #map-box{padding:10px 14px;bottom:19px;gap:12px}
+  #map-box:has(>.map-intro:only-child){left:14px;bottom:6px;transform:none;background:none;padding:0;text-shadow:0 1px 3px #111;border:0;box-shadow:none}
+  #map-box .map-intro strong{display:none}
+  #map-box .map-intro small{font-size:11px}
+  #map-box:has(>.map-intro:only-child) .map-intro small{display:block}
+  .map-note{font-size:10px}
+  #map-tools{top:8px;right:9px;gap:6px}
+  #map-tools .tool{width:35px;height:35px}
+  #legend{left:calc((100% - var(--book-w))/2 + 9px);top:calc((100% - var(--book-h))/2 + var(--head) + 9px);font-size:11px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #panel-root.pause{width:min(570px,90vw)}
+  .ride-preview .button-row,.job-detail .button-row{position:sticky;bottom:0;z-index:2;background:#1c3441;box-shadow:0 -8px 9px #122c3729}
+  .ride-preview .button-row{padding:9px 0 0;margin:0 -3px -4px}
+  .job-detail .button-row{padding:10px 17px 12px}
+  .pause-body{grid-template-columns:1fr 1fr;align-items:center;padding:16px 20px}
+  .pause-heading{padding-bottom:2px;gap:9px}
+  .pause-heading i{height:37px;width:37px}
+  .pause-body .pause-grid{grid-template-columns:repeat(3,1fr);grid-column:1/-1}
+  .pause-body>.return-title{grid-column:1/-1}
+  .current-task{display:none}
+  .finish{padding:16px 21px}
+  .finish>b{height:49px;width:49px}
+  .result-body{padding:16px 21px;font-size:15px}
+  .result-body .button-row{margin-top:15px}
+  .outfit .sprite{width:min(95%,132px)}
+}
+@media(max-width:650px){
+  #panel{--pad:13px;--book-w:calc(100vw - 16px);--head:53px}
+  .book nav{gap:0;justify-content:space-between;flex:1;margin-right:13px}
+  .book nav button{font-size:14px;font-weight:800;white-space:nowrap}
+  .configuration,.badges{grid-template-columns:1fr}
+  .guide{columns:1}
+  .welcome{padding:16px;gap:9px}
+  .welcome>i{display:none}
+  .welcome h2{font-size:19px!important}
+  #panel .welcome p{font-size:14px}
+  .subnav{overflow:auto;gap:5px;touch-action:pan-x}
+  .subnav button{padding:9px 13px;font-size:14px}
+  .subnav svg{display:none}
+  .jobs{display:flex;flex-direction:column;gap:12px;height:auto}
+  .job-column{flex-shrink:0}
+  .job-heading{margin:0 0 9px;font-size:14px}
+  .job-heading span{font-size:19px}
+  .job-list{flex-direction:row;overflow:auto;touch-action:pan-x;scrollbar-width:none;padding:0 0 4px}
+  .list-job{min-width:145px}
+  #panel .list-job small{font-size:11px}
+  .job-detail{overflow:visible}
+  .job-detail .cover-job{border-radius:14px 14px 0 0}
+  .cover-job .actor{width:120px;right:0;bottom:-4%}
+  .cover-job h2{font-size:20px!important}
+  .rides{display:flex;flex-direction:column;height:auto;min-height:auto;gap:14px}
+  .ride-select{display:flex;padding:0 0 3px;flex-shrink:0;overflow:auto;scrollbar-width:none;touch-action:pan-x}
+  .pick-ride{width:116px;flex:none}
+  .ride-preview{overflow:visible;padding:18px}
+  .ride-preview>.ride{width:84%}
+  .locker{grid-template-columns:repeat(2,1fr);gap:9px}
+  .profile{flex-direction:column;align-items:stretch;padding:9px 10px 8px;gap:1px}
+  .profile .outfit-view{width:65px}
+  .stats{gap:7px;margin:9px 2px}
+  .stats b{font-size:12px}
+  .badge small{font-size:12px}
+  .tab-progress .subnav{justify-content:space-between}
+  .tab-progress .subnav button{padding:9px 10px;font-size:12px}
+  .postmarks{grid-template-columns:1fr 1fr;gap:7px}
+  .postmarks button{padding:11px 9px;font-size:14px}
+  .conversation{padding:23px}
+  .finish{padding:20px}
+  .result-body{padding:19px 20px 24px}
+  .sandbox{padding:16px}
+  #map-box{bottom:23px;flex-direction:column;padding:11px 14px;gap:9px;min-width:min(260px,84%);text-align:center}
+  #map-box strong{font-size:15px;justify-content:center}
+  #map-box:has(>.map-intro:only-child){left:50%;transform:translateX(-50%);bottom:13%}
+  #map-box small{font-size:12px}
+  #map-box .btn{padding:8px 11px;min-height:34px}
+  #map-box .btn svg{width:14px}
+  #legend{gap:9px;font-size:10px}
+  #legend span{gap:3px}
+  #legend i{height:6px;width:6px}
+  #panel .credits p{font-size:14px}
+}
+@media(max-width:350px){
+  .book nav button{font-size:12px}
+  .cover-job .actor{width:90px}
+  .pill{font-size:12px}
+  .subnav button{font-size:12px;padding:8px 10px}
+}

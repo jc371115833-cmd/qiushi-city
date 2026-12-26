@@ -1,0 +1,527 @@
+import {lawnWalls,flagPaving,lawnSidewalks} from './lawn'
+import {hillCourts,chemistryDrive,hallHeights,hillsideBlocks,flightFloor,flightCeiling,copperRoof} from './hillHalls'
+import {redwoodRow,channels,pondWalks,zigzag,rearSeats,gardenSolids,parkTrees} from './hollow'
+import {squareWalls,eastGatePath,apron,gateBedTrees} from './mainEntrance'
+import {INTERNATIONAL,collegeHeight,northServiceRoad,northCourt,northCourtWalls,clearInternational,planeAvenue} from './international'
+import {bronzeCourt,bronzeBase} from './survey'
+import {retailAccess,extraShops,serviceWalks,shopPlanes,streetWalls,serviceClear,newBridgeHeight} from './highStreet'
+import {atDormPath,dormCollision,dormHeights,dormPaths} from './dormRoutes'
+import {planted} from './tea'
+import {bridges,westHeights,westPaving,westWalls,westClear} from './westCourts'
+import {collegeWalks,oldPlanes,classicHeights,courtPlanting,classicShelter} from './studentCourts'
+import {alongHouses,estateSolids,housingHeight,villageRoads} from './residence'
+import {streetProps,alleyTrees} from './yugu'
+import {HOSPITAL,clinicApron,clinicPlants,clinicDrive,hospitalWalls} from './clinic'
+import {HUANG,facades,arcadeAprons,arcadeWalls} from './yuguShops'
+import {QIYUAN,POST,shopWalks,inShop,shopHeights,serviceWalls} from './service'
+import {FIRST,firstWalls,firstPlaza,inFirst} from './refectory'
+import {optics,pine,pump,pumpBase,summer,summerPosts,inView} from './gardenLayout'
+import {oldCamphor,boundaryStone,entranceGarden} from './gardens'
+import {qinPosts,tablet,trailSigns,vistaClear,hillSeats} from './ridge'
+import {padY} from './grades'
+import {groundY} from './relief'
+import {HALF_COURTS} from './hoops'
+import {westGreen,westSolids,stonePath} from './west'
+import {caoHeights,caoSolids,caoCourt,clearCao} from './cao'
+import {MANAGEMENT,guestHouses,southSolids,southernLanes,southApron,southTreeLine,tiledWall,laneAprons} from './south'
+import {northRoads,streetHeights,streetWalks,streetTrees,xixiSolids} from './xixi'
+import {northHeights,northSolids,northApron,northTrees} from './north'
+import {bridgeAprons,bridgeWalls,riversideTrees} from './bridges'
+import {liftGates} from './entries'
+import {gameLights,netSegments,shortPool,poolApron} from './sportSites'
+import {panels,hillEntry,blocksLine} from './perimeter'
+import {strip,sites,bankShapes,waters,lawns,familyIsland,westwardIsland,stoneSquare,bronzeSquare,pavilionPool,pavilionPath,terraceTop,terracePots,terraceLight,terraceWalls} from './survey'
+import dataset from './data/yuquan.json'
+import {type V2,type Point,abs,max,min,rect,Grid,distance,eachEdge,hypot,inPoly,segmentDistance,boxOf,clamp,lerp,sin,cos,nearestAlong,rng,chain,move,sample,PI,TAU} from './math'
+import {FENCES,PALMS,GATE,GYM,gymPos,HALLS,LIBRARY,LIMIT,PORTALS,POOL,RAMPS,SPORTS,STANDS,PLACES,SEALS,CATS,JUMP_PADS} from './places'
+
+export type Building=Omit<typeof dataset.buildings[number],'p'> & {p:Point[],h:number}
+export type Road={name:string,id:number,kind:string,p:Point[],w:number}
+export type Tree={x:number,z:number,scale:number,kind:number,rot:number,r:number}
+export type Block={p:Point[],h:number,bottom:number,minRadius:number,tag:string,x1:number,x2:number,z1:number,z2:number}
+export type Pillar={x:number,z:number,r:number,h:number,tag:string}
+export type PathSegment={a:Point,b:Point,road:Road}
+export type Hit={nx:number,nz:number,d:number,h:number,tag:string}
+export const halls=PORTALS.map(([x,z],i)=>({x,z,side:i%2?1:-1}))
+export const extraRoads:Road[]=[]
+function lane(w:number,p:Point[],kind='path'){
+  extraRoads.push({id:-extraRoads.length-1,p,w,kind,name:''})
+}
+lane(3.514,eastGatePath,'plaza')
+lane(4.3,[[-19,-449],[-51,-449]])
+lane(4.3,[[20,-449],[55,-449]])
+lane(4,[[301,-311],[334,-311]])
+lane(4.8,[[461,-247],[496,-247]])
+lane(3,[[194,-116],[194,-144]])
+lane(4,[[92,-181],[110,-181]])
+lane(3.4,[[431,-138],[431,-145]])
+lane(3.4,[[427,-380],[426,-402]])
+lane(4.5,[[219,-238],[225,-263],[223,-315]],'service')
+lane(3.6,[[118,-117],[118,-134]])
+lane(3,[[25,-245],[25,-276],[56,-276]])
+lane(3.5,[[-25,-245],[-25,-272],[-56,-272]])
+lane(4.8,[[289,-239],[287,-204],[286,-150],[284,-115]])
+lane(3,[[-78,-564],[-78,-590],[-91,-590]])
+lane(3.6,[[335,-382],[335,-441],[352,-446],[352,-450]])
+lane(4,[[295,-287],[279,-288]])
+for(const [i,p] of villageRoads.entries())lane(i===0?6.1:3.71,p,i===0?'residential':'path')
+for(const p of northRoads)lane(2.73,p)
+for(const [i,p] of southernLanes.entries())lane(i===4?5.467:2.812,p,i===4?'service':'path')
+lane(5.8,northServiceRoad,'service')
+for(const [w,p] of dormPaths)lane(w,p)
+for(const p of pondWalks)lane(1.71,p,'garden')
+lane(2.07,zigzag,'boardwalk')
+lane(4.79,chemistryDrive,'service')
+const heights:Record<number,number>={
+  [INTERNATIONAL]:collegeHeight,
+  ...facades,...streetHeights,[MANAGEMENT]:12.025,
+  ...dormHeights,...westHeights,...classicHeights,...housingHeight,...northHeights,[LIBRARY]:34.81,28537705:15.6,[GYM]:20.34,28728155:19,28728165:16,28728176:16,
+  28728161:17,28728167:16,...caoHeights,255607739:24,
+  526831006:29,526831007:34,30411679:22,30411678:22,...hallHeights,
+  [FIRST]:8.61,196957135:11.6,196957598:5.66,252081342:12.51,529027112:7.48,541829403:newBridgeHeight,28907119:12,28907122:18.76,28907124:9.6,196956259:11.7,...shopHeights,541825906:5.4
+}
+export const buildings:Building[] = dataset.buildings.filter(b=>b.id!==GATE&&b.id!==STANDS).map(b=>{
+  const h=heights[b.id]??(HALLS.includes(b.id)?[27.2,27.2,25.6,25.6,20.7,20.7][HALLS.indexOf(b.id)]:b.levels?b.levels*3.6+1.5:b.name.includes('舍')?16.7:b.campus?(4+b.id%3)*3.7:12+b.id%7*3.5)
+  return {...b,h,p:b.p as Point[][][number]}
+})
+buildings.push(...guestHouses,...extraShops)
+// Form four strips around the open centre of a quadrangular building.
+// Each strip is shared by the roof, the walls and the collision tests.
+export function buildingParts(b:Building):Point[][]{
+  const hole=b.courtyard as Point[]|undefined
+  if(!hole)return [b.p]
+  return b.p.map((p,i)=>{
+    const j=(i+1)%b.p.length
+    return [p,b.p[j],hole[j],hole[i]]
+  })
+}
+// The parking spur is surveyed to the far side of the new bridge
+// checkpoint. Feed it into the campus side of the junction instead.
+export const roads:Road[]=[...(dataset.roads as Road[]).map((r):Road=>r.id===340656385?{...r,w:5.369}:r.id===529027109?
+  {...r,w:3.55,p:[r.p[0],[451.28,5.77],[455.6,5.22],[459.18,5.16],[460.591,3.847],[460.3,1.58],[460.195,-1.713],[461.342,-3.27],[465.613,-4.37]]}:r),...extraRoads]
+export const water:Point[][]= [...waters.map(k=>sites[k].p),pavilionPool,shortPool,...channels]
+export const boundary=dataset.boundary as Point[]
+export const plazas:Point[][]=[
+  ...hillCourts,rect(0,-4.7,39,16.5),sites.gateSquare.p,apron,flagPaving,...lawnSidewalks,rect(0,-15.5,43,8),rect(-1,-95,22,46),
+  sites.libraryCourt.p,stoneSquare,bronzeSquare,sites.theatreCourt.p,sites.lanePark.p,sites.dormPark.p,poolApron,firstPlaza,
+  stonePath,northApron,caoCourt,southApron,...laneAprons,...arcadeAprons,...bridgeAprons,...streetWalks,...shopWalks,...serviceWalks,...westPaving,...collegeWalks,...northCourt,pavilionPath,sites.fei.p,rect(255,-359,48,20),rect(465,-241,53,32),
+  rect(491.7,-177.26,21.5,38),rect(609.03,-283.87,20.36,10.82),clinicApron,clinicDrive,
+  rect(484,-9.55,24.9,10.82),rect(460.06,-28.391,5.37,18.2),rect(534.7,-212.6,18.23,12.68),rect(605,-222.41,59,9.41),
+  rect(373,-242,42,28),rect(195,-241,50,16),rect(1,-116,52,9)
+]
+export const greenIslands:Point[][]=[
+  ...lawns.map(k=>sites[k].p),familyIsland,westwardIsland,entranceGarden
+]
+export const lawnPath=(x:number,z:number)=>abs(x)<18&&z<-116&&z>-478
+export const isReserved=(x:number,z:number)=>(
+  (abs(x)<34&&z>-123&&z<38)||lawnPath(x,z)||greenIslands.some(poly=>inPoly(x,z,poly))||SPORTS.some(poly=>inPoly(x,z,poly))||
+  (abs(x-2)<82&&z<-470&&z>-620)||plazas.some(poly=>inPoly(x,z,poly))||
+  (z<-130&&z>-230&&x>98&&x<290)
+)
+export function rampGround(x:number,z:number){
+  for(const ramp of RAMPS){
+    const dx=x-ramp.x,dz=z-ramp.z
+    if(abs(dx)>15||abs(dz)>15)continue
+    const d=dx*sin(ramp.yaw)-dz*cos(ramp.yaw),u=dx*cos(ramp.yaw)+dz*sin(ramp.yaw)
+    if(abs(d)<=ramp.len*.5&&abs(u)<=ramp.w*.5)return {y:groundY(x,z)+(.5+d/ramp.len)*ramp.h,ramp}
+  }
+  return null
+}
+export const blockedZones:Point[][]=[rect(192.7,-249.8,42,7.2),rect(192.7,-231.8,42,6)]
+export const benchSites=[
+  [-14,-44,PI/2],[14,-52,-PI/2],[-16,-156,PI/2],[15,-176,-PI/2],[-15.197,-296.627,PI/2],
+  [15,-307,-PI/2],[-12,-411,PI/2],[13,-422,-PI/2], [124,-127,PI],[155,-127,PI],
+  [284,-282,-PI/2],[415,-183,0],[35,-482,PI],[409,-365,PI],[289,-332,PI/2],
+  [-64,-239,PI],[76,-125,PI],[120,-325,PI/2],[-41,-490,PI]
+].map(([x,z,yaw])=>({x,z,yaw})).concat(hillSeats,rearSeats)
+
+import {DINER,diningCollision} from './dining'
+
+export class Campus {
+  blocks:Block[]=[]
+  cylinders:Pillar[]=[]
+  paths:PathSegment[]=[]
+  trees:Tree[]=[]
+  lamps:{x:number,z:number,angle:number}[]=[]
+  walls=new Grid<Block>(16)
+  circles=new Grid<Pillar>(13)
+  strips=new Grid<PathSegment>(20)
+  constructor(populate=true){
+    for(const road of roads)eachEdge(road.p,(a,b)=>{
+      const segment={road,a,b},w=road.w/2+9
+      this.paths.push(segment)
+      this.strips.put(min(a[0],b[0])-w,min(a[1],b[1])-w,max(a[0],b[0])+w,max(a[1],b[1])+w,segment)
+    })
+    hillsideBlocks(this)
+    for(const b of buildings)if(!hallHeights[b.id]&&b.id!==LIBRARY&&b.id!==HOSPITAL&&b.id!==INTERNATIONAL&&b.id!==FIRST&&b.id!==QIYUAN&&b.id!==POST&&b.id!==HUANG&&!retailAccess.has(b.id))for(const poly of buildingParts(b))this.solid(poly,bridges[b.id]??b.h,'楼宇')
+    firstWalls(this)
+    serviceWalls(this)
+    streetWalls(this)
+    streetProps(this)
+    estateSolids(this)
+    this.solid(rect(499.91,-177.4,4.79,30.76),5.73,'怡膳堂雨棚',4.16)
+    for(const z of [-192.21,-184.19,-170.73,-162.54])this.post(497.82,z,.109,4.29,'雨棚支撑')
+    hospitalWalls(this)
+    dormCollision(this)
+    westWalls(this)
+    northCourtWalls(this)
+    this.solid(rect(609.33,-280.12,17.91,3.29),9.41,'入口雨棚',4.77)
+    for(const off of [1,-1])this.solid(rect(609.35+off*5.65,-280.24-off*.17,off>0?4.72:3.38,1.72),3.33,'食堂窗口')
+    const gymTerrace=(u:number,v:number,d1:number,d2:number,h:number,tag:string,low=-1)=>
+      this.solid([gymPos(u,d1),gymPos(v,d1),gymPos(v,d2),gymPos(u,d2)],h,tag,low)
+    gymTerrace(-23.48,23.48,0,4.67,18.61,'体育馆檐口',7.65)
+    for(const sign of [-1,1]){
+      gymTerrace(15.58*sign,23.52*sign,0,4.08,3.9,'体育馆平台')
+      gymTerrace(15.39*sign,15.79*sign,4,11.35,4.13,'楼梯扶手')
+      for(let j=0;j<3;j++){
+        const [x,z]=gymPos(sign*(15.99+j*2.69),2.19)
+        this.post(x,z,.304,7.82,'体育馆外廊')
+      }
+    }
+    for(const p of blockedZones)this.solid(p,3.3,'看台')
+    this.solid(rect(193,-240.5,43.2,27.3),9.21,'看台雨棚',7.46)
+    for(const [x,z,u,v,h] of FENCES){
+      const d=hypot(u-x,v-z),a=(v-z)*.058/d,b=(x-u)*.058/d
+      this.solid([[x+a,z+b],[u+a,v+b],[u-a,v-b],[x-a,z-b]],h,'围网')
+    }
+    for(const [x,z,h] of gameLights)this.post(x,z,.159,h,'球场照明')
+    for(const [a,b] of netSegments)this.solid(strip(a,b,.083),.99,'网球网')
+    for(const [x,z,h] of PALMS)this.post(x,z,.44,h,'棕榈树')
+    this.solid([[315.9,-281.4],[317.5,-281.9],[319.35,-275.44],[318.12,-274.82]],2.2,'永谦题名石')
+    this.solid(rect(304.97,-339.4,6.7,35),9.96,'剧场檐口',7.22)
+    for(let i=0;i<11;i+=2)this.post(303.05-i*.143,-325.21-i*2.86,.28,7.8,'剧场柱')
+    for(const s of trailSigns)this.post(s.x,s.z,.143,2.43,'路标')
+    this.post(tablet.x,tablet.z,.772,2.64,'毅行碑')
+    for(const [x,z] of qinPosts)this.post(x,z,.176,3.42,'亭柱')
+    const level=groundY(sites.qin.x,sites.qin.z)-padY(sites.qin.x,sites.qin.z)
+    this.solid(qinPosts,level+4.83,'秦亭屋檐',level+2.6)
+    for(const {x,z,side} of halls)this.solid(rect(x+1.1*side,z,2.9,z>-220?17:10),6,'门廊')
+    squareWalls(this)
+    lawnWalls(this)
+    const {zhu,monument:m,fei,westward,unity,ascent,infinity,family,qiushi}=sites
+    this.solid(rect(zhu.x,zhu.z,bronzeCourt.plinthW,bronzeCourt.plinthD),bronzeBase,'黑石台座')
+    this.solid(rect(zhu.x,zhu.z,1.146,1.105),bronzeBase+bronzeCourt.height,zhu.name,bronzeBase-.03)
+    this.solid(rect(zhu.x,zhu.z-2.359,7.066,1.167),bronzeCourt.screen,'铜像后篱')
+    for(const sign of [-1,1]){
+      this.solid(rect(zhu.x+sign*3.526,zhu.z+.29,1.142,4.15),.683,'台阶花境')
+      this.solid(rect(zhu.x+sign*4.41,zhu.z-.814,1.773,1.616),.733,'金边黄杨')
+    }
+    this.solid(m.p,18.95,m.name)
+    this.solid(rect(m.x,m.z,11.842,10.384),terraceTop+.794,'台座花坛')
+    for(const {x,z,w,d} of terraceWalls)this.solid(rect(x,z,w,d),terraceTop+.061,'平台挡墙')
+    for(const {x,z,w,d} of terracePots)this.solid(rect(x,z,w,d),.663,'广场花箱')
+    this.post(terraceLight.x,terraceLight.z,.12,6.78,'广场灯杆')
+    this.solid(rect(m.x,m.z-6.966,24.813,1.073),terraceTop+.636,'平台后篱')
+    this.solid(rect(fei.x,fei.z,1.32,1.26),2.45,'费巩亭碑座')
+    this.solid(fei.p,4.84,'费巩亭顶',3.54)
+    for(const i of [-1,1])for(const j of [-1,1])this.post(fei.x+2.94*i,fei.z+2.94*j,.39,3.86,'石柱')
+    this.solid(rect(westward.x,westward.z,9.44,2.06),2.55,westward.name)
+    for(const t of [ascent,unity,qiushi,family,infinity])this.solid(rect(t.x,t.z,2.91,2.91),t===ascent?14:t===unity?7.42:t===qiushi?5.2:4.4,t.name)
+    for(const {a,b,lo,hi,style} of panels){
+      if(style==='gate')continue // The granite wings belong to the main gate.
+      this.solid(strip(a,b,.304),max(lo-padY(...a),hi-padY(...b))+(tiledWall(a,b)?2.597:2.17),'校园围墙')
+    }
+    for(const [x,z] of hillEntry.posts)this.post(x,z,.208,2.32,'山门')
+    for(const [a,b] of hillEntry.wings)this.solid(strip(a,b,.117),groundY(...a)-padY(...a)+2.12,'老和山门')
+    this.solid(strip(hillEntry.posts[0],hillEntry.posts[1],.181),groundY(hillEntry.center.x,hillEntry.center.z)-padY(hillEntry.center.x,hillEntry.center.z)+2.11,'登山步道',-1,.69)
+    for(const poly of bankShapes)this.solid(poly,1,'护校河')
+    this.solid(rect(2,-504,43,.17),4.06,'图书馆')
+    for(const sign of [-1,1]){
+      this.solid(rect(2+sign*14.239,-501.3,.13,5.088),1.66,'图书馆扶手')
+      for(let i=0;i<3;i++){
+        const u=sign*(14.66+3.48*i)
+        this.solid(rect(1.95+u,-503.923-u*.009,.737,.935),4.4,'图书馆立柱')
+      }
+    }
+    caoSolids(this)
+    arcadeWalls(this)
+    westSolids(this)
+    southSolids(this)
+    northSolids(this)
+    xixiSolids(this)
+    bridgeWalls(this);courtPlanting(this)
+    for(const v of liftGates)this.post(v.x,v.z,.243,3.49,'道闸')
+    gardenSolids(this)
+    for(const p of water)this.solid(p,0.55,'水池',channels.includes(p)?-2.6:-1)
+    for(const s of benchSites){
+      if(rearSeats.includes(s)){
+        const a=cos(s.yaw)*1.041,b=sin(s.yaw)*1.041
+        this.solid(strip([s.x-a,s.z-b],[s.x+a,s.z+b],.59),groundY(s.x,s.z)-padY(s.x,s.z)+.917,'长椅',-2.78)
+      }else if(s.z> -700)this.solid(rect(s.x,s.z,abs(sin(s.yaw))>.5?.72:2.1,abs(sin(s.yaw))>.5?2.1:.72),.85,'长椅')
+      else{
+        const a=cos(s.yaw)*1.063,b=sin(s.yaw)*1.063
+        this.solid(strip([s.x-a,s.z-b],[s.x+a,s.z+b],.505),groundY(s.x,s.z)-padY(s.x,s.z)+.571,'石凳')
+      }
+    }
+    this.solid(rect(sites.cedar.x,sites.cedar.z,4.71,3.44),.465,'树池')
+    this.post(sites.cedar.x,sites.cedar.z,.189,7.31,'报告树')
+    this.solid(pumpBase,1.04,pump.name)
+    this.solid(rect(pump.x,pump.z,2.45,9.97),7.37,pump.name,1.01)
+    this.post(optics.x,optics.z,1.39,3.7,optics.name)
+    this.post(pine.x,pine.z,.302,5.5,'古松')
+    this.solid(summerPosts,5.1,summer.name,3.04)
+    for(const [x,z] of summerPosts)this.post(x,z,.154,3.5,'亭柱')
+    for(let i=0;i<8;i++)if(i!==1&&i!==5)this.solid(strip(summerPosts[i],summerPosts[(i+1)%8],.196),1.05,'亭栏')
+    this.solid(rect(boundaryStone.x,boundaryStone.z,1.74,1.81),2.136,boundaryStone.name)
+    if(populate)this.plant()
+    for(const {x,z,side} of HALF_COURTS)this.post(x,z+1.27*side,.289,3.2,'篮架')
+    const canteen=buildings.find(b=>b.id===DINER)!
+    this.blocks.find(b=>b.p===canteen.p)!.bottom=9.1
+    diningCollision(this)
+  }
+  solid(p:Point[],h:number,tag:string,bottom=-1,minRadius=0){
+    const bounds=boxOf(p),s={...bounds,p,h,tag,bottom,minRadius}
+    this.walls.put(s.x1-5,s.z1-5,s.x2+5,s.z2+5,s)
+    this.blocks.push(s)
+  }
+  post(x:number,z:number,r:number,h:number,tag:string){
+    const s={x,z,r,h:h+groundY(x,z),tag}
+    this.circles.put(x-r-5,z-r-5,x+r+5,z+r+5,s)
+    this.cylinders.push(s)
+  }
+  // Walls use local architectural heights. Dynamic bodies, the camera and
+  // returned impacts use world heights. Navigation omits y to test at grade.
+  hit(x:number,z:number,r:number,y?:number,head=1.76,includePosts=true):Hit|null {
+    const datum=padY(x,z),local=y===undefined?0:y-datum
+    let deepest=0,best:Hit|null=null
+    for(const block of this.walls.at(x,z)){
+      if(r<block.minRadius||local>=block.h||local+head<=block.bottom||x<block.x1-r||x>block.x2+r||z<block.z1-r||z>block.z2+r)continue
+      const p=block.p,inside=inPoly(x,z,p)
+      let near=Infinity,dx=0,dz=0
+      for(let i=0,j=p.length-1;i<p.length;j=i++){
+        const a=p[j],b=p[i],t=nearestAlong(x,z,a,b)
+        const vx=x-lerp(a[0],b[0],t),vz=z-lerp(a[1],b[1],t),d=vx*vx+vz*vz
+        if(d<near){near=d;dx=vx;dz=vz}
+      }
+      const n=Math.sqrt(near),d=inside?r+n:r-n
+      if(d>deepest){
+        const s=(inside?-1:1)/(n||1)
+        best={nx:n>1e-5?dx*s:1,nz:n>1e-5?dz*s:0,d,h:datum+block.h,tag:block.tag}
+        deepest=d
+      }
+    }
+    if(includePosts)for(const c of this.circles.at(x,z)){
+      const dx=x-c.x,dz=z-c.z,k=r+c.r
+      if((y??datum)>c.h||dx*dx+dz*dz>=k*k)continue
+      const n=hypot(dx,dz),d=k-n
+      if(d>deepest){best={nx:n?dx/n:1,nz:n?dz/n:0,d,h:c.h,tag:c.tag};deepest=d}
+    }
+    return best
+  }
+  ceiling(x:number,z:number,from:number,to:number){
+    let y=Infinity
+    const datum=padY(x,z)
+    from-=datum;to-=datum
+    const steps=flightCeiling(x,z,from)
+    if(steps<=to)y=steps
+    for(const s of this.walls.at(x,z)){
+      if(!s.minRadius&&s.bottom>=from-.002&&s.bottom<=to&&s.bottom<y&&inPoly(x,z,s.p))y=s.bottom
+    }
+    return y+datum
+  }
+  roof(x:number,z:number,fromY:number){
+    let high=0
+    const datum=padY(x,z)
+    fromY-=datum
+    const hip=copperRoof(x,z)
+    high=Math.max(0,flightFloor(x,z,fromY),hip<=fromY+.233?hip:0)
+    for(const s of this.walls.at(x,z))if(!s.minRadius&&s.h<=fromY+.14&&s.h>high&&inPoly(x,z,s.p))high=s.h
+    return high?datum+high:0
+  }
+  surface(x:number,z:number,margin=0){
+    for(const {a,b,road} of this.strips.at(x,z))if(road.kind!=='lawn'&&segmentDistance(x,z,a,b)<road.w/2+margin)return true
+    return plazas.some(poly=>inPoly(x,z,poly))||SPORTS.some(poly=>inPoly(x,z,poly))
+  }
+  nearRoad(x:number,z:number,maxDist=7,drivableOnly=false){
+    let d=maxDist,r:PathSegment|undefined
+    for(const s of this.strips.at(x,z)){
+      if(drivableOnly&&s.road.w<4.5)continue
+      const dist=segmentDistance(x,z,s.a,s.b)-s.road.w/2
+      if(dist<d){d=dist;r=s}
+    }
+    return r
+  }
+  clearSpot(x:number,z:number,r=.65,origin?:V2){
+    const valid=(x:number,z:number)=>x>LIMIT.left+1&&x<LIMIT.right-1&&z>LIMIT.back+1&&z<LIMIT.front-1&&!this.hit(x,z,r)&&!rampGround(x,z)&&(!origin||!blocksLine(origin,{x,z}))
+    if(valid(x,z))return {x,z}
+    for(let ring=1;ring<50;ring++)for(let i=0;i<ring*6;i++){
+      const a=i*TAU/(ring*6),u=x+ring*cos(a),v=z+ring*sin(a)
+      if(valid(u,v))return {x:u,z:v}
+    }
+    return origin?{x:origin.x,z:origin.z}:{x:0,z:19}
+  }
+  private plant(){
+    const random=rng(1197)
+    const add=(x:number,z:number,s:number,kind:number,force=false)=>{
+      if(!force&&(classicShelter(x,z)||serviceClear(x,z)||clearInternational(x,z)))return
+      if(atDormPath(x,z)||planted(x,z)||westClear(x,z)||clearCao(x,z)||inView(x,z)||(inShop(x,z,6.92)&&(!force||!serviceClear(x,z)))||inFirst(x,z,2.62))return
+      if(abs(x)<21&&z<-247&&z> -266&&kind!==5)return
+      if(x>287&&x<338&&z<-260&&z>-326)return
+      if(z< -687){
+        if(vistaClear(x,z))return
+        if(hypot(x-sites.qin.x,z-sites.qin.z)<7.7||hypot(x-sites.yanqing.x,z-sites.yanqing.z)<9.9)return
+        if(Math.abs(x-91)<6&&Math.abs(z+722)<9||hypot(x-117,z+996)<7)return
+      }
+      if(!force&&(this.surface(x,z,1)||isReserved(x,z)||this.hit(x,z,2.6)))return
+      if(this.hit(x,z,1.02))return
+      if(RAMPS.some(p=>hypot(x-p.x,z-p.z)<10)||PLACES.some(p=>hypot(x-p.x,z-p.z)<3))return
+      if([...SEALS,...JUMP_PADS].some(([u,v])=>hypot(x-u,z-v)<2)||CATS.some(c=>hypot(x-c.x,z-c.z)<1.6))return
+      if(this.circles.at(x,z).some(t=>hypot(x-t.x,z-t.z)<(force?3.3:5.7)))return
+      const r=.19*s+(kind===2?.05:.15)
+      this.trees.push({x,z,kind,scale:s,rot:random()*TAU,r})
+      this.post(x,z,r,5*s,'行道树')
+    }
+    for(const [x,z] of gateBedTrees){
+      this.trees.push({x,z,r:.298,kind:0,rot:2.149*x,scale:.867})
+      this.post(x,z,.298,5.19,'樟树')
+    }
+    // A dark belt behind the steps frames the view of the library.
+    for(const side of [-1,1]){
+      for(const [x,z,s,kind] of [[16.618,-259.72,.934,5],[13.39,-289.428,.871,5],
+        [8.771,-290.837,.683,5],[4.173,-289.423,.683,3],[4.514,-298.19,.756,5],
+        [12.549,-301.89,.762,5],[11.97,-316.794,.837,3]])
+        add(x*side,z,s,kind,true)
+    }
+    add(.417,-292.677,.818,2,true)
+    for(const [x,z] of planeAvenue)add(x,z,1.12+.071*sin(x),4,true)
+    for(const [x,z] of shopPlanes)add(x,z,.841+.094*cos(x+z),4,true)
+    for(const [x,z] of oldPlanes)add(x,z,.96+.114*sin(x),4,true)
+    for(const [x,z] of [[442.02,-455.303],[469.338,-455.823],[432.782,-452.269],[479.761,-454.412]])add(x,z,.864,4,true)
+    for(const sign of [-1,1])for(let i=0;i<8;i++){
+      if(i===4)continue
+      add(456.224+i*.101+sign*(4.98+.43*sin(i*2.4)),-372.135+i*10.366,1.126+.069*sin(i),i%4===0?2:0,true)
+    }
+    for(const z of [-184.63,-170.24])add(493.84,z,1.183,0,true)
+    // Register the old camphor before scattering smaller trees on the verges.
+    this.trees.push({...oldCamphor,kind:0,rot:.831,scale:1.263,r:.428})
+    this.post(oldCamphor.x,oldCamphor.z,.428,8.7,'古樟')
+    for(const side of [-1,1]){
+      for(const z of [6,-7,-23,-36,-50,-65])add(side*(z>=-7?19.4:15.6),z,1.01+random()*.26,z>=-7?0:5,true)
+      // Trees rooted within the hedges at the two ends of the link road.
+      for(const [u,z,s] of [[9.41,-82.874,1.151],[9.62,-92.081,1.039],[10.031,-101.86,1.232],[8.938,-110.57,1.108],[13.198,-123.744,1.143]]){
+        const x=side*u,r=.354*s
+        this.trees.push({x,z,r,kind:5,rot:random()*TAU,scale:s})
+        this.post(x,z,r,5.61*s,'香樟')
+      }
+      for(const [i,z] of [-132.539,-142.397,-153.183,-164.84,-174.72,-188.337,-199.73,-211.671,-223.153,-233.464].entries()){
+        add(side*(18.376+.117*sin(i*3.865)),z+side*.748,1.04+.19*random(),5,true)
+        add(side*(32.446+.233*cos(i*2.576)),z+2.135,.985+.237*random(),i%5===3?0:5,true)
+      }
+      for(const z of [28,50,64,80,93,112])if(z!==50)add(side*(24+random()*3),z,.93+random()*.3,0,true)
+      for(let z=-256;z>-470;z-=10+random()*3){
+        if(abs(z+338)<7||abs(z+381)<19||abs(z+449)<6)continue
+        const off=z<-390?13.14:17.4
+        add(side*(off+random()*.6),z,.87+random()*.43,random()>.8?1:0,true)
+        if(z<-260)add(side*(z<-390?27:33),z+2,.86+random()*.35,0,true)
+      }
+      for(let z=-22;z>-88;z-=11)add(side*(31+random()*4),z,1.3+random()*.3,0,true)
+      for(let x=38;x<283;x+=11)add(x,side>0?7.3:25.6,.75+random()*.35,0)
+      for(let x=-53;x>-353;x-=12)add(x,-118+side*7.3,1+random()*.23,0)
+      for(let z=-498;z>-568;z-=13)add(side*69,z,.94+random()*.34,2,true)
+      for(let x=-72;x<82;x+=14)if(abs(x)>42)add(x,-485+side*3.3,.9,0)
+    }
+    for(const side of [-1,1])for(const z of [-128.882,-149.117,-169.815,-193.976,-216.33,-237.993]){
+      const x=side*21.019
+      this.lamps.push({x,z,angle:side*Math.PI/2})
+      this.post(x,z,.115,5.6,'路灯')
+    }
+    for(const road of roads){
+      if(road.w<5||road.kind==='plaza')continue
+      for(const pos of chain(road.p,26,8)){
+        for(const side of [-1,1]){
+          const pt=move(pos,pos.angle,0,side*(road.w*.5+1.1))
+          if(PLACES.some(q=>hypot(q.x-pt.x,q.z-pt.z)<2.08)||this.hit(pt.x,pt.z,1.3)||this.nearRoad(pt.x,pt.z,.82)||this.lamps.some(p=>hypot(p.x-pt.x,p.z-pt.z)<14))continue
+          if(atDormPath(pt.x,pt.z,.361)||westClear(pt.x,pt.z)||inPoly(pt.x,pt.z,apron)||clearInternational(pt.x,pt.z)||serviceClear(pt.x,pt.z)||classicShelter(pt.x,pt.z)||clearCao(pt.x,pt.z)||inPoly(pt.x,pt.z,northApron))continue
+          if(inShop(pt.x,pt.z,9.1)||inFirst(pt.x,pt.z,3.53)||Math.abs(pt.x-606.1)<14.36&&Math.abs(pt.z+290.3)<7.6)continue
+          // Keep the median crossing clear at the path to the stadium.
+          if(abs(pt.x-380.7)<8.64&&abs(pt.z+386.2)<2.84)continue
+          if(abs(pt.x)<16&&pt.z<33&&pt.z>-122)continue
+          if(abs(pt.x)<24&&pt.z<-122&&pt.z>-242)continue
+          if(abs(pt.x)<18&&pt.z<=-242&&pt.z>-288)continue
+          if(abs(pt.x)<36&&pt.z<-470&&pt.z>-510)continue
+          if(abs(pt.x)<9&&pt.z<-395&&pt.z>-478)continue
+          if(pt.x>303&&pt.x<336&&pt.z<-268&&pt.z>-323)continue
+          this.lamps.push({...pt,angle:pos.angle-side*PI/2})
+          this.post(pt.x,pt.z,.115,5.6,'路灯')
+          break
+        }
+      }
+      for(const pos of chain(road.p,12,5+random()*6)){
+        for(const side of [-1,1]){
+          const pt=move(pos,pos.angle,0,side*(road.w*.5+2.6+random()*.7))
+          if(abs(pt.x)<38&&pt.z>-450&&pt.z<45)continue
+          if(random()>.28)add(pt.x,pt.z,.7+random()*.54,sample(random,[0,0,0,1,2]))
+        }
+      }
+    }
+    // In aerial photographs the old trees almost meet over the avenue. Keep their
+    // roots off the lanes and preserve the views into the teaching-building doors.
+    for(const side of [-1,1]){
+      const grove=(u:number,v:number,k=1.16)=>{
+        const x=u*side
+        if(u<38&&v<-123&&v>-242)return
+        if(this.nearRoad(x,v,.83)||this.hit(x,v,1.94)||PORTALS.some(([u,d])=>hypot(x-u,v-d)<9))return
+        add(x,v,k+random()*.24,random()<.24?3:0,true)
+      }
+      for(let i=0;i<13;i++)grove(13.9+random()*2.1,-24-i*6.67,1.05)
+      for(let i=0;i<14;i++)grove(27.4+random()*5.1,-16-i*6.81,1.18)
+      for(let i=0;i<42;i++)grove(34+random()*42,-8-random()*16,1.1)
+      for(let i=0;i<22;i++)grove(32+random()*64,4+random()*6,1.19)
+      for(let i=0;i<15;i++)grove(32+random()*51,22+random()*6,1.12)
+      for(let i=0;i<35;i++)grove(34+random()*3,-133-i*9.38,.92)
+      for(let i=0;i<17;i++)grove(17.28+random()*2.4,-131-i*14.35,1.03)
+      for(let i=0;i<20;i++)grove(43+random()*31,-359+random()*9,1.09)
+      for(let i=0;i<15;i++)grove(42+random()*34,-250-random()*11,1.06)
+      for(let i=0;i<12;i++)grove(29+random()*5,-401-i*5.05,1.1)
+      for(let i=0;i<10;i++)grove(13+random()*2,-402-i*6.7,.92)
+    }
+    for(let i=0;i<5100;i++){
+      const x=-503+random()*1410,z=-787+random()*966
+      if(abs(x)<60&&z>-500)continue
+      if(!inPoly(x,z,boundary)&&z<-500||random()<.32)
+        add(x,z,.55+random()*.87,sample(random,[0,0,1,2,2,3]))
+    }
+    // Forest belt. The individual plants are generated; sight lines, walking
+    // paths and the summit clearing take precedence over the canopy.
+    for(let z=-1134;z<-582;z+=7.8)for(let x=-510;x<912;x+=8.2){
+      const u=x+random()*7.9,v=z+random()*7.6
+      if(v> -788&&groundY(u,v)-padY(u,v)<3||u>774&&v< -886)continue
+      if(v> -693&&u> -84&&u<80)continue
+      if(this.nearRoad(u,v,1.41)||this.hit(u,v,3.01)||random()<.075)continue
+      // Retain distant views from the two bends looking back towards the city.
+      if((hypot(u-117,v+993)<31&&v>-997&&Math.abs(u-117)<(v+998)*.49)||
+         (hypot(u-237,v+943)<34&&v>-947&&Math.abs(u-239)<(v+948)*.46))continue
+      add(u,v,.59+random()*.54,sample(random,[0,0,0,0,2,2,3,3,1]),true)
+    }
+    for(const edge of this.paths){
+      if(edge.road.id!==138576175&&edge.road.id!==587423837)continue
+      for(const q of chain([edge.a,edge.b],5.2,1.79)){
+        for(const side of [-1,1]){
+          const v=move(q,q.angle,0,side*(2.93+random()*3.3))
+          if(!this.nearRoad(v.x,v.z,1.39)&&!this.hit(v.x,v.z,2.9))add(v.x,v.z,.72+random()*.53,sample(random,[0,2,3,3,3]),true)
+        }
+      }
+    }
+    for(const row of redwoodRow){
+      const r=.327*row.scale
+      this.trees.push({...row,kind:6,r})
+      this.post(row.x,row.z,r,15*row.scale,'水杉')
+    }
+    for(const [x,z,s,k] of parkTrees){
+      if(!this.nearRoad(x,z,.63))add(x,z,s,k,true)
+    }
+    for(const [x,z,s,k] of [
+      [591.447,-513.23,1.138,0],[605.945,-516.561,.925,4],[609.547,-511.328,1.063,1],
+      [624.326,-517.53,1.04,2],[633.875,-523.671,1.09,0],[645.311,-528.144,.854,4],
+      [651.901,-519.761,.912,3],[618.533,-498.004,.788,1],[614.87,-477.921,.846,4]
+    ])add(x,z,s,k,true)
+    for(const [x,z,s,k] of alongHouses)add(x,z,s,k,true)
+    for(const [i,[x,z]] of streetTrees.entries())add(x,z,.831+.081*(i%4),i%3?0:2,true)
+    for(const [i,[x,z]] of westGreen.entries())add(x,z,.917+.069*(i%4),i%5===2?2:0,true)
+    for(const [i,[x,z]] of southTreeLine.entries())add(x,z,.759+.095*(i%4),i%3?0:2,true)
+    for(const [i,[x,z]] of northTrees.entries())add(x,z,.934+.127*(i%4),i%3?0:2,true)
+    for(const [x,z,s,k] of alleyTrees)add(x,z,s,k,true)
+    for(const [i,[x,z]] of riversideTrees.entries())add(x,z,1.071+.125*sin(i*4.717),i%4?0:3,true)
+    for(const [x,z,s,k] of clinicPlants)add(x,z,s,k,true)
+  }
+}

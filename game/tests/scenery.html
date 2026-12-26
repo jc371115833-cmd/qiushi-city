@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><link rel="icon" href="data:,">
+<style>@font-face{font-family:Brush;src:url(../src/fonts/brush.woff2)}body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script type="module">
+import * as T from 'three'
+import {padY} from '../src/grades'
+import {createCity} from '../src/art/city'
+import {createPerson} from '../src/art/people'
+import {createVehicle} from '../src/art/vehicles'
+let start=performance.now()
+const city=await createCity(document.querySelector('canvas'),'auto',phase=>console.log(phase,Math.round(performance.now()-start)))
+const {scene,camera,renderer}=city
+const hero=createPerson(0,true),ride=createVehicle('scooter')
+scene.add(hero.root,ride.root)
+hero.root.position.set(1.7,padY(1.7,18.5)+.08,18.5);hero.root.rotation.y=3.27
+ride.root.position.set(2.79,padY(2.79,17.4)+.08,17.4);ride.root.rotation.y=-2.7
+hero.pose('idle',1)
+let actors,g
+if(location.search.includes('people')){
+  const [{Game},{Actors}]=await Promise.all([import('../src/game'),import('../src/art/actors')])
+  g=new Game(city.world)
+  actors=new Actors(city,g)
+}
+window.show=function(x,y,z,tx,ty,tz,h=9,f=55,m=false,q='auto',climate='sun'){
+  camera.position.set(x,y+padY(x,z),z);camera.lookAt(tx,ty+padY(tx,tz),tz);camera.fov=f;camera.updateProjectionMatrix()
+  city.configure(q)
+  city.update(h,2,2,m,climate)
+  if(actors){
+    hero.root.visible=ride.root.visible=false
+    g.options.weather=climate;g.options.quality=q
+    g.p.x=x;g.p.z=z;g.p.y=padY(x,z)
+    actors.update(2,false,true)
+  }
+  city.puddles(2)
+  renderer.render(scene,camera)
+  return {count:renderer.info.render.calls,tri:renderer.info.render.triangles,mem:renderer.info.memory}
+}
+window.show(0,2,24,0,3,0)
+console.log('init',Math.round(performance.now()-start))
+window.city=city
+</script>
+</html>

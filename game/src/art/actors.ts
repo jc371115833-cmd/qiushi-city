@@ -1,0 +1,430 @@
+import {onCourse} from '../downhill'
+import {cafes} from '../highStreet'
+import * as T from 'three'
+import {huang} from '../yuguShops'
+import {store,post,market,inShop,shopFloor} from '../service'
+import {padY,abovePad} from '../grades'
+import {laboratorySteps} from '../hillHalls'
+import {groundY,grade} from '../relief'
+import {medical} from '../clinic'
+import {landscapeFloor} from '../survey'
+import {basketball} from './basketball'
+import {type City} from './city'
+import {type Game,RIVAL_TIME} from '../game'
+import {type Ride,type SolidProp} from '../state'
+import {createPerson,createCat,type Person,type PersonMode} from './people'
+import {vehicleSpecs,createVehicle,createDistantVehicle,type Vehicle,type RideKind} from './vehicles'
+import {Geo,flatMat,basicMat,shadow,type P3,canvasMap} from './mesh'
+import {type V2,PI,TAU,hypot,sin,cos,abs,dist,move,lerp,clamp,max,min,heading,wrap} from '../math'
+import {trackAt} from '../content'
+import {inFirst,hallPoint,seating} from '../refectory'
+import {dxy,dineYaw,LEVEL,tables,inDiner} from '../dining'
+
+// Do not let a passing van put the lens inside an opaque body. Test the
+// oriented box, including its height so roof and glider views stay intact.
+function enclosesCamera(cam:T.Vector3,t:V2&{yaw:number,deck?:number},kind:RideKind){
+  const x=cam.x-t.x,z=cam.z-t.z
+  if(x*x+z*z>13.69)return false
+  const spec=vehicleSpecs[kind],s=sin(t.yaw),c=cos(t.yaw)
+  if(abs(c*x+s*z)>spec.width*.5+.181||abs(s*x-c*z)>spec.length*.5+.232)return false
+  const floor=t.deck??walkingSurface(t.x,t.z)
+  return cam.y<floor+spec.height+.178&&cam.y>floor-.31
+}
+function walkingSurface(x:number,z:number){
+  const excess=Math.max(landscapeFloor(x,z),shopFloor(x,z),laboratorySteps(x,z)),soil=groundY(x,z)
+  return excess>0?Math.max(soil,padY(x,z)+excess):soil
+}
+function sit(actor:Person,v:Vehicle,kind:RideKind,clock:number,speed:number,boardAir=0){
+  const {seat}=vehicleSpecs[kind]
+  actor.root.position.set(seat[0],seat[1]-(kind==='board'?0:.78),seat[2])
+  actor.root.rotation.set(0,0,0)
+  const mode=kind==='bike'?'ride':kind==='scooter'?'scooter':kind==='board'?'board':kind==='coupe'?'drive':'sit'
+  actor.pose(mode,clock,kind==='bike'?clamp(abs(speed)/2):kind==='board'?clamp(.28+abs(speed)/16):1,kind==='board'?boardAir:v.pedalAngle)
+}
+function mountTo(root:T.Object3D,parent:T.Object3D){
+  if(root.parent!==parent)parent.add(root)
+}
+function aircraft(){
+  const g=new Geo(),root=new T.Group()
+  for(const sign of [-1,1]){
+    const nose:P3=[0,.41,1.84],tip:P3=[3.24*sign,.21,-1.13],tail:P3=[0,.21,-.64],fold:P3=[1.41*sign,.096,-1.42]
+    g.tri(nose,tip,fold,sign>0?'#fff3d2':'#fffce8')
+    g.tri(nose,fold,tail,sign>0?'#ff764a':'#ffa945')
+    g.tri(nose,tail,[0,-.22,-.56],'#f45d39')
+    g.tri([.96*sign,.314,.88],[3.24*sign,.225,-1.13],[2.2*sign,.177,-1.29],'#2a83b1')
+    g.rod([0,-.21,.23],[1.45*sign,.22,-.43],.025,.025,'#454a46')
+    g.rod([0,0,.75],[.52*sign,-.65,.54],.024,.021,'#5b5e58')
+  }
+  g.rod([-.52,-.65,.54],[.52,-.65,.54],.031,.031,'#687782')
+  root.add(g.mesh(flatMat({side:T.DoubleSide})))
+  return root
+}
+function crate(g:Geo){
+  g.box(0,.428,0,.86,.82,.77,'#bf8856')
+  g.box(0,.442,0,.123,.842,.78,'#dfb473')
+  g.box(.168,.54,.393,.36,.19,.017,'#fdf7e3')
+  for(let i=0;i<7;i++)g.box(.091+i*.03,.545,.409,.013+i%2*.011,.106,.015,'#343737')
+  g.box(.29,.844,.11,.18,.02,.19,'#fcf1de')
+}
+function propArt(){
+  const result=new Map<SolidProp['kind'],T.BufferGeometry>()
+  for(const name of ['ball','box','cone','bin','barrier'] as const){
+    const g=new Geo()
+    if(name==='ball'){
+      const geo=new T.IcosahedronGeometry(.34,2)
+      const pts=geo.attributes.position
+      const d=new T.IcosahedronGeometry(1,0).attributes.position
+      const u=new T.Vector3(),v=new T.Vector3()
+      for(let i=0;i<pts.count;i+=3){
+        const vertices:P3[]=[]
+        u.set(0,0,0)
+        for(let j=0;j<3;j++){
+          v.fromBufferAttribute(pts,i+j)
+          vertices.push([v.x,v.y,v.z]);u.add(v)
+        }
+        u.normalize()
+        let md=0
+        for(let k=0;k<d.count;k++)md=max(md,u.dot(v.fromBufferAttribute(d,k)))
+        g.tri(vertices[0],vertices[1],vertices[2],md>.97?'#1c2a39':'#fcf3dd')
+      }
+    }else if(name==='cone'){
+      g.box(0,.058,0,.52,.114,.52,'#363b3a')
+      g.pole(0,.104,0,.213,.041,.684,'#f0561b',12)
+      g.pole(0,.33,0,.161,.133,.119,'#f4f1de',12)
+      g.pole(0,.574,0,.097,.075,.098,'#fff1db',12)
+    }else if(name==='box')crate(g)
+    else if(name==='bin'){
+      g.box(0,.516,0,.62,.984,.63,'#367a69')
+      g.box(0,1.023,0,.69,.1,.68,'#2d685c')
+      g.box(0,.82,.322,.41,.173,.04,'#f3f1dc')
+      g.box(0,1.108,0,.21,.06,.24,'#345b58')
+      for(const u of [-.28,.28])g.rod([u-.049,.123,-.29],[u+.049,.123,-.29],.119,.119,'#2e353f',10)
+    }else{
+      for(const u of [-.64,.64]){
+        g.box(u,.48,0,.113,.89,.14,'#fa923d')
+        g.box(u,.098,0,.34,.159,.74,'#353638')
+      }
+      g.box(0,.79,0,1.83,.39,.16,'#f78832')
+      for(let i=0;i<5;i++){
+        const u=-.89+i*.34
+        for(const sign of [-1,1]){
+          const v=.082*sign
+          const pts:P3[]=[[u,.596,v],[u+.156,.596,v],[u+.317,.983,v],[u+.16,.983,v]]
+          if(sign<0)pts.reverse()
+          g.quad(pts[0],pts[1],pts[2],pts[3],'#fff6d7')
+        }
+      }
+    }
+    result.set(name,g.geometry())
+  }
+  return result
+}
+function details(p:SolidProp){return p.kind==='ball'?p.radius:p.knocked?p.radius:.012}
+export class Actors {
+  root=new T.Group()
+  hero:Person
+  private outfit:number
+  private heroShade=shadow(1.26,1.02)
+  private glider=aircraft()
+  private ball=basketball()
+  private bodies=new Map<Ride,{v:Vehicle,shade:T.Mesh}>()
+  private dining=new T.Group()
+  private guests:{person:Person,sitting:boolean,shift:number}[]=[]
+  private walkers:Person[]
+  private walkersShade:T.Mesh[]
+  private cats:ReturnType<typeof createCat>[]
+  private patrols:{v:Vehicle,driver:Person,shade:T.Mesh}[]=[]
+  private moving:{v:Vehicle,driver:Person,shade:T.Mesh}[]=[]
+  private passengers:Person[]=[]
+  private props=new Map<string,T.InstancedMesh>()
+  private holder=new T.Object3D()
+  private keeper:T.Group
+  private rival:Vehicle
+  private racer:Person
+  private ghost:T.Group
+  private lights=new T.SpotLight(0xfff2cc,0,32,.49,.61,1.63)
+  private shapes=new T.Group()
+  private planes:T.Group[]=[]
+  private activeRide:Ride|null=null
+  constructor(private city:City,private game:Game){
+    this.outfit=game.journal.outfit
+    this.hero=createPerson(0,true,this.outfit)
+    this.root.add(this.hero.root,this.glider,this.heroShade,this.shapes,this.lights,this.lights.target)
+    this.root.add(this.dining,this.ball.root)
+    this.dining.visible=false
+    const diner=(u:number,d:number,y:number,yaw:number,sitting:boolean,first=false)=>{
+      const [x,z]=hallPoint(u,d)
+      const person=createPerson(this.guests.length*19+4),pos=first?{x,z}:dxy(u,d)
+      person.root.scale.setScalar(.966)
+      person.root.position.set(pos.x,padY(pos.x,pos.z)+y,pos.z);person.root.rotation.y=PI-yaw
+      this.dining.add(person.root)
+      this.guests.push({person,sitting,shift:u*.31+d*.72})
+      person.pose(sitting?'bench':'idle',1)
+    }
+    for(const v of [20.8,25.5,29.33])diner(v,13.25,.081,dineYaw+PI,false)
+    for(const i of [1,4,7,10,13,14,16,20,24,25,30,38,42,47,58,66]){
+      const t=tables[i],a=i%2?1:-1
+      if(t)diner(t.u+.926*a,t.d+.47,t.y+(t.booth?-.087:-.135),dineYaw-PI/2*a,true)
+    }
+    for(const u of [8.61,16.05,24.22,31.81])diner(u,16.46,.08,PI+.045,false,true)
+    for(const [i,t] of seating.entries()){
+      if(i%3===1||i%5===0)continue
+      const a=i%2===0?1:-1
+      diner(t.u+.51*a,t.d+.831*a,-.047,a>0?PI+.034:.034,true,true)
+    }
+    for(const [i,at] of [store.spot(9.305,-4.033),store.spot(3.18,-4.286),post.spot(16.64,-4.938),post.spot(17.764,-4.922),huang.spot(78.96,-5.032),market.spot(26.028,-5.113),...cafes.map(({f,u})=>f.spot(u-.626,-4.538))].entries()){
+      const person=createPerson([82,35,57,27,69,22,36,83][i])
+      const outer=i>=6?cafes[i-6].f.spot(cafes[i-6].u,-2.475):i===5?market.spot(26.4,0):i===4?huang.spot(78.56,-1.16):(i<2?store:post).spot(i<2?(i===0?9.26:3.242):16.323,.01)
+      person.root.position.set(at.x,padY(at.x,at.z)+shopFloor(at.x,at.z)+.025,at.z)
+      person.root.rotation.y=PI-heading(at,outer)
+      this.dining.add(person.root)
+      this.guests.push({person,sitting:false,shift:i*1.491})
+      person.pose('idle',1)
+    }
+    for(const [u,d,seed,dir] of [[2.465,-12.667,39,0],[.911,-5.811,61,1],[9.602,-6.411,12,-1]]){
+      const person=createPerson(seed),at=medical.spot(u,d)
+      const target=medical.spot(u+dir,d+(dir?0:1))
+      person.root.position.set(at.x,padY(at.x,at.z)+(dir?.061:.174),at.z)
+      person.root.rotation.y=PI-heading(at,target)
+      this.dining.add(person.root)
+      this.guests.push({person,sitting:!!dir,shift:seed*.183})
+      person.pose(dir?'bench':'idle',1)
+    }
+    this.walkers=game.crowd.peers.map(n=>{
+      const k=createPerson(n.seed)
+      k.root.scale.setScalar(.917+(n.seed%6)*.019)
+      k.root.visible=false;this.root.add(k.root)
+      return k
+    })
+    this.walkersShade=this.walkers.map(q=>{const m=shadow(1.16,1);this.root.add(m);return m})
+    this.cats=game.crowd.pets.map((p,i)=>{
+      const cat=createCat(i)
+      cat.root.scale.setScalar(1.25)
+      cat.root.add(shadow(.54,.97))
+      this.root.add(cat.root)
+      return cat
+    })
+    for(const t of game.crowd.traffic){
+      const v=createVehicle(t.kind,t.paint),driver=createPerson(4+this.moving.length),shade=t.urban&&t.kind!=='scooter'?shadow(2.89,5.37):shadow(1.45,2.34)
+      driver.root.scale.setScalar(.96);v.root.add(driver.root,shade)
+      this.moving.push({v,driver,shade});this.root.add(v.root)
+    }
+    for(let j=0;j<3;j++){
+      const v=createVehicle('patrol'),driver=createPerson(9+j),shade=shadow(2.6,4.02)
+      v.root.add(driver.root,shade)
+      this.patrols.push({v,driver,shade});this.root.add(v.root)
+    }
+    for(let j=0;j<4;j++){
+      const n=createPerson([4,6,1,8][j])
+      n.root.scale.setScalar(.94)
+      this.passengers.push(n)
+    }
+    const geometries=propArt()
+    for(const [name,geometry] of geometries){
+      const n=game.park.things.filter(s=>s.kind===name).length
+      const mesh=new T.InstancedMesh(geometry,city.s.plain,n)
+      mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      this.props.set(name,mesh);this.shapes.add(mesh)
+    }
+    const keeper=new T.Group()
+    const cube=new T.Mesh(geometries.get('box'),city.s.plain);cube.scale.set(2.43,2.13,2.4);cube.castShadow=true
+    keeper.add(cube);this.keeper=keeper;keeper.rotation.y=-PI/2
+    this.rival=createVehicle('bike','#ff6638')
+    this.racer=createPerson(8)
+    this.rival.root.add(this.racer.root)
+    this.ghost=createDistantVehicle('board')
+    this.ghost.traverse(m=>{if(m instanceof T.Mesh)m.material=new T.MeshBasicMaterial({color:0x42fff8,transparent:true,opacity:.42})})
+    const ghostMan=createPerson(0,true)
+    ghostMan.pose('board',1.1)
+    ghostMan.root.position.y=.12
+    ghostMan.root.traverse(m=>{if(m instanceof T.Mesh)m.material=new T.MeshBasicMaterial({color:0x7efff1,transparent:true,opacity:.34,depthWrite:false})})
+    this.ghost.add(ghostMan.root)
+    this.root.add(keeper,this.rival.root,this.ghost)
+    this.city.scene.add(this.root)
+  }
+  private body(r:Ride){
+    let body=this.bodies.get(r)
+    if(!body){
+      const spec=vehicleSpecs[r.kind],v=createVehicle(r.kind,r.paint)
+      const shade=shadow(spec.width*1.35+.39,spec.length*1.35)
+      this.root.add(v.root,shade)
+      body={v,shade}
+      this.bodies.set(r,body)
+    }
+    return body
+  }
+  update(time:number,menu=false,hideAvatar=false){
+    const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
+    const light=game.options.quality==='light'
+    if(this.outfit!==game.journal.outfit){
+      this.hero.root.removeFromParent()
+      this.hero.dispose()
+      this.outfit=game.journal.outfit;this.hero=createPerson(0,true,this.outfit)
+    }
+    const rain=!menu&&game.options.weather==='rain'
+    const outside=(x:number,z:number,y:number)=>!inDiner(x,z)&&!inFirst(x,z)&&game.world.ceiling(x,z,y+1.86,y+7)===Infinity
+    const round=menu?null:game.hoops
+    this.ball.update(round);city.nets(round)
+    const hero=this.hero
+    const h=hero.root
+    h.visible=!hideAvatar
+    this.glider.visible=p.gliding&&!hideAvatar
+    const floor=p.grounded?p.y:walkingSurface(p.x,p.z)
+    this.heroShade.visible=!hideAvatar&&!p.ride&&p.y-floor<2.3
+    this.heroShade.position.set(p.x,floor+.119,p.z)
+    this.heroShade.rotation.set(-PI/2-grade(p.x,p.z,0),0,grade(p.x,p.z,PI/2),'ZXY')
+    if(!p.ride){
+      mountTo(h,this.root)
+      const bench=p.action==='bench'
+      h.position.set(p.x,p.y+(bench?-.196:.076),p.z)
+      h.rotation.set(0,PI-p.yaw,0)
+      let mode:PersonMode=menu?'idle':p.gliding?'glide':!p.grounded?'jump':p.action!=='none'?p.action:p.speed>2.6?'run':p.speed>.24?'walk':'idle'
+      const held=!menu&&(mode==='idle'||mode==='walk'||mode==='run')?
+        game.parcels?.index?2+game.parcels.index:game.teaActive?(game.drink>2?game.drink+3:game.drink):-1:-1
+      const umbrella=(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
+      if(round&&!round.end){
+        h.position.y+=round.reach
+        hero.pose('hoop',p.clock,round.effort,round.extension)
+      }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held)
+      if(p.gliding){
+        this.glider.position.set(p.x,p.y+2.11,p.z)
+        this.glider.rotation.set(-p.tilt,PI-p.yaw,-p.lean,'YXZ')
+        h.rotation.z=-p.lean*.75
+      }
+    }
+    for(const [ride,body] of this.bodies)if(!crowd.parked.includes(ride)){
+      body.v.root.removeFromParent();body.shade.removeFromParent();this.bodies.delete(ride)
+    }
+    for(const r of crowd.parked){
+      const driver=p.ride===r,d=dist(cam,r)
+      const visible=driver||d<(light?65:119)&&(!active?.descent||!onCourse(r,1.3))&&!enclosesCamera(cam,r,r.kind)
+      if(!visible&&!this.bodies.has(r))continue
+      const {v,shade}=this.body(r)
+      v.root.visible=visible&&!(driver&&hideAvatar)
+      shade.visible=v.root.visible&&d<48&&(!driver||p.y-floor<2)
+      if(!visible)continue
+      if(driver){r.x=p.x;r.z=p.z;r.yaw=p.yaw}
+      const ry=driver?floor:r.deck??walkingSurface(r.x,r.z)
+      v.root.position.set(r.x,(driver?p.y:ry)+.072,r.z)
+      const bank=driver&&!p.grounded?0:grade(r.x,r.z,r.yaw+PI/2,.879)
+      v.root.rotation.set(driver?-p.tilt:-grade(r.x,r.z,r.yaw),PI-r.yaw,(driver?-p.lean:0)-bank,'YXZ')
+      shade.position.set(r.x,ry+.116,r.z);shade.rotation.set(-PI/2-grade(r.x,r.z,r.yaw),PI-r.yaw,-bank,'YZX')
+      if(driver){
+        mountTo(h,v.root)
+        v.update(time,p.speed,p.steer,p.braking,night)
+        sit(hero,v,r.kind,time,p.speed,p.grounded?0:clamp((p.y-floor)*.764))
+      }else if(this.activeRide===r)v.update(time,0,0,false,false)
+    }
+    this.activeRide=p.ride
+    for(let j=0;j<this.passengers.length;j++){
+      const rider=this.passengers[j]
+      const waiting=active?.job.id==='finale'&&active.index===j
+      rider.root.visible=!!(active?.job.id==='finale'&&p.ride&&active.index>=j)
+      if(waiting&&active){
+        const pt=active.job.goals[j]
+        mountTo(rider.root,this.root)
+        rider.root.visible=dist(cam,pt)<106
+        rider.root.position.set(pt.x+[4.6,3.8,-4.1,4.6][j],.084,pt.z+1.15)
+        rider.root.position.y+=groundY(rider.root.position.x,rider.root.position.z)
+        rider.root.rotation.y=PI-heading(rider.root.position,p)
+        rider.pose('wave',time+j)
+      }else if(rider.root.visible&&p.ride){
+        mountTo(rider.root,this.body(p.ride).v.root)
+        rider.root.rotation.y=0
+        rider.root.position.set((j%2-.5)*.9,.14,.554-Math.floor(j/2)*.786)
+        rider.pose('bench',time)
+      }
+    }
+    this.lights.visible=night&&!!p.ride
+    if(this.lights.visible){
+      const at=move(p,p.yaw,(p.ride?vehicleSpecs[p.ride.kind].length:1)*.51)
+      const target=move(p,p.yaw,12)
+      this.lights.position.set(at.x,p.y+1.05,at.z)
+      this.lights.target.position.set(target.x,p.grounded?groundY(target.x,target.z):p.y,target.z)
+      this.lights.intensity=night?80:0
+    }
+    this.dining.visible=!!inShop(cam.x,cam.z,25)||inDiner(cam.x,cam.z,22)||inFirst(cam.x,cam.z,21)
+    if(this.dining.visible){
+      for(const guest of this.guests){
+        const {person,sitting,shift}=guest
+        const near=person.root.position.distanceToSquared(cam)
+        person.root.visible=near>.68&&near<(light?324:865)&&((abovePad(cam)<LEVEL)===(abovePad(person.root.position)<3))
+        if(person.root.visible)person.pose(sitting?'bench':sin(time*.86+shift)>.73?'wave':'idle',time+shift)
+      }
+    }
+    for(let i=0;i<this.walkers.length;i++){
+      const n=crowd.peers[i],u=this.walkers[i],d=dist(cam,n)
+      const visible=d>1.39&&d<(light?47:82)&&(!active?.descent||!onCourse(n))&&(!n.npc||!active)&&(!menu||d>6.4)&&(!menu||n.z<2||abs(n.x)>9)
+      u.root.visible=visible
+      this.walkersShade[i].visible=visible&&d<38
+      if(!visible)continue
+      const foot=walkingSurface(n.x,n.z)
+      u.root.position.set(n.x,foot+.072,n.z)
+      this.walkersShade[i].position.set(n.x,foot+.109,n.z)
+      this.walkersShade[i].rotation.set(-PI/2-grade(n.x,n.z,0),0,grade(n.x,n.z,PI/2),'ZXY')
+      u.root.rotation.y=PI-n.angle
+      const mode:PersonMode=menu&&n.npc?'idle':n.talk>0||n.npc&&d<9?'wave':n.panic>0?'panic':!n.moving?'idle':n.running?'run':'walk'
+      u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
+    }
+    for(let i=0;i<this.cats.length;i++){
+      const c=this.cats[i],v=crowd.pets[i]
+      c.root.visible=dist(cam,v)<52&&(!active?.descent||!onCourse(v))
+      if(!c.root.visible)continue
+      c.root.position.set(v.x,.084+walkingSurface(v.x,v.z),v.z)
+      c.root.rotation.y=PI-v.angle;c.pose(time,v.run)
+    }
+    this.moving.forEach(({v,driver},i)=>{
+      const t=crowd.traffic[i]
+      v.root.visible=dist(cam,t)<(light?61:105)&&(!active?.descent||!onCourse(t,1.9))&&(!menu||dist(t,p)>11)&&!enclosesCamera(cam,t,t.kind)
+      if(!v.root.visible)return
+      v.root.position.set(t.x,groundY(t.x,t.z)+.063,t.z);v.root.rotation.set(-grade(t.x,t.z,t.yaw),PI-t.yaw,-grade(t.x,t.z,t.yaw+PI/2),'YXZ')
+      v.update(time,t.speed,0,!t.speed,night)
+      sit(driver,v,t.kind,time,t.speed)
+    })
+    this.patrols.forEach(({v,driver},i)=>{
+      const t=crowd.police[i]
+      v.root.visible=!!t&&!enclosesCamera(cam,t,'patrol')
+      if(!t||!v.root.visible)return
+      v.root.position.set(t.x,groundY(t.x,t.z)+.064,t.z);v.root.rotation.set(-grade(t.x,t.z,t.yaw),PI-t.yaw,-grade(t.x,t.z,t.yaw+PI/2),'YXZ')
+      v.update(time,t.v,0,false,true);sit(driver,v,'patrol',time,t.v)
+    })
+    const match=active?.job.id==='football'
+    this.keeper.visible=match
+    if(match)this.keeper.position.set(246,groundY(246,game.park.keeperZ)+.072,game.park.keeperZ)
+    this.rival.root.visible=active?.job.id==='race'
+    const list=active?.descent?game.journal.hillLap:game.journal.lap
+    this.ghost.visible=(this.rival.root.visible||!!active?.descent)&&list.length>1
+    if(active&&this.rival.root.visible){
+      const p=trackAt(active.elapsed/RIVAL_TIME),offset=move(p,p.yaw,0,1.78)
+      this.rival.root.position.set(offset.x,groundY(offset.x,offset.z)+.062,offset.z)
+      this.rival.root.rotation.y=PI-p.yaw
+      this.rival.update(time,active.countdown?0:9.1,0,false,night)
+      sit(this.racer,this.rival,'bike',time,9.1)
+    }
+    if(this.ghost.visible&&active){
+      const i=min(list.length-1,Math.floor(active.elapsed*10)),a=list[i],b=list[min(i+1,list.length-1)],k=active.elapsed*10%1
+      const x=lerp(a[0],b[0],k),z=lerp(a[2],b[2],k),yaw=a[3]+wrap(b[3]-a[3])*k
+      this.ghost.position.set(x,.09+Math.max(groundY(x,z),lerp(a[1],b[1],k)),z)
+      this.ghost.rotation.set(-grade(x,z,yaw),PI-yaw,0,'YXZ')
+      if(dist(this.ghost.position,game.p)<1.63||active.elapsed*10>=list.length)this.ghost.visible=false
+    }
+    const temp=this.holder
+    for(const mesh of this.props.values())mesh.count=0
+    for(const v of game.park.things){
+      if(dist(v,cam)>(light?64:112)||active?.descent&&onCourse(v,.45))continue
+      const m=this.props.get(v.kind)!
+      temp.position.set(v.x,.085+groundY(v.x,v.z)+v.y+details(v),v.z)
+      temp.rotation.set(v.rot,PI-v.yaw,0,'YXZ');temp.updateMatrix()
+      m.setMatrixAt(m.count++,temp.matrix)
+    }
+    for(const mesh of this.props.values())mesh.instanceMatrix.needsUpdate=true
+    while(this.planes.length<game.park.planes.length){
+      const k=aircraft();k.scale.setScalar(.119);this.root.add(k);this.planes.push(k)
+    }
+    for(let i=0;i<this.planes.length;i++){
+      const m=this.planes[i],v=game.park.planes[i]
+      m.visible=!!v
+      if(v){m.position.set(v.x,v.y,v.z);m.rotation.set(-.04,Math.atan2(v.vx,v.vz),.24*sin(v.life*3),'YXZ')}
+    }
+  }
+}

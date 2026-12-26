@@ -1,0 +1,1004 @@
+import {Downhill,PAGE_TARGET,rollMap} from './downhill'
+import {inFlights} from './hillHalls'
+import {padY,abovePad} from './grades'
+import {type EagleRound,EAGLE_TARGET} from './eagle'
+import {eyeBoard,inClinic} from './clinic'
+import {ParcelRun,PARCEL_TIME,TEA_TIME,atCounter,zoneName,activityLabels,drinks,supplies} from './errands'
+import {TowerWalk,onTower,lakeHeading} from './towerWalk'
+import {Hike} from './hike'
+import {groundY} from './relief'
+import {Campus,benchSites,roads} from './campus'
+import {Navigator} from './navigation'
+import {Crowd} from './crowd'
+import {inShop,shopFloor} from './service'
+import {blocksLine} from './perimeter'
+import {Playground} from './playground'
+import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './motion'
+import {clamp,dist,abs,cos,sin,PI,TAU,max,min,hypot,heading,point,xy,move,wrap,vec,sample,rng,nearestAlong,line,lerp,type V2} from './math'
+import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,JUMP_PADS} from './places'
+import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId,type Goal} from './content'
+import {type Journal,type Options,fresh,addOnce,defaults,badgeCount,achProgress,achList} from './save'
+import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer} from './state'
+import {vehicleSpecs,type RideKind} from './art/vehicles'
+import {SPECIAL_SECONDS,windows,specials,courseOf} from './seasons'
+import {inFirst,menuPoints} from './refectory'
+import {inDiner,serving,study,LEVEL,stairsY} from './dining'
+import {HALF_COURTS,Hoops,HOOPS_TARGET,nearCourt} from './hoops'
+import {sites} from './survey'
+import {LUNCH_TARGET} from './lunch'
+export const ESCAPE_TIME=8
+export const RIVAL_TIME=48
+export class Game{
+  readonly hike=new Hike()
+  readonly tower=new TowerWalk()
+  public nav:Navigator
+  public crowd:Crowd
+  public park:Playground
+  p=spawnPlayer()
+  events:Event[]=[]
+  send=(e:Event)=>{this.events.push(e)}
+  clock=0
+  hour=9.3
+  active:Season|null=null
+  place=0
+  route:V2[]=[]
+  waypoint:(V2&{label:string})|null=null
+  heat=0
+  cooling=0
+  capture=0
+  wanted=0
+  seen=false
+  combo=0
+  chain=0
+  comboTTL=0
+  drift=0
+  trick=''
+  overrideHour:number|null=null
+  fireworks=0
+  drink=-1
+  teaSeconds=0
+  parcels:ParcelRun|null=null
+  get teaActive(){return this.teaSeconds>0&&!this.active&&!this.parcels&&!this.hoops&&!this.hike.running}
+  get brew(){return this.teaActive?drinks[this.drink]?.flavor:-1}
+  get shop(){
+    const p=this.p
+    return p.grounded&&!p.gliding&&!p.ride&&abovePad(p)<.71&&!this.parcels&&!this.hoops&&!this.heatLevel&&!this.active?atCounter(p):-1
+  }
+  shopAction(counter:number,id:number){
+    if(counter!==this.shop||counter<0||!Number.isInteger(id)||id<0||id>2)return false
+    const j=this.journal
+    if(counter===0||counter===4||counter===6||counter===7){
+      const coffee=counter>=6
+      this.drink=coffee?id+3:id;this.teaSeconds=TEA_TIME
+      const v=drinks[this.drink],first=!coffee&&addOnce(j.teas,id)
+      this.fx('heart',this.p,this.p.y+1.69,.899)
+      this.toast(v.name+' · '+v.effect,TEA_TIME+' 秒内有效'+(first?'　新杯贴 +25 灵感':''),'gold')
+      if(first){j.score+=25;this.checkActs();this.save()}
+    }else if(counter===2){
+      this.parcels=new ParcelRun(this.random)
+      this.waypoint=null;this.route=[];this.park.charge=0
+      this.face(-.04959,.114)
+      this.toast('先找 '+this.parcels.name,'靠近带字母的蓝色货架牌，按互动键取件。','ok')
+    }else{
+      const goods=id===0?this.crowd.pets.map((v,i)=>({x:v.x,z:v.z,label:'找猫 · '+v.name,done:j.cats.includes(i)})):
+        id===1?SEALS.map(([x,z],i)=>({x,z,label:'纪念章 '+(i+1),done:j.seals.includes(i)})):
+        PHOTOS.map((v,i)=>({x:v.from.x,z:v.from.z,label:'取景 · '+v.name,done:j.photos.includes(i)}))
+      const pending=goods.filter(v=>!v.done)
+      if(!pending.length){this.toast(supplies[id].name+' · 已全部收集','换一种补给试试吧');return true}
+      const item=pending.reduce((a,b)=>dist(a,this.p)<dist(b,this.p)?a:b)
+      this.showMapTarget(item.x,item.z,item.label)
+      this.toast('拿到'+supplies[id].name,'已标在地图上　'+item.label,'ok')
+    }
+    this.introTime=0;this.sfx('collect')
+    return true
+  }
+  private pickParcel(){
+    const r=this.parcels
+    if(!r)return
+    const event=r.take(this.p)
+    if(event==='finish'){
+      const t=Math.max(.01,PARCEL_TIME-r.remaining),j=this.journal
+      const record=j.parcelBest===0||j.parcelBest>t
+      j.parcelBest=record?t:j.parcelBest
+      const points=80+(record?50:0)+Math.round(r.remaining)
+      j.score+=points;this.parcels=null
+      this.sfx('success');this.fx('confetti',this.p,this.p.y+1.55,1.285)
+      this.toast('三件签收 · '+t.toFixed(2)+' 秒',(record?'新纪录！':'谢谢同学！')+'　+'+points+' 灵感','gold')
+      this.checkActs();this.save()
+    }else if(event==='wrong'){
+      this.sfx('fail',.51)
+      this.toast('找错货架 · 扣 3 秒','这件是 '+zoneName(r.wanted),'bad')
+    }else if(event==='picked'){
+      this.sfx('collect');this.fx('spark',this.p,this.p.y+1.32,.69)
+      this.toast('已取 '+r.index+' / 3',r.returning?'回到进门左边的取件台交件':'下一件去 '+zoneName(r.wanted),'ok')
+    }
+  }
+  meal=-1
+  remainingMeal=0
+  get mealActive(){return this.remainingMeal>0&&!this.parcels&&!this.active&&!this.hoops&&!this.hike.running}
+  get flavor(){return this.mealActive?courseOf(this.meal):-1}
+  private counter(){
+    const p=this.p
+    if(p.ride||p.gliding||!p.grounded||abovePad(p)>.6||this.active||this.hoops||this.heatLevel||!inFirst(p.x,p.z))return -1
+    let nearest=-1,best=4.48
+    for(const [i,spot] of menuPoints.entries()){
+      const delta=dist(p,spot)
+      if(delta<best){best=delta;nearest=i}
+    }
+    return nearest
+  }
+  taste(id:number){
+    if(!Number.isInteger(id)||!specials[id]||courseOf(id)!==this.counter())return false
+    this.meal=id;this.remainingMeal=SPECIAL_SECONDS
+    const effect=windows[courseOf(id)]
+    const first=addOnce(this.journal.dishes,id)
+    this.sfx('collect');this.fx('confetti',this.p,this.p.y+1.72,.81)
+    this.toast(`${specials[id][1]} · ${effect.effect}`,effect.text+(first?'  +15 灵感':''),'gold')
+    if(first){this.journal.score+=15;this.checkActs();this.save()}
+    return true
+  }
+  moon=false
+  endless=false
+  paintStorm=false
+  hoops:Hoops|null=null
+  spring=false
+  private springSpent=false
+  soundwave=false
+  echo=0
+  spray=0
+  cameraMode=0
+  touch=false
+  friendly=false
+  introTime=0
+  private strike=0
+  private nearCheck=0
+  private routeCheck=0
+  private routeStart=xy(0,0)
+  private marked=''
+  private gateCheck=0
+  private fence=0
+  private bigImpact=0
+  private lastSeen=0
+  private lastSound=-Infinity
+  private lastStep=0
+  private timeSinceSave=0
+  private resettle=0
+  private idleSince=0
+  private random=rng(7806)
+  private lastPlace=0
+  private lastPhotoToast=0
+  constructor(public world:Campus,public journal:Journal=fresh(),public options:Options=defaults()){
+    this.nav=new Navigator(world);this.crowd=new Crowd(world,this.nav)
+    this.park=new Playground(world)
+    this.hour=options.clock
+    this.spring=journal.hoopsBest>=HOOPS_TARGET
+    this.soundwave=journal.lunchBest>=LUNCH_TARGET
+  }
+  get goal(){return this.active?.job.goals[this.active.index]||null}
+  get target(): (V2&{label:string})|null {
+    const a=this.active
+    if(a){
+      if(a.job.id==='escape'&&a.index===1)return null
+      if(a.job.id==='football')return {...this.park.ball,label:'足球'}
+      if(a.job.id==='cats'&&this.goal){const p=this.crowd.pets[this.goal.ref!];return {...p,label:this.goal.label}}
+      if(a.job.id==='escape'){
+        const p=this.park.things.filter(v=>v.course&&!v.knocked).sort((u,v)=>dist(this.p,u)-dist(this.p,v))[0]
+        if(p)return {...p,label:'条纹路锥'}
+      }
+      return this.goal
+    }
+    return this.waypoint
+  }
+  get heatLevel(){return this.heat>68?3:this.heat>34?2:this.heat>0?1:0}
+  get progress(){return badgeCount(this.journal)}
+  get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
+  get lockedIn(){return !!this.parcels||!!this.hoops||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill'].includes(this.active.job.id)}
+  get ridgeLaunch(){return this.journal.hikeBest>0&&dist(this.p,sites.ridge)<13.6&&!this.active}
+  get canTakeOff(){return this.unlockedFlight||this.brew===5||this.ridgeLaunch||(!this.active&&onTower(this.p))}
+  get unlockedFlight(){return !!this.journal.jobs.flight}
+  isLocked(j:Job){return j.id==='finale'&&this.progress<JOB_TARGET}
+  get hasRecord(){return this.journal.score>0||this.journal.km>.015||this.progress>0}
+  sfx(name:Sfx,vol=1){this.send({type:'sfx',name,vol})}
+  toast(title:string,comment?:string,tone:'ok'|'bad'|'plain'|'gold'='plain'){this.send({type:'toast',title,comment,tone})}
+  fx(kind:'confetti'|'spark'|'air'|'paper'|'heart'|'smoke'|'firework'|'dust',at:V2=this.p,y=1,size=1){
+    this.send({type:'fx',kind,x:at.x,z:at.z,y,size})
+  }
+  save(){
+    this.timeSinceSave=0
+    this.send({type:'save'})
+  }
+  private checkActs(){
+    const goals=achProgress(this.journal)
+    for(let i=0;i<achList.length;i++){
+      if(goals[i][0]<goals[i][1]||!addOnce(this.journal.achievements,achList[i][0]))continue
+      this.toast('成就 · '+achList[i][0],achList[i][1]+'   +80 灵感','gold')
+      this.journal.score+=80;this.sfx('collect',.9);this.save()
+    }
+  }
+  begin(){
+    this.send({type:'camera',yaw:0})
+    this.send({type:'place',name:'正大门',zone:'浙大路 38 号',first:false})
+    if(!this.journal.intro){
+      this.introTime=60
+      this.journal.intro=true;this.save()
+    }
+  }
+  private face(yaw:number,pitch?:number){this.p.yaw=yaw;this.send({type:'camera',yaw,pitch})}
+  private dropTemp(){
+    const parked=this.crowd.parked
+    for(let i=parked.length-1;i>=0;i--)if(parked[i].temporary)parked.splice(i,1)
+  }
+  private mount(r:Ride,announce=true){
+    const p=this.p
+    stopPlayer(p)
+    p.ride=r;p.x=r.x;p.z=r.z;p.y=parkedY(r);p.boost=100
+    this.face(r.yaw);this.park.charge=0
+    addOnce(this.journal.rides,r.kind)
+    this.sfx('start',.69)
+    if(announce){
+      this.introTime=0
+      this.toast(rides[r.kind].name,this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · F 收板':'W 加速 · S 刹车或倒车 · F 下车','ok')
+    }
+    if(this.active?.job.id==='cats')this.toast('到猫附近先下车',this.touch?'靠近后点摸猫按钮':'步行靠近后按 E 摸猫')
+  }
+  private dismount(announce=true){
+    const p=this.p,r=p.ride
+    if(!r)return
+    const height=p.y
+    const u=move(p,p.yaw,0,vehicleSpecs[r.kind].width*.5+.84)
+    p.ride=null;stopPlayer(p)
+    const tread=stairsY(u.x,u.z)
+    if(r.deck!==undefined||height-padY(p.x,p.z)>.2&&inDiner(p.x,p.z)){
+      p.y=height
+      if(!this.world.hit(u.x,u.z,.42,height)&&Math.abs((tread!==null?tread+padY(u.x,u.z):this.world.roof(u.x,u.z,height))-height)<.22){p.x=u.x;p.z=u.z}
+    }else{Object.assign(p,this.world.clearSpot(u.x,u.z,.42,p));p.y=groundY(p.x,p.z)}
+    this.sfx('tap')
+    if(announce)this.toast('已下车',r.kind==='board'?'长板随时可取':'停在原地的车可以再骑')
+  }
+  nearestRide(){
+    let best=3.32,index=-1
+    for(let i=0;i<this.crowd.parked.length;i++){
+      const ride=this.crowd.parked[i],d=ridePoint(this.p,ride)
+      if(d<best&&abs(parkedY(ride)-this.p.y)<1.24&&!blocksLine(this.p,ride)){best=d;index=i}
+    }
+    return index
+  }
+  toggleRide(){
+    if(this.lockedIn){this.toast('这次挑战有指定玩法','可从暂停菜单重试或退出');return}
+    if(this.p.gliding||!this.p.grounded){this.toast('着地后再换车');return}
+    if(this.p.ride){this.dismount();return}
+    if(inFlights(this.p.x,this.p.z)){this.toast('楼梯上无法取车');return}
+    if(inShop(this.p.x,this.p.z)&&abovePad(this.p)<3.81){this.toast('到门外再取车');return}
+    if(inDiner(this.p.x,this.p.z)&&abovePad(this.p)>.17&&abovePad(this.p)<9){this.toast('先回到室外','楼上可步行探索');return}
+    const i=this.nearestRide()
+    if(i>=0)this.mount(this.crowd.parked[i])
+    else this.summon('board')
+  }
+  summon(kind:RideKind,force=false,at:V2=this.p,yaw=this.p.yaw){
+    if(!force&&(this.lockedIn||this.p.gliding||!this.p.grounded)){this.toast('当前无法换车');return false}
+    if(!force&&inFlights(this.p.x,this.p.z)){this.toast('楼梯上无法取车','回到空地再换车');return false}
+    if(!force&&inShop(this.p.x,this.p.z)&&abovePad(this.p)<3.81){this.toast('到门外再取车');return false}
+    if(!force&&inDiner(this.p.x,this.p.z)&&abovePad(this.p)>.17&&abovePad(this.p)<9){this.toast('请先走到室外再换车');return false}
+    if(kind==='patrol'&&!this.journal.jobs.escape&&!force){
+      this.toast('完成「路锥大作战」即可呼叫','也可以找找校园里的巡游体验车');return false
+    }
+    const radius=max(.41,vehicleSpecs[kind].length*.5)
+    const p=this.p
+    let pos:V2,deck:number|undefined
+    if(!force&&p.y>groundY(p.x,p.z)+.76){
+      // Test the footprint on the current floor before spawning. The
+      // nearest clear patch at street level may be many storeys below.
+      deck=p.y
+      pos={x:p.x,z:p.z}
+      const clear=[-1,0,1].every(sign=>{
+        const q=move(p,yaw,sign*(radius-.38))
+        return !this.world.hit(q.x,q.z,Math.max(.39,vehicleSpecs[kind].width*.51),p.y+.025)
+          &&abs(this.world.roof(q.x,q.z,p.y)-p.y)<.22
+      })
+      if(!clear){this.toast('这里没有足够的空间','到开阔的平地再换车');return false}
+    }else pos=this.world.clearSpot(at.x,at.z,radius,at)
+    this.dropTemp()
+    const ride:Ride={...pos,deck,yaw,kind,temporary:true}
+    this.crowd.parked.push(ride)
+    this.mount(ride,!force);return true
+  }
+  toggleWings(){
+    if(this.lockedIn){this.toast('挑战中暂时收好纸翼');return}
+    const p=this.p
+    if(p.gliding){p.gliding=false;this.toast('已收起纸翼','再次展开可滑翔');return}
+    if(inFlights(p.x,p.z)&&abovePad(p)<29.98){this.toast('到楼顶再展开纸翼');return}
+    if((inShop(p.x,p.z)&&abovePad(p)<3.8)||(inDiner(p.x,p.z)&&abovePad(p)<9)||(inFirst(p.x,p.z)&&abovePad(p)<4.06)){this.toast('室外才能展开纸翼');return}
+    const launched=p.grounded
+    if(!this.canTakeOff&&(launched||p.y-groundY(p.x,p.z)<1.58)){
+      this.toast('升空后展开纸翼','踩薄荷色弹跳盘升空，或完成「老和山来信」解锁平地起飞')
+      return
+    }
+    const initialClimb=p.vy
+    if(p.ride){p.ride=null}
+    this.tower.reset()
+    startGlide(p)
+    if(launched){p.vy=29;p.y+=.55}
+    else p.vy=clamp(initialClimb,-2.8,17)
+    this.sfx('whoosh');this.toast('纸翼已展开',this.touch?'左右转向 · 下拉抬头 · 按住爬升':'A / D 转弯 · W 俯冲 · S 抬头 · Shift 爬升')
+    this.face(p.yaw)
+  }
+  showMapTarget(x:number,z:number,label:string){
+    if(this.active){this.toast('当前正在追踪委托','先完成委托，或从暂停菜单退出');return}
+    const pt=this.world.clearSpot(x,z,1.35)
+    this.waypoint={...pt,label}
+    this.marked='';this.routeCheck=0;this.introTime=0
+    this.updateRoute()
+    this.sfx('tap')
+  }
+  travel(v:V2,yaw=0,force=false,pitch?:number){
+    if(!force&&(this.parcels||this.hoops||this.active||this.heatLevel)){this.toast('挑战或追逐中无法传送');return false}
+    const p=this.p
+    this.hike.reset();this.tower.reset();this.parcels=null
+    p.ride=null
+    const next=this.world.clearSpot(v.x,v.z,.67)
+    stopPlayer(p);Object.assign(p,next)
+    const floor=shopFloor(p.x,p.z)
+    p.y=max(groundY(p.x,p.z),floor>0?padY(p.x,p.z)+floor:0);p.boost=100
+    this.face(yaw,pitch)
+    this.sfx('whoosh',.83)
+    this.routeCheck=0;this.nearCheck=0;this.introTime=0
+    this.lastPlace=-1
+    return true
+  }
+  rescue(){
+    const a=this.active,p=this.p
+    if(this.parcels){this.parcels=null;this.toast('已结束取件');return}
+    if(a?.job.id==='football'){this.resetBall();this.toast('重新摆球');return}
+    if(a?.job.id==='flight'){this.relaunch();return}
+    if(a?.descent){this.start('downhill');return}
+    if(this.capture>.16){this.toast('先摆脱围堵');return}
+    if(this.resettle>0)return
+    this.hike.reset();this.tower.reset()
+    this.resettle=1.8
+    let low=Infinity,spot:V2|null=null,angle=p.yaw
+    for(const {a,b,road} of this.world.paths){
+      if(road.w<5)continue
+      const t=nearestAlong(p.x,p.z,a,b),pt=vec(line(a,b,t)),d=dist(p,pt)
+      if(d>=low||this.world.hit(pt.x,pt.z,1.5)||blocksLine(p,pt))continue
+      low=d;spot=pt;angle=heading(vec(a),vec(b))
+    }
+    if(!spot){this.toast('附近没有可用道路','请靠近同一侧的道路再试');return}
+    if(abs(wrap(angle-p.yaw))>PI*.5)angle+=PI
+    stopPlayer(p);Object.assign(p,spot);p.y=groundY(p.x,p.z)
+    this.face(angle)
+    if(p.ride)Object.assign(p.ride,spot,{yaw:angle,deck:undefined})
+    this.toast('回到最近的道路','已扶正朝向')
+  }
+  start(id:JobId){
+    const j=jobFor(id)
+    if(this.isLocked(j)){this.toast('毕业展还差 '+(JOB_TARGET-this.progress)+' 枚签名','完成不同委托可以获得签名');return false}
+    this.exitCourt()
+    this.abort(false)
+    this.introTime=0
+    this.clearHeat()
+    this.fireworks=0;this.overrideHour=null
+    this.waypoint=null;this.combo=0;this.chain=0;this.drift=0
+    const [x,z,yaw]=j.starts
+    this.travel({x,z},yaw,true)
+    this.active={job:j,index:0,elapsed:0,remaining:j.time,spilled:0,cones:0,countdown:j.time?2.25:.48,warning:0,strikes:0,lap:[],ballTime:0}
+    if(j.ride)this.summon(j.ride,true,{x,z},yaw)
+    if(j.id==='downhill'){this.active.descent=new Downhill();this.p.boost=0}
+    if(j.id==='escape')this.park.startCourse()
+    if(j.id==='football')this.resetBall()
+    if(j.id==='flight'){
+      startGlide(this.p,55+padY(this.p.x,this.p.z));this.face(PI)
+    }
+    if(j.id==='finale')this.overrideHour=18.35
+    if(j.id==='cats')for(let i=0;i<CATS.length;i++)Object.assign(this.crowd.pets[i],CATS[i])
+    this.park.charge=0
+    this.routeCheck=0;this.marked='';this.updateRoute()
+    this.sfx('ring')
+    return true
+  }
+  abort(announce=true){
+    if(!this.active)return
+    if(this.active.job.id==='escape')this.clearHeat()
+    if(this.active.descent){stopPlayer(this.p);this.p.boost=100}
+    if(this.active.job.id==='flight'&&this.p.gliding){this.p.gliding=false;this.resettle=0}
+    this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
+    if(announce)this.toast('已返回自由探索','随时可以从委托册重新开始')
+  }
+  private end(win:boolean,reason:string){
+    const a=this.active
+    if(!a)return
+    const {job,elapsed}=a
+    const record=this.journal.jobs[job.id],first=!record
+    const b=a.descent,hill=b?{pages:b.count,peak:b.peak,chain:b.bestChain,missed:b.missed}:undefined
+    const best=win&&(!record||(b&&b.count!==this.journal.hillPages?b.count>this.journal.hillPages:record.best>elapsed))
+    const ratio=job.time?elapsed/job.time:0
+    const medal=!win?0:b?(b.count>=16?3:b.count>=12?2:1):(ratio<.65&&a.spilled<27?3:ratio<.86?2:1)
+    const prize=win?Math.round((first?1:.33)*job.prize)+medal*20:0
+    if(win){
+      this.journal.jobs[job.id]={time:elapsed,best:best?elapsed:record!.best,medal:max(medal,record?.medal||0),count:(record?.count||0)+1}
+      this.journal.score+=prize
+      if(job.id==='race'&&best)this.journal.lap=a.lap
+      if(b&&best){this.journal.hillPages=b.count;this.journal.hillLap=b.trail}
+      if(job.id==='cats')this.journal.buddy=0
+      this.fx('confetti',this.p,this.p.y+1.75,3.11)
+      this.sfx('success')
+    }else this.sfx('fail')
+    this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
+    if(b){stopPlayer(this.p);this.p.boost=100}
+    if(job.id==='escape')this.clearHeat()
+    if(job.id==='flight'&&!win){
+      this.p.gliding=false;this.travel({x:job.starts[0],z:job.starts[1]},PI,true)
+    }
+    if(job.id==='finale'&&win){
+      this.fireworks=58;this.overrideHour=19.45;this.send({type:'celebrate'})
+    }
+    this.save()
+    this.send({type:'result',result:{job,win,reason,time:elapsed,best,prize,medal,first,hill}})
+  }
+  private advance(){
+    const a=this.active
+    if(!a)return
+    const current=this.goal
+    this.sfx('ring')
+    this.fx(current?.kind==='air'?'air':'confetti',this.p,this.p.y+1.1,1.2)
+    a.index++;a.warning=0
+    this.p.boost=clamp(this.p.boost+28,0,100)
+    if(a.index>=a.job.goals.length){
+      if(a.job.id==='race'&&a.elapsed>=RIVAL_TIME)this.end(false,'小伍抢先冲线。直道持续加速，弯道提前松开方向。')
+      else this.end(true,a.job.outro)
+    }else{
+      this.routeCheck=0;this.marked='';this.updateRoute()
+      if(a.job.id==='flight')this.p.vy=max(this.p.vy,-1.4)
+      if(current?.kind==='drop')this.toast('热汤送达','下一站 · '+this.goal?.label,'ok')
+      if(current?.kind==='passenger')this.toast('已上车 '+a.index+' / 4','下一站 · '+this.goal?.label,'ok')
+    }
+  }
+  resetBall(){
+    const phase=this.active?.index||0,z=[-178.6,-184,-173.2][phase]||-178.6
+    this.park.reset(this.park.ball,221,z)
+    const yaw=heading(this.park.ball,xy(248,-178.6)),p=this.p
+    stopPlayer(p);Object.assign(p,move(this.park.ball,yaw,-1.8));p.y=groundY(p.x,p.z);this.face(yaw)
+    if(this.active)this.active.ballTime=0
+    this.sfx('whistle',.45)
+  }
+  private relaunch(){
+    const g=this.goal
+    if(!g)return
+    const p=this.p
+    stopPlayer(p)
+    p.x=g.x;p.z=g.z-47
+    startGlide(p,(g.y||12)+4.3)
+    p.boost=100;this.face(PI)
+    this.toast('重新起飞','瞄准前面的风环')
+  }
+  photograph(ref:number){
+    this.sfx('shutter')
+    if(ref<0){
+      if(this.active?.job.id==='photo')this.toast('还没有拍到目标','把目标地标对准画面中央，试着拉远一点')
+      return
+    }
+    if(addOnce(this.journal.photos,ref)){
+      this.journal.score+=50;this.toast('影集 · '+PHOTOS[ref].name,'首次拍摄 +50 灵感','gold');this.save()
+    }
+    if(this.active?.job.id==='photo'&&this.goal?.ref===ref)this.advance()
+  }
+  private activities(dt:number,impact:number){
+    const a=this.active,g=this.goal,p=this.p
+    if(!a||!g)return
+    a.elapsed+=dt;a.warning=max(0,a.warning-dt)
+    if(a.job.time){
+      a.remaining=a.job.time-a.elapsed
+      if(a.remaining<=0){this.end(false,'时间到了。熟悉路线后再跑一次吧。');return}
+    }
+    const id=a.job.id,d=dist(p,g)
+    if(id==='race'){
+      if(a.elapsed*10>=a.lap.length)a.lap.push([p.x,p.y,p.z,p.yaw].map(v=>+v.toFixed(3)))
+      if(a.elapsed>=RIVAL_TIME){this.end(false,'小伍率先冲线。过弯前松一下加速，直道再冲！');return}
+    }
+    if(id==='soup'){
+      const hardTurn=abs(p.steer)*this.currentSpeed
+      if(impact>2.55)a.spilled+=min(31,(impact-1)*2.02)
+      if(hardTurn>11.5)a.spilled+=dt*clamp((hardTurn-11.5)*1.43,0,16)
+      if(a.spilled>=100){this.end(false,'汤洒光了。减速过弯，避开路旁的树。');return}
+    }
+    if(id==='football'){
+      if(a.ballTime>0){
+        a.ballTime-=dt
+        if(a.ballTime<=0)this.resetBall()
+      }
+      return
+    }
+    if(id==='finale')this.overrideHour=18.35+clamp(a.elapsed/150)*.92
+    if(id==='escape'){
+      if(a.index===0&&a.cones>=6){
+        this.trouble(68)
+        this.advance();this.toast('六锥全倒！','甩开巡逻车，清空关注度','gold')
+      }else if(a.index===1&&this.heat<=0)this.advance()
+      return
+    }
+    if(g.kind==='pet'||g.kind==='photo')return
+    if(g.kind==='air'){
+      if(hypot(d,p.y-g.y!)<g.r)this.advance()
+      else if(p.z>g.z+14||!p.gliding||abovePad(p)<3.5)this.relaunch()
+      return
+    }
+    if(d>g.r)return
+    if((g.kind==='passenger'||g.kind==='drop')&&this.currentSpeed>3.35){
+      if(!a.warning){this.toast('减速停靠','低于 12 km/h 自动完成');a.warning=3.5}
+      return
+    }
+    this.advance()
+  }
+  private skate(a:Season,b:Downhill,input:Controls,dt:number){
+    const p=this.p,d=b.d
+    a.elapsed+=dt;a.remaining=max(0,a.job.time-a.elapsed)
+    let finished=false
+    b.step(p,input,dt,a.elapsed,e=>{
+      if(e==='finish'){finished=true;return}
+      if(e==='leap'){this.sfx('whoosh',.48);this.journal.jumps++;return}
+      if(e==='land'){this.sfx('land',.51);this.fx('dust',p,p.y+.06,.54);return}
+      if(e==='miss'){this.sfx('tap',.41);return}
+      this.fx('spark',p,p.y+1.3,1.25)
+      if(e==='double'){this.fx('confetti',p,p.y+1.45,1.6);this.sfx('boost',.73)}
+      this.sfx(e==='double'?'ring':'collect',.72)
+    })
+    this.journal.km+=(b.d-d)*.001
+    this.journal.topSpeed=max(this.journal.topSpeed,b.peak)
+    a.index=b.cursor
+    this.crowd.update(p,dt,this.send,true,-1)
+    if(this.routeCheck<=0){this.routeCheck=.105;this.updateRoute()}
+    if(this.nearCheck<=0){this.nearCheck=.22;this.nearby()}
+    if(finished||a.remaining<=0){
+      const won=finished&&b.count>=PAGE_TARGET
+      this.end(won,won?a.job.outro:finished?'还差 '+(PAGE_TARGET-b.count)+' 页。先瞄准金色讲义，松手就能回中。':'下课铃响了，再试一趟吧。')
+    }
+  }
+  private updateRoute(){
+    const b=this.active?.descent
+    if(b){this.route=[xy(this.p.x,this.p.z),...rollMap.filter(p=>p.d>b.d)];return}
+    const t=this.target,id=this.active?.job.id
+    if(!t||id==='flight'||id==='football'||id==='escape'){this.route=[];return}
+    if(id==='race'){this.route=[xy(this.p.x,this.p.z),t];return}
+    const compact=radiusOf(this.p)<.701
+    const marker=t.label+t.x.toFixed(0)+Number(compact)
+    if(this.marked!==marker||dist(this.p,this.routeStart)>8){
+      this.marked=marker;this.routeStart=xy(this.p.x,this.p.z)
+      this.route=this.nav.path(this.p,t,compact)
+    }
+    this.routeCheck=.57
+  }
+  beginCourt(i:number){
+    const h=HALF_COURTS[i]
+    if(!h||this.active||this.heatLevel||this.p.ride||!this.p.grounded)return false
+    this.hoops=new Hoops(h,this.send)
+    stopPlayer(this.p)
+    Object.assign(this.p,this.hoops.player);this.p.y=groundY(this.p.x,this.p.z)
+    this.route=[];this.waypoint=null;this.introTime=0;this.park.charge=0
+    this.sfx('whistle',.56)
+    this.face(this.p.yaw)
+    this.send({type:'court'})
+    return true
+  }
+  exitCourt(){
+    if(!this.hoops)return
+    this.hoops=null
+    this.face(this.p.yaw);this.sfx('tap');this.nearCheck=0
+    this.send({type:'court'})
+  }
+  private playCourt(round:Hoops,dt:number,input:Controls){
+    this.p.clock+=dt
+    const done=round.end
+    round.step(dt,input)
+    Object.assign(this.p,round.player);this.p.y=groundY(this.p.x,this.p.z)
+    this.crowd.update(this.p,dt,this.send,false,this.journal.buddy)
+    if(!done&&round.end){
+      const j=this.journal
+      round.record=round.score>j.hoopsBest
+      round.justUnlocked=j.hoopsBest<HOOPS_TARGET&&round.score>=HOOPS_TARGET
+      if(round.justUnlocked)this.spring=true
+      round.paid=round.score*6+(round.record?60:0)
+      j.hoopsBest=max(j.hoopsBest,round.score)
+      j.score+=round.paid
+      this.checkActs();this.save()
+    }
+  }
+  get longLens(){return this.journal.eagleBest>=EAGLE_TARGET}
+  finishEagle(round:EagleRound){
+    if(round.mode!=='score'||round.credited)return
+    round.credited=true
+    this.journal.score+=round.prize
+    this.journal.eagleBest=max(this.journal.eagleBest,round.right)
+    this.sfx(round.right>=EAGLE_TARGET?'success':'bell')
+    this.checkActs();this.save()
+  }
+  action():Action|null{
+    const p=this.p,a=this.active
+    if(p.action==='bench')return {kind:'stand',ref:0,label:'起身'}
+    if(p.gliding||!p.grounded)return null
+    if(a?.job.id==='photo'&&this.goal&&dist(p,this.goal)<this.goal.r)return {kind:'photo',ref:this.goal.ref!,label:'打开相机'}
+    if(a?.job.id==='football')return {kind:'ball',ref:0,label:'重新摆球'}
+    if(this.parcels){
+      const i=this.parcels.near(p)
+      return i<0?null:{kind:'parcel',ref:i,label:i===8?'交给店员 · 签收':zoneName(i)+' · 取件'}
+    }
+    if(this.lockedIn)return null
+    const shop=this.shop
+    if(shop>=0)return {kind:'shop',ref:shop,label:activityLabels[shop]}
+    const q=this.crowd
+    if(!p.ride){
+      for(let i=0;i<q.pets.length;i++)if(dist(p,q.pets[i])<3.9&&abs(p.y-groundY(q.pets[i].x,q.pets[i].z))<1.46)return {kind:'cat',label:'摸摸'+q.pets[i].name,ref:i}
+    }
+    if(!a){
+      if(!p.ride&&!this.heatLevel&&abovePad(p)<.52&&inClinic(p.x,p.z)&&dist(p,eyeBoard)<3.462)
+        return {kind:'eagle',label:'求是鹰眼 · 辨方向',ref:0}
+      if(!p.ride&&!this.heatLevel&&!this.tower.guiding&&onTower(p))
+        return {kind:'soar',label:'展开纸翼 · 飞过情人坡',ref:1}
+      if(!this.heatLevel&&this.tower.near(p))return {kind:'outsideSteps',label:this.tower.guiding?'自由转向':'教七外梯 · 沿阶上楼',ref:0}
+      if(!this.heatLevel&&this.hike.canGuide(p))return {kind:'hike',label:this.hike.guide?'自由转向':this.hike.running?'沿阶领跑':'求是小路 · 沿阶领跑',ref:0}
+      if(!p.ride&&this.ridgeLaunch)return {kind:'soar',label:'迎风起飞 · 飞回玉泉',ref:0}
+      if(!p.ride&&abovePad(p)<.32&&!this.heatLevel){
+        const court=nearCourt(p)
+        if(court>=0)return {kind:'hoops',label:'课后七球 · 投篮挑战',ref:court}
+      }
+      if(!p.ride&&abovePad(p)<.68&&dist(p,sites.fountain)<12.5)return {kind:'spray',ref:0,label:this.spray>0?'静静看水面':'许愿 · 让碧玉池喷水'}
+      const counter=this.counter()
+      if(counter!==-1)return {kind:'season',ref:counter,label:windows[counter].name+' · 节气菜单'}
+      if(!p.ride&&abovePad(p)<.58&&dist(p,serving)<3.62)return {kind:'lunch',label:'帮忙打饭 · 限时挑战',ref:0}
+      if(!p.ride&&abs(abovePad(p)-LEVEL)<.26&&inDiner(p.x,p.z)&&p.z< -239)return {kind:'study',label:'自习两小时',ref:0}
+      let nearest=-1,low=5.33
+      for(const [i,j] of JOBS.entries())if(dist(j,p)<low&&abs(p.y-groundY(j.x,j.z))<1.64){low=dist(j,p);nearest=i}
+      if(nearest>=0)return {kind:'offer',ref:nearest,label:JOBS[nearest].title}
+    }
+    if(!p.ride){
+      if(dist(p,PLACES[3])<5.44&&p.y-groundY(p.x,p.z)<1.34)return {kind:'bell',ref:0,label:'在教二门口模仿下课铃'}
+      for(const [i,n] of q.peers.entries()){
+        if(n.npc||n.panic>0)continue
+        if(dist(p,n)<2.3&&Math.abs(p.y-groundY(n.x,n.z))<1.38)return {kind:'talk',ref:i,label:'和'+n.name+'聊聊'}
+      }
+      for(const [i,b] of benchSites.entries())if(dist(p,b)<2.09&&abs(p.y-groundY(b.x,b.z))<1.04)return {kind:'bench',ref:i,label:'坐一会儿'}
+      const r=this.nearestRide()
+      if(r>=0)return {kind:'car',ref:r,label:'使用'+rides[q.parked[r].kind].name}
+    }
+    return null
+  }
+  interact(){
+    if(this.hoops){this.exitCourt();return}
+    const action=this.action()
+    if(!action){this.emote();return}
+    const p=this.p,r=action.ref
+    switch(action.kind){
+      case 'hike':{
+        this.hike.guide=!this.hike.guide
+        if(this.hike.guide){
+          this.face(this.hike.direction(p),-.158)
+          this.toast('求是小路 · 719 阶',this.touch?'摇杆上推沿阶跑，看到提示点跳跃加速':'按住 W 沿阶跑，出现提示时按空格加速')
+        }
+        this.sfx('tap')
+        break
+      }
+      case 'outsideSteps':{
+        if(this.tower.guiding)this.tower.reset()
+        else{
+          this.tower.begin(p)
+          this.face(1.527,.081)
+          this.toast('教七外梯 · 192 阶',this.touch?'上推摇杆自动转弯，左右拨动恢复自由行走':'按住 W 自动转弯，按 A 或 D 恢复自由行走')
+        }
+        this.sfx('tap')
+        break
+      }
+      case 'soar':{
+        p.yaw=heading(p,r?lakeHeading:sites.fountain)
+        this.toggleWings()
+        break
+      }
+      case 'spray':{
+        this.spray=this.spray?0:36
+        this.sfx(this.spray?'ring':'tap')
+        if(this.spray)this.toast('许愿成功','愿下一次选课不用拼手速。','gold')
+        break
+      }
+      case 'hoops':this.beginCourt(r);break
+      case 'shop':this.send({type:'shop',counter:r});break
+      case 'parcel':this.pickParcel();break
+      case 'season':this.send({type:'season',counter:r});break
+      case 'eagle':this.send({type:'eagle'});break
+      case 'lunch':this.send({type:'lunch'});break
+      case 'study':{
+        this.overrideHour=null;this.fireworks=0
+        this.hour=(this.hour+2)%24;this.sfx('ring')
+        this.fx('confetti',p,p.y+1.11,1.06);this.toast('自习结束','两小时过去了，论文标题终于改好了。','ok')
+        break
+      }
+      case 'offer':this.send({type:'activity',job:JOBS[r]});break
+      case 'cat':{
+        const cat=this.crowd.pets[r]
+        p.yaw=heading(p,cat);p.action='wave';p.motion=1
+        this.fx('heart',cat,groundY(cat.x,cat.z)+1,1.4);this.sfx('cat')
+        const first=addOnce(this.journal.cats,r)
+        if(first){this.journal.score+=45;this.save();this.checkActs()}
+        this.toast(cat.name+' · 喵！',first?'第一次见面 +45 灵感':'它还记得你','ok')
+        if(this.active?.job.id==='cats'&&this.goal?.ref===r)this.advance()
+        break
+      }
+      case 'talk':{
+        const n=this.crowd.peers[r];n.talk=2.44;n.angle=heading(n,p);p.yaw=heading(p,n)
+        const [name,text]=n.line?[n.name,n.line]:idleLines[n.seed%idleLines.length]
+        this.journal.talk++;this.send({type:'talk',name,text,face:n.seed})
+        break
+      }
+      case 'car':this.toggleRide();break
+      case 'bench':{
+        const b=benchSites[r]
+        stopPlayer(p);Object.assign(p,move(b,b.yaw,.02));p.y=groundY(p.x,p.z);p.yaw=b.yaw;p.action='bench';p.motion=999999
+        this.send({type:'camera',yaw:p.yaw+PI-.57,pitch:.13})
+        this.toast('偷得浮生半日闲',this.touch?'拖动视角看风景，点起身离开':'按 E 起身，拖动视角看风景')
+        break
+      }
+      case 'stand':{
+        Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z);p.action='none';p.motion=0;this.face(p.yaw)
+        break
+      }
+      case 'bell':this.sfx('bell');this.crowd.provoke(p,this.send);this.toast('提前下课！','有人已经冲向了食堂。','gold');this.trouble(12);break
+      case 'ball':this.resetBall();break
+      case 'photo':this.send({type:'photo'});break
+    }
+  }
+  emote(){
+    if(this.p.ride){this.horn();return}
+    this.p.action=this.p.action==='dance'?'wave':'dance';this.p.motion=this.p.action==='dance'?4:.92
+    this.fx('confetti',this.p,this.p.y+1.5,.94);this.sfx('tap')
+  }
+  horn(){
+    if(!this.p.ride)return
+    this.sfx(this.p.ride.kind==='bike'?'bell':'horn',.61)
+    this.crowd.provoke(this.p,this.send)
+    if(!this.active&&this.soundwave&&this.echo<=0&&this.journal.lunchBest>=LUNCH_TARGET){
+      this.echo=3.5;this.park.shockwave(this.p,this.hit)
+      this.send({type:'fx',kind:'wave',x:this.p.x,y:this.p.y+.249,z:this.p.z,size:12.5})
+      this.sfx('whoosh',.85)
+    }
+    if(this.clock-this.lastSound<1.71)this.trouble(8)
+    this.lastSound=this.clock
+  }
+  private trouble(delta:number){
+    if(this.active?this.active.job.id!=='escape':this.friendly)return
+    const old=this.heatLevel
+    this.heat=clamp(this.heat+delta,0,100);this.cooling=0;this.strike=0
+    if(this.heatLevel>old){
+      this.sfx('alarm',.54)
+      this.toast(['','巡逻车出动','注意，增援到了','全校关注'][this.heatLevel],'摆脱视线或拉开距离','bad')
+    }
+  }
+  clearHeat(){
+    this.heat=this.cooling=this.strike=this.capture=0;this.seen=false;this.crowd.police.length=0
+  }
+  private chase(dt:number){
+    if(this.heat<=0)return
+    const p=this.p
+    const {near,seen,closest}=this.crowd.pursuit(p,this.heat,dt)
+    this.seen=seen
+    this.strike+=dt
+    if(!seen||closest>27)this.cooling+=dt*(closest>55?1.8:1)
+    else if(closest>17)this.cooling+=dt*.31
+    else this.cooling=max(0,this.cooling-dt*.88)
+    this.capture=clamp(this.capture+(near&&this.currentSpeed<6.77?dt*.49:-dt*.72))
+    if(this.capture>=.999){
+      this.clearHeat();this.comboTTL=0;this.chain=this.combo=0
+      if(this.active?.job.id==='escape')this.end(false,'被巡逻车拦下了。多拐几个弯，别停在树下。')
+      else{
+        this.toast('被拉去听了两分钟安全讲座','下次记得给路锥留个位置。','bad')
+        this.sfx('whistle');this.travel({x:-5,z:-16},0,true)
+      }
+    }else if(this.cooling>=ESCAPE_TIME){
+      this.journal.escaped++
+      this.journal.score+=75*this.heatLevel
+      this.toast('成功溜走','+'+75*this.heatLevel+' 灵感 · 校园恢复宁静','ok')
+      this.sfx('success',.76);this.clearHeat();this.save()
+    }
+  }
+  private stunt(label:string,points:number){
+    this.trick=label;this.chain=min(8,this.chain+1)
+    this.combo+=Math.ceil(points*(1+.26*(this.chain-1)));this.comboTTL=3.6
+    this.journal.bestCombo=max(this.journal.bestCombo,this.combo)
+  }
+  private hit=(t:SolidProp,speed:number,plane:boolean)=>{
+    const first=!t.knocked
+    if(t.course&&this.active?.job.id==='escape'&&first)this.active.cones++
+    if(!first||speed<2||!this.p.ride&&!plane&&speed<5.65)return
+    this.fx(this.paintStorm?'confetti':t.kind==='box'?'paper':'spark',t,groundY(t.x,t.z)+t.y+.64,1)
+    this.stunt(plane?'纸机命中':t.kind==='box'?'拆快递':t.kind==='cone'?'路锥起飞':'物理实验',plane?55:22)
+    this.trouble(t.course&&this.active?.job.id==='escape'?2.4:plane?5:8.7)
+  }
+  private nearby(){
+    const p=this.p
+    let next=0,low=Infinity
+    PLACES.forEach((place,i)=>{
+      const drive=driveEntrances[i]
+      const d=min(dist(p,place),dist(p,PINS[i]),drive?dist(p,drive):Infinity)
+      if(d<low){low=d;next=i}
+    })
+    this.place=next
+    if(low<31&&p.y-groundY(p.x,p.z)<48){
+      const first=addOnce(this.journal.places,next)
+      if(first){this.journal.score+=25;this.save()}
+      if(first||next!==this.lastPlace&&this.gateCheck<=0){
+        this.lastPlace=next
+        this.gateCheck=6.1
+        this.send({type:'place',name:PLACES[next].name,zone:PLACES[next].zone,first})
+      }
+    }
+    if(!this.active?.descent&&p.y-groundY(p.x,p.z)<2.87)SEALS.forEach(([x,z],i)=>{
+      if(hypot(p.x-x,p.z-z)>2.38||!addOnce(this.journal.seals,i))return
+      this.journal.score+=50;this.fx('confetti',xy(x,z),groundY(x,z)+1.66,1.3)
+      this.toast(`纪念章 ${this.journal.seals.length} / ${SEALS.length}`,'拾取成功  +50 灵感','gold');this.sfx('collect');this.save()
+    })
+    if(this.waypoint&&dist(p,this.waypoint)<4.8){
+      this.toast('已抵达 · '+this.waypoint.label);this.waypoint=null;this.route=[];this.sfx('tap')
+    }
+    this.checkActs()
+  }
+  tick(dt:number,input:Controls){
+    const p=this.p,a=this.active
+    this.clock+=dt
+    this.journal.hours+=dt/3600
+    this.resettle=max(0,this.resettle-dt)
+    if(this.parcels){
+      const event=this.parcels.step(dt,p)
+      if(event){
+        this.parcels=null;this.sfx('fail',.58)
+        this.toast(event==='timeout'?'取件时间到了':'已离开驿站','回服务台可以再来一次')
+      }
+    }
+    if(this.teaActive){
+      this.teaSeconds=max(0,this.teaSeconds-dt)
+      if(this.teaSeconds===0)this.toast(this.drink>2?'咖啡喝完了':'茶喝完了',this.drink>2?'新桥门和智泉路的瑞幸都能续杯。':'两家古茗还有另外两款，等你来尝。')
+    }
+    if(this.mealActive){
+      this.remainingMeal=max(0,this.remainingMeal-dt)
+      if(this.remainingMeal===0)this.toast(windows[courseOf(this.meal)].effect+'已结束','回一食堂试试另一道菜')
+    }
+    this.echo=max(0,this.echo-dt)
+    this.spray=max(0,this.spray-dt)
+    this.introTime=max(0,this.introTime-dt)
+    if(this.options.autoTime)this.hour=(this.hour+dt/72)%24
+    if(this.fireworks>0){
+      this.fireworks-=dt
+      if(this.fireworks<=0)this.overrideHour=null
+      else if(this.random()<dt*1.4){
+        this.fx('firework',xy(306+this.random()*60,-340+this.random()*55),35+this.random()*40,3.1);this.sfx('firework',.21)
+      }
+    }
+    if(this.hoops){this.playCourt(this.hoops,dt,input);return}
+    if(a&&a.countdown>0){
+      const last=Math.ceil(a.countdown)
+      a.countdown=max(0,a.countdown-dt)
+      if(!a.countdown)this.sfx('start')
+      else if(last>Math.ceil(a.countdown))this.sfx('tap')
+      return
+    }
+    this.timeSinceSave+=dt
+    if(this.timeSinceSave>18)this.save()
+    this.nearCheck-=dt;this.routeCheck-=dt;this.gateCheck-=dt;this.fence-=dt;this.bigImpact-=dt
+    if(a?.descent){this.skate(a,a.descent,input,dt);return}
+    if(p.action==='bench'){
+      if(abs(input.x)+abs(input.forward)>.1||input.jump)this.interact()
+      else p.clock+=dt
+    }
+    let impact=0
+    if(p.action!=='bench'){
+      if(a||p.ride||p.gliding||this.heatLevel){
+        if(this.hike.guide||this.hike.armed)this.hike.reset()
+        this.tower.reset()
+      }else if(this.tower.guiding||this.tower.landing){
+        input=this.tower.steer(p,input,dt)
+      }else if(p.z< -705){
+        input=this.hike.steer(p,input)
+        if(input.jump&&this.hike.pulse()){
+          input={...input,jump:false}
+          this.sfx('boost',.82);this.fx('air',p,p.y+.35,1.15)
+        }
+      }
+      if(p.grounded)this.springSpent=false
+      if((this.spring||this.brew===4)&&!a&&!p.ride&&!p.gliding&&!p.grounded&&input.jump&&!this.springSpent&&p.air>.112&&p.vy<6.9){
+        p.vy=this.moon||this.flavor===0||this.brew===0?12.95:8.26;this.springSpent=true;p.jumpLock=.166
+        this.sfx('boost',.76);this.fx('air',p,p.y+.17,1.6)
+      }
+      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,(this.endless&&!a)||this.flavor===3||this.brew===3,!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1)
+      if(this.tower.finished(p)){
+        p.vx=p.vz=p.speed=0
+        this.face(heading(p,lakeHeading),.342)
+        this.toast('教七 · 从空中看情人坡','展开纸翼，向教八的方向飞吧','ok')
+        this.sfx('ring')
+      }
+      impact=stats.impact
+      if(this.bigImpact<=0){
+        for(const vehicle of [...this.crowd.traffic,...this.crowd.parked]){
+          if(vehicle===p.ride||dist(vehicle,p)>5||abs(p.y-parkedY(vehicle))>1.65)continue
+          const spec=vehicleSpecs[vehicle.kind]
+          const dx=p.x-vehicle.x,dz=p.z-vehicle.z
+          const along=clamp(dx*sin(vehicle.yaw)-dz*cos(vehicle.yaw),-(spec.length-spec.width)*.48,(spec.length-spec.width)*.48)
+          const contact=move(vehicle,vehicle.yaw,along)
+          const sep=dist(p,contact),rad=radiusOf(p)+spec.width*.47
+          if(sep>=rad||!sep)continue
+          const nx=(p.x-contact.x)/sep,nz=(p.z-contact.z)/sep
+          const delta=rad-sep
+          const toward=-(p.vx*nx+p.vz*nz)
+          if(p.ride&&toward>2.4){
+            impact=max(impact,toward)
+            p.vx+=nx*toward*.57;p.vz+=nz*toward*.57
+            if('pause' in vehicle){vehicle.pause=1.63}
+            else{
+              const u=vehicle.x-nx*.77,v=vehicle.z-nz*.77
+              if(!this.world.hit(u,v,spec.width/2)){vehicle.x=u;vehicle.z=v}
+            }
+          }
+          if(!this.world.hit(p.x+nx*delta,p.z+nz*delta,radiusOf(p))&&!blocksLine(p,{x:p.x+nx*delta,z:p.z+nz*delta})){
+            p.x+=nx*delta;p.z+=nz*delta
+          }
+        }
+      }
+      if(stats.edge&&this.fence<=0){this.toast('到达本次漫游边界','转身继续探索玉泉，或打开地图');this.fence=5}
+      if(p.stuck>1.28&&this.fence<=0){this.toast('卡住了？',this.touch?'点右上角的重置按钮回到道路':'按 R 回到就近道路');this.fence=8}
+      if(impact>3.84&&this.bigImpact<=0&&p.ride){
+        this.sfx('crash',min(.96,impact*.083));this.bigImpact=.43
+        this.send({type:'shake',power:clamp(impact*.018,.059,.34)})
+        this.fx('spark',p,p.y+.49)
+        if(impact>8.2)this.trouble(9)
+      }
+      if(stats.land>.47){
+        const jump=dist(p,p.airStart)
+        if(jump>2.84){
+          this.journal.jumps++;this.journal.longJump=max(this.journal.longJump,jump)
+          this.stunt('飞跃 '+Math.floor(jump)+' 米',min(200,12+jump*3.6))
+          this.fx('dust',p,p.y+.2,1.25)
+        }
+      }
+      if(p.sliding&&abs(p.steer)>.15){
+        this.drift+=stats.moved
+        if(this.drift>4){this.stunt('漂移',26);this.drift=0}
+      }else this.drift=0
+      if(!p.ride&&p.grounded&&this.currentSpeed>1.6&&this.clock-this.lastStep>clamp(1.46/this.currentSpeed,.235,.43)){
+        this.sfx('step',.24);this.lastStep=this.clock
+      }
+      this.journal.km+=stats.moved*.001
+      this.journal.topSpeed=max(this.journal.topSpeed,this.currentSpeed*3.6)
+    }
+    if(this.comboTTL>0){
+      this.comboTTL-=dt
+      if(this.comboTTL<=0){this.journal.score+=Math.round(this.combo*.21);this.combo=this.chain=0}
+    }
+    this.crowd.update(p,dt,this.send,false,a?.job.id==='cats'?-1:this.journal.buddy)
+    const match=a?.job.id==='football'
+    const goal=this.park.update(p,input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)
+    if(goal==='goal'&&(!match||!a.ballTime)){
+      this.journal.goals++;this.fx('confetti',this.park.ball,groundY(this.park.ball.x,this.park.ball.z)+1.71,2.43);this.stunt('球进了',125)
+      if(match){this.advance();if(this.active)this.active.ballTime=1.25}
+      else{this.park.reset(this.park.ball);this.sfx('success');this.toast('好球！','去西弯道挑战移动门将','gold')}
+    }else if(goal&&match&&!a.ballTime){a.ballTime=1.17;this.toast(goal==='save'?'门将扑出！':'差一点！','重新摆球中')}
+    if(!this.active&&!this.heatLevel&&(p.z< -705||this.hike.armed||this.hike.guide)){
+      const progress=this.hike.after(dt,p)
+      if(progress==='off')this.toast('已离开石阶','回到求是小路入口可重新计时')
+      if(progress==='finish'){
+        const t=this.hike.elapsed,best=this.journal.hikeBest
+        const record=!best||t<best
+        if(record)this.journal.hikeBest=t
+        this.journal.score+=60+10*this.hike.hits+(best?0:100)
+        this.fx('confetti',p,p.y+1.82,2.12);this.sfx('success')
+        this.toast((record?'登阶新纪录 · ':'登阶完成 · ')+t.toFixed(2)+' 秒','加速 '+this.hike.hits+' / 7　·　山脊可乘纸翼回校','gold')
+        this.hike.reset();this.save()
+      }
+    }
+    this.chase(dt)
+    if(this.active)this.activities(dt,impact)
+    if(this.nearCheck<=0){this.nearCheck=.11;this.nearby()}
+    if(this.routeCheck<=0){this.routeCheck=.61;this.updateRoute()}
+    if(this.route.length>1){
+      // The minimap and ground arrows share the same remaining path.
+      while(this.route.length>2){
+        const [a,b,next]=this.route
+        if(dist(p,b)>2.45&&(p.x-b.x)*(b.x-a.x)+(p.z-b.z)*(b.z-a.z)<0)break
+        if(dist(p,b)>8.5&&dist(p,next)>dist(b,next))break
+        this.route.shift()
+      }
+    }
+  }
+}
