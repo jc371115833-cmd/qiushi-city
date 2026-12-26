@@ -4,6 +4,19 @@
 
 除特别标注外，在仓库的 `game/` 下运行。首次安装或锁文件改变时用 `npm ci`。Windows PowerShell 可以用 `npm.cmd`、`npx.cmd`。
 
+## GitHub 上会运行什么
+
+[verify.yml](../.github/workflows/verify.yml) 在指向 `main` 的 PR 及 `main` 推送上触发。[检查历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)列出运行结果。Linux 作业会核对本批提交说明，运行 5 组说明工具测试、`npm ci` 与 `npm run package:local`。打包文件只存在于临时工作目录。
+
+界面、交互或资源加载变更仍需本机浏览器复测。首次通过的[完整快照](https://github.com/jc371115833-cmd/qiushi-city/tree/23f95d5489e5ede9aee8baed12bdd8836d42978d)可用于对照回归。要验证旧版本，在仓库根目录执行下列命令，在旁边的新目录中打开游戏即可。不要在已有文件的同名目录上操作。
+
+```sh
+git worktree add --detach ../qiushi-baseline 23f95d5489e5ede9aee8baed12bdd8836d42978d
+cd ../qiushi-baseline/game
+npm ci
+npm run dev
+```
+
 ## 选择检查范围
 
 | 改动 | 命令 | 应关注的结果 |

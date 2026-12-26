@@ -6,9 +6,11 @@
 
 **非官方 3D 单人网页游戏** · TypeScript · Three.js · Vite · 键鼠与触控 · 本地存档
 
-[开发文档](docs/index.md) · [参与协作](CONTRIBUTING.md) · [AI 开发规则](AGENTS.md) · [版本记录](CHANGELOG.md) · [地图校核](game/地图校核.md)
+[开发文档](docs/index.md) · [参与协作](CONTRIBUTING.md) · [AI 开发规则](AGENTS.md) · [版本记录](CHANGELOG.md) · [自动检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml) · [地图校核](game/地图校核.md)
 
 ## 从 GitHub 开始
+
+日常开发使用 `main` 的最新内容。要复现最初可协作的版本，可查看[1.0.0 完整快照](https://github.com/jc371115833-cmd/qiushi-city/tree/23f95d5489e5ede9aee8baed12bdd8836d42978d)和[首次 Linux 验收结果](https://github.com/jc371115833-cmd/qiushi-city/actions/runs/51980392306)。
 
 团队成员需要仓库读取权限和 Node.js 24。第一次在本机运行以下命令。已有项目文件时，从项目根目录进入 `game` 即可。
 

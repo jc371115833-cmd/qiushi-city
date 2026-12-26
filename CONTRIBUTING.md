@@ -4,6 +4,8 @@
 
 ## 分工与分支
 
+这是私有仓库。先让仓库所有者邀请你的 GitHub 账号，接受邀请后再克隆。网页能打开仓库而命令行提示找不到时，确认 Git 客户端使用的账号也获得了权限。不要在聊天、远端地址或仓库里粘贴个人访问令牌。
+
 先在 [Issues](https://github.com/jc371115833-cmd/qiushi-city/issues) 写一件可以验收的事，标清地点、期望行为和复现方法。认领前看有没有同学在改同一块。改地标时约定好谁维护坐标、谁维护模型，并在同一个 PR 中验证结果。
 
 从仓库根目录开始。先确认当前目录、分支和已有改动。如果有未完成工作，先协调或使用单独工作树。下面以修复某处坡道为例。
@@ -49,6 +51,8 @@ git push -u origin HEAD
 **可选的本地拦截**　读完 [.githooks/commit-msg](.githooks/commit-msg) 和[检查脚本](game/tools/commit-note.mjs)后，先查 `git config --show-origin --get core.hooksPath` 和 `.git/hooks/` 中是否已有自定义钩子。没有时可运行 `git config --local core.hooksPath .githooks`。已有钩子时将检查命令接入现有流程，避免覆盖同学的配置。克隆代码本身不会启用钩子。只在自己启用过且没有后续自定义设置时，用 `git config --local --unset core.hooksPath` 撤回。无需修改全局 Git 设置。
 
 ## 发起 Pull Request
+
+向 `main` 提交 PR 或向 `main` 推送时，[校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)会核对每个新增非合并提交的正文与路径，并重新安装、构建、跑测试、打包。打开 PR 的 Checks 查看失败步骤。若说明校验失败，先核对日志中的提交编号与漏写路径。请在推送前检查每个本地提交，避免需要重做共享历史。
 
 1. 以 `main` 为目标分支，使用 [PR 模板](.github/pull_request_template.md)。说明解决的问题，关联 Issue，填写改前、改后、复现与验收步骤。界面或地图变化附相同机位和视口的前后截图，去掉身份信息。
 2. 请另一位同学读关键差异并实际走一次用户路径。重点确认键鼠和触控、镜头、碰撞、存档及异常退出。检查通过也需要人工判断内容是否真实。

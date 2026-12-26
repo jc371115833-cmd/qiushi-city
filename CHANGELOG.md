@@ -4,7 +4,7 @@
 
 ## 1.0.0 · 玉泉放学后
 
-2026-12-26（UTC）建立首个协作基线。[源码提交 1172cca](https://github.com/jc371115833-cmd/qiushi-city/commit/1172cca331f264184f771f8d1be3279b9d5b8a4b) · [本地验收步骤](docs/testing.md)
+2026-12-26（UTC）建立首个协作基线。[1.0.0 完整快照](https://github.com/jc371115833-cmd/qiushi-city/tree/23f95d5489e5ede9aee8baed12bdd8836d42978d) · [源码提交 1172cca](https://github.com/jc371115833-cmd/qiushi-city/commit/1172cca331f264184f771f8d1be3279b9d5b8a4b) · [本地验收步骤](docs/testing.md)
 
 ### 可以游玩
 
@@ -15,6 +15,7 @@
 ### 开发基线
 
 - 随源码保存投影地图和起伏数据。无需原始航片、地图服务密钥或 Python 即可运行游戏。构建产物按需在本机生成。
+- [GitHub Actions 上的 Linux 检查](https://github.com/jc371115833-cmd/qiushi-city/actions/runs/51980392306)从仓库检出代码，完成提交路径校验、5 项说明工具测试、121 项游戏测试和两种离线格式打包。仓库中没有部署步骤。
 - 在 Windows 上用 Node.js 24 从全新目录完成构建、121 项游戏自动测试、单文件断网运行和 ZIP 子目录运行。浏览器内通过十项委托及教七键盘与模拟触控路线。
 
 ### 已知边界
