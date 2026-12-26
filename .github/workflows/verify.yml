@@ -1,0 +1,48 @@
+name: 校园游戏检查
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qiushi-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: 提交说明、游戏测试和离线打包
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出变更历史
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 使用项目指定的 Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: 校验本次提交的说明和路径
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node --test game/tools/commit-note.test.mjs
+          node game/tools/commit-note.mjs range "$BASE_SHA" "$HEAD_SHA"
+
+      - name: 按锁文件安装
+        working-directory: game
+        run: npm ci --no-audit --no-fund
+
+      - name: 类型检查、构建、模拟测试与离线打包
+        working-directory: game
+        run: npm run package:local
