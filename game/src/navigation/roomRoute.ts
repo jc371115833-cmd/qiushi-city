@@ -115,7 +115,7 @@ function portal(f:Floor,at:Local,to:Stop){
   const lower=inLower(at,f),dest=inLower(to,to.level)
   if(lower===dest&&to.level===f)return
   if(lower||dest&&f===2)return flights[2]
-  if(f===1||f===2&&to.level===1)return flights[1]
+  return f===1||f===2&&to.level===1?flights[1]:undefined
 }
 export type Leg={level:Floor,goal:Local,label:string,via:'lift'|'steps'|'end',path:Local[],length:number}
 export class RoomRoute{

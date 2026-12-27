@@ -11,7 +11,6 @@ export type Station=V2 & {s:number,yaw:number,h:number}
 export type Flag=Station & {side:number,label:string,r:number}
 const halfRoad=2.75
 export const ribbon=8.6,centre=ribbon/2
-export const bellSide=1.17
 const round=(x:number)=>Math.round(x*1000)*.001
 
 // Arc length in projected metres on the same two ways used by hillRoads.

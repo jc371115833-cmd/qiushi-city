@@ -13,8 +13,8 @@ export const hallLocal=({x,z}:V2)=>({u:(x-TX)*c+(z-TZ)*s,d:(x-TX)*s-(z-TZ)*c})
 export const arc=(a:number,r:number):Point=>[r*sin(a),r*cos(a)]
 export const hallPoly=(p:Point[])=>p.map(([u,d])=>hallPt(u,d))
 export const foyerY=.923,frontY=.42,stageY=1.5
-export const balconyDoor=30.85,stageEdge=54.21,screenD=65.82
-export const entry=23.02,porch=20.637,doorWidth=3.829,stepStart=17.7,stepRun=.412
+export const stageEdge=54.21,screenD=65.82
+export const entry=23.02,porch=20.637,stepStart=17.7,stepRun=.412
 export const stairBase=.032,stepRise=(foyerY-stairBase)/5
 export const bowlStart=31.02,roomDepth=67.46
 export const pitPitch=.971,pitStep=.118
@@ -22,7 +22,6 @@ export const rearY=frontY+18*pitStep
 export const rearLevel=8.34,tierFront=42.23,tierPitch=1.035,tierStep=.224,tierY=rearLevel-8*tierStep
 export const sideStairs=7.85,stageRun=.319
 export const houseVisit={...hallPos(-3.116,-7.691),yaw:axis+.089}
-export const spotlight={...hallPos(0,55.762),y:baseY+stageY,yaw:axis+Math.PI}
 export const apron=(u:number)=>stageEdge+.01442*u*u
 export const rankWidth=(d:number)=>14.73-clamp((d-31.2)/24)*3.938
 export const entryPath:Point[]=[hallPt(0,-2.39),hallPt(0,5.63),hallPt(0,17.08)]

@@ -8,15 +8,35 @@ from pathlib import Path
 
 GAME = Path(__file__).resolve().parents[2] / "求是之城-双击游玩.html"
 NETWORK = ipaddress.ip_network("10.0.0.0/8")
-HOST = ipaddress.IPv4Address(sys.argv[1])
 PORT = 8765
-if HOST not in NETWORK:
-    raise SystemExit("Expected a 10.x campus address")
+MARKER = b"<!-- yuquan-after-class / self-contained -->"
 
 
 class Preview(ThreadingHTTPServer):
     request_queue_size = 32
-    slots = threading.BoundedSemaphore(24)
+    allow_reuse_address = False
+
+    def __init__(self, address, game=GAME):
+        if ipaddress.IPv4Address(address[0]) not in NETWORK:
+            raise ValueError("Expected a 10.x campus address")
+        self.game = game
+        self.lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(24)
+        self.snapshot = None
+        self.read_game()
+        super().__init__(address, Page)
+
+    def read_game(self):
+        with self.lock:
+            stamp = self.game.stat().st_mtime_ns
+            if self.snapshot and self.snapshot[0] == stamp:
+                return self.snapshot
+            data = self.game.read_bytes()
+            if (stamp != self.game.stat().st_mtime_ns or MARKER not in data[:512]
+                    or not data.rstrip().lower().endswith(b"</html>")):
+                raise ValueError("Missing complete game build")
+            self.snapshot = (stamp, data, gzip.compress(data, compresslevel=3))
+            return self.snapshot
 
     def verify_request(self, request, client):
         request.settimeout(20)
@@ -40,15 +60,21 @@ class Page(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
-        if self.headers.get("Host") != f"{HOST}:{PORT}":
+        host, port = self.server.server_address
+        if self.headers.get_all("Host") != [f"{host}:{port}"]:
             self.send_error(403)
             return
         if self.path.split("?", 1)[0] not in ("/", "/index.html"):
             self.send_error(404)
             return
-        refresh()
-        compressed = "gzip" in self.headers.get("Accept-Encoding", "")
-        body = snapshot[2 if compressed else 1]
+        try:
+            _, raw, zipped = self.server.read_game()
+        except (ValueError, OSError):
+            self.send_error(503)
+            return
+        encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
+        compressed = any(token.strip() == "gzip" for token in encodings)
+        body = zipped if compressed else raw
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -61,27 +87,14 @@ class Page(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
 
-lock = threading.Lock()
-snapshot = (None, b"", b"")
-
-
-def refresh():
-    global snapshot
-    with lock:
-        try:
-            stamp = GAME.stat().st_mtime_ns
-            if stamp == snapshot[0]:
-                return
-            data = GAME.read_bytes()
-            if stamp == GAME.stat().st_mtime_ns and data.rstrip().lower().endswith(b"</html>"):
-                snapshot = (stamp, data, gzip.compress(data, compresslevel=3))
-        except OSError:
-            if not snapshot[0]:
-                raise
-
-
-refresh()
-if not snapshot[0]:
-    raise SystemExit("Missing complete game build")
-with Preview((str(HOST), PORT), Page) as server:
-    server.serve_forever()
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: campus_preview.py 10.x.x.x")
+    try:
+        with Preview((sys.argv[1], PORT)) as server:
+            print("http://%s:%d/" % server.server_address, flush=True)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from None

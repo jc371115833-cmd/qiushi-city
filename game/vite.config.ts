@@ -9,7 +9,8 @@ function webChunk(id:string){
   if(name.startsWith('data/'))return 'map-data'
   if(name.startsWith('art/')||name.startsWith('textures/')||name==='client/driverView.ts')return 'models'
   if(name==='audio/theatre.mp3'||/^(world|activities|simulation|navigation)\//.test(name)||
-    /^(game|math|content|save|state|format|environment)\.ts$/.test(name))return 'simulation'
+    /^(game|math|content|progress|save|state|format|environment)\.ts$/.test(name))return 'simulation'
+  return undefined
 }
 
 export default defineConfig(({mode})=>({

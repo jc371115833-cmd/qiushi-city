@@ -83,6 +83,7 @@ export function spectator(p:V2&{y:number}){
     const j=clamp(Math.floor((d-wingTier)/wingRow)+1,1,4)
     return spot(x,wingTier+j*wingRow+.128,wingFloor(j-1)-.058,wingTier+(j-.575)*wingRow,wingFloor(j-1))
   }
+  return undefined
 }
 
 function standSolids(w:Campus){

@@ -22,7 +22,7 @@ export class Reading{
   private exit?:V3&{yaw:number}
   chapter=-1
   destination?:Stop
-  constructor(private g:Game,private achievements:()=>void){}
+  constructor(private g:Game){}
   get reading(){return this.exit!==undefined&&this.g.p.action==='bench'}
   get active(){return this.chapter>=0}
   get status(){return this.g.journal.bookNotes[this.chapter]}
@@ -40,7 +40,7 @@ export class Reading{
     if(this.active)return this.entry.to
     if(this.destination)return this.destination
     if(this.g.waypoint)return entrance
-    if(this.level<=2&&localLibrary(this.g.p).d<27.45)return desk
+    return this.level<=2&&localLibrary(this.g.p).d<27.45?desk:undefined
   }
   get leg(){
     const target=this.target
@@ -142,7 +142,6 @@ export class Reading{
       g.journal.bookNotes[chapter]=[0,0,0]
       this.chapter=-1
       g.fx('paper',g.p,g.p.y+1.34,1.43)
-      this.achievements()
     }
     g.sfx(last?'success':'collect',.75);g.save()
     return {chapter,step,prize,record,elapsed,errors}

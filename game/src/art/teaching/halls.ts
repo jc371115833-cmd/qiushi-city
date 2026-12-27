@@ -20,7 +20,6 @@ import { palaceRoof, towerRoof, terrace } from './hallsRoofs'
 import { portico, sideDoor } from './hallsEntries'
 
 export { setHallNight } from './hallsAtlas'
-export { hallDoors }
 
 type Finish = 'standard' | 'front' | 'side' | 'tower' | 'late' | 'wing' | 'secondary' | 'door' | 'blind' | 'party' | 'return'
 type Edge = [number, number, Finish?]

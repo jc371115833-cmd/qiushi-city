@@ -1,5 +1,6 @@
 import {build} from 'vite'
-import {readFile,writeFile,stat} from 'node:fs/promises'
+import {lstatSync} from 'node:fs'
+import {readFile,writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {zipSync,unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 import assert from 'node:assert/strict'
@@ -10,11 +11,15 @@ process.chdir(root)
 const single='../求是之城-双击游玩.html'
 const web='../求是之城-网页包.zip'
 const tag='<!-- yuquan-after-class / self-contained -->'
-async function exists(f){try{return (await stat(f)).isFile()}catch(err){if(err.code==='ENOENT')return false;throw err}}
-if(await exists(single)){
+function exists(file){
+  const entry=lstatSync(file,{throwIfNoEntry:false})
+  if(entry&&!entry.isFile())throw new Error('打包目标必须是普通文件 '+file)
+  return !!entry
+}
+if(exists(single)){
   if(!(await readFile(single,'utf8')).includes(tag))throw new Error('同名文件不是本项目生成的离线版，请检查 '+single)
 }
-if(await exists(web)){
+if(exists(web)){
   const zip=unzipSync(await readFile(web),{filter:f=>f.name==='YUQUAN.txt'})
   if(!zip['YUQUAN.txt'])throw new Error('同名压缩包不是本项目生成的网页版，请检查 '+web)
 }
@@ -57,7 +62,8 @@ for(const asset of assets){
   const refs=(await readFile(path.join('dist',asset),'utf8')).match(/[\w-]+\.(?:webp|mp3|woff2|ttf)\b/g)||[]
   for(const n of refs)assert.ok(assets.has('assets/'+n),n+' missing from release')
 }
-const bundle=zipSync(files,{level:8})
+// ZIP stores a local date for every entry. A fixed date keeps identical builds identical.
+const bundle=zipSync(files,{level:8,mtime:new Date(2000,0,1)})
 const verify=unzipSync(bundle)
 for(const n of Object.keys(files))assert.deepEqual(files[n],verify[n])
 await writeFile(single,page)

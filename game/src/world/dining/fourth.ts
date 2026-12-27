@@ -83,6 +83,7 @@ export function fourthOrder(p:V3){
     if(d>pass-1.732&&d<pass&&u>counterStart&&u<hotEnd)return portions[1]
   }
   if(abs(p.y-base)<.297&&d>pass-2.317&&d<pass&&u>counterStart&&u<counterEnd)return portions[0]
+  return undefined
 }
 export function fourthSteps(x:number,z:number){
   if(x<596||x>607||z< -278||z> -270)return 0

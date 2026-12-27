@@ -12,7 +12,7 @@ export class Seminar{
   private back?:ReturnSpot
   chair=-1
   gold=false
-  constructor(private g:Game,private earned:()=>void){}
+  constructor(private g:Game){}
   get seated(){return this.chair!==-1}
   get available(){
     const g=this.g,p=g.p
@@ -95,6 +95,6 @@ export class Seminar{
     j.score+=r.paid
     j.paperBest=Math.max(j.paperBest,r.score)
     if(r.unlocked)this.gold=true
-    this.earned();g.save()
+    g.save()
   }
 }

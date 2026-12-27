@@ -61,6 +61,7 @@ export function solidBody(w:Campus,pose:Body){
     const hit=w.hit(x,z,patrolRadius,undefined,2.19)
     if(hit)return hit
   }
+  return undefined
 }
 function trafficAt(pose:Body,car:Patrol,cars:Patrol[],parked:Ride[],traffic:Traffic[],player:Player){
   for(const other of cars)if(other!==car){
@@ -76,6 +77,7 @@ function trafficAt(pose:Body,car:Patrol,cars:Patrol[],parked:Ride[],traffic:Traf
     if('pause' in r)(r as Traffic).pause=max((r as Traffic).pause,.31)
     return c
   }
+  return undefined
 }
 function slide(p:Body,c:Contact){
   p.x+=c.nx*(c.depth+.002)

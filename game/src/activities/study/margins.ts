@@ -1,4 +1,4 @@
-import {libPoint,furnishings,rangeMark,type Floor} from '../../world/buildings/library'
+import {furnishings,rangeMark,type Floor} from '../../world/buildings/library'
 import {rng} from '../../math'
 
 // Original stories and shelf marks for the game. None are real catalogue
@@ -18,7 +18,6 @@ export const journalRack:Stop={level:5,u:-16.24,d:23.197,name:'第一排报架',
 export const gallery:Stop={level:4,u:1.16,d:29.841,name:'木栏杆',room:'阅览阁楼',r:1.836}
 export const reference:Stop={level:4,u:-24.64,d:23.063,name:'参 03 架',room:'401 参考室',r:1.624,shelf:50}
 export const forum:Stop={level:2,u:28.925,d:24.342,name:'木屏风',room:'研讨区',r:2.211}
-export const toWorld=(v:Stop)=>libPoint(v.u,v.d)
 export const rooms=[desk,quiet,loft,reference,gallery,journalRack,forum,entrance]
 export const stories:Story[]=[
   {name:'星期八的早课',subtitle:'点名册里夹了一张日期不对的课表。',ink:'#1e6d70',sticker:'第八日',

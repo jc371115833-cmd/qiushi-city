@@ -14,7 +14,16 @@ try{
  console.log('rain',await state())
  await key('t');await snap('mistLive',480)
  await key('t');await snap('autumnLive',680)
- await key('Escape');await tap('settings');await snap('weatherMenu')
+ await key('Escape')
+ // Gameplay keys must not accidentally close the pause menu or erase weather.
+ await key('t');await key('g')
+ assert.deepEqual(await page.evaluate(()=>[client.panel.current,client.g.options.weather]),['pause','fall'])
+ await tap('settings');await snap('weatherMenu')
+ await key('t')
+ assert.deepEqual(await page.evaluate(()=>[
+   client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
+   document.querySelector('[data-act="weather.sun"]').classList.contains('selected')
+ ]),['sun','sun',true])
  await tap('weather.rain');await key('Escape')
  await page.waitForTimeout(240)
  assert.equal(await page.evaluate(()=>client.g.options.weather),'rain')

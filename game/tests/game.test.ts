@@ -194,7 +194,10 @@ for(const job of JOBS){
     assert.ok(g.journal.jobs[job.id]!.count===1)
     assert.equal(g.active,null)
     assert.ok(g.journal.score>=job.prize)
-    if(job.id==='finale')assert.ok(g.fireworks>0&&g.overrideHour!>19)
+    if(job.id==='finale'){
+      assert.ok(g.fireworks>0&&g.overrideHour!>19)
+      assert.ok(g.journal.achievements.includes('毕业快乐'))
+    }
     if(job.id==='race')assert.ok(g.journal.lap.length>125)
     if(job.id==='escape')assert.ok(g.journal.escaped>0&&g.heat===0)
     if(job.id==='flight')assert.ok(g.unlockedFlight)

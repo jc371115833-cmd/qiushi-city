@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
-import {neutral} from '../src/state'
-import {heading,dist,type V2} from '../src/math'
-import {counters,post,shopVisits,store} from '../src/world/streets/service'
+import {neutral,spawnPlayer} from '../src/state'
+import {heading,dist,type V2,vec,wrap,clamp,chain} from '../src/math'
+import {counters,post,shopVisits,store,inShop,shopFloor,market,marketRows} from '../src/world/streets/service'
 import {parcelRacks,ParcelRun,PARCEL_TIME,TEA_TIME} from '../src/activities/delivery/errands'
 import {PLACES} from '../src/world/places'
 
@@ -110,7 +110,6 @@ test('walk into Cainiao, carry three parcels through the aisle to check out and 
 })
 
 import {huang,aisles,cornerShops,lobby,postal} from '../src/world/streets/yuguShops'
-import {inShop,shopFloor} from '../src/world/streets/service'
 test('Walk through both Yugu market doors, past each aisle, without mixing up the two postal services',()=>{
   const g=new Game(world),v=cornerShops[0]
   g.travel(v,v.yaw)
@@ -187,7 +186,6 @@ test('white fencing on Shuren occupies the road median and still leaves two lane
   }
 })
 
-import {market,marketRows} from '../src/world/streets/service'
 test('a walk from Zhiquan through the recessed entrance to the self-service machines and sales aisles',()=>{
   const g=new Game(world)
   g.travel(PLACES[72],PLACES[72].yaw)
@@ -213,8 +211,6 @@ test('a walk from Zhiquan through the recessed entrance to the self-service mach
 })
 
 import {collegeVisit,intl,northServiceRoad,planeAvenue} from '../src/world/buildings/international'
-import {vec,wrap,clamp,chain} from '../src/math'
-import {spawnPlayer} from '../src/state'
 import {drive,speedOf} from '../src/simulation/motion'
 
 test('a perpendicular crossing, car-free forecourt route and a traversable opening above the lobby',()=>{

@@ -40,7 +40,8 @@ import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './
 import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
 import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS} from './world/places'
 import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
-import {type Journal,type Options,fresh,addOnce,defaults,badgeCount,achProgress,achList} from './save'
+import {type Journal,type Options,fresh,defaults} from './save'
+import {addOnce,badgeCount,achievements} from './progress'
 import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer} from './state'
 import {vehicleSpecs,type RideKind} from './simulation/vehicleSpecs'
 import {SPECIAL_SECONDS,windows,specials,courseOf} from './activities/dining/seasons'
@@ -55,9 +56,9 @@ export class Game{
   concert:Encore|null=null
   wave:WaveRun|null=null
   readonly fork=new Forklift()
-  readonly rc=new RadioClub(this,()=>this.checkActs())
-  readonly seminar=new Seminar(this,()=>this.checkActs())
-  readonly books=new Reading(this,()=>this.checkActs())
+  readonly rc=new RadioClub(this)
+  readonly seminar=new Seminar(this)
+  readonly books=new Reading(this)
   readonly hike=new Hike()
   readonly tower=new TowerWalk()
   public nav:Navigator
@@ -108,7 +109,7 @@ export class Game{
       const v=drinks[this.drink],first=!coffee&&addOnce(j.teas,id)
       this.fx('heart',this.p,this.p.y+1.69,.899)
       this.toast(v.name+' · '+v.effect,TEA_TIME+' 秒内有效'+(first?'　新杯贴 +25 灵感':''),'gold')
-      if(first){j.score+=25;this.checkActs();this.save()}
+      if(first){j.score+=25;this.save()}
     }else if(counter===2){
       this.parcels=new ParcelRun(this.random)
       this.waypoint=null;this.route=[];this.park.charge=0
@@ -139,7 +140,7 @@ export class Game{
       j.score+=points;this.parcels=null
       this.sfx('success');this.fx('confetti',this.p,this.p.y+1.55,1.285)
       this.toast('三件签收 · '+t.toFixed(2)+' 秒',(record?'新纪录！':'谢谢同学！')+'　+'+points+' 灵感','gold')
-      this.checkActs();this.save()
+      this.save()
     }else if(event==='wrong'){
       this.sfx('fail',.51)
       this.toast('找错货架 · 扣 3 秒','这件是 '+zoneName(r.wanted),'bad')
@@ -169,7 +170,7 @@ export class Game{
     const first=addOnce(this.journal.dishes,id)
     this.sfx('collect');this.fx('confetti',this.p,this.p.y+1.72,.81)
     this.toast(`${specials[id][1]} · ${effect.effect}`,effect.text+(first?'  +15 灵感':''),'gold')
-    if(first){this.journal.score+=15;this.checkActs();this.save()}
+    if(first){this.journal.score+=15;this.save()}
     return true
   }
   moon=false
@@ -240,16 +241,24 @@ export class Game{
     this.send({type:'fx',kind,x:at.x,z:at.z,y,size})
   }
   save(){
+    this.awardAchievements()
+    this.queueSave()
+  }
+  private queueSave(){
     this.timeSinceSave=0
     this.send({type:'save'})
   }
-  private checkActs(){
-    const goals=achProgress(this.journal)
-    for(let i=0;i<achList.length;i++){
-      if(goals[i][0]<goals[i][1]||!addOnce(this.journal.achievements,achList[i][0]))continue
-      this.toast('成就 · '+achList[i][0],achList[i][1]+'   +80 灵感','gold')
-      this.journal.score+=80;this.sfx('collect',.9);this.save()
+  private awardAchievements(){
+    const j=this.journal
+    let changed=false
+    for(const {name,description,count,target} of achievements){
+      if(j.achievements.includes(name)||count(j)<target)continue
+      j.achievements.push(name)
+      j.score+=80;changed=true
+      this.toast('成就 · '+name,description+'   +80 灵感','gold')
+      this.sfx('collect',.9)
     }
+    return changed
   }
   begin(){
     this.send({type:'camera',yaw:0})
@@ -740,7 +749,7 @@ export class Game{
       round.paid=round.score*6+(round.record?60:0)
       j.hoopsBest=max(j.hoopsBest,round.score)
       j.score+=round.paid
-      this.checkActs();this.save()
+      this.save()
     }
   }
   leaveConcert(){
@@ -757,7 +766,7 @@ export class Game{
     r.paid=Math.round(r.score*(r.mode==='solo'?.0027:.002))+(r.record?52:0)+(r.full?88:0)
     j.score+=r.paid
     if(r.record)j.gigs[r.mode]=r.score
-    this.checkActs();this.save()
+    this.save()
   }
   leaveWave(){
     if(!this.wave)return
@@ -770,7 +779,7 @@ export class Game{
     r.credited=true
     this.journal.score+=r.prize
     this.journal.waveBest=max(this.journal.waveBest,r.score)
-    this.checkActs();this.save()
+    this.save()
   }
   get longLens(){return this.journal.eagleBest>=EAGLE_TARGET}
   finishEagle(round:EagleRound){
@@ -779,7 +788,7 @@ export class Game{
     this.journal.score+=round.prize
     this.journal.eagleBest=max(this.journal.eagleBest,round.right)
     this.sfx(round.right>=EAGLE_TARGET?'success':'bell')
-    this.checkActs();this.save()
+    this.save()
   }
   action():Action|null{
     const p=this.p,a=this.active
@@ -950,7 +959,7 @@ export class Game{
         p.yaw=heading(p,cat);p.action='wave';p.motion=1
         this.fx('heart',cat,groundY(cat.x,cat.z)+1,1.4);this.sfx('cat')
         const first=addOnce(this.journal.cats,r)
-        if(first){this.journal.score+=45;this.save();this.checkActs()}
+        if(first){this.journal.score+=45;this.save()}
         this.toast(cat.name+' · 喵！',first?'第一次见面 +45 灵感':'它还记得你','ok')
         if(this.active?.job.id==='cats'&&this.goal?.ref===r)this.advance()
         break
@@ -1127,7 +1136,8 @@ export class Game{
       abs(p.y-groundY(this.waypoint.x,this.waypoint.z))<3&&this.nav.clear(p,this.waypoint,.15)){
       this.toast('已抵达 · '+this.waypoint.label);this.waypoint=null;this.route=[];this.sfx('tap')
     }
-    this.checkActs()
+    // Speed and distance can cross a target between explicit saves.
+    if(this.awardAchievements())this.queueSave()
   }
   tick(dt:number,input:Controls){
     if(this.wave||this.concert)return

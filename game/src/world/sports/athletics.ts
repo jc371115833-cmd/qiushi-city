@@ -79,5 +79,5 @@ export function crossedGoal(a:V2,h0:number,b:V2,h1:number,match:boolean){
   const t=(pitch.half-from)/(to-from)
   const width=abs(first.v+t*(next.v-first.v)),bottom=h0+t*(h1-h0)
   if(width+ballRadius<=pitch.goal/2&&bottom+2*ballRadius<=pitch.bar)return 'goal'
-  if(match)return 'out'
+  return match?'out':undefined
 }

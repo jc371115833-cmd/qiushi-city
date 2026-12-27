@@ -30,7 +30,7 @@ import {CargoCard} from './ui/media/cargoCard'
 import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
-import {weatherNames,type Weather} from './environment'
+import {weatherNames,nextWeather} from './environment'
 import {createCity} from './art/city'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
@@ -129,7 +129,7 @@ async function begin(){
   window.addEventListener('storage',event=>{
     if(event.key===SAVE||event.key===null)reportStorage(journal.status())
   })
-  function configure(){
+  function configure(persist=true){
     if(quality!==options.quality){
       quality=options.quality;detail=quality;city.configure(quality);onResize()
     }
@@ -137,7 +137,7 @@ async function begin(){
     update(muteButton,icon(options.volume?'speaker':'mute'))
     muteButton.title=options.volume?'静音':'开启声音'
     muteButton.setAttribute('aria-label',muteButton.title)
-    if(!persistOptions(options))panel.storageStatus('blocked')
+    if(persist&&!persistOptions(options))hint('设置未能保存，本次游玩仍然有效')
   }
   function resume(){
     last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!curtain||g.rc.open||!!g.hoops||!!g.seminar.round
@@ -179,12 +179,13 @@ async function begin(){
     el('curtain').hidden=true
   }
   function events(){
+    let needsSave=false
     for(const event of g.events.splice(0)){
       switch(event.type){
         case 'sfx':sound.play(event.name,event.vol);break
         case 'fx':fx.emit(event);break
         case 'shake':rig.shake=max(rig.shake,event.power);break
-        case 'save':save();break
+        case 'save':needsSave=true;break
         case 'camera':rig.snap(event.yaw,event.pitch);break
         case 'activity':panel.offer(event.job);break
         case 'talk':panel.speak(event);break
@@ -216,6 +217,7 @@ async function begin(){
           break
       }
     }
+    if(needsSave)save()
   }
   function act(name:string){
     if(!ready)return
@@ -295,8 +297,7 @@ async function begin(){
       rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
       g.toast(['标准跟随','远景跟随','第一人称'][g.cameraMode])
     }else if(name==='weather'){
-      const order=Object.keys(weatherNames) as Weather[]
-      options.weather=order[(order.indexOf(options.weather)+1)%order.length]
+      options.weather=nextWeather(options.weather)
       configure();g.toast('玉泉 · '+weatherNames[options.weather],options.weather==='rain'?'路面湿滑，转弯提前减速':'可在设置中切换天气')
     }else if(name==='music'){
       options.music=!options.music
@@ -409,12 +410,20 @@ async function begin(){
   function stop(error:unknown){
     if(stopped)return
     stopped=true
-    input.clear();save();sound.silence(true);errorPage(error)
+    input.clear();if(!home)save()
+    sound.silence(true);errorPage(error)
   }
   function frame(t:number){
     if(stopped)return
     try{render(t)}catch(error){stop(error);return}
     requestAnimationFrame(frame)
+  }
+  // An idle title screen must not write a fresh journal or repair an old one
+  // just because the player switches tabs. Returning home already saves.
+  function checkpoint(){
+    if(home)return
+    if(g.concert)concert.pause()
+    save()
   }
   document.addEventListener('visibilitychange',()=>{
     if(stopped)return
@@ -423,18 +432,17 @@ async function begin(){
     sound.silence(background)
     if(!background)reportStorage(journal.status())
     if(background){
-      input.clear();save()
-      if(g.concert)concert.pause()
+      input.clear();checkpoint()
       if(g.wave?.state==='playing')g.wave.paused=true
       if(g.rc.run&&!g.rc.run.paused&&!g.rc.run.end){g.rc.pause(true);events()}
       if(mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.seminar.round)panel.open('pause')
     }
     last=performance.now()
   })
-  window.addEventListener('pagehide',()=>{if(g.concert)concert.pause();save()})
+  window.addEventListener('pagehide',checkpoint)
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop(new Error('WebGL context lost'))})
   canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
-  configure()
+  configure(false)
   resume()
   progress(1)
   render(performance.now())

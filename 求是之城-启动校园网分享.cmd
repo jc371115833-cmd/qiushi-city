@@ -16,37 +16,14 @@ try {
         Where-Object { $_.IPAddress -like '10.*' -and -not $_.SkipAsSource } |
         Select-Object -First 1 -ExpandProperty IPAddress
     if (!$ip) { throw '请先连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击启动。' }
-    $url = "http://${ip}:8765/"
-    function Test-YuquanGame {
-        $req = [Net.HttpWebRequest]::Create($url)
-        $req.Method = 'HEAD'
-        $req.Proxy = $null
-        $req.Timeout = 1200
-        $req.AllowAutoRedirect = $false
-        try {
-            $response = $req.GetResponse()
-            return $response.StatusCode -eq 200 -and $response.Server.Trim() -eq 'Yuquan'
-        } catch { return $false }
-        finally { if ($response) { $response.Close() } }
+    if (!(Test-Path -LiteralPath '.\game\tools\campus_preview.py') -or !(Test-Path -LiteralPath '.\求是之城-双击游玩.html')) {
+        throw '请先在 game 目录打包游戏，并把启动文件放在仓库根目录。'
     }
-    if (Test-YuquanGame) {
-        Write-Host '后台服务已经在运行。'
-    } else {
-        if (!(Test-Path -LiteralPath '.\game\tools\campus_preview.py') -or !(Test-Path -LiteralPath '.\求是之城-双击游玩.html')) {
-            throw '未找到游戏或分享脚本，请把启动文件放回游戏根目录。'
-        }
-        $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
-        $server = Start-Process -FilePath $python -ArgumentList '-I','game/tools/campus_preview.py',$ip -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru
-        for ($i = 0; $i -lt 24; $i++) {
-            Start-Sleep -Milliseconds 300
-            if ((Test-YuquanGame) -or $server.HasExited) { break }
-        }
-        if (!(Test-YuquanGame)) { throw '启动失败。请检查 Python、游戏文件，以及 8765 端口是否被其他程序占用。' }
-        Write-Host '后台服务已启动。'
-    }
-    Write-Host '把下面的链接发给校内同学即可游玩'
-    Write-Host $url -ForegroundColor Green
-    Write-Host '可以关闭本窗口。请保持电脑开机和校园网连接，换网后请重新双击查看地址。'
+    $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+    Write-Host '仅用于临时预览。请保持本窗口开启，按 Ctrl+C 即可停止分享。'
+    Write-Host '启动成功后，请把下方地址发给能访问本机的校内同学。'
+    & $python -I 'game/tools/campus_preview.py' $ip
+    if ($LASTEXITCODE -ne 0) { throw '请检查 Python、单文件版本以及 8765 端口是否已被占用。' }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1

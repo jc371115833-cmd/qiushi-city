@@ -4,6 +4,14 @@ import {startSession,live} from '../live.mjs'
 const {browser,url,close}=await startSession()
 try{
   const {page,tap,finish}=await live(browser,{url})
+  // Closing an unused title screen must not invalidate another fresh tab.
+  const savedKeys=()=>page.evaluate(()=>[
+    localStorage.getItem('yuquan.v1.journal'),localStorage.getItem('yuquan.v1.options')
+  ])
+  assert.deepEqual(await savedKeys(),[null,null])
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+  assert.deepEqual(await savedKeys(),[null,null])
   await tap('settings')
   const note=page.locator('#storage-note')
   assert.match(await note.innerText(),/保存在此浏览器/)
@@ -29,5 +37,5 @@ try{
   assert.deepEqual(errors,[])
   await other.close()
   await finish()
-  console.log('Two tabs, outfit change, storage warning and pagehide/reload preserved the newer save')
+  console.log('Idle reload, two tabs, outfit change, storage warning and pagehide/reload preserved the newer save')
 }finally{await close()}

@@ -1,11 +1,12 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.1.0](docs/images/version.svg)](CHANGELOG.md)
-[![校园游戏检查](docs/images/checks.svg)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
+[![单人试玩版 v1.1.1](docs/images/version.svg)](CHANGELOG.md)
+[![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/three.svg)](game/package.json)
+[![代码许可 MIT](docs/images/license.svg)](LICENSE)
 
-**浙江大学玉泉校区 · 3D 开放世界网页游戏**
+**浙江大学玉泉校区 · 单人 3D 开放世界网页游戏**
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -27,9 +28,9 @@
 
 ## 快速开始
 
-已有试玩链接，用支持 **WebGL 2** 的浏览器打开即可。拿到单文件版，可以在电脑上直接打开 `求是之城-双击游玩.html`。
+**试玩**　拿到游戏链接后，用支持 **WebGL 2** 的现代浏览器打开。拿到单文件版的同学，可以在电脑上直接打开 `求是之城-双击游玩.html`。
 
-从源码运行需要 **Node.js 24** 和仓库读取权限。
+**从源码启动**　安装 Git 和 [Node.js 24](https://nodejs.org/)，在终端运行以下命令。地图、模型和音频已随仓库提供。
 
 ```sh
 git clone https://github.com/jc371115833-cmd/qiushi-city.git
@@ -38,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-打开终端显示的本机地址，点击「进入校园」。当前版本为单人游戏，进度自动保存在当前浏览器。
+打开终端显示的本机地址，点击「进入校园」。无需登录，进度自动保存在当前浏览器。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -56,14 +57,18 @@ npm run dev
 | `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
-成品在仓库根目录。解压 `求是之城-网页包.zip` 即可用于静态站点，详见[部署与回退](docs/deployment.md)。
+生成的成品在仓库根目录。GitHub 的 Download ZIP 提供源码。解压 `求是之城-网页包.zip` 即可用于静态站点，详见[部署与回退](docs/deployment.md)。
 
 ## 一起完善玉泉
 
-熟悉校园的同学可以[反馈地标偏差](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=map.md)，注明站在哪里、朝哪个方向看、哪处与现实不同。开发前请阅读[协作流程](CONTRIBUTING.md)。使用 AI 开发时从 [AGENTS.md](AGENTS.md) 开始。
+熟悉校园的同学可以[反馈地标偏差](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=map.md)，注明站在哪里、朝哪个方向看、哪处与现实不同。发现其他问题可以[提交反馈](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=bug.md)。
+
+欢迎 Fork 后提交 Pull Request。开发前请阅读[协作流程](CONTRIBUTING.md)。用 AI 开发请从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
 [代码结构](docs/development.md) · [测试指南](docs/testing.md) · [地图校核](game/地图校核.md) · [版本记录](CHANGELOG.md)
 
----
+## 许可与署名
 
-独立制作的非官方校园游戏。人物和剧情为虚构，地图经游玩调整，仅供娱乐。地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。详见[素材与署名](docs/assets.md)。
+原创代码和配套文档采用 [MIT 许可](LICENSE)。地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，改编数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。字体、纹理、音频等详见[素材与署名](docs/assets.md)。
+
+本项目由玩家独立制作，与浙江大学、Rockstar Games 及相关品牌无隶属或授权关系。人物和剧情为虚构，地图经过游玩调整，请勿用作现实导航。

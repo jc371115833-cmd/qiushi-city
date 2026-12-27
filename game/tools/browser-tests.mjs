@@ -1,14 +1,10 @@
 // Keep one WebGL session at a time. Several tests use real-time steering
 // and their results are sensitive to competition for the same GPU.
 import {spawnSync} from 'node:child_process'
-import {readdirSync} from 'node:fs'
+import {suites} from './browser-suites.mjs'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const suites=new Map([['smoke','tools/smoke.mjs'],['touch','tools/touch.mjs']])
-for(const file of readdirSync(new URL('./qa/',import.meta.url)).sort()){
-  if(file.endsWith('-check.mjs'))suites.set(file.slice(0,-10),'tools/qa/'+file)
-}
 const args=process.argv.slice(2)
 if(args[0]==='--list'){
   console.log([...suites.keys()].join(' '))

@@ -1,5 +1,4 @@
-import type {Game} from '../../game'
-import {ESCAPE_TIME} from '../../game'
+import {type Game,ESCAPE_TIME} from '../../game'
 import type {Patrol} from '../../state'
 import {clamp,dist,heading,max,PI,type V2,type Point} from '../../math'
 import {bar,el,update} from '../ui'

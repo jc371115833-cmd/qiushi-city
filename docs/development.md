@@ -16,7 +16,7 @@
 
 | 目录或文件 | 负责什么 |
 | --- | --- |
-| [state.ts](../game/src/state.ts)、[content.ts](../game/src/content.ts)、[save.ts](../game/src/save.ts) | 状态与事件、委托和解锁、存档及成就。纯数值工具见 [math.ts](../game/src/math.ts)、[format.ts](../game/src/format.ts) |
+| [state.ts](../game/src/state.ts)、[content.ts](../game/src/content.ts)、[save.ts](../game/src/save.ts)、[progress.ts](../game/src/progress.ts) | 状态与事件、委托和解锁、存档及成就。纯数值工具见 [math.ts](../game/src/math.ts)、[format.ts](../game/src/format.ts) |
 | [world/](../game/src/world/) | 可复用的楼层、边界、路段、门洞和设施布局。`campus.ts` 注册碰撞，`places.ts` 维护导航点与取景位，[shelter.ts](../game/src/world/shelter.ts) 共享室内判定，[access.ts](../game/src/world/access.ts) 配置取车提示和复位出口 |
 | [simulation/](../game/src/simulation/) | `motion.ts` 处理步行、车和滑翔，`vehicleSpecs.ts` 定义车辆物理参数，`crowd.ts` 管人车，`pursuit.ts` 管追逐，`playground.ts` 管球与道具 |
 | [activities/](../game/src/activities/) | `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩、`remote` 遥控车、`concert` 演出 |
@@ -56,9 +56,10 @@
 - **加入委托**。先在 `content.ts` 定义 `JobId` 和 `JOBS`，在 `activities/` 写目标、计时、失误与得分。接入 `Game.start`、更新、失败、重试、`abort`、`end` 和奖励，核对地图、触屏、成绩和存档。给 [Driver](../game/tests/driver.ts) 加一条能完成该委托的路线，再跑 `npm run test:browser -- end`。加入普通活动无需占用委托 ID。
 - **调整驾驶**。驾驶座眼位和车身共用 [driverView.ts](../game/src/client/driverView.ts) 的局部轴与侧倾，车头为 +Z，左手为 +X。[cockpit.ts](../game/src/art/vehicles/cockpit.ts) 在实际车体和转向关节挂载内饰。换车、回头或进相机时卸载配件并恢复玻璃与角色几何。后视镜刷新时隐藏本车。
 - **改存档**。进度键 `yuquan.v1.journal`，设置键 `yuquan.v1.options`。`fresh` 和 `defaults` 提供默认值，`restore` 按字段恢复，再由活动校验自己的成绩与回放。`openJournal()` 持有本页最近成功读取或写入的原文，每次自动保存和关闭前先比对本地存档。发现其他页改写就返回 `changed`，写入失败返回 `blocked`，设置另走 `persistOptions`。新字段同步加默认值、恢复逻辑和[回归测试](../game/tests/save.test.ts)。地点、取景、纪念章、猫、服装、故事和菜谱按下标保存，新增尽量追加，改顺序要有显式迁移。委托使用稳定字符串 ID。局内位置和进行中的委托不会作为完整现场恢复。1.0.0 中无实际用途的 `units` 标志读取时会被忽略。
+- **改成就**　在 [progress.ts](../game/src/progress.ts) 把名称、说明、目标和计数函数写在一起。旧档用名称标记已获奖项，改名要迁移。`Game.save()` 在发送存档事件前检查并结算奖励，行程和时速另在移动中检查。`main.ts` 在同一批事件结束时写一次。空闲标题页不写默认设置或空进度。重跑[成就测试](../game/tests/progress.test.ts)和 `npm run test:browser -- storage weather`。
 - **改视觉与文案**。从 `ui/templates.ts`、`ui/panels.ts`、`ui/styles/` 追到对应元素。浏览器页签、分享摘要和载入态在 [index.html](../game/index.html)，成绩图在 [ui/media/](../game/src/ui/media/)。新资源记入[素材记录](assets.md)。
 
-## 只有重算地形才需要 Python
+## 重算地形时的 Python 环境
 
 常规开发直接读取 [data/](../game/src/data/) 中的成品。离线重算 `levels.json` 时，在独立 Python 3.12 环境和单独的工作分支里，从 `game/` 执行以下命令。脚本会写回入库数据。
 

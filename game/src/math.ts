@@ -1,7 +1,7 @@
 export type Point = [number,number]
 export type V2 = {x:number,z:number}
 export type V3 = V2 & {y:number}
-export const TAU=Math.PI*2, PI=Math.PI, DEG=Math.PI/180
+export const TAU=Math.PI*2, PI=Math.PI
 export const min=Math.min,max=Math.max,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,abs=Math.abs
 export const clamp=(v:number,lo=0,hi=1)=>min(hi,max(lo,v))
 export const lerp=(a:number,b:number,k:number)=>a+(b-a)*k
@@ -79,8 +79,3 @@ export class Grid<T>{
   }
   at(x:number,z:number){return this.cells.get(Math.floor(x/this.size)*65536+Math.floor(z/this.size))||this.none}
 }
-export const fmtTime=(t:number,detail=false)=>{
-  const v=Math.max(0,detail?Math.floor(t):Math.ceil(t))
-  return `${Math.floor(v/60)}:${('0'+v%60).slice(-2)}${detail?'.'+Math.floor(max(t,0)*10)%10:''}`
-}
-export const fmtDist=(d:number)=> d>999?(d/1000).toFixed(1)+' km':Math.ceil(d)+' m'

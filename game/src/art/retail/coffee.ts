@@ -1,6 +1,5 @@
-import {contact} from './shopfront'
+import {contact,type Zone,ledStrip,letters,chalk,soot,steel} from './shopfront'
 import {Front} from '../core/front'
-import {type Zone,ledStrip,letters,chalk,soot,steel} from './shopfront'
 import {cafes} from '../../world/streets/highStreet'
 import {roasts} from '../../activities/delivery/errands'
 

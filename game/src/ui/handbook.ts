@@ -3,6 +3,8 @@ import levels from '../data/levels.json'
 import roadbook from '../data/yuquan.json'
 import brush from '../fonts/brush-lic.txt?raw'
 import race from '../fonts/race-lic.txt?raw'
+import licence from '../../../LICENSE?raw'
+import notice from '../../NOTICE.txt?raw'
 import three from '../../node_modules/three/LICENSE?raw'
 import {icon} from './icons'
 import {downloadFile,btn} from './ui'
@@ -16,7 +18,7 @@ const controls=[
 export function manual(touch:boolean){
   const table=controls.map(([name,...lines])=>`<article class="key-card"><h3>${name}</h3>${lines.map(([key,desc])=>`<div><kbd>${key}</kbd><span>${desc}</span></div>`).join('')}</article>`).join('')
   return `<div class="welcome"><i>${icon('plane',36)}</i><div><h2>毕业展，差五个签名</h2><p>完成任意五项不同的委托，接上同学去永谦看烟花。也可以把作业先放一边，骑车逛校园，收集纪念章，或在「装备」里打开「特技场地」，骑车飞跃大草坪。</p></div></div>
-  <div class="guide">${touch?'':table}<article class="key-card"><h3>触屏操作</h3><p>左侧摇杆移动，右手拖动空白处转动镜头。驾驶时向上推加油，向下拉刹车或倒车，左右倾斜转向。点右上角眼睛换镜头。点地图设置导航，点左上角打开委托或查看导航全程，点暂停进入手册。靠近别人时，点屏幕中的交互按钮。</p><p>滑翔时向下拉摇杆抬头。相机内可以捏合缩放，点圆形快门拍照。手机横屏的视野更宽。</p></article>
+  <div class="guide">${touch?'':table}<article class="key-card"><h3>触屏操作</h3><p>左侧摇杆移动，右手拖动空白处转动镜头。驾驶时向上推加油，向下拉刹车或倒车，左右倾斜转向。点右上角眼睛换镜头。点地图设置导航，点左上角打开委托或查看导航全程，点暂停进入手册。靠近别人时，点屏幕中的交互按钮。</p><p>滑翔时向下拉摇杆抬头。相机内可以捏合缩放，点圆形快门拍照。手机默认横屏。竖着进入时将手机向左横放，想竖着玩可回标题页选「竖屏玩」。</p></article>
   <article class="key-card"><h3>放学小贴士</h3><p>黄色菱形是委托，金色「求」字是纪念章。把地图放大，找粉色的猫和白色的车。踩上薄荷色弹跳盘后展开纸翼，可以飞过屋顶。</p><p>撞翻路锥、猛撞或连续鸣笛都会引来校卫队。小地图上红色扇形表示你被看见了，黄色表示搜寻，虚线圈是最后的目击点。绕到楼后，或利用直道甩开它们。高速贴身错车能补充冲刺能量。被拦下也会保留全部收藏。</p></article>
   <article class="key-card"><h3>出校门，逛小店</h3><p>打开地图点「查找地点」，在搜索框输入「大U」「教三」或「奶茶」。停在木纹路牌旁按 E 或点「看路牌」，预览四个方向的路线。左右换方向、上下选地点、回车导航。在校门分类里可以找七个出入口。沿地面出入校园要经过校门，大车要走宽门。</p><p>一舍和二舍之间有古茗。新桥门和智泉路各有一家瑞幸。下车进店到柜台点饮料，选一个持续 90 秒的效果，试试平地起飞。</p></article>
   <article class="key-card"><h3>坐进驾驶座</h3><p>上车后，从标准视角按两次 C 或点两次眼睛，换到第一人称。路口前，仪表会显示方向和距离。仪表底部的灯条表示加速余量，刹车时变红。拖动镜头可以看车窗外，松手后视线会回正。</p><p>打开地图搜「秦亭山」，导航到山脚后下车，就能接上步行路线。选「落日 GT」试试夜里的阵雨，留意后视镜里的车和前方的行人。</p></article>
@@ -66,7 +68,6 @@ const references=[
  ['大草坪东端升旗现场','https://mse.zju.edu.cn/2022/0509/c50924a2530753/page.htm'],
  ['大草坪与广场台阶','https://commons.wikimedia.org/wiki/Category:The_Lawn,_Yuquan_campus'],
  ['玉泉景观','https://www.sohu.com/a/116444739_269042'],
- ['校内导览','https://zdzsc.zju.edu.cn/_upload/article/files/63/81/38e17b7c4d929ade42eea02a815e/f185ea8b-8fdd-4273-afa5-125a628461d6.pdf'],
  ['求是小路','https://hznews.hangzhou.com.cn/wghz/content/2020-06/12/content_7752728.htm'],
  ['校界','https://www.openstreetmap.org/way/28907128'],
  ['玉泉门诊药房','https://zdyy.zju.edu.cn/2026/0920/c37598a3205773/page.htm'],
@@ -92,10 +93,11 @@ export function credits(){
     <p>实景照片仅用于观察建筑形制。游戏中的模型、图标和贴花为项目制作，树皮、草坪、天空、石材与路面使用经处理的 ${link('Poly Haven · CC0','https://polyhaven.com/license')} 纹理。</p>
     <h3>声音与技术</h3>
     <p>《放学路上》《最后一圈》、永谦专场《散场前再来一首》和校园环境声均由 Sound 为本项目生成。车辆、脚步、猫叫和道具声使用 Web Audio 实时合成。</p>
+    <p>原创程序与文档采用 ${link('MIT 许可','https://github.com/jc371115833-cmd/qiushi-city/blob/main/LICENSE')}。地图、字体等资源的许可与来源单独列出。欢迎到 ${link('GitHub','https://github.com/jc371115833-cmd/qiushi-city')} 反馈地标偏差。</p>
     <p>三维渲染采用 Three.js。标题与题字使用 Ma Shan Zheng，仪表数字使用 Barlow Condensed。字体遵循 SIL Open Font License 1.1，库与字体的许可全文随游戏提供。</p>
     <div class="button-row">${btn('data','导出地图数据','map')}${btn('licence','保存许可全文','download')}</div></div>`
 }
 export function saveSources(data:boolean){
   if(data)downloadFile(JSON.stringify({source:'https://www.openstreetmap.org/copyright',licence:'https://opendatacommons.org/licenses/odbl/1-0/',...roadbook,levels}),'yuquan-osm-odbl.json','application/json')
-  else downloadFile([three,brush,race].join('\n\n\n'),'third-party-licenses.txt','text/plain;charset=utf-8')
+  else downloadFile([notice,licence,three,brush,race].join('\n\n').replace('{version}',version),'YUQUAN.txt','text/plain;charset=utf-8')
 }

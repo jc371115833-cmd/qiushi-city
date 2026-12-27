@@ -1,5 +1,4 @@
-import type {Geo,P3} from '../core/mesh'
-import {tint} from '../core/mesh'
+import {type Geo,type P3,tint} from '../core/mesh'
 import {rng} from '../../math'
 import {mainDepth as depth,length,eave,ridge,sideWings,court} from '../../world/dining/fourth'
 

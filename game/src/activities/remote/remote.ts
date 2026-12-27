@@ -19,7 +19,7 @@ export class RadioClub {
   assist=true
   private back=0
   private marker=spawnPlayer()
-  constructor(private g:Game,private earned:()=>void){}
+  constructor(private g:Game){}
   best(id:Circuit){return bestOf(this.g.journal.rc,id)}
   get points(){return Object.keys(this.g.journal.rc).length}
   get available(){
@@ -97,7 +97,7 @@ export class RadioClub {
     if(result){
       g.journal.rc[r.mode]=result
       g.journal.score+=r.reward
-      this.earned();g.save()
+      g.save()
     }
     g.send({type:'rc'})
   }

@@ -1,10 +1,9 @@
 import * as T from 'three'
 import {type Climb,type ClimbCourse,type Flag,type ClimbId,centre,ribbon} from '../../activities/sports/cycling'
-import {dist,move,sin} from '../../math'
+import {dist,move,sin,type V2} from '../../math'
 import {groundY} from '../../world/relief'
 import {createPerson} from '../people/people'
 import {Geo,basicMat,flatMat,canvasMap,textPlate,shadow,type P3} from '../core/mesh'
-import type {V2} from '../../math'
 
 const navy='#112b42',white='#fffce9',mint='#54ffdb',tangerine='#ff672e',cream='#ffda6d'
 function banner(index:number,gate:Flag,last:boolean){

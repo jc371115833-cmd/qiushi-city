@@ -6,7 +6,8 @@ import {maths,mathDatum,foyer} from '../src/world/buildings/mathCentre'
 import {Campus} from '../src/world/campus'
 import {neutral} from '../src/state'
 import {PLACES} from '../src/world/places'
-import {fresh,restore,SAVE,achList,achProgress} from '../src/save'
+import {fresh,restore,SAVE} from '../src/save'
+import {achievements} from '../src/progress'
 const w=new Campus()
 function enter(){
   const g=new Game(w)
@@ -54,7 +55,8 @@ test('the same three exposures are achievable at 20, 30, 60 and 120 fps without 
     assert.equal(g.journal.score,score)
     assert.equal(g.journal.waveBest,45)
     assert.ok(g.journal.achievements.includes('神同步'))
-    assert.deepEqual(achProgress(g.journal)[achList.findIndex(([name])=>name==='神同步')],[45,33])
+    const badge=achievements.find(a=>a.name==='神同步')!
+    assert.deepEqual([badge.count(g.journal),badge.target],[45,33])
   }
 })
 test('leaving, rescue, focus changes and forced trips return control without moving or scoring',()=>{

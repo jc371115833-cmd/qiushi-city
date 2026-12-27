@@ -67,5 +67,6 @@ export class Hike {
     if(t.s>=trailLength-.22&&t.d<=2.3)return 'finish'
     if(t.s<.06&&this.elapsed>1.5){this.reset();return 'off'}
     if(this.step>this.next)this.next+=100
+    return undefined
   }
 }

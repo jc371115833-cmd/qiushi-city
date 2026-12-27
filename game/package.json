@@ -1,7 +1,14 @@
 {
   "name": "yuquan-after-class",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
+  "description": "GTA：求是之城 · 以浙大玉泉校区为背景的单人 3D 校园游戏",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jc371115833-cmd/qiushi-city.git",
+    "directory": "game"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

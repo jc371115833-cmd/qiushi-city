@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Campus} from '../src/world/campus'
-import {seventh,outerSteps as s,lift,towerTop,eighth,labTop,stacks,stackEnd,stackPylons,inFlights} from '../src/world/buildings/hillHalls'
+import {
+  seventh,outerSteps as s,lift,towerTop,eighth,labTop,stacks,stackEnd,
+  stackPylons,inFlights,chemistry,chemistryEntrance
+} from '../src/world/buildings/hillHalls'
 import {padY,abovePad} from '../src/world/grades'
 import {heading,dist,type V2} from '../src/math'
 import {drive} from '../src/simulation/motion'
@@ -42,7 +45,7 @@ test('the exterior stair beside the meadow is a connected round trip from street
 })
 
 import {Game} from '../src/game'
-import {stairView,onTower,stairCount} from '../src/world/buildings/towerWalk'
+import {stairView,onTower,stairCount,roofView,labView} from '../src/world/buildings/towerWalk'
 test('the landing guide follows normal player motion, cancels on steering and opens the paper wing over the garden',()=>{
   for(const fast of [false,true]){
     const g=new Game(world)
@@ -74,8 +77,6 @@ test('the landing guide follows normal player motion, cancels on steering and op
   }
 })
 
-import {roofView,labView} from '../src/world/buildings/towerWalk'
-import {chemistry,chemistryEntrance} from '../src/world/buildings/hillHalls'
 test('a ride stays on the right terrace while mounting, dismounting and taking off',()=>{
   const g=new Game(world),p=g.p
   const {x,z}=roofView,y=world.roof(x,z,61)

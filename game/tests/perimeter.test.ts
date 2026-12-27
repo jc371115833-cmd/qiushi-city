@@ -6,7 +6,7 @@ import {gatesAt} from '../src/world/streets/entries'
 import {blocksLine,enclosure,openings,panels,wallLines,hillEntry} from '../src/world/streets/perimeter'
 import {groundY} from '../src/world/relief'
 import {Navigator} from '../src/navigation/navigation'
-import {type V2,vec,dist,distance,heading,line,move,inPoly} from '../src/math'
+import {type V2,vec,dist,distance,heading,line,move,inPoly,chain} from '../src/math'
 import {PLACES} from '../src/world/places'
 import {sites} from '../src/world/survey'
 import {drive} from '../src/simulation/motion'
@@ -115,7 +115,6 @@ test('Laohe gate keeps both walking directions free and blocks a motor crossing'
 })
 
 import {gateBedTrees,sideTurnstiles,curbFlowerBoxes,eastGatePath} from '../src/world/streets/mainEntrance'
-import {chain} from '../src/math'
 test('both sidewalks around the cedar lead through the turnstiles and leave motor traffic its side lanes',()=>{
   for(const sign of [-1,1]){
     for(let j=1;j<sideTurnstiles.length;j++){

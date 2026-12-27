@@ -7,7 +7,11 @@ import {unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 
 const {version}=JSON.parse(await readFile('package.json','utf8'))
 const data=unzipSync(await readFile('../求是之城-网页包.zip'))
-assert.ok(new TextDecoder().decode(data['YUQUAN.txt']).includes('GTA：求是之城    /    YUQUAN · AFTER CLASS    /    '+version))
+const notices=new TextDecoder().decode(data['YUQUAN.txt'])
+assert.ok(notices.startsWith('GTA：求是之城    /    YUQUAN · AFTER CLASS    /    '+version+'\n'))
+for(const file of ['../LICENSE','node_modules/three/LICENSE','src/fonts/brush-lic.txt','src/fonts/race-lic.txt']){
+  assert.ok(notices.includes(await readFile(file,'utf8')),file)
+}
 const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
 assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json','utf8')))
 const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
@@ -35,6 +39,18 @@ try{
     assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
     await snap(offline?'home-offline':'home-web')
     assert.equal(await page.evaluate(()=>window.client===undefined),true)
+    await tap('credits')
+    for(const [action,file] of [['licence','YUQUAN.txt'],['data','yuquan-osm-odbl.json']]){
+      const downloading=page.waitForEvent('download')
+      await tap(action)
+      const download=await downloading
+      assert.equal(download.suggestedFilename(),file)
+      const body=await readFile(await download.path(),'utf8')
+      if(action==='licence')assert.equal(body,notices)
+      else assert.deepEqual(JSON.parse(body),database)
+    }
+    console.log('Verified licence and map downloads')
+    await tap('back')
     await tap('start')
     await page.locator('#hud').waitFor({state:'visible'})
     await page.waitForFunction(()=>loops.length>=3&&loops.every(t=>t.currentTime>0&&!t.paused&&t.readyState>1))

@@ -6,7 +6,8 @@ import {PaperDefense,audience,passMark,recipients} from '../src/activities/study
 import {scienceSpot,stageY,seats,SX,SZ,terrace} from '../src/world/buildings/scienceHall'
 import {neutral} from '../src/state'
 import {padY} from '../src/world/grades'
-import {achList,achProgress,fresh,restore,SAVE} from '../src/save'
+import {fresh,restore,SAVE} from '../src/save'
+import {achievements} from '../src/progress'
 import {vehicleSpecs} from '../src/simulation/vehicleSpecs'
 import {move} from '../src/math'
 
@@ -135,7 +136,7 @@ test('missing, malformed and legitimate paper scores load independently of prior
       assert.equal(j.paperBest,paperBest===88?88:0)
       assert.equal(j.score,317)
       assert.ok(j.achievements.includes('骑车上学'))
-      assert.equal(achProgress(j).length,achList.length)
+      assert.equal(achievements.find(a=>a.name==='纸上谈兵')!.count(j),j.paperBest)
     }
   }finally{
     if(original)Object.defineProperty(globalThis,'localStorage',original)

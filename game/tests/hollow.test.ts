@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Campus} from '../src/world/campus'
-import {chain,dist,heading,wrap,clamp,vec} from '../src/math'
+import {Campus,benchSites} from '../src/world/campus'
+import {chain,dist,heading,wrap,clamp,vec,move} from '../src/math'
 import {zigzag,pondWalks,channels,waterLevel,deckLevel,landing,pavilion,rockWay} from '../src/world/scenery/hollow'
 import {drape,groundY} from '../src/world/relief'
 import {drive} from '../src/simulation/motion'
@@ -56,8 +56,6 @@ test('on foot and by bike the dogleg works in both directions, including the app
 })
 
 import {Game} from '../src/game'
-import {benchSites} from '../src/world/campus'
-import {move} from '../src/math'
 test('all the benches including the sloping banks have a clear standing point',()=>{
   const g=new Game(world),p=g.p
   for(const b of benchSites){

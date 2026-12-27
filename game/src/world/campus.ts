@@ -18,7 +18,10 @@ import {redwoodRow,channels,pondWalks,zigzag,rearSeats,gardenSolids,parkTrees} f
 import {clockApron,clockWalls} from './scenery/anniversary'
 import {squareWalls,eastGatePath,apron,gateBedTrees} from './streets/mainEntrance'
 import {INTERNATIONAL,collegeHeight,northServiceRoad,northCourt,northCourtWalls,clearInternational,planeAvenue} from './buildings/international'
-import {bronzeCourt,bronzeBase} from './survey'
+import {
+  bronzeCourt,bronzeBase,strip,sites,bankShapes,waters,lawns,familyIsland,
+  westwardIsland,stoneSquare,bronzeSquare,pavilionPool,pavilionPath,terraceTop,terracePots,terraceLight,terraceWalls
+} from './survey'
 import {retailAccess,extraShops,serviceWalks,shopPlanes,streetWalls,serviceClear,newBridgeHeight} from './streets/highStreet'
 import {atDormPath,dormCollision,dormHeights,dormPaths} from './buildings/dormRoutes'
 import {planted} from './scenery/tea'
@@ -45,7 +48,6 @@ import {bridgeAprons,bridgeWalls,riversideTrees} from './streets/bridges'
 import {liftGates} from './streets/entries'
 import {gameLights,netSegments,shortPool,poolApron} from './sports/sportSites'
 import {panels,hillEntry,blocksLine} from './streets/perimeter'
-import {strip,sites,bankShapes,waters,lawns,familyIsland,westwardIsland,stoneSquare,bronzeSquare,pavilionPool,pavilionPath,terraceTop,terracePots,terraceLight,terraceWalls} from './survey'
 import dataset from '../data/yuquan.json'
 import {type V2,type Point,abs,max,min,rect,Grid,eachEdge,hypot,inPoly,segmentDistance,boxOf,lerp,sin,cos,nearestAlong,rng,chain,move,sample,PI,TAU} from '../math'
 import {FENCES,PALMS,GATE,GYM,gymPos,HALLS,LIBRARY,LIMIT,PORTALS,RAMPS,SPORTS,STANDS,PLACES,SEALS,CATS,JUMP_PADS} from './places'

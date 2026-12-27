@@ -200,7 +200,6 @@ export const PALMS:[number,number,number][]=[
   [329.8,-297.1,6.9],[331.9,-292.1,5.4]
 ]
 export const FENCES=[...fieldFences,...perimeter]
-export const POOL=sites.swim.p
 // Views are separate from map pins. Negative pitch raises the line of sight.
 export const approachPitch:Partial<Record<number,number>>={
   0:-.087,1:.036,2:-.143,3:-.143,4:-.218,5:-.148,6:-.148,7:-.17,8:.069,9:-.093,10:-.169,

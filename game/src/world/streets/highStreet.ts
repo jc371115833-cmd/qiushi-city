@@ -68,6 +68,7 @@ export function inCoffee(x:number,z:number,extra=0){
   if(x<450-extra||x>631+extra||x<550&&(z< -38-extra||z> -24+extra)||x>=550&&(z< -417-extra||z> -405+extra))return
   const p=c.f.toLocal(x,z)
   if(p.d> -6.096-extra&&p.d<.46+extra&&p.u>c.x0-extra&&p.u<c.x1+extra)return p
+  return undefined
 }
 export function atEspresso(p:V2){
   const v=inCoffee(p.x,p.z)

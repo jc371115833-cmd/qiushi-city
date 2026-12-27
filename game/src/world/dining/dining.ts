@@ -29,7 +29,7 @@ export const canopyPosts=[19.492,23.053,27.637,31.116]
 export const westLights=[1.284,3.392,5.47]
 export const longTable={u:46.209,d:10.759,length:6.863}
 export const loungeColumns=[3.87,7.77,11.669,15.568,19.467,31.161,35.059,38.959,42.858,46.757,50.656]
-export const buffet=dxy(3.177,4.139),hotBar=dxy(3.177,13.661)
+export const buffet=dxy(3.177,4.139)
 export function buffetSide(p:V2){
   const {u,d}=interior(p.x,p.z)
   if(u<2.283||u>3.854)return 0

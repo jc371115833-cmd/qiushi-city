@@ -7,7 +7,8 @@ import {StreetPanel} from './streetUI'
 import {PlaceFinder} from './finder'
 import type {Result,Event} from '../state'
 import type {Cartography} from './map/map'
-import {achList,achProgress,level,type SaveStatus} from '../save'
+import type {SaveStatus} from '../save'
+import {achievements,badgeStatus,level} from '../progress'
 import {bikeInfo,cycleResult} from './games/cycleUI'
 import {JOBS,JOB_TARGET,portraitOrder,rideOrder,rides,outfits,jobFor,type Job,type JobId} from '../content'
 import {CATS,PHOTOS,PINS,PLACES,TROPHY,SEALS,approachPitch,shotView} from '../world/places'
@@ -21,7 +22,7 @@ import {seasonCard} from './games/seasonUI'
 import {recommend,courseOf} from '../activities/dining/seasons'
 import {EaglePanel} from './games/eagleUI'
 import {LunchPanel} from './games/lunchUI'
-import {weatherNames,qualityNames,type Weather,type Quality} from '../environment'
+import {weatherNames,qualityNames,nextWeather,isWeather,isQuality} from '../environment'
 import {estimatedPlots} from '../world/scenery/gardenLayout'
 import {lapTime} from '../activities/remote/rcCourse'
 import {passMark} from '../activities/study/defense'
@@ -269,7 +270,7 @@ export class Panels{
         ${this.toggle('gold','金色纸翼',g.journal.paperBest<passMark?'邵科馆纸飞机答辩拿到 '+passMark+' 分解锁':'纸翼与纸飞机换上金色翼尖',g.seminar.gold,g.journal.paperBest<passMark)}
         ${this.toggle('spring','弹簧鞋',g.journal.hoopsBest<HOOPS_TARGET?'篮球场七球挑战达到 13 分解锁':'在空中再跳一次 · 落地重置',g.spring,g.journal.hoopsBest<HOOPS_TARGET)}
         ${this.toggle('friendly','今日免打扰','不再触发巡逻车追逐',g.friendly)}
-        <div class="button-row">${g.canTakeOff?btn('wings',g.p.gliding?'收起纸翼':'原地起飞','plane','primary',g.lockedIn):btn('offer.flight','完成滑翔委托解锁原地起飞','lock')}</div>
+        <div class="button-row">${g.canTakeOff?btn('useWings',g.p.gliding?'收起纸翼':'原地起飞','plane','primary',g.lockedIn):btn('offer.flight','完成滑翔委托解锁原地起飞','lock')}</div>
       </div>`
     }
     return this.switcher(tabs,'section',section)+area
@@ -280,15 +281,16 @@ export class Panels{
   private profile(){
     const g=this.game,j=g.journal,idx=level(j)
     const metrics=[['行程',j.km.toFixed(2)+' km'],['最高时速',j.topSpeed.toFixed(1)+' km/h'],['最长飞跃',j.longJump.toFixed(1)+' m'],['连击纪录',j.bestCombo+' 分'],['摆脱追逐',j.escaped+' 次'],['游玩时间',Math.round(j.hours*60)+' 分钟']]
-    const progress=achProgress(j)
     const total=Object.keys(j.jobs).length
     const info=`<div class="profile"><div>${sheet('outfit-view',j.outfit,8)}<div><small>灵感 ${j.score.toLocaleString('zh-CN')}</small><h2>${TROPHY[idx]}</h2><small>委托 ${total} / ${JOBS.length}　·　纪念章 ${j.seals.length} / ${SEALS.length}</small></div></div>
     <div class="stats">${metrics.map(([key,value])=>`<span><small>${key}</small><b>${value}</b></span>`).join('')}</div></div>`
     let area=''
     if(this.recordTab==='badge'){
-      area=`<div class="badges">${achList.map(([name,desc],i)=>{
-        const [n,m]=progress[i],done=n>=m
-        return `<div class="badge ${done?'earned':''}"><i>${icon(done?'medal':'lock',27)}</i><div><b>${name}</b><span>${desc}</span>${bar(n/m)}</div><small>${done?'已达成':n+' / '+m}</small></div>`
+      area=`<div class="badges">${achievements.map(badge=>{
+        const {name,description}=badge
+        const {count,target,complete,earned}=badgeStatus(j,badge)
+        const status=complete?'已达成':count+' / '+target
+        return `<div class="badge ${earned?'earned':''}"><i>${icon(earned?'medal':'lock',27)}</i><div><b>${name}</b><span>${earned&&!complete?'已获得 · 本版':''}${description}</span>${bar(count/target)}</div><small>${status}</small></div>`
       }).join('')}</div>`
     }else{
       const photo=this.recordTab==='picture'
@@ -307,7 +309,7 @@ export class Panels{
       <button data-act="viewPlace.69">${icon('tea',19)} 古茗杯贴 <b>${j.teas.length} / 3</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.19">${icon('bowl',19)} 一食堂节气菜 <b>${j.dishes.length} / 24</b>${icon('pin',16)}</button></div>`
     const picture=j.jobs.finale?`<div class="album-replay">${btn('groupPlay','重拍毕业合影','camera')}</div>`:''
-    return info+courtRecords+picture+this.switcher([['badge','成就 '+j.achievements.length+'/'+achList.length,'medal'],['place','地标 '+j.places.length+'/'+PLACES.length,'pin'],['picture','摄影 '+j.photos.length+'/'+PHOTOS.length,'camera']],'record',this.recordTab)+area
+    return info+courtRecords+picture+this.switcher([['badge','成就 '+j.achievements.length+'/'+achievements.length,'medal'],['place','地标 '+j.places.length+'/'+PLACES.length,'pin'],['picture','摄影 '+j.photos.length+'/'+PHOTOS.length,'camera']],'record',this.recordTab)+area
   }
   private toggle(key:string,title:string,desc:string,yes:boolean,disabled=false){
     return `<button data-act="toggle.${key}" class="setting ${yes?'on':''}" aria-pressed="${yes}" ${disabled?'disabled':''}><span><b>${title}</b><small>${desc}</small></span><i class="switch"></i></button>`
@@ -525,9 +527,17 @@ export class Panels{
         this.close();g.summon(rideOrder[this.selectedRide]);flash(true);return
       }
       case 'dismount':this.close();g.toggleRide();return
-      case 'wings':this.close();g.toggleWings();return
-      case 'weather':g.options.weather=param as Weather;this.hook.configure();break
-      case 'quality':g.options.quality=param as Quality;this.hook.configure();break
+      case 'useWings':this.close();g.toggleWings();return
+      case 'weather':{
+        // T has no argument. Only the settings tab advertises this shortcut.
+        if(this.current!=='settings')return
+        const weather=param??nextWeather(g.options.weather)
+        if(!isWeather(weather))return
+        g.options.weather=weather;this.hook.configure();break
+      }
+      case 'quality':
+        if(this.current!=='settings'||!isQuality(param))return
+        g.options.quality=param;this.hook.configure();break
       case 'toggle':{
         if(param==='gold'){
           if(g.journal.paperBest>=passMark)g.seminar.gold=!g.seminar.gold

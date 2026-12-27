@@ -4,7 +4,8 @@ import {Encore,chart,encoreLength,validGig} from '../src/activities/concert/enco
 import {Game} from '../src/game'
 import {Campus} from '../src/world/campus'
 import {PLACES} from '../src/world/places'
-import {fresh,restore,SAVE,achList,achProgress} from '../src/save'
+import {fresh,restore,SAVE} from '../src/save'
+import {achievements} from '../src/progress'
 import {neutral} from '../src/state'
 import {dist} from '../src/math'
 import {baseY,hallPos,stageY,theatreDoorVisible} from '../src/world/buildings/theatre'
@@ -89,7 +90,7 @@ test('the ticket is available on the plaza and stage, exits in place, and only c
     assert.ok(!g.lockedIn&&!g.concert)
     assert.ok(dist(g.p,p)<.001&&Math.abs(g.p.y-p.y)<.001)
   }
-  assert.equal(achProgress(g.journal).length,achList.length)
+  assert.equal(achievements.find(a=>a.name==='返场！')!.count(g.journal),100000)
   g.interact()
   g.start('morning')
   assert.ok(g.active&&!g.concert)
