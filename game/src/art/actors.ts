@@ -1,24 +1,35 @@
-import {onCourse} from '../downhill'
-import {cafes} from '../highStreet'
+import {freightYard} from './retail/freightYard'
+import {onCourse} from '../activities/sports/downhill'
+import {cafes} from '../world/streets/highStreet'
+import {indoors} from '../world/shelter'
 import * as T from 'three'
-import {huang} from '../yuguShops'
-import {store,post,market,inShop,shopFloor} from '../service'
-import {padY,abovePad} from '../grades'
-import {laboratorySteps} from '../hillHalls'
-import {groundY,grade} from '../relief'
-import {medical} from '../clinic'
-import {landscapeFloor} from '../survey'
-import {basketball} from './basketball'
+import {huang} from '../world/streets/yuguShops'
+import {store,post,market,inShop,shopFloor} from '../world/streets/service'
+import {padY,abovePad} from '../world/grades'
+import {laboratorySteps} from '../world/buildings/hillHalls'
+import {groundY,grade} from '../world/relief'
+import {medical} from '../world/buildings/clinic'
+import {landscapeFloor} from '../world/survey'
+import {basketball} from './sports/basketball'
 import {type City} from './city'
 import {type Game,RIVAL_TIME} from '../game'
 import {type Ride,type SolidProp} from '../state'
-import {createPerson,createCat,type Person,type PersonMode} from './people'
-import {vehicleSpecs,createVehicle,createDistantVehicle,type Vehicle,type RideKind} from './vehicles'
-import {Geo,flatMat,basicMat,shadow,type P3,canvasMap} from './mesh'
-import {type V2,PI,TAU,hypot,sin,cos,abs,dist,move,lerp,clamp,max,min,heading,wrap} from '../math'
+import {paperLesson} from './science/paperLesson'
+import {seminarCrowd} from './science/seminarCrowd'
+import {readers} from './library/libraryReaders'
+import {createPerson,createCat,type Person,type PersonMode} from './people/people'
+import {Cockpit} from './vehicles/cockpit'
+import {vehicleSpecs,type RideKind} from '../simulation/vehicleSpecs'
+import {createVehicle,createDistantVehicle,type Vehicle} from './vehicles/vehicles'
+import {Geo,flatMat,shadow,type P3,canvasMap} from './core/mesh'
+import {type V2,PI,sin,cos,abs,dist,move,lerp,clamp,max,min,heading,wrap} from '../math'
+import {ballRadius} from '../world/sports/athletics'
 import {trackAt} from '../content'
-import {inFirst,hallPoint,seating} from '../refectory'
-import {dxy,dineYaw,LEVEL,tables,inDiner} from '../dining'
+import {inFirst,hallPoint,seating} from '../world/dining/refectory'
+import {inFourth,sets as fourthSeats,deck as fourthDeck,angle as fourthYaw,at as fAt} from '../world/dining/fourth'
+import {ethnic,inEthnic,facing as ethnicYaw,localSeats} from '../world/dining/ethnic'
+import {insideYishan,yDeck,yPos,axis,seats,yStalls} from '../world/dining/yishan'
+import {dxy,dineYaw,LEVEL,tables,inDiner} from '../world/dining/dining'
 
 // Do not let a passing van put the lens inside an opaque body. Test the
 // oriented box, including its height so roof and glider views stay intact.
@@ -38,20 +49,20 @@ function sit(actor:Person,v:Vehicle,kind:RideKind,clock:number,speed:number,boar
   const {seat}=vehicleSpecs[kind]
   actor.root.position.set(seat[0],seat[1]-(kind==='board'?0:.78),seat[2])
   actor.root.rotation.set(0,0,0)
-  const mode=kind==='bike'?'ride':kind==='scooter'?'scooter':kind==='board'?'board':kind==='coupe'?'drive':'sit'
+  const mode=kind==='bike'?'ride':kind==='scooter'?'scooter':kind==='board'?'board':kind==='coupe'||kind==='fork'?'drive':'sit'
   actor.pose(mode,clock,kind==='bike'?clamp(abs(speed)/2):kind==='board'?clamp(.28+abs(speed)/16):1,kind==='board'?boardAir:v.pedalAngle)
 }
 function mountTo(root:T.Object3D,parent:T.Object3D){
   if(root.parent!==parent)parent.add(root)
 }
-function aircraft(){
+function aircraft(gold=false){
   const g=new Geo(),root=new T.Group()
   for(const sign of [-1,1]){
     const nose:P3=[0,.41,1.84],tip:P3=[3.24*sign,.21,-1.13],tail:P3=[0,.21,-.64],fold:P3=[1.41*sign,.096,-1.42]
-    g.tri(nose,tip,fold,sign>0?'#fff3d2':'#fffce8')
-    g.tri(nose,fold,tail,sign>0?'#ff764a':'#ffa945')
+    g.tri(nose,tip,fold,gold?sign>0?'#fff2ac':'#fff8d8':sign>0?'#fff3d2':'#fffce8')
+    g.tri(nose,fold,tail,gold?sign>0?'#e29722':'#ffd851':sign>0?'#ff764a':'#ffa945')
     g.tri(nose,tail,[0,-.22,-.56],'#f45d39')
-    g.tri([.96*sign,.314,.88],[3.24*sign,.225,-1.13],[2.2*sign,.177,-1.29],'#2a83b1')
+    g.tri([.96*sign,.314,.88],[3.24*sign,.225,-1.13],[2.2*sign,.177,-1.29],gold?'#faac22':'#2a83b1')
     g.rod([0,-.21,.23],[1.45*sign,.22,-.43],.025,.025,'#454a46')
     g.rod([0,0,.75],[.52*sign,-.65,.54],.024,.021,'#5b5e58')
   }
@@ -71,7 +82,7 @@ function propArt(){
   for(const name of ['ball','box','cone','bin','barrier'] as const){
     const g=new Geo()
     if(name==='ball'){
-      const geo=new T.IcosahedronGeometry(.34,2)
+      const geo=new T.IcosahedronGeometry(ballRadius,2)
       const pts=geo.attributes.position
       const d=new T.IcosahedronGeometry(1,0).attributes.position
       const u=new T.Vector3(),v=new T.Vector3()
@@ -120,20 +131,39 @@ function propArt(){
   return result
 }
 function details(p:SolidProp){return p.kind==='ball'?p.radius:p.knocked?p.radius:.012}
+function roofGlow(){
+  const map=canvasMap(96,96,c=>{
+    const g=c.createRadialGradient(48,48,0,48,48,48)
+    g.addColorStop(0,'#fff5c4');g.addColorStop(.117,'#ffcb77c9')
+    g.addColorStop(.36,'#ff942553');g.addColorStop(1,'#ff750000')
+    c.fillStyle=g;c.fillRect(0,0,96,96)
+  })
+  const glow=new T.Sprite(new T.SpriteMaterial({
+    map,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false
+  }))
+  glow.scale.set(1.89,1.49,1)
+  return glow
+}
 export class Actors {
   root=new T.Group()
   hero:Person
   private outfit:number
   private heroShade=shadow(1.26,1.02)
   private glider=aircraft()
+  private goldGlider=aircraft(true)
+  cab?:Cockpit
   private ball=basketball()
+  private yard=freightYard()
   private bodies=new Map<Ride,{v:Vehicle,shade:T.Mesh}>()
+  private library=readers()
+  private classRoom=seminarCrowd()
+  private paper=paperLesson()
   private dining=new T.Group()
   private guests:{person:Person,sitting:boolean,shift:number}[]=[]
   private walkers:Person[]
   private walkersShade:T.Mesh[]
   private cats:ReturnType<typeof createCat>[]
-  private patrols:{v:Vehicle,driver:Person,shade:T.Mesh}[]=[]
+  private patrols:{v:Vehicle,driver:Person,shade:T.Mesh,glow:T.Sprite}[]=[]
   private moving:{v:Vehicle,driver:Person,shade:T.Mesh}[]=[]
   private passengers:Person[]=[]
   private props=new Map<string,T.InstancedMesh>()
@@ -141,6 +171,7 @@ export class Actors {
   private keeper:T.Group
   private rival:Vehicle
   private racer:Person
+  private echo?:{v:Vehicle,actor:Person}
   private ghost:T.Group
   private lights=new T.SpotLight(0xfff2cc,0,32,.49,.61,1.63)
   private shapes=new T.Group()
@@ -149,12 +180,12 @@ export class Actors {
   constructor(private city:City,private game:Game){
     this.outfit=game.journal.outfit
     this.hero=createPerson(0,true,this.outfit)
-    this.root.add(this.hero.root,this.glider,this.heroShade,this.shapes,this.lights,this.lights.target)
-    this.root.add(this.dining,this.ball.root)
+    this.root.add(this.hero.root,this.glider,this.goldGlider,this.heroShade,this.shapes,this.lights,this.lights.target)
+    this.root.add(this.dining,this.ball.root,this.library.root,this.classRoom.root,this.paper.root)
     this.dining.visible=false
-    const diner=(u:number,d:number,y:number,yaw:number,sitting:boolean,first=false)=>{
+    const diner=(u:number,d:number,y:number,yaw:number,sitting:boolean,first=false,third=false,at?:{x:number,z:number})=>{
       const [x,z]=hallPoint(u,d)
-      const person=createPerson(this.guests.length*19+4),pos=first?{x,z}:dxy(u,d)
+      const person=createPerson(this.guests.length*19+4),pos=at??(first?{x,z}:third?yPos(u,d):dxy(u,d))
       person.root.scale.setScalar(.966)
       person.root.position.set(pos.x,padY(pos.x,pos.z)+y,pos.z);person.root.rotation.y=PI-yaw
       this.dining.add(person.root)
@@ -190,14 +221,35 @@ export class Actors {
       this.guests.push({person,sitting:!!dir,shift:seed*.183})
       person.pose(dir?'bench':'idle',1)
     }
+    for(const v of [6.868,11.681,16.713])diner(v,13.441,.078,dineYaw+PI,false)
+    diner(47.141,9.453,-.114,dineYaw-PI/2,true)
+    for(const t of yStalls)diner(t.u-.319,25.266,t.upper?yDeck+.071:.071,axis+PI,false,false,true)
+    for(const [j,t] of seats.entries()){
+      if(t.style==='round'||(j*61+13)%19>1)continue
+      const s=j%2?1:-1,k=t.style==='pair'?0:j%3?.356:-.356
+      diner(t.u+(t.across?s*.645:k),t.d+(t.across?k:s*.645),(t.upper?yDeck:0)-.182,
+        axis+(t.across?-s*PI/2:s>0?PI:0),true,false,true)
+    }
+    for(const i of [1,6,16,19]){
+      const {u,d}=localSeats[i]
+      diner(u,d,-.182,ethnicYaw,true,false,false,ethnic.spot(u+.355,-d+.647))
+    }
+    for(const u of [13.78,19.2])diner(u,13.7,.074,ethnicYaw+PI,false,false,false,ethnic.spot(u,-13.751))
+    for(const [i,t] of fourthSeats.entries()){
+      if((i*53+11)%23>2)continue
+      const s=i%2?1:-1,u=t.u+s*.647,d=t.d+(i%3?.354:-.354)
+      diner(u,d,(t.upper?fourthDeck:0)-.182,fourthYaw-s*PI/2,true,false,false,fAt(u,d))
+    }
+    for(const [u,y] of [[10.033,0],[23.937,0],[34.226,0],[13.522,fourthDeck],[27.404,fourthDeck]])
+      diner(u,21.024,y+.074,fourthYaw+PI,false,false,false,fAt(u,21.024))
     this.walkers=game.crowd.peers.map(n=>{
       const k=createPerson(n.seed)
       k.root.scale.setScalar(.917+(n.seed%6)*.019)
       k.root.visible=false;this.root.add(k.root)
       return k
     })
-    this.walkersShade=this.walkers.map(q=>{const m=shadow(1.16,1);this.root.add(m);return m})
-    this.cats=game.crowd.pets.map((p,i)=>{
+    this.walkersShade=this.walkers.map(()=>{const m=shadow(1.16,1);this.root.add(m);return m})
+    this.cats=game.crowd.pets.map((_,i)=>{
       const cat=createCat(i)
       cat.root.scale.setScalar(1.25)
       cat.root.add(shadow(.54,.97))
@@ -211,8 +263,9 @@ export class Actors {
     }
     for(let j=0;j<3;j++){
       const v=createVehicle('patrol'),driver=createPerson(9+j),shade=shadow(2.6,4.02)
-      v.root.add(driver.root,shade)
-      this.patrols.push({v,driver,shade});this.root.add(v.root)
+      const glow=roofGlow()
+      v.root.add(driver.root,shade,glow)
+      this.patrols.push({v,driver,shade,glow});this.root.add(v.root)
     }
     for(let j=0;j<4;j++){
       const n=createPerson([4,6,1,8][j])
@@ -240,6 +293,8 @@ export class Actors {
     ghostMan.root.traverse(m=>{if(m instanceof T.Mesh)m.material=new T.MeshBasicMaterial({color:0x7efff1,transparent:true,opacity:.34,depthWrite:false})})
     this.ghost.add(ghostMan.root)
     this.root.add(keeper,this.rival.root,this.ghost)
+    this.root.add(this.yard.root)
+    this.city.lamps.attach(this.root)
     this.city.scene.add(this.root)
   }
   private body(r:Ride){
@@ -247,28 +302,33 @@ export class Actors {
     if(!body){
       const spec=vehicleSpecs[r.kind],v=createVehicle(r.kind,r.paint)
       const shade=shadow(spec.width*1.35+.39,spec.length*1.35)
+      this.city.lamps.attach(v.root)
       this.root.add(v.root,shade)
       body={v,shade}
       this.bodies.set(r,body)
     }
     return body
   }
-  update(time:number,menu=false,hideAvatar=false){
+  update(time:number,menu=false,hideAvatar=false,inside=false){
     const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
     if(this.outfit!==game.journal.outfit){
       this.hero.root.removeFromParent()
       this.hero.dispose()
       this.outfit=game.journal.outfit;this.hero=createPerson(0,true,this.outfit)
+      this.city.lamps.attach(this.hero.root)
     }
     const rain=!menu&&game.options.weather==='rain'
-    const outside=(x:number,z:number,y:number)=>!inDiner(x,z)&&!inFirst(x,z)&&game.world.ceiling(x,z,y+1.86,y+7)===Infinity
+    const outside=(x:number,z:number,y:number)=>!indoors({x,z,y})&&game.world.ceiling(x,z,y+1.86,y+7)===Infinity
     const round=menu?null:game.hoops
     this.ball.update(round);city.nets(round)
+    this.yard.update(p,active?.cargo,time)
     const hero=this.hero
     const h=hero.root
-    h.visible=!hideAvatar
-    this.glider.visible=p.gliding&&!hideAvatar
+    if(!inside||!p.ride)this.cab?.leave()
+    h.visible=!hideAvatar||inside
+    this.glider.visible=p.gliding&&!hideAvatar&&!game.seminar.gold
+    this.goldGlider.visible=p.gliding&&!hideAvatar&&game.seminar.gold
     const floor=p.grounded?p.y:walkingSurface(p.x,p.z)
     this.heroShade.visible=!hideAvatar&&!p.ride&&p.y-floor<2.3
     this.heroShade.position.set(p.x,floor+.119,p.z)
@@ -276,12 +336,12 @@ export class Actors {
     if(!p.ride){
       mountTo(h,this.root)
       const bench=p.action==='bench'
-      h.position.set(p.x,p.y+(bench?-.196:.076),p.z)
+      h.position.set(p.x,p.y+(game.seminar.seated?-.354:game.books.reading?-.321:bench?-.196:.076),p.z)
       h.rotation.set(0,PI-p.yaw,0)
-      let mode:PersonMode=menu?'idle':p.gliding?'glide':!p.grounded?'jump':p.action!=='none'?p.action:p.speed>2.6?'run':p.speed>.24?'walk':'idle'
+      let mode:PersonMode=menu?'idle':game.seminar.round?.phase==='ready'?'present':game.seminar.seated?'listen':game.books.reading?'read':p.gliding?'glide':!p.grounded?'jump':p.action!=='none'?p.action:p.speed>2.6?'run':p.speed>.24?'walk':'idle'
       const held=!menu&&(mode==='idle'||mode==='walk'||mode==='run')?
-        game.parcels?.index?2+game.parcels.index:game.teaActive?(game.drink>2?game.drink+3:game.drink):-1:-1
-      const umbrella=(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
+        game.rc.run?12:game.books.active?9+game.books.chapter:game.parcels?.index?2+game.parcels.index:game.teaActive?(game.drink>2?game.drink+3:game.drink):-1:-1
+      const umbrella=held!==12&&(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
       if(round&&!round.end){
         h.position.y+=round.reach
         hero.pose('hoop',p.clock,round.effort,round.extension)
@@ -289,6 +349,7 @@ export class Actors {
       if(p.gliding){
         this.glider.position.set(p.x,p.y+2.11,p.z)
         this.glider.rotation.set(-p.tilt,PI-p.yaw,-p.lean,'YXZ')
+        this.goldGlider.position.copy(this.glider.position);this.goldGlider.quaternion.copy(this.glider.quaternion)
         h.rotation.z=-p.lean*.75
       }
     }
@@ -300,18 +361,22 @@ export class Actors {
       const visible=driver||d<(light?65:119)&&(!active?.descent||!onCourse(r,1.3))&&!enclosesCamera(cam,r,r.kind)
       if(!visible&&!this.bodies.has(r))continue
       const {v,shade}=this.body(r)
-      v.root.visible=visible&&!(driver&&hideAvatar)
+      v.root.visible=visible&&!(driver&&hideAvatar&&!inside)
       shade.visible=v.root.visible&&d<48&&(!driver||p.y-floor<2)
       if(!visible)continue
       if(driver){r.x=p.x;r.z=p.z;r.yaw=p.yaw}
       const ry=driver?floor:r.deck??walkingSurface(r.x,r.z)
       v.root.position.set(r.x,(driver?p.y:ry)+.072,r.z)
       const bank=driver&&!p.grounded?0:grade(r.x,r.z,r.yaw+PI/2,.879)
-      v.root.rotation.set(driver?-p.tilt:-grade(r.x,r.z,r.yaw),PI-r.yaw,(driver?-p.lean:0)-bank,'YXZ')
+      v.root.rotation.set(driver?-p.tilt:-grade(r.x,r.z,r.yaw),PI-r.yaw,(driver?p.lean:0)-bank,'YXZ')
       shade.position.set(r.x,ry+.116,r.z);shade.rotation.set(-PI/2-grade(r.x,r.z,r.yaw),PI-r.yaw,-bank,'YZX')
       if(driver){
         mountTo(h,v.root)
-        v.update(time,p.speed,p.steer,p.braking,night)
+        v.update(time,p.speed,p.steer,p.braking,night,rain,active?.cargo?.lift??game.fork.lift)
+        if(inside){
+          this.cab??=new Cockpit()
+          this.cab.update(v,h,game,time)
+        }
         sit(hero,v,r.kind,time,p.speed,p.grounded?0:clamp((p.y-floor)*.764))
       }else if(this.activeRide===r)v.update(time,0,0,false,false)
     }
@@ -343,7 +408,10 @@ export class Actors {
       this.lights.target.position.set(target.x,p.grounded?groundY(target.x,target.z):p.y,target.z)
       this.lights.intensity=night?80:0
     }
-    this.dining.visible=!!inShop(cam.x,cam.z,25)||inDiner(cam.x,cam.z,22)||inFirst(cam.x,cam.z,21)
+    this.library.update(cam,time,light)
+    this.classRoom.update(cam,time,light,game.seminar.round)
+    this.paper.update(game.seminar.round,time,hero.rightHand,this.classRoom.hand)
+    this.dining.visible=inFourth(cam,11)||inEthnic(cam,9)||insideYishan(cam,17)||!!inShop(cam.x,cam.z,25)||inDiner(cam.x,cam.z,22)||inFirst(cam.x,cam.z,21)
     if(this.dining.visible){
       for(const guest of this.guests){
         const {person,sitting,shift}=guest
@@ -378,20 +446,49 @@ export class Actors {
       v.root.visible=dist(cam,t)<(light?61:105)&&(!active?.descent||!onCourse(t,1.9))&&(!menu||dist(t,p)>11)&&!enclosesCamera(cam,t,t.kind)
       if(!v.root.visible)return
       v.root.position.set(t.x,groundY(t.x,t.z)+.063,t.z);v.root.rotation.set(-grade(t.x,t.z,t.yaw),PI-t.yaw,-grade(t.x,t.z,t.yaw+PI/2),'YXZ')
-      v.update(time,t.speed,0,!t.speed,night)
+      v.update(time,t.speed,0,!t.speed,night,rain)
       sit(driver,v,t.kind,time,t.speed)
     })
-    this.patrols.forEach(({v,driver},i)=>{
+    this.city.lamps.patrol(crowd.police,time)
+    this.patrols.forEach(({v,driver,glow},i)=>{
       const t=crowd.police[i]
       v.root.visible=!!t&&!enclosesCamera(cam,t,'patrol')
       if(!t||!v.root.visible)return
       v.root.position.set(t.x,groundY(t.x,t.z)+.064,t.z);v.root.rotation.set(-grade(t.x,t.z,t.yaw),PI-t.yaw,-grade(t.x,t.z,t.yaw+PI/2),'YXZ')
-      v.update(time,t.v,0,false,true);sit(driver,v,'patrol',time,t.v)
+      const tick=time+i*.153
+      glow.position.set(Math.floor(tick*5)%2?.357:-.357,2.188,.54)
+      glow.material.opacity=(.438+.51*city.sky.night)*(.55+.45*Math.abs(Math.sin(tick*5*PI)))
+      v.update(tick,t.v,t.steer,t.braking,true,rain);sit(driver,v,'patrol',time,t.v)
     })
     const match=active?.job.id==='football'
     this.keeper.visible=match
-    if(match)this.keeper.position.set(246,groundY(246,game.park.keeperZ)+.072,game.park.keeperZ)
+    if(match){
+      const {x,z}=game.park.keeper
+      this.keeper.position.set(x,groundY(x,z)+.072,z)
+    }
     this.rival.root.visible=active?.job.id==='race'
+    const best=active?.climb?.best
+    if(this.echo)this.echo.v.root.visible=false
+    if(active&&best&&active.countdown===0&&active.elapsed*10<best.trail.length-1){
+      const t=active.elapsed*10,i=Math.floor(t),a=best.trail[i],b=best.trail[i+1],k=t-i
+      const x=lerp(a[0],b[0],k),z=lerp(a[2],b[2],k),yaw=a[3]+wrap(b[3]-a[3])*k
+      const delta=dist({x,z},p)
+      if(delta>1.49&&delta<72&&dist(cam,{x,z})>1.91){
+        if(!this.echo){
+          const v=createVehicle('bike'),actor=createPerson(0,true,game.journal.outfit)
+          v.root.add(actor.root)
+          const paint=new T.MeshBasicMaterial({color:0x5fffea,opacity:.39,depthWrite:false,transparent:true})
+          v.root.traverse(m=>{if(m instanceof T.Mesh){m.material=paint;m.castShadow=m.receiveShadow=false}})
+          this.root.add(v.root)
+          this.echo={v,actor}
+        }
+        const {v,actor}=this.echo,speed=Math.hypot(a[0]-b[0],a[2]-b[2])*10
+        v.root.visible=true
+        v.root.position.set(x,groundY(x,z)+.075,z)
+        v.root.rotation.set(-grade(x,z,yaw),PI-yaw,0,'YXZ')
+        v.update(active.elapsed,speed,0,false,false);sit(actor,v,'bike',active.elapsed,speed)
+      }
+    }
     const list=active?.descent?game.journal.hillLap:game.journal.lap
     this.ghost.visible=(this.rival.root.visible||!!active?.descent)&&list.length>1
     if(active&&this.rival.root.visible){
@@ -419,12 +516,12 @@ export class Actors {
     }
     for(const mesh of this.props.values())mesh.instanceMatrix.needsUpdate=true
     while(this.planes.length<game.park.planes.length){
-      const k=aircraft();k.scale.setScalar(.119);this.root.add(k);this.planes.push(k)
+      const k=new T.Group();k.add(this.glider.children[0].clone(),this.goldGlider.children[0].clone());k.scale.setScalar(.119);this.root.add(k);this.planes.push(k)
     }
     for(let i=0;i<this.planes.length;i++){
       const m=this.planes[i],v=game.park.planes[i]
       m.visible=!!v
-      if(v){m.position.set(v.x,v.y,v.z);m.rotation.set(-.04,Math.atan2(v.vx,v.vz),.24*sin(v.life*3),'YXZ')}
+      if(v){m.children[0].visible=!game.seminar.gold;m.children[1].visible=game.seminar.gold;m.position.set(v.x,v.y,v.z);m.rotation.set(-.04,Math.atan2(v.vx,v.vz),.24*sin(v.life*3),'YXZ')}
     }
   }
 }

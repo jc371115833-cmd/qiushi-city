@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Campus} from '../src/campus'
-import {seventh,outerSteps as s,lift,towerTop,eighth,labTop,stacks,stackEnd,stackPylons,inFlights} from '../src/hillHalls'
-import {padY,abovePad} from '../src/grades'
+import {Campus} from '../src/world/campus'
+import {seventh,outerSteps as s,lift,towerTop,eighth,labTop,stacks,stackEnd,stackPylons,inFlights} from '../src/world/buildings/hillHalls'
+import {padY,abovePad} from '../src/world/grades'
 import {heading,dist,type V2} from '../src/math'
-import {drive} from '../src/motion'
+import {drive} from '../src/simulation/motion'
 import {spawnPlayer,neutral} from '../src/state'
-import {groundY} from '../src/relief'
+import {groundY} from '../src/world/relief'
 
 const world=new Campus()
 test('the hillside towers, stacks, library entrance and podium have separate landable roofs',()=>{
@@ -42,7 +42,7 @@ test('the exterior stair beside the meadow is a connected round trip from street
 })
 
 import {Game} from '../src/game'
-import {stairView,onTower,stairCount} from '../src/towerWalk'
+import {stairView,onTower,stairCount} from '../src/world/buildings/towerWalk'
 test('the landing guide follows normal player motion, cancels on steering and opens the paper wing over the garden',()=>{
   for(const fast of [false,true]){
     const g=new Game(world)
@@ -74,8 +74,8 @@ test('the landing guide follows normal player motion, cancels on steering and op
   }
 })
 
-import {roofView,labView} from '../src/towerWalk'
-import {chemistry,chemistryEntrance} from '../src/hillHalls'
+import {roofView,labView} from '../src/world/buildings/towerWalk'
+import {chemistry,chemistryEntrance} from '../src/world/buildings/hillHalls'
 test('a ride stays on the right terrace while mounting, dismounting and taking off',()=>{
   const g=new Game(world),p=g.p
   const {x,z}=roofView,y=world.roof(x,z,61)

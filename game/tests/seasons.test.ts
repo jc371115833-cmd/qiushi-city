@@ -1,13 +1,13 @@
-import {padY} from '../src/grades'
+import {padY} from '../src/world/grades'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
-import {menuPoints,doors,hallPoint,inFirst,seating,SPAN,WIDTH,vault} from '../src/refectory'
-import {specials,recommend,SPECIAL_SECONDS} from '../src/seasons'
+import {menuPoints,doors,hallPoint,inFirst,seating,SPAN,WIDTH,vault} from '../src/world/dining/refectory'
+import {specials,recommend,SPECIAL_SECONDS} from '../src/activities/dining/seasons'
 import {neutral} from '../src/state'
 import {dist} from '../src/math'
-import {PLACES} from '../src/places'
+import {PLACES} from '../src/world/places'
 const world=new Campus()
 test('the 2026 refectory has two walk-through entrances, separate seating and a continuous curved roof',()=>{
   for(const u of doors)for(let d=-2.3;d<13.8;d+=.25){

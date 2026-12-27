@@ -1,38 +1,55 @@
-import './style.css'
-import './panels.css'
-import './guide.css'
-import './finder.css'
-import './photo.css'
-import './mobile.css'
-import './lunch.css'
-import './eagle.css'
-import './season.css'
-import './shop.css'
-import './court.css'
-import './downhill.css'
-import {RenderPace} from './renderPace'
-import {HillCard} from './downhillCard'
-import {CourtUI} from './courtUI'
-import {HALF_COURTS} from './hoops'
-import {weatherNames,type Weather} from './art/weather'
+import './ui/styles/style.css'
+import './ui/styles/panels.css'
+import './ui/styles/guide.css'
+import './ui/styles/finder.css'
+import './ui/styles/photo.css'
+import './ui/styles/mobile.css'
+import './ui/styles/lunch.css'
+import './ui/styles/eagle.css'
+import './ui/styles/season.css'
+import './ui/styles/shop.css'
+import './ui/styles/street.css'
+import './ui/styles/library.css'
+import './ui/styles/court.css'
+import {ConcertStudio} from './ui/media/concertStudio'
+import './ui/styles/concert.css'
+import './ui/styles/waveStudio.css'
+import {WaveStudio} from './ui/media/waveStudio'
+import './ui/styles/remote.css'
+import {RemoteUI,remoteCommand} from './ui/games/remoteUI'
+import {RCStreet} from './art/vehicles/rcStreet'
+import {RCMemory} from './ui/media/rcMemory'
+import './ui/styles/defense.css'
+import {DefenseUI} from './ui/games/defenseUI'
+import {saveReport} from './ui/media/defenseCard'
+import './ui/styles/downhill.css'
+import './ui/styles/fork.css'
+import './ui/styles/cycling.css'
+import {RenderPace} from './client/renderPace'
+import {CargoCard} from './ui/media/cargoCard'
+import {HillCard} from './ui/media/downhillCard'
+import {CourtUI} from './ui/games/courtUI'
+import {HALF_COURTS} from './activities/sports/hoops'
+import {weatherNames,type Weather} from './environment'
 import {createCity} from './art/city'
-import {CameraRig} from './camera'
+import {CameraRig} from './client/camera'
 import {Game} from './game'
 import {Actors} from './art/actors'
 import {Effects} from './art/effects'
-import {AudioBus} from './sound'
-import {Cartography} from './map'
-import {Hud} from './hud'
-import {Input} from './input'
-import {Panels,type Tab} from './panels'
-import {PhotoStudio} from './photo'
-import {Graduation,SCREEN_TIME,PHOTO_AT} from './graduation'
-import {el,hint,flash,update} from './ui'
-import {icon} from './icons'
-import {SAVE,OPTIONS,defaults,fresh,restore,persist} from './save'
-import {shell} from './templates'
-import {spawnPlayer,type Result} from './state'
-import {clamp,min,max,rng,PI,cos,sin} from './math'
+import {AudioBus} from './client/sound'
+import {Cartography} from './ui/map/map'
+import {Hud} from './ui/hud'
+import {Input} from './client/input'
+import {GameDisplay,viewport} from './client/viewport'
+import {Panels,type Tab} from './ui/panels'
+import {PhotoStudio} from './ui/media/photo'
+import {Graduation,SCREEN_TIME,PHOTO_AT} from './ui/media/graduation'
+import {el,hint,flash,update} from './ui/ui'
+import {icon} from './ui/icons'
+import {SAVE,OPTIONS,defaults,openJournal,restore,persistOptions,type SaveStatus} from './save'
+import {shell} from './ui/templates'
+import {type Result} from './state'
+import {min,max,PI} from './math'
 
 el('app').insertAdjacentHTML('beforeend',shell)
 function progress(f:number){
@@ -46,38 +63,51 @@ function errorPage(err:unknown){
   const message=/webgl|context|gpu/.test(text)?'本游戏需要 WebGL 2。请在支持硬件加速的现代浏览器中打开，关闭占用显存的其他页面后再试。':'校园资源载入失败。请确认文件完整，重新打开网页再试。'
   const box=el('load')
   box.className='error';box.hidden=false
-  box.innerHTML=`<b>求是之城</b><span>${message}</span><button id="reload">重新载入</button>`
+  box.innerHTML=`<b>GTA：求是之城</b><span>${message}</span><button id="reload">重新载入</button>`
   el('reload').onclick=()=>location.reload()
 }
 async function begin(){
+  if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
   const options=restore(OPTIONS,defaults())
   const pace=new RenderPace()
   const city=await createCity(canvas,options.quality,progress)
   await document.fonts.load('800 24px Race')
-  const {renderer,camera,scene}=city
-  const g=new Game(city.world,restore(SAVE,fresh()),options)
+  const {renderer,camera}=city
+  const journal=openJournal()
+  const g=new Game(city.world,journal.state,options)
   const rig=new CameraRig(city,g),map=new Cartography(g,el('mini'),el('big-map'))
   const actors=new Actors(city,g),fx=new Effects(city,g)
   const sound=new AudioBus(g),hud=new Hud(g,rig,map),photo=new PhotoStudio(g,rig)
   let home=true,now=0,last=performance.now(),acc=0,background=false,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
-  let canSave=true,ready=false,quality=options.quality,ratio=1,preferred=1
+  let lastWarning:SaveStatus='ok'
+  let ready=false,quality=options.quality,ratio=1,preferred=1
   let performanceTime=0,frames=0,fps=60,settle=2,wasVolume=.58
   let graduation:Graduation|undefined
-  const court=new CourtUI(),hillCard=new HillCard()
+  let rcStreet:RCStreet|undefined
+  const concert=new ConcertStudio(city,g)
+  const wave=new WaveStudio(city,g)
+  const remote=new RemoteUI(),rcMemory=new RCMemory()
+  const defense=new DefenseUI(),court=new CourtUI(),hillCard=new HillCard(),cargoCard=new CargoCard()
   const opening=el('curtain')
-  const pause=el('panel')
-  const mode=()=>panel.current?'panel':home?'title':curtain?'celebrate':photo.album?'album':rig.photo?'camera':'game'
+  const mode=()=>panel.current?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':photo.album?'album':rig.photo?'camera':'game'
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()})
   const panel:Panels=new Panels(g,map,{
     home:()=>home,resume,clear:()=>{input.clear();acc=0;look=false},exit:goHome,configure,save,touch:()=>input.touch
   })
   progress(.94)
+  const display=new GameDisplay(el('viewport'))
   const startButton=el('title').querySelector('.start b span')!
   const muteButton=el('title').querySelector<HTMLElement>('[data-act=mute]')!
+  function titleControls(){
+    el('portrait-start').hidden=!display.portraitMenu
+    startButton.textContent=(display.portraitMenu?'横屏':'')+(g.hasRecord?'继续探索':'进入校园')
+  }
   const onResize=()=>{
-    const w=window.innerWidth,h=window.innerHeight
+    if(display.resize())input.clear()
+    if(home)titleControls()
+    const {width:w,height:h}=viewport
     const ceil=quality==='light'?840000:quality==='balanced'?1660000:quality==='high'?4100000:input.touch?1250000:2304000
     const dpr=min(devicePixelRatio||1,quality==='high'?2:quality==='light'?1:1.52)
     preferred=min(Math.sqrt(ceil/(w*h)),dpr)
@@ -88,39 +118,45 @@ async function begin(){
   }
   window.addEventListener('resize',onResize)
   onResize()
-  function save(){
-    if(!persist(SAVE,g.journal)){
-      if(canSave)hint('此浏览器未允许存档，进度仅保留到关闭页面')
-      panel.storageError();canSave=false
-    }
+  function reportStorage(status:SaveStatus){
+    panel.storageStatus(status)
+    if(document.hidden||status===lastWarning)return
+    if(status==='changed')hint('其他页面已更新存档。本页暂停保存，请刷新读取最新进度。')
+    if(status==='blocked')hint('此浏览器无法存档，进度仅保留到关闭页面')
+    lastWarning=status
   }
+  function save(){reportStorage(journal.save())}
+  window.addEventListener('storage',event=>{
+    if(event.key===SAVE||event.key===null)reportStorage(journal.status())
+  })
   function configure(){
     if(quality!==options.quality){
-      quality=options.quality;city.configure(quality);onResize()
+      quality=options.quality;detail=quality;city.configure(quality);onResize()
     }
     input.refresh()
     update(muteButton,icon(options.volume?'speaker':'mute'))
     muteButton.title=options.volume?'静音':'开启声音'
     muteButton.setAttribute('aria-label',muteButton.title)
-    if(!persist(OPTIONS,options))panel.storageError()
+    if(!persistOptions(options))panel.storageStatus('blocked')
   }
   function resume(){
-    last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!curtain||!!g.hoops
-    if(home)startButton.textContent=g.hasRecord?'继续探索':'进入校园'
+    last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!curtain||g.rc.open||!!g.hoops||!!g.seminar.round
+    if(home)titleControls()
   }
   function goHome(){
-    home=true
-    g.parcels=null;g.teaSeconds=0;g.remainingMeal=0
-    g.exitCourt();g.abort(false);g.clearHeat();g.fireworks=0;g.overrideHour=null
-    g.route=[];g.waypoint=null;g.introTime=0
-    g.p=spawnPlayer();g.place=0;g.combo=g.chain=g.comboTTL=0
-    Object.assign(g.crowd.parked[0],{x:2.68,z:17.6,yaw:-.132})
-    g.cameraMode=0;rig.zoom=1;g.events.length=0;hud.reset()
+    home=true;display.leave();onResize()
+    const hadConcert=!!g.concert,hadWave=!!g.wave
+    g.returnToTitle()
+    if(hadWave)wave.show()
+    if(hadConcert)concert.show()
+    rig.zoom=1;hud.reset()
     save();flash(true)
   }
-  function start(){
+  function start(landscape=true){
     if(!home)return
-    home=false;input.clear();hud.reset();resume()
+    home=false
+    display.enter(landscape);onResize()
+    input.clear();hud.reset();resume()
     g.begin();sound.play('start',.76);flash(true)
   }
   function openPhoto(){input.clear();photo.show();sound.play('tap',.6)}
@@ -153,9 +189,24 @@ async function begin(){
         case 'activity':panel.offer(event.job);break
         case 'talk':panel.speak(event);break
         case 'photo':openPhoto();break
+        case 'library':panel.showLibrary(event.page);break
+        case 'lift':flash(true);break
+        case 'street':panel.showStreet(event.post);break
         case 'shop':panel.showShop(event.counter);break
         case 'season':panel.showMenu(event.counter);break
         case 'lunch':case 'eagle':panel.open(event.type);break
+        case 'concert':
+          input.clear();look=false;concert.show()
+          if(!g.concert)rig.snap(g.p.yaw,.106)
+          resume();break
+        case 'wave':
+          input.clear();look=false;wave.show()
+          if(!g.wave)rig.snap(g.p.yaw,.137)
+          resume();break
+        case 'rc':
+          input.clear();look=false;rcStreet??=new RCStreet(city)
+          remote.sync(g.rc,input.touch);resume();break
+        case 'defense':input.clear();look=false;defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch);resume();break
         case 'court':input.clear();look=false;court.sync(g.hoops,g.journal.hoopsBest);resume();break
         case 'place':case 'toast':case 'bubble':hud.event(event);break
         case 'celebrate':openingNight();break
@@ -169,14 +220,15 @@ async function begin(){
   function act(name:string){
     if(!ready)return
     const state=mode()
+    if(state==='concert'&&name!=='full'){concert.command(name);events();return}
     if(!name.startsWith('orient.')&&!['mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
     if(name==='full'){
-      if(document.fullscreenElement)void document.exitFullscreen().catch(()=>hint('无法退出全屏'))
-      else if(document.documentElement.requestFullscreen)void document.documentElement.requestFullscreen().catch(()=>hint('浏览器未允许全屏'))
-      else hint('可在浏览器菜单切换全屏')
+      void display.toggleFullscreen().catch(()=>hint('可在浏览器菜单切换全屏'))
       return
     }
+    if(state==='wave'){wave.command(name);events();return}
     if(state==='panel'){
+      if(name==='cargoSave'&&panel.cargoResult){cargoCard.save(panel.cargoResult);return}
       if(name==='rollSave'&&panel.hillResult){hillCard.save(panel.hillResult);return}
       if(name==='groupSave'){graduation?.save();return}
       if(name==='groupPlay'&&g.journal.jobs.finale){
@@ -191,6 +243,7 @@ async function begin(){
     }
     if(state==='title'){
       if(['enter','start'].includes(name))start()
+      else if(name==='portrait')start(false)
       else if(['how','settings','credits'].includes(name))panel.open(name as Tab)
       else if(name==='mute'){
         if(options.volume){wasVolume=options.volume;options.volume=0}
@@ -211,6 +264,18 @@ async function begin(){
       }
       return
     }
+    if(g.rc.open){
+      remoteCommand(g.rc,name,r=>rcMemory.save(r))
+      events();return
+    }
+    if(g.seminar.round){
+      const r=g.seminar.round
+      if(name==='escape'||name==='paperLeave')g.seminar.leave()
+      else if(name==='paperCard'&&r.end)saveReport(r)
+      else if(r.end&&(name==='enter'||name==='paperAgain'))g.seminar.start()
+      else if(name==='enter'||name==='interact')r.cast()
+      events();return
+    }
     if(g.hoops){
       if(['escape','hoopsLeave','interact'].includes(name))g.exitCourt()
       else if(g.hoops.end&&(name==='enter'||name==='hoopsAgain'))g.beginCourt(HALF_COURTS.indexOf(g.hoops.hoop))
@@ -219,6 +284,7 @@ async function begin(){
     if(name==='escape'||name==='pause')panel.open('pause')
     else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
     else if(name==='photo')openPhoto()
+    else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
     else if(name==='reset')g.rescue()
     else if(name==='dance')g.emote()
     else if(name==='mount')g.toggleRide()
@@ -258,7 +324,7 @@ async function begin(){
     performanceTime=frames=0
   }
   const step=1/60
-  let lastRender=0,slowRender=0,cinemaTime=0
+  let lastRender=0
   const render=(stamp:number)=>{
     if(!document.hidden)pace.sampleFrame(stamp)
     if(panel.current==='lunch'||panel.current==='eagle'){
@@ -279,6 +345,7 @@ async function begin(){
       acc+=dt;input.look(dt)
       while(acc+1e-9>=step){
         const ctrl=input.sample();look=ctrl.look
+        if(g.seminar.round)defense.control(ctrl)
         g.tick(step,ctrl);acc-=step
         if(g.events.length)events()
         if(mode()!=='game'){acc=0;break}
@@ -294,60 +361,89 @@ async function begin(){
       graduation!.update(t,dt)
       opening.className=t<3.6?'wide':t<PHOTO_AT?'frame':'smile'
       events()
-    }else if(!photo.album){
+    }else if(g.concert){concert.before(dt);if(g.events.length)events()}
+    else if(g.wave)wave.before(dt)
+    else if(!photo.album){
       if(live==='camera')input.look(dt)
       rig.update(panel.current?0:dt,look)
     }
     const frozen=!!panel.current||photo.album
     const skyHour=home?9.25:curtain?18.934:(g.overrideHour??g.hour)
-    city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.hoops
+    city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.wave&&!g.concert&&!g.rc.open&&!g.hoops&&!g.seminar.round
     const budget=quality==='auto'&&playing?detail:quality
-    city.update(skyHour,now,frozen?0:dt,home,home||curtain?'sun':options.weather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p)
-    if(playing)city.groundCover.disturb(g.p.x,g.p.y,g.p.z,g.currentSpeed)
-    if(!curtain)actors.update(now,home,!home&&rig.hideHero())
-    fx.update(now,frozen?0:dt,home||rig.photo||!!curtain,rig.yaw)
-    sound.update(dt,frozen||home||rig.photo)
+    city.update(skyHour,now,frozen?0:dt,home,home||curtain?'sun':options.weather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p,!!g.seminar.round,g.concert,g.journal.outfit)
+    if(playing){
+      const mover=g.rc.run?.car??g.p
+      city.groundCover.disturb(mover.x,mover.y,mover.z,g.rc.run?Math.abs(mover.speed):g.currentSpeed)
+    }
+    rcStreet?.update(g,now)
+    actors.root.visible=!curtain&&!g.concert
+    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&rig.hideHero(),!home&&!g.wave&&rig.seated)
+    fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!curtain||g.rc.open||!!g.seminar.round,rig.yaw)
+    sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw)
     if(live==='camera')photo.view()
+    if(g.rc.open)remote.sync(g.rc,input.touch)
+    if(g.seminar.round)defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch)
     if(g.hoops)court.sync(g.hoops,g.journal.hoopsBest)
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
       el('hud').classList.toggle('chasing',g.heat>0)
       hud.show(now,look?rig.yaw+PI:rig.yaw,input.touch)
     }
-    city.puddles(now,fps)
+    const reflected=city.puddles(now,fps)
+    if(playing&&rig.seated)actors.cab?.reflect(city,g,now,fps,reflected)
     if(curtain&&graduation&&SCREEN_TIME-curtain>=PHOTO_AT&&!graduation.ready){
       graduation.capture();flash();sound.play('shutter')
     }
-    renderer.render(scene,camera)
+    city.draw(budget)
+    if(g.concert)concert.after(canvas)
+    if(g.wave)wave.after(canvas)
+    rcMemory.watch(g.rc.run,canvas)
+    if(playing&&g.active?.cargo)cargoCard.watch(g.active.cargo,canvas)
+    if(playing&&g.active?.climb)hillCard.watchClimb(g.active.climb,canvas)
     if(playing&&g.active?.descent)hillCard.watch(g.active.descent,canvas)
     if(curtain&&curtain<=.0013)endCurtain()
     if(shutter&&live==='camera'){shutter=false;photo.shutter(canvas);events()}
   }
+  let stopped=false
+  function stop(error:unknown){
+    if(stopped)return
+    stopped=true
+    input.clear();save();sound.silence(true);errorPage(error)
+  }
   function frame(t:number){
-    try{render(t)}catch(error){save();errorPage(error);return}
+    if(stopped)return
+    try{render(t)}catch(error){stop(error);return}
     requestAnimationFrame(frame)
   }
   document.addEventListener('visibilitychange',()=>{
+    if(stopped)return
     if(panel.current==='lunch'||panel.current==='eagle')panel.tickArcade(performance.now(),true)
     background=document.hidden
     sound.silence(background)
+    if(!background)reportStorage(journal.status())
     if(background){
       input.clear();save()
-      if(mode()==='game'&&!g.hoops)panel.open('pause')
+      if(g.concert)concert.pause()
+      if(g.wave?.state==='playing')g.wave.paused=true
+      if(g.rc.run&&!g.rc.run.paused&&!g.rc.run.end){g.rc.pause(true);events()}
+      if(mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.seminar.round)panel.open('pause')
     }
     last=performance.now()
   })
-  window.addEventListener('pagehide',save)
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();save();errorPage(new Error('WebGL context lost'));background=true;sound.silence(true)})
+  window.addEventListener('pagehide',()=>{if(g.concert)concert.pause();save()})
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop(new Error('WebGL context lost'))})
   canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
   configure()
   resume()
   progress(1)
   render(performance.now())
   requestAnimationFrame(()=>{
+    if(stopped||el('load').classList.contains('error'))return
     el('load').classList.add('done')
     ready=true;last=performance.now()
-    window.setTimeout(()=>{el('load').hidden=true},510)
+    reportStorage(journal.status())
+    window.setTimeout(()=>{if(!stopped)el('load').hidden=true},510)
     requestAnimationFrame(frame)
   })
   if(import.meta.env.DEV&&location.search.includes('inspect')){

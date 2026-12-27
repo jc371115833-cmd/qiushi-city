@@ -1,4 +1,4 @@
-# 一起开发求是之城
+# 一起开发 GTA：求是之城
 
 [仓库首页](README.md) · [开发指南](docs/development.md) · [AI 提交说明](docs/ai-development.md) · [测试指南](docs/testing.md)
 
@@ -13,6 +13,8 @@
 ```sh
 git rev-parse --show-toplevel
 git status --short --branch
+git diff --stat
+git diff --cached --name-status
 git switch main
 git pull --ff-only origin main
 git switch -c fix/terrace-landing
@@ -27,12 +29,12 @@ npm run dev
 
 ## 验证与提交
 
-代码改动在 `game/` 执行 `npm run verify`，再按[测试矩阵](docs/testing.md)补充实测。纯文档修改核对命令与链接，说明省略了哪些测试。需要 AI 协助时从 [AGENTS.md](AGENTS.md) 开始，要求 AI 在提交前汇报完整差异。
+代码改动在 `game/` 执行 `npm run verify`，再按[测试指南](docs/testing.md)补充实测。纯文档修改核对命令与链接，说明省略了哪些测试。需要 AI 协助时从 [AGENTS.md](AGENTS.md) 开始，要求 AI 在提交前汇报完整差异。
 
 下列命令从仓库根目录执行，示例路径请替换成你实际改过的文件。脚本使用 Node.js 标准库。
 
 ```sh
-git add -- game/src/grades.ts game/tests/grades.test.ts
+git add -- game/src/world/grades.ts game/tests/grades.test.ts
 git diff --cached --name-status
 git diff --cached
 git diff --cached --check

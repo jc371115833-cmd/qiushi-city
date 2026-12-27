@@ -1,74 +1,45 @@
 import * as T from 'three'
-import {hollowPark} from './hollowPark'
-import {westStairs} from './westStairs'
-import {mountain} from './mountain'
-import {Paving,landscape,groundStrip,groundDisk,groundJoin} from './slopes'
-import {groundY,pathsOnHill} from '../relief'
-import {COURTS} from '../hoops'
-import {additionalCourts,matchEquipment} from './sportGrounds'
-import {apron} from '../mainEntrance'
-import {sites,bank,openWater,bridgeSpans} from '../survey'
-import {trackDetails} from './track'
-import {Geo,Batch,type P3,flatMat,canvasMap,textPlate} from './mesh'
-import {type Surfaces} from './surfaces'
-import {northGround} from './northEntry'
-import {avenueGround} from './avenue'
-import {store,post} from '../service'
-import {clinicDrive} from '../clinic'
-import {type Campus,roads,greenIslands,plazas,water,benchSites,blockedZones,buildings} from '../campus'
-import {SPORTS,RAMPS,JUMP_PADS} from '../places'
-import {rng,type Point,TAU,PI,cos,sin,eachEdge,chain,line,distance,abs,rect,min,max,clamp,hypot,segmentDistance,inPoly,move,vec} from '../math'
+import {hollowPark} from './landscape/hollowPark'
+import {westStairs} from './landscape/westStairs'
+import {mountain} from './landscape/mountain'
+import {Paving,landscape,groundStrip,groundDisk,groundJoin} from './landscape/slopes'
+import {groundY,pathsOnHill} from '../world/relief'
+import {COURTS} from '../activities/sports/hoops'
+import {additionalCourts,matchEquipment} from './sports/sportGrounds'
+import {yApron,yBlock} from '../world/dining/yishan'
+import {dRect} from '../world/dining/dining'
+import {clockApron} from '../world/scenery/anniversary'
+import {apron} from '../world/streets/mainEntrance'
+import {sites,bank,openWater,bridgeSpans} from '../world/survey'
+import {trackSpring,fieldPoint,jumpMats} from '../world/sports/athletics'
+import {athleticsGround} from './sports/athleticSurface'
+import {trackDetails} from './sports/track'
+import {Geo,Batch,type P3,canvasMap} from './core/mesh'
+import {type Surfaces} from './core/surfaces'
+import {northGround} from './streets/northEntry'
+import {avenueGround} from './landscape/avenue'
+import {store,post} from '../world/streets/service'
+import {clinicDrive} from '../world/buildings/clinic'
+import {type Campus,roads,greenIslands,plazas,water} from '../world/campus'
+import {SPORTS,RAMPS,JUMP_PADS} from '../world/places'
+import {type Point,TAU,PI,cos,sin,eachEdge,chain,line,rect,hypot,segmentDistance,move} from '../math'
 const chalk='#f7f5e9'
 const bone='#ccc9bf'
-export const football={x:194,z:-178.6,w:108,d:66,goal:10}
-function racetrack(g:Geo,lines:Geo){
-  const {x,z,w,d}=football
-  function oval(r:number){
-    const p:Point[]=[]
-    for(const s of [1,-1]){
-      for(let i=0;i<=32;i++){
-        const a=i/32*PI
-        p.push([x+s*(44+sin(a)*r),z-s*cos(a)*r])
-      }
-    }
-    return p
-  }
-  g.floor(oval(46.4),.042,'#c0533e',2.6)
-  g.floor(oval(35.6),.048,'#51965b',3.2)
-  for(let k=0;k<=8;k++)eachEdge(oval(35.6+1.31*k),(a,b)=>lines.stripe(a,b,.076,.066,'#ffeecc',1,.016),true)
-  for(const step of [0,38,43,81,87]){
-    lines.flat(x-44+step,.067,z+40.85,.085,10.5,'#f8dfc9')
-    lines.flat(x+44-step,.067,z-40.85,.085,10.5,'#f8dfc9')
-  }
-  for(let j=0;j<12;j++)g.flat(x-w/2+(j+.5)*w/12,.056,z,w/12,d,j%2?'#468453':'#57985f',0,3.5)
-  eachEdge(rect(x,z,w,d),(a,b)=>lines.stripe(a,b,.163,.078,chalk),true)
-  lines.flat(x,.079,z,.143,d,chalk)
-  circle(lines,x,z,9.15,.145,.079)
-  lines.disk(x,.075,z,.29,chalk)
-  for(const side of [-1,1]){
-    for(const [wide,deep] of [[16.5,40.4],[5.5,18.32]]){
-      const a=x+side*(w/2-wide)
-      lines.flat(a,.077,z,.153,deep,chalk)
-      for(const s of [-1,1])lines.flat(a+side*wide/2,.077,z+s*deep/2,wide,.154,chalk)
-    }
-    lines.disk(x+side*(w/2-11),.081,z,.18,chalk)
-  }
-}
 function circle(g:Geo,x:number,z:number,r:number,thick:number,y:number,c=chalk){
   for(let i=0;i<48;i++){
     const a=TAU*i/48,b=a+TAU/48
     g.stripe([x+r*cos(a),z+r*sin(a)],[x+r*cos(b),z+r*sin(b)],thick,y,c,2,.013)
   }
 }
-function courts(g:Geo,lines:Geo){
-  for(let i=1;i<SPORTS.length;i++)g.floor(SPORTS[i],.04,i===1?'#497d89':i===5?'#595e61':'#49845c',3.5)
+function courts(g:Geo,base:Geo,paint:Geo,lines:Geo){
+  for(let i=1;i<SPORTS.length;i++)base.floor(SPORTS[i],.04,i===1?'#497d89':i===5?'#595e61':'#49845c',3.5)
   for(const {x,z} of COURTS){
     g.flat(x,.048,z,15,26,x>300?'#555a5e':'#41789f',0,3)
     eachEdge(rect(x,z,15,26),(a,b)=>lines.stripe(a,b,.086,.061,chalk),true)
     lines.flat(x,.062,z,15,.1,chalk)
     circle(lines,x,z,1.8,.096,.061)
     for(const side of [-1,1]){
-      g.flat(x,.053,z+10.45*side,4.9,5.17,x>300?'#5a6267':'#6fa599',0,3)
+      paint.flat(x,.053,z+10.45*side,4.9,5.17,x>300?'#5a6267':'#6fa599',0,3)
       eachEdge(rect(x,z+10.45*side,4.9,5.17),(a,b)=>lines.stripe(a,b,.09,.062,chalk),true)
       circle(lines,x,z+side*7.85,1.6,.09,.062)
       const arc=(a:number):Point=>[x+6.75*sin(a),z+side*(12.11-6.75*cos(a))]
@@ -83,39 +54,16 @@ function courts(g:Geo,lines:Geo){
       }
     }
   }
-  additionalCourts(g,lines)
+  additionalCourts(g,lines,paint)
 }
 function fieldProps(root:T.Group,s:Surfaces){
-  const batch=new Batch(),g=batch.get(s.plain),metal=batch.get(s.metal)
   const net=new T.MeshLambertMaterial({alphaTest:.32,side:T.DoubleSide,map:canvasMap(512,256,c=>{
     c.lineWidth=1.4;c.strokeStyle='#eeeeee';c.beginPath()
     for(let i=0;i<=512;i+=10){c.moveTo(i,0);c.lineTo(i,256);c.moveTo(0,i);c.lineTo(512,i)}
     c.stroke()
   })})
-  const {x,z,w,goal}=football
-  for(const side of [-1,1]){
-    const u=x+side*w/2
-    for(const end of [-1,1]){
-      const v=z+end*goal/2
-      metal.pole(u,.06,v,.091,.091,3.45,chalk)
-      metal.rod([u,.1,v],[u+side*2.2,.1,v],.057,.057,chalk)
-      metal.rod([u+side*2.2,.1,v],[u+side*.66,3.37,v],.05,.05,chalk)
-      metal.rod([u,3.4,v],[u+side*.66,3.37,v],.05,.05,chalk)
-      batch.get(net).quad([u,.1,v],[u+side*2.2,.1,v],[u+side*.66,3.37,v],[u,3.4,v],chalk)
-    }
-    metal.rod([u,3.46,z-goal/2],[u,3.46,z+goal/2],.091,.091,chalk)
-    batch.get(net).quad([u+side*2.2,.1,z-goal/2],[u+side*2.2,.1,z+goal/2],[u+side*.66,3.37,z+goal/2],[u+side*.66,3.37,z-goal/2],chalk)
-  }
   trackDetails(root,s)
   matchEquipment(root,s,net)
-  for(const a of [116,271])for(const b of [-132,-223]){
-    metal.pole(a,0,b,.26,.146,17,'#858783')
-    g.box(a,17.1,b,3.25,1.74,.32,'#8c938e')
-    for(let j=0;j<4;j++)for(const d of [-1,1]){
-      batch.get(s.windowLight).box(a-1.21+j*.78,17.1+d*.4,b,.56,.51,.39,'#fffada')
-    }
-  }
-  batch.finish(root)
 }
 function rampProps(root:T.Group,s:Surfaces){
   const g=new Geo(),marker=new Geo()
@@ -140,6 +88,14 @@ function rampProps(root:T.Group,s:Surfaces){
     }
   }
   for(const [x,z] of JUMP_PADS){
+    if(x===trackSpring[0]&&z===trackSpring[1]){
+      const {u,v}=jumpMats[0]
+      for(const j of [-1,0,1])for(const d of [-1,1]){
+        const a=u+.728*j
+        marker.stripe(fieldPoint(a+.344,v+d*.655),fieldPoint(a-.053,v),.162,.524,'#cee5ec')
+      }
+      continue
+    }
     g.pole(x,.05,z,1.74,1.6,.13,'#21323a',32)
     g.disk(x,.19,z,1.36,'#0f6c78',32)
     for(let j=0;j<3;j++)circle(marker,x,z,.47+j*.46,.091,.202,'#5bffe0')
@@ -159,7 +115,7 @@ function rampProps(root:T.Group,s:Surfaces){
 function streetMarkings(g:Geo,world:Campus){
   for(const r of roads){
     if(r.id===1372428459||r.id===548810410||r.name==='玉古路'||r.w<8||r.kind==='plaza'||r.id===468226917||r.id===468226920)continue
-    for(const [i,p] of chain(r.p,8,4).entries()){
+    for(const p of chain(r.p,8,4)){
       if(p.x<42&&p.x>-31&&p.z>-241&&p.z<81)continue
       if(world.strips.at(p.x,p.z).some(b=>b.road!==r&&b.road.w>=4.4&&segmentDistance(p.x,p.z,b.a,b.b)<b.road.w/2+1.85))continue
       const angle=-p.angle
@@ -202,6 +158,17 @@ export function ground(s:Surfaces,world:Campus){
   const root=new T.Group()
   const batch=new Batch(()=>new Paving()),lawn=batch.get(s.lawn),paving=batch.get(s.paving),asphalt=batch.get(s.asphalt),lines=batch.get(s.lines),edge=batch.get(s.gravel),track=batch.get(s.track)
   for(const p of plazas)paving.floor(p,.019,'#ffffff',4.5)
+  paving.floor(dRect(-4.113,8.897,8.294,7.982),.044,'#f2f1e9',2.968)
+  asphalt.floor(dRect(25.92,-5.912,53.038,4.676),.047,'#dededc',3.5)
+  paving.floor(dRect(22.63,-3.186,49.135,6.465),.036,'#f5f3f1',3.075)
+  asphalt.floor(yApron,.032,'#fafafa',3.4)
+  asphalt.floor(yBlock(-8.946,8.946,-15.812,-5.165),.038,'#f7f7f7',3.4)
+  paving.floor(yBlock(-5.354,5.354,-5.381,.054),.064,'#f5ece2',2.632)
+  for(const u of [-5.472,5.472]){
+    lines.floor(yBlock(u-1.121,u+1.121,-8.042,-5.642),.068,'#c6c7c1',1)
+    edge.floor(yBlock(u-.983,u+.983,-7.919,-5.77),.084,'#c7bbad',1.369)
+  }
+  asphalt.floor(clockApron,.041,'#ffffff',3.4)
   asphalt.floor(apron,.031,'#ffffff',3.41)
   asphalt.floor(clinicDrive,.026,'#ededf0',3.35)
   // Dark drop-off apron reaches the station steps. The Qiyuan shop
@@ -260,7 +227,8 @@ export function ground(s:Surfaces,world:Campus){
   streetMarkings(lines,world)
   avenueGround(batch,s)
   northGround(batch,s)
-  racetrack(track,lines);courts(track,lines)
+  const athleticBase=batch.get(s.trackBase)
+  athleticsGround(batch,s);courts(track,athleticBase,batch.get(s.trackPaint),lines)
   const pools=batch.get(s.water)
   for(const p of water){
     if(p!==sites.westPond.p)continue
@@ -274,7 +242,7 @@ export function ground(s:Surfaces,world:Campus){
   batch.split(root,248,false,11200)
   // The draped street is layered. Render the narrow markings and the upper
   // road surface first, then pavement, verges and grass only where visible.
-  const layers:T.Material[]=[s.lines,s.court,s.track,s.asphalt,s.paving,s.gravel,s.water,s.lawn]
+  const layers:T.Material[]=[s.lines,s.court,s.trackPaint,s.track,s.trackBase,s.asphalt,s.paving,s.gravel,s.water,s.lawn]
   root.traverse(o=>{
     if(o instanceof T.Mesh){
       o.renderOrder=30+layers.indexOf(o.material)

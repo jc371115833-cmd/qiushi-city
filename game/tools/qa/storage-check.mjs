@@ -1,0 +1,33 @@
+import {strict as assert} from 'node:assert'
+import {startSession,live} from '../live.mjs'
+
+const {browser,url,close}=await startSession()
+try{
+  const {page,tap,finish}=await live(browser,{url})
+  await tap('settings')
+  const note=page.locator('#storage-note')
+  assert.match(await note.innerText(),/保存在此浏览器/)
+
+  // Both pages must share a storage origin. Let a real garage action write
+  // while the older title screen is still open, then reload the older tab.
+  const other=await page.context().newPage()
+  const errors=[]
+  other.on('pageerror',error=>errors.push(error.message))
+  await other.goto(url,{waitUntil:'domcontentloaded'})
+  await other.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+  await other.locator('[data-act=start]').click()
+  await other.keyboard.press('b')
+  await other.locator('[data-act="section.kit"]').click()
+  await other.locator('[data-act="outfit.3"]').click()
+  await note.filter({hasText:'其他页面已更新存档'}).waitFor()
+  assert.equal(await page.evaluate(()=>client.g.journal.outfit),0)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+  assert.equal(await page.evaluate(()=>client.g.journal.outfit),3)
+  await tap('settings')
+  assert.match(await note.innerText(),/保存在此浏览器/)
+  assert.deepEqual(errors,[])
+  await other.close()
+  await finish()
+  console.log('Two tabs, outfit change, storage warning and pagehide/reload preserved the newer save')
+}finally{await close()}

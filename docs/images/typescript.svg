@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="122" height="23" viewBox="0 0 122 23" role="img" aria-label="TypeScript 5.9">
+  <title>TypeScript 5.9</title>
+  <rect width="122" height="23" rx="5" fill="#173444"/>
+  <path d="M83 0h34q5 0 5 5v13q0 5-5 5H83Z" fill="#2869ae"/>
+  <g font-family="system-ui,Segoe UI,Microsoft YaHei,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="41.5" y="16" fill="#fff">TypeScript</text>
+    <text x="102.5" y="16" fill="#ffffff">5.9</text>
+  </g>
+</svg>

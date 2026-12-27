@@ -1,17 +1,21 @@
-import {rollGoals,descentStart} from './downhill'
-import type {RideKind} from './art/vehicles'
-import {PI,TAU,cos,sin,type V2} from './math'
+import {lap as runLap,raceStart,northGoal,shootingU,rotation,fieldPoint} from './world/sports/athletics'
+import {foreman,freightGoals,yardStart} from './activities/delivery/freight'
+import {climbs,type ClimbId} from './activities/sports/cycling'
+import {rollGoals,descentStart} from './activities/sports/downhill'
+import type {RideKind} from './simulation/vehicleSpecs'
+import {PI,type V2} from './math'
 export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:number,reverse:number,turn:number,grip:number,mass:number,color:string}>={
   bike:{name:'蓝色单车',flavour:'没有电量焦虑，只有早八焦虑。',top:10.7,power:6.8,reverse:3,turn:2.74,grip:11,mass:.72,color:'#35b4e0'},
   scooter:{name:'薄荷小电驴',flavour:'满格出发，穿过求是路的树影。',top:16.1,power:9.5,reverse:4.6,turn:2.26,grip:8.4,mass:1,color:'#56dfc3'},
   board:{name:'老和山长板',flavour:'随身携带。空格起跳，落地继续滑。',top:12.4,power:7.6,reverse:3.8,turn:2.98,grip:7.4,mass:.61,color:'#ffac57'},
   shuttle:{name:'串门小白车',flavour:'从紫金港借来的，今天不走固定路线。',top:15.4,power:7.8,reverse:5.1,turn:1.46,grip:5.9,mass:2.4,color:'#f7f8ec'},
   coupe:{name:'落日 GT',flavour:'把弯道留给手刹，把直道留给风。',top:27.8,power:13,reverse:7.8,turn:1.82,grip:7.5,mass:2.85,color:'#ff6836'},
+  fork:{name:'玉泉小铲',flavour:'电动叉车。空格起落，叉起纸箱后按 Q 抛出去。',top:7.3,power:6.94,reverse:4.536,turn:2.36,grip:13,mass:2.91,color:'#ffbd4d'},
   patrol:{name:'巡游体验车',flavour:'自带闪灯。开着它也得遵守校规。',top:19.3,power:9,reverse:6,turn:1.9,grip:7.1,mass:1.84,color:'#7aaafc'},
   van:{name:'最后一公里',flavour:'后备箱装着整栋楼的快递。',top:21.2,power:9.4,reverse:5.2,turn:1.6,grip:6.4,mass:3.12,color:'#fbcb65'}
 }
-export const rideOrder:RideKind[]=['scooter','bike','board','shuttle','coupe','van','patrol']
-export type JobId='morning'|'race'|'soup'|'football'|'photo'|'cats'|'escape'|'flight'|'downhill'|'finale'
+export const rideOrder:RideKind[]=['scooter','bike','board','shuttle','coupe','van','patrol','fork']
+export type JobId=ClimbId|'morning'|'race'|'soup'|'football'|'photo'|'cats'|'escape'|'flight'|'downhill'|'cargo'|'finale'
 export type Goal=V2 & {y?:number,label:string,r:number,kind?:'air'|'photo'|'pet'|'drop'|'passenger'|'finish',ref?:number}
 export type Job=V2&{
   id:JobId;title:string;type:string;name:string;spot:string;icon:string;color:string;face:number;starts:[number,number,number];ride?:RideKind
@@ -21,23 +25,16 @@ const mark=(x:number,z:number,label:string,r=8):Goal=>({x,z,r,label})
 const cam=(x:number,z:number,label:string,ref:number):Goal=>({x,z,label,r:ref===0?7.2:ref===1?17:21,kind:'photo',ref})
 const cat=(x:number,z:number,label:string,ref:number):Goal=>({x,z,label,r:4,kind:'pet',ref})
 const drop=(x:number,z:number,label:string):Goal=>({x,z,label,r:7,kind:'drop'})
-import {padY} from './grades'
+import {padY} from './world/grades'
 const air=(x:number,y:number,z:number,label:string,r=10):Goal=>({x,y:Math.round(y+padY(x,z)),z,label,r,kind:'air'})
 const board=(x:number,z:number,label:string):Goal=>({x,z,label,r:8,kind:'passenger'})
-export function trackAt(t:number){
-  const r=40.4,a=44,z=-178.6,x=194,len=2*a+PI*r
-  let d=((t%1)+1)%1*len*2+a
-  d%=len*2
-  const sign=d>len?-1:1
-  if(d>len)d-=len
-  if(d<=2*a)return {x:x+sign*(d-a),z:z+sign*r,yaw:sign*PI/2}
-  const theta=(d-2*a)/r
-  return {x:x+sign*(a+sin(theta)*r),z:z+sign*cos(theta)*r,yaw:theta+sign*PI/2}
-}
+export const trackAt=runLap
 const lap=Array.from({length:16},(_,i)=>{
   const {x,z}=trackAt((i+1)/16)
   return mark(x,z,i===15?'冲线':'第 '+(i+1)+' 道旗门',10.7)
 })
+// Portrait atlas slots are stable across repeat appearances and reordered jobs.
+export const portraitOrder=[4,8,11,12,6,1,15,21,18,4]
 export const JOBS:Job[]=[
   {id:'morning',title:'早八，林荫道见',type:'限时穿梭',name:'阿栗',face:4,x:4.8,z:10.8,spot:'正大门',icon:'bolt',color:'#ffcf4b',time:82,prize:180,
     starts:[.4,17.8,0],ride:'scooter',
@@ -46,7 +43,7 @@ export const JOBS:Job[]=[
     outro:'你送到的时候，老师才刚出校门。毕业展第一张通行章归你了。',
     goals:[mark(0,-17,'穿过正大门'),mark(21,-66,'右转上求是北路',10),mark(26,-181,'经过教一'),mark(26,-283,'赶往教三'),mark(26,-366,'穿过智泉路口',11),mark(18,-467,'图书馆前交件',12)]},
   {id:'race',title:'最后一圈不打卡',type:'影子竞速',name:'小伍',face:8,x:179,z:-129,spot:'田径场',icon:'flag',color:'#ff8057',time:65,prize:240,
-    starts:[194,-138.2,PI/2],ride:'board',
+    starts:[raceStart.x,raceStart.z,raceStart.yaw],ride:'board',
     intro:'体育课最后一圈，手机又没电了。今天不用打卡，跟我跑一次。敢用长板挑战我这辆单车吗？',
     task:'依次穿过跑道上的 16 个旗门，在对手前冲线。直道加速，弯道轻点转向。',
     outro:'我骑得那么用力，连你背包上的挂件都追不上。下回，把你自己的纪录也赢了吧。',
@@ -56,13 +53,13 @@ export const JOBS:Job[]=[
     intro:'图书馆三个人赶论文，一人要面，一人要汤，还有一人说「随便」。随便这碗最难做，别给我洒了。',
     task:'逐站减速到 12 km/h 以下，自动送餐。急转和碰撞会洒汤，剩余汤量必须大于零。',
     outro:'三碗都热，三篇都没写完。周师傅决定以后给你加一个荷包蛋。',
-    goals:[drop(445,-271,'一舍门口 · 少葱'),drop(296,-342,'永谦剧场 · 加蛋'),drop(172,-239,'运动场 · 随便'),drop(27,-476,'图书馆 · 保温桶归还')]},
-  {id:'football',title:'香蕉球选修课',type:'射门挑战',name:'林队',face:12,x:118,z:-160,spot:'田径场西弯道',icon:'ball',color:'#72f0bf',time:95,prize:230,
-    starts:[219,-178.6,PI/2],
+    goals:[drop(445,-271,'一舍门口 · 少葱'),drop(302.98,-308.3,'永谦广场 · 加蛋'),drop(172,-239,'运动场 · 随便'),drop(27,-476,'图书馆 · 保温桶归还')]},
+  {id:'football',title:'香蕉球选修课',type:'射门挑战',name:'林队',face:12,x:118,z:-160,spot:'田径场南弯道',icon:'ball',color:'#72f0bf',time:95,prize:230,
+    starts:[...fieldPoint(shootingU-1.8,0),PI/2+rotation],
     intro:'球门够大吧？今天让快递箱当门将。进三球，就在你的成绩单上写「力学应用优秀」。',
     task:'靠近足球，转动视角瞄准球门，按 Q 射门。按住再放开可蓄力，避开移动纸箱。按 R 重置球。',
     outro:'门将提出了书面抗议。很合理，毕竟它本来就是纸做的。',
-    goals:[mark(248,-178.6,'瞄准球门 · 第一球'),mark(248,-178.6,'绕过纸箱 · 第二球'),mark(248,-178.6,'决胜球')]},
+    goals:[mark(northGoal.x,northGoal.z,'瞄准球门 · 第一球'),mark(northGoal.x,northGoal.z,'绕过纸箱 · 第二球'),mark(northGoal.x,northGoal.z,'决胜球')]},
   {id:'photo',title:'相册里少了你',type:'摄影委托',name:'阿照',face:6,x:10,z:-430,spot:'图书馆前',icon:'camera',color:'#92dcff',time:0,prize:300,
     starts:[4,-427,0],ride:'bike',
     intro:'我翻完四年的相册，全是 PPT。给我拍三张真正的玉泉吧，镜头里也可以有你。',
@@ -78,7 +75,7 @@ export const JOBS:Job[]=[
   {id:'escape',title:'路锥大作战',type:'校园追逐',name:'阿策',face:15,x:-39,z:-233,spot:'教二路口',icon:'siren',color:'#ff815b',time:106,prize:360,
     starts:[-25,-231,0],ride:'coupe',
     intro:'校卫队借我做避障实验，我把「避」字看漏了。练习场已经布置好，你来测试一下巡逻车的反应吧。',
-    task:'撞飞至少 6 个条纹路锥，再甩掉巡逻车。离开视线能更快消除关注，别被围住。',
+    task:'撞飞至少 6 个条纹路锥，再甩掉巡逻车。绕过楼角避开小地图上的红色视野，高速贴身错车可以回能。',
     outro:'实验结论，路锥不会主动躲车。你的巡游体验车已经备好，记得还钥匙。',
     goals:[mark(-24,-290,'撞飞 6 个条纹路锥',40),mark(-25,-360,'甩开巡逻车',30)]},
   {id:'flight',title:'老和山来信',type:'滑翔穿环',name:'风筝',face:21,x:18.361,z:-579.646,spot:'老和山脚',icon:'plane',color:'#63efdf',time:75,prize:380,
@@ -94,12 +91,30 @@ export const JOBS:Job[]=[
     task:'长板自动顺坡转弯。按住 A 或 D 换道，松手回中。蓝色讲义按空格跳接，连收三页加速。集齐 8 页过关。',
     outro:'有同学在群里问，哪页是考试重点？老师回了两个字。全是。',
     goals:rollGoals},
-  {id:'finale',title:'把夏天开到永谦',type:'毕业巡游',name:'阿栗',face:4,x:295,z:-327,spot:'永谦活动中心',icon:'stars',color:'#ffe066',time:210,prize:600,
+  {id:'ascent',title:'上教七，不推车',type:'单车冲坡',name:'阿页',face:18,x:37.19,z:-473.59,spot:'图书馆北侧',icon:'bike',color:'#64efcc',time:48,prize:300,
+    starts:climbs.ascent.start,ride:'bike',
+    intro:'下坡丢的讲义都找到了，上坡就靠你了。老师说教七离图书馆很近，他发的是俯视图。',
+    task:'按住 W 沿路骑，穿过 8 道旗门。亮带上按 Q 响铃冲刺，越靠近白线补得越多。直道按 Shift 加速。',
+    outro:'人和讲义都到了。群里又弹出一条消息，今天改在教一。',
+    goals:climbs.ascent.flags},
+  {id:'switchback',title:'石虎山发卡弯',type:'单车选线',name:'小伍',face:8,x:-191.13,z:-623.25,spot:'西门外 · 石虎山路',icon:'bike',color:'#ff9c65',time:76,prize:410,
+    starts:climbs.switchback.start,ride:'bike',
+    intro:'田径场骑腻了。西门外有条上山的路，我在十二个弯道和直道留了记号。来试试谁能连响十二声？',
+    task:'按住 W 沿路骑，A / D 提前靠向亮带，在白线按 Q 冲刺。依次过完 12 道门，漏门按 R 回到上一道。',
+    outro:'刚才那串车铃，把山里的鸟都带跑调了。再跑一趟，试着超过自己的影子吧。',
+    goals:climbs.switchback.flags},
+  {id:'cargo',title:'师兄说就一箱',type:'叉车码垛',name:'阿策',face:15,...foreman,spot:'液压楼 · 设备通道',icon:'fork',color:'#ffc354',time:145,prize:360,
+    starts:[yardStart.x,yardStart.z,yardStart.yaw],ride:'fork',
+    intro:'师兄在群里说，帮忙搬一箱东西。走到楼下才看见下一条。一箱泵，一箱缸，还有一箱上学期没批完的实验报告。',
+    task:'W 前进，S 倒车，A / D 转向。让货叉伸到蓝色目标下，亮绿灯按空格叉起。送到黄台再按空格码放。摞满三层过关。',
+    outro:'师兄发来一条语音。「辛苦了，还有个小件。」你果断把叉车开走了。随时可以在车库叫车。',
+    goals:freightGoals},
+  {id:'finale',title:'把夏天开到永谦',type:'毕业巡游',name:'阿栗',face:4,x:306.32,z:-304.04,spot:'永谦活动中心',icon:'stars',color:'#ffe066',time:210,prize:600,
     starts:[2,17.3,0],ride:'shuttle',
     intro:'签名凑齐了，开场前还差一车人。借来的小白车就在校门口，带大家绕校园最后一圈吧。',
     task:'在站点将车速降至 12 km/h 以下，接上四位同学。赶到永谦，参加今晚的毕业展。',
     outro:'有人赶早八，有人赶末班车。今天，我们赶上了同一张合照。玉泉毕业展正式开场！',
-    goals:[board(25,-164,'教一 · 接上阿栗'),board(20.2,-474.83,'图书馆 · 接上阿照'),board(456,-383,'智泉路 · 接上麦芽'),board(304,-240,'运动场 · 接上小伍'),drop(295,-331,'永谦 · 毕业展开始')]}
+    goals:[board(25,-164,'教一 · 接上阿栗'),board(20.2,-474.83,'图书馆 · 接上阿照'),board(456,-383,'智泉路 · 接上麦芽'),board(304,-240,'运动场 · 接上小伍'),drop(309.23,-301.12,'永谦广场 · 毕业展开始')]}
 ]
 export const jobFor=(id:JobId)=>JOBS.find(j=>j.id===id)!
 export const JOB_TARGET=5

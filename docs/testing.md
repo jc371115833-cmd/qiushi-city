@@ -1,59 +1,71 @@
-# 测试与本地打包
+# 测试与排障
 
-[文档目录](index.md) · [开发指南](development.md) · [提交前检查](../CONTRIBUTING.md)
+[项目文档](index.md) · [开发指南](development.md) · [打包与回退](deployment.md)
 
-除特别标注外，在仓库的 `game/` 下运行。首次安装或锁文件改变时用 `npm ci`。Windows PowerShell 可以用 `npm.cmd`、`npx.cmd`。
+除注明仓库根目录的命令外，均从 `game/` 执行。首次拉取或锁文件改变后运行 `npm ci`。使用 Node.js 24。Windows PowerShell 可以用 `npm.cmd` 和 `npx.cmd`。
 
-## GitHub 上会运行什么
-
-[verify.yml](../.github/workflows/verify.yml) 在指向 `main` 的 PR 及 `main` 推送上触发。[检查历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)列出运行结果。Linux 作业会核对本批提交说明，运行 5 组说明工具测试、`npm ci` 与 `npm run package:local`。打包文件只存在于临时工作目录。
-
-界面、交互或资源加载变更仍需本机浏览器复测。首次通过的[完整快照](https://github.com/jc371115833-cmd/qiushi-city/tree/23f95d5489e5ede9aee8baed12bdd8836d42978d)可用于对照回归。要验证旧版本，在仓库根目录执行下列命令，在旁边的新目录中打开游戏即可。不要在已有文件的同名目录上操作。
+## 每次改代码
 
 ```sh
-git worktree add --detach ../qiushi-baseline 23f95d5489e5ede9aee8baed12bdd8836d42978d
-cd ../qiushi-baseline/game
-npm ci
-npm run dev
+npm run verify
 ```
 
-## 选择检查范围
-
-| 改动 | 命令 | 应关注的结果 |
-| --- | --- | --- |
-| 业务逻辑或页面 | `npm run verify` | TypeScript、Vite 正式构建和 `tests/*.test.ts` 都成功 |
-| 坡度或台阶 | `npx tsx --test tests/grades.test.ts tests/hollow.test.ts tests/hillHalls.test.ts tests/west.test.ts` | 上下行高程、桥面、楼层和轮胎支撑连续 |
-| 校门或道路 | `npx tsx --test tests/perimeter.test.ts tests/urbanRoute.test.ts` | 车辆不会穿墙，路线经过可用校门 |
-| 委托 | `npx tsx tools/pilot.ts downhill finale` | 两项都输出 `win`，检查 `unsticks` 和日志。此工具用于诊断，不能仅靠退出码判定通关 |
-| 整局剧情 | `node tools/end-check.mjs` | 逐项通关，验证摄影、结局和重载存档 |
-| 地图、地标和搜索 | `node tools/arrivals.mjs 18 135 137 shot24` 与 `node tools/finder-check.mjs` | 到达位置正确，脚下无障碍，目标能被镜头识别，输入法和结果列表正常 |
-| 全地图 | `node tools/arrivals.mjs all album` | 所有地标与拍摄点的 `issues` 均为空。编号从 0 开始 |
-| 画面与性能 | `node tools/scenery.mjs westBasin chemEight d8Photo --people` 与 `node tools/perf.mjs auto basin seven dorm8` | 眼看模型与碰撞是否错位。同一设备、同一分辨率对照帧间隔和 95 分位耗时 |
-| 协作工具 | `node --test tools/commit-note.test.mjs` | 不完整说明、漏文件、未替换的占位内容应被拒绝 |
-
-### 浏览器测试
-
-项目使用 [Playwright 启动脚本](../game/tools/live.mjs)。已安装对应 Chromium 时用它，Windows 也可用本机 Edge。需要 Chromium 时在 `game/` 执行 `npx playwright install chromium`。测试需要 WebGL 2，使用软件渲染时耗时可能较长。开发版以 `?inspect` 打开时才暴露测试接口，成品不会提供 `window.client`。
-
-大部分脚本自带本地服务器，建议依次运行。只有 [smoke.mjs](../game/tools/smoke.mjs) 和 [touch.mjs](../game/tools/touch.mjs) 等直接调用默认地址的脚本需要另一终端先启动 `npm run dev -- --port 5176 --strictPort`。生成的截图在 `game/artifacts/`，不会提交。手机模拟用例只能覆盖触控事件与布局，无法代替真实设备上的温升和长时间流畅性测试。
-
-| 专项脚本 | 操作 |
+| 检查 | 覆盖范围 |
 | --- | --- |
-| [grade-check](../game/tools/grade-check.mjs)、[stair-check](../game/tools/stair-check.mjs)、[hike-check](../game/tools/hike-check.mjs) | 求是北路坡度与导航、教七上楼和纸翼、老和山登阶 |
-| [roll-input](../game/tools/roll-input.mjs)、[roll-check](../game/tools/roll-check.mjs) | 键盘与触屏换道接纸、纪录回放、重赛与成绩卡 |
-| [eagle-check](../game/tools/eagle-check.mjs)、[shop-check](../game/tools/shop-check.mjs)、[parcel-check](../game/tools/parcel-check.mjs) | 校医院、饮品和商店、驿站取件 |
-| [season-check](../game/tools/season-check.mjs)、[lunch-check](../game/tools/lunch-check.mjs)、[court-check](../game/tools/court-check.mjs) | 节气菜、打饭、投篮 |
-| [weather-check](../game/tools/weather-check.mjs)、[peek](../game/tools/peek.mjs) | 昼夜天气、入口、上车与地图。`node tools/peek.mjs phone` 检查触屏布局 |
+| `npm run check:project` | 核对版本、入口名称、文档相对链接与大小写、测试工具的本地导入、机位、运行时循环依赖和未连接的源码模块 |
+| `npm run check` | TypeScript 检查游戏、测试、TS 工具和 Vite 配置，包含未使用参数和局部变量 |
+| `npm run build` | 先跑类型检查，再生成 `dist/` 和网页署名文件 |
+| `npm test` | 无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
+| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。1.1.0 为每种方式 894 条路线 |
 
-## 交给同学前走一遍
+`verify` 依次运行项目检查、构建、模拟测试和导航检查。失败时先看第一条错误和执行目录。纯文档改动至少复查正文与 `npm run check:project`，记录哪些测试未做。
 
-1. 从正大门骑到图书馆，打开地图看爬升曲线。回程松开加速，观察下坡滑行，检查轮胎与路面接触。
-2. 快旅至「教七外梯」，按 E 后向前走，中途向左接管，再按 E 继续。到顶收住脚，取板、收板，最后展开纸翼。人物和载具应停在相应屋面。
-3. 快旅至「情人坡小桥」，看水面、桥头和倒影。步行往返，坐下、起身，按 P 拍照，确认照片进入相册。
-4. 按 J 选「老师说最后一页」。换道、跳接、暂停、重试、完成并存成绩卡。刷新后检查纪录。退出后步行与镜头应恢复正常。
+## 浏览器实测
 
-## 生成本地成品
+[测试入口](../game/tools/browser-tests.mjs) 按顺序启动独立的 Vite 和 Playwright 会话，无需预开服务或固定端口。优先使用 Playwright 对应的 Chromium，Windows 可以回退到本机 Edge。没有可用浏览器时执行 `npx playwright install chromium`。截图与下载保存在本地 `artifacts/`。
 
-- `npm run package:local` 执行验证，再用 [pack.mjs](../game/tools/pack.mjs) 生成根目录的 `求是之城-双击游玩.html` 和 `求是之城-网页包.zip`。这一步不要求安装测试浏览器。
-- `npm run release` 包含上一步，再执行 [release-test.mjs](../game/tools/release-test.mjs)。检查 HTML 在断网模式下的 HTTP 请求数为 0，ZIP 挂在 `/yuquan/` 时能加载音频和字体、导出照片、驾驶和恢复存档。测试仅监听本机临时端口。
-- 保留文件名、相对路径、`YUQUAN.txt` 和 `yuquan-osm-odbl.json`。构建目录可能有旧哈希文件，打包脚本通过当前 manifest 筛选资源。避免手工压缩整个 `dist/`。以上命令都不会将游戏传到服务器。
+```sh
+npm run test:browser
+npm run test:browser -- --list
+npm run test:browser -- clock meal end
+npm run test:browser -- --all
+```
+
+第一条默认跑 `smoke`、`touch`、`landscape` 和 `end`。第二条列出当前测试名。第三条只跑指定场景。最后一条跑所有已注册的浏览器组，包含有实际时长的演出、竞速和触控测试，可能需要较长时间。每组单独输出 PASS 或 FAIL，任一失败会使整轮返回非零状态。相同命令可直接用于复测失败项。
+
+| 改动范围 | 选择的组 | 重点观察 |
+| --- | --- | --- |
+| 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 实测两个标签页之间的存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |
+| 手机方向与输入 | `touch landscape` | `touch` 测主动竖屏与原生横向窗口。`landscape` 点默认入口，模拟锁定获准与被拒，检验转屏、摇杆、视角、选点、相机与退出时释放锁定 |
+| 地图、导视、坡地 | `finder street turn grade stair hike` | 中文输入和别名、导航转向、上下坡、教七外梯与山脚下车 |
+| 校庆倒计时、教学楼 | `clock bme research` | 北京日期、取景、门洞、楼前高差和通行 |
+| 校医院、商店、取件 | `eagle shop parcel` | 进门与柜台、取件往返、挑战退出、触控和长焦解锁 |
+| 怡膳堂、二食堂、民族餐厅、四食堂 | `meal lunch season` | 一二楼、折返梯、咖啡、明档和称重。检查楼层与室内图一致 |
+| 运动、驾驶、追逐 | `stadium court cockpit pursuit cycle roll fork rc` | 看台就座、投篮、第一人称、失去视线、上坡、换道、码放、遥控车计时 |
+| 读书与课堂 | `library defense wave` | 楼层导览、进度恢复、座位、飞行、暂停和成绩图 |
+| 剧场和音乐 | `theatre concert` | 前厅到舞台、楼座、两档节奏、音画同步、暂停与离场 |
+| 天气和画面 | `weather light` | 晴雨切换、夜景、灯光、反射、室内遮挡 |
+
+额外的 `node tools/qa/roll-input.mjs` 用真实时间和移动控件跑长板下坡。`node tools/qa/peek.mjs phone` 留下触控布局截图。`node tools/qa/perf.mjs`、`node tools/qa/render-budget.mjs` 和 `node tools/qa/draw-profile.mjs` 提供分析数据，需在同一设备、相同机位和画质下对照。模拟触控与桌面帧率不能代替手机真机验收。
+
+## 地图和建模
+
+```sh
+node tools/arrivals.mjs 8 12 59 63 148 shot2 shot32 shot33 shot34
+node tools/arrivals.mjs all album
+node tools/scenery.mjs --list
+node tools/scenery.mjs clockAxis laneTiers ysDoor msTop --people
+npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.ts tests/fourth.test.ts
+```
+
+- [到达与取景](../game/tools/arrivals.mjs)使用从零开始的地点编号，`shotN` 是摄影点编号。`all album` 遍历所有地点和取景点，结束时应看到 `issues []`。先检查照片中是否有遮挡，再核对实际走近、上下车和 NPC。
+- [固定机位](../game/tools/scenery.mjs) 无参数只拍五处常用视角，`--all` 才拍全部。`--people` 带车辆与人物，`--pair` 对比后期，`--terrain` 对比地形裁剪。机位数据在 [views/](../game/tools/views/) 按区域分组。位置与目标高度都相对当地 `padY`。
+- 地点与别名见 [places.ts](../game/src/world/places.ts) 和 [directory.ts](../game/src/navigation/directory.ts)。实景依据、未核实项和各处可重拍的机位在[地图校核](../game/地图校核.md)。
+- 改委托时用 `npx tsx tools/pilot.ts race downhill cargo` 观察路线与耗时，再跑 `npm run test:browser -- end`。驾驶脚本只供诊断，不代替手动操作和带断言的测试。
+
+## 交付前
+
+1. 在仓库根运行 `node --test game/tools/commit-note.test.mjs`，按 [AI 开发指南](ai-development.md) 对照实际暂存路径。已提交的区间可用 `node game/tools/commit-note.mjs range <基准编号> <本次编号>` 检查。
+2. 在全新目录按锁文件安装，运行 `npm run release`。它在断网状态打开单文件，再从 `/yuquan/` 提供真实 ZIP 内容，检查标题、拍照、驾驶、存档、字体与音乐。另模拟脚本、样式和 WebGL 不可用。详见 [release-test.mjs](../game/tools/release-test.mjs)。
+3. 在普通浏览器按[玩家指南](play.md)从正大门出发自由探索，试一场完赛、一次主动退出、一次返回标题和刷新。手机竖屏 390 × 844、横屏 844 × 390 与桌面 1440 × 850 是常用对照尺寸。动过性能或触控时另记真机覆盖范围。
+4. [GitHub Actions](../.github/workflows/verify.yml) 在面向 `main` 的 PR 和 `main` 推送时检查提交说明、说明工具、安装、验证和打包。[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml) 可查失败步骤。当前工作流不跑 Playwright，不自动部署。

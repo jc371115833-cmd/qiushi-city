@@ -1,14 +1,14 @@
-import {padY} from '../src/grades'
+import {padY} from '../src/world/grades'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {hillSeats} from '../src/ridge'
-import {Campus,buildings} from '../src/campus'
+import {hillSeats} from '../src/world/scenery/ridge'
+import {Campus,buildings} from '../src/world/campus'
 import {Game} from '../src/game'
-import {onWalk,alongWalk,trailLength,treadCount,walk,drape,groundY,riserHeight} from '../src/relief'
+import {onWalk,alongWalk,trailLength,treadCount,walk,drape,groundY,riserHeight} from '../src/world/relief'
 import {dist,vec,heading} from '../src/math'
 import {neutral} from '../src/state'
-import {PLACES} from '../src/places'
-import {sites} from '../src/survey'
+import {PLACES} from '../src/world/places'
+import {sites} from '../src/world/survey'
 
 const world=new Campus()
 test('each campus building has a level pad, stair rises are positive and head out towards the ridge',()=>{

@@ -1,13 +1,13 @@
-import {abovePad} from '../src/grades'
+import {abovePad} from '../src/world/grades'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus} from '../src/campus'
-import {PINS,PLACES} from '../src/places'
-import {sites} from '../src/survey'
+import {Campus} from '../src/world/campus'
+import {PINS,PLACES} from '../src/world/places'
+import {sites} from '../src/world/survey'
 import {Game} from '../src/game'
 import {neutral} from '../src/state'
 import {dist} from '../src/math'
-import {academy,estimatedPlots,optics,pump,summer,summerPosts} from '../src/gardenLayout'
+import {academy,estimatedPlots,optics,pump,summer,summerPosts} from '../src/world/scenery/gardenLayout'
 const world=new Campus()
 test('approximate sites keep their own area, entrance and map marker',()=>{
   for(const site of estimatedPlots){
@@ -42,9 +42,10 @@ test('the library portico can be approached between the handrails on all eight t
   const h=new Set<number>()
   for(let i=0;i<148;i++){
     g.tick(1/60,{...neutral(),forward:1})
-    if(abovePad(g.p)>0)h.add(abovePad(g.p))
+    if(g.p.z> -504&&abovePad(g.p)>0)h.add(+abovePad(g.p).toFixed(4))
     assert.ok(g.p.grounded)
   }
   assert.equal(h.size,8)
-  assert.ok(abovePad(g.p)>.74&&g.p.z<=-503&&g.p.z> -504.1)
+  assert.ok(h.has(.7545))
+  assert.ok(abovePad(g.p)>.74&&g.p.z< -507,'the central glass doors now open into the foyer')
 })

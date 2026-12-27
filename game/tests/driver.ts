@@ -1,8 +1,10 @@
 import type {Game} from '../src/game'
-import {neutral,type Controls,type Result} from '../src/state'
-import {sin,cos,xy,move,clamp,heading,wrap,abs,dist,max,min,type V2} from '../src/math'
-import {jobFor,type JobId} from '../src/content'
+import {neutral,type Result} from '../src/state'
+import {radiusOf} from '../src/simulation/motion'
+import {xy,clamp,heading,wrap,abs,dist,min,type V2} from '../src/math'
+import {type JobId} from '../src/content'
 
+import {northGoal} from '../src/world/sports/athletics'
 export class Driver {
   route:V2[]=[]
   goal=''
@@ -25,6 +27,23 @@ export class Driver {
       this.nextReport=this.elapsed+4
       this.logs.push(`${this.elapsed.toFixed(1)} ${[p.x,p.y,p.z].map(v=>v.toFixed(0))} yaw ${wrap(p.yaw).toFixed(1)} speed ${p.speed.toFixed(1)} goal ${goal.label} ${id==='escape'?a.cones+' cones, '+g.heat.toFixed(1)+' heat, cooldown '+g.cooling.toFixed(1):id==='soup'?a.spilled.toFixed(0)+'% spilt':''}`)
     }
+    if(a.cargo){
+      const d=a.cargo.gap(p),angle=a.cargo.direction(p)
+      c.jump=c.brake=a.cargo.ready(p)&&d<.279
+      const wanted=abs(angle)>.74?2:min(5,.75+d*1.56)
+      c.forward=g.options.assist?1:p.speed>wanted?0:clamp(wanted*.25,.2,1)
+      if(!g.options.assist)c.x=clamp(angle*1.48-p.steer*.09,-1,1)
+      this.goal=goal.label
+      return c
+    }
+    if(a.climb){
+      const ride=a.climb
+      c.forward=1;c.fast=true
+      c.x=ride.next.side
+      if(ride.precise)g.horn()
+      this.goal=goal.label
+      return c
+    }
     if(a.descent){
       const b=a.descent
       c.x=b.next?.side??0;c.jump=b.cue&&b.eta<.53;this.goal=goal.label;return c
@@ -39,7 +58,7 @@ export class Driver {
     }
     if(id==='football'){
       this.goal=goal.label
-      c.yaw=heading(g.park.ball,xy(248,-178.6))
+      c.yaw=heading(g.park.ball,northGoal)
       if(g.park.nearBall(p)&&a.ballTime<=0&&g.park.cooldown<=0){
         if(g.park.charge<.41)c.aim=true
         else c.release=true
@@ -67,8 +86,15 @@ export class Driver {
       c.forward=1;c.fast=true
       return c
     }
+    // The avatar can slide away from the original line while turning or
+    // after contact with traffic. Accept the live detour when the leg closes.
+    if(this.route.length&&g.route.length>1&&!g.nav.clear(p,this.route[0],radiusOf(p)+.09,true))
+      this.route=g.route.slice(1)
     if(this.route.length===0)this.route=g.nav.path(p,goal).slice(1)
-    while(this.route.length>1&&dist(p,this.route[0])<min(6,2.2+sp*.32))this.route.shift()
+    // A fast runner sees the next corner several metres in advance.
+    // Do not steer straight through a hedge to get there.
+    while(this.route.length>1&&dist(p,this.route[0])<min(6,2.2+sp*.32)&&
+      g.nav.clear(p,this.route[1],radiusOf(p)+.12,true))this.route.shift()
     const target=this.route[0]||goal
     let err=wrap(heading(p,target)-p.yaw)
     const danger=abs(err)>.67,hazard=abs(err)>.28

@@ -1,7 +1,7 @@
 import {Game} from '../src/game'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {Driver} from '../tests/driver'
-import {JOBS,type JobId} from '../src/content'
+import {JOBS} from '../src/content'
 const w=new Campus()
 const ids=process.argv.slice(2)
 for(const j of JOBS){

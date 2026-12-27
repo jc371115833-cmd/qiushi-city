@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshPhongMaterial} from 'three'
-import {doorStrips} from '../src/art/doorStrips'
-import {Front} from '../src/art/front'
+import {doorStrips} from '../src/art/core/doorStrips'
+import {Front} from '../src/art/core/front'
 import {rng} from '../src/math'
 
 test('flexible door swings in both directions, stays on the lintel and clears the view',()=>{

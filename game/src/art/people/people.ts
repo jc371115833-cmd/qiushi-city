@@ -1,0 +1,442 @@
+import {holdItem} from './handheld'
+import {openUmbrella} from './umbrella'
+import { makeHead } from './peopleFaces'
+import { clothes, dressArm, dressLeg, dressTorso, type Limb } from './peopleClothes'
+import { Rig, TAU, PI, clamp, sin, cos, max } from './peopleMesh'
+import type { Group, SkinnedMesh } from 'three'
+
+export { createCat } from './peopleCat'
+
+export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'panic' |
+  'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
+
+export interface Person {
+  root: Group
+  rightHand: import('three').Bone
+  /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
+  pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
+  /** Release only this skeleton. Body geometry and cloth material are pooled. */
+  dispose(): void
+}
+
+// Metres. Each stride track is periodic, starting at heel strike.
+const walkZ = [.325, .256, .182, .109, .036, -.038, -.112, -.185, -.257, -.32, -.338, -.276, -.14, .041, .201, .301]
+const walkY = [.1, .085, .085, .085, .085, .085, .085, .087, .097, .136, .181, .201, .177, .13, .111, .109]
+const walkToe = [-.17, 0, 0, 0, 0, 0, 0, .012, .067, .29, .58, .69, .46, .11, -.08, -.18]
+const runZ = [.353, .237, .103, -.035, -.175, -.312, -.447, -.533, -.548, -.455, -.294, -.063, .158, .345, .44, .431]
+const runY = [.093, .085, .085, .085, .09, .133, .242, .351, .464, .521, .503, .421, .315, .246, .195, .138]
+const runToe = [-.08, 0, 0, 0, .03, .273, .628, .965, 1.21, 1.34, 1.18, .85, .48, .14, -.058, -.1]
+const walkHip = [.865, .888, .914, .929, .931, .924, .904, .884]
+const runHip = [.845, .81, .794, .804, .835, .874, .902, .891]
+
+function sample(track: number[], phase: number) {
+  const t = phase * 16
+  const f = Math.floor(t), v = t - f, mask = track.length - 1
+  const a = track[(f - 1) & mask], b = track[f & mask], c = track[(f + 1) & mask], d = track[(f + 2) & mask]
+  return b + v * .5 * (c - a + v * (2 * a - 5 * b + 4 * c - d + v * (3 * (b - c) + d - a)))
+}
+
+function jointAngle(a: number, b: number, opposite: number) {
+  return Math.acos(clamp((a * a + b * b - opposite * opposite) / (2 * a * b), -1, 1))
+}
+
+function seated(mode: PersonMode) {
+  return mode === 'ride' || mode === 'sit' || mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'bench' || mode === 'scooter' || mode === 'drive'
+}
+
+/** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
+export function createPerson(seed: number, hero = false, outfit = 0): Person {
+  const { person, key } = clothes(seed, hero, outfit)
+  const rig = new Rig()
+  const hip = rig.joint('Hips', null, 0, .935)
+  const spine = rig.joint('Spine', hip, 0, .993)
+  const head = rig.joint('Head', spine, 0, 1.546, .003)
+  const eyes = rig.joint('Eyes', head, 0, 1.672, .09)
+  const harness = rig.joint('Shoulder straps', spine, 0, 1.241)
+  const bag = rig.joint('Backpack', harness, 0, 1.438, -.131)
+  const limbs: Limb[] = []
+  const shoulder = person.female ? .194 : .21
+  for (const side of [-1, 1]) {
+    const id = side < 0 ? '.R' : '.L'
+    const arm = rig.joint('UpperArm' + id, spine, side * shoulder, 1.455)
+    const elbow = rig.joint('Forearm' + id, arm, side * .224, 1.142)
+    const hand = rig.joint('Hand' + id, elbow, side * .232, .84)
+    const fingers = hero ? rig.joint('Fingers' + id, hand, side * .232, .77, .007) : hand
+    const leg = rig.joint('Thigh' + id, hip, side * .092, .935)
+    const knee = rig.joint('Shin' + id, leg, side * .098, .505)
+    const foot = rig.joint('Foot' + id, knee, side * .106, .085)
+    limbs.push({ side, arm, elbow, hand, fingers, leg, knee, foot })
+  }
+  const root = rig.skin(key, s => {
+    dressTorso(s, hip, spine, head, harness, bag, person)
+    makeHead(s, head, eyes, person)
+    for (const limb of limbs) {
+      dressArm(s, limb, spine, person)
+      dressLeg(s, limb, hip, person)
+    }
+  })
+  if (!hero) {
+    const height = (person.female ? .9 : .958) + .033 * sin(seed * 13.4)
+    const width = height * (1.02 + .078 * cos(seed * 2.5))
+    root.children[0].scale.set(width, height, width)
+  }
+  const bones = rig.bones
+  const count = bones.length
+  const offset = hero ? 0 : sin(seed * 149.1) * 4
+  const target = new Float32Array(count * 3 + 3)
+  const previous = new Float32Array(target.length)
+  const last = new Float32Array(target.length)
+  let state: PersonMode | undefined
+  let change = -1000
+  let lastTime = 0
+  let entered = 0
+
+  function rotate(i: number, x: number, y = 0, z = 0) {
+    target[i * 3] = x
+    target[i * 3 + 1] = y
+    target[i * 3 + 2] = z
+  }
+
+  // Two-link IK in the actor's sagittal plane, with a lateral tilt towards the foot.
+  function plant(l: Limb, dy: number, z: number, toe: number, dx: number, yaw: number) {
+    const down = Math.sqrt(dy * dy + dx * dx)
+    const d = clamp(Math.sqrt(down * down + z * z), .04, .84999)
+    const pitch = Math.atan2(-z, down) - jointAngle(.43, d, .42)
+    const bend = PI - jointAngle(.43, .42, d)
+    const roll = Math.atan2(dx, max(.03, dy))
+    rotate(l.leg, pitch, 0, roll)
+    rotate(l.knee, bend)
+    rotate(l.foot, toe - pitch - bend, yaw, -roll)
+  }
+
+  function grab(l: Limb, lean: number, y: number, x: number, grip: number, z: number) {
+    // Solve in the rider's chest frame. A reclined driver and a cyclist reach very differently.
+    const dx = l.side * (x - shoulder)
+    const dy = y + .058 + .462 * cos(lean) - grip
+    const dz = z - .462 * sin(lean)
+    const height = dy * cos(lean) - dz * sin(lean)
+    const reach = dy * sin(lean) + dz * cos(lean)
+    const steering = grip > 1.1
+    const offset = l.side * ((steering ? .218 : .226) - shoulder)
+    const down = Math.sqrt(max(.001, height * height + dx * dx - offset * offset))
+    const d = clamp(Math.sqrt(down * down + reach * reach), .065, .667)
+    const pitch = Math.atan2(-reach, down) + jointAngle(.313, d, .355)
+    const bend = jointAngle(.313, .355, d) - PI
+    rotate(l.arm, pitch, 0, Math.atan2(dx, height) - Math.atan2(offset, down))
+    rotate(l.elbow, bend - (steering ? .002 : .026))
+    rotate(l.hand, -.07, -l.side * (steering ? .42 : 1.33))
+  }
+
+  let item:ReturnType<typeof holdItem>|undefined
+  let canopy:ReturnType<typeof openUmbrella>|undefined
+  function pose(mode: PersonMode, time: number, amount = 1, pedalAngle?: number, umbrella = false, carried = -1) {
+    if (state !== mode || time < lastTime) entered = time
+    const age = time - entered
+    const t = time + offset
+    const intensity = clamp(amount)
+    const boardAir = mode === 'board' ? clamp(pedalAngle ?? 0) : 0
+    const tick = sin(t * 2.61)
+    const running = mode === 'run' || mode === 'panic'
+    const moving = mode === 'walk' || running
+    const panic = mode === 'panic'
+    const sitting = seated(mode)
+    const pedalling = mode === 'ride'
+    const dance = mode === 'dance'
+    const stride = t * (running ? 1.67 : 1.02)
+    const swing = cos(TAU * stride - .32)
+    const step = moving ? .56 + .44 * intensity : 0
+    const beat = t * 6.282
+    const extend=mode==='hoop'?(pedalAngle??0):0
+    const pedal = pedalAngle ?? 6 * t
+    const tuck = mode === 'jump' ? .36 + .64 * Math.exp(-((age - .172) ** 2) / .077) : 0
+    const follow = mode === 'throw' ? clamp((age - .065) * 3.65) : 0
+    let lean = .014 + .009 * tick
+    let turn = .018 * sin(t * 1.58)
+    let tilt = .008 * cos(t * 1.08)
+    let y = .93 + .0015 * tick
+    let x = .01 * sin(t * 1.29)
+    let z = .002
+    let hipsYaw = -.014
+    let neck = -.45 * lean
+    let look = .073 * sin(.75 * t) + .019 * cos(2.34 * t)
+    let headRoll = .018 * sin(1.523 * t)
+    let bounce = .005 * tick
+
+    if (moving) {
+      y += (sample(running ? runHip : walkHip, stride) - y) * step
+      x = -.016 * sin(TAU * stride) * step
+      hipsYaw = -(running ? .109 : .077) * swing * step
+      lean = (running ? .266 : .062) * step + .014 * sin(TAU * stride * 2)
+      turn = (running ? .345 : .2) * swing * step
+      tilt = (running ? .054 : .036) * sin(TAU * stride)
+      neck = -.68 * lean
+      look = -(turn + hipsYaw) * .76
+      headRoll = -.76 * tilt
+      bounce = (running ? .084 : .033) * sin(2 * TAU * stride - 1.45)
+    } else if (sitting) {
+      y = (mode === 'drive' ? .868 : .88) + (pedalling ? .005 * cos(pedal * 2) * intensity : 0)
+      z = 0
+      lean = pedalling ? .383 : mode === 'scooter' ? .158 : mode === 'read' ? .251 + tick * .013 : mode === 'ask' ? .056 : mode === 'listen' ? .124 + tick*.016 : mode === 'bench' ? .142 : mode === 'drive' ? -.228 : .03
+      x = pedalling ? .009 * sin(pedal) * intensity : 0
+      turn = 0
+      hipsYaw = 0
+      tilt = -x
+      look *= .48
+      neck = mode === 'read' ? .319 + .026 * cos(.9 * t) : -.84 * lean
+      if(mode === 'read') look = sin(1.84*t)*.104
+    } else if (mode === 'board') {
+      y = .855 - .083 * intensity + .013 * tick - .159 * boardAir
+      hipsYaw = -1.42
+      x = .011 * tick
+      lean = .138 + .211 * intensity + .122 * boardAir
+      turn = .554 + .076 * cos(t * 1.23)
+      tilt = -.096 - .067 * sin(t * 2.61)
+      look = .833
+      neck = -.219 - .052 * boardAir
+      headRoll = -.086
+      bounce = .045 * tick
+    } else if (mode === 'jump') {
+      lean = .088 + .142 * tuck
+      turn = .14 * tuck
+      y = .936
+      hipsYaw = -.085 * tuck
+      neck = -.153 * tuck
+      bounce = .12 * cos(age * 9.4)
+    } else if (mode === 'glide') {
+      lean = .29 + .033 * tick
+      tilt = .076 * sin(1.85 * t)
+      neck = -.13
+      look = .087 * sin(2 * t)
+      bounce = .07
+    } else if (dance) {
+      y = .863 + .034 * sin(2 * beat)
+      x = .082 * sin(beat)
+      hipsYaw = .13 * cos(beat)
+      turn = -.28 * cos(beat)
+      lean = .07 + .07 * sin(2 * beat - .6)
+      tilt = .19 * sin(beat + .4)
+      neck = .137 * sin(2 * beat - .9) - .07
+      headRoll = -.28 * sin(beat)
+      look = .19 * cos(beat)
+      bounce = .056 * cos(2 * beat)
+    } else if (mode === 'cheer') {
+      lean = -.044
+      turn = -.109
+      y = .94
+      tilt = -.074
+      headRoll = .092
+      look = .061
+    } else if (mode==='hoop') {
+      lean=.086+.092*intensity-.122*extend
+      y=.911-.083*intensity+.023*extend
+      turn=.096;hipsYaw=-.074;neck=-.217-.089*extend;look=-.038
+    } else if (mode === 'present') {
+      turn=-.118;lean=.019;neck=-.114
+    } else if (mode === 'wave') {
+      turn = -.09
+      tilt = -.056
+      headRoll = .169
+      look = .11
+    } else if (mode === 'throw') {
+      lean = .246 - .12 * follow
+      turn = .31 + .13 * sin(follow * PI)
+      hipsYaw = .15 + .04 * follow
+      y = .868 + .023 * follow
+      look = -.41 - .08 * sin(follow * PI)
+      neck = -.16 + .064 * follow
+    }
+    rotate(hip, 0, hipsYaw)
+    rotate(spine, lean, turn, tilt)
+    rotate(head, neck, look, headRoll)
+    rotate(bag, bounce, tilt * -.38, turn * .116)
+    target[count * 3] = x
+    target[count * 3 + 1] = y
+    target[count * 3 + 2] = z
+
+    for (const l of limbs) {
+      const k = l.side
+      const a = stride + (k < 0 ? .5 : 0)
+      const armCycle = k * swing
+      if (hero) {
+        const curl = sitting && mode !== 'bench' ? 1.15 : mode === 'run' ? .88 : mode === 'jump' ? .57 : .04
+        rotate(l.fingers, 0, 0, -k * curl)
+      }
+      if (sitting) {
+        if (pedalling) {
+          const toe = .09 - .095 * sin(pedal) * k
+          plant(l, y - .78 + .603 - k * .166 * cos(pedal) - .085 - .063 * sin(toe),
+            .084 + k * .166 * sin(pedal), toe, k * .057 - x, k * .043)
+          grab(l, lean, y, .25 - k * x, .96, .5)
+        } else if (mode === 'scooter') {
+          plant(l, y - .78 + .456 - .085, .311, 0, k * .039, k * .117)
+          grab(l, lean, y, .26, 1.03, .49)
+        } else if (mode === 'read') {
+          const writing = k < 0 ? sin(2.5*t) : 0
+          plant(l, y - .78 + .457 - .085, .416 + k * .037, 0, k * .024, k * .118)
+          grab(l, lean, y, .119 + .048 * writing, 1.164, .586 + .018 * writing)
+        } else if (mode === 'ask' || mode === 'listen') {
+          plant(l,y-.78+.457-.085,.378+k*.026,0,k*.042,k*.115)
+          if(mode==='ask'&&k<0){
+            rotate(l.arm,-2.778,.04,-.199)
+            rotate(l.elbow,-.503,0,.152*sin(t*5.6))
+            rotate(l.hand,-.176,-1.516,.306*cos(t*5.6))
+          }else grab(l,lean,y,.128,.984,.351)
+        } else if (mode === 'bench') {
+          plant(l, y - .78 + .457 - .085, .409 + k * .04, 0, k * .094, k * .17)
+          grab(l, lean, y, .143, .943, .379)
+        } else if (mode === 'drive') {
+          plant(l, y - .78 + .16 - .085, .76, -.46, k * .055, k * .073)
+          grab(l, lean, y, .159, 1.203, .5)
+        } else {
+          plant(l, y - .78 + .46 - .085, .475, -.08, k * .057, k * .08)
+          grab(l, lean, y, .159, 1.168, .502)
+        }
+        continue
+      }
+      if (moving) {
+        const ankle = .085 + (sample(running ? runY : walkY, a) - .085) * step
+        const reach = sample(running ? runZ : walkZ, a) * step
+        plant(l, y - ankle, reach, sample(running ? runToe : walkToe, a) * step, -.021 * k - x, k * .063 - hipsYaw)
+      } else if (mode === 'board') {
+        plant(l, y - .085, -.029 * k + x, 0, .082 * k, k > 0 ? .594 : -.053)
+      } else if (dance) {
+        const lift = max(0, -.93 * k * sin(beat) - .34) * .24
+        plant(l, y - .085 - lift, lift + k * .039, lift * .8, k * .073 - x, k * .268)
+      } else if (mode === 'cheer') {
+        const power = clamp(amount)
+        rotate(l.leg, (k < 0 ? -.78 : .13)*power, 0, k*(.074+.075*power))
+        rotate(l.knee, (k < 0 ? .95 : 1.21)*power)
+        rotate(l.foot, k < 0 ? .28 : .12, k*.18)
+      } else if (mode === 'jump') {
+        rotate(l.leg, k < 0 ? -1.22 * tuck : .082, 0, k * .121)
+        rotate(l.knee, k < 0 ? 1.376 * tuck : .18 + .775 * tuck)
+        rotate(l.foot, k < 0 ? .149 : -.187, k * .142)
+      } else if (mode === 'glide') {
+        rotate(l.leg, .23 + k * .16 * sin(t * 3.15), 0, k * .23)
+        rotate(l.knee, .413 + k * .164 * sin(t * 3.15 + .8))
+        rotate(l.foot, .087, k * .16)
+      } else {
+        const wind = mode === 'throw'
+        plant(l, y - .085, k * (wind ? .208 : .042), 0, k * (wind ? .089 : .033) - x, k * .159 - hipsYaw)
+      }
+
+      if(mode==='hoop'){
+        const lift=extend
+        rotate(l.arm,-.413-.185*intensity-2.05*lift,-k*(.205+.14*lift),k*(.095-.234*lift))
+        rotate(l.elbow,-1.645-.424*intensity+1.36*lift,-k*.095,-k*.031)
+        rotate(l.hand,-.197+.906*lift,-k*.66,k*.224)
+        continue
+      }
+      if(hero&&carried===12){
+        grab(l,lean,y,.114,1.144+.009*tick,.318)
+        rotate(l.fingers,0,0,-k*.96)
+        continue
+      }
+      if(hero && carried>=0&&(carried>2&&carried<6||k<0)){
+        const stack=carried>2&&carried<6
+        grab(l,lean,y,stack?.154:.236,(stack?1.02:1.181)+.014*tick,stack?.356:.341)
+        rotate(l.fingers,0,0,-k*.94)
+        continue
+      }
+      if (umbrella && k > 0) {
+        grab(l,lean,y,.235,1.266+.014*tick,.296)
+        if (hero) rotate(l.fingers, 0, 0, -1.15)
+        continue
+      }
+      let upper = .094 + .03 * k * sin(1.71 * t)
+      let spread = .1 + .01 * tick
+      let twist = -.065 * k
+      let lower = -.248 + .024 * k * sin(1.71 * t)
+      let out = 0, hand = -.042
+      if (moving) {
+        upper = (running ? .045 + armCycle * .91 : .109 + armCycle * .46) * step
+        spread = (running ? .176 : .106) + .038 * armCycle
+        lower = (running ? -1.24 + .25 * armCycle : -.416 + .123 * armCycle) * step
+        twist = (running ? -.34 : -.128) * k
+        hand = running ? .216 : .039
+      }
+      if (panic) {
+        upper = -.274 + .14 * armCycle
+        spread = 1.524 + .328 * armCycle
+        lower = -.31
+        out = k * (1.25 - .167 * armCycle)
+      } else if (mode === 'cheer') {
+        upper = -.196
+        twist = -.092
+        spread = k < 0 ? 2.432 : 2.242
+        lower = -.362
+        out = k*(.39+.162*cos(t*4.6))
+        hand = .17
+      } else if (mode === 'present' && k < 0) {
+        upper=-.523;lower=-1.387;spread=.173;hand=.095
+      } else if (mode === 'wave' && k < 0) {
+        upper = -.14
+        twist = -.065
+        spread = 1.32 + .069 * sin(t * 8)
+        lower = -.172
+        out = k * (1.594 + .302 * sin(t * 8.27))
+        hand = .19 * cos(t * 8.27)
+      } else if (mode === 'jump') {
+        upper = (k < 0 ? .85 : -1.35) * tuck
+        lower = k < 0 ? -.39 : -.941 * tuck
+        spread = (k < 0 ? .62 : .46) + .55 * (1 - tuck)
+      } else if (mode === 'glide') {
+        upper = .084
+        lower = -.24
+        spread = 1.723 + .098 * k * cos(t * 1.85)
+        out = k * .22
+      } else if (mode === 'board') {
+        upper = -.146 - .48 * k
+        spread = .786 + .131 * tick * k + (.691 + .245 * k) * boardAir
+        lower = -.329 + .086 * k - .123 * boardAir
+        out = k * .133
+        hand = .222
+      } else if (mode === 'throw') {
+        upper = k < 0 ? -1.814 + 1.295 * follow : .41 - .14 * follow
+        lower = k < 0 ? -.235 - .243 * follow : -.55
+        spread = k < 0 ? .07 + .194 * follow : .782 - .497 * follow
+        hand = k < 0 ? .294 + .19 * sin(follow * PI) : .055
+      } else if (dance) {
+        upper = -.45 + .44 * k * sin(beat)
+        spread = 1.204 + .721 * k * sin(beat)
+        lower = -.489 + .197 * k * sin(beat)
+        out = k * (.537 + .865 * k * sin(beat + .345))
+        hand = .34 * sin(2 * beat)
+      }
+      rotate(l.arm, upper, twist, k * spread)
+      rotate(l.elbow, lower, 0, out)
+      rotate(l.hand, hand, mode === 'wave' && k < 0 ? k * 1.35 : k * .096, .06 * k)
+    }
+
+    // Blend only continuous on-foot transitions. Seating must align immediately with the vehicle.
+    if (mode !== state) {
+      previous.set(last)
+      change = state && !sitting && !seated(state) && mode !== 'board' && state !== 'board' && time > lastTime && time - lastTime < .17
+        ? lastTime : time - 1
+      state = mode
+    }
+    if (time < lastTime) change = time - 1
+    lastTime = time
+    const f = clamp((time - change) / (mode === 'jump' || mode === 'throw' ? .077 : .128))
+    const mix = f * f * (3 - 2 * f)
+    for (let i = 0; i < last.length; i++) {
+      last[i] = previous[i] + (target[i] - previous[i]) * mix
+    }
+    for (let i = 0; i < count; ++i) {
+      const j = i * 3
+      bones[i].rotation.set(last[j], last[j + 1], last[j + 2], 'ZXY')
+    }
+    bones[hip].position.fromArray(last, count * 3)
+    if(umbrella&&!canopy)canopy=openUmbrella(root.children[0] as SkinnedMesh,bones[limbs[1].hand],seed)
+    if(canopy)canopy(time,umbrella)
+    if(carried>=0&&!item)item=holdItem(root.children[0] as SkinnedMesh,bones[limbs[0].hand],bones[limbs[1].hand])
+    if(item)item(carried)
+    // Stow the bag in motor vehicles with a backrest, keeping the single skinned mesh.
+    bones[harness].scale.setScalar(mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'sit' || mode === 'drive' ? .001 : 1)
+    const blink = (t + .26 * sin(t * .73) + 1.42) / 4.77
+    bones[eyes].scale.y = .105 + .895 * clamp(Math.abs(blink - Math.round(blink)) * 49)
+  }
+  pose('idle', 0)
+  state = undefined
+  return { root, rightHand:bones[limbs[0].hand], pose, dispose: () => (root.children[0] as SkinnedMesh).skeleton.dispose() }
+}

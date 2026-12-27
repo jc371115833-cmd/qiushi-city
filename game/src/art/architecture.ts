@@ -1,57 +1,73 @@
 import * as T from 'three'
-import {hillsideHalls} from './hillsideHalls'
-import {hallHeights} from '../hillHalls'
-import {internationalHall} from './international'
-import {clinicStreet} from './clinicStreet'
-import {INTERNATIONAL,intl} from '../international'
-import {retailShells} from '../highStreet'
-import {zhiquanRow} from './zhiquan'
-import {bridgeStores} from './shuren'
-import {dormHeights} from '../dormRoutes'
-import {studentRows} from './dormRows'
-import {westHeights} from '../westCourts'
-import {westDormitories} from './westDorms'
-import {classicHeights} from '../studentCourts'
-import {classicCourts} from './studentCourts'
-import {type Surfaces} from './surfaces'
-import {Geo,Batch,type P3,canvasMap,tint,flatMat,textPlate} from './mesh'
-import {type Building,buildingParts,buildings} from '../campus'
-import {readingRoom} from './readingRoom'
-import {gym} from './gym'
-import {HALLS,LIBRARY,GYM} from '../places'
-import {TAU,PI,boxOf,eachEdge,distance,polygonArea,rng,sin,cos,abs,max,min,lerp,hypot,sample,type Point} from '../math'
-import {campusCenter} from './center'
-import {createHall} from './halls'
-import {DORM,largeU} from './dorm'
-import {canteen} from './canteen'
-import {estateFront,estateLong} from '../residence'
-import {residences} from './terraces'
-import {outpatient,hospitalFront} from './outpatient'
-import {HOSPITAL} from '../clinic'
-import {ShopKit,kiosk,depot,grocer} from './shopfront'
-import {qiyuan,secondDorm} from './qiyuan'
-import {yuguDistrict} from './yuguShops'
-import {facades} from '../yuguShops'
-import {xixiDistrict} from './xixi'
-import {streetHeights} from '../xixi'
-import {westAnnex} from './westEntry'
-import {utility} from '../west'
-import {researchBuildings} from './caoBuilding'
-import {caoHeights} from '../cao'
-import {shawBusiness} from './management'
-import {laneHouses} from './qingzhiwu'
-import {MANAGEMENT,innIDs} from '../south'
-import {northBlocks} from './northBlocks'
-import {northHeights} from '../north'
-import {northMarket} from './market'
-import {postOffice} from './postOffice'
-import {Front} from './front'
-import {department,dormTwo} from '../service'
-import {precinct,customShops} from './precinct'
-import {buildingDoor,clockwise} from '../buildingEntry'
-import {firstHall} from './firstHall'
-import {FIRST} from '../refectory'
-import {DINER} from '../dining'
+import {hillsideHalls} from './teaching/hillsideHalls'
+import {hallHeights} from '../world/buildings/hillHalls'
+import {internationalHall} from './residence/international'
+import {clinicStreet} from './residence/clinicStreet'
+import {INTERNATIONAL,intl} from '../world/buildings/international'
+import {retailShells} from '../world/streets/highStreet'
+import {zhiquanRow} from './retail/zhiquan'
+import {bridgeStores} from './retail/shuren'
+import {dormHeights} from '../world/buildings/dormRoutes'
+import {studentRows} from './residence/dormRows'
+import {westHeights} from '../world/buildings/westCourts'
+import {westDormitories} from './residence/westDorms'
+import {classicHeights} from '../world/buildings/studentCourts'
+import {classicCourts} from './residence/studentCourts'
+import {type Surfaces} from './core/surfaces'
+import {Geo,type P3,canvasMap,flatMat,textPlate} from './core/mesh'
+import {type Building,buildingParts,buildings} from '../world/campus'
+import {labHeights} from '../world/buildings/researchCourt'
+import {researchCourt} from './teaching/researchCourt'
+import {MATH_CENTRE} from '../world/buildings/mathCentre'
+import {mathBuilding} from './science/mathCentre'
+import {BIO} from '../world/buildings/bme'
+import {bmeBuilding} from './teaching/bme'
+import {SCIENCE} from '../world/buildings/scienceHall'
+import {scienceHall} from './science/scienceHall'
+import {readingRoom} from './library/readingRoom'
+import {gym} from './sports/gym'
+import {FOURTH} from '../world/dining/fourth'
+import {fourthHall} from './dining/fourth'
+import {ETHNIC} from '../world/dining/ethnic'
+import {ethnicHall} from './dining/ethnic'
+import {YISHAN} from '../world/dining/yishan'
+import {PING} from '../world/sports/pingHall'
+import {HALLS,LIBRARY,GYM} from '../world/places'
+import {TAU,boxOf,eachEdge,distance,rng,sin,max,min,lerp,sample} from '../math'
+import {campusCenter} from './teaching/center'
+import {createHall} from './teaching/halls'
+import {DORM,largeU} from './residence/dorm'
+import {canteen} from './dining/canteen'
+import {estateFront,estateLong} from '../world/buildings/residence'
+import {residences} from './landscape/terraces'
+import {outpatient,hospitalFront} from './residence/outpatient'
+import {HOSPITAL} from '../world/buildings/clinic'
+import {ShopKit,kiosk,depot,grocer} from './retail/shopfront'
+import {qiyuan,secondDorm} from './retail/qiyuan'
+import {yuguDistrict} from './retail/yuguShops'
+import {facades} from '../world/streets/yuguShops'
+import {xixiDistrict} from './streets/xixi'
+import {streetHeights} from '../world/streets/xixi'
+import {westAnnex} from './streets/westEntry'
+import {westIndex} from '../world/buildings/westLabs'
+import {westScience} from './teaching/westScience'
+import {researchBuildings} from './teaching/caoBuilding'
+import {caoHeights} from '../world/buildings/cao'
+import {shawBusiness} from './teaching/management'
+import {laneHouses} from './streets/qingzhiwu'
+import {MANAGEMENT,innIDs} from '../world/streets/south'
+import {northBlocks} from './streets/northBlocks'
+import {northHeights} from '../world/streets/north'
+import {northMarket} from './retail/market'
+import {postOffice} from './residence/postOffice'
+import {Front} from './core/front'
+import {department,dormTwo} from '../world/streets/service'
+import {yishan} from './dining/yishan'
+import {precinct,customShops} from './residence/precinct'
+import {buildingDoor,clockwise} from '../world/buildingEntry'
+import {firstHall} from './dining/firstHall'
+import {FIRST} from '../world/dining/refectory'
+import {DINER} from '../world/dining/dining'
 
 function exteriorSheet(){
   const random=rng(589)
@@ -225,7 +241,7 @@ function shell(b:Building,g:Geo,detail:Geo,entrances:T.Group){
     frame(0,.13,1,width+.61,.21,2.04,'#bab4a9')
     frame(0,3.24,.81,width-.1,.82,.17,face)
     for(let i=-2;i<=2;i++)frame(i*(width-1.2)/4,1.53,.695,.09,2.72,.081,'#c8c2b2')
-    const plate=textPlate(b.name.replace('教学大楼','教学楼').replace('浙江大学玉泉校区乒乓球房','玉泉乒乓球房').replace('清真食堂','民族餐厅'),width-.5,.75,{color:'#fff2d4',bg:face,width:384})
+    const plate=textPlate(b.name.replace('教学大楼','教学楼'),width-.5,.75,{color:'#fff2d4',bg:face,width:384})
     plate.position.set(x+nx*.936,3.24,z+nz*.936);plate.rotation.y=rot
     entrances.add(plate)
   }
@@ -234,7 +250,7 @@ export function architecture(s:Surfaces){
   const root=new T.Group(),facade=exteriorSheet()
   const groups=new Map<string,{g:Geo,d:Geo}>(),names=new T.Group()
   for(const b of buildings){
-    if(hallHeights[b.id]||b.id===INTERNATIONAL||retailShells.has(b.id)||dormHeights[b.id]||westHeights[b.id]||classicHeights[b.id]||facades[b.id]||b.id===utility||caoHeights[b.id]||innIDs.has(b.id)||b.id===MANAGEMENT||streetHeights[b.id]||northHeights[b.id]||estateFront.has(b.id)||b.id===HOSPITAL||department.has(b.id)||customShops.has(b.id)||b.id===FIRST||HALLS.includes(b.id)||b.id===LIBRARY||b.id===GYM||b.id===DORM||b.id===DINER||b.id===28728155)continue
+    if(b.id===FOURTH||b.id===ETHNIC||b.id===YISHAN||b.id===PING||b.id===MATH_CENTRE||labHeights[b.id]||hallHeights[b.id]||b.id===INTERNATIONAL||retailShells.has(b.id)||dormHeights[b.id]||westHeights[b.id]||classicHeights[b.id]||facades[b.id]||westIndex.has(b.id)||caoHeights[b.id]||innIDs.has(b.id)||b.id===MANAGEMENT||streetHeights[b.id]||northHeights[b.id]||estateFront.has(b.id)||b.id===HOSPITAL||department.has(b.id)||customShops.has(b.id)||b.id===FIRST||HALLS.includes(b.id)||b.id===LIBRARY||b.id===BIO||b.id===SCIENCE||b.id===GYM||b.id===DORM||b.id===DINER||b.id===28728155)continue
     const {x,z}=boxOf(b.p)
     const tag=Math.floor(x/129)+','+Math.floor(z/129)
     let tile=groups.get(tag)
@@ -249,7 +265,7 @@ export function architecture(s:Surfaces){
     root.add(tile.d.mesh(s.plain))
   }
   const center=campusCenter(s),dorm=largeU(s),diner=canteen(s)
-  const lib=readingRoom(s),first=firstHall(s),quarters=precinct(s)
+  const lib=readingRoom(s),shaw=scienceHall(s),first=firstHall(s),quarters=precinct(s),third=yishan(s),ethnic=ethnicHall(s),fourth=fourthHall(s)
   const shops=new ShopKit(s)
   shops.zone(new Front(intl.a,intl.b),internationalHall,112)
   shops.zone(new Front([580,-393],[740,-397]),clinicStreet,146)
@@ -261,6 +277,7 @@ export function architecture(s:Surfaces){
   residences(shops)
   laneHouses(shops)
   westAnnex(shops)
+  westScience(shops)
   researchBuildings(shops)
   shawBusiness(shops)
   northBlocks(shops)
@@ -272,11 +289,20 @@ export function architecture(s:Surfaces){
   bridgeStores(shops)
   zhiquanRow(shops)
   hillsideHalls(shops)
+  const math=mathBuilding(shops)
+  const helix=bmeBuilding(shops),clock=researchCourt(shops)
   const stores=shops.finish()
-  root.add(stores.root,names,gym(s),lib.root,center.root,dorm.root,diner.root,first.root,quarters.root)
+  root.add(stores.root,names,gym(s),lib.root,shaw.root,center.root,dorm.root,diner.root,first.root,quarters.root,third.root,ethnic.root,fourth.root)
   for(let i=1;i<=6;i++)root.add(createHall(i))
-  return {root,update(x:number,z:number,night:number,dt:number,visitor?:import('./doorStrips').Visitor){
-    lib.update(night);center.update(night);dorm.update(x,z);diner.update(x,z);first.update(x,z);quarters.update(x,z,night)
+  return {root,library:lib.root,shaw,exposure:math.exposure,update(x:number,z:number,night:number,dt:number,visitor?:import('./core/doorStrips').Visitor,cameraY=0,hour=9.3,closed=false){
+    clock(hour,night)
+    math.update(x,z,dt,visitor)
+    helix(x,z,night,dt)
+    third.update(x,cameraY,z,night)
+    ethnic.update(x,z,night)
+    fourth.update(x,cameraY,z,night)
+    shaw.update(x,cameraY,z,night,closed)
+    lib.update(x,cameraY,z,night,dt,visitor,hour);center.update(night);dorm.update(x,z);diner.update(x,z,night);first.update(x,z);quarters.update(x,z,night)
     stores.update(x,z,night,dt,visitor)
     facade.emissiveIntensity=night*.68
     for(const n of names.children)n.visible=(n.position.x-x)**2+(n.position.z-z)**2<130*130

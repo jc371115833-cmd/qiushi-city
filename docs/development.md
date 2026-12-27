@@ -1,62 +1,72 @@
 # 开发指南
 
-[文档目录](index.md) · [测试指南](testing.md) · [地图校核](../game/地图校核.md)
+[交接入口](index.md) · [测试指南](testing.md) · [地图校核](../game/地图校核.md)
 
-## 本地工作方式
+本文的代码路径从 `game/` 开始。先在该目录运行 `npm ci` 和 `npm run dev`。模拟层可以在 Node 下运行，浏览器负责接收输入、显示游戏和存盘。
 
-应用位于 `game/`。建议使用 Node.js 24 和随附的 npm。按锁文件执行 `npm ci`，启动 `npm run dev`。本地服务只监听回环地址。浏览器打开终端显示的 URL，修改代码后可热更新。`npm run preview` 用于预览已经构建的 `dist/`。
+## 一帧如何运行
 
-`game/src/data/` 保存可直接使用的校园路网、地形和题字数据。`src/textures/`、`src/audio/`、`src/fonts/` 保存运行时需要的资源。常规开发无需 Python、地图服务密钥、参考照片或后台服务器。
+1. [index.html](../game/index.html) 提供载入页和 WebGL 画布。[main.ts](../game/src/main.ts) 挂载 [HTML 模板](../game/src/ui/templates.ts)，读画质，调用 [createCity](../game/src/art/city.ts) 创建场景、地形和 `Campus`，再以同一世界创建 [Game](../game/src/game.ts)。
+2. [Input](../game/src/client/input.ts) 汇总键鼠、手柄式触屏摇杆和按钮。按键与持续控制分开处理。`act` 派发离散指令，`sample()` 为每个物理步生成 [Controls](../game/src/state.ts)。相机状态来自 [CameraRig](../game/src/client/camera.ts)。
+3. `main.ts` 的 `render` 消耗累积时间，以 1/60 秒步长调用 `Game.tick`。帧间隔最多计入 0.1 秒。玩法、计时、人物与车辆碰撞归模拟层。面板、相机、演出、合影有自己的更新分支，离开页面时暂停或静音。
+4. 游戏发送 [Event](../game/src/state.ts)。`main.ts` 的 `events()` 消费消息，处理镜头、弹窗、声音、存档、庆祝和结算。进入面板或模式切换时清除持续输入，防止松手后继续跑。`Game.returnToTitle()` 退出挑战，恢复停放车辆，再重建导航索引。
+5. 场景根据时间、天气、位置和画质刷新。最后绘制角色、特效、HUD 和反射，调用 `city.draw`。下载照片要在绘制后、浏览器丢弃帧缓冲前读取画布。
 
-## 从输入到画面
+## 按职责找文件
 
-1. [main.ts](../game/src/main.ts) 建立 Three.js 场景、相机、地图与游戏对象，区分菜单、游玩、相册、拍摄、结局等状态。[input.ts](../game/src/input.ts) 将键鼠和触摸动作转成同一套控制量。
-2. [Game.tick](../game/src/game.ts) 按 1/60 秒的固定步长推进世界。[motion.ts](../game/src/motion.ts) 处理步行、驾驶和纸翼，[campus.ts](../game/src/campus.ts) 提供道路和碰撞查询，[crowd.ts](../game/src/crowd.ts) 管理行人、猫、停放载具和车流。
-3. [state.ts](../game/src/state.ts) 定义角色、动作和事件。主循环消费事件，驱动提示、音效、相机与存档。新玩法优先在模拟层写规则，让 DOM 与 Three.js 读取结果。这样 [tests](../game/tests/) 可以直接检验规则。
-4. [art/city.ts](../game/src/art/city.ts) 组织静态地形、建筑、植被、光照和天气。[art/actors.ts](../game/src/art/actors.ts) 负责可动角色、车和随行动画。[camera.ts](../game/src/camera.ts) 负责视角和遮挡。[renderPace.ts](../game/src/renderPace.ts) 用浏览器刷新节奏调节自动画质。
-5. [HUD](../game/src/hud.ts)、[面板](../game/src/panels.ts)、[小地图和大地图](../game/src/map.ts) 与[拍摄界面](../game/src/photo.ts) 共享同一局游戏。修改交互时同步核对键盘提示、触摸按钮、横竖屏和暂停恢复。
-
-## 校园坐标和楼层
-
-地图使用米和弧度。原点在正大门附近，面向图书馆为 `-Z`，右侧为 `+X`，向上为 `+Y`。`yaw = 0` 朝向 `-Z`，`π/2` 朝向 `+X`。局部平面与地理北向存在约 20.1° 旋转。经纬度换算请复用 [bake_map.py](../game/tools/bake_map.py) 中的投影。不要直接把在线地图截图的像素当米数。
-
-| 用途 | 高度约定 |
+| 目录或文件 | 负责什么 |
 | --- | --- |
-| 建筑落地 | [padY(x,z)](../game/src/grades.ts) 在已拟合的地基上插值。`abovePad(p)` 是角色脚底相对地基的高度。 |
-| 室外站立 | [groundY(x,z)](../game/src/relief.ts) 还考虑八舍台阶、情人坡池岸、折桥与山路。池边可低于相邻地基。 |
-| 楼板、屋面和楼梯 | `Campus.roof(x,z,fromY)` 和 `ceiling` 接收世界高度。门廊、室内楼梯和跳台的额外支撑在移动逻辑中合并。多层同坐标需要携带当前脚底高度。 |
-| 障碍物 | `Campus.solid` 的顶、底相对 `padY`，`post` 的高度从 `groundY` 起算。`hit` 显式传入的 Y 是世界高度，省略时按建筑基面测试。 |
-| 模型贴地 | [placeOnGrades](../game/src/art/grading.ts) 处理常规静态模型。已用绝对高度放置的根节点要标明 `userData.surveyed = true`，实例化网格在生成实例时处理高度。 |
+| [state.ts](../game/src/state.ts)、[content.ts](../game/src/content.ts)、[save.ts](../game/src/save.ts) | 状态与事件、委托和解锁、存档及成就。纯数值工具见 [math.ts](../game/src/math.ts)、[format.ts](../game/src/format.ts) |
+| [world/](../game/src/world/) | 可复用的楼层、边界、路段、门洞和设施布局。`campus.ts` 注册碰撞，`places.ts` 维护导航点与取景位，[shelter.ts](../game/src/world/shelter.ts) 共享室内判定，[access.ts](../game/src/world/access.ts) 配置取车提示和复位出口 |
+| [simulation/](../game/src/simulation/) | `motion.ts` 处理步行、车和滑翔，`vehicleSpecs.ts` 定义车辆物理参数，`crowd.ts` 管人车，`pursuit.ts` 管追逐，`playground.ts` 管球与道具 |
+| [activities/](../game/src/activities/) | `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩、`remote` 遥控车、`concert` 演出 |
+| [navigation/](../game/src/navigation/) | `directory.ts` 搜索，`navigation.ts` 路径与障碍，`directions.ts` 转向，`roomRoute.ts` 室内，`trailMap.ts` 山路换乘 |
+| [art/](../game/src/art/) | `city.ts` 组装，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管动态人物与车。`core/` 放网格、材质、光照、天空等共用部件，其他子目录按场景分组 |
+| [client/](../game/src/client/) | 输入、摄像机、驾驶视角、渲染节奏与音频。天气和画质选项见 [environment.ts](../game/src/environment.ts) |
+| [ui/](../game/src/ui/) | `hud.ts`、`panels.ts`、`map/`、`games/`、`media/` 和 `styles/` 分别处理提示、菜单、地图、活动、相机与成绩卡、样式 |
+| [tests/](../game/tests/)、[tools/](../game/tools/) | 模拟测试和测试页面。`tools/qa/` 是浏览器专项，`tools/views/` 是复拍机位，`tools/map/` 是数据生成脚本 |
 
-**实用例子**　修教七外梯时，从 [hillHalls.ts](../game/src/hillHalls.ts) 的踏步和平台定义开始。外观见 [hillStair.ts](../game/src/art/hillStair.ts)，自动转弯见 [towerWalk.ts](../game/src/towerWalk.ts)。楼梯同一平面坐标上有多层。只调整模型会让脚穿过台阶，只调整碰撞会让相机看到人悬空。先走完整个上下行，再检查楼顶取板、离开载具和纸翼起飞。
+空间尺寸和判定放在 `world/`，模型和室内图从那里读同一个参数。模拟层避免依赖 Three.js、DOM 和界面代码。活动需要游戏对象时用 `import type` 描述依赖，例如 [Seminar](../game/src/activities/study/seminar.ts)。调试可在开发地址后加 `?inspect`，查看 `window.client.g`、`window.client.rig`、`window.client.city` 和 `window.client.frameRate()`。
 
-## 三种常见任务
+## 手机横屏与触控
 
-### 修正一个地标
+[GameDisplay](../game/src/client/viewport.ts) 在触屏设备点击开始时请求[全屏](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen)和[横屏锁定](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock)。是否旋转由实际窗口宽高决定。若窗口仍是竖向，`#viewport` 顺时针转 90°。浏览器转成横向后即撤掉这层变换。回标题释放游戏请求的方向锁和自动全屏。竖屏入口只影响当前一局。
 
-- 找到[对照记录](../game/地图校核.md)中的所在地、年代与出处，按相邻道路和建筑确认相对位置。位置有推断时标明依据和不确定性。
-- 在 [places.ts](../game/src/places.ts) 区分 `PLACES` 可站立的传送点、`PINS` 标记和 `PHOTOS` 拍摄机位。确认[搜索别名](../game/src/directory.ts)、[寻路](../game/src/navigation.ts)和任务触发点。校门改动还要检查[围墙](../game/src/perimeter.ts)。
-- 同步处理 [architecture.ts](../game/src/art/architecture.ts) 的可见模型和 `Campus` 的实心轮廓。把原来的通用整楼换成可走进门的建筑时，要移除对应整块碰撞，保留外墙、门框和屋顶。
-- 跑相关测试，分别从街上走近和地图传送，留一个正向取景和一个反向视角。记下变更后仍不确定的内容。
+- 画布、相机和界面读 `viewport.width` 和 `viewport.height`。新增界面按 `#viewport` 的 `@container`、`cqw`、`cqh` 及安全区变量布局。
+- 用 `viewport.point(event)` 和 `viewport.box(element)` 把指针和控件边界转成同一套坐标。不要对浏览器的点击事件或导出的照片再做旋转。
+- 联调时跑 `npm run test:browser -- touch landscape`，同时测横屏进入、锁定失败、切换方向与主动竖屏。
 
-### 加一项委托
+## 地图、坡度与楼层
 
-参考 [content.ts](../game/src/content.ts) 中的 `JobId`、`JOBS` 与 [downhill.ts](../game/src/downhill.ts)。先写目标判定、计时、分数和失败条件，再接入 `Game.start`、更新、重试、退出、奖励和界面。检查切换任务后旧的相机、天气、载具、音乐和计时器都已复原。同步更新[通关驱动](../game/tests/driver.ts)与说明。
+场景使用米和弧度。正大门附近为原点，面朝图书馆为 `-Z`，右侧 `+X`，向上 `+Y`。`yaw = 0` 朝 `-Z`，`π/2` 朝 `+X`。校园局部坐标相对地理方向有 20.1° 旋转。使用 [bake_map.py](../game/tools/map/bake_map.py) 中的投影。
 
-### 改存档或数据索引
+| 高度 | 约定 |
+| --- | --- |
+| 建筑基面 | [padY(x,z)](../game/src/world/grades.ts) 从拟合后的网格插值。`abovePad(p)` 返回脚底相对基面的高度 |
+| 室外地面 | [groundY(x,z)](../game/src/world/relief.ts) 还考虑台阶、池岸、折桥和山路。池边可低于相邻建筑基面 |
+| 楼层和遮挡 | [Campus](../game/src/world/campus.ts) 的 `roof`、`ceiling` 接收世界高度。`solid` 的顶、底相对 `padY`，`post` 高度从 `groundY` 起算。`hit` 显式传入的 Y 是世界高度 |
+| 模型贴地 | [placeOnGrades](../game/src/art/core/grading.ts) 处理普通静态模型。已按绝对高度放置的根节点标记 `userData.surveyed = true`，实例化网格在生成时处理高度 |
 
-[save.ts](../game/src/save.ts) 使用 `yuquan.v1.journal`、`yuquan.v1.options` 两个本地存储键。`restore` 按默认对象做浅层类型匹配。新字段需提供默认值，改变结构需显式迁移并测试旧档。地标、照片、猫和纪念章等用数字索引记录，优先追加新项。重排前先做旧索引映射，避免老玩家的收藏换了对象。
+**修一座建筑**。先读[对应分册](../game/地图校核.md)。在 `world/` 定义平面和高度，替换通用整楼时同步让出门洞与可走空间。在 `art/` 实现模型，并核对 `Campus`、[脚下支撑](../game/src/simulation/motion.ts)、[遮雨](../game/src/world/shelter.ts)、[室内地图](../game/src/ui/map/indoorMap.ts)、相机和复位。多层建筑需要携带脚底高度，不能只用平面坐标判断玩家在哪一层。
 
-## 重建地形时才需要 Python
+**修一个地标**。[PLACES](../game/src/world/places.ts) 是可站立的到达点，`PINS` 为地图图钉，`PHOTOS` 含独立镜头。更改后核对别名、导航、实际走近与传送落点。地点 8 是田径场，12 是二食堂，57 是四食堂，59 是怡膳堂，60 是民族餐厅，63 是乒乓球房，148 是校庆装置。编号以源码为准。
 
-普通建模直接读入库数据即可。需要重算时单独开分支，并保留输入来源和生成前后的差异。在 `game/` 的独立 Python 3.12 环境中执行以下命令。版本取自本次实际使用的环境。
+## 常见改动
+
+- **加入委托**。先在 `content.ts` 定义 `JobId` 和 `JOBS`，在 `activities/` 写目标、计时、失误与得分。接入 `Game.start`、更新、失败、重试、`abort`、`end` 和奖励，核对地图、触屏、成绩和存档。给 [Driver](../game/tests/driver.ts) 加一条能完成该委托的路线，再跑 `npm run test:browser -- end`。加入普通活动无需占用委托 ID。
+- **调整驾驶**。驾驶座眼位和车身共用 [driverView.ts](../game/src/client/driverView.ts) 的局部轴与侧倾，车头为 +Z，左手为 +X。[cockpit.ts](../game/src/art/vehicles/cockpit.ts) 在实际车体和转向关节挂载内饰。换车、回头或进相机时卸载配件并恢复玻璃与角色几何。后视镜刷新时隐藏本车。
+- **改存档**。进度键 `yuquan.v1.journal`，设置键 `yuquan.v1.options`。`fresh` 和 `defaults` 提供默认值，`restore` 按字段恢复，再由活动校验自己的成绩与回放。`openJournal()` 持有本页最近成功读取或写入的原文，每次自动保存和关闭前先比对本地存档。发现其他页改写就返回 `changed`，写入失败返回 `blocked`，设置另走 `persistOptions`。新字段同步加默认值、恢复逻辑和[回归测试](../game/tests/save.test.ts)。地点、取景、纪念章、猫、服装、故事和菜谱按下标保存，新增尽量追加，改顺序要有显式迁移。委托使用稳定字符串 ID。局内位置和进行中的委托不会作为完整现场恢复。1.0.0 中无实际用途的 `units` 标志读取时会被忽略。
+- **改视觉与文案**。从 `ui/templates.ts`、`ui/panels.ts`、`ui/styles/` 追到对应元素。浏览器页签、分享摘要和载入态在 [index.html](../game/index.html)，成绩图在 [ui/media/](../game/src/ui/media/)。新资源记入[素材记录](assets.md)。
+
+## 只有重算地形才需要 Python
+
+常规开发直接读取 [data/](../game/src/data/) 中的成品。离线重算 `levels.json` 时，在独立 Python 3.12 环境和单独的工作分支里，从 `game/` 执行以下命令。脚本会写回入库数据。
 
 ```sh
 python -m pip install numpy==2.3.5 scipy==1.17.1 shapely==2.2.0
-python tools/bake_grades.py
-node tools/grade-check.mjs
+python tools/map/bake_grades.py
+npm run test:browser -- grade
+npm run test:routes
 ```
 
-[地基脚本](../game/tools/bake_grades.py) 从 `yuquan.json` 与 `relief.json` 离线拟合 `levels.json`。只有更新源数据时才需要运行 [bake_map.py](../game/tools/bake_map.py) 或 [bake_relief.py](../game/tools/bake_relief.py)。它们可能访问外部地图服务、读取本地 `reference/` 缓存并改写数据。地图和高程会随来源更新，先检查建筑 ID、道路、地基和校门，再重新拟合。
-
-画面上的网格间距不代表测量精度。保留 OpenStreetMap 署名和 ODbL 数据文件。实景图片仅供参照，原始街景、视频、个人照片和标注了个人位置的截图不随源码提交。
+[bake_grades.py](../game/tools/map/bake_grades.py) 用 `yuquan.json` 和 `relief.json` 拟合校内地基。仅当确实要更新源数据时，按顺序检查 [bake_map.py](../game/tools/map/bake_map.py) 和 [bake_relief.py](../game/tools/map/bake_relief.py)。它们可能联网并使用本机 `reference/` 缓存。保留输入来源、日期和前后差异，核对建筑 ID、校界及地形接缝，再重做坡度与导航测试。

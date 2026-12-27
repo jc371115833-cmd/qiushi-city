@@ -10,7 +10,7 @@ exit /b %result%
 #--powershell--
 $ErrorActionPreference = 'Stop'
 try {
-    Write-Host '求是之城 · 校园网分享' -ForegroundColor Cyan
+    Write-Host 'GTA：求是之城 · 校园网分享' -ForegroundColor Cyan
     $ip = Get-NetConnectionProfile | Where-Object { $_.Name -match '^ZJUWLAN(-Secure)?( \d+)?$' } |
         ForEach-Object { Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue } |
         Where-Object { $_.IPAddress -like '10.*' -and -not $_.SkipAsSource } |

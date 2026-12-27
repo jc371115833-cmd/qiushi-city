@@ -1,0 +1,28 @@
+import {startSession,live} from '../live.mjs'
+import {strict as assert} from 'node:assert'
+const {browser,url,close}=await startSession()
+try{
+ const {page,tap,snap,key,state,finish}=await live(browser,{url})
+ await tap('start');await page.waitForTimeout(390)
+ await key('t');await snap('rainLive',970)
+ assert.equal(await page.evaluate(()=>client.g.options.weather),'rain')
+ const open=await page.evaluate(()=>client.actors.hero.root.children[0].children[1]?.visible)
+ assert.equal(open,true)
+ await page.keyboard.down('w')
+ await snap('showerWalk',1740)
+ await page.keyboard.up('w')
+ console.log('rain',await state())
+ await key('t');await snap('mistLive',480)
+ await key('t');await snap('autumnLive',680)
+ await key('Escape');await tap('settings');await snap('weatherMenu')
+ await tap('weather.rain');await key('Escape')
+ await page.waitForTimeout(240)
+ assert.equal(await page.evaluate(()=>client.g.options.weather),'rain')
+ await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#load.done',{state:'attached',timeout:60000})
+ assert.equal(await page.evaluate(()=>client.g.options.weather),'rain')
+ await tap('start');await key('t');await key('t')
+ await page.evaluate(()=>{const {g,rig}=client;g.travel({x:-14,z:-286});rig.snap(0)})
+ await snap('golden',850)
+ console.log('fall',await state())
+ await finish()
+}finally{await close()}

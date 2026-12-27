@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="23" viewBox="0 0 116 23" role="img" aria-label="Three.js r180">
+  <title>Three.js r180</title>
+  <rect width="116" height="23" rx="5" fill="#173444"/>
+  <path d="M68 0h43q5 0 5 5v13q0 5-5 5H68Z" fill="#506477"/>
+  <g font-family="system-ui,Segoe UI,Microsoft YaHei,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="34" y="16" fill="#fff">Three.js</text>
+    <text x="92" y="16" fill="#ffffff">r180</text>
+  </g>
+</svg>

@@ -1,0 +1,37 @@
+.pace-card{--accent:#62f6ce;display:flex;position:relative;gap:12px;align-items:center;background:#0d2939ed;box-shadow:0 4px 18px #07162838;color:#fffbee;border-radius:16px;padding:9px 17px 9px 10px;font-size:18px;white-space:nowrap}
+.pace-card i{display:grid;place-items:center;background:var(--accent);color:#12313d;font:900 24px/1 sans-serif;width:33px;height:33px;border-radius:11px}
+.pace-card b{text-align:center;min-width:4em}
+.pace-card strong{font-size:16px;min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.pace-card em{font-style:normal;position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);border-radius:7px;background:#0d2939eb;color:var(--accent);padding:5px 12px;font-size:16px;font-weight:800}
+.pace-card em.slower{color:#ffb596}
+.beat-zone{position:relative;display:block;width:121px;height:10px;border-radius:6px;background:linear-gradient(to right,#45606b 0% 50%,#239983 50% 64.65%,#7bf8da 64.65% 85.35%,#239983 85.35% 100%)}
+.beat-zone u{position:absolute;width:2px;left:75%;top:-4px;bottom:-4px;background:#fff}
+.beat-zone s{position:absolute;top:-3px;width:7px;height:16px;margin-left:-3px;border-radius:3px;box-shadow:0 0 0 2px #12283b;background:#ffce48}
+.pace-card.ready{background:var(--accent);color:#102c37;box-shadow:0 0 0 3px #f4fff8,0 4px 20px #213d505e}
+.pace-card.ready i{background:#0d283b;color:var(--accent)}
+.pace-card.precise{--accent:#ffe067}
+.pace-card.lost{background:#b1422e;padding-left:15px}
+#hud.cycling #locality,#hud.cycling #touch-bar [data-act=garage]{display:none}
+#hud.cycling .touch-btn[data-key=ShiftLeft]{background:#102637d9;border:2px solid #ffda54;color:#ffdf68}
+#hud.cycling.auto-sprint .touch-btn[data-key=ShiftLeft]{background:#ffda54;color:#122e3a;box-shadow:0 0 0 3px #fff6ce}
+#hud.cycling .touch-btn[data-key=KeyQ]{color:#68ffda;background:#0c2a3ddd;border:2px solid currentColor;left:9%;bottom:43%;width:calc(var(--t)*1.26);height:calc(var(--t)*1.26)}
+#hud.cycling.ding .touch-btn[data-key=KeyQ]{color:#132734;background:#79fdd8;box-shadow:0 0 0 4px #ddfff0}
+#panel p.bike-info{font-size:14px;font-weight:700;color:#8eeccc;margin:8px 0}
+@container (max-height:600px) or (max-width:1030px){
+ .pace-card{gap:7px;padding:5px 10px 5px 5px;font-size:14px;border-radius:10px}
+ .pace-card strong,.pace-card em{font-size:13px}
+ .pace-card i{width:23px;height:23px;border-radius:7px;font-size:18px}
+ .pace-card i svg{width:16px}
+ .beat-zone{width:80px;height:9px}
+ .beat-zone s{height:14px}
+ #panel p.bike-info{font-size:12px}
+}
+@container (orientation:portrait){
+ #hud.cycling #lane-guide{top:calc(var(--safe-t) + 137px);left:61%}
+ .pace-card em{top:calc(100% + 8px)}
+}
+@container (orientation:portrait) and (max-width:370px){
+ #hud.cycling #lane-guide{top:calc(var(--safe-t) + 155px);left:64%}
+ .pace-card{gap:5px;padding:5px}
+ .beat-zone{width:62px}
+}

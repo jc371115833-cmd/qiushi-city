@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {drive} from '../src/motion'
+import {drive} from '../src/simulation/motion'
 import {neutral,spawnPlayer} from '../src/state'
-import {groundY} from '../src/relief'
-import {padY} from '../src/grades'
-import {Campus} from '../src/campus'
-import {flights,D8,D32,bridges,westHeights,westDoors} from '../src/westCourts'
-import {PLACES,placeBuildings} from '../src/places'
+import {groundY} from '../src/world/relief'
+import {padY} from '../src/world/grades'
+import {Campus} from '../src/world/campus'
+import {flights,D8,D32,bridges,westHeights,westDoors} from '../src/world/buildings/westCourts'
+import {PLACES,placeBuildings} from '../src/world/places'
 
 const w=new Campus()
 test('the passage to dorm 8 goes through both openings of the court fence',()=>{

@@ -1,13 +1,13 @@
-import {padY,abovePad} from '../src/grades'
+import {padY,abovePad} from '../src/world/grades'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus,buildings,greenIslands,water,roads,plazas} from '../src/campus'
+import {Campus,buildings,greenIslands,water,roads,plazas} from '../src/world/campus'
 import {Game} from '../src/game'
 import {dist,inPoly,vec} from '../src/math'
-import {sites,sculptures,lawns,pitches,waters,landscapeFloor,bronzeCourt,bronzeBase,bronzeLevel,terrace,terraceLanding,terraceTop,terraceWalls,terracePots} from '../src/survey'
-import {PINS,PLACES,SPORTS,placeBuildings,RAMPS,JUMP_PADS} from '../src/places'
-import {gatesAt} from '../src/entries'
-import {flagPost,flagStop,flagPaving,lawnSidewalks,lawnBays} from '../src/lawn'
+import {sites,sculptures,lawns,pitches,waters,landscapeFloor,bronzeCourt,bronzeBase,bronzeLevel,terrace,terraceLanding,terraceTop,terraceWalls,terracePots} from '../src/world/survey'
+import {PINS,PLACES,SPORTS,placeBuildings,RAMPS,JUMP_PADS} from '../src/world/places'
+import {gatesAt} from '../src/world/streets/entries'
+import {flagPost,flagStop,flagPaving,lawnSidewalks,lawnBays} from '../src/world/scenery/lawn'
 import {neutral} from '../src/state'
 
 const world=new Campus()
@@ -30,8 +30,8 @@ test('the entrance, squares, two statues and fountain follow the mapped east–w
   assert.ok(inPoly(sites.unity.x,sites.unity.z,sites.libraryNorth.p))
   assert.ok(inPoly(sites.ascent.x,sites.ascent.z,sites.librarySouth.p))
   assert.ok(inPoly(m.x,m.z,sites.westLawn.p))
-  assert.ok(roads.find(r=>r.id===1408201220)?.p.every(([x,z])=>z>m.z&&z<sites.eastLawn.z))
-  assert.ok(roads.find(r=>r.id===468227425)?.p.some(([x,z])=>z<m.z&&z>f.z))
+  assert.ok(roads.find(r=>r.id===1408201220)?.p.every(([,z])=>z>m.z&&z<sites.eastLawn.z))
+  assert.ok(roads.find(r=>r.id===468227425)?.p.some(([,z])=>z<m.z&&z>f.z))
 })
 test('the 1982 flagpole is on the east end of the lawn, with a separate landing and mast collision',()=>{
   const {x,z,h}=flagPost,i=PLACES.indexOf(flagStop)

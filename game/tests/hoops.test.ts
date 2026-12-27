@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
 import {neutral} from '../src/state'
-import {PLACES} from '../src/places'
-import {COURTS,HALF_COURTS,Hoops,nearCourt,type Hoop} from '../src/hoops'
+import {PLACES} from '../src/world/places'
+import {COURTS,HALF_COURTS,Hoops,nearCourt,type Hoop} from '../src/activities/sports/hoops'
 import {dist} from '../src/math'
 const world=new Campus()
 function play(hoop:Hoop,game?:Game,miss=false){

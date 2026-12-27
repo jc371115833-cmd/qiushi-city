@@ -1,13 +1,15 @@
-import {padY,abovePad} from '../src/grades'
+import {padY,abovePad} from '../src/world/grades'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
 import {neutral} from '../src/state'
-import {dxy,dineYaw,interior,LEVEL,stairsY,inDiner} from '../src/dining'
+import {dxy,dineYaw,interior,LEVEL,stairsY,inDiner,serving,coffee} from '../src/world/dining/dining'
 import {PI,dist} from '../src/math'
 
-import {gymPos,PLACES} from '../src/places'
+import {menuPoints} from '../src/world/dining/refectory'
+import {indoors} from '../src/world/shelter'
+import {PLACES} from '../src/world/places'
 const campus=new Campus()
 function run(g:Game,yaw:number,n:number,hop=false){
   for(let i=0;i<n;i++)g.tick(1/60,{...neutral(yaw),forward:1,jump:i===0&&hop})
@@ -30,6 +32,31 @@ test('main dining entrance is walkable, solid windows and ceiling keep the playe
   g.travel(dxy(16,-4),dineYaw)
   run(g,dineYaw,115)
   assert.ok(interior(g.p.x,g.p.z).d<0)
+})
+test('food counters keep their action and position when calling, borrowing or launching indoors',()=>{
+  for(const [point,kind,door] of [[menuPoints[0],'season',19],[serving,'lunch',12],[coffee,'shop',12]] as const){
+    const g=new Game(campus)
+    g.journal.jobs.flight={time:42,best:42,count:1,medal:2}
+    assert.ok(g.travel(point))
+    assert.ok(indoors(g.p))
+    const start={...g.p}
+    assert.equal(g.action()?.kind,kind)
+    assert.equal(g.summon('shuttle'),false)
+    g.toggleRide()
+    assert.equal(g.p.ride,null)
+    // A nearby parked bike must not let F bypass the indoor rule.
+    g.crowd.parked.push({kind:'bike',x:g.p.x,z:g.p.z,yaw:0})
+    assert.ok(g.nearestRide()>=0)
+    g.toggleRide()
+    g.toggleWings()
+    assert.equal(g.p.ride,null)
+    assert.equal(g.p.gliding,false)
+    assert.equal(dist(g.p,start),0)
+    assert.equal(g.action()?.kind,kind)
+    g.rescue()
+    assert.ok(dist(g.p,PLACES[door])<.5&&!indoors(g.p))
+    assert.ok(g.summon('scooter'))
+  }
 })
 test('the broad gym staircase supports feet and tyres in both directions',()=>{
   for(const ride of [false,true]){

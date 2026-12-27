@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus,buildings,roads} from '../src/campus'
+import {Campus,buildings,roads} from '../src/world/campus'
 import {Game} from '../src/game'
-import {gatesAt} from '../src/entries'
-import {blocksLine,enclosure,openings,panels,wallLines,hillEntry} from '../src/perimeter'
-import {groundY} from '../src/relief'
-import {Navigator} from '../src/navigation'
+import {gatesAt} from '../src/world/streets/entries'
+import {blocksLine,enclosure,openings,panels,wallLines,hillEntry} from '../src/world/streets/perimeter'
+import {groundY} from '../src/world/relief'
+import {Navigator} from '../src/navigation/navigation'
 import {type V2,vec,dist,distance,heading,line,move,inPoly} from '../src/math'
-import {PLACES} from '../src/places'
-import {sites} from '../src/survey'
-import {drive} from '../src/motion'
+import {PLACES} from '../src/world/places'
+import {sites} from '../src/world/survey'
+import {drive} from '../src/simulation/motion'
 import {neutral,spawnPlayer} from '../src/state'
 const world=new Campus()
 const nav=new Navigator(world)
@@ -114,7 +114,7 @@ test('Laohe gate keeps both walking directions free and blocks a motor crossing'
   }
 })
 
-import {gateBedTrees,sideTurnstiles,curbFlowerBoxes,eastGatePath} from '../src/mainEntrance'
+import {gateBedTrees,sideTurnstiles,curbFlowerBoxes,eastGatePath} from '../src/world/streets/mainEntrance'
 import {chain} from '../src/math'
 test('both sidewalks around the cedar lead through the turnstiles and leave motor traffic its side lanes',()=>{
   for(const sign of [-1,1]){

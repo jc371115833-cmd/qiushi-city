@@ -5,21 +5,35 @@ import {createServer} from 'node:http'
 import {pathToFileURL} from 'node:url'
 import {unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 
+const {version}=JSON.parse(await readFile('package.json','utf8'))
 const data=unzipSync(await readFile('../求是之城-网页包.zip'))
-const mime={html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
+assert.ok(new TextDecoder().decode(data['YUQUAN.txt']).includes('GTA：求是之城    /    YUQUAN · AFTER CLASS    /    '+version))
+const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
+assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json','utf8')))
+const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
 const server=createServer((req,res)=>{
-  const key=req.url.startsWith('/yuquan/')?(req.url.slice(8)||'index.html'):''
-  if(!(key in data)){res.writeHead(404);res.end();return}
+  const path=req.url.split('?')[0]
+  const key=path.startsWith('/yuquan/')?(path.slice(8)||'index.html'):''
+  if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
   const f=data[key],type=mime[key.split('.').pop()]||'application/octet-stream'
   res.writeHead(200,{'Content-Type':type,'Content-Length':f.length});res.end(f)
 })
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-const browser=await startBrowser()
+await new Promise((resolve,reject)=>{
+  server.once('error',reject)
+  server.listen(0,'127.0.0.1',()=>resolve())
+})
+const hosted='http://127.0.0.1:'+server.address().port+'/yuquan/'
+let browser
 try{
+  browser=await startBrowser()
   for(const offline of [true,false]){
-    const url=offline?pathToFileURL('../求是之城-双击游玩.html').href:'http://127.0.0.1:'+server.address().port+'/yuquan/'
+    const url=offline?pathToFileURL('../求是之城-双击游玩.html').href:hosted
     console.log(offline?'Single HTML, network disabled':'ZIP served under /yuquan/')
     const {page,tap,key,requests,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
+    assert.equal(await page.title(),'GTA：求是之城')
+    assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'),'GTA：求是之城')
+    assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
+    await snap(offline?'home-offline':'home-web')
     assert.equal(await page.evaluate(()=>window.client===undefined),true)
     await tap('start')
     await page.locator('#hud').waitFor({state:'visible'})
@@ -51,6 +65,15 @@ try{
     const j=await page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')))
     assert.deepEqual(j.photos,[0]);assert.equal(j.outfit,3)
     assert.ok(j.rides.includes('scooter')&&j.rides.includes('board')&&j.km>.002)
+    await key('h');await tap('progress');await tap('viewPlace.9');await tap('travel')
+    await page.locator('#context [data-act=interact]').waitFor({state:'visible'})
+    await key('e');await tap('concertStart')
+    await page.waitForFunction(()=>loops.length===4&&loops[3].currentTime>.45&&!loops[3].paused)
+    const dur=await page.evaluate(()=>loops[3].duration)
+    assert.ok(Math.abs(dur-58.4)<.2)
+    await key('Escape');await tap('concertLeave')
+    await page.waitForFunction(()=>loops[3].paused&&document.querySelector('#gig').hidden)
+    console.log('Theatre audio',dur.toFixed(2),'seconds, paused and left at the plaza')
     await page.reload({waitUntil:'domcontentloaded'})
     await page.locator('#load.done').waitFor({state:'hidden',timeout:60000})
     await page.waitForFunction(()=>document.querySelector('#load').matches('.done[hidden]'),null,{timeout:60000})
@@ -60,4 +83,42 @@ try{
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()
   }
-}finally{server.close();server.closeAllConnections();await browser.close()}
+  // Exercise the actual packaged styles and browser APIs without test hooks.
+  {
+    const {page,tap,finish}=await live(browser,{url:hosted,width:390,height:844,touch:true,scale:2})
+    assert.match(await page.locator('#title [data-act=start]').textContent(),/横屏进入校园/)
+    await tap('start')
+    await page.locator('#hud').waitFor()
+    await page.waitForFunction(()=>{
+      const stage=document.getElementById('app')
+      const r=stage.getBoundingClientRect()
+      return stage.clientWidth>stage.clientHeight&&Math.abs(r.width-innerWidth)<1&&Math.abs(r.height-innerHeight)<1
+    })
+    await page.locator('#actions [data-key="KeyF"]').tap()
+    await page.locator('#hud.driving').waitFor()
+    await tap('map')
+    await page.locator('#atlas').waitFor()
+    console.log('Mobile ZIP opened in landscape, mounted scooter and opened map')
+    await finish()
+  }
+  // A broken upload or a disabled GPU must offer a way out of the loader.
+  // Use separate contexts so expected failures never suppress gameplay errors.
+  for(const fault of ['script','stylesheet','webgl']){
+    const page=await browser.newPage({viewport:{width:390,height:844}})
+    if(fault==='webgl')await page.addInitScript(()=>{
+      const original=HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext=function(name,...args){
+        if(name==='webgl2')return null
+        return original.call(this,name,...args)
+      }
+    })
+    else await page.route('**/assets/*',route=>route.request().resourceType()===fault?route.abort():route.continue())
+    await page.goto(hosted,{waitUntil:'domcontentloaded'})
+    const error=page.locator('#load.error')
+    await error.waitFor({timeout:30000})
+    assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:/assets/)
+    await error.getByText('重新载入').waitFor()
+    console.log('Startup recovery',fault)
+    await page.close()
+  }
+}finally{server.close();server.closeAllConnections();await browser?.close()}

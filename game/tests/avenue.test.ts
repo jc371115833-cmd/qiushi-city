@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {type Traffic,spawnPlayer} from '../src/state'
-import {addAvenueTraffic,driveAvenue,lightState,bridgeRails,footpathPoles,yugu} from '../src/yugu'
+import {addAvenueTraffic,driveAvenue,lightState,bridgeRails,footpathPoles,yugu} from '../src/world/streets/yugu'
 import {dist,line} from '../src/math'
 const w=new Campus()
 test('river has solid rails and a walkable passage through the bollards',()=>{

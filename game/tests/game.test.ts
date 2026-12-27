@@ -1,14 +1,13 @@
-import {abovePad} from '../src/grades'
+import {abovePad} from '../src/world/grades'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus,buildings,roads,benchSites,rampGround} from '../src/campus'
+import {Campus,buildings,roads,benchSites,rampGround} from '../src/world/campus'
 import {Game} from '../src/game'
 import {JOBS,rideOrder} from '../src/content'
-import {JUMP_PADS,RAMPS,CATS,SEALS,PHOTOS,PLACES,LIMIT} from '../src/places'
-import {Navigator} from '../src/navigation'
-import {heading,dist,vec,xy,move,abs,PI,clamp,rng} from '../src/math'
+import {JUMP_PADS,RAMPS,CATS,SEALS,PHOTOS,PLACES,LIMIT} from '../src/world/places'
+import {Navigator} from '../src/navigation/navigation'
+import {dist,vec,xy,move,PI,rng} from '../src/math'
 import {neutral,type Controls} from '../src/state'
-import {fresh} from '../src/save'
 import {Driver} from './driver'
 const world=new Campus()
 function play(g:Game,t:number,c:Partial<Controls>={}){
@@ -34,6 +33,22 @@ test('fast travel puts a pedestrian on clear ground, including inside a building
   }
   for(const t of [...JOBS,...PLACES]){
     g.travel(t);assert.ok(dist(g.p,t)<.35)
+  }
+})
+test('fast travel updates the location before the next frame without granting progress twice',()=>{
+  const g=new Game(world)
+  for(const [i,p] of PLACES.entries()){
+    const score=g.journal.score
+    assert.ok(g.travel(p,p.yaw))
+    assert.equal(g.place,i,p.name)
+    assert.equal(g.journal.score,score)
+    g.tick(1/60,neutral(p.yaw))
+    assert.ok(g.journal.places.includes(i))
+    assert.ok(g.journal.score>=score)
+    const once=g.journal.score
+    g.travel(p,p.yaw)
+    g.tick(1/60,neutral(p.yaw))
+    assert.equal(g.journal.score,once,p.name)
   }
 })
 test('the spawn scooter clears the stone gate on throttle alone',()=>{
@@ -155,7 +170,7 @@ test('all collectible counters are idempotent and score only once',()=>{
   assert.equal(j.seals.length,30);assert.equal(j.cats.length,8)
   const score=j.score;visit();assert.equal(j.score,score)
 })
-test('all seven rides can be driven and switched without adding unbounded parked instances',()=>{
+test('all eight rides can be driven and switched without adding unbounded parked instances',()=>{
   const g=new Game(world),before=g.crowd.parked.length
   assert.equal(g.summon('patrol'),false)
   for(let i=0;i<2;i++)for(const kind of rideOrder){
@@ -165,7 +180,7 @@ test('all seven rides can be driven and switched without adding unbounded parked
     assert.equal(g.crowd.parked.length,before+1)
     g.toggleRide()
   }
-  assert.equal(g.journal.rides.length,7)
+  assert.equal(g.journal.rides.length,8)
 })
 // These runs supply steering and throttle without writing to the player's position,
 // task index, elapsed time or checkpoints. Camera frustum checks run in the browser.

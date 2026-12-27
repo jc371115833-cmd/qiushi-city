@@ -1,0 +1,85 @@
+#panel-root.dialog.eagle{
+  width:min(664px,94cqw);max-height:94cqh;background:#f1f6f1;color:#13303b;
+  border:0;outline:0;border-radius:18px;--ink:#104657;--tile:clamp(48px,min(10cqh,11cqw),75px)
+}
+.eye-head,.eye-head b,.eye-actions,.eye-tip,.eye-stats,.eye-demo,.eye-result{display:flex;align-items:center}
+.eye-head{padding:9px 14px 9px 24px;gap:15px;background:var(--ink);color:#fff}
+.eye-head b{gap:10px;letter-spacing:.07em}
+.eye-head b svg{color:#85eacf}
+.eye-head span{color:#c8e5e5;font-size:13px;border-left:1px solid #e3f8fd4f;padding-left:13px}
+.eye-head button{width:40px;height:40px;margin-left:auto;border-radius:50%}
+.eye-head button:hover{background:#ffffff25}
+.eye-intro,.eye-run{padding:24px clamp(18px,4cqw,32px) 22px}
+.eye-intro{text-align:center;max-width:529px;margin:auto}
+#panel .eye-intro h2{line-height:1.3;font-size:clamp(24px,4.2cqw,30px);letter-spacing:.03em;color:#133947}
+.eye-demo,.eye-result{gap:8px;justify-content:center;margin:23px auto}
+.eye-cell{display:grid;place-items:center;aspect-ratio:1;color:#27434c;border-radius:11%;background:#e5eeeb}
+.eye-cell svg{width:51%;height:51%}
+.eye-cell.lit{color:#0a3039;background:#ffdc47;box-shadow:inset 0 0 0 2px #e2aa0c,0 4px 8px #8d61212a}
+.eye-demo .eye-cell{width:min(14.7cqw,61px)}
+.eye-demo b{margin-left:5px;white-space:nowrap;font-size:18px}
+#panel .eye-intro p{font-size:15px;line-height:1.75;color:#325362}
+.eye-actions{gap:12px;margin:22px 0 12px}
+.eye-actions button{height:48px;border-radius:10px;color:#164954;flex:1;background:#dfe9e6}
+.eye-actions button:first-child{background:#09776b;color:white;flex:1.6}
+.eye-actions button:hover,.eye-pad button:hover{background:#155066;color:#fff}
+#panel .eye-controls small,#panel .eye-intro small{font-size:12px;color:#465f66}
+.eye-tip{color:#096254;font-size:14px;font-weight:700;justify-content:center;gap:10px;border-radius:10px;margin-top:16px;background:#dcf2e9;padding:13px 11px;text-align:left}
+.eye-result{font-weight:800;gap:8px}
+.eye-result span{margin-left:14px;color:#5b747c;font-size:14px;font-weight:600}
+.eye-result strong,#eye-time,#eye-score{font-family:Race,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:800}
+.eye-result strong{color:#0e8373;font-size:60px;line-height:1}
+.eye-stats{font-weight:700;gap:16px;font-size:15px;line-height:1.2}
+#eye-time{margin-left:auto;font-size:24px}
+#eye-score{font-size:26px;color:#0f7063}
+#eye-chain{color:#0a7563;font-size:14px}
+#eye-chain.miss{color:#bc4123}
+.eye-track{height:6px;background:#d9e4e2;border-radius:6px;overflow:hidden;margin:11px 0 24px}
+.eye-track i{display:block;width:100%;height:100%;transform-origin:left;background:#10a588}
+.eye-track i.urgent{background:#ee6842}
+.eye-board,.eye-controls{display:flex;align-items:center;justify-content:center}
+.eye-board{gap:35px;padding:8px 0 14px}
+#eye-grid,.eye-pad{display:grid;gap:calc(var(--tile)*.12);grid-template-columns:repeat(3,var(--tile))}
+#eye-grid{padding:calc(var(--tile)*.23);background:#fff;border:1px solid #d5dfda;border-radius:16px;box-shadow:0 7px 15px #13322b0e;flex-shrink:0}
+.eye-controls{flex-direction:column;text-align:center;gap:15px}
+.eye-controls b{font-size:17px}
+.eye-pad{--tile:clamp(49px,min(8.5cqh,9cqw),64px);grid-template-areas:'. up .' 'left center right' '. down .'}
+.eye-pad button{aspect-ratio:1;font:700 27px/1 system-ui,sans-serif;color:#fff;background:#1f6473;border-radius:14px;box-shadow:0 3px 0 #104657;touch-action:manipulation}
+.eye-pad button:active:not(:disabled){background:#138c7b;box-shadow:none;transform:translateY(3px)}
+.eye-pad button:nth-child(1){grid-area:up}.eye-pad button:nth-child(2){grid-area:right}
+.eye-pad button:nth-child(3){grid-area:down}.eye-pad button:nth-child(4){grid-area:left}
+.eye-pad span{grid-area:center;display:grid;place-items:center;color:#548886}
+@container (max-width:595px) and (min-height:501px){
+  #panel-root.dialog.eagle{--tile:min(10cqh,20cqw);width:min(410px,94cqw)}
+  .eye-head{padding:5px 9px 5px 18px}
+  .eye-run{padding:14px 18px}
+  .eye-stats{gap:11px;font-size:14px}
+  #eye-time,#eye-score{font-size:22px}
+  .eye-track{margin:9px 0 14px}
+  .eye-board{flex-direction:column;gap:13px;padding:0}
+  .eye-controls{gap:8px}
+  .eye-pad{--tile:clamp(41px,8.4cqh,62px)}
+  .eye-actions{margin-top:17px}
+  .eye-intro p,.eye-tip{font-size:14px}
+}
+@container (max-height:500px){
+  #panel-root.dialog.eagle{--tile:min(16cqh,12cqw);max-height:96cqh;width:min(638px,95cqw)}
+  .eye-head{padding:2px 7px 2px 18px;font-size:14px}
+  .eye-head button{height:36px}
+  .eye-run,.eye-intro{padding:10px 18px}
+  .eye-intro{max-width:545px}
+  #panel .eye-intro h2{font-size:22px}
+  .eye-demo,.eye-result,.eye-actions{margin:9px 0}
+  .eye-demo .eye-cell{width:min(12cqh,52px)}
+  .eye-tip{font-size:13px;margin-top:7px;padding:6px}
+  #panel .eye-intro p{font-size:13px;line-height:1.42}
+  .eye-actions button{height:39px;font-size:14px}
+  .eye-result strong{font-size:41px}
+  .eye-track{margin:6px 0 10px}
+  .eye-board{gap:5cqw;padding:0}
+  .eye-controls{gap:6px}
+  .eye-pad{--tile:clamp(37px,min(14cqh,11cqw),58px)}
+  .eye-controls b{font-size:14px}
+  .eye-pad button{border-radius:10px;font-size:24px}
+  #eye-score,#eye-time{font-size:21px}
+}

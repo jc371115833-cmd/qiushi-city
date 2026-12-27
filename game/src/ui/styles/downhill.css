@@ -1,0 +1,30 @@
+#lane-guide{position:absolute;top:calc(var(--safe-t) + 56px);left:50%;transform:translateX(-50%)}
+.lane-card{--page:#ffe067;display:flex;align-items:center;gap:13px;line-height:1;color:#fff;white-space:nowrap;background:#061b2bea;border:1px solid #ffffff72;box-shadow:0 3px 14px #09202e61;border-radius:12px;padding:7px 13px 7px 7px;font-size:17px}
+.lane-card.blue{--page:#6ffff0}
+.lane-card.now{background:#0f404cf7;border:2px solid var(--page);transform:scale(1.11)}
+.lane-card.now strong,.lane-card.blue strong{color:var(--page)}
+.lane-card div{display:flex;gap:4px}
+.lane-card i{display:grid;place-content:center;width:34px;height:31px;background:#b6dbef18;color:#98aab3;font:700 19px/1 Arial,sans-serif;border-radius:7px}
+.lane-card i.hit{background:var(--page);color:#072135}
+.lane-card small{font:600 17px/1 Race,sans-serif;color:#e2f6ff;min-width:38px;text-align:right}
+.lane-card em{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font-size:22px;font-weight:900;letter-spacing:.07em;color:#ffea85;text-shadow:0 2px 3px #172528,0 1px 7px #091c24,0 0 20px #072638}
+.lane-card em.oops{color:#ffe2d5}
+#hud.downhill #locality,#hud.downhill #touch-bar [data-act=garage]{display:none}
+#hud.downhill .touch-btn[data-key=Space]{bottom:18%;left:42%;width:calc(var(--t)*1.42);height:calc(var(--t)*1.42);background:#082436db;color:#8cfff4;border:2px solid currentColor}
+#hud.downhill.ollie .touch-btn[data-key=Space]{background:#8cfff4;color:#082436;transform:scale(1.15)}
+.roll-score{margin:12px 0;display:flex;justify-content:space-evenly;gap:8px;align-items:center;background:#0a2234;color:#b3cad6;padding:12px;border-radius:10px;font-size:14px}
+.roll-score b{color:#ffdf7b}
+@container (max-height:600px) or (max-width:808px){
+ #lane-guide{top:calc(var(--safe-t) + 10px)}
+ .lane-card{font-size:14px;gap:8px;padding:5px 8px 5px 5px}
+ .lane-card div{gap:3px}
+ .lane-card i{font-size:16px;width:24px;height:25px}
+ .lane-card small{font-size:14px;min-width:29px}
+ .lane-card em{font-size:16px}
+ .roll-score{margin:6px 0;padding:7px;font-size:12px}
+}
+@container (max-width:710px) and (orientation:landscape){#lane-guide{top:calc(var(--safe-t) + 69px)}}
+@container (orientation:portrait){
+ #lane-guide{top:30%}
+ .lane-card em{top:auto;bottom:calc(100% + 7px)}
+}

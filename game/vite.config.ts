@@ -1,14 +1,24 @@
-import { defineConfig } from 'vite'
+import {defineConfig} from 'vite'
 
-export default defineConfig({
-  base: './',
-  build: {
-    // The shared folder can retain older hashed bundles when files are in use.
-    // Only the current build manifest is distributed by tools/pack.mjs.
-    manifest: true,
-    emptyOutDir: false,
-    target: 'es2022',
-    assetsInlineLimit: 2048,
-    chunkSizeWarningLimit: 1200
+// Keep the renderer library, the map, simulation and models independently
+// cacheable on the web. The file:// edition inlines the same graph instead.
+function webChunk(id:string){
+  if(id.includes('/node_modules/three/'))return 'three'
+  const name=id.split('/src/').at(-1)
+  if(!name||!id.includes('/src/'))return
+  if(name.startsWith('data/'))return 'map-data'
+  if(name.startsWith('art/')||name.startsWith('textures/')||name==='client/driverView.ts')return 'models'
+  if(name==='audio/theatre.mp3'||/^(world|activities|simulation|navigation)\//.test(name)||
+    /^(game|math|content|save|state|format|environment)\.ts$/.test(name))return 'simulation'
+}
+
+export default defineConfig(({mode})=>({
+  base:'./',
+  build:{
+    manifest:true,
+    target:'es2022',
+    assetsInlineLimit:2048,
+    chunkSizeWarningLimit:1200,
+    rollupOptions:mode==='portable'?{}:{output:{manualChunks:webChunk,onlyExplicitManualChunks:true}}
   }
-})
+}))

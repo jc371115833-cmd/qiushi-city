@@ -20,7 +20,7 @@ if(await exists(web)){
 }
 // Build independently with all imported binary assets inlined as data: URLs.
 // There must be no code splitting or external resources for a file: navigation.
-const built=await build({logLevel:'error',build:{
+const built=await build({mode:'portable',logLevel:'error',build:{
   write:false,manifest:false,assetsInlineLimit:()=>true,cssCodeSplit:false,modulePreload:false,
   rollupOptions:{output:{inlineDynamicImports:true}}
 }})
@@ -38,20 +38,6 @@ const page=html.source
 assert.ok(!page.includes('="./assets/')&&!page.includes('url(./assets/'))
 assert.ok(page.includes('data:audio/mpeg;base64,')||page.includes('data:audio/mp3;base64,'))
 assert.ok(page.includes('data:image/webp;base64,'))
-const notices=await Promise.all(['node_modules/three/LICENSE','src/fonts/brush-lic.txt','src/fonts/race-lic.txt'].map(f=>readFile(f,'utf8')))
-await writeFile('dist/YUQUAN.txt',[
-  '求是之城 · 玉泉放学后    /    YUQUAN · AFTER CLASS',
-  '原创、非官方的校园游戏。地图经过游玩调整，请勿用作现实导航。网页版入口为 index.html，同目录的 assets 需一并保留。双击游玩请使用独立的单文件 HTML。',
-  '本游戏无账号系统。成就、任务纪录、装扮与设置通过浏览器本地存储保存。',
-  'Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright',
-  'Adapted geographic database included in yuquan-osm-odbl.json under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/',
-  'Mapzen Terrain Tiles https://github.com/tilezen/joerd/blob/master/docs/attribution.md • SRTM terrain data courtesy of the U.S. Geological Survey.',
-  'Selected material textures © Poly Haven, CC0 https://polyhaven.com/license',
-  'Three.js (MIT) • Ma Shan Zheng, Barlow Condensed (SIL OFL 1.1)',...notices
-].join('\r\n\r\n'))
-const levels=JSON.parse(await readFile('src/data/levels.json','utf8'))
-const geo=JSON.parse(await readFile('src/data/yuquan.json','utf8'))
-await writeFile('dist/yuquan-osm-odbl.json',JSON.stringify({source:'https://www.openstreetmap.org/copyright',licence:'https://opendatacommons.org/licenses/odbl/1-0/',...geo,levels}))
 const files={}
 const manifest=JSON.parse(await readFile('dist/.vite/manifest.json','utf8'))
 assert.ok(manifest['index.html'].isEntry)
@@ -66,7 +52,8 @@ for(const n of assets){
 }
 const entrySource=await readFile('dist/index.html','utf8')
 assert.ok(entrySource.includes(manifest['index.html'].file))
-for(const asset of [manifest['index.html'].file,...manifest['index.html'].css||[]]){
+for(const asset of assets){
+  if(!/\.(?:css|js)$/.test(asset))continue
   const refs=(await readFile(path.join('dist',asset),'utf8')).match(/[\w-]+\.(?:webp|mp3|woff2|ttf)\b/g)||[]
   for(const n of refs)assert.ok(assets.has('assets/'+n),n+' missing from release')
 }

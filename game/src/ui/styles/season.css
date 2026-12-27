@@ -1,0 +1,48 @@
+#panel-root.dialog.season{width:min(488px,94cqw);background:#fff7e7;color:#263731;border:0;outline:0;border-radius:16px}
+.menu-card{--pad:clamp(14px,4cqw,25px);text-align:left;color:#303b33}
+.stall{display:flex;align-items:center;gap:10px;color:#fff7e7;background-color:var(--ink);padding:12px var(--pad);position:relative;overflow:hidden}
+.stall div{flex:1}
+.stall small{font-size:13px;font-weight:700}
+.stall h2{font-family:STKaiti,KaiTi,serif;font-size:36px;line-height:1.4;letter-spacing:3px}
+.stall>svg{margin-right:24px;width:min(29cqw,128px);transform:rotate(-7deg)}
+.stall button{position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;background:#ffffff17}
+.stall button:hover{background:#ffffff3d}
+.season-dishes{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:18px var(--pad) 0}
+.season-dishes button{display:flex;gap:9px;padding:12px 8px;border-radius:8px;background:#eae1ce7a;border:1.5px solid #8e7f6333;font-size:14px}
+.season-dishes button span{flex:1;text-align:left;white-space:nowrap}
+.season-dishes b{color:var(--ink);font-size:12px;letter-spacing:1px}
+.season-dishes button:hover,.season-dishes button[aria-pressed=true]{background-color:#fffdf7;border-color:var(--ink)}
+.season-dishes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.menu-card kbd{background:none;font:700 12px system-ui;height:auto;color:inherit;opacity:.6;box-shadow:none;border:0;padding:0}
+.cook{font-size:13px;margin:14px var(--pad) 17px;color:#685d4b;text-align:center}
+.perforation{height:2px;background:repeating-linear-gradient(90deg,#b49e7373 0 5px,transparent 5px 10px);margin-inline:12px}
+.special,.take{display:flex;align-items:center;gap:14px;margin:16px var(--pad)}
+.special{color:var(--ink)}
+.special i{display:grid;place-items:center;border-radius:50%;color:white;background:var(--ink);width:42px;height:42px}
+.special strong{font-size:17px;font-variant-numeric:tabular-nums}
+.special p{font-size:13px;color:#605c50}
+.take{justify-content:space-between;margin-bottom:11px}
+.take span{font-size:13px;color:#605946;white-space:nowrap}
+.take b{font:800 23px Race,sans-serif;color:var(--ink)}
+.take button{color:#fffdeb;background-color:var(--ink);height:48px;border-radius:9px;min-width:47%;padding-inline:16px}
+.take button:hover{filter:brightness(1.16)}
+.menu-note{font-size:12px;color:#80765d;text-align:center;padding:0 6px 15px}
+#task small.meal-clock{color:#ffe598;font-variant-numeric:tabular-nums;margin-top:4px}
+@container (max-width:440px){
+  .season-dishes{gap:6px;padding-top:13px}
+  .season-dishes button{gap:6px;padding:11px 5px;font-size:clamp(11px,3.27cqw,14px)}
+  .season-dishes b{font-size:11px;letter-spacing:0}
+  .season-dishes kbd,.season-dishes svg{display:none}
+  .stall small{font-size:12px}.stall h2{font-size:28px}
+  .take button{padding-inline:12px}.menu-note{font-size:11px}
+}
+@container (max-height:536px) and (min-width:570px){
+  #panel-root.dialog.season{width:min(720px,95cqw)}
+  .menu-card{--pad:17px;display:grid;grid-template-columns:32% 1fr}
+  .stall{grid-area:1/1/6;align-items:flex-start;justify-content:center;flex-direction:column-reverse;padding-top:22px}
+  .stall div{flex:0}.stall>svg{margin:0 auto}
+  .stall h2{font-size:28px}.stall small{font-size:12px}
+  .season-dishes{padding-top:12px;gap:5px}.season-dishes button{padding:7px;gap:5px;font-size:13px}
+  .perforation{display:none}.special,.take,.cook{margin:5px var(--pad)}
+  .take button{height:39px}.menu-note{padding-bottom:6px;font-size:11px}
+}

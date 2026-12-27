@@ -1,34 +1,63 @@
-import {Downhill,PAGE_TARGET,rollMap} from './downhill'
-import {inFlights} from './hillHalls'
-import {padY,abovePad} from './grades'
-import {type EagleRound,EAGLE_TARGET} from './eagle'
-import {eyeBoard,inClinic} from './clinic'
-import {ParcelRun,PARCEL_TIME,TEA_TIME,atCounter,zoneName,activityLabels,drinks,supplies} from './errands'
-import {TowerWalk,onTower,lakeHeading} from './towerWalk'
-import {Hike} from './hike'
-import {groundY} from './relief'
-import {Campus,benchSites,roads} from './campus'
-import {Navigator} from './navigation'
-import {Crowd} from './crowd'
-import {inShop,shopFloor} from './service'
-import {blocksLine} from './perimeter'
-import {Playground} from './playground'
-import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './motion'
-import {clamp,dist,abs,cos,sin,PI,TAU,max,min,hypot,heading,point,xy,move,wrap,vec,sample,rng,nearestAlong,line,lerp,type V2} from './math'
-import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,JUMP_PADS} from './places'
-import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId,type Goal} from './content'
+import {spectator} from './world/sports/stadium'
+import {northGoal,fieldAt,shootingU} from './world/sports/athletics'
+import {Reading,pages} from './activities/study/reading'
+import {alertLevel} from './simulation/pursuit'
+import {WaveRun} from './activities/study/pendulum'
+import {inMathHall,waveSpot,liftStops,terraceLift,mathDatum,decks,foyer,onMathTerrace,maths} from './world/buildings/mathCentre'
+import {pedestrianArea} from './world/access'
+import {indoors} from './world/shelter'
+import {inFourth,fourthOrder,portions} from './world/dining/fourth'
+import {inEthnic,ethnicOrder} from './world/dining/ethnic'
+import {insideYishan,yOrder,yStalls} from './world/dining/yishan'
+import {insidePing} from './world/sports/pingHall'
+import {insideTheatre,hallLocal,houseVisit,onStage} from './world/buildings/theatre'
+import {Encore} from './activities/concert/encore'
+import {insideScience} from './world/buildings/scienceHall'
+import {Forklift,StackRun,goldTime,silverTime} from './activities/delivery/loader'
+import {RadioClub} from './activities/remote/remote'
+import {Seminar} from './activities/study/seminar'
+import {passMark} from './activities/study/defense'
+import {insideLibrary} from './world/buildings/library'
+import {Climb,isClimb} from './activities/sports/cycling'
+import {Downhill,PAGE_TARGET,rollMap} from './activities/sports/downhill'
+import {guideposts,nearbyGuide} from './navigation/wayfinding'
+import {inFlights} from './world/buildings/hillHalls'
+import {padY,abovePad} from './world/grades'
+import {type EagleRound,EAGLE_TARGET} from './activities/study/eagle'
+import {eyeBoard,inClinic} from './world/buildings/clinic'
+import {ParcelRun,PARCEL_TIME,TEA_TIME,atCounter,zoneName,activityLabels,drinks,supplies} from './activities/delivery/errands'
+import {TowerWalk,onTower,lakeHeading} from './world/buildings/towerWalk'
+import {Hike} from './activities/sports/hike'
+import {groundY} from './world/relief'
+import {Campus,benchSites} from './world/campus'
+import {Navigator} from './navigation/navigation'
+import {walkGate,transferToTrail} from './navigation/trailMap'
+import {Crowd} from './simulation/crowd'
+import {shopFloor} from './world/streets/service'
+import {blocksLine} from './world/streets/perimeter'
+import {Playground} from './simulation/playground'
+import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './simulation/motion'
+import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
+import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS} from './world/places'
+import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,addOnce,defaults,badgeCount,achProgress,achList} from './save'
 import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer} from './state'
-import {vehicleSpecs,type RideKind} from './art/vehicles'
-import {SPECIAL_SECONDS,windows,specials,courseOf} from './seasons'
-import {inFirst,menuPoints} from './refectory'
-import {inDiner,serving,study,LEVEL,stairsY} from './dining'
-import {HALF_COURTS,Hoops,HOOPS_TARGET,nearCourt} from './hoops'
-import {sites} from './survey'
-import {LUNCH_TARGET} from './lunch'
+import {vehicleSpecs,type RideKind} from './simulation/vehicleSpecs'
+import {SPECIAL_SECONDS,windows,specials,courseOf} from './activities/dining/seasons'
+import {inFirst,menuPoints} from './world/dining/refectory'
+import {inDiner,serving,buffetSide,LEVEL,stairsY} from './world/dining/dining'
+import {HALF_COURTS,Hoops,HOOPS_TARGET,nearCourt} from './activities/sports/hoops'
+import {sites} from './world/survey'
+import {LUNCH_TARGET} from './activities/dining/lunch'
 export const ESCAPE_TIME=8
 export const RIVAL_TIME=48
 export class Game{
+  concert:Encore|null=null
+  wave:WaveRun|null=null
+  readonly fork=new Forklift()
+  readonly rc=new RadioClub(this,()=>this.checkActs())
+  readonly seminar=new Seminar(this,()=>this.checkActs())
+  readonly books=new Reading(this,()=>this.checkActs())
   readonly hike=new Hike()
   readonly tower=new TowerWalk()
   public nav:Navigator
@@ -43,10 +72,16 @@ export class Game{
   place=0
   route:V2[]=[]
   waypoint:(V2&{label:string})|null=null
+  private afterGate:{to:V2,path:V2[]}|null=null
+  get walkAfterGate(){
+    const to=this.waypoint
+    if(!to||!this.changeAtGate)return []
+    if(this.afterGate?.to!==to)this.afterGate={to,path:this.nav.path(walkGate,to)}
+    return this.afterGate.path
+  }
   heat=0
   cooling=0
   capture=0
-  wanted=0
   seen=false
   combo=0
   chain=0
@@ -67,7 +102,7 @@ export class Game{
   shopAction(counter:number,id:number){
     if(counter!==this.shop||counter<0||!Number.isInteger(id)||id<0||id>2)return false
     const j=this.journal
-    if(counter===0||counter===4||counter===6||counter===7){
+    if(counter===0||counter===4||counter===6||counter===7||counter===8){
       const coffee=counter>=6
       this.drink=coffee?id+3:id;this.teaSeconds=TEA_TIME
       const v=drinks[this.drink],first=!coffee&&addOnce(j.teas,id)
@@ -150,7 +185,6 @@ export class Game{
   touch=false
   friendly=false
   introTime=0
-  private strike=0
   private nearCheck=0
   private routeCheck=0
   private routeStart=xy(0,0)
@@ -158,23 +192,25 @@ export class Game{
   private gateCheck=0
   private fence=0
   private bigImpact=0
-  private lastSeen=0
   private lastSound=-Infinity
   private lastStep=0
   private timeSinceSave=0
   private resettle=0
-  private idleSince=0
   private random=rng(7806)
   private lastPlace=0
-  private lastPhotoToast=0
   constructor(public world:Campus,public journal:Journal=fresh(),public options:Options=defaults()){
     this.nav=new Navigator(world);this.crowd=new Crowd(world,this.nav)
+    this.nav.setParking(this.crowd.parked)
     this.park=new Playground(world)
     this.hour=options.clock
+    this.seminar.gold=journal.paperBest>=passMark
     this.spring=journal.hoopsBest>=HOOPS_TARGET
     this.soundwave=journal.lunchBest>=LUNCH_TARGET
   }
   get goal(){return this.active?.job.goals[this.active.index]||null}
+  get changeAtGate(){
+    return !!(this.p.ride&&this.waypoint&&!this.active&&transferToTrail(this.p,this.waypoint))
+  }
   get target(): (V2&{label:string})|null {
     const a=this.active
     if(a){
@@ -187,12 +223,12 @@ export class Game{
       }
       return this.goal
     }
-    return this.waypoint
+    return this.changeAtGate?walkGate:this.waypoint
   }
-  get heatLevel(){return this.heat>68?3:this.heat>34?2:this.heat>0?1:0}
+  get heatLevel(){return alertLevel(this.heat)}
   get progress(){return badgeCount(this.journal)}
   get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
-  get lockedIn(){return !!this.parcels||!!this.hoops||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill'].includes(this.active.job.id)}
+  get lockedIn(){return !!this.concert||!!this.wave||this.rc.open||!!this.seminar.round||!!this.parcels||!!this.hoops||!!this.active?.climb||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill','cargo'].includes(this.active.job.id)}
   get ridgeLaunch(){return this.journal.hikeBest>0&&dist(this.p,sites.ridge)<13.6&&!this.active}
   get canTakeOff(){return this.unlockedFlight||this.brew===5||this.ridgeLaunch||(!this.active&&onTower(this.p))}
   get unlockedFlight(){return !!this.journal.jobs.flight}
@@ -231,13 +267,16 @@ export class Game{
   private mount(r:Ride,announce=true){
     const p=this.p
     stopPlayer(p)
+    if(p.ride?.kind==='fork')this.fork.release(p)
     p.ride=r;p.x=r.x;p.z=r.z;p.y=parkedY(r);p.boost=100
+    this.nav.setParking(this.crowd.parked,r)
     this.face(r.yaw);this.park.charge=0
+    if(this.waypoint){this.marked='';this.updateRoute()}
     addOnce(this.journal.rides,r.kind)
     this.sfx('start',.69)
     if(announce){
       this.introTime=0
-      this.toast(rides[r.kind].name,this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · F 收板':'W 加速 · S 刹车或倒车 · F 下车','ok')
+      this.toast(rides[r.kind].name,r.kind==='fork'?(this.touch?'货叉对准纸箱 · 点叉起和抛出':'空格升降货叉 · Q 抛出纸箱 · F 下车'):this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · F 收板':'W 加速 · S 刹车或倒车 · F 下车','ok')
     }
     if(this.active?.job.id==='cats')this.toast('到猫附近先下车',this.touch?'靠近后点摸猫按钮':'步行靠近后按 E 摸猫')
   }
@@ -246,14 +285,18 @@ export class Game{
     if(!r)return
     const height=p.y
     const u=move(p,p.yaw,0,vehicleSpecs[r.kind].width*.5+.84)
+    if(r.kind==='fork')this.fork.release(p)
     p.ride=null;stopPlayer(p)
+    this.nav.setParking(this.crowd.parked)
     const tread=stairsY(u.x,u.z)
     if(r.deck!==undefined||height-padY(p.x,p.z)>.2&&inDiner(p.x,p.z)){
       p.y=height
       if(!this.world.hit(u.x,u.z,.42,height)&&Math.abs((tread!==null?tread+padY(u.x,u.z):this.world.roof(u.x,u.z,height))-height)<.22){p.x=u.x;p.z=u.z}
     }else{Object.assign(p,this.world.clearSpot(u.x,u.z,.42,p));p.y=groundY(p.x,p.z)}
     this.sfx('tap')
-    if(announce)this.toast('已下车',r.kind==='board'?'长板随时可取':'停在原地的车可以再骑')
+    const joining=this.waypoint&&dist(p,walkGate)<12&&transferToTrail(p,this.waypoint)
+    if(this.waypoint){this.marked='';this.updateRoute()}
+    if(announce)this.toast(joining?'接续步行导航':'已下车',joining?'穿过老和山门，沿求是小路上山':r.kind==='board'?'长板随时可取':'停在原地的车可以再骑')
   }
   nearestRide(){
     let best=3.32,index=-1
@@ -263,22 +306,26 @@ export class Game{
     }
     return index
   }
+  private canCollectRide(){
+    const area=pedestrianArea(this.p)
+    if(!area)return true
+    this.toast(...area.walk)
+    return false
+  }
   toggleRide(){
     if(this.lockedIn){this.toast('这次挑战有指定玩法','可从暂停菜单重试或退出');return}
     if(this.p.gliding||!this.p.grounded){this.toast('着地后再换车');return}
     if(this.p.ride){this.dismount();return}
-    if(inFlights(this.p.x,this.p.z)){this.toast('楼梯上无法取车');return}
-    if(inShop(this.p.x,this.p.z)&&abovePad(this.p)<3.81){this.toast('到门外再取车');return}
-    if(inDiner(this.p.x,this.p.z)&&abovePad(this.p)>.17&&abovePad(this.p)<9){this.toast('先回到室外','楼上可步行探索');return}
     const i=this.nearestRide()
-    if(i>=0)this.mount(this.crowd.parked[i])
-    else this.summon('board')
+    if(i<0)this.summon('board')
+    else if(this.canCollectRide())this.mount(this.crowd.parked[i])
   }
   summon(kind:RideKind,force=false,at:V2=this.p,yaw=this.p.yaw){
     if(!force&&(this.lockedIn||this.p.gliding||!this.p.grounded)){this.toast('当前无法换车');return false}
-    if(!force&&inFlights(this.p.x,this.p.z)){this.toast('楼梯上无法取车','回到空地再换车');return false}
-    if(!force&&inShop(this.p.x,this.p.z)&&abovePad(this.p)<3.81){this.toast('到门外再取车');return false}
-    if(!force&&inDiner(this.p.x,this.p.z)&&abovePad(this.p)>.17&&abovePad(this.p)<9){this.toast('请先走到室外再换车');return false}
+    if(!force&&!this.canCollectRide())return false
+    if(kind==='fork'&&!this.journal.jobs.cargo&&!force){
+      this.toast('完成「师兄说就一箱」解锁叉车','去液压楼门前找阿策');return false
+    }
     if(kind==='patrol'&&!this.journal.jobs.escape&&!force){
       this.toast('完成「路锥大作战」即可呼叫','也可以找找校园里的巡游体验车');return false
     }
@@ -307,14 +354,16 @@ export class Game{
     const p=this.p
     if(p.gliding){p.gliding=false;this.toast('已收起纸翼','再次展开可滑翔');return}
     if(inFlights(p.x,p.z)&&abovePad(p)<29.98){this.toast('到楼顶再展开纸翼');return}
-    if((inShop(p.x,p.z)&&abovePad(p)<3.8)||(inDiner(p.x,p.z)&&abovePad(p)<9)||(inFirst(p.x,p.z)&&abovePad(p)<4.06)){this.toast('室外才能展开纸翼');return}
+    if(onMathTerrace(p)&&this.world.ceiling(p.x,p.z,p.y+1.76,p.y+17)<Infinity){this.toast('走出格架再展开纸翼');return}
+    if(indoors(p)){this.toast('室外才能展开纸翼');return}
     const launched=p.grounded
     if(!this.canTakeOff&&(launched||p.y-groundY(p.x,p.z)<1.58)){
       this.toast('升空后展开纸翼','踩薄荷色弹跳盘升空，或完成「老和山来信」解锁平地起飞')
       return
     }
     const initialClimb=p.vy
-    if(p.ride){p.ride=null}
+    if(p.ride?.kind==='fork')this.fork.release(p)
+    if(p.ride){p.ride=null;this.nav.setParking(this.crowd.parked)}
     this.tower.reset()
     startGlide(p)
     if(launched){p.vy=29;p.y+=.55}
@@ -324,17 +373,42 @@ export class Game{
   }
   showMapTarget(x:number,z:number,label:string){
     if(this.active){this.toast('当前正在追踪委托','先完成委托，或从暂停菜单退出');return}
+    if(this.books.available)this.books.pause()
     const pt=this.world.clearSpot(x,z,1.35)
     this.waypoint={...pt,label}
     this.marked='';this.routeCheck=0;this.introTime=0
     this.updateRoute()
     this.sfx('tap')
   }
-  travel(v:V2,yaw=0,force=false,pitch?:number){
-    if(!force&&(this.parcels||this.hoops||this.active||this.heatLevel)){this.toast('挑战或追逐中无法传送');return false}
-    const p=this.p
+  // Travel and returning to the menu both leave any activity tied to a
+  // location. Pause reading before replacing the player so its bookmark lives.
+  private leaveLocation(){
+    this.leaveConcert();this.leaveWave();this.rc.leave()
+    this.seminar.leave();this.seminar.stand();this.books.pause(false)
     this.hike.reset();this.tower.reset();this.parcels=null
-    p.ride=null
+    if(this.p.ride?.kind==='fork')this.fork.release(this.p)
+  }
+  returnToTitle(){
+    this.exitCourt();this.abort(false);this.leaveLocation();this.clearHeat()
+    this.p=spawnPlayer()
+    this.dropTemp()
+    this.crowd.resetParking()
+    this.park.planes.length=0
+    this.park.charge=this.park.cooldown=0
+    for(const item of this.park.things)this.park.reset(item)
+    this.place=this.lastPlace=this.nearCheck=this.routeCheck=this.resettle=0
+    this.route=[];this.waypoint=this.afterGate=null;this.marked=''
+    this.teaSeconds=this.remainingMeal=this.introTime=this.fireworks=0
+    this.echo=this.spray=this.cameraMode=this.fence=this.bigImpact=0
+    this.combo=this.chain=this.comboTTL=this.drift=0
+    this.trick='';this.overrideHour=null;this.springSpent=false;this.lastSound=-Infinity
+    this.events.length=0
+  }
+  travel(v:V2,yaw=0,force=false,pitch?:number){
+    if(!force&&(this.concert||this.wave||this.rc.open||this.seminar.round||this.parcels||this.hoops||this.active||this.heatLevel)){this.toast('挑战或追逐中无法传送');return false}
+    const p=this.p
+    this.leaveLocation()
+    if(p.ride){p.ride=null;this.nav.setParking(this.crowd.parked)}
     const next=this.world.clearSpot(v.x,v.z,.67)
     stopPlayer(p);Object.assign(p,next)
     const floor=shopFloor(p.x,p.z)
@@ -342,16 +416,49 @@ export class Game{
     this.face(yaw,pitch)
     this.sfx('whoosh',.83)
     this.routeCheck=0;this.nearCheck=0;this.introTime=0
+    // The HUD may render a travel frame before the first physics step.
+    // Update its label now. Collection and rewards remain tick-driven.
+    this.place=this.closestPlace().next
     this.lastPlace=-1
     return true
   }
   rescue(){
+    if(this.concert){this.leaveConcert();return}
+    if(this.wave){this.leaveWave();return}
+    if(this.rc.open){this.rc.run?.recall();return}
     const a=this.active,p=this.p
+    if(this.seminar.round){this.seminar.leave();return}
     if(this.parcels){this.parcels=null;this.toast('已结束取件');return}
     if(a?.job.id==='football'){this.resetBall();this.toast('重新摆球');return}
     if(a?.job.id==='flight'){this.relaunch();return}
+    if(a?.cargo){
+      if(a.countdown||this.resettle>0||a.cargo.moving)return
+      this.resettle=.761;stopPlayer(p);a.cargo.reset(p)
+      this.face(p.yaw,.581);a.elapsed+=2;a.remaining=a.job.time-a.elapsed
+      this.toast('回到作业区','保留已码放的箱子 · 加时 2 秒')
+      return
+    }
+    if(p.ride?.kind==='fork')this.fork.release(p)
     if(a?.descent){this.start('downhill');return}
+    if(a?.climb){
+      if(this.resettle>0||a.countdown)return
+      this.resettle=1.3
+      const {x,z,yaw,h}=a.climb.respawn()
+      stopPlayer(p);Object.assign(p,{x,z,y:h})
+      if(p.ride)Object.assign(p.ride,{x,z,yaw,deck:undefined})
+      this.face(yaw);this.updateRoute()
+      this.toast(a.index?'回到第 '+a.index+' 道旗门':'回到起点','计时继续')
+      return
+    }
     if(this.capture>.16){this.toast('先摆脱围堵');return}
+    if(!a&&!this.heatLevel){
+      const area=pedestrianArea(p)
+      if(area?.exit){
+        this.travel(area.exit,area.exit.yaw,true)
+        this.toast('回到'+area.exit.label)
+        return
+      }
+    }
     if(this.resettle>0)return
     this.hike.reset();this.tower.reset()
     this.resettle=1.8
@@ -382,6 +489,8 @@ export class Game{
     this.travel({x,z},yaw,true)
     this.active={job:j,index:0,elapsed:0,remaining:j.time,spilled:0,cones:0,countdown:j.time?2.25:.48,warning:0,strikes:0,lap:[],ballTime:0}
     if(j.ride)this.summon(j.ride,true,{x,z},yaw)
+    if(id==='cargo'){this.active.cargo=new StackRun();this.face(yaw,.581);this.resettle=0}
+    if(isClimb(id)){this.active.climb=new Climb(id,this.journal.bikeRuns[id]);this.resettle=0}
     if(j.id==='downhill'){this.active.descent=new Downhill();this.p.boost=0}
     if(j.id==='escape')this.park.startCourse()
     if(j.id==='football')this.resetBall()
@@ -398,10 +507,19 @@ export class Game{
   abort(announce=true){
     if(!this.active)return
     if(this.active.job.id==='escape')this.clearHeat()
-    if(this.active.descent){stopPlayer(this.p);this.p.boost=100}
+    if(this.active.cargo)this.stowForklift()
+    if(this.active.descent||this.active.climb){stopPlayer(this.p);this.p.boost=100}
     if(this.active.job.id==='flight'&&this.p.gliding){this.p.gliding=false;this.resettle=0}
     this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
     if(announce)this.toast('已返回自由探索','随时可以从委托册重新开始')
+  }
+  private stowForklift(){
+    // Loaner belongs to the yard. It must not bypass the unlock when
+    // leaving early or remain under the next run's first pallet.
+    if(this.p.ride?.kind!=='fork')return
+    this.dismount(false);this.dropTemp()
+    this.nav.setParking(this.crowd.parked)
+    this.face(this.p.yaw,.15)
   }
   private end(win:boolean,reason:string){
     const a=this.active
@@ -409,21 +527,25 @@ export class Game{
     const {job,elapsed}=a
     const record=this.journal.jobs[job.id],first=!record
     const b=a.descent,hill=b?{pages:b.count,peak:b.peak,chain:b.bestChain,missed:b.missed}:undefined
+    const cargo=a.cargo?.score(elapsed)
+    const climb=a.climb?.score(record?.best)
     const best=win&&(!record||(b&&b.count!==this.journal.hillPages?b.count>this.journal.hillPages:record.best>elapsed))
     const ratio=job.time?elapsed/job.time:0
-    const medal=!win?0:b?(b.count>=16?3:b.count>=12?2:1):(ratio<.65&&a.spilled<27?3:ratio<.86?2:1)
+    const medal=!win?0:cargo?(elapsed<=goldTime?3:elapsed<=silverTime?2:1):a.climb?(elapsed<=a.climb.course.gold?3:elapsed<=a.climb.course.silver?2:1):b?(b.count>=16?3:b.count>=12?2:1):(ratio<.65&&a.spilled<27?3:ratio<.86?2:1)
     const prize=win?Math.round((first?1:.33)*job.prize)+medal*20:0
     if(win){
       this.journal.jobs[job.id]={time:elapsed,best:best?elapsed:record!.best,medal:max(medal,record?.medal||0),count:(record?.count||0)+1}
       this.journal.score+=prize
       if(job.id==='race'&&best)this.journal.lap=a.lap
+      if(a.climb&&best)this.journal.bikeRuns[a.climb.id]={splits:a.climb.splits,trail:a.climb.trail}
       if(b&&best){this.journal.hillPages=b.count;this.journal.hillLap=b.trail}
       if(job.id==='cats')this.journal.buddy=0
       this.fx('confetti',this.p,this.p.y+1.75,3.11)
       this.sfx('success')
     }else this.sfx('fail')
     this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
-    if(b){stopPlayer(this.p);this.p.boost=100}
+    if(cargo)this.stowForklift()
+    if(b||a.climb){stopPlayer(this.p);this.p.boost=100}
     if(job.id==='escape')this.clearHeat()
     if(job.id==='flight'&&!win){
       this.p.gliding=false;this.travel({x:job.starts[0],z:job.starts[1]},PI,true)
@@ -432,7 +554,7 @@ export class Game{
       this.fireworks=58;this.overrideHour=19.45;this.send({type:'celebrate'})
     }
     this.save()
-    this.send({type:'result',result:{job,win,reason,time:elapsed,best,prize,medal,first,hill}})
+    this.send({type:'result',result:{job,win,reason,time:elapsed,best,prize,medal,first,hill,climb,cargo}})
   }
   private advance(){
     const a=this.active
@@ -441,7 +563,7 @@ export class Game{
     this.sfx('ring')
     this.fx(current?.kind==='air'?'air':'confetti',this.p,this.p.y+1.1,1.2)
     a.index++;a.warning=0
-    this.p.boost=clamp(this.p.boost+28,0,100)
+    if(!a.climb)this.p.boost=clamp(this.p.boost+28,0,100)
     if(a.index>=a.job.goals.length){
       if(a.job.id==='race'&&a.elapsed>=RIVAL_TIME)this.end(false,'小伍抢先冲线。直道持续加速，弯道提前松开方向。')
       else this.end(true,a.job.outro)
@@ -453,9 +575,9 @@ export class Game{
     }
   }
   resetBall(){
-    const phase=this.active?.index||0,z=[-178.6,-184,-173.2][phase]||-178.6
-    this.park.reset(this.park.ball,221,z)
-    const yaw=heading(this.park.ball,xy(248,-178.6)),p=this.p
+    const phase=this.active?.index||0,spot=fieldAt(shootingU,[0,-5.4,5.4][phase]??0)
+    this.park.reset(this.park.ball,spot.x,spot.z)
+    const yaw=heading(this.park.ball,northGoal),p=this.p
     stopPlayer(p);Object.assign(p,move(this.park.ball,yaw,-1.8));p.y=groundY(p.x,p.z);this.face(yaw)
     if(this.active)this.active.ballTime=0
     this.sfx('whistle',.45)
@@ -488,6 +610,14 @@ export class Game{
     if(a.job.time){
       a.remaining=a.job.time-a.elapsed
       if(a.remaining<=0){this.end(false,'时间到了。熟悉路线后再跑一次吧。');return}
+    }
+    if(a.cargo){
+      if(a.cargo.step(p,dt,this.world,this.send))this.advance()
+      return
+    }
+    if(a.climb){
+      if(a.climb.step(p,dt,a.elapsed))this.advance()
+      return
     }
     const id=a.job.id,d=dist(p,g)
     if(id==='race'){
@@ -553,22 +683,34 @@ export class Game{
     }
   }
   private updateRoute(){
+    if(this.books.available){this.route=[];this.marked='';return}
+    if(this.active?.climb){this.route=this.active.climb.route(this.p);return}
     const b=this.active?.descent
     if(b){this.route=[xy(this.p.x,this.p.z),...rollMap.filter(p=>p.d>b.d)];return}
     const t=this.target,id=this.active?.job.id
-    if(!t||id==='flight'||id==='football'||id==='escape'){this.route=[];return}
+    if(!t||id==='flight'||id==='football'||id==='escape'||id==='cargo'){this.route=[];return}
     if(id==='race'){this.route=[xy(this.p.x,this.p.z),t];return}
     const compact=radiusOf(this.p)<.701
-    const marker=t.label+t.x.toFixed(0)+Number(compact)
-    if(this.marked!==marker||dist(this.p,this.routeStart)>8){
+    const marker=t.label+'|'+t.x.toFixed(0)+'|'+t.z.toFixed(0)+'|'+Number(compact)
+    const drift=dist(this.p,this.routeStart)
+    let recalc=this.marked!==marker||this.route.length<2||drift>72
+    if(!recalc&&drift>1.2){
+      const [a,b]=this.route
+      const u=nearestAlong(this.p.x,this.p.z,point(a),point(b))
+      const gap=hypot(this.p.x-lerp(a.x,b.x,u),this.p.z-lerp(a.z,b.z,u))
+      // Keep the same course while following it. Changing lanes should
+      // not reverse an instruction on the last few metres of a turn.
+      recalc=gap>(compact?4.1:5.3)||!this.nav.clear(this.p,b,compact?.34:.92)
+    }
+    if(recalc){
       this.marked=marker;this.routeStart=xy(this.p.x,this.p.z)
       this.route=this.nav.path(this.p,t,compact)
     }
-    this.routeCheck=.57
+    this.routeCheck=this.p.ride?.23:.38
   }
   beginCourt(i:number){
     const h=HALF_COURTS[i]
-    if(!h||this.active||this.heatLevel||this.p.ride||!this.p.grounded)return false
+    if(!h||this.seminar.round||this.seminar.seated||this.active||this.heatLevel||this.p.ride||!this.p.grounded)return false
     this.hoops=new Hoops(h,this.send)
     stopPlayer(this.p)
     Object.assign(this.p,this.hoops.player);this.p.y=groundY(this.p.x,this.p.z)
@@ -601,6 +743,35 @@ export class Game{
       this.checkActs();this.save()
     }
   }
+  leaveConcert(){
+    if(!this.concert)return
+    this.concert=null
+    this.send({type:'concert'})
+  }
+  finishConcert(){
+    const r=this.concert
+    if(!r||r.state!=='result'||r.credited)return
+    r.credited=true
+    const j=this.journal
+    r.record=r.score>j.gigs[r.mode]
+    r.paid=Math.round(r.score*(r.mode==='solo'?.0027:.002))+(r.record?52:0)+(r.full?88:0)
+    j.score+=r.paid
+    if(r.record)j.gigs[r.mode]=r.score
+    this.checkActs();this.save()
+  }
+  leaveWave(){
+    if(!this.wave)return
+    this.wave=null
+    this.send({type:'wave'})
+  }
+  finishWave(){
+    const r=this.wave
+    if(!r||r.frames.length!==3||r.credited)return
+    r.credited=true
+    this.journal.score+=r.prize
+    this.journal.waveBest=max(this.journal.waveBest,r.score)
+    this.checkActs();this.save()
+  }
   get longLens(){return this.journal.eagleBest>=EAGLE_TARGET}
   finishEagle(round:EagleRound){
     if(round.mode!=='score'||round.credited)return
@@ -621,6 +792,23 @@ export class Game{
       return i<0?null:{kind:'parcel',ref:i,label:i===8?'交给店员 · 签收':zoneName(i)+' · 取件'}
     }
     if(this.lockedIn)return null
+    if(!a&&!this.heatLevel&&!p.ride&&!this.hike.running){
+      const at=insideTheatre(p)
+      if(at||dist(p,houseVisit)<7.42&&abovePad(p)<1.216)
+        return {kind:'concert',ref:0,label:onStage(p)?'上台 · 散场前再来一首':at&&hallLocal(p).d>31?'加入校园乐队':'永谦乐队专场 · 入场'}
+    }
+    const rc=this.rc.action()
+    if(rc)return rc
+    if(!p.ride&&!this.heatLevel&&!a&&(inMathHall(p)||onMathTerrace(p))){
+      if(inMathHall(p)&&dist(p,waveSpot)<4.737&&abs(p.y-mathDatum-foyer)<.244)
+        return {kind:'wave',ref:0,label:'摆波快照 · 抓拍队形'}
+      const upstairs=abs(p.y-mathDatum-decks[2])<.24
+      if((upstairs||abs(p.y-mathDatum-foyer)<.24)&&dist(p,upstairs?maths.spot(terraceLift.u,terraceLift.top+1.721):liftStops[0])<2.247)
+        return {kind:'mathLift',ref:upstairs?0:1,label:upstairs?'乘电梯 · 回到一楼':'乘电梯 · 格架露台'}
+      return null
+    }
+    if(insideScience(p))return this.seminar.action()
+    if(insideLibrary(p))return this.books.action()
     const shop=this.shop
     if(shop>=0)return {kind:'shop',ref:shop,label:activityLabels[shop]}
     const q=this.crowd
@@ -640,10 +828,22 @@ export class Game{
         if(court>=0)return {kind:'hoops',label:'课后七球 · 投篮挑战',ref:court}
       }
       if(!p.ride&&abovePad(p)<.68&&dist(p,sites.fountain)<12.5)return {kind:'spray',ref:0,label:this.spray>0?'静静看水面':'许愿 · 让碧玉池喷水'}
+      if(!this.heatLevel&&abovePad(p)<.63&&this.currentSpeed<2.25){
+        const index=nearbyGuide(p)
+        if(index>=0)return {kind:'street',label:'看路牌 · '+guideposts[index].across.name,ref:index}
+      }
       const counter=this.counter()
       if(counter!==-1)return {kind:'season',ref:counter,label:windows[counter].name+' · 节气菜单'}
       if(!p.ride&&abovePad(p)<.58&&dist(p,serving)<3.62)return {kind:'lunch',label:'帮忙打饭 · 限时挑战',ref:0}
-      if(!p.ride&&abs(abovePad(p)-LEVEL)<.26&&inDiner(p.x,p.z)&&p.z< -239)return {kind:'study',label:'自习两小时',ref:0}
+      if(!p.ride&&p.grounded&&abs(abovePad(p)-LEVEL)<.26&&inDiner(p.x,p.z)){
+        const side=buffetSide(p)
+        if(side)return {kind:'buffet',label:(side===1?'二楼自选餐':'风味明档')+' · 用餐半小时',ref:1-side}
+      }
+      const portion=!p.ride&&p.grounded?fourthOrder(p):undefined
+      if(portion)return {kind:'buffet',label:portion.label+' · 用餐半小时',ref:portion.ref}
+      if(!p.ride&&p.grounded&&ethnicOrder(p))return {kind:'buffet',label:'民族餐厅 · 用餐半小时',ref:-2}
+      const order=!p.ride&&p.grounded?yOrder(p):-1
+      if(order!==-1)return {kind:'buffet',label:yStalls[order].name+' · 用餐半小时',ref:1+order}
       let nearest=-1,low=5.33
       for(const [i,j] of JOBS.entries())if(dist(j,p)<low&&abs(p.y-groundY(j.x,j.z))<1.64){low=dist(j,p);nearest=i}
       if(nearest>=0)return {kind:'offer',ref:nearest,label:JOBS[nearest].title}
@@ -654,13 +854,18 @@ export class Game{
         if(n.npc||n.panic>0)continue
         if(dist(p,n)<2.3&&Math.abs(p.y-groundY(n.x,n.z))<1.38)return {kind:'talk',ref:i,label:'和'+n.name+'聊聊'}
       }
+      if(p.grounded&&!a&&spectator(p))return {kind:'bench',ref:-1,label:'坐下看比赛'}
       for(const [i,b] of benchSites.entries())if(dist(p,b)<2.09&&abs(p.y-groundY(b.x,b.z))<1.04)return {kind:'bench',ref:i,label:'坐一会儿'}
       const r=this.nearestRide()
-      if(r>=0)return {kind:'car',ref:r,label:'使用'+rides[q.parked[r].kind].name}
+      if(r>=0&&!pedestrianArea(p))return {kind:'car',ref:r,label:'使用'+rides[q.parked[r].kind].name}
     }
     return null
   }
   interact(){
+    if(this.concert){this.leaveConcert();return}
+    if(this.wave){this.leaveWave();return}
+    if(this.rc.open){this.rc.leave();return}
+    if(this.seminar.round){this.seminar.leave();return}
     if(this.hoops){this.exitCourt();return}
     const action=this.action()
     if(!action){this.emote();return}
@@ -697,15 +902,46 @@ export class Game{
         break
       }
       case 'hoops':this.beginCourt(r);break
+      case 'library':this.send({type:'library',page:pages[r]});break
+      case 'rc':this.rc.enter();break
+      case 'lecture':this.seminar.start();break
+      case 'lectureSeat':this.seminar.sit(r);break
+      case 'concert':{
+        const level=p.y
+        stopPlayer(p);p.y=level
+        this.concert=new Encore();this.introTime=0
+        this.send({type:'concert'});break
+      }
+      case 'wave':
+        stopPlayer(p);p.y=mathDatum+foyer
+        this.wave=new WaveRun();this.introTime=0
+        this.send({type:'wave'});break
+      case 'mathLift':{
+        stopPlayer(p);Object.assign(p,liftStops[r])
+        p.y=mathDatum+(r?decks[2]:foyer)
+        this.send({type:'lift'});this.face(heading(p,r?maths.spot(24.16,-8.251):maths.spot(40.51,-2)),.09)
+        this.sfx('bell',.6)
+        this.toast(r?'六层 · 格架露台':'一层 · 数学科学图书馆',r?'顺着栏杆，沿台阶去下两层露台':'馆藏仅供室内阅览')
+        break
+      }
+      case 'readingChair':this.books.sit(r);break
+      case 'street':this.send({type:'street',post:r});break
       case 'shop':this.send({type:'shop',counter:r});break
       case 'parcel':this.pickParcel();break
       case 'season':this.send({type:'season',counter:r});break
       case 'eagle':this.send({type:'eagle'});break
       case 'lunch':this.send({type:'lunch'});break
-      case 'study':{
+      case 'buffet':{
         this.overrideHour=null;this.fireworks=0
-        this.hour=(this.hour+2)%24;this.sfx('ring')
-        this.fx('confetti',p,p.y+1.11,1.06);this.toast('自习结束','两小时过去了，论文标题终于改好了。','ok')
+        this.hour=(this.hour+.5)%24;this.sfx('ring')
+        const portion=portions.find(q=>q.ref===r)
+        if(portion)this.toast(portion.label,portion.note,'ok')
+        else if(r>0){
+          const stall=yStalls[r-1]
+          this.toast('怡膳堂 · '+stall.name,stall.note,'ok')
+        }else if(r===-2)this.toast('民族餐厅','吃好了，趁窗边还有空位坐一会儿。','ok')
+        else if(r===-1)this.toast('风味明档','等师傅现做了一碗面，吃完正好回去上课。','ok')
+        else this.toast('二楼自选餐厅','吃完一盘小份菜，顺手把餐盘送回去。','ok')
         break
       }
       case 'offer':this.send({type:'activity',job:JOBS[r]});break
@@ -727,6 +963,15 @@ export class Game{
       }
       case 'car':this.toggleRide();break
       case 'bench':{
+        if(r===-1){
+          const seat=spectator(p)
+          if(!seat)return
+          stopPlayer(p)
+          p.x=seat.x;p.y=seat.y;p.z=seat.z;p.yaw=seat.yaw;p.action='bench';p.motion=999999
+          this.face(p.yaw,.12)
+          this.toast('看台上吹会儿风',this.touch?'拖动视角，点起身离开':'拖动视角，按 E 起身')
+          break
+        }
         const b=benchSites[r]
         stopPlayer(p);Object.assign(p,move(b,b.yaw,.02));p.y=groundY(p.x,p.z);p.yaw=b.yaw;p.action='bench';p.motion=999999
         this.send({type:'camera',yaw:p.yaw+PI-.57,pitch:.13})
@@ -734,6 +979,8 @@ export class Game{
         break
       }
       case 'stand':{
+        if(this.seminar.stand()||this.books.stand())break
+        if(this.leaveStands())break
         Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z);p.action='none';p.motion=0;this.face(p.yaw)
         break
       }
@@ -742,17 +989,43 @@ export class Game{
       case 'photo':this.send({type:'photo'});break
     }
   }
+  private leaveStands(){
+    if(this.p.action!=='bench')return false
+    const seat=spectator(this.p)
+    if(!seat)return false
+    Object.assign(this.p,seat.leave,{action:'none',motion:0})
+    this.face(this.p.yaw)
+    return true
+  }
   emote(){
+    this.leaveStands()
+    this.seminar.stand()
+    if(this.books.reading)this.books.stand()
     if(this.p.ride){this.horn();return}
     this.p.action=this.p.action==='dance'?'wave':'dance';this.p.motion=this.p.action==='dance'?4:.92
     this.fx('confetti',this.p,this.p.y+1.5,.94);this.sfx('tap')
   }
   horn(){
     if(!this.p.ride)return
+    if(this.active?.cargo)return
+    if(this.p.ride.kind==='fork'&&this.fork.load){
+      this.fork.release(this.p,true);this.sfx('whoosh',.77)
+      this.fx('air',move(this.p,this.p.yaw,1.47),this.p.y+1.69,1.1);return
+    }
+    const race=this.active?.climb
+    if(race){
+      if(this.active!.countdown||race.lock||race.rung)return
+      const hit=race.ring(this.p)
+      this.sfx('bell',hit?.89:.38)
+      if(hit){this.fx('air',this.p,this.p.y+.91,1.4);this.sfx('collect',.58)}
+      return
+    }
     this.sfx(this.p.ride.kind==='bike'?'bell':'horn',.61)
     this.crowd.provoke(this.p,this.send)
     if(!this.active&&this.soundwave&&this.echo<=0&&this.journal.lunchBest>=LUNCH_TARGET){
       this.echo=3.5;this.park.shockwave(this.p,this.hit)
+      const braking=this.crowd.patrol.ring(this.p)
+      if(braking){this.stunt('借过一下！',32*braking);this.sfx('bell',.83)}
       this.send({type:'fx',kind:'wave',x:this.p.x,y:this.p.y+.249,z:this.p.z,size:12.5})
       this.sfx('whoosh',.85)
     }
@@ -762,24 +1035,37 @@ export class Game{
   private trouble(delta:number){
     if(this.active?this.active.job.id!=='escape':this.friendly)return
     const old=this.heatLevel
-    this.heat=clamp(this.heat+delta,0,100);this.cooling=0;this.strike=0
+    this.heat=clamp(this.heat+delta,0,100);this.cooling=0
+    this.crowd.patrol.report(this.p)
     if(this.heatLevel>old){
       this.sfx('alarm',.54)
       this.toast(['','巡逻车出动','注意，增援到了','全校关注'][this.heatLevel],'摆脱视线或拉开距离','bad')
     }
   }
   clearHeat(){
-    this.heat=this.cooling=this.strike=this.capture=0;this.seen=false;this.crowd.police.length=0
+    this.heat=this.cooling=this.capture=0;this.seen=false;this.crowd.patrol.reset()
   }
   private chase(dt:number){
     if(this.heat<=0)return
     const p=this.p
-    const {near,seen,closest}=this.crowd.pursuit(p,this.heat,dt)
+    const {near,seen,closest,bump,passes}=this.crowd.pursuit(p,this.heat,dt,this.overrideHour??this.hour,this.options.weather)
     this.seen=seen
-    this.strike+=dt
+    if(passes){
+      p.boost=min(100,p.boost+22*passes)
+      this.sfx('whoosh',.92);this.fx('air',p,p.y+.717,1.35)
+      this.stunt('极限错车 · 回能',82*passes)
+    }
+    if(bump>2.3&&p.ride&&this.bigImpact<=0){
+      this.sfx('crash',min(.716,bump*.043));this.bigImpact=.367
+      this.send({type:'shake',power:clamp(bump*.009,.051,.217)})
+      this.fx('spark',p,p.y+.353,.62)
+    }
     if(!seen||closest>27)this.cooling+=dt*(closest>55?1.8:1)
     else if(closest>17)this.cooling+=dt*.31
     else this.cooling=max(0,this.cooling-dt*.88)
+    // Distance banks part of the escape. Leave every line of sight
+    // to finish, even if the last cart was 30 metres behind.
+    if(seen)this.cooling=min(this.cooling,ESCAPE_TIME*.91)
     this.capture=clamp(this.capture+(near&&this.currentSpeed<6.77?dt*.49:-dt*.72))
     if(this.capture>=.999){
       this.clearHeat();this.comboTTL=0;this.chain=this.combo=0
@@ -808,7 +1094,7 @@ export class Game{
     this.stunt(plane?'纸机命中':t.kind==='box'?'拆快递':t.kind==='cone'?'路锥起飞':'物理实验',plane?55:22)
     this.trouble(t.course&&this.active?.job.id==='escape'?2.4:plane?5:8.7)
   }
-  private nearby(){
+  private closestPlace(){
     const p=this.p
     let next=0,low=Infinity
     PLACES.forEach((place,i)=>{
@@ -816,6 +1102,12 @@ export class Game{
       const d=min(dist(p,place),dist(p,PINS[i]),drive?dist(p,drive):Infinity)
       if(d<low){low=d;next=i}
     })
+    const indoor=inFourth(p)?57:inEthnic(p)?60:insideYishan(p)?59:insidePing(p)?63:inDiner(p.x,p.z)&&abovePad(p)<11.51?12:-1
+    if(indoor>=0&&p.grounded){next=indoor;low=0}
+    return {next,low}
+  }
+  private nearby(){
+    const p=this.p,{next,low}=this.closestPlace()
     this.place=next
     if(low<31&&p.y-groundY(p.x,p.z)<48){
       const first=addOnce(this.journal.places,next)
@@ -831,15 +1123,19 @@ export class Game{
       this.journal.score+=50;this.fx('confetti',xy(x,z),groundY(x,z)+1.66,1.3)
       this.toast(`纪念章 ${this.journal.seals.length} / ${SEALS.length}`,'拾取成功  +50 灵感','gold');this.sfx('collect');this.save()
     })
-    if(this.waypoint&&dist(p,this.waypoint)<4.8){
+    if(this.waypoint&&dist(p,this.waypoint)<4.8&&p.grounded&&
+      abs(p.y-groundY(this.waypoint.x,this.waypoint.z))<3&&this.nav.clear(p,this.waypoint,.15)){
       this.toast('已抵达 · '+this.waypoint.label);this.waypoint=null;this.route=[];this.sfx('tap')
     }
     this.checkActs()
   }
   tick(dt:number,input:Controls){
+    if(this.wave||this.concert)return
     const p=this.p,a=this.active
     this.clock+=dt
     this.journal.hours+=dt/3600
+    if(this.rc.open){this.rc.step(dt,input);return}
+    if(this.seminar.round){this.seminar.step(dt,input);return}
     this.resettle=max(0,this.resettle-dt)
     if(this.parcels){
       const event=this.parcels.step(dt,p)
@@ -902,7 +1198,17 @@ export class Game{
         p.vy=this.moon||this.flavor===0||this.brew===0?12.95:8.26;this.springSpent=true;p.jumpLock=.166
         this.sfx('boost',.76);this.fx('air',p,p.y+.17,1.6)
       }
-      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,(this.endless&&!a)||this.flavor===3||this.brew===3,!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1)
+      if(a?.cargo)input=a.cargo.controls(p,input,dt,this.options.assist,this.send)
+      else if(p.ride?.kind==='fork'){
+        this.fork.step(p,input,dt,this.world,this.park.things,this.send)
+        input=this.fork.controls(p,input,this.options.assist)
+      }
+      if(a?.climb)input=a.climb.steer(p,input,this.options.assist)
+      if(p.ride?.kind==='fork'){
+        const height=a?.cargo?.lift??this.fork.lift
+        p.ride.raised=max(2.231+.5*height,height+1.324)
+      }
+      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1)
       if(this.tower.finished(p)){
         p.vx=p.vz=p.speed=0
         this.face(heading(p,lakeHeading),.342)
@@ -928,7 +1234,9 @@ export class Game{
             if('pause' in vehicle){vehicle.pause=1.63}
             else{
               const u=vehicle.x-nx*.77,v=vehicle.z-nz*.77
-              if(!this.world.hit(u,v,spec.width/2)){vehicle.x=u;vehicle.z=v}
+              if(!this.world.hit(u,v,spec.width/2)){
+                vehicle.x=u;vehicle.z=v;this.nav.setParking(this.crowd.parked,p.ride)
+              }
             }
           }
           if(!this.world.hit(p.x+nx*delta,p.z+nz*delta,radiusOf(p))&&!blocksLine(p,{x:p.x+nx*delta,z:p.z+nz*delta})){
@@ -937,7 +1245,7 @@ export class Game{
         }
       }
       if(stats.edge&&this.fence<=0){this.toast('到达本次漫游边界','转身继续探索玉泉，或打开地图');this.fence=5}
-      if(p.stuck>1.28&&this.fence<=0){this.toast('卡住了？',this.touch?'点右上角的重置按钮回到道路':'按 R 回到就近道路');this.fence=8}
+      if(p.stuck>1.28&&!a?.cargo&&this.fence<=0){this.toast('卡住了？',this.touch?'点右上角的重置按钮回到道路':'按 R 回到就近道路');this.fence=8}
       if(impact>3.84&&this.bigImpact<=0&&p.ride){
         this.sfx('crash',min(.96,impact*.083));this.bigImpact=.43
         this.send({type:'shake',power:clamp(impact*.018,.059,.34)})
@@ -967,12 +1275,13 @@ export class Game{
       if(this.comboTTL<=0){this.journal.score+=Math.round(this.combo*.21);this.combo=this.chain=0}
     }
     this.crowd.update(p,dt,this.send,false,a?.job.id==='cats'?-1:this.journal.buddy)
+    if(p.ride?.kind==='fork')this.fork.follow(p)
     const match=a?.job.id==='football'
-    const goal=this.park.update(p,input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)
+    const goal=this.park.update(p,this.seminar.seated?{...input,aim:false,release:false}:input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)
     if(goal==='goal'&&(!match||!a.ballTime)){
       this.journal.goals++;this.fx('confetti',this.park.ball,groundY(this.park.ball.x,this.park.ball.z)+1.71,2.43);this.stunt('球进了',125)
       if(match){this.advance();if(this.active)this.active.ballTime=1.25}
-      else{this.park.reset(this.park.ball);this.sfx('success');this.toast('好球！','去西弯道挑战移动门将','gold')}
+      else{this.park.reset(this.park.ball);this.sfx('success');this.toast('好球！','去南弯道挑战移动门将','gold')}
     }else if(goal&&match&&!a.ballTime){a.ballTime=1.17;this.toast(goal==='save'?'门将扑出！':'差一点！','重新摆球中')}
     if(!this.active&&!this.heatLevel&&(p.z< -705||this.hike.armed||this.hike.guide)){
       const progress=this.hike.after(dt,p)
@@ -987,16 +1296,21 @@ export class Game{
         this.hike.reset();this.save()
       }
     }
+    this.books.update(dt)
     this.chase(dt)
     if(this.active)this.activities(dt,impact)
     if(this.nearCheck<=0){this.nearCheck=.11;this.nearby()}
-    if(this.routeCheck<=0){this.routeCheck=.61;this.updateRoute()}
-    if(this.route.length>1){
+    if(this.routeCheck<=0){this.routeCheck=a?.climb?.12:.61;this.updateRoute()}
+    if(this.route.length>1&&!a?.climb){
       // The minimap and ground arrows share the same remaining path.
       while(this.route.length>2){
         const [a,b,next]=this.route
         if(dist(p,b)>2.45&&(p.x-b.x)*(b.x-a.x)+(p.z-b.z)*(b.z-a.z)<0)break
         if(dist(p,b)>8.5&&dist(p,next)>dist(b,next))break
+        if(!this.nav.clear(p,next,radiusOf(p),true)){
+          if(dist(p,b)<.63)this.routeCheck=Math.min(this.routeCheck,.097)
+          break
+        }
         this.route.shift()
       }
     }

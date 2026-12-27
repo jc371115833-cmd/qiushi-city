@@ -1,6 +1,12 @@
-# 求是之城 · AI 开发约定
+# GTA：求是之城 · AI 开发约定
 
 适用于本仓库内由 AI 编写、整理或审查的代码、资源、文档和提交。收到任务先读 [README](README.md)、[协作流程](CONTRIBUTING.md)、[AI 开发指南](docs/ai-development.md)。按任务选择[开发指南](docs/development.md)、[测试指南](docs/testing.md)和[地图校核](game/地图校核.md)。
+
+## 新会话快速定位
+
+- 入口和数据流见[交接索引](docs/index.md)。游戏入口 `game/src/main.ts`，模拟入口 `game/src/game.ts`。空间规则在 `world/`，可见模型在 `art/`，活动在 `activities/`，移动与人车在 `simulation/`，路线在 `navigation/`，输入在 `client/`，菜单与地图在 `ui/`。
+- 已发布版本使用 `yuquan.v1.journal` 和 `yuquan.v1.options`。地点、相册、服装、菜谱、纪念章、猫和委托标识关系到旧存档，先核对 [save.ts](game/src/save.ts) 和[兼容性测试](game/tests/save.test.ts)。真实位置改动同步更新地图对应分册。
+- 常规开发用 Node.js 24。在 `game/` 执行 `npm ci`、`npm run dev`。验收入口见[测试指南](docs/testing.md)，要打包时读[部署手册](docs/deployment.md)。联机和部署不在默认任务范围内。
 
 ## 动手前
 

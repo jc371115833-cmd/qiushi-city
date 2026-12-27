@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Campus} from '../src/campus'
-import {coursePoint,courseLength,Downhill,slopeDrop,totalPages,onCourse,descentStart,pages} from '../src/downhill'
+import {Campus} from '../src/world/campus'
+import {coursePoint,courseLength,Downhill,slopeDrop,totalPages,onCourse,descentStart,pages} from '../src/activities/sports/downhill'
 import {jobFor} from '../src/content'
 import {Game} from '../src/game'
-import {groundY} from '../src/relief'
+import {groundY} from '../src/world/relief'
 import {neutral,type Result,spawnPlayer} from '../src/state'
 import {dist} from '../src/math'
 const w=new Campus()

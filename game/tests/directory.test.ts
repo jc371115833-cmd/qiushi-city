@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {directory,searchPlaces,gatePlaces,groups,type Group} from '../src/directory'
-import {PLACES} from '../src/places'
+import {directory,searchPlaces,gatePlaces,groups,type Group} from '../src/navigation/directory'
+import {PLACES} from '../src/world/places'
 
 const find=(s:string,g:Group='全部',visited:number[]=[])=>searchPlaces(s,g,visited,{x:0,z:12}).map(v=>v.i)
 test('Every destination has a category and gates are distinct',()=>{

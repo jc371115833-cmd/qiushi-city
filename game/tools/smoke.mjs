@@ -1,8 +1,8 @@
-import {startBrowser,live} from './live.mjs'
+import {startSession,live} from './live.mjs'
 import {strict as assert} from 'node:assert'
-const browser=await startBrowser()
+const {browser,url,close}=await startSession()
 try{
- const {page,errors,tap,snap,key,state,finish}=await live(browser)
+ const {page,tap,snap,key,state,finish}=await live(browser,{url})
  await snap('index')
  await tap('start');await snap('spawn',1180)
  console.log(await state())
@@ -32,7 +32,17 @@ try{
  const download=page.waitForEvent('download');await tap('savePicture');const file=await download
  await file.saveAs('artifacts/postcard.jpg')
  await tap('photoBack')
+ await key('Escape');await tap('leave');await tap('exit')
+ assert.equal((await state()).mode,'title')
+ await tap('start');await key('f')
+ const next=await state()
+ assert.equal(next.current,'scooter')
+ assert.equal(next.name,undefined)
+ assert.ok(await page.evaluate(()=>!client.g.crowd.parked.some(v=>v.temporary)))
+
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#load.done',{state:'attached',timeout:60000})
- console.log('restored',await page.evaluate(()=>({outfit:client.g.journal.outfit,photos:client.g.journal.photos})))
+ const restored=await page.evaluate(()=>({outfit:client.g.journal.outfit,photos:client.g.journal.photos}))
+ assert.deepEqual(restored,{outfit:3,photos:[3]})
+ console.log('restored',restored)
  await finish()
-}finally{await browser.close()}
+}finally{await close()}

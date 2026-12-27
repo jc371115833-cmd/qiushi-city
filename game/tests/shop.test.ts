@@ -1,13 +1,13 @@
-import {padY,abovePad} from '../src/grades'
+import {padY,abovePad} from '../src/world/grades'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
 import {neutral} from '../src/state'
 import {heading,dist,type V2} from '../src/math'
-import {counters,post,shopVisits,store} from '../src/service'
-import {parcelRacks,ParcelRun,PARCEL_TIME,TEA_TIME} from '../src/errands'
-import {PLACES} from '../src/places'
+import {counters,post,shopVisits,store} from '../src/world/streets/service'
+import {parcelRacks,ParcelRun,PARCEL_TIME,TEA_TIME} from '../src/activities/delivery/errands'
+import {PLACES} from '../src/world/places'
 
 const world=new Campus()
 const walk=(g:Game,to:V2)=>{
@@ -109,8 +109,8 @@ test('walk into Cainiao, carry three parcels through the aisle to check out and 
   }
 })
 
-import {huang,aisles,cornerShops,lobby,postal} from '../src/yuguShops'
-import {inShop,shopFloor} from '../src/service'
+import {huang,aisles,cornerShops,lobby,postal} from '../src/world/streets/yuguShops'
+import {inShop,shopFloor} from '../src/world/streets/service'
 test('Walk through both Yugu market doors, past each aisle, without mixing up the two postal services',()=>{
   const g=new Game(world),v=cornerShops[0]
   g.travel(v,v.yaw)
@@ -149,7 +149,7 @@ test('Storefront destinations face their entrances, podium steps meet the hotel 
   assert.deepEqual([2.61,2.26,1.86,1.45,.99].map(d=>{const p=lobby.spot(8,d);return shopFloor(p.x,p.z)}),[0,.177,.329,.473,.614])
 })
 
-import {cafes,inCoffee,dividerRuns} from '../src/highStreet'
+import {cafes,inCoffee,dividerRuns} from '../src/world/streets/highStreet'
 test('two separate Luckin counters can be entered, used and exited on foot from their own map pin',()=>{
   for(const [i,id] of [62,103].entries()){
     const g=new Game(world),spot=PLACES[id],c=cafes[i]
@@ -187,7 +187,7 @@ test('white fencing on Shuren occupies the road median and still leaves two lane
   }
 })
 
-import {market,marketRows} from '../src/service'
+import {market,marketRows} from '../src/world/streets/service'
 test('a walk from Zhiquan through the recessed entrance to the self-service machines and sales aisles',()=>{
   const g=new Game(world)
   g.travel(PLACES[72],PLACES[72].yaw)
@@ -212,10 +212,10 @@ test('a walk from Zhiquan through the recessed entrance to the self-service mach
   assert.equal(inShop(g.p.x,g.p.z),'')
 })
 
-import {collegeVisit,intl,northServiceRoad,planeAvenue} from '../src/international'
+import {collegeVisit,intl,northServiceRoad,planeAvenue} from '../src/world/buildings/international'
 import {vec,wrap,clamp,chain} from '../src/math'
 import {spawnPlayer} from '../src/state'
-import {drive,speedOf} from '../src/motion'
+import {drive,speedOf} from '../src/simulation/motion'
 
 test('a perpendicular crossing, car-free forecourt route and a traversable opening above the lobby',()=>{
   assert.equal(PLACES[112],collegeVisit)

@@ -1,12 +1,12 @@
-import {startBrowser,live} from './live.mjs'
+import {startSession,live} from './live.mjs'
 import {strict as assert} from 'node:assert'
-const browser=await startBrowser()
+const {browser,url,close}=await startSession()
 try{
   for(const [n,width,height] of [['ph',390,844],['land',844,390]]){
-    const {page,snap,tap,key,state,finish}=await live(browser,{width,height,touch:true,scale:2})
+    const {page,snap,tap,state,finish,enter}=await live(browser,{url,width,height,touch:true,scale:2})
     const shot=(k,t=320)=>snap(n+'-'+k,t)
     await shot('menu')
-    await tap('start')
+    await enter()
     await shot('game',800)
     await page.locator('#actions [data-key="KeyF"]').tap()
     assert.equal((await state()).current,'scooter')
@@ -36,4 +36,4 @@ try{
     await shot('timed',2660)
     await finish()
   }
-}finally{await browser.close()}
+}finally{await close()}

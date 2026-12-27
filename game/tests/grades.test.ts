@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {drive} from '../src/motion'
+import {drive} from '../src/simulation/motion'
 import {neutral,spawnPlayer,type Ride} from '../src/state'
-import {groundY,drape,grade,gridAltitude} from '../src/relief'
-import {padY} from '../src/grades'
-import {roadProfile,slopeReading} from '../src/gradient'
-import {Campus,roads} from '../src/campus'
-import {sites} from '../src/survey'
-import {PLACES} from '../src/places'
+import {groundY,drape,grade,gridAltitude,gardenCell} from '../src/world/relief'
+import {padY} from '../src/world/grades'
+import {roadProfile,slopeReading} from '../src/navigation/gradient'
+import {Campus,roads} from '../src/world/campus'
+import {sites} from '../src/world/survey'
+import {PLACES} from '../src/world/places'
 import {Game} from '../src/game'
-import {chain} from '../src/math'
+import {chain,clamp,dist,heading,wrap} from '../src/math'
 
 const world=new Campus()
 test('main avenue, service zone and sports areas have distinct levels in the correct order',()=>{
@@ -25,11 +25,11 @@ test('main avenue, service zone and sports areas have distinct levels in the cor
   }
 })
 test('pavement and vehicle suspension share the same terrain diagonal at both resolutions',()=>{
-  for(const z of [-684,-558,-429,-249,-132,-78,-21,81]){
+  for(const z of [-972,-792,-732,-684,-654,-612,-558,-429,-249,-132,-78,-21,81]){
     for(let x=-516;x<=912;x+=6){
       for(const t of [.042,.39,.53,.96]){
-        const h=drape(x+3*t,z+3*t)
-        assert.ok(Math.abs(h-(gridAltitude(x,z)*(1-t)+gridAltitude(x+3,z+3)*t))<.00001)
+        const {size}=gardenCell(x,z),h=drape(x+size*t,z+size*t)
+        assert.ok(Math.abs(h-(gridAltitude(x,z)*(1-t)+gridAltitude(x+size,z+size)*t))<.00001)
       }
       assert.ok(Math.abs(drape(x,z-.001)-drape(x,z+.001))<.003)
     }
@@ -55,7 +55,7 @@ test('same initial velocity coasts farther downhill and braking on a slope keeps
     return p
   }
   const a=coast(1),b=coast(-1)
-  assert.ok(b.speed>a.speed+1.5)
+  assert.ok(b.speed>8.3&&a.speed<6.6,[b.speed,a.speed].join(' '))
   assert.ok(b.z+344> -344-a.z)
   assert.ok(a.tilt>.04&&b.tilt<-.04)
   assert.ok(slopeReading(a)>4&&slopeReading(b)<-4)
@@ -69,4 +69,39 @@ test('height chart follows the street route, and the return trip swaps gain with
   assert.ok(p.rise>10&&p.rise<15&&p.fall<1&&p.d>480&&p.d<615)
   assert.ok(Math.abs(p.rise-q.fall)<.001&&Math.abs(p.fall-q.rise)<.001)
   assert.ok(Math.abs(p.rise-p.fall-groundY(a.x,a.z)+groundY(g.p.x,g.p.z))<.001)
+})
+
+test('the wooded road, trail approach and garden fork keep the road separate from the hillside',()=>{
+  for(const r of roads.filter(v=>[340656385,340272702,494814578,1450851033].includes(v.id))){
+    for(const q of chain(r.p,.5)){
+      if(q.z> -606)continue
+      const slope=Math.abs(Math.tan(grade(q.x,q.z,q.angle,1.6)))
+      const bank=Math.abs(Math.tan(grade(q.x,q.z,q.angle+Math.PI/2,1.6)))
+      assert.ok(slope<.142&&bank<.085,JSON.stringify({q,slope,bank}))
+    }
+  }
+})
+test('ride the forest bends, the fork and the climb from teaching block 7 in both directions',()=>{
+  for(const [id,begin,end] of [[340272702,134,291],[494814578,1,132],[340656385,1,455]]){
+    const way=chain(roads.find(r=>r.id===id)!.p,.5).slice(begin*2,end*2)
+    const times=[]
+    for(const reverse of [false,true]){
+      if(reverse)way.reverse()
+      const {x,z}=way[0],yaw=heading(way[0],way[4])
+      const ride:Ride={kind:'bike',x,z,yaw}
+      const p=Object.assign(spawnPlayer(),{x,z,yaw,y:groundY(x,z),ride})
+      let i=1,frames=0
+      while(i<way.length-1&&frames<4000){
+        while(i<way.length-1&&dist(p,way[i])<3.4)i++
+        const c={...neutral(p.yaw),forward:1,x:clamp(2.44*wrap(heading(p,way[i])-p.yaw),-1,1)}
+        const result=drive(p,c,1/60,world,()=>{},false,false)
+        assert.ok(p.grounded&&result.impact===0&&dist(p,way[i])<5,id+' at '+p.x+','+p.z)
+        frames++
+      }
+      assert.equal(i,way.length-1)
+      times.push(frames)
+    }
+    if(id===340272702)assert.ok(times[0]>times[1]*1.24)
+    if(id===340656385)assert.ok(times[1]>times[0]*1.21)
+  }
 })

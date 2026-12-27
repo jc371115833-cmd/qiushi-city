@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {groundStrip} from '../src/art/slopes'
-import {Geo} from '../src/art/mesh'
+import {groundStrip} from '../src/art/landscape/slopes'
+import {Geo} from '../src/art/core/mesh'
 import {distance,type Point} from '../src/math'
-import {drape} from '../src/relief'
+import {drape} from '../src/world/relief'
 
 test('diagonal cuts retain the original road area without zero-area triangles',()=>{
   function check(a:Point,b:Point,w:number){

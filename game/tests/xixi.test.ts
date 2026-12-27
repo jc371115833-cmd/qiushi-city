@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {Campus} from '../src/campus'
+import {Campus} from '../src/world/campus'
 import {type Traffic,spawnPlayer,neutral} from '../src/state'
-import {addXixiTraffic,driveAvenue} from '../src/yugu'
-import {dist,type V2} from '../src/math'
-import {PLACES} from '../src/places'
-import {sites} from '../src/survey'
-import {northOutside,qf,qfSteps,teaWindow,xixi,streetRows} from '../src/xixi'
+import {addXixiTraffic,driveAvenue} from '../src/world/streets/yugu'
+import {dist} from '../src/math'
+import {PLACES} from '../src/world/places'
+import {sites} from '../src/world/survey'
+import {northOutside,qf,qfSteps,teaWindow,xixi} from '../src/world/streets/xixi'
 import {Game} from '../src/game'
-import {blocksLine} from '../src/perimeter'
-import {Navigator} from '../src/navigation'
+import {blocksLine} from '../src/world/streets/perimeter'
+import {Navigator} from '../src/navigation/navigation'
 
 const w=new Campus()
 test('Qingfeng shop numbering follows POIs, the northern milk tea window works independently',()=>{

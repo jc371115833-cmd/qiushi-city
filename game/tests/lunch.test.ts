@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {Game} from '../src/game'
-import {Campus} from '../src/campus'
-import {LunchRound,LUNCH_TARGET} from '../src/lunch'
+import {Campus} from '../src/world/campus'
+import {LunchRound,LUNCH_TARGET} from '../src/activities/dining/lunch'
 import {neutral} from '../src/state'
-import {PLACES} from '../src/places'
+import {PLACES} from '../src/world/places'
 
 test('lunch orders grow, mistakes cost time and the round cannot be replayed for extra points',()=>{
   const r=new LunchRound()

@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {outside,vehiclePassages} from '../src/driving'
-import {Campus} from '../src/campus'
-import {PLACES,LIMIT} from '../src/places'
+import {outside,vehiclePassages} from '../src/navigation/driving'
+import {Campus} from '../src/world/campus'
+import {PLACES,LIMIT} from '../src/world/places'
 import {type V2,dist,vec,inPoly,lerp} from '../src/math'
-import {enclosure,blocksLine} from '../src/perimeter'
-import {Navigator} from '../src/navigation'
+import {enclosure,blocksLine} from '../src/world/streets/perimeter'
+import {Navigator} from '../src/navigation/navigation'
 
 const w=new Campus(),nav=new Navigator(w)
 function verify(a:V2,b:V2){

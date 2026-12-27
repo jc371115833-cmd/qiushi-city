@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Campus,boundary,buildings,buildingParts} from '../src/campus'
-import {Navigator} from '../src/navigation'
-import {PLACES} from '../src/places'
+import {Campus,boundary,buildings,buildingParts} from '../src/world/campus'
+import {Navigator} from '../src/navigation/navigation'
+import {PLACES} from '../src/world/places'
 import {dist,boxOf,inPoly,vec} from '../src/math'
-import {sites} from '../src/survey'
-import {tennis,shortPool,gameLights} from '../src/sportSites'
+import {sites} from '../src/world/survey'
+import {tennis,shortPool,gameLights} from '../src/world/sports/sportSites'
 
 const w=new Campus(),nav=new Navigator(w)
 test('the six point-surveyed tennis nets are at the newer marks and each playing half is accessible',()=>{

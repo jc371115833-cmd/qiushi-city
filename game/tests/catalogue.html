@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>装备图鉴</title></head>
 <body style="background:#345"><script type="module">
 import * as T from 'three'
-import {createPerson,createCat} from '../src/art/people'
-import {createVehicle} from '../src/art/vehicles'
-import {JOBS,rideOrder} from '../src/content'
+import {createPerson,createCat} from '../src/art/people/people'
+import {createVehicle} from '../src/art/vehicles/vehicles'
+import {portraitOrder,rideOrder} from '../src/content'
 const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
 const scene=new T.Scene(), light=new T.DirectionalLight(0xfff8e4,2.08),fill=new T.DirectionalLight(0xb7eaff,1.8)
 light.position.set(4,7,4);fill.position.set(-.4,3,-3);scene.add(light,fill,new T.HemisphereLight(0xffffff,0xffefdf,1.98))
@@ -22,14 +22,14 @@ function generate(count,w,h,render){
  return c.toDataURL('image/webp',.95).split(',')[1]
 }
 window.sheets={
- garage:generate(7,332,200,i=>{
+ garage:generate(rideOrder.length,332,200,i=>{
    const root=createVehicle(rideOrder[i]).root
    const box=new T.Box3().setFromObject(root),h=box.max.y
-   return [root,-1.016,h*.48,i===2?.56:.253,[1.56,1.31,.774,3.45,3.15,2.93,2.87][i]]
+   return [root,-1.016,h*.48,i===2?.56:.253,[1.56,1.31,.774,3.45,3.15,2.93,2.87,2.921][i]]
  }),
  outfits:generate(8,160,200,i=>{const p=createPerson(0,true,i);p.pose('idle',1.44);return [p.root,.39,1.362,.018,1.08]}),
- faces:generate(JOBS.length,200,200,i=>{
-   const p=createPerson(JOBS[i].face);p.pose('idle',1.42)
+ faces:generate(portraitOrder.length,200,200,i=>{
+   const p=createPerson(portraitOrder[i]);p.pose('idle',1.42)
    return [p.root,-.26,1.467*p.root.scale.y,0,.856*p.root.scale.y]
  }),
  kittens:generate(8,156,156,i=>{const p=createCat(i);p.pose(1.1,false);return [p.root,-.73,.262,.24,.732]})
