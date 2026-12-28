@@ -89,6 +89,51 @@ yuquan-osm-odbl.json
 | 仍是旧标题或旧模型 | 核对入口响应、代理缓存、`YUQUAN.txt` 版本和脚本哈希 |
 | 有声音但很卡 | 在设置里切换「流畅」画质，关掉其他高负载页面，记录设备与出现问题的地点 |
 
+## Docker 发布与回退
+
+已有静态站点时可直接使用[网页版 ZIP](#2-准备站点)。下面介绍可选的容器发布流程，先在测试机验收，再把同一镜像交给源站。**游戏源码与部署模板分别固定版本。** 例如 `v1.2.0` 可生成游戏包，但没有 `deploy/`。从含[部署模板](../../deploy/)的已审核提交取得脚本，记录两份提交号。
+
+### 在测试机构建
+
+准备 Linux amd64、Docker Engine 和支持 `up --wait` 的 Compose v2。将 [Dockerfile](../../deploy/Dockerfile)、[构建文件清单](../../deploy/.dockerignore)、[Nginx 配置](../../deploy/nginx.conf)、[Compose 配置](../../deploy/compose.yaml) 复制到仓库外的空目录。将[校验过的网页包](#核对成品)放在其中，命名为 `site.zip`。不要放入本机配置、证书或密钥。
+
+在该目录执行。示例版本名和端口仅供本地测试，每次发布使用新标识。构建文件默认固定官方 Nginx Alpine 镜像的摘要。离线构建时先导入核实过的基础镜像，在 `docker build` 中加入 `--build-arg NGINX_IMAGE=本地镜像引用`。
+
+```sh
+export RELEASE_ID=demo-001 WEB_PORT=18081
+unzip -q site.zip -d site
+docker compose config --quiet
+docker build --network=none -t "qiushi-city-web:$RELEASE_ID" .
+docker compose up -d --wait --wait-timeout 75
+curl -fsS "http://127.0.0.1:$WEB_PORT/healthz"
+docker image inspect "qiushi-city-web:$RELEASE_ID" --format '{{.Id}}'
+docker save -o image.tar "qiushi-city-web:$RELEASE_ID"
+sha256sum image.tar
+```
+
+容器只绑定本机回环。用测试机浏览器或 SSH 本地转发进行[游玩验收](#3-访问和验收)。比较 ZIP 内文件，核对缺失脚本返回 404、音频分段请求返回 206。确认没有同名项目后，在隔离测试机执行 `docker compose down`、`docker load -i image.tar` 和 `docker compose up -d --wait`，核实镜像 ID 与游戏行为一致。
+
+### 交付到源站
+
+源站脚本适用于使用 systemd、Nginx `sites-available` 和 `sites-enabled` 的 Linux 主机，依赖 Bash、GNU coreutils、`flock`、`ss`、curl 与 Docker Compose。先核对主机身份、权限、磁盘、端口和同名服务。记录既有 `current` 指向并备份站点配置。仅由受信任的管理员操作，先审阅所有将以 root 运行的内容。
+
+1. 在发布工作机创建**仓库之外的私有目录**，放入测试过的 `image.tar`、`compose.yaml`、[activate.sh](../../deploy/activate.sh) 和从[源站模板](../../deploy/origin.conf.example)生成的 `origin.conf`。将 `GAME_FQDN` 换成站点域名，`GATEWAY_IPV4` 换成网关的单个私网地址，`WEB_PORT` 换成源站空闲的回环端口。保留 LF 换行。发布脚本从 `proxy_pass` 读取该端口。
+2. 在 PowerShell 7.2 以上版本使用[部署脚本](../../deploy/deploy.ps1)。下例在仓库根执行，变量由运维者在本机设置。`$commit` 为游戏源码完整提交号，`$imageId` 和 `$archiveHash` 分别取自上一步的 `docker image inspect` 和 `sha256sum`。`-WhatIf` 仅检查本地输入，不会连接服务器。核实 SSH 别名、预期主机名及已登记的主机密钥后，去掉该选项，在交互终端中执行。
+
+```powershell
+$server = @{ Target = $sshAlias; ExpectedHost = $linuxHost; InstallRoot = '/opt/qiushi-city' }
+./deploy/deploy.ps1 @server -Domain $domain -ReleaseId $version -Revision $commit -ImageId $imageId -ImageHash $archiveHash -Bundle $bundle -WhatIf
+```
+
+脚本写入本地发布清单，经 SSH 传输固定文件，再用 sudo 在安装根目录下创建独立的 `releases/<版本>`。首次安装时生成游戏站点。后续更新发现站点配置变化会停止，需单独审核。容器、宿主机健康检查和标题核验通过后才切换 `current`。在源站用正确的 Host 头检查首页及 `/healthz`，检查容器日志。临时目录、机器清单和站点配置留在授权的运维环境。
+
+### HTTPS 与恢复
+
+- 在[网关模板](../../deploy/gateway.conf.example)的私有副本中替换全部 `GAME_FQDN` 和 `ORIGIN_IPV4`。先从网关带站点 Host 请求源站，确认标题与版本。单独启用 HTTP 段，核对 DNS 和证书验证目录后签发证书。按本机布局调整证书路径、缓存目录权限和 Nginx 语法。运行 `nginx -t`，通过后平滑加载，验证续期。
+- 只为内容固定的哈希资源开启缓存。网关向源站请求未压缩内容，按浏览器需要压缩。预热后检查资源校验值、重复请求、媒体拖动及入口更新，再从公网[验收](#3-访问和验收)。
+- **升级失败**会尝试恢复原服务。若要退回保留的历史版本，用同一组 `$server` 参数运行[回退脚本](../../deploy/rollback.ps1) `./deploy/rollback.ps1 @server -ReleaseId $previousVersion -WhatIf`，复核后去掉 `-WhatIf`。回退允许当前站点离线，仍检查目标清单、镜像和配置。旧版本使用自身的激活脚本，先确认其支持该流程。回退后复测公网与存档。
+- **首次发布失败**时没有上一版。先隔离公网路由，核对其他站点，再停用游戏站点并复查 Nginx。确认项目归属后，从本次发布目录设置 `RELEASE_ID` 和 `WEB_PORT`，用 `docker compose -p qiushi-city down` 撤下该项目。保留发布包、镜像、证书及诊断记录。
+
 ## 可选的 Windows 校园网预览
 
 当前脚本从 `release/求是之城-双击游玩.html` 读取游戏。打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。

@@ -1,0 +1,65 @@
+# Replace GAME_FQDN and ORIGIN_IPV4 in a private copy. Include in http {}.
+# Start with the HTTP server alone, then enable TLS and caching after issuance.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name GAME_FQDN;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/letsencrypt;
+        try_files $uri =404;
+    }
+    location / { return 301 https://GAME_FQDN$request_uri; }
+}
+
+proxy_cache_path /var/cache/qiushi-city levels=1:2 keys_zone=qiushi_city:4m
+                 max_size=128m inactive=30d use_temp_path=off;
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name GAME_FQDN;
+    ssl_certificate     /etc/letsencrypt/live/GAME_FQDN/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/GAME_FQDN/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Qiushi-Cache $upstream_cache_status always;
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json;
+
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_http_version 1.1;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 45s;
+    proxy_send_timeout 30s;
+
+    location ~ "^/assets/[^/]+-[A-Za-z0-9_-]{8,}\\.[a-z0-9]+$" {
+        limit_except GET { deny all; }
+        proxy_cache qiushi_city;
+        # Origin assets are immutable. Always fetch identity bytes once, then vary compression here.
+        proxy_ignore_headers Vary;
+        proxy_hide_header Vary;
+        proxy_cache_key "identity-v1:$host$uri";
+        proxy_cache_valid 200 30d;
+        proxy_cache_lock on;
+        proxy_cache_lock_age 30s;
+        proxy_cache_lock_timeout 30s;
+        proxy_force_ranges on;
+        proxy_pass http://ORIGIN_IPV4;
+    }
+
+    # Never serve a cached success for an unavailable origin or stale HTML.
+    location / {
+        limit_except GET { deny all; }
+        proxy_cache off;
+        proxy_pass http://ORIGIN_IPV4;
+    }
+}

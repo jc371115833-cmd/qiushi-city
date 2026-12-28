@@ -3,6 +3,19 @@
 /求是之城-双击游玩.html
 /求是之城-网页包.zip
 
+# Only distributable deployment files belong in Git. Keep rendered sites,
+# host configuration, release metadata and image archives outside the repo.
+/deploy/*
+!/deploy/.dockerignore
+!/deploy/Dockerfile
+!/deploy/compose.yaml
+!/deploy/nginx.conf
+!/deploy/origin.conf.example
+!/deploy/gateway.conf.example
+!/deploy/activate.sh
+!/deploy/deploy.ps1
+!/deploy/rollback.ps1
+
 # Local installs, input imagery, test output and build caches
 node_modules/
 /game/dist/

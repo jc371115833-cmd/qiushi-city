@@ -1,0 +1,11 @@
+**
+!nginx.conf
+!site/index.html
+!site/YUQUAN.txt
+!site/yuquan-osm-odbl.json
+!site/assets/*.css
+!site/assets/*.js
+!site/assets/*.mp3
+!site/assets/*.ttf
+!site/assets/*.webp
+!site/assets/*.woff2

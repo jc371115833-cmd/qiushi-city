@@ -1,0 +1,19 @@
+name: qiushi-city
+services:
+  web:
+    image: "qiushi-city-web:${RELEASE_ID:?Set RELEASE_ID to the verified image tag}"
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-18081}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,nosuid,nodev,noexec
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

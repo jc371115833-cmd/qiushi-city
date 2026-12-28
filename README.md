@@ -6,7 +6,7 @@
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**浙江大学玉泉校区 · 单人 3D 开放世界网页游戏**
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 浙江大学玉泉校区 · 单人 3D 开放世界网页游戏
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -28,7 +28,7 @@
 
 ## 快速开始
 
-**试玩**　拿到游戏链接后，用支持 **WebGL 2** 的现代浏览器打开。拿到单文件版的同学，可以在电脑上直接打开 `求是之城-双击游玩.html`。
+**直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
 
 **从源码启动**　安装 Git 和 [Node.js 24](https://nodejs.org/)，在终端运行以下命令。地图、模型和音频已随仓库提供。
 
@@ -41,7 +41,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。需要固定版本时可按[部署指南](docs/how-to/deploy.md)获取 [v1.2.0 源码](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址，点击「进入校园」。无需登录，进度自动保存在当前浏览器。
+打开终端显示的本机地址即可在本地游玩。本地与线上站点的存档相互独立。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -59,7 +59,7 @@ npm run dev
 | `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
-从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。旧版直接写到仓库根目录。固定版本和上线检查见[部署与回退](docs/how-to/deploy.md)。
+从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
 
 ## 一起完善玉泉
 
