@@ -20,7 +20,7 @@ npm run test:browser -- table
 
 ## 新增委托
 
-1. 在 [content.ts](../../game/src/content.ts) 扩展 `JobId`，在 `JOBS` 的 **`finale` 之前**加入新常规委托。[整局浏览器测试](../../game/tools/qa/end-check.mjs) 跑到毕业巡游就进入合影验证。保留已有字符串标识，并同步[首页](../../README.md)的委托总数。
+1. 在 [content.ts](../../game/src/content.ts) 扩展 `JobId`，在 `JOBS` 的 **`finale` 之前**加入新常规委托。[整局浏览器测试](../../game/tools/qa/end-check.mjs) 跑到毕业巡游就进入合影验证。保留已有字符串标识，同步[首页](../../README.md)的委托总数。若发布带统计的版本，还要更新[委托名称表](../reference/codebase.md#可选的游玩统计)。
 2. 分开填写接单位置 `x,z` 和开始挑战的 `starts`（`x,z,yaw`），配置载具、时限、奖励和目标。普通途经点可沿用 `morning` 的判定，送达或接人参照 `soup`、`finale` 的低速停靠。若有独立状态，参照[叉车](../../game/src/activities/delivery/loader.ts)接入 `Season`。
 3. 在 [Game](../../game/src/game.ts) 中沿 `start()` → `activities()` → `advance()` → `end()` 检查进度和结算。核对 `lockedIn`、`target`、`updateRoute()` 和 `rescue()`。在 `leaveJob()` 分别处理胜利、失败、中止和换任务。复查[菜单](../../game/src/ui/panels.ts)的重试按钮及[屏幕提示](../../game/src/ui/hud.ts)。
 4. 用 [Driver](../../game/tests/driver.ts) 通过操纵输入完成新路线。[整局模拟](../../game/tests/game.test.ts) 会逐项和连续跑完 `JOBS`。另测超时或失败后立即重试、主动离开、切换委托和回标题。确认首次完成增加一枚签名，重复完成只更新记录，不多给签名。

@@ -46,6 +46,6 @@ jobs:
         working-directory: game
         run: python3 tools/test_campus_preview.py -v
 
-      - name: 工具测试、类型检查、构建、模拟测试与离线打包
+      - name: 工具及统计服务测试、类型检查、构建、模拟测试与离线打包
         working-directory: game
         run: npm run package:local

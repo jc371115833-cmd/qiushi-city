@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>求是之城 · 游玩统计</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f7;margin:0 auto;padding:4vh 4%;max-width:1200px;color:#16364a;font:15px/1.65 system-ui,sans-serif}
+header,nav,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,.bar{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px;margin-bottom:14px}small,p{color:#576f7c}
+button,select,input,a{font:inherit;border-radius:8px;padding:7px 12px;border:1px solid #cad6dc;background:white;color:inherit;text-decoration:none}
+button,a,select{cursor:pointer}button:hover,a:hover{border-color:#178576;color:#137368}
+form,article{background:white;padding:20px;border:1px solid #e1e7ed;border-radius:14px}
+form{max-width:390px;margin:12vh auto}input,form button{width:100%;margin:8px 0}form button{background:#12685e;color:white}form button:hover{color:#fff;background:#104740}
+.cards,.columns{display:grid;gap:12px;margin:18px 0;grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.columns{grid-template-columns:1.35fr 1fr}article{min-width:0;overflow:auto}b{display:block;font-size:28px;color:#114e50}
+.bar{margin-top:26px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:right;padding:8px 4px;border-bottom:1px solid #e8eeef;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+th{color:#5a7180}#places{max-height:430px;overflow:auto}#message{margin-top:12px;color:#a14916}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}article{padding:14px}b{font-size:23px}}
+</style>
+<header><h1>求是之城 <small> / 游玩统计</small></h1>
+<nav><a href="/">Umami 后台 ↗</a><button id="logout" hidden>退出登录</button></nav></header>
+<p role="alert" id="message"></p>
+<form method="post" action="/campus/login" id="login" hidden>
+<h2>管理员登录</h2>
+<label>用户名<input name="username" autocomplete="username" value="owner" readonly></label>
+<label>密码<input name="password" autocomplete="current-password" type="password" required></label>
+<button>查看统计</button><p>使用双重验证时，请先登录 Umami 后台，再返回此页。</p>
+</form>
+<main hidden id="report">
+<div class="bar"><p id="stamp"></p><select id="range" aria-label="统计时段"><option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option></select></div>
+<div class="cards" id="cards"></div>
+<div class="columns">
+<article><h2>委托完成情况</h2><div id="jobs"></div></article>
+<article><h2>地标热度</h2><div id="places"></div></article>
+</div>
+<article><h2>访问设备</h2><div id="devices"></div></article>
+<p style="margin:18px 0">按北京时间统计。访客和玩家按浏览器标识去重。在线指近 50 秒内仍在前台游玩的玩家。进入人数、局数和平均时长按开局日统计，暂停和后台时间不计。地标每局计一次，完成率包含中途退出和未结束的委托。</p>
+<p>次日留存按所选日期的回访计算。选“今天”时分母为昨天首次进入的玩家，分子为其中今天重新开局的玩家。跨零点继续同一局不算回访。首次进入只参考最近 90 天的记录，换设备或清除浏览器数据可能重复计数。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const key='umami.auth'
+function token(){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
+function show(loggedIn){
+  $('login').hidden=loggedIn
+  $('report').hidden=$('logout').hidden=!loggedIn
+  if(!loggedIn)for(const id of ['stamp','cards','jobs','places','devices'])$(id).replaceChildren()
+}
+function cell(parent,tag,text){
+  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
+}
+function table(id,headers,rows){
+  const el=$(id);el.replaceChildren()
+  if(!rows.length){cell(el,'p','本时段暂无记录');return}
+  const tab=cell(el,'table',''),head=tab.insertRow()
+  for(const h of headers)cell(head,'th',h)
+  for(const row of rows){
+    const tr=tab.insertRow()
+    for(const v of row)cell(tr,'td',v)
+  }
+}
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—'
+async function load(){
+  const auth=token()
+  if(!auth)return show(false)
+  const days=$('range').value
+  try{
+    const r=await fetch('/campus/data?days='+days,{headers:{authorization:'Bearer '+auth}})
+    if(auth!==token()||days!==$('range').value)return
+    if([401,403].includes(r.status)){show(false);$('message').textContent='请使用站点所有者账号重新登录。';return}
+    if(!r.ok)throw Error()
+    const s=await r.json()
+    if(auth!==token()||days!==$('range').value)return
+    show(true);$('message').textContent=''
+    $('stamp').textContent='北京时间 · '+new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' 更新'
+    $('cards').replaceChildren()
+    for(const [title,value] of [['当前在线',s.online],['独立访客 UV',s.uv],['网页打开 PV',s.pv],['进入校园人数',s.players],
+      ['游玩局数',s.games],['平均游玩时长',s.duration==null?'—':Math.floor(s.duration/60)+' 分 '+s.duration%60+' 秒'],
+      ['次日留存 '+s.returned+' / '+s.cohort,pct(s.returned,s.cohort)],['完成委托次数',s.jobs.reduce((n,j)=>n+j.wins,0)]]){
+      const box=cell($('cards'),'article','');cell(box,'span',title);cell(box,'b',value)
+    }
+    table('jobs',['委托','开始','成功','失败','放弃','完成率'],s.jobs.map(j=>[j.title,j.total,j.wins,j.losses,j.aborted,pct(j.wins,j.total)]))
+    table('places',['地点','玩家','到访局数'],s.places.map(p=>[p.title,p.people,p.total]))
+    table('devices',['设备','访客'],s.devices.map(d=>[d.device,d.total]))
+  }catch{$('message').textContent='统计服务暂时不可用，请确认 SSH 连接。'}
+}
+$('login').onsubmit=async e=>{
+  e.preventDefault()
+  const f=e.target
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))})
+    const data=await r.json()
+    if(!r.ok||typeof data.token!=='string'||!data.token||data.requiresTwoFactor)throw Error()
+    localStorage.setItem(key,JSON.stringify(data.token));await load()
+  }catch{$('message').textContent='登录失败，请核对密码或使用 Umami 后台登录。'}
+  finally{f.reset()}
+}
+$('logout').onclick=()=>{localStorage.removeItem(key);show(false)}
+$('range').onchange=load
+window.addEventListener('storage',e=>{if(e.key===key||e.key===null){show(false);load()}})
+window.addEventListener('pagehide',()=>show(false))
+window.addEventListener('pageshow',e=>{if(e.persisted)load()})
+setInterval(()=>{if(!document.hidden&&!$('report').hidden)load()},15000)
+load()
+</script></html>

@@ -44,7 +44,8 @@ export type Event=
   | {type:'court'}
   | {type:'swim'}
   | {type:'photo',blossom?:boolean}
-  | {type:'place',name:string,zone:string,first:boolean}
+  | {type:'jobState',id:Job['id'],status:'start'|'replace'|'abort'|'win'|'loss'}
+  | {type:'place',placeId:number,name:string,zone:string,first:boolean}
   | {type:'celebrate'}
 export type Dispatch=(e:Event)=>void
 import {groundY} from './world/relief'

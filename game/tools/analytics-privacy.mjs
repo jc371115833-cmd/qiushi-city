@@ -1,0 +1,94 @@
+// Run the real browser code on a fully intercepted origin, without an API,
+// production credentials, a WebGL session, or persistent player storage.
+import assert from 'node:assert/strict'
+import {build} from 'vite'
+import {startBrowser} from './live.mjs'
+
+async function client(mode,enabled){
+  const result=await build({configFile:false,mode,envFile:false,logLevel:'error',
+    define:{'import.meta.env.VITE_ANALYTICS':JSON.stringify(enabled)},
+    build:{write:false,lib:{entry:'src/client/analytics.ts',formats:['es'],fileName:'analytics'}}})
+  return result[0].output[0].code
+}
+const source=await client('production','1')
+for(const [mode,enabled] of [['production','0'],['portable','1']]){
+  assert.ok(!(await client(mode,enabled)).includes('/_qiushi'),mode+' must not include the collector')
+}
+const html=`<!doctype html><div class="home-foot"><button>credits</button></div>
+<script type="module">
+  import {enableStats} from '/src/client/analytics.ts'
+  window.stats=enableStats()
+  window.ready=true
+</script>`
+const origin='http://127.0.0.1:18707'
+const browser=await startBrowser()
+try{
+  const context=await browser.newContext({serviceWorkers:'block'})
+  const calls=[],errors=[]
+  await context.route('**/*',route=>{
+    const req=route.request()
+    const {pathname}=new URL(req.url())
+    if(pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+    if(pathname==='/src/client/analytics.ts')return route.fulfill({contentType:'application/javascript',body:source})
+    if(req.url()!==origin+'/_qiushi'||req.method()!=='POST'){
+      errors.push('unexpected request '+req.url())
+      return route.abort()
+    }
+    calls.push(req.postDataJSON())
+    if(req.headers().referer||req.headers().cookie)errors.push('unexpected request metadata')
+    return route.fulfill({status:204})
+  })
+  await context.addCookies([{name:'private',value:'test',url:origin}])
+  async function tab(init){
+    const page=await context.newPage()
+    if(init)await page.addInitScript(init)
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('dialog',d=>d.accept())
+    await page.goto(origin+'/?private=ignored#ignored')
+    await page.waitForFunction(()=>window.ready)
+    return page
+  }
+  const toggle=page=>page.locator('.home-foot button').nth(1)
+  const first=await tab(),second=await tab()
+  await second.evaluate(()=>window.stats.enter(0))
+  await second.waitForLoadState('networkidle')
+  assert.deepEqual(calls.map(r=>r.event),['view','view','enter'])
+  assert.deepEqual(Object.keys(calls[0]).sort(),['event','page','visitor'])
+  assert.equal(calls[0].visitor,calls[1].visitor)
+  assert.notEqual(calls[0].page,calls[1].page)
+  await toggle(first).click()
+  await second.getByText('匿名统计 · 关').waitFor()
+  await second.evaluate(()=>window.stats.update(16000,true))
+  assert.equal(await first.evaluate(()=>localStorage.getItem('qiushi.stats.id')),null)
+  const third=await tab()
+  assert.match(await toggle(third).textContent(),/关/)
+  await toggle(first).click()
+  await second.getByText('匿名统计 · 开').waitFor()
+  await second.evaluate(()=>{window.stats.update(32000,true);window.stats.exit(33000);window.stats.enter(34000)})
+  await first.waitForLoadState('networkidle')
+  await second.waitForLoadState('networkidle')
+  const privacy=await tab(()=>Object.defineProperty(navigator,'globalPrivacyControl',{value:true}))
+  const dnt=await tab(()=>Object.defineProperty(navigator,'doNotTrack',{value:'1'}))
+  for(const page of [privacy,dnt])assert.ok(await page.evaluate(()=>!window.stats))
+  assert.deepEqual(calls.slice(3).map(r=>r.event).sort(),['enter','view','view'])
+  assert.notEqual(calls[0].page,calls[3].page)
+  assert.ok(calls.slice(3).every(r=>r.visitor===calls[3].visitor&&r.visitor!==calls[0].visitor))
+
+  const expired=await tab(()=>{
+    localStorage.setItem('qiushi.stats.id','00000000-0000-4000-8000-000000000000|1')
+  })
+  await expired.waitForLoadState('networkidle')
+  assert.equal(calls.length,7)
+  assert.equal(calls[6].event,'view')
+  assert.notEqual(calls[6].visitor,'00000000-0000-4000-8000-000000000000')
+  assert.notEqual(calls[6].visitor,calls[5].visitor)
+  const restricted=await tab(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}))
+  await restricted.waitForLoadState('networkidle')
+  assert.equal(calls.length,8)
+  await toggle(restricted).click()
+  await restricted.evaluate(()=>window.stats.enter(0))
+  await restricted.close()
+  assert.equal(calls.length,8)
+  assert.deepEqual(errors,[])
+  console.log('Privacy OK: default/offline builds, no cookies or referrer, cross-tab opt-out, ID rotation and expiry, DNT, GPC, blocked storage')
+}finally{await browser.close()}

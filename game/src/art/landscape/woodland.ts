@@ -16,7 +16,7 @@ export function woodland(s:Surfaces){
       c.fillStyle=sample(r,['#47382b33','#30441947','#8679583d','#dbbc7d1d'])
       c.beginPath();c.ellipse(x,y,w,w*.47,r()*TAU,0,TAU);c.fill()
     }
-    const data=c.getImageData(0,0,768,768),d=data.data
+    const data=c.getImageData(0,0,c.canvas.width,c.canvas.height),d=data.data
     for(let j=0;j<d.length;j+=4){
       const light=r()*.62+.677
       d[j]*=light;d[j+1]*=light;d[j+2]*=light

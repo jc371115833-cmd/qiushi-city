@@ -1,6 +1,6 @@
 # 一起开发 GTA：求是之城
 
-[仓库首页](README.md) · [开发指南](docs/reference/codebase.md) · [AI 提交说明](docs/how-to/develop-with-ai.md) · [测试指南](docs/how-to/testing.md)
+[仓库首页](README.md) · [任务索引](docs/README.md#从症状找到代码) · [AI 提交说明](docs/how-to/develop-with-ai.md) · [测试指南](docs/how-to/testing.md)
 
 ## 分工与分支
 
@@ -22,38 +22,30 @@ git fetch upstream --tags
 
 ### 开始一项修改
 
-较大的改动先查 [Issues](https://github.com/jc371115833-cmd/qiushi-city/issues) 和[已有 PR](https://github.com/jc371115833-cmd/qiushi-city/pulls)，标清地点、期望行为和复现方法。小范围纠错可直接提交 PR。改地标时约定好谁维护坐标、谁维护模型，并在同一个 PR 中验证结果。
+先查[已有问题](https://github.com/jc371115833-cmd/qiushi-city/issues)和[正在审查的改动](https://github.com/jc371115833-cmd/qiushi-city/pulls)，写清复现路线、预期和实际结果。多人改地标时约定谁维护坐标、谁维护模型，在同一个 PR 验证。小范围纠错可直接提交 PR。
 
-仓库只长期保留 `main`。历史版本用[标签](CHANGELOG.md)固定。维护者日常在更新后的 `main` 工作。外部贡献者在自己的 Fork 建临时分支，向上游 `main` 提交 PR。需要多人并行或大型重构时也可以建临时分支。
+仓库只长期保留 `main`，历史版本用[标签](CHANGELOG.md)固定。维护者日常在更新后的 `main` 工作。外部贡献者从 Fork 的临时分支提交 PR，团队并行开发或大型重构也可用临时分支。
 
-先[确认任务基线](docs/tutorials/getting-started.md#确认手上的版本)。有未完成工作时，先协调或使用单独工作树。下面是外部贡献者修复坡道的示例，从仓库根目录执行。维护者直接在主分支工作时跳过 `git switch -c` 一行。
+先[确认手上的版本](docs/tutorials/getting-started.md#确认手上的版本)。工作区或暂存区已有改动时，先与作者协调或使用单独工作树。下面是外部贡献者从干净仓库开始修复坡道的示例。直接在主分支工作的维护者跳过创建分支的命令。
 
 ```sh
-git rev-parse --show-toplevel
-git status --short --branch
-git diff --stat
-git diff --cached --name-status
 git switch main
 git pull --ff-only upstream main
 git switch -c fix/terrace-landing
-cd game
-npm ci
-npm run dev
 ```
 
-- 开 PR 前用 `git diff --stat upstream/main...HEAD` 确认差异只含本次修改。一个临时分支解决一个问题。分支名可用 `feat/`、`fix/`、`perf/`、`docs/`、`test/`。尽量把资源、代码和对应测试放在同一个可运行的改动里。
-- 不在共享分支改写历史。合并前若主线变化，先在本地取回变化，处理冲突，重跑相应测试。不要清空同学的暂存区。
-- 引入新依赖先说明用途、体积和替代方案，同时提交 `package.json` 与锁文件。不要把 `node_modules`、`dist`、`release`、`reference`、`artifacts`、本地存档、口令或构建成品放进提交。
+按[入门教程](docs/tutorials/getting-started.md#启动玉泉)启动。一个改动解决一个问题，尽量一起交付资源、代码、测试和文档。开 PR 前运行 `git fetch upstream` 和 `git diff --stat upstream/main...HEAD` 确认范围。若主线变化，先同步并重跑相应测试，不改写共享历史。
 
 ## 代码和素材
 
 - 原创代码和配套文档按 [MIT](LICENSE) 贡献。请确认你有权这样提交。新增素材列明来源、作者、许可和修改方式，按[素材清单](docs/reference/assets.md)更新游戏内外署名。地理数据库沿用 ODbL 1.0。
-- 请保持现有 TypeScript 风格、小范围改动和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。游戏依赖由 `game/package-lock.json` 固定，标记 `private` 用来防止误发到 npm。
+- 保持现有 TypeScript 风格和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。新增依赖说明用途、体积和替代方案，同时更新 [package.json](game/package.json) 和[锁文件](game/package-lock.json)。
+- 不提交依赖、生成物、原始影像、存档、凭据或主机配置。按[目录速查](docs/reference/codebase.md#仓库目录)区分源码和本地产物。
 - 复现地图问题时优先提供游戏内截图、文字描述或公开资料链接。不要上传原始街景、可识别的个人影像、账号信息、存档或位置元数据。
 
 ## 验证与提交
 
-代码改动在 `game/` 执行 `npm run verify`，再按[测试指南](docs/how-to/testing.md)补充实测。文档修改按[文档维护约定](docs/README.md#维护这套文档)核对命令与链接，说明省略了哪些测试。需要 AI 协助时从 [AGENTS.md](AGENTS.md) 开始，要求 AI 在提交前汇报完整差异。
+按[测试指南](docs/how-to/testing.md#每次改代码)验证。本地修改代码至少在 `game/` 执行 `npm run verify` 和相关专项，纯文档修改按[文档维护约定](docs/README.md#维护这套文档)检查。AI 助手先读 [AGENTS.md](AGENTS.md)，仅按授权暂存、提交或推送。
 
 先在仓库根用 `git status --short` 检查新增和删除的文件。下列命令从仓库根目录执行，示例路径请替换成你实际改过的文件。脚本使用 Node.js 标准库。
 
@@ -65,10 +57,11 @@ git diff --cached --check
 node game/tools/commit-note.mjs draft
 ```
 
-打开最后一条命令打印的文件，填好目的、每项更改、实际验证、风险与回退，并标明使用的 AI 工具，纯人工填写 `AI-Assisted: none`。草稿留在 Git 元数据目录中。完成后先检查，再提交。
+打开 `draft` 打印的文件，按[提交范例](docs/how-to/develop-with-ai.md#一个合格的提交)填写目的、逐文件改动、验证结果、风险与回退，标明实际使用的 AI 工具。纯人工填写 `AI-Assisted: none`。暂存区变化后，重新核对差异并运行 `draft`。
+
+先运行 `node game/tools/commit-note.mjs check`。由 AI 提交时，先在聊天里展示完整说明。确认检查通过、分支与暂存内容正确后再提交。
 
 ```sh
-node game/tools/commit-note.mjs check
 git commit -F "$(node game/tools/commit-note.mjs path)"
 git show --stat --oneline HEAD
 ```

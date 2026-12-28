@@ -2,24 +2,22 @@
 
 [项目文档](../README.md) · [开发指南](../reference/codebase.md) · [打包与回退](deploy.md)
 
-除注明仓库根目录的命令外，均从 `game/` 执行。首次拉取或锁文件改变后运行 `npm ci`。使用 Node.js 24。Windows PowerShell 可以用 `npm.cmd` 和 `npx.cmd`。
+除特别标注外，命令均在 `game/` 下执行。按 [.nvmrc](../../.nvmrc) 使用 Node.js 24，首次拉取或锁文件改变后运行 `npm ci`。Windows PowerShell 可用 `npm.cmd` 和 `npx.cmd`。
 
 ## 每次改代码
 
-```sh
-npm run verify
-```
+先用[症状索引](../README.md#从症状找到代码)选择专项，改前复现、改后复测。再运行 `npm run verify` 完成下列检查。它不启动浏览器。
 
 | 检查 | 覆盖范围 |
 | --- | --- |
 | `npm run check:project` | 核对版本与许可、首页游戏数据、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、重复导入、循环依赖和未连接的源码模块 |
 | `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、文档链接、浏览器组和用例筛选、打包目录与成品校验清单 |
-| `npm run check` | TypeScript 检查游戏、测试、TS 工具和 Vite 配置，包含未使用参数、局部变量、缺失返回、分支穿透和无法到达的代码 |
-| `npm run build` | 先跑类型检查，再生成 `dist/` 和网页署名文件 |
+| `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
+| `npm run build` | 先用 `npm run check` 检查游戏、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名文件与改编地图数据库 |
 | `npm test` | 无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
 | `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
 
-`verify` 依次运行项目检查、工具测试、构建、模拟测试和导航检查。失败时先看第一条错误和执行目录。
+失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
 
 ## 浏览器实测
 
@@ -32,17 +30,31 @@ npm run test:browser -- clock meal end
 npm run test:browser -- --all
 ```
 
-第一条默认跑 `smoke`、`touch`、`landscape` 和 `end`。第二条列出当前测试名。第三条只跑指定场景。最后一条跑所有已注册的浏览器组，包含有实际时长的演出、竞速和触控测试，可能需要较长时间。每组单独输出 PASS 或 FAIL，任一失败会使整轮返回非零状态。相同命令可直接用于复测失败项。
+默认跑 `smoke`、`touch`、`landscape`、`end`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
 
-对照[浏览器专项表](../reference/test-suites.md)选择与问题相关的组。想先定位失败原因，按输出中的名称仅重跑失败组。每组自动启动自己的开发服务。
+## 启动与显示排障
 
-**常见故障**
+先记录设备、系统、浏览器或内置网页窗口、视口、画质和错误原文。保留存档，避免用清空站点数据代替排查。对比同一设备的独立浏览器、开发服务和本地成品，只改一个条件。记录控制台第一条异常、失败的请求与出现阶段，分享前移除凭据和个人信息。
 
-| 现象 | 检查方法 |
+| 现象 | 优先检查 |
 | --- | --- |
-| 页面卡在载入阶段 | 先看控制台第一条错误，核对运行目录和 WebGL 2。仅发布包有问题时检查[静态站点配置](deploy.md#2-准备站点) |
-| 只有触控选点偏移 | 比较 `landscape` 和 `finder`，分别记录窗口方向、逻辑宽高和相机状态。模拟触控不能证明实体手机的发热、内存或锁屏行为 |
-| 游戏逻辑测试通过，浏览器操作失败 | 查看 `artifacts/` 的对应截图，核对面板焦点、按键时序与控制台。等同一设备上的其他图形测试结束后单独复测，记录首次失败和复测结果 |
+| 脚本或样式未载入 | 看[入口页](../../game/index.html)和浏览器网络面板，核对 HTML 引用的文件、响应类型与[静态站点配置](deploy.md#2-准备站点)。服务器返回成功状态仍需检查解码与执行 |
+| 个别材质或字体异常 | 从[资源加载](../../game/src/art/core/assets.ts)追到[场景创建](../../game/src/art/city.ts)。外部贴图失败会重试，仍失败使用近似颜色。字体超时或加载失败时检查系统字体能否继续显示 |
+| 手机无法创建画布、WebGL 2 不可用或黑屏 | 分清 [2D 画布](../../game/src/client/drawing.ts)分配失败与 WebGL 上下文失败。在真机关闭其他占用内存的页面后重试，记下出现问题的浏览器和方向。桌面模拟触控无法覆盖手机的内存、发热或锁屏行为 |
+| 触控选点偏移 | 比较 `landscape` 和 `finder`，记录物理窗口方向、游戏逻辑宽高和相机状态 |
+| 单元测试通过但浏览器操作失败 | 查看 `artifacts/` 的截图，核对面板焦点、按键时序与控制台。确认是否只有打包后的版本出错，再用[成品测试](../../game/tools/release-test.mjs)复查 |
+
+## 统计与隐私
+
+```sh
+npx tsx --test tests/analytics.test.ts
+npm run test:analytics
+npm run test:privacy
+```
+
+前两项随 `verify` 执行。第一项检查[游玩事件](../../game/tests/analytics.test.ts)，第二项使用内存数据库和本机回环地址验证[报表](../../deploy/analytics/activity.test.mjs)与[收集和鉴权接口](../../deploy/analytics/server.test.mjs)，无需 Docker 或账号。若提示找不到 `node:sqlite`，核对 [Node 引擎要求](../../game/package.json)。第三项是[浏览器隐私检查](../../game/tools/analytics-privacy.mjs)，拦截本地测试页面的网络请求，检查跨标签开关、隐私偏好与请求内容。它随 `npm run release` 执行。
+
+修改[统计链路](../reference/codebase.md#可选的游玩统计)时，用隔离环境核对进入、暂停、隐藏页面、恢复、结束、重复委托和地标去重。检查关闭统计后没有上报，断开收集服务后仍能游玩和保存。真实登录权限和网关转发按[部署指南](deploy.md)另测，不往线上报表写测试数据。
 
 ## 地图和建模
 
@@ -66,6 +78,6 @@ npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.
 
 ## 交付前
 
-- 纯文档修改复核正文与外部来源，运行 `npm run check:project` 和 `npm run test:tools`。修改检查脚本本身要跑完整 `npm run verify`。提交说明和历史区间按[协作流程](../../CONTRIBUTING.md#验证与提交)及[说明工具](develop-with-ai.md#工具怎样工作)核对。
-- 发版时从干净目录按[打包与验收步骤](deploy.md#构建和验收)运行 `npm run release`。[成品测试](../../game/tools/release-test.mjs)使用真实 ZIP 和断网单文件。另按[玩家指南](../player/guide.md)实走，覆盖完赛、主动退出、返回标题和刷新。常用尺寸为桌面 1440 × 850、手机竖屏 390 × 844 和横屏 844 × 390。另记实际设备覆盖范围。
-- [GitHub Actions](../../.github/workflows/verify.yml) 检查说明、依赖安装、校园网预览、验证和打包。它不运行 Playwright，也不会部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。
+- 纯文档修改按[维护约定](../README.md#维护这套文档)检查。修改检查脚本本身要跑完整 `npm run verify`。提交说明和历史区间按[协作流程](../../CONTRIBUTING.md#验证与提交)及[说明工具](develop-with-ai.md#工具怎样工作)核对。
+- 交付候选包时按[打包与验收步骤](deploy.md#构建和验收)运行 `npm run release`。[成品测试](../../game/tools/release-test.mjs)使用真实 ZIP 和断网单文件。另按[玩家指南](../player/guide.md)实走，覆盖完赛、主动退出、返回标题和刷新。常用尺寸为桌面 1440 × 850、手机竖屏 390 × 844 和横屏 844 × 390。另记实际设备覆盖范围。
+- [GitHub Actions](../../.github/workflows/verify.yml) 检查提交说明、依赖安装、校园网预览并运行 `npm run package:local`。CI 不执行 Playwright 实测，也不会部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。

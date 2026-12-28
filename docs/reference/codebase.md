@@ -2,6 +2,17 @@
 
 [文档首页](../README.md) · [运行原理](../explanation/architecture.md) · [改玩法](../how-to/gameplay.md) · [改地图](../how-to/modify-map.md) · [测试组](test-suites.md)
 
+## 仓库目录
+
+| 路径 | 维护内容 |
+| --- | --- |
+| [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。入口页面在 [index.html](../../game/index.html) |
+| [game/src/](../../game/src/) | TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
+| [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 模拟测试、浏览器用例、固定机位、构建、打包与文档校验。命令见[测试指南](../how-to/testing.md) |
+| [deploy/](../../deploy/) | 静态站点的容器模板、代理示例和发布工具。[analytics/](../../deploy/analytics/) 是独立的可选统计服务 |
+| [docs/](../README.md) 与 [.github/](../../.github/) | 文档索引、地图依据和项目图片，以及协作模板和 CI 工作流 |
+| 本地目录 | `game/node_modules/` 是依赖，`game/reference/` 是研究资料，`game/artifacts/` 是诊断输出，`game/dist/` 和根目录 `release/` 是构建产物。这些目录无需提交 |
+
 ## 源码入口
 
 源码路径相对 [game/src/](../../game/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
@@ -15,11 +26,19 @@
 | 移动与人车 | [simulation/](../../game/src/simulation/) 的 `motion.ts` 处理步行、驾驶和滑翔，`vehicleSpecs.ts` 定义车身尺寸和座位，`crowd.ts` 管行人、交通和停车，`pursuit.ts` 管追逐，`playground.ts` 管球和道具 |
 | 地点和空间规则 | [world/](../../game/src/world/) 的 `places.ts` 管到达点、图钉和取景，`campus.ts` 注册碰撞，`shelter.ts` 判室内遮雨，`access.ts` 配置取车提示和复位出口。基础地图与高程在 [data/](../../game/src/data/) |
 | 搜索与路线 | [navigation/](../../game/src/navigation/) 的 `directory.ts` 管检索与别名，`navigation.ts` 算路径，`directions.ts` 生成转向指引，`roomRoute.ts` 处理图书馆室内，`trailMap.ts` 管山路换乘，`wayfinding.ts` 管导视牌。行人路线另见 `crowd.ts` |
-| 可见场景 | [art/](../../game/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/src/art/core/) 存放共用网格、材质、光照和天空 |
+| 可见场景 | [art/](../../game/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/src/art/core/) 存放共用网格、材质、光照和天空。启动时[加载纹理和字体](../../game/src/art/core/assets.ts)，绘制大贴图时按[画布分配策略](../../game/src/client/drawing.ts)选择像素尺寸 |
 | 浏览器设备 | [client/](../../game/src/client/) 的 `input.ts`、`viewport.ts`、`camera.ts`、`driverView.ts`、`renderPace.ts`、`sound.ts` 依次负责输入、视口、镜头、驾驶视角、渲染节奏和音频 |
 | 玩家界面 | [ui/](../../game/src/ui/) 的 `templates.ts`、`hud.ts`、`panels.ts` 分别负责界面模板、屏幕提示、菜单。`map/`、`games/`、`media/`、`styles/` 分别放地图、活动界面、相机与成绩卡、样式 |
 | 共用工具 | [math.ts](../../game/src/math.ts) 数学和几何，[format.ts](../../game/src/format.ts) 显示格式。[distribution.ts](../../game/src/distribution.ts) 为[网页构建](../../game/tools/build.mjs)和[手册下载](../../game/src/ui/handbook.ts)生成相同的署名与地图数据，不依赖 Node 或 DOM |
 | 验证和离线工具 | [tests/](../../game/tests/) 模拟测试与测试页面，[tools/qa/](../../game/tools/qa/) 浏览器专项，[tools/views/](../../game/tools/views/) 复拍机位，[tools/map/](../../game/tools/map/) 地图生成脚本 |
+
+## 可选的游玩统计
+
+默认构建可独立运行。统计启用后，访问、进入校园和前台时长由 [main.ts](../../game/src/main.ts) 与 [analytics.ts](../../game/src/client/analytics.ts) 记录。地标和委托沿 `Game` → [事件类型](../../game/src/state.ts)（`place`、`jobState`）→ `events()` 传递。不要在模拟循环里直接发网络请求。
+
+- 客户端只向同源 `/_qiushi` 上报。[接收服务](../../deploy/analytics/server.mjs)负责请求和权限，[活动库](../../deploy/analytics/activity.mjs)负责校验、去重和聚合，[报表](../../deploy/analytics/dashboard.html)呈现结果。统计库不承担存档恢复。
+- 地标用 `PLACES` 下标，委托用 `JobId`。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
+- 变更事件时运行[统计与隐私专项](../how-to/testing.md#统计与隐私)，核对[指标与隐私](../how-to/deploy.md#指标与隐私)。在已有站点更新两端时要能处理仍在运行的旧页面。
 
 ## 存档兼容
 
@@ -52,7 +71,7 @@
 | `rc`、`bikeRuns` | [遥控车](../../game/src/activities/remote/rcCourse.ts)按赛道标识校验成绩和轨迹。[骑行](../../game/src/activities/sports/cycling.ts)按委托标识校验分段时间和轨迹，分段数须与旗门数一致 |
 | `swimBest`、`gigs` | [游泳](../../game/src/activities/sports/swim.ts)按 `sprint`、`practice` 记录时间，[演出](../../game/src/activities/concert/encore.ts)按 `groove`、`solo` 记录成绩 |
 
-完整字段以 `Journal` 和 `Options` 为准。旧档样例见[存档测试](../../game/tests/save.test.ts)，扩充集合后保留奖项的样例见[成就测试](../../game/tests/progress.test.ts)。
+完整字段以 [save.ts](../../game/src/save.ts) 的 `Journal` 和 `Options` 为准。旧档样例见[存档测试](../../game/tests/save.test.ts)，扩充集合后保留奖项的样例见[成就测试](../../game/tests/progress.test.ts)。
 
 ## 坐标与高度
 

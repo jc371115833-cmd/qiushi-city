@@ -8,7 +8,7 @@ function webChunk(id:string){
   const name=id.split('/src/').at(-1)
   if(!name||!id.includes('/src/'))return
   if(name.startsWith('data/'))return 'map-data'
-  if(name.startsWith('art/')||name.startsWith('textures/')||name==='client/driverView.ts')return 'models'
+  if(name.startsWith('art/')||name.startsWith('textures/')||name==='client/driverView.ts'||name==='client/drawing.ts')return 'models'
   if(name==='audio/theatre.mp3'||/^(world|activities|simulation|navigation)\//.test(name)||
     /^(game|math|content|progress|save|state|format|environment)\.ts$/.test(name))return 'simulation'
   return undefined

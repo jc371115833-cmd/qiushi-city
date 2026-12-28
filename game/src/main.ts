@@ -30,6 +30,8 @@ import {saveReport} from './ui/media/defenseCard'
 import './ui/styles/downhill.css'
 import './ui/styles/fork.css'
 import './ui/styles/cycling.css'
+import {enableStats} from './client/analytics'
+import {CanvasCapacityError} from './client/drawing'
 import {RenderPace} from './client/renderPace'
 import {visitZhoushan} from './client/campus'
 import {CargoCard} from './ui/media/cargoCard'
@@ -61,6 +63,7 @@ import {type Result} from './state'
 import {min,max,PI} from './math'
 
 el('app').insertAdjacentHTML('beforeend',shell)
+const stats=enableStats()
 function progress(f:number){
   const message=f<.22?'校对建筑轮廓':f<.41?'铺好求是路的地砖':f<.58?'搭起教学楼的大屋顶':f<.71?'修整操场和车棚':f<.79?'种下林荫道':f<.88?'叫醒校园里的猫':'准备放学'
   el('bar').style.width=Math.round(100*f)+'%'
@@ -69,7 +72,9 @@ function progress(f:number){
 function errorPage(err:unknown){
   console.error(err)
   const text=String(err).toLowerCase()
-  const message=/webgl|context|gpu/.test(text)?'本游戏需要 WebGL 2。请在支持硬件加速的现代浏览器中打开，关闭占用显存的其他页面后再试。':'校园资源载入失败。请确认文件完整，重新打开网页再试。'
+  const message=err instanceof CanvasCapacityError?'无法为校园画面分配内存。请关闭其他页面后重新载入，或用系统浏览器打开。':
+    /webgl|context|gpu/.test(text)?'本游戏需要 WebGL 2。请在支持硬件加速的现代浏览器中打开，关闭占用显存的其他页面后再试。':
+    '校园画面加载中断。请重新载入。如果仍然失败，请用系统浏览器打开。'
   const box=el('load')
   box.className='error';box.hidden=false
   box.innerHTML=`<b>GTA：求是之城</b><span>${message}</span><button id="reload">重新载入</button>`
@@ -81,7 +86,6 @@ async function begin(){
   const options=restore(OPTIONS,defaults())
   const pace=new RenderPace()
   const city=await createCity(canvas,options.quality,progress)
-  await document.fonts.load('800 24px Race')
   const {renderer,camera}=city
   const journal=openJournal()
   const g=new Game(city.world,journal.state,options)
@@ -155,6 +159,7 @@ async function begin(){
     if(home)titleControls()
   }
   function goHome(){
+    stats?.exit(performance.now())
     home=true;display.leave();onResize()
     const hadConcert=!!g.concert,hadWave=!!g.wave,wasFlying=!!g.aerial
     if(g.swim)swim.sync(null,g.journal.swimBest)
@@ -171,7 +176,7 @@ async function begin(){
     home=false
     display.enter(landscape);onResize()
     input.clear();hud.reset();resume()
-    g.begin();sound.play('start',.76);flash(true)
+    g.begin();stats?.enter(performance.now());sound.play('start',.76);flash(true)
   }
   function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
@@ -228,7 +233,9 @@ async function begin(){
         case 'defense':input.clear();look=false;defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch);resume();break
         case 'swim':input.clear();look=false;swim.sync(g.swim,g.journal.swimBest);resume();break
         case 'court':input.clear();look=false;court.sync(g.hoops,g.journal.hoopsBest);resume();break
-        case 'place':case 'toast':case 'bubble':hud.event(event);break
+        case 'jobState':stats?.job(event.id,event.status);break
+        case 'place':stats?.place(event.placeId);hud.event(event);break
+        case 'toast':case 'bubble':hud.event(event);break
         case 'celebrate':openingNight();break
         case 'result':
           if(curtain||rig.photo)deferred=event.result
@@ -369,6 +376,7 @@ async function begin(){
     last=stamp;lastRender=stamp
     if(!inMenu)writeFPS(raw)
     const live=mode()
+    stats?.update(stamp,!home&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
     const playing=live==='game'
     if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){
@@ -464,6 +472,7 @@ async function begin(){
     if(stopped)return
     if(panel.current==='lunch'||panel.current==='eagle')panel.tickArcade(performance.now(),true)
     background=document.hidden
+    if(background)stats?.update(performance.now(),false)
     sound.silence(background)
     if(!background)reportStorage(journal.status())
     if(background){

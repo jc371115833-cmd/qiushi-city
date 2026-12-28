@@ -1,0 +1,72 @@
+name: qiushi-analytics
+x-defaults: &common
+  restart: unless-stopped
+  pull_policy: never
+  logging:
+    driver: local
+    options: {max-size: 5m, max-file: "3"}
+services:
+  db:
+    <<: *common
+    image: qiushi-postgres:16-a21b89cba8b1
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_DB: umami
+      POSTGRES_PASSWORD: ${DB_PASS:?}
+    networks: [database]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, umami, -d, umami]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  umami:
+    <<: *common
+    image: qiushi-umami:3.5.1-1a925990b31b
+    init: true
+    environment:
+      DATABASE_URL: postgresql://umami:${DB_PASS:?}@db:5432/umami
+      APP_SECRET: ${APP_KEY:?}
+      TWO_FACTOR_ENCRYPTION_KEY: ${TWOFA_KEY:?}
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+      DISABLE_ANON_ACCOUNT: "1"
+      HOSTNAME: "0.0.0.0"
+    networks: [database, reports]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:3000/api/heartbeat]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  metrics:
+    <<: *common
+    image: qiushi-metrics:${METRICS_TAG:?}
+    networks: [reports, input]
+    init: true
+    environment:
+      SITE_ID: ${SITE_ID:?}
+      GAME_ORIGIN: ${GAME_ORIGIN:?}
+      ADMIN_HOST: ${ADMIN_HOST:?}
+    volumes: [activity:/data]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${COLLECT_PORT:-12003}:8081"
+      - "127.0.0.1:${ADMIN_PORT:-12004}:8082"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8081/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 8s
+      timeout: 5s
+      retries: 8
+    depends_on:
+      umami: {condition: service_healthy}
+networks:
+  database: {internal: true}
+  reports: {internal: true}
+  input: {}
+volumes:
+  pgdata:
+  activity:

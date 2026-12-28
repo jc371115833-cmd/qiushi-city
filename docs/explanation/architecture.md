@@ -8,6 +8,8 @@
 
 [入口页面](../../game/index.html)提供载入画面和画布。[main.ts](../../game/src/main.ts) 挂载界面模板、恢复画质设置，调用 [createCity](../../game/src/art/city.ts) 创建 Three.js 场景和 [Campus](../../game/src/world/campus.ts)。随后用 `city.world`、本页进度和设置创建 [Game](../../game/src/game.ts)。模拟测试可以直接构造 `new Game(new Campus())`，省去整个渲染过程。
 
+渲染器成功创建后，[启动资源加载器](../../game/src/art/core/assets.ts)并行读取字体和地面纹理。贴图超时或解码失败时，网页包重试一次，再用近似颜色。字体可以退回系统字形。建筑图集和地图底图通过[画布分配函数](../../game/src/client/drawing.ts)绘制。触屏设备会缩小大型静态画布的像素尺寸，用缩放变换保留绘制坐标。若直接操作像素或复制图集，应按画布实际宽高换算。排障步骤见[启动与显示](../how-to/testing.md#启动与显示排障)。
+
 校园的空间规则保存在 `world/`。同一段楼梯的尺寸供模型、支撑面和室内地图使用。楼上和楼下能有相同的平面坐标，所以互动还要考虑脚底高度。[怡膳堂的座位判定](../../game/src/activities/dining/tables.ts)会检查楼层、接近方向和沿途遮挡。只挪动模型，玩家仍会在旧位置遇到障碍。
 
 `Game` 组织活动、移动、导航和结算。活动可以调用游戏提供的能力，例如[课堂答辩](../../game/src/activities/study/seminar.ts)通过构造函数接收游戏实例，用 `import type` 引用它的类型。这样活动无需反向加载创建自己的模块，也无需访问 DOM。

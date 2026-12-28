@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {drawingContext} from '../../client/drawing'
 import {PI,TAU,cos,sin,max,min,hypot,type Point} from '../../math'
 
 export type P3=[number,number,number]
@@ -206,12 +207,10 @@ export class Batch {
     this.data.clear()
   }
 }
-export function canvasMap(w:number,h:number,paint:(ctx:CanvasRenderingContext2D,c:HTMLCanvasElement)=>void,srgb=true){
-  const c=document.createElement('canvas')
-  c.width=w;c.height=h
-  const ctx=c.getContext('2d')!
-  paint(ctx,c)
-  const map=new T.CanvasTexture(c)
+export function canvasMap(w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>void,srgb=true){
+  const ctx=drawingContext(w,h)
+  paint(ctx)
+  const map=new T.CanvasTexture(ctx.canvas)
   map.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
   map.anisotropy=4
   return map

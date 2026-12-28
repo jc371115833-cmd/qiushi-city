@@ -28,7 +28,8 @@ import type {Quality,Weather} from '../environment'
 import {Rain} from './core/weather'
 import {street} from './streets/street'
 import {Sky} from './core/sky'
-import {textures,Surfaces} from './core/surfaces'
+import {loadCampusArt} from './core/assets'
+import {Surfaces} from './core/surfaces'
 import {min} from '../math'
 
 export type City=Awaited<ReturnType<typeof createCity>>
@@ -40,9 +41,7 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,innerWidth/innerHeight,.22,2470)
   const world=new Campus()
   progress(.13)
-  const ready=document.fonts.load('32px Brush')
-  const maps=await textures()
-  await ready
+  const maps=await loadCampusArt()
   progress(.24)
   const s=new Surfaces(maps,world),sky=new Sky(scene,renderer,s)
   const entry=gate(s)
