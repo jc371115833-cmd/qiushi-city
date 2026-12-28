@@ -20,10 +20,12 @@ assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json
 assert.equal(new TextDecoder().decode(data['zhoushan-osm-odbl.json']),await readFile('zhoushan/src/osm.json','utf8'))
 const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp',
   jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',glb:'model/gltf-binary'}
-const server=createServer((req,res)=>{
+const models=Promise.withResolvers()
+const server=createServer(async(req,res)=>{
   const path=req.url.split('?')[0]
   const key=path.startsWith('/yuquan/')?(path.slice(8)||'index.html'):''
   if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
+  if(key.endsWith('.glb'))await models.promise
   const f=data[key],type=mime[key.split('.').pop()]||'application/octet-stream'
   res.writeHead(200,{'Content-Type':type,'Content-Length':f.length});res.end(f)
 })
@@ -32,13 +34,38 @@ await new Promise((resolve,reject)=>{
   server.listen(0,'127.0.0.1',()=>resolve())
 })
 const hosted='http://127.0.0.1:'+server.address().port+'/yuquan/'
+
+// Hold the actual model requests until input has been exercised. A fixed
+// timeout could let fast machines finish loading before the first key.
+async function enterWhileLoading(page,tap,errors){
+  try{
+    await Promise.all([page.waitForRequest('**/*.glb',{timeout:60000}),tap('zhoushan')])
+    const back=page.locator('#loading:not(.done) a')
+    await back.waitFor()
+    for(const k of ['c','k','r','g','j','l','e','Space','t','h','v','m','b','/'])await page.keyboard.press(k)
+    assert.deepEqual(errors,[])
+    assert.equal(await page.locator('dialog[open],#hud.off').count(),0)
+    assert.equal(await page.locator('#time').textContent(),'晴昼')
+    assert.equal(await page.locator('[data-mode="0"]').getAttribute('aria-pressed'),'true')
+    await page.keyboard.press('Tab')
+    assert.ok(await back.evaluate(link=>link===document.activeElement))
+    assert.equal(await back.evaluate(link=>link.href),hosted+'index.html')
+    await back.click({trial:true})
+  }finally{
+    models.resolve()
+  }
+  await page.locator('#start[open]').waitFor({timeout:90000})
+  assert.equal(page.url(),hosted+'zhoushan/index.html')
+  console.log('Delayed models: shortcuts ignored, return link available, character picker opened')
+}
+
 let browser
 try{
   browser=await startBrowser()
   for(const offline of [true,false]){
     const url=offline?pathToFileURL(join(releaseDir,single)).href:hosted
     console.log(offline?'Single HTML, network disabled':'ZIP served under /yuquan/')
-    const {page,tap,key,requests,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
+    const {page,tap,key,requests,errors,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
     assert.equal(await page.title(),'GTA：求是之城')
     assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'),'GTA：求是之城')
     assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
@@ -105,20 +132,41 @@ try{
       // Only load Zhoushan on demand, even when both entries share a host.
       assert.ok(!requests.some(r=>/\/zhoushan|\.(glb|jpg|png)$/.test(r)))
       const journal=()=>page.evaluate(()=>localStorage.getItem('yuquan.v1.journal'))
+      const explorer=()=>page.evaluate(()=>localStorage.getItem('zhoushan.explorer.3'))
       const before=await journal()
-      await tap('zhoushan')
-      await page.locator('#start[open]').waitFor({timeout:90000})
-      assert.equal(page.url(),hosted+'zhoushan/index.html')
+      await enterWhileLoading(page,tap,errors)
+      await page.locator('#faces [data-face="3"]').click()
+      await page.locator('#looks [data-look="1"]').click()
       await page.locator('#choices [data-point="3"]').click()
       await page.locator('#begin').click()
-      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3'))?.anchor==='3')
+      const saved=await explorer()
+      assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
       assert.equal(await journal(),before)
       await key('c')
       await page.locator('#start .yuquan').click()
       await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
       assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
+      // Verify the restored game state through the UI, not just storage.
+      await tap('start')
+      await page.locator('#hud').waitFor()
+      await key('h');await tap('progress');await tap('record.picture')
+      assert.deepEqual(await page.locator('.postmarks .visited').evaluateAll(nodes=>nodes.map(n=>n.dataset.act)),['viewPhoto.0'])
+      await tap('garage');await tap('section.kit')
+      assert.ok(await page.locator('[data-act="outfit.3"].selected').isVisible())
+      await tap('back');await tap('pause');await tap('leave');await tap('exit')
+      assert.equal(await explorer(),saved)
+      const after=await journal()
+      await tap('zhoushan')
+      await page.locator('#start[open]').waitFor({timeout:90000})
+      for(const selector of ['#faces [data-face="3"]','#looks [data-look="1"]','#choices [data-point="3"]']){
+        assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',selector)
+      }
+      await page.locator('#begin').click()
+      await page.locator('#action').filter({hasText:'上艇'}).waitFor()
+      assert.equal(await explorer(),saved)
+      assert.equal(await journal(),after)
       assert.ok(requests.every(r=>r.startsWith(url))&&requests.length>=16)
-      console.log('Visited Zhoushan pier and returned with Yuquan progress')
+      console.log('Restored Yuquan photo and outfit, Zhoushan face, look and pier spawn')
     }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()

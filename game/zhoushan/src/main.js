@@ -30,6 +30,7 @@ import { setupMap, $, icon, notify } from './ui.js'
 
 const clamp = T.MathUtils.clamp
 const canvas = $('#world')
+const hud = $('#hud')
 const loading = $('#loading')
 $('#mapData').href = import.meta.env.DEV ? './src/osm.json' : '../zhoushan-osm-odbl.json'
 function failed(message) {
@@ -412,7 +413,8 @@ async function start() {
   $('#run').onclick = () => {
     $('#run').setAttribute('aria-pressed', (run = !run))
   }
-  const active = () => !document.querySelector('dialog[open]')
+  // Window shortcuts bypass inert elements. Keep them locked with the HUD.
+  const active = () => !hud.inert && !document.querySelector('dialog[open]')
   $('#challenge').onclick = () => {
     if (!rides.vehicle?.kayak || !active() || mode === 2) return
     kayaking.challenge()
@@ -493,7 +495,7 @@ async function start() {
         $('#full').click()
         break
       case 'KeyH':
-        $('#hud').classList.toggle('off')
+        hud.classList.toggle('off')
         break
       case 'KeyR':
         spawn.respawn()
@@ -503,11 +505,12 @@ async function start() {
         break
       case 'Escape':
         endPortrait()
-        $('#hud').classList.remove('off')
+        hud.classList.remove('off')
         break
     }
   })
   window.addEventListener('keyup', (e) => {
+    if (hud.inert) return
     keys.delete(e.code)
     if (e.code === 'Space') active() ? basketball.release() : basketball.cancel()
   })
@@ -995,6 +998,7 @@ async function start() {
     }
     if (++tick === 2) {
       loading.classList.add('done')
+      canvas.inert = hud.inert = false
       if (new URLSearchParams(location.search).get('start') === 'kayak') {
         spawn.startAt(3)
         rides.refresh(pos, 0, false)
