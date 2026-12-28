@@ -57,7 +57,7 @@ function read(key:string){
   try{return localStorage.getItem(key)}catch{return null}
 }
 
-export function enableStats():PlayStats|undefined {
+export function enableStats(area:string,anchor:Element|null):PlayStats|undefined {
   if(import.meta.env.MODE==='portable'||import.meta.env.VITE_ANALYTICS!=='1')return
   if(!/^https?:$/.test(location.protocol)||!globalThis.crypto?.randomUUID)return
   if(navigator.doNotTrack==='1'||(navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl)return
@@ -79,7 +79,7 @@ export function enableStats():PlayStats|undefined {
     if(!visitor)return
     try{
       void fetch('/_qiushi',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor,page,...fields})}).catch(()=>{})
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor,page,area,...fields})}).catch(()=>{})
     }catch{/* analytics never blocks the game */}
   }
   function forget(){
@@ -119,8 +119,9 @@ export function enableStats():PlayStats|undefined {
     label()
   })
   label()
-  document.querySelector('.home-foot button')?.after(button)
+  button.dataset.stats=''
+  anchor?.after(button)
   if(!disabled)view()
-  window.addEventListener('pagehide',()=>stats.update(performance.now(),false))
+  window.addEventListener('pagehide',event=>event.persisted?stats.update(performance.now(),false):stats.exit(performance.now()))
   return stats
 }

@@ -27,12 +27,13 @@ th{color:#5a7180}#places{max-height:430px;overflow:auto}#message{margin-top:12px
 <main hidden id="report">
 <div class="bar"><p id="stamp"></p><select id="range" aria-label="统计时段"><option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option></select></div>
 <div class="cards" id="cards"></div>
+<article><h2>校区分布</h2><div id="areas"></div></article>
 <div class="columns">
 <article><h2>委托完成情况</h2><div id="jobs"></div></article>
 <article><h2>地标热度</h2><div id="places"></div></article>
 </div>
 <article><h2>访问设备</h2><div id="devices"></div></article>
-<p style="margin:18px 0">按北京时间统计。访客和玩家按浏览器标识去重。在线指近 50 秒内仍在前台游玩的玩家。进入人数、局数和平均时长按开局日统计，暂停和后台时间不计。地标每局计一次，完成率包含中途退出和未结束的委托。</p>
+<p style="margin:18px 0">按北京时间统计。跨校区游玩在各校区分别计入，全站人数去重。访客和玩家按浏览器标识去重。在线指近 50 秒内仍在前台游玩的玩家。进入人数、局数和平均时长按开局日统计，暂停和后台时间不计。地标每局计一次，完成率包含中途退出和未结束的委托。</p>
 <p>次日留存按所选日期的回访计算。选“今天”时分母为昨天首次进入的玩家，分子为其中今天重新开局的玩家。跨零点继续同一局不算回访。首次进入只参考最近 90 天的记录，换设备或清除浏览器数据可能重复计数。</p>
 </main>
 <script>
@@ -42,7 +43,7 @@ function token(){try{return JSON.parse(localStorage.getItem(key))}catch{return n
 function show(loggedIn){
   $('login').hidden=loggedIn
   $('report').hidden=$('logout').hidden=!loggedIn
-  if(!loggedIn)for(const id of ['stamp','cards','jobs','places','devices'])$(id).replaceChildren()
+  if(!loggedIn)for(const id of ['stamp','cards','areas','jobs','places','devices'])$(id).replaceChildren()
 }
 function cell(parent,tag,text){
   const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
@@ -77,6 +78,7 @@ async function load(){
       ['次日留存 '+s.returned+' / '+s.cohort,pct(s.returned,s.cohort)],['完成委托次数',s.jobs.reduce((n,j)=>n+j.wins,0)]]){
       const box=cell($('cards'),'article','');cell(box,'span',title);cell(box,'b',value)
     }
+    table('areas',['校区','访问人数','打开次数','玩家','局数','平均时长','在线'],s.areas.map(a=>[a.name,a.uv,a.pv,a.players,a.games,a.duration==null?'—':a.duration+' 秒',a.online]))
     table('jobs',['委托','开始','成功','失败','放弃','完成率'],s.jobs.map(j=>[j.title,j.total,j.wins,j.losses,j.aborted,pct(j.wins,j.total)]))
     table('places',['地点','玩家','到访局数'],s.places.map(p=>[p.title,p.people,p.total]))
     table('devices',['设备','访客'],s.devices.map(d=>[d.device,d.total]))

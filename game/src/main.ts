@@ -33,6 +33,7 @@ import './ui/styles/cycling.css'
 import {enableStats} from './client/analytics'
 import {CanvasCapacityError} from './client/drawing'
 import {RenderPace} from './client/renderPace'
+import {visitZhoushan} from './client/campus'
 import {CargoCard} from './ui/media/cargoCard'
 import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
@@ -62,7 +63,7 @@ import {type Result} from './state'
 import {min,max,PI} from './math'
 
 el('app').insertAdjacentHTML('beforeend',shell)
-const stats=enableStats()
+const stats=enableStats('yuquan',document.querySelector('.home-foot button'))
 function progress(f:number){
   const message=f<.22?'校对建筑轮廓':f<.41?'铺好求是路的地砖':f<.58?'搭起教学楼的大屋顶':f<.71?'修整操场和车棚':f<.79?'种下林荫道':f<.88?'叫醒校园里的猫':'准备放学'
   el('bar').style.width=Math.round(100*f)+'%'
@@ -272,6 +273,7 @@ async function begin(){
     if(state==='title'){
       if(['enter','start'].includes(name))start()
       else if(name==='portrait')start(false)
+      else if(name==='zhoushan'&&import.meta.env.MODE!=='portable')visitZhoushan()
       else if(['how','settings','credits'].includes(name))panel.open(name as Tab)
       else if(name==='mute'){
         if(options.volume){wasVolume=options.volume;options.volume=0}

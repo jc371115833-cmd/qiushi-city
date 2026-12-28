@@ -2,6 +2,7 @@
 // production credentials, a WebGL session, or persistent player storage.
 import assert from 'node:assert/strict'
 import {build} from 'vite'
+import {readFile} from 'node:fs/promises'
 import {startBrowser} from './live.mjs'
 
 async function client(mode,enabled){
@@ -17,7 +18,7 @@ for(const [mode,enabled] of [['production','0'],['portable','1']]){
 const html=`<!doctype html><div class="home-foot"><button>credits</button></div>
 <script type="module">
   import {enableStats} from '/src/client/analytics.ts'
-  window.stats=enableStats()
+  window.stats=enableStats(location.pathname==='/'?'yuquan':'zhoushan',document.querySelector('.home-foot button'))
   window.ready=true
 </script>`
 const origin='http://127.0.0.1:18707'
@@ -28,7 +29,7 @@ try{
   await context.route('**/*',route=>{
     const req=route.request()
     const {pathname}=new URL(req.url())
-    if(pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+    if(pathname==='/'||pathname==='/zhoushan/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
     if(pathname==='/src/client/analytics.ts')return route.fulfill({contentType:'application/javascript',body:source})
     if(req.url()!==origin+'/_qiushi'||req.method()!=='POST'){
       errors.push('unexpected request '+req.url())
@@ -39,21 +40,22 @@ try{
     return route.fulfill({status:204})
   })
   await context.addCookies([{name:'private',value:'test',url:origin}])
-  async function tab(init){
+  async function tab(init,path='/'){
     const page=await context.newPage()
     if(init)await page.addInitScript(init)
     page.on('pageerror',e=>errors.push(e.message))
     page.on('dialog',d=>d.accept())
-    await page.goto(origin+'/?private=ignored#ignored')
+    await page.goto(origin+path+'?private=ignored#ignored')
     await page.waitForFunction(()=>window.ready)
     return page
   }
   const toggle=page=>page.locator('.home-foot button').nth(1)
-  const first=await tab(),second=await tab()
+  const first=await tab(),second=await tab(null,'/zhoushan/')
   await second.evaluate(()=>window.stats.enter(0))
   await second.waitForLoadState('networkidle')
   assert.deepEqual(calls.map(r=>r.event),['view','view','enter'])
-  assert.deepEqual(Object.keys(calls[0]).sort(),['event','page','visitor'])
+  assert.deepEqual(Object.keys(calls[0]).sort(),['area','event','page','visitor'])
+  assert.deepEqual(calls.map(r=>r.area),['yuquan','zhoushan','zhoushan'])
   assert.equal(calls[0].visitor,calls[1].visitor)
   assert.notEqual(calls[0].page,calls[1].page)
   await toggle(first).click()
@@ -91,4 +93,41 @@ try{
   assert.equal(calls.length,8)
   assert.deepEqual(errors,[])
   console.log('Privacy OK: default/offline builds, no cookies or referrer, cross-tab opt-out, ID rotation and expiry, DNT, GPC, blocked storage')
+
+  // Exercise the real report with a synthetic response. A shared machine
+  // must not retain any of the new area-specific rows after sign-out.
+  const admin=await browser.newContext({serviceWorkers:'block'})
+  const dashboard=await readFile('../deploy/analytics/dashboard.html','utf8')
+  const site='http://127.0.0.1:18745'
+  const mock={pv:2,uv:1,players:1,games:2,duration:35,online:1,returned:0,cohort:1,
+    jobs:[],devices:[],places:[],areas:['玉泉','舟山'].map(name=>({name,pv:1,uv:1,players:1,games:1,duration:35,online:0}))}
+  let expiredSession=false
+  await admin.route('**/*',route=>{
+    const req=route.request()
+    if(req.url()===site+'/campus')return route.fulfill({contentType:'text/html;charset=utf-8',body:dashboard})
+    if(req.url().startsWith(site+'/campus/data?days=')&&req.headers().authorization==='Bearer local-test'){
+      return expiredSession?route.fulfill({status:401}):route.fulfill({json:mock})
+    }
+    return route.abort()
+  })
+  const report=await admin.newPage()
+  report.on('pageerror',e=>errors.push(e.message))
+  await report.goto(site+'/campus')
+  await report.locator('#login').waitFor()
+  assert.equal(await report.locator('#report').isVisible(),false)
+  for(const expired of [false,true]){
+    await report.evaluate(()=>localStorage.setItem('umami.auth',JSON.stringify('local-test')))
+    await report.reload()
+    await report.getByText('舟山',{exact:true}).waitFor()
+    assert.deepEqual(await report.locator('#areas tr td:first-child').allTextContents(),['玉泉','舟山'])
+    if(expired){
+      expiredSession=true
+      await report.locator('#range').selectOption('7')
+    }else await report.locator('#logout').click()
+    await report.locator('#login').waitFor()
+    assert.equal(await report.locator('#report td,#cards article').count(),0)
+  }
+  assert.deepEqual(errors,[])
+  await admin.close()
+  console.log('Dashboard OK: per-area rows, logout and expired session')
 }finally{await browser.close()}

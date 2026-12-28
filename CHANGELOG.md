@@ -2,6 +2,14 @@
 
 按玩家能感知的变化记版本。每次提交的逐文件说明和验证证据保留在 Git 历史和 Pull Request 中。
 
+## 1.4.0 · 玉泉与舟山
+
+2026-12-28（UTC）· [固定版本](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.4.0) · [舟山校区贡献](https://github.com/jc371115833-cmd/qiushi-city/pull/1)
+
+- 感谢 [sadlywo](https://github.com/sadlywo) 贡献舟山校区。网页版从玉泉标题页进入，或直接打开 `zhoushan/`。可在码头划皮划艇、参观实验馆、驾驶或骑行，选角页可返回玉泉。按空格跳跃，按 N 接取东海观测、骑行送件和六门挑战，重复完成只刷新最佳成绩。
+- 两个校区各自保存进度。舟山适配触控横屏与加载失败恢复，补充慢加载和往返存档测试。离线单文件仍只含玉泉。
+- 可选统计区分校区，历史事件归玉泉。升级前请阅读[部署指南](docs/how-to/deploy.md)。
+
 ## 1.3.0 · 启动容错与可选游玩统计
 
 2026-12-28（UTC）· [固定版本](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.3.0) · [构建与验收](docs/how-to/deploy.md)

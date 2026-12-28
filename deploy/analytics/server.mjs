@@ -1,7 +1,7 @@
 import {createServer,request} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import {activity,valid} from './activity.mjs'
+import {activity,valid,areaLabels} from './activity.mjs'
 
 const now=()=>Math.floor(Date.now()/1000)
 const maxBytes=768
@@ -19,10 +19,11 @@ function sender(api,hostname,siteId,labels){
   return async function forward(body,ua){
     if(inFlight>=40)return
     const {visitor,event,job,place,seconds}=body
-    const payload={website:siteId,hostname,url:'/',title:'GTA：求是之城',id:visitor}
+    const area=areaLabels(labels,body.area)
+    const payload={website:siteId,hostname,url:area.path,title:'GTA：求是之城',id:visitor}
     if(event!=='view')payload.name=event
     if(job)payload.data={job}
-    if(event==='place')payload.data={place:labels.places[place]}
+    if(event==='place')payload.data={place:area.places[place]}
     if(event==='exit')payload.data={seconds}
     inFlight++
     try{

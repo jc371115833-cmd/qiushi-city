@@ -31,21 +31,24 @@ assert.ok(page.includes('data:audio/mpeg;base64,')||page.includes('data:audio/mp
 assert.ok(page.includes('data:image/webp;base64,'))
 const files={}
 const manifest=JSON.parse(await readFile('dist/.vite/manifest.json','utf8'))
-assert.ok(manifest['index.html'].isEntry)
-const assets=new Set(['index.html','YUQUAN.txt','yuquan-osm-odbl.json'])
+const entries=['index.html','zhoushan/index.html']
+const assets=new Set([...entries,'YUQUAN.txt','yuquan-osm-odbl.json','zhoushan-osm-odbl.json'])
 for(const e of Object.values(manifest)){
   assets.add(e.file)
   for(const file of [...e.assets||[],...e.css||[]])assets.add(file)
 }
 for(const n of assets){
-  assert.match(n,/^(index\.html|YUQUAN\.txt|yuquan-osm-odbl\.json|assets\/[\w.-]+\.(webp|mp3|js|css|woff2|ttf))$/)
+  assert.match(n,/^((zhoushan\/)?index\.html|YUQUAN\.txt|(yuquan|zhoushan)-osm-odbl\.json|assets\/[\w.-]+\.(webp|mp3|js|css|woff2|ttf|jpg|png|glb|svg))$/)
   files[n]=new Uint8Array(await readFile(path.join('dist',n)))
 }
-const entrySource=await readFile('dist/index.html','utf8')
-assert.ok(entrySource.includes(manifest['index.html'].file))
+for(const entry of entries){
+  assert.ok(manifest[entry]?.isEntry,entry)
+  assert.ok(new TextDecoder().decode(files[entry]).includes(manifest[entry].file),entry)
+}
 for(const asset of assets){
   if(!/\.(?:css|js)$/.test(asset))continue
-  const refs=(await readFile(path.join('dist',asset),'utf8')).match(/[\w-]+\.(?:webp|mp3|woff2|ttf)\b/g)||[]
+  // Zhoushan also uses unhashed model and texture names as lookup keys.
+  const refs=new TextDecoder().decode(files[asset]).match(/(?:[\w-]+\.(?:webp|mp3|woff2|ttf)|[\w-]+-[\w-]{8}\.(?:jpg|png|glb|svg))\b/g)||[]
   for(const n of refs)assert.ok(assets.has('assets/'+n),n+' missing from release')
 }
 // ZIP stores a local date for every entry. A fixed date keeps identical builds identical.

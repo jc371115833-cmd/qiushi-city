@@ -1,4 +1,5 @@
 import {startBrowser,live} from './live.mjs'
+import {testZhoushan} from './zhoushan-release.mjs'
 import {strict as assert} from 'node:assert'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
@@ -17,17 +18,32 @@ for(const file of ['../LICENSE','node_modules/three/LICENSE','src/fonts/brush-li
 }
 const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
 assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json','utf8')))
-const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
+assert.equal(new TextDecoder().decode(data['zhoushan-osm-odbl.json']),await readFile('zhoushan/src/osm.json','utf8'))
+const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp',
+  jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',glb:'model/gltf-binary'}
+const models=Promise.withResolvers()
 const analytics=process.env.VITE_ANALYTICS==='1'
-let collected=0
-const server=createServer((req,res)=>{
+const collected=[]
+async function waitForEvents(match,count){
+  const deadline=Date.now()+10000
+  while(collected.filter(match).length<count&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,25))
+  }
+  const events=collected.filter(match)
+  assert.ok(events.length>=count,`Expected ${count} matching reports, received ${events.length}`)
+  return events
+}
+const server=createServer(async(req,res)=>{
   if(analytics&&req.method==='POST'&&req.url==='/_qiushi'&&req.headers.origin===origin){
-    collected++
-    req.resume();res.writeHead(204);res.end();return
+    let body=''
+    for await(const chunk of req)body+=chunk
+    collected.push(JSON.parse(body))
+    res.writeHead(204);res.end();return
   }
   const path=req.url.split('?')[0]
   const key=path.startsWith('/yuquan/')?(path.slice(8)||'index.html'):''
   if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
+  if(key.endsWith('.glb'))await models.promise
   const f=data[key],type=mime[key.split('.').pop()]||'application/octet-stream'
   res.writeHead(200,{'Content-Type':type,'Content-Length':f.length});res.end(f)
 })
@@ -37,16 +53,64 @@ await new Promise((resolve,reject)=>{
 })
 const origin='http://127.0.0.1:'+server.address().port
 const hosted=origin+'/yuquan/'
+
+
+// Hold the actual model requests until input has been exercised. A fixed
+// timeout could let fast machines finish loading before the first key.
+async function enterWhileLoading(page,tap,errors){
+  try{
+    await Promise.all([page.waitForRequest('**/*.glb',{timeout:60000}),tap('zhoushan')])
+    const back=page.locator('#loading:not(.done) a')
+    await back.waitFor()
+    // The models now start downloading before the controls are bound.
+    await page.locator('#jump').waitFor({state:'attached',timeout:60000})
+    for(const k of ['c','k','r','g','j','l','e','Space','t','h','v','m','b','n','x','/'])await page.keyboard.press(k)
+    assert.deepEqual(errors,[])
+    assert.equal(await page.locator('dialog[open],#hud.off').count(),0)
+    assert.equal(await page.locator('#time').textContent(),'晴昼')
+    assert.equal(await page.locator('[data-mode="0"]').getAttribute('aria-pressed'),'true')
+    await page.keyboard.press('Tab')
+    assert.ok(await back.evaluate(link=>link===document.activeElement))
+    assert.equal(await back.evaluate(link=>link.href),hosted+'index.html')
+    await back.click({trial:true})
+  }finally{
+    models.resolve()
+  }
+  await page.locator('#start[open]').waitFor({timeout:90000})
+  assert.equal(page.url(),hosted+'zhoushan/index.html')
+  console.log('Delayed models: shortcuts ignored, return link available, character picker opened')
+}
+
+async function checkJump(page,touch=false){
+  const button=page.locator('#jump')
+  // Observe the complete airborne interval, including a short hop that
+  // may finish before Playwright has received the input acknowledgement.
+  await button.evaluate(el=>{
+    delete el.dataset.jumped
+    const observer=new MutationObserver(changes=>{
+      if(changes.some(m=>m.oldValue===null)){
+        el.dataset.jumped='yes'
+        observer.disconnect()
+      }
+    })
+    observer.observe(el,{attributeFilter:['disabled'],attributeOldValue:true})
+  })
+  if(touch)await button.tap()
+  else await page.keyboard.press('Space')
+  await page.locator('#jump[data-jumped=yes]:enabled').waitFor({state:'attached'})
+}
+
 let browser
 try{
   browser=await startBrowser()
   for(const offline of [true,false]){
     const url=offline?pathToFileURL(join(releaseDir,single)).href:hosted
     console.log(offline?'Single HTML, network disabled':'ZIP served under /yuquan/')
-    const {page,tap,key,requests,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
+    const {page,tap,key,requests,errors,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
     assert.equal(await page.title(),'GTA：求是之城')
     assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'),'GTA：求是之城')
     assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
+    assert.equal(await page.locator('[data-act=zhoushan]').count(),offline?0:1)
     await snap(offline?'home-offline':'home-web')
     assert.equal(await page.evaluate(()=>window.client===undefined),true)
     await tap('credits')
@@ -109,7 +173,75 @@ try{
       const assets=requests.filter(r=>r.startsWith(url))
       assert.ok(assets.length>=16)
       assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
-      assert.equal(collected>0,analytics)
+      assert.equal(collected.length>0,analytics)
+      // Only load Zhoushan on demand, even when both entries share a host.
+      assert.ok(!requests.some(r=>/\/zhoushan|\.(glb|jpg|png)$/.test(r)))
+      const journal=()=>page.evaluate(()=>localStorage.getItem('yuquan.v1.journal'))
+      const explorer=()=>page.evaluate(()=>localStorage.getItem('zhoushan.explorer.3'))
+      const before=await journal()
+      await enterWhileLoading(page,tap,errors)
+      await page.locator('#faces [data-face="3"]').click()
+      await page.locator('#looks [data-look="1"]').click()
+      await page.locator('#choices [data-point="3"]').click()
+      await page.locator('#begin').click()
+      const saved=await explorer()
+      assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
+      assert.equal(await journal(),before)
+      await checkJump(page)
+      await key('c')
+      // A draft is not a committed change, even after a cached round trip.
+      await page.locator('#faces [data-face="0"]').click()
+      await page.locator('#choices [data-point="0"]').click()
+      await page.locator('#start .yuquan').click()
+      await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+      assert.ok([hosted,hosted+'index.html'].includes(page.url()))
+      assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
+      // Verify the restored game state through the UI, not just storage.
+      await tap('start')
+      await page.locator('#hud').waitFor()
+      await key('h');await tap('progress');await tap('record.picture')
+      assert.deepEqual(await page.locator('.postmarks .visited').evaluateAll(nodes=>nodes.map(n=>n.dataset.act)),['viewPhoto.0'])
+      await tap('garage');await tap('section.kit')
+      assert.ok(await page.locator('[data-act="outfit.3"].selected').isVisible())
+      await tap('back');await tap('pause');await tap('leave');await tap('exit')
+      assert.equal(await explorer(),saved)
+      const after=await journal()
+      await tap('zhoushan')
+      await page.locator('#start[open]').waitFor({timeout:90000})
+      for(const selector of ['#faces [data-face="3"]','#looks [data-look="1"]','#choices [data-point="3"]']){
+        assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',selector)
+      }
+      await page.locator('#begin').click()
+      await page.locator('#action').filter({hasText:'上艇'}).waitFor()
+      assert.equal(await explorer(),saved)
+      assert.equal(await journal(),after)
+      assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
+      if(analytics){
+        for(const area of ['yuquan','zhoushan'])await waitForEvents(e=>e.area===area&&e.event==='enter',1)
+      }else assert.deepEqual(collected,[])
+      console.log('Restored Yuquan photo and outfit, Zhoushan face, look and pier spawn')
+      await key('e')
+      await page.locator('#boatCard').waitFor()
+      await key('Space')
+      assert.ok(await page.locator('#jump').evaluate(button=>button.hidden&&!button.disabled))
+      await key('e')
+      await page.locator('#boatCard').waitFor({state:'hidden'})
+      await key('n')
+      assert.equal(await page.locator('#missionBoard[open] [data-mission]').count(),3)
+      await page.locator('[data-mission="survey"]').click()
+      await page.locator('#missionHub.tracking').filter({hasText:'观测广场'}).waitFor()
+      await page.locator('#missionHub').click()
+      await page.locator('#missionAbort').click()
+      assert.equal(await page.locator('#missionHub.tracking').count(),0)
+      assert.equal(await explorer(),saved)
+      assert.equal(await journal(),after)
+      if(analytics){
+        const jobs=await waitForEvents(e=>e.area==='zhoushan'&&e.job==='survey',2)
+        assert.deepEqual(jobs.map(e=>e.event).sort(),['job_abort','job_start'])
+        assert.equal(jobs[0].attempt,jobs[1].attempt)
+      }
+      console.log('Zhoushan keyboard jump, kayak brake, mission start and abandon passed')
+      assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
     }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()
@@ -130,6 +262,19 @@ try{
     await tap('map')
     await page.locator('#atlas').waitFor()
     console.log('Mobile ZIP opened in landscape, mounted scooter and opened map')
+    await page.goto(hosted+'zhoushan/index.html',{waitUntil:'domcontentloaded'})
+    await page.locator('#start[open]').waitFor({timeout:90000})
+    await page.locator('#begin').tap()
+    await checkJump(page,true)
+    await page.locator('#personal').tap()
+    await page.locator('#wide').uncheck()
+    await page.locator('#outfit').tap()
+    await checkJump(page,true)
+    await page.setViewportSize({width:568,height:320})
+    await page.locator('#missionHub').tap()
+    await page.locator('#missionBoard .close').tap()
+    await checkJump(page,true)
+    console.log('Zhoushan touch jump and landing in portrait and landscape passed')
     await finish()
   }
   // Missing optional art, fonts and large drawing buffers must not block play.
@@ -194,4 +339,5 @@ try{
     console.log('Startup recovery',fault)
     await page.close()
   }
-}finally{server.close();server.closeAllConnections();await browser?.close()}
+  await testZhoushan(browser,hosted,analytics)
+}finally{models.resolve();server.close();server.closeAllConnections();await browser?.close()}

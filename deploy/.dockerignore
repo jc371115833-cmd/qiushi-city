@@ -1,11 +1,17 @@
 **
 !nginx.conf
 !site/index.html
+!site/zhoushan/index.html
 !site/YUQUAN.txt
 !site/yuquan-osm-odbl.json
+!site/zhoushan-osm-odbl.json
 !site/assets/*.css
+!site/assets/*.glb
+!site/assets/*.jpg
 !site/assets/*.js
 !site/assets/*.mp3
+!site/assets/*.png
+!site/assets/*.svg
 !site/assets/*.ttf
 !site/assets/*.webp
 !site/assets/*.woff2

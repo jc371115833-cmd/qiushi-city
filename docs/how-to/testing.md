@@ -14,7 +14,7 @@
 | `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、文档链接、浏览器组和用例筛选、打包目录与成品校验清单 |
 | `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
 | `npm run build` | 先用 `npm run check` 检查游戏、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名文件与改编地图数据库 |
-| `npm test` | 无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
+| `npm test` | 玉泉与舟山的无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
 | `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
 
 失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
@@ -31,6 +31,8 @@ npm run test:browser -- --all
 ```
 
 默认跑 `smoke`、`touch`、`landscape`、`end`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
+
+双校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP，阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点。[舟山触屏与容错](../../game/tools/zhoushan-release.mjs) 检查直达上艇、摇杆加速、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。统计版另核对两区开关、委托与自由计时的独立记录。浏览器仿真通过后仍需单独记录真机体验。
 
 ## 启动与显示排障
 
@@ -52,7 +54,7 @@ npm run test:analytics
 npm run test:privacy
 ```
 
-前两项随 `verify` 执行。第一项检查[游玩事件](../../game/tests/analytics.test.ts)，第二项使用内存数据库和本机回环地址验证[报表](../../deploy/analytics/activity.test.mjs)与[收集和鉴权接口](../../deploy/analytics/server.test.mjs)，无需 Docker 或账号。若提示找不到 `node:sqlite`，核对 [Node 引擎要求](../../game/package.json)。第三项是[浏览器隐私检查](../../game/tools/analytics-privacy.mjs)，拦截本地测试页面的网络请求，检查跨标签开关、隐私偏好与请求内容。它随 `npm run release` 执行。
+前两项随 `verify` 执行。第一项检查[游玩事件](../../game/tests/analytics.test.ts)，第二项使用内存数据库和本机回环地址验证[报表](../../deploy/analytics/activity.test.mjs)与[收集和鉴权接口](../../deploy/analytics/server.test.mjs)，无需 Docker 或账号。若提示找不到 `node:sqlite`，核对 [Node 引擎要求](../../game/package.json)。第三项是[浏览器隐私检查](../../game/tools/analytics-privacy.mjs)，拦截本地测试页面的网络请求，检查跨标签开关、隐私偏好、请求内容，以及退出或登录过期后清除报表。它随 `npm run release` 执行。
 
 修改[统计链路](../reference/codebase.md#可选的游玩统计)时，用隔离环境核对进入、暂停、隐藏页面、恢复、结束、重复委托和地标去重。检查关闭统计后没有上报，断开收集服务后仍能游玩和保存。真实登录权限和网关转发按[部署指南](deploy.md)另测，不往线上报表写测试数据。
 

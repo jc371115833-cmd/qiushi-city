@@ -2,7 +2,7 @@
 
 [文档首页](../README.md) · [修改地图](../how-to/modify-map.md) · [测试与复拍](../how-to/testing.md#地图和建模) · [游戏架构](../explanation/architecture.md) · [素材与署名](../reference/assets.md)
 
-这里记录玉泉地图的实景依据、估算范围与玩法取舍。查某处为何这样建，按下表进入分册。要改模型、碰撞或道路，先读相应记录，再按[修改地图](../how-to/modify-map.md)操作。游戏中的开门时间、通行权限、商铺和路线不能用于现实导航。
+这里记录玉泉与舟山地图的实景依据、估算范围与玩法取舍。舟山的校门、实验馆、湖岸与校外园区见[舟山分册](zhoushan.md)。要改玉泉的模型、碰撞或道路，先读下列分册，再按[修改地图](../how-to/modify-map.md)操作。游戏中的开门时间、通行权限、商铺和路线不能用于现实导航。
 
 ## 玉泉分册
 
@@ -26,7 +26,7 @@
 
 ## 证据与推断
 
-平面坐标按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的地物或相对位置生成。校园布局对照[浙江大学校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)和[招生导览图](https://zdzsc.zju.edu.cn/_upload/article/files/63/81/38e17b7c4d929ade42eea02a815e/f185ea8b-8fdd-4273-afa5-125a628461d6.pdf)。分册日期为校核日期，图像年代另记。无日期的旧记录不推定拍摄或复核时间。
+平面坐标按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的地物或相对位置生成。玉泉布局对照[浙江大学校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)和[招生导览图](https://zdzsc.zju.edu.cn/_upload/article/files/63/81/38e17b7c4d929ade42eea02a815e/f185ea8b-8fdd-4273-afa5-125a628461d6.pdf)。分册日期为校核日期，图像年代另记。无日期的旧记录不推定拍摄或复核时间。
 
 | 记录内容 | 怎样判断 |
 | --- | --- |
@@ -38,9 +38,9 @@
 
 ## 坐标与编号
 
-分册里的距离以米为单位，方位按校园轴线描述，换算方法见[坐标与高度](../reference/codebase.md#坐标与高度)。[地点与取景编号](../reference/codebase.md#地点与镜头)各自从 0 起算，请与校方楼号、OSM 编号、[固定复拍机位名](../../game/tools/views/)分开记录。
+玉泉分册里的距离以米为单位，方位按校园轴线描述，换算方法见[坐标与高度](../reference/codebase.md#坐标与高度)。[地点与取景编号](../reference/codebase.md#地点与镜头)各自从 0 起算，请与校方楼号、OSM 编号、[固定复拍机位名](../../game/tools/views/)分开记录。
 
-分册内的命令均从 `game/` 运行。例如校庆装置用 `node tools/arrivals.mjs 148 shot33` 对照快旅与取景，再用 `node tools/scenery.mjs clockAxis clockFace --people` 检查正面与轴线。机位参数及输出见[地图和建模](../how-to/testing.md#地图和建模)。
+玉泉分册内的命令均从 `game/` 运行。例如校庆装置用 `node tools/arrivals.mjs 148 shot33` 对照快旅与取景，再用 `node tools/scenery.mjs clockAxis clockFace --people` 检查正面与轴线。机位参数及输出见[地图和建模](../how-to/testing.md#地图和建模)。
 
 ## 校核记录模板
 

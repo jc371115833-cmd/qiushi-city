@@ -12,7 +12,10 @@ export const shell=`
   <div id="shade"></div>
   <section id="title" class="layer">
     <div class="title-wash"></div>
-    <div class="home-tools"><button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>${action('mute','声音','speaker')}${action('full','全屏','full')}</div>
+    <div class="home-tools">
+      ${import.meta.env.MODE==='portable'?'':`<button data-act="zhoushan" title="前往舟山校区，两个校区独立存档">${icon('plane',17)}舟山校区</button>`}
+      <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>${action('mute','声音','speaker')}${action('full','全屏','full')}
+    </div>
     <div class="home-main">
       <div class="mark">
         <h1 class="game-logo"><span>GTA：</span>求是之城</h1>

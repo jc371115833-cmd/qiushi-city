@@ -7,7 +7,9 @@ COPY --chown=nginx:nginx nginx.conf /etc/nginx/nginx.conf
 COPY --chown=nginx:nginx site/ /srv/qiushi/
 USER nginx
 RUN test -s /srv/qiushi/index.html && test -s /srv/qiushi/YUQUAN.txt \
-    && test -s /srv/qiushi/yuquan-osm-odbl.json && nginx -t
+    && test -s /srv/qiushi/yuquan-osm-odbl.json \
+    && test -s /srv/qiushi/zhoushan/index.html \
+    && test -s /srv/qiushi/zhoushan-osm-odbl.json && nginx -t
 
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=4s --start-period=5s --retries=3 \

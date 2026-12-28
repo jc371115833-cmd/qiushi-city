@@ -11,6 +11,10 @@ try{
       await page.evaluate(async k=>{
         const {g,rig,events}=client
         const {PLACES}=await import('/src/world/places.ts')
+        // Keep the test drive on the vehicle under inspection. A cone hit
+        // during the previous drive can otherwise trigger a forced respawn.
+        g.clearHeat()
+        g.friendly=true
         const a=PLACES[58]
         g.travel({x:25.57,z:-191},0,true)
         g.summon(k,true)

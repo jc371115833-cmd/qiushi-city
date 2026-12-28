@@ -64,6 +64,28 @@ test('collector accepts fixed events only, honours privacy and never serves repo
   for(const field of ['cookie','authorization','referer','x-forwarded-for'])assert.ok(!(field in event.headers))
 })
 
+test('Umami receives the registered area route, never navigation parameters',async t=>{
+  const multi={areas:{zhoushan:{path:'/zhoushan/',name:'舟山',jobs:{},places:['南门']}}}
+  const db=activity(':memory:',multi)
+  t.after(()=>db.close())
+  const upstream=createServer(async(req,res)=>{
+    let body=''
+    for await(const chunk of req)body+=chunk
+    upstream.emit('sent',JSON.parse(body).payload)
+    res.end('{}')
+  })
+  const api=await listen(t,upstream)
+  const url=await listen(t,collector({db,labels:multi,api,origin,siteId:randomUUID()}))
+  const sent=once(upstream,'sent',{signal:AbortSignal.timeout(4000)})
+  const data={area:'zhoushan',event:'place',visitor:randomUUID(),page:randomUUID(),play:randomUUID(),place:0}
+  const post=body=>fetch(url+'/collect',{method:'POST',headers,body:JSON.stringify(body)})
+  assert.equal((await post({...data,area:'zhoushan/?start=kayak'})).status,400)
+  assert.equal((await post(data)).status,204)
+  const [payload]=await sent
+  assert.equal(payload.url,'/zhoushan/')
+  assert.deepEqual(payload.data,{place:'南门'})
+})
+
 test('admin checks host, origin, role, password state and fresh authorization on each report',async t=>{
   const owner={username:'owner',isAdmin:true,passwordChangeRequired:false}
   let account=owner,checks=0

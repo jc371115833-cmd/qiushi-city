@@ -8,6 +8,7 @@
 | --- | --- |
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。入口页面在 [index.html](../../game/index.html) |
 | [game/src/](../../game/src/) | TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
+| [game/zhoushan/](../../game/zhoushan/) | [舟山入口](../../game/zhoushan/src/main.js)、独立 JavaScript 模拟与场景、角色模型和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 模拟测试、浏览器用例、固定机位、构建、打包与文档校验。命令见[测试指南](../how-to/testing.md) |
 | [deploy/](../../deploy/) | 静态站点的容器模板、代理示例和发布工具。[analytics/](../../deploy/analytics/) 是独立的可选统计服务 |
 | [docs/](../README.md) 与 [.github/](../../.github/) | 文档索引、地图依据和项目图片，以及协作模板和 CI 工作流 |
@@ -15,7 +16,7 @@
 
 ## 源码入口
 
-源码路径相对 [game/src/](../../game/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
+玉泉源码路径相对 [game/src/](../../game/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
@@ -37,12 +38,16 @@
 默认构建可独立运行。统计启用后，访问、进入校园和前台时长由 [main.ts](../../game/src/main.ts) 与 [analytics.ts](../../game/src/client/analytics.ts) 记录。地标和委托沿 `Game` → [事件类型](../../game/src/state.ts)（`place`、`jobState`）→ `events()` 传递。不要在模拟循环里直接发网络请求。
 
 - 客户端只向同源 `/_qiushi` 上报。[接收服务](../../deploy/analytics/server.mjs)负责请求和权限，[活动库](../../deploy/analytics/activity.mjs)负责校验、去重和聚合，[报表](../../deploy/analytics/dashboard.html)呈现结果。统计库不承担存档恢复。
-- 地标用 `PLACES` 下标，委托用 `JobId`。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
+- 上报校区 ID 与区内编号。玉泉地标用 `PLACES` 下标，委托用 `JobId`。舟山用 [stops](../../game/zhoushan/src/locations.js) 下标（平面距离 12 米内到访）、[舟山委托](../../game/zhoushan/src/missionJournal.js)的字符串 ID 和独立 [kayak](../../game/zhoushan/src/kayakHud.js) 计时。接取六门挑战后，划艇结果只计入对应委托。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
 - 变更事件时运行[统计与隐私专项](../how-to/testing.md#统计与隐私)，核对[指标与隐私](../how-to/deploy.md#指标与隐私)。在已有站点更新两端时要能处理仍在运行的旧页面。
 
 ## 存档兼容
 
-[save.ts](../../game/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
+舟山由 [progress.js](../../game/zhoushan/src/progress.js) 管理两个存档键。[选角页](../../game/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
+
+[委托记录](../../game/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。
+
+玉泉的 [save.ts](../../game/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
 
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |

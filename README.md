@@ -1,12 +1,12 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.3.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.4.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 浙江大学玉泉校区 · 单人 3D 开放世界网页游戏
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 源码包含浙大玉泉与舟山校区
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -26,9 +26,17 @@
 - **接活**　开叉车给师兄码货，骑单车冲教七，撞翻路锥再甩开巡逻车。8 种载具、14 项委托，完成 5 项不同的常规委托即可解锁毕业巡游。
 - **留念**　找到 8 只校园猫，收集 30 枚纪念章，在 39 个取景点拍明信片。去教十一侧门拼一幅「玉泉记忆」，或从教十八起飞，把樱花、落日和雨夜校门拍成六格航拍照。
 
+## 去舟山划艇
+
+舟山校区由 [sadlywo](https://github.com/sadlywo) 通过 [PR #1](https://github.com/jc371115833-cmd/qiushi-city/pull/1) 贡献。启动本地游戏，或打开用这份源码构建的网页版。在玉泉标题页点右上角的「舟山校区」，选「皮划艇码头」出发。按 `E` 上艇，按 `Q` 开始计时挑战，穿过湖上的六道浮标。上岸后可以去圆池馆看船模，或从南门走到东海实验室。
+
+![舟山校区湖畔码头，橙色皮划艇前方的浮标赛道](docs/images/screenshots/zhoushan.jpg)
+
+步行时按空格跳跃。按 `N` 接取舟山委托，去东海实验室采样、骑单车送图纸或划艇过六道门。按 `C` 打开选角页，点「返回玉泉」。两校区独立存档，单文件版仅含玉泉。详见[舟山校区操作指南](docs/player/guide.md#舟山校区)。
+
 ## 快速开始
 
-**当前源码为 [v1.3.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.3.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
+**当前源码为 [v1.4.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.4.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
 
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
 
@@ -45,7 +53,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址即可在本地游玩。本地与线上站点的存档相互独立。
+打开终端显示的本机地址即可在本地游玩。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -65,7 +73,7 @@ npm run dev
 
 源码默认关闭统计。打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
 
-## 一起完善玉泉
+## 一起完善校园
 
 熟悉校园的同学可以[反馈地标偏差](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=map.md)，注明站在哪里、朝哪个方向看、哪处与现实不同。发现其他问题可以[提交反馈](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=bug.md)。
 

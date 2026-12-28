@@ -12,6 +12,37 @@ const view={visitor:randomUUID(),page:randomUUID(),event:'view'}
 const enter={...view,event:'enter',play:randomUUID(),seq:1,seconds:0}
 const t=Date.UTC(2026,11,28,15,59,0)/1000
 
+test('area-specific ids and totals remain distinct, including old Yuquan clients',ctx=>{
+  const multi={areas:{
+    yuquan:{...labels,name:'玉泉',path:'/'},
+    zhoushan:{jobs:{kayak:'划艇'},places:['南门','码头'],name:'舟山',path:'/zhoushan/'}
+  }}
+  const db=activity(':memory:',multi)
+  ctx.after(()=>db.close())
+  const zs={...enter,area:'zhoushan',page:randomUUID(),play:randomUUID()}
+  const job={event:'job_win',visitor:view.visitor,page:zs.page,play:zs.play,area:'zhoushan',attempt:randomUUID(),job:'kayak'}
+  for(const area of ['__proto__','unknown',null,{},false])assert.ok(!valid({...view,area},multi))
+  assert.ok(!valid({...job,area:'yuquan'},multi))
+  assert.ok(!valid({...job,extra:0},multi))
+  for(const e of [view,enter,{...view,area:'zhoushan',page:zs.page},zs,job,
+      {...view,event:'place',play:enter.play,place:0},
+      {...view,event:'place',area:'zhoushan',page:zs.page,play:zs.play,place:0}]){
+    assert.ok(valid(e,multi))
+    assert.ok(db.record(e,'手机',t))
+    assert.ok(!db.record(e,'手机',t))
+  }
+  assert.ok(db.record({...zs,event:'exit',seq:2,seconds:12},'手机',t+12))
+  const s=db.stats(1,t+12)
+  assert.deepEqual([s.pv,s.uv,s.players,s.games,s.duration,s.online],[2,1,1,2,6,1])
+  assert.deepEqual(s.areas,[
+    {name:'玉泉',pv:1,uv:1,players:1,games:1,duration:0,online:1},
+    {name:'舟山',pv:1,uv:1,players:1,games:1,duration:12,online:0}
+  ])
+  assert.deepEqual(s.places.map(p=>p.title).sort(),['玉泉 · 正大门','舟山 · 南门'])
+  assert.equal(s.jobs[0].title,'舟山 · 划艇')
+  assert.equal(db.stats(30,t+91*86400).games,0)
+})
+
 test('only the fixed event schema and known ids are accepted',()=>{
   for(const e of [view,enter,{...view,event:'place',play:enter.play,place:0}])assert.ok(valid(e,labels))
   for(const e of [null,{...view,url:'/'},{...view,visitor:'00000000-0000-0000-0000-000000000000'},
