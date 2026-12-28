@@ -22,8 +22,12 @@ const analytics=process.env.VITE_ANALYTICS==='1'
 // In CI and for new areas without a dedicated release suite, exercise the
 // production entry with an empty profile and only the packaged assets.
 async function checkEntry({browser,hosted,origin},area,offline=false){
-  const context=await browser.newContext({offline})
+  // On a software WebGL renderer even the first title frames can take
+  // seconds. Keep a landscape viewport and allow real pointer actions to
+  // settle without forcing clicks through the loading screen.
+  const context=await browser.newContext({offline,viewport:{width:960,height:540}})
   const page=await context.newPage()
+  if(process.env.CI)page.setDefaultTimeout(120000)
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
