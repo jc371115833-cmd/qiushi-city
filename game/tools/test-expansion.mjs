@@ -82,12 +82,12 @@ async function build(listed){
   return {files,page,bundle}
 }
 
-async function checkMenu(files){
+async function checkMenu(files,reducedMotion){
   const server=await serveSite(files)
   let browser
   try{
     browser=await startBrowser()
-    const page=await browser.newPage({hasTouch:true,viewport:{width:844,height:390}})
+    const page=await browser.newPage({hasTouch:true,viewport:{width:844,height:390},reducedMotion})
     page.setDefaultTimeout(90000)
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
@@ -109,7 +109,7 @@ async function checkMenu(files){
     await page.locator('[data-switch-area]').waitFor()
     assert.equal(await page.locator('html').getAttribute('data-area'),initial.home)
     assert.deepEqual(errors,[])
-    console.log('三地切换、取消与触控返回通过')
+    console.log('三地切换、取消与触控返回通过',reducedMotion)
   }finally{
     server.close()
     await browser?.close()
@@ -160,7 +160,9 @@ try{
   const added=await build(true)
   assert.ok(added.page.equals(first.page),'注册新区域改变了单文件版')
   if(values.keep)await writeFile(join(temp,'expanded.zip'),added.bundle)
-  if(values.browser)await checkMenu(added.files)
+  if(values.browser){
+    for(const motion of ['no-preference','reduce'])await checkMenu(added.files,motion)
+  }
   console.log('只登记一项后，网页包、菜单、静态资源、署名和词典同步更新，单文件版不变')
   await write('areas.json',JSON.stringify(registry))
   const last=await build(false)
