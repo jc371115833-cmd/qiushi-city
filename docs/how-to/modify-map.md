@@ -14,7 +14,7 @@ node tools/arrivals.mjs 59 shot34
 node tools/scenery.mjs ysDoor ysTurn --people
 ```
 
-把需要对照的首轮图片另存到 `artifacts/` 下的独立目录，同名复拍会更新图片。只修字号、配色时，可以直接定位模型。遇到位置或通行偏差时，先查共享空间数据。
+把首轮图片另存到 `artifacts/` 下的独立目录，同名复拍会更新图片。修字号、配色时可直接定位模型。遇到位置或通行偏差时先查共享空间数据。增加或重命名地点时核对[旧档编号](../reference/codebase.md#存档兼容)、[首页](../../README.md)地点数量和[统计名称表](../reference/codebase.md#可选的游玩统计)。
 
 ## 按问题定位
 

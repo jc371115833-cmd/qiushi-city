@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.2.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.3.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -28,7 +28,11 @@
 
 ## 快速开始
 
+**当前源码为 [v1.3.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.3.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
+
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
+
+线上版使用随机浏览器标识统计访问、游玩时长、委托和地标到访。可在标题页点击「匿名统计」关闭。存档和照片留在本机。详见[统计与隐私](docs/how-to/deploy.md#指标与隐私)。
 
 **从源码启动**　安装 Git 和 [Node.js 24](https://nodejs.org/)，在终端运行以下命令。地图、模型和音频已随仓库提供。
 
@@ -39,7 +43,7 @@ npm ci
 npm run dev
 ```
 
-以上命令克隆主分支 `main`。需要固定版本时可按[部署指南](docs/how-to/deploy.md)获取 [v1.2.0 源码](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已有源码可以直接在 `game/` 目录运行最后两条命令。
+以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
 打开终端显示的本机地址即可在本地游玩。本地与线上站点的存档相互独立。
 
@@ -55,11 +59,11 @@ npm run dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run verify` | 文档与工具测试、类型检查、生产构建、模拟测试与导航检查 |
+| `npm run verify` | 文档、工具与统计服务测试、类型检查、生产构建、模拟测试与导航检查 |
 | `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
-从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
+源码默认关闭统计。打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
 
 ## 一起完善玉泉
 

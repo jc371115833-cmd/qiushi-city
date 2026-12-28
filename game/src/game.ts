@@ -284,7 +284,7 @@ export class Game{
   }
   begin(){
     this.send({type:'camera',yaw:0})
-    this.send({type:'place',name:'正大门',zone:'浙大路 38 号',first:false})
+    this.send({type:'place',placeId:0,name:'正大门',zone:'浙大路 38 号',first:false})
     if(!this.journal.intro){
       this.introTime=60
       this.journal.intro=true;this.save()
@@ -546,6 +546,7 @@ export class Game{
     if(j.id==='finale')this.overrideHour=18.35
     if(j.id==='cats')for(let i=0;i<CATS.length;i++)Object.assign(this.crowd.pets[i],CATS[i])
     this.routeCheck=0;this.marked='';this.updateRoute()
+    this.send({type:'jobState',id,status:'start'})
     this.sfx('ring')
     return true
   }
@@ -557,6 +558,7 @@ export class Game{
   private leaveJob(reason:'replace'|'abort'|'win'|'loss'){
     const a=this.active
     if(!a)return
+    this.send({type:'jobState',id:a.job.id,status:reason})
     this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
     if(a.job.id==='escape')this.clearHeat()
     if(a.cargo)this.stowForklift()
@@ -1310,7 +1312,7 @@ export class Game{
       if(first||next!==this.lastPlace&&this.gateCheck<=0){
         this.lastPlace=next
         this.gateCheck=6.1
-        this.send({type:'place',name:PLACES[next].name,zone:PLACES[next].zone,first})
+        this.send({type:'place',placeId:next,name:PLACES[next].name,zone:PLACES[next].zone,first})
       }
     }
     if(!this.active?.descent&&p.y-groundY(p.x,p.z)<2.87)SEALS.forEach(([x,z],i)=>{

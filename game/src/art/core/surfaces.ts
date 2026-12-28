@@ -1,34 +1,16 @@
 import * as T from 'three'
-import asphaltUrl from '../../textures/asphalt.webp'
-import stoneUrl from '../../textures/granite.webp'
-import grassUrl from '../../textures/grass.webp'
-import pavingUrl from '../../textures/paving.webp'
+import type {Textures} from './assets'
 import {leafAtlas} from '../landscape/foliage'
 import {cherries,gardenLamps} from '../../world/scenery/cherryBank'
 import {camphorProfile} from '../../world/scenery/gardens'
-import barkUrl from '../../textures/bark.webp'
-import brickUrl from '../../textures/brick.webp'
-import plasterUrl from '../../textures/plaster.webp'
-import skyUrl from '../../textures/sky.webp'
 import {gateSolids} from '../../world/streets/mainEntrance'
 import {standBox,banks} from '../../world/sports/stadium'
 import {buildings,type Campus} from '../../world/campus'
 import {rng,TAU,sin,cos,type Point} from '../../math'
 import {flatMat,basicMat,canvasMap,tileTexture,standardMat} from './mesh'
-const files={asphalt:asphaltUrl,stone:stoneUrl,grass:grassUrl,paving:pavingUrl,bark:barkUrl,brick:brickUrl,plaster:plasterUrl,sky:skyUrl}
-export async function textures(){
-  const loader=new T.TextureLoader(),out={} as Record<keyof typeof files,T.Texture>
-  await Promise.all((Object.keys(files) as Array<keyof typeof files>).map(async k=>{
-    const map=await loader.loadAsync(files[k])
-    out[k]=tileTexture(map,k==='sky'?1:4)
-    if(k==='sky')map.wrapT=T.ClampToEdgeWrapping
-  }))
-  return out
-}
-export type Textures=Awaited<ReturnType<typeof textures>>
 function aoMap(world:Campus){
-  const result=canvasMap(3072,2752,(c,canvas)=>{
-    c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height)
+  const result=canvasMap(3072,2752,c=>{
+    c.fillStyle='#fff';c.fillRect(0,0,3072,2752)
     c.scale(2,2);c.translate(550,1152)
     const random=rng(654)
     function spot(x:number,z:number,r:number,d:number,b:number){
@@ -116,7 +98,7 @@ function courtTiles(){
       grad.addColorStop(0,r()<.5?'#595a5813':'#ffffe316');grad.addColorStop(1,'#c6c5bb00')
       c.fillStyle=grad;c.fillRect(x-b,y-b,b*2,b*2)
     }
-    const img=c.getImageData(0,0,1024,1024)
+    const img=c.getImageData(0,0,c.canvas.width,c.canvas.height)
     for(let i=0;i<img.data.length;i+=4){
       const k=(r()+r()-.97)*43
       for(let j=0;j<3;j++)img.data[i+j]+=k

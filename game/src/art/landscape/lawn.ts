@@ -123,7 +123,7 @@ function paving(){
       }
       c.restore()
     }
-    const img=c.getImageData(0,0,512,512)
+    const img=c.getImageData(0,0,c.canvas.width,c.canvas.height)
     for(let i=0;i<img.data.length;i+=4){
       const k=(r()+r()-1)*37
       for(let j=0;j<3;j++)img.data[i+j]+=k

@@ -28,6 +28,7 @@ function checkPath(file,ref,base=path.dirname(file)){
 const pkg=json('game/package.json'),lock=json('game/package-lock.json')
 assert.equal(pkg.version,lock.version)
 assert.equal(pkg.version,lock.packages[''].version)
+assert.deepEqual(pkg.engines,lock.packages[''].engines,'同步 package.json 和锁文件中的 Node 版本')
 assert.equal(pkg.license,'MIT')
 assert.equal(pkg.license,lock.packages[''].license)
 assert.match(read('LICENSE'),/^MIT License\r?\n/)

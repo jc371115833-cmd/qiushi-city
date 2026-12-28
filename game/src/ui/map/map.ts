@@ -1,4 +1,5 @@
 import {viewport} from '../../client/viewport'
+import {drawingContext} from '../../client/drawing'
 import {MapGesture} from './gesture'
 import {HOSPITAL,serviceBlock,inpatientBlock} from '../../world/buildings/clinic'
 import {atrium,flow,link} from '../../world/buildings/westLabs'
@@ -39,9 +40,7 @@ function marker(c:Ctx,x:number,y:number,r:number,color:string,stroke=ink,lw=2){
   if(lw){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke()}
 }
 function mapLayer(){
-  const canvas=document.createElement('canvas')
-  canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale)
-  const c=canvas.getContext('2d')!
+  const c=drawingContext(Math.round(width*scale),Math.round(height*scale))
   c.scale(scale,scale);c.translate(-X,-Z)
   c.fillStyle=bg;c.fillRect(X,Z,width,height)
   // Trace contours from the same relief that the player walks on.
@@ -144,7 +143,7 @@ function mapLayer(){
     if(t.p.length){line(c,t.p,true);c.fillStyle='#d8c49c';c.fill()}
     else marker(c,t.x,t.z,1.99,'#e2c797',ink,.71)
   }
-  return canvas
+  return c.canvas
 }
 const labelOffset:Record<number,Point>={0:[0,13],4:[0,-11],8:[0,0],15:[0,18],14:[0,-16],18:[0,-17],20:[0,-9],21:[0,-9],11:[-21,7],19:[0,-9]}
 function label(c:Ctx,title:string,x:number,y:number,color=paper,size=13){

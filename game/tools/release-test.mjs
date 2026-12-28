@@ -18,7 +18,13 @@ for(const file of ['../LICENSE','node_modules/three/LICENSE','src/fonts/brush-li
 const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
 assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json','utf8')))
 const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
+const analytics=process.env.VITE_ANALYTICS==='1'
+let collected=0
 const server=createServer((req,res)=>{
+  if(analytics&&req.method==='POST'&&req.url==='/_qiushi'&&req.headers.origin===origin){
+    collected++
+    req.resume();res.writeHead(204);res.end();return
+  }
   const path=req.url.split('?')[0]
   const key=path.startsWith('/yuquan/')?(path.slice(8)||'index.html'):''
   if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
@@ -29,7 +35,8 @@ await new Promise((resolve,reject)=>{
   server.once('error',reject)
   server.listen(0,'127.0.0.1',()=>resolve())
 })
-const hosted='http://127.0.0.1:'+server.address().port+'/yuquan/'
+const origin='http://127.0.0.1:'+server.address().port
+const hosted=origin+'/yuquan/'
 let browser
 try{
   browser=await startBrowser()
@@ -98,7 +105,12 @@ try{
     await page.waitForFunction(()=>document.querySelector('#load').matches('.done[hidden]'),null,{timeout:60000})
     assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
     if(offline)assert.deepEqual(requests,[])
-    else assert.ok(requests.every(r=>r.startsWith(url))&&requests.length>=16)
+    else{
+      const assets=requests.filter(r=>r.startsWith(url))
+      assert.ok(assets.length>=16)
+      assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
+      assert.equal(collected>0,analytics)
+    }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()
   }
@@ -120,23 +132,65 @@ try{
     console.log('Mobile ZIP opened in landscape, mounted scooter and opened map')
     await finish()
   }
-  // A broken upload or a disabled GPU must offer a way out of the loader.
-  // Use separate contexts so expected failures never suppress gameplay errors.
-  for(const fault of ['script','stylesheet','webgl']){
-    const page=await browser.newPage({viewport:{width:390,height:844}})
-    if(fault==='webgl')await page.addInitScript(()=>{
+  // Missing optional art, fonts and large drawing buffers must not block play.
+  {
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+    const failures=[],fonts=new Set(),images=new Map()
+    page.on('pageerror',e=>failures.push(e.message))
+    await page.addInitScript(()=>{
       const original=HTMLCanvasElement.prototype.getContext
+      window.refusedBuffers=0
       HTMLCanvasElement.prototype.getContext=function(name,...args){
-        if(name==='webgl2')return null
+        if(name==='2d'&&this.width*this.height>2_000_000){
+          window.refusedBuffers++
+          return null
+        }
         return original.call(this,name,...args)
       }
     })
+    await page.route('**/assets/*',route=>{
+      const path=new URL(route.request().url()).pathname
+      if(/\.(woff2|ttf)$/.test(path)){
+        fonts.add(path);return route.abort()
+      }
+      if(path.endsWith('.webp')){
+        const attempts=(images.get(path)??0)+1
+        images.set(path,attempts)
+        if(!path.includes('/grass-')||attempts===1)return route.abort()
+      }
+      return route.continue()
+    })
+    await page.goto(hosted,{waitUntil:'domcontentloaded'})
+    await page.locator('#load.done').waitFor({state:'attached',timeout:90000})
+    await page.locator('[data-act=start]').tap()
+    await page.locator('#hud').waitFor()
+    assert.equal(fonts.size,2)
+    assert.equal([...images.values()].filter(n=>n===2).length,8)
+    assert.ok(await page.evaluate(()=>window.refusedBuffers>=2))
+    assert.deepEqual(failures,[])
+    console.log('Startup fallback for textures, fonts and oversized drawing buffers')
+    await page.close()
+  }
+  // A broken upload or a disabled GPU must offer a way out of the loader.
+  // Use separate contexts so expected failures never suppress gameplay errors.
+  for(const fault of ['script','stylesheet','webgl','canvas']){
+    const page=await browser.newPage({viewport:{width:390,height:844}})
+    if(fault==='webgl'||fault==='canvas')await page.addInitScript(context=>{
+      const original=HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext=function(name,...args){
+        if(name===context)return null
+        return original.call(this,name,...args)
+      }
+    },fault==='webgl'?'webgl2':'2d')
     else await page.route('**/assets/*',route=>route.request().resourceType()===fault?route.abort():route.continue())
     await page.goto(hosted,{waitUntil:'domcontentloaded'})
     const error=page.locator('#load.error')
     await error.waitFor({timeout:30000})
-    assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:/assets/)
-    await error.getByText('重新载入').waitFor()
+    assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:fault==='canvas'?/内存/:/assets/)
+    const role=fault==='script'||fault==='stylesheet'?'link':'button'
+    const retry=error.getByRole(role,{name:'重新载入',exact:true})
+    await retry.waitFor()
+    assert.ok(await retry.isEnabled())
     console.log('Startup recovery',fault)
     await page.close()
   }

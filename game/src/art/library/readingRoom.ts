@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {drawingContext} from '../../client/drawing'
 import {Batch,Geo,canvasMap,flatMat,tileTexture} from '../core/mesh'
 import {fronts,Front} from '../core/front'
 import type {Surfaces} from '../core/surfaces'
@@ -35,9 +36,7 @@ export function porcelain(){
   return flatMat({map})
 }
 export function glazing(){
-  const mask=document.createElement('canvas')
-  mask.width=2048;mask.height=512
-  const lights=mask.getContext('2d')!
+  const lights=drawingContext(2048,512)
   lights.fillStyle='black';lights.fillRect(0,0,2048,512)
   const r=rng(5125)
   const map=canvasMap(2048,512,c=>{
@@ -83,7 +82,7 @@ export function glazing(){
       for(const ctx of [c,lights])ctx.restore()
     }
   })
-  const night=new T.CanvasTexture(mask)
+  const night=new T.CanvasTexture(lights.canvas)
   night.colorSpace=T.SRGBColorSpace
   return flatMat({map,emissiveMap:night,emissive:0xffffff,emissiveIntensity:0})
 }

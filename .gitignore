@@ -16,6 +16,17 @@
 !/deploy/deploy.ps1
 !/deploy/rollback.ps1
 
+# Public collector sources only. Generated labels and owner files stay local.
+!/deploy/analytics/
+/deploy/analytics/*
+!/deploy/analytics/*.mjs
+!/deploy/analytics/*.sh
+!/deploy/analytics/*.html
+!/deploy/analytics/*.example
+!/deploy/analytics/compose.yaml
+!/deploy/analytics/Dockerfile
+!/deploy/analytics/.dockerignore
+
 # Local installs, input imagery, test output and build caches
 node_modules/
 /game/dist/

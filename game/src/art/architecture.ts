@@ -160,7 +160,7 @@ function exteriorSheet(){
       }
       c.restore()
     }
-    const data=c.getImageData(0,0,2048,2048)
+    const data=c.getImageData(0,0,c.canvas.width,c.canvas.height)
     for(let i=0;i<data.data.length;i+=4){
       const k=(random()-.5)*16
       data.data[i]+=k;data.data[i+1]+=k;data.data[i+2]+=k

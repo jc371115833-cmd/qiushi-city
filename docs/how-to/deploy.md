@@ -10,7 +10,7 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-从[版本记录](../../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已在目标版本的仓库中可跳过克隆。
+**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 只有复现旧包才需要在新目录检出历史标签。以下命令以 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0) 为例，其他版本从[版本记录](../../CHANGELOG.md)选择。
 
 ```sh
 git clone --branch v1.2.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
@@ -35,7 +35,7 @@ npm run release
 | --- | --- |
 | `npm run build` | 类型检查和网页构建，结果在 `game/dist/`。可用 `npm run preview` 本机预览 |
 | `npm run package:local` | 执行 `npm run verify`，生成下列三份文件，不启动浏览器 |
-| `npm run release` | 先执行 `npm run package:local`，再实测禁网打开单文件、从子目录运行 ZIP、下载署名和地图、拍照、演出、存档恢复与异常加载 |
+| `npm run release` | 先执行 `npm run package:local` 和隐私检查，再实测禁网打开单文件、从子目录运行 ZIP、下载署名和地图、拍照、演出、存档恢复与异常加载 |
 
 ```text
 release/
@@ -85,13 +85,15 @@ yuquan-osm-odbl.json
 | --- | --- |
 | 双击解压后的入口停住 | 浏览器对本地模块有限制。使用双击版或通过 HTTP 访问网页版 |
 | 提示游戏文件未载入 | 检查 `assets/` 是否一并上传、子目录末尾斜杠、脚本类型和缓存 |
+| 贴图退回纯色或字体变化 | 检查 WebP 和字体请求。网络恢复后重新载入即可，不用删除存档 |
+| 提示画布或图形内存不足 | 关闭其他占用内存的标签页，在系统浏览器单独打开。记录设备、浏览器和出错步骤 |
 | 提示需要 WebGL 2 | 开启硬件加速，关闭占用显存的页面，用支持 WebGL 2 的浏览器重试 |
 | 仍是旧标题或旧模型 | 核对入口响应、代理缓存、`YUQUAN.txt` 版本和脚本哈希 |
 | 有声音但很卡 | 在设置里切换「流畅」画质，关掉其他高负载页面，记录设备与出现问题的地点 |
 
 ## Docker 发布与回退
 
-已有静态站点时可直接使用[网页版 ZIP](#2-准备站点)。下面介绍可选的容器发布流程，先在测试机验收，再把同一镜像交给源站。**游戏源码与部署模板分别固定版本。** 例如 `v1.2.0` 可生成游戏包，但没有 `deploy/`。从含[部署模板](../../deploy/)的已审核提交取得脚本，记录两份提交号。
+已有静态站点时可直接使用[网页版 ZIP](#2-准备站点)。下面介绍可选的容器发布流程，先在测试机验收，再把同一镜像交给源站。游戏源码和[部署模板](../../deploy/)优先取自同一已审核提交。复现 `v1.2.0` 等缺少 `deploy/` 的旧版时才另外取脚本，并记录两份提交号。
 
 ### 在测试机构建
 
@@ -139,3 +141,39 @@ $server = @{ Target = $sshAlias; ExpectedHost = $linuxHost; InstallRoot = '/opt/
 当前脚本从 `release/求是之城-双击游玩.html` 读取游戏。打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。
 
 脚本仅绑定匹配网卡的 `10.x` 地址和 `8765` 端口，只返回游戏单文件。预览使用 HTTP，没有访问口令，可连接到本机该端口的 `10.x` 设备都可能打开游戏。无线网隔离、防火墙或学校网络策略可能使同学无法连接。请遵守所在网络的使用规定。
+
+## 私有游玩统计（可选）
+
+普通静态站点不需要这一节。默认构建和离线单文件均不发送统计请求。仅在已有同源收集入口时才给网页包启用统计。玩家无需登录。
+
+### 验证与构建
+
+在仓库根目录执行。统计后台使用 Node.js 24 和独立的 Docker Compose 项目。
+
+```sh
+cd game
+npm run test:analytics
+npm run test:privacy
+npm run analytics:labels
+cd ../deploy/analytics
+docker build -t qiushi-metrics:local .
+```
+
+- [名称表生成器](../../game/tools/analytics-labels.ts)从本次游戏源码生成 `deploy/analytics/labels.json`。不提交该文件。委托或地标有变更时，使用同一份源码重建统计镜像，保留旧地标编号和旧镜像。正式发布时把 `local` 换成唯一标签。
+- [Compose](../../deploy/analytics/compose.yaml) 使用已验证的 Linux amd64 本地镜像，禁止运行时自动拉取。首次准备 `postgres:16-alpine` 和 `ghcr.io/umami-software/umami:3.5.1` 时核实镜像 ID 与 Compose 标签中的摘要前缀一致，再以文件中的名称打标。若上游镜像变更，从已有归档恢复，或在隔离项目重新验证后更新引用。
+- 在测试站点确认收集和权限正确，再进入 `game/`，仅在本次进程设置 `VITE_ANALYTICS=1`，执行 `npm run release`。例如 Bash 运行 `VITE_ANALYTICS=1 npm run release`。PowerShell 可在新终端设置 `$env:VITE_ANALYTICS='1'` 后运行，完成后关闭该终端。不要把环境值写入公开仓库。
+
+### 首次安装与更新
+
+1. 仅新建空库时，在仓库外的私有目录放置 Compose 和[初始化脚本](../../deploy/analytics/bootstrap.sh)。用密码管理器生成高强度密码，仅将 bcrypt 哈希写到管理员可读的 `owner.hash`，成本系数 12，使用 `$2a$` 或 `$2b$` 格式。切勿把明文放入脚本或命令行。
+2. 设置 `GAME_ORIGIN` 为完整的 HTTPS 来源，不带路径或末尾斜杠。本地测试可用 HTTP 回环地址。将 `ADMIN_HOST` 设为 SSH 客户端的本地入口，如 `127.0.0.1:18745`，`METRICS_TAG` 设为已构建的镜像标签。运行 `bash bootstrap.sh`，核对唯一账号为 `owner`。保护生成的 `.env`，移除临时哈希后执行 `docker compose up -d --wait`。
+3. 按[源站示例](../../deploy/analytics/origin.conf.example)和[网关示例](../../deploy/analytics/gateway.conf.example)配置允许的地址。仅在游戏 HTTPS 站点增加精确匹配的 `POST /_qiushi`，在 http 块声明示例中的限流区。禁止缓存该请求。逐级检查 `nginx -t` 后平滑加载。不要转发管理端口、Umami 或数据库。
+4. 更新前备份 PostgreSQL、活动库和密钥，先验证隔离恢复。SQLite 使用 WAL，运行中使用在线备份或 `VACUUM INTO`。复用原 Compose 项目名、数据卷和密钥，更新镜像标签后执行 `docker compose up -d --wait`，不要重跑初始化。要停用时，先切换普通静态包，再撤掉收集路由、停止统计容器，保留数据卷。
+
+### 指标与隐私
+
+从本机执行 `ssh -N -L 127.0.0.1:18745:127.0.0.1:12004 <SSH主机别名>`，再访问 `http://127.0.0.1:18745/campus`。Umami 在同一地址的根路径。保持管理员名 `owner`，禁用公开分享。未登录访问 `/campus/data?days=1` 应返回 401，公网访问该路径应返回 404。测试环境还要核对[统计开关与中断](testing.md#统计与隐私)。
+
+- [游戏客户端](../../game/src/client/analytics.ts)用独立的随机浏览器标识，90 天到期。关闭统计会移除此标识。浏览器启用 DNT 或 GPC 时跳过上报。请求不携带存档、照片、学号、精确坐标或页面参数。
+- [接收服务](../../deploy/analytics/server.mjs)只接受固定事件和已知委托、地标。向内部 Umami 发送固定站点路径及浏览器类型信息，不转发玩家 IP、Cookie 或登录头。Umami 数据独立管理，统计服务的清理任务不删除 PostgreSQL 数据。
+- [游戏报表](../../deploy/analytics/activity.mjs)按北京时间统计，保留最近 90 天的活动记录。浏览量、开局人数和仍在游玩的人数分开计算。地标每局计一次。前台约每 15 秒发一次心跳，50 秒无更新即离线。意外断网可能少计时长。次日留存按首次开局的第二个自然日再次开局计算，跨午夜的心跳不算新开局。跨设备或清除站点数据会影响去重。

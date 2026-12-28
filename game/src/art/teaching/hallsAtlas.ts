@@ -4,6 +4,7 @@
  * One shared colour sheet and a matching emissive sheet keep each hall in one batch.
  */
 import * as T from 'three'
+import {drawingContext} from '../../client/drawing'
 
 export const Cell = {
   smooth: 0, stone: 1, brick: 2, paleBrick: 3, barrel: 4, petal: 5, grate: 6, panel: 7,
@@ -28,19 +29,13 @@ function random(seed: number) {
 }
 
 type Ctx = CanvasRenderingContext2D
-const makeSheet = (shrink = 1) => {
-  const c = document.createElement('canvas')
-  c.width = pitch * side / shrink
-  c.height = pitch * side / shrink
-  return c
-}
-
 function paintSheets() {
-  const day = makeSheet(), night = makeSheet(2)
-  const c = day.getContext('2d')!, n = night.getContext('2d')!
+  const size = pitch * side
+  const c = drawingContext(size, size), n = drawingContext(size / 2, size / 2)
+  const day = c.canvas, night = n.canvas
   const rng = random(563983)
   const select = (ctx: Ctx, slot: number) => {
-    const scale = ctx === n ? .5 : 1
+    const scale = ctx.canvas.width / size
     ctx.setTransform(scale, 0, 0, scale, (slot % side) * pitch * scale, Math.floor(slot / side) * pitch * scale)
   }
   function tile(slot: number, bg?: string) {
@@ -424,8 +419,10 @@ function paintSheets() {
         const sy = Math.floor(glass / side) * pitch + pad
         const x = paired ? 42 + 89 * j : 51
         const w = paired ? 83 : 154
-        c.drawImage(day, sx, sy, span, span, x, top, w, lineHeight * .55)
-        n.drawImage(night, sx * .5, sy * .5, span * .5, span * .5, x, top, w, lineHeight * .55)
+        for (const ctx of [c, n]) {
+          const scale = ctx.canvas.width / size
+          ctx.drawImage(ctx.canvas, sx * scale, sy * scale, span * scale, span * scale, x, top, w, lineHeight * .55)
+        }
       }
     }
     end()

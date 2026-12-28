@@ -57,7 +57,7 @@ export function pingFinish(){
   }
   const grain=tileTexture(canvasMap(512,512,c=>{
     c.fillStyle='#f6f2ef';c.fillRect(0,0,512,512)
-    const p=c.getImageData(0,0,512,512)
+    const p=c.getImageData(0,0,c.canvas.width,c.canvas.height)
     for(let i=0;i<p.data.length;i+=4){
       const n=26*random()-17
       for(let j=0;j<3;j++)p.data[i+j]+=n
