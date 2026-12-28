@@ -1,0 +1,74 @@
+# 源码和数据速查
+
+[文档首页](../README.md) · [运行原理](../explanation/architecture.md) · [改玩法](../how-to/gameplay.md) · [改地图](../how-to/modify-map.md) · [测试组](test-suites.md)
+
+## 源码入口
+
+源码路径相对 [game/src/](../../game/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
+
+| 要找的内容 | 文件与符号 |
+| --- | --- |
+| 启动和一帧的调度 | [main.ts](../../game/src/main.ts) 的 `begin`、`mode`、`act`、`render`、`events`、`checkpoint` |
+| 游戏状态和操作 | [game.ts](../../game/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
+| 玩法配置 | [content.ts](../../game/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/src/environment.ts) 定义天气、画质及其校验 |
+| 活动规则 | [activities/](../../game/src/activities/) 下的 `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩等、`remote` 遥控车、`concert` 演出、`flight` 教十八航拍 |
+| 移动与人车 | [simulation/](../../game/src/simulation/) 的 `motion.ts` 处理步行、驾驶和滑翔，`vehicleSpecs.ts` 定义车身尺寸和座位，`crowd.ts` 管行人、交通和停车，`pursuit.ts` 管追逐，`playground.ts` 管球和道具 |
+| 地点和空间规则 | [world/](../../game/src/world/) 的 `places.ts` 管到达点、图钉和取景，`campus.ts` 注册碰撞，`shelter.ts` 判室内遮雨，`access.ts` 配置取车提示和复位出口。基础地图与高程在 [data/](../../game/src/data/) |
+| 搜索与路线 | [navigation/](../../game/src/navigation/) 的 `directory.ts` 管检索与别名，`navigation.ts` 算路径，`directions.ts` 生成转向指引，`roomRoute.ts` 处理图书馆室内，`trailMap.ts` 管山路换乘，`wayfinding.ts` 管导视牌。行人路线另见 `crowd.ts` |
+| 可见场景 | [art/](../../game/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/src/art/core/) 存放共用网格、材质、光照和天空 |
+| 浏览器设备 | [client/](../../game/src/client/) 的 `input.ts`、`viewport.ts`、`camera.ts`、`driverView.ts`、`renderPace.ts`、`sound.ts` 依次负责输入、视口、镜头、驾驶视角、渲染节奏和音频 |
+| 玩家界面 | [ui/](../../game/src/ui/) 的 `templates.ts`、`hud.ts`、`panels.ts` 分别负责界面模板、屏幕提示、菜单。`map/`、`games/`、`media/`、`styles/` 分别放地图、活动界面、相机与成绩卡、样式 |
+| 共用工具 | [math.ts](../../game/src/math.ts) 数学和几何，[format.ts](../../game/src/format.ts) 显示格式。[distribution.ts](../../game/src/distribution.ts) 为[网页构建](../../game/tools/build.mjs)和[手册下载](../../game/src/ui/handbook.ts)生成相同的署名与地图数据，不依赖 Node 或 DOM |
+| 验证和离线工具 | [tests/](../../game/tests/) 模拟测试与测试页面，[tools/qa/](../../game/tools/qa/) 浏览器专项，[tools/views/](../../game/tools/views/) 复拍机位，[tools/map/](../../game/tools/map/) 地图生成脚本 |
+
+## 存档兼容
+
+[save.ts](../../game/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
+
+| 键 | 类型与默认值 | 读写入口 |
+| --- | --- | --- |
+| `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
+| `yuquan.v1.options` | `Options`、`defaults()` | `restore(OPTIONS, defaults())` 读取，`persistOptions()` 返回写入是否成功 |
+
+进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。存储空间不足时，后续写入可重试。设置单独写入，不使用进度的原文比对。
+
+### 哪些值标识同一项内容
+
+下标从 0 开始。按下标保存的集合应在末尾追加，调整顺序会让旧编号指向别的内容。按名称或字符串标识保存的项目，改名时需要在校验过滤前迁移旧值。
+
+| 进度字段 | 编号或名称的来源 |
+| --- | --- |
+| `places`、`photos`、`seals`、`cats`、`buddy` | [places.ts](../../game/src/world/places.ts) 的 `PLACES`、`PHOTOS`、`SEALS`、`CATS` 下标。`places` 始终包含正大门 0，`buddy` 是猫的下标，-1 表示未选择 |
+| `outfit`、`rides` | [content.ts](../../game/src/content.ts) 中的服装下标和 `rideOrder` 中的载具字符串 |
+| `jobs` | `JobId` 字符串映射到 `time`、`best`、`medal`、`count`。仅恢复 `JOBS` 内已知委托。[badgeCount](../../game/src/progress.ts) 统计不同的常规委托，排除 `finale` |
+| `achievements` | [progress.ts](../../game/src/progress.ts) 中的成就名。`badgeStatus().earned` 包括已获的旧奖，`complete` 只看当前目标是否达成 |
+| `aerial` | [航拍机位 frames](../../game/src/activities/flight/shots.ts) 的下标，与普通相册独立。六格小图只存内存，回标题清空 |
+| `teas`、`dishes`、`canteen` | [杯贴](../../game/src/activities/delivery/errands.ts)与[节气菜](../../game/src/activities/dining/seasons.ts)用下标。[怡膳堂](../../game/src/activities/dining/tables.ts)用去重后的窗口名，两处怡家馆共用一枚章 |
+| `latte` | 按[图案顺序](../../game/src/activities/dining/latte.ts)保存各图案最高分，当前为三个 0 到 100 的整数。端走才结算，草稿和导出图片不入档 |
+| `bookBest`、`bookNotes` | 按[图书馆故事](../../game/src/activities/study/margins.ts)顺序保存成绩和书签，分别由 `validBest`、`validNotes` 校验 |
+| `lap`、`hillLap` | 竞速和长板下坡回放，每秒采样 10 次。帧损坏或长度越界时丢弃整段回放，已通过校验的成绩保留 |
+| `rc`、`bikeRuns` | [遥控车](../../game/src/activities/remote/rcCourse.ts)按赛道标识校验成绩和轨迹。[骑行](../../game/src/activities/sports/cycling.ts)按委托标识校验分段时间和轨迹，分段数须与旗门数一致 |
+| `swimBest`、`gigs` | [游泳](../../game/src/activities/sports/swim.ts)按 `sprint`、`practice` 记录时间，[演出](../../game/src/activities/concert/encore.ts)按 `groove`、`solo` 记录成绩 |
+
+完整字段以 `Journal` 和 `Options` 为准。旧档样例见[存档测试](../../game/tests/save.test.ts)，扩充集合后保留奖项的样例见[成就测试](../../game/tests/progress.test.ts)。
+
+## 坐标与高度
+
+世界距离用米，`yaw` 用弧度。正大门附近为原点，面朝图书馆为 −Z，右侧为 +X，向上为 +Y。[move](../../game/src/math.ts) 中 `yaw = 0` 朝 −Z，`π/2` 朝 +X。局部轴沿大草坪布置，地理投影的 20.1° 旋转见 [bake_map.py](../../game/tools/map/bake_map.py) 的 `project`。车身使用另一套局部轴，车头为 +Z，驾驶员左侧为 +X。
+
+| 接口 | 高度基准 |
+| --- | --- |
+| [padY、abovePad](../../game/src/world/grades.ts) | `padY(x,z)` 从拟合网格插值得到建筑基面。`abovePad(p)` 等于脚底世界高度减去当地基面 |
+| [groundY](../../game/src/world/relief.ts) | 室外地表的世界高度，包括局部台阶、池岸、折桥和山路。可能低于相邻建筑基面 |
+| [Campus](../../game/src/world/campus.ts) | `solid` 的顶和底相对指定的 `datum`，默认用判定点的 `padY`。`post` 从 `groundY` 起算。`roof` 和 `ceiling` 接收世界高度。`hit` 的可选 `y` 也用世界高度，省略则取 `padY` |
+| [placeOnGrades](../../game/src/art/core/grading.ts) | 普通静态模型按基面抬高。已用绝对高度定位的根节点标记 `userData.surveyed = true`。实例化网格在生成时处理高度 |
+
+### 地点与镜头
+
+[places.ts](../../game/src/world/places.ts) 中，`PLACES` 是可站立的到达点，`PINS` 是同编号的地图图钉，`driveEntrances` 列出部分驾驶入口。`PHOTOS` 有独立编号、目标和取景位，不能用地点下标代替。
+
+- 常用地点包括田径场 8、二食堂 12、四食堂 57、怡膳堂 59、民族餐厅 60、乒乓球房 63、教十八 65、校庆倒计时 148。
+- 图书馆北池「团结」是地点 29、影集 9，南池「向上」是地点 30、影集 10。[屋顶](../../game/src/world/buildings/libraryCrown.ts)、[花境](../../game/src/world/buildings/libraryGarden.ts)和[两池](../../game/src/world/buildings/libraryPools.ts)提供空间参数，[可见模型](../../game/src/art/library/)与声音共用 `poolShow` 的时间和座位判定。
+- 碧玉池是地点 28、影集 7。[jadePond.ts](../../game/src/world/scenery/jadePond.ts) 提供碰撞、喷口速度、落点和浅水判定。[景观模型](../../game/src/art/landscape/)中的 `jadeStone`、`jadeGarden`、`jadeWater`、`jadeOptics` 分管石雕、绿化、水珠与水面。许愿倒计时只在当前局内生效。
+
+实景依据见[地图校核](../map/README.md)，落点、楼层和镜头的复测步骤见[修改地图](../how-to/modify-map.md)。

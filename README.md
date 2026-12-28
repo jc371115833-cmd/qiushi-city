@@ -1,25 +1,25 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.2.0](docs/images/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.2.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
-[![TypeScript](docs/images/typescript.svg)](game/tsconfig.json)
-[![Three.js](docs/images/three.svg)](game/package.json)
-[![代码许可 MIT](docs/images/license.svg)](LICENSE)
+[![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
+[![Three.js](docs/images/badges/three.svg)](game/package.json)
+[![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
 **浙江大学玉泉校区 · 单人 3D 开放世界网页游戏**
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
-[快速开始](#快速开始) · [玩法指南](docs/play.md) · [打包部署](docs/deployment.md) · [开发文档](docs/index.md) · [参与贡献](CONTRIBUTING.md)
+[快速开始](#快速开始) · [玩法指南](docs/player/guide.md) · [打包部署](docs/how-to/deploy.md) · [文档中心](docs/README.md) · [参与贡献](CONTRIBUTING.md)
 
-![GTA：求是之城实机画面，浙江大学玉泉校区正大门](docs/images/yuquan.jpg)
+![GTA：求是之城实机画面，浙江大学玉泉校区正大门](docs/images/screenshots/yuquan.jpg)
 
 ## 在玉泉，放学后做什么？
 
-| ![求是北路长板下坡](docs/images/downhill.jpg) | ![林荫道第一人称驾驶](docs/images/driving.jpg) |
+| ![求是北路长板下坡](docs/images/screenshots/downhill.jpg) | ![林荫道第一人称驾驶](docs/images/screenshots/driving.jpg) |
 | :---: | :---: |
 | **老师说最后一页** · 下坡换道，跳起来接讲义 | **第一人称驾驶** · 跟着仪表导航穿过林荫道 |
-| ![玉泉田径场终点线](docs/images/track.jpg) | ![永谦剧场的校园乐队](docs/images/theatre.jpg) |
+| ![玉泉田径场终点线](docs/images/screenshots/track.jpg) | ![永谦剧场的校园乐队](docs/images/screenshots/theatre.jpg) |
 | **课后操场** · 绕跑道一圈，上主席台歇会儿 | **永谦剧场** · 上台合奏《散场前再来一首》 |
 
 - **认路**　152 个地点、7 处校门和一整片有坡度的校园。搜「怡膳堂」走外梯上二楼，或跟着导航骑到老和山脚，再下车爬 719 阶。
@@ -39,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-以上命令克隆主分支 `main`。需要固定版本时可按[部署指南](docs/deployment.md)获取 [v1.2.0 源码](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已有源码可以直接在 `game/` 目录运行最后两条命令。
+以上命令克隆主分支 `main`。需要固定版本时可按[部署指南](docs/how-to/deploy.md)获取 [v1.2.0 源码](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
 打开终端显示的本机地址，点击「进入校园」。无需登录，进度自动保存在当前浏览器。
 
@@ -47,7 +47,7 @@ npm run dev
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `WASD` | `E` | `F` | `M` | `J` | `P` | `H` |
 
-**手机默认横屏**。点「横屏进入校园」，将手机向左横放。左手推摇杆移动，右手拖动视角。想竖着玩可以点标题页右上角的「竖屏玩」。更多操作与推荐路线见[玩家指南](docs/play.md)。
+**手机默认横屏**。点「横屏进入校园」，将手机向左横放。左手推摇杆移动，右手拖动视角。想竖着玩可以点标题页右上角的「竖屏玩」。更多操作与推荐路线见[玩家指南](docs/player/guide.md)。
 
 ## 测试与打包
 
@@ -59,18 +59,18 @@ npm run dev
 | `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
-从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。旧版直接写到仓库根目录。固定版本和上线检查见[部署与回退](docs/deployment.md)。
+从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。旧版直接写到仓库根目录。固定版本和上线检查见[部署与回退](docs/how-to/deploy.md)。
 
 ## 一起完善玉泉
 
 熟悉校园的同学可以[反馈地标偏差](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=map.md)，注明站在哪里、朝哪个方向看、哪处与现实不同。发现其他问题可以[提交反馈](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=bug.md)。
 
-欢迎 Fork 后提交 Pull Request。初次接手请看[项目交接指南](docs/index.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
+欢迎 Fork 后提交 Pull Request。初次接手请看[从启动到第一次测试](docs/tutorials/getting-started.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
-[代码结构](docs/development.md) · [测试指南](docs/testing.md) · [地图校核](game/地图校核.md) · [版本记录](CHANGELOG.md)
+[游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
 
 ## 许可与署名
 
-原创代码和配套文档采用 [MIT 许可](LICENSE)。地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，改编数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。字体、纹理、音频等详见[素材与署名](docs/assets.md)。
+原创代码和配套文档采用 [MIT 许可](LICENSE)。地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，改编数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。字体、纹理、音频等详见[素材与署名](docs/reference/assets.md)。
 
 本项目由玩家独立制作，与浙江大学、Rockstar Games 及相关品牌无隶属或授权关系。人物和剧情为虚构，地图经过游玩调整，请勿用作现实导航。

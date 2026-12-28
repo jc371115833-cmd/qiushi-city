@@ -1,7 +1,7 @@
 // Catch path errors that tsc misses, including Linux casing and imports made
 // inside Playwright page.evaluate(). Runs equally in a checkout or a source ZIP.
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync,statSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkDocs} from './check-docs.mjs'
@@ -22,6 +22,7 @@ function checkPath(file,ref,base=path.dirname(file)){
     if(!directories.has(parent))directories.set(parent,new Set(readdirSync(parent)))
     assert.ok(directories.get(parent).has(path.basename(p)),file+' 路径大小写不匹配 '+p)
   }
+  return target
 }
 
 const pkg=json('game/package.json'),lock=json('game/package-lock.json')
@@ -33,8 +34,11 @@ assert.match(read('LICENSE'),/^MIT License\r?\n/)
 assert.ok(read('game/NOTICE.txt').includes('{version}'),'署名文件缺少版本占位符')
 const current=read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) /m)
 assert.equal(current?.[1],pkg.version,'请在版本记录开头写本次更新')
-const docs=[...readdirSync('.'),...files('docs'),...files('.github'),'game/地图校核.md'].filter(f=>f.endsWith('.md'))
-const links=checkDocs(docs,pkg,checkPath)
+const docFiles=files('docs')
+const docs=[...readdirSync('.'),...docFiles,...files('.github'),...files('.cursor/rules'),
+  ...readdirSync('game').map(f=>'game/'+f)].filter(f=>/\.mdc?$/i.test(f))
+const assets=docFiles.filter(f=>f.startsWith('docs/images/')&&statSync(f).isFile())
+const links=checkDocs(docs,assets,pkg,checkPath)
 for(const script of suites.values())checkPath('game/package.json',script)
 
 let imports=0

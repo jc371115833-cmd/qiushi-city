@@ -50,7 +50,7 @@ test('a large import permits an explicit directory, never a similarly prefixed s
 
 test('the example in the AI guide names real files and passes the same checks as a commit',()=>{
   const root=new URL('../../',import.meta.url)
-  const guide=readFileSync(new URL('docs/ai-development.md',root),'utf8')
+  const guide=readFileSync(new URL('docs/how-to/develop-with-ai.md',root),'utf8')
   const example=guide.match(/^```text\r?\n([^\n]+: [^\n]+\r?\n\r?\n## 目的[\s\S]*?)^```/m)?.[1]
   assert.ok(example,'缺少完整的提交范例')
   const paths=[...example.matchAll(/`(game\/[^`\n]+)`/g)].map(([,file])=>file)

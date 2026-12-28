@@ -1,6 +1,8 @@
 # 校门、校园外沿与山路
 
-[返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
+[地图校核索引](../README.md) · [修改地图](../../how-to/modify-map.md) · [复查机位与路线](../../how-to/testing.md#地图和建模)
+
+正大门建筑、门扇和报告树见[校园中轴](central-axis.md#从玉古路进正门)。其余出入口的游戏通行范围可对照[校界与开口](../../../game/src/world/streets/perimeter.ts)。
 
 ## 正门外的玉古路东侧
 
@@ -15,13 +17,13 @@
 
 以 [校方图 49、50](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf) 的名字作为主名称。百度的“东1门”是小桥门，“东门”搜索结果中，求是路丁字路口的那一个是新桥门。两个门之间沿玉古路约 166 米。
 
-- [小桥门节点](https://www.openstreetmap.org/node/5356012208)可步行、骑行，机动车禁行。[卫星图](https://www.google.com/maps/@30.266143,120.1218509,19z/data=!3m1!1e3)与[玉古路 2017 年 9 月的街景](https://map.baidu.com/search/浙江大学玉泉校区小桥门/@13373339.41,3516591.25,21z,87t,160.67h#panoid=09025200121709061444554977O&panotype=street&heading=242.45&pitch=0.72&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200121709061444554977O)能辨认错开的过街线、约 6 米宽的斜向桥面、花箱和遮挡桥口的树。内侧雨棚、闸机及岗亭细部为推断。游戏中步行、自行车、滑板和小电驴能通过，汽车自动绕行车行门。
+- [小桥门节点](https://www.openstreetmap.org/node/5356012208)标注可步行、骑行，机动车禁行。[卫星图](https://www.google.com/maps/@30.266143,120.1218509,19z/data=!3m1!1e3)与[玉古路 2017 年 9 月的街景](https://map.baidu.com/search/浙江大学玉泉校区小桥门/@13373339.41,3516591.25,21z,87t,160.67h#panoid=09025200121709061444554977O&panotype=street&heading=242.45&pitch=0.72&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200121709061444554977O)能辨认错开的过街线、约 6 米宽的斜向桥面、花箱和遮挡桥口的树。内侧雨棚、闸机及岗亭细部为推断。游戏中步行、自行车、滑板和小电驴能通过，汽车自动绕行车行门。
 - [新桥门节点](https://www.openstreetmap.org/node/5356012204)与[卫星图](https://www.google.com/maps/@30.267554,120.1224587,20z/data=!3m1!1e3)可见其正对求是路。由[2015 年 3 月桥外侧全景](https://map.baidu.com/search/浙江大学玉泉校区小桥门/@13373396.86,3516767.35,21z,87t,72.92h#panoid=09025200001503250622291895X&panotype=street&heading=287.08&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200001503250622291895X)及[2023 年 2 月校内侧全景](https://map.baidu.com/search/浙江大学玉泉校区小桥门/@13373369,3516777,21z,87t,-75.27h#panoid=2302520012230227192404604OI&panotype=street&heading=75.26&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=2302520012230227192404604OI)交叉辨认南侧低矮白色门房、独立人行闸机、深色小岗亭和双向车道。桥宽约 10 米，由影像估计。门房和人行雨棚的形状与相对布置结合了两个时期。保留树人路上更靠校园里的[入口](https://www.openstreetmap.org/node/5356012205)和[出口](https://www.openstreetmap.org/node/5356012206)道闸。[原新桥门自提点已搬迁](https://zulg.zju.edu.cn/info/1297/8454.htm)，游戏取件玩法设在北门。
 
 ## 北门与西溪路
 
 - [西溪路北门夏季全景](https://map.baidu.com/@13373041.395,3517332.32,19z#panoid=09025200122207171403596635F&panotype=street&heading=215.83&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200122207171403596635F)与[冬季全景](https://map.baidu.com/@13373041.395,3517332.32,19z#panoid=2400390012221215165527732OI&panotype=street&heading=215.83&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=2400390012221215165527732OI)用于区分门口石柱、分隔栏、内侧通道和电工厂生产楼。图像年代为 2022 年，临时设施有取舍。[北门地物](https://www.openstreetmap.org/node/5139884937)位于路口内侧。[浙大后勤楼层记录](https://zulg.zju.edu.cn/info/1035/5577.htm)可核实 30 舍 12 层、31 舍 13 层，具体层高按同类建筑估算。
-- [北门对街旧影](https://map.baidu.com/@13373041.395,3517332.32,19z#panoid=09025200011603050852366919V&panotype=street&heading=32&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200011603050852366919V)显示低矮的商铺和后方庆丰新村住宅。[庆丰公寓临街照片](https://map.baidu.com/@13372926.695,3517447.47,19z#panoid=09025200122203101352591951H&panotype=street&heading=4.5&pitch=5.71&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200122203101352591951H)用于观察阳台和底层商铺形式。[住宅资料](https://m.fang.com/zf/hz/3_511208421.html)记录 18 层。街角店面单元按[西湖玉泉北门店](https://map.baidu.com/search/古茗(西湖玉泉北门店)/@13372926.695,3517447.47,19z)、[古茗门牌资料](https://hk.trip.com/restaurant/china/hangzhou/detail/restaurant-131617477/)、[1 点点门店资料](https://www.alittle-tea.com/storelocations/1/34/355/3254/?page=25)、[天猫小店](https://www.amap.com/place/B023B189GX)和[小林刺身](https://gs.ctrip.com/html5/you/foods/fooddetail/14/7095629.html)辨认。部分旧图仅作建筑参考，具体铺宽与相邻招牌为估计。
+- [北门对街旧影](https://map.baidu.com/@13373041.395,3517332.32,19z#panoid=09025200011603050852366919V&panotype=street&heading=32&pitch=0&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200011603050852366919V)显示低矮的商铺和后方庆丰新村住宅。[庆丰公寓临街照片](https://map.baidu.com/@13372926.695,3517447.47,19z#panoid=09025200122203101352591951H&panotype=street&heading=4.5&pitch=5.71&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=09025200122203101352591951H)用于观察阳台和底层商铺形式。[住宅资料](https://m.fang.com/zf/hz/3_511208421.html)记录 18 层。街角店面单元按[西湖玉泉北门店](https://map.baidu.com/search/古茗(西湖玉泉北门店)/@13372926.695,3517447.47,19z)、[古茗门牌资料](https://gs.ctrip.com/html5/you/foods/fooddetail/14/131617477.html)、[1 点点门店资料](https://www.alittle-tea.com/storelocations/1/34/355/3254/?page=25)、[天猫小店](https://www.amap.com/place/B023B189GX)和[小林刺身](https://gs.ctrip.com/html5/you/foods/fooddetail/14/7095629.html)辨认。部分旧图仅作建筑参考，具体铺宽与相邻招牌为估计。
 - [杭州网古荡站 C 口实景](https://hznews.hangzhou.com.cn/chengshi/content/2023-10/21/content_8632420.htm)与[站口轮廓](https://www.openstreetmap.org/way/1010987046)用于确定玻璃雨棚和电扶梯方向。
 
 ## 老和山门和山脊步道
@@ -42,3 +44,7 @@
 - [南门街景，2023 年 2 月](https://map.baidu.com/search/浙江大学玉泉校区南门/@13372605,3515990,21z,87t,-12.66h#panoid=2302520012230227194205744OI&panotype=street&heading=12.66&pitch=-0.06&l=21&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=2302520012230227194205744OI)可见两侧白墙灰瓦、黑铁门、门房、内侧蓝棚和开花的树。[屋顶影像](https://www.google.com/maps/@30.2613557,120.1154518,20z/data=!3m1!1e3)和[当地街巷民居照片](https://ak-d.tripcdn.com/images/100w0c000000641blACF5.jpg)给出联排屋顶与青芝坞建筑风格。南门外分组为估计，不能据此查找具体民宿。桩距为游戏调整，小型两轮载具可走中间通道。
 - [逸夫工商管理楼轮廓](https://www.openstreetmap.org/way/529020717)和[2014 年入口照片](https://commons.wikimedia.org/wiki/File:浙江大学逸夫工商管理楼-ZJU_Shaw_Business_Building.jpg)支持 L 形主体、白色瓷砖、逐层变化的弧窗、外机和半圆形楼梯间。窗格、遮阳板、总高及门厅进深近似重建。
 - [浙大校方楼群介绍](https://www.zju.edu.cn/2021/0319/c56948a2269541/pagem.htm)区分曹光彪主楼、东楼和西楼。[庭院正面](https://commons.wikimedia.org/wiki/File:ZU_Computer_Science_building_-_panoramio.jpg)、[中央门厅近照](https://commons.wikimedia.org/wiki/File:Yuquan_campus_73.JPG)和[侧翼](https://commons.wikimedia.org/wiki/File:Yuquan_campus_72.JPG)用来校对两翼开间、底层拱廊、石材门廊与玻璃弧带。前场较老照片差异较大，求是碑位置采用[地图地物](https://www.openstreetmap.org/node/14144103786)，门前台阶与侧翼尺寸为估计。
+
+## 校门复拍
+
+在 `game/` 运行 `node tools/arrivals.mjs 0 22 13 14 15 36 43` 核对七个地图落点。对照 `node tools/scenery.mjs xiaoWicket xinFront gateNorth gateSouth gateWest hikeEntry --people`，检查人行通道、车道和山脚下车点。上山导航见[坡地与交通](terrain.md#大草坪两侧道路和上山导航)。

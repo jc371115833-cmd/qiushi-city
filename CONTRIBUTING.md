@@ -1,6 +1,6 @@
 # 一起开发 GTA：求是之城
 
-[仓库首页](README.md) · [开发指南](docs/development.md) · [AI 提交说明](docs/ai-development.md) · [测试指南](docs/testing.md)
+[仓库首页](README.md) · [开发指南](docs/reference/codebase.md) · [AI 提交说明](docs/how-to/develop-with-ai.md) · [测试指南](docs/how-to/testing.md)
 
 ## 分工与分支
 
@@ -14,7 +14,7 @@
 git clone https://github.com/YOUR-ACCOUNT/qiushi-city.git
 cd qiushi-city
 git remote add upstream https://github.com/jc371115833-cmd/qiushi-city.git
-git remote -v
+git remote
 git fetch upstream --tags
 ```
 
@@ -26,7 +26,7 @@ git fetch upstream --tags
 
 仓库只长期保留 `main`。历史版本用[标签](CHANGELOG.md)固定。维护者日常在更新后的 `main` 工作。外部贡献者在自己的 Fork 建临时分支，向上游 `main` 提交 PR。需要多人并行或大型重构时也可以建临时分支。
 
-先[确认任务基线](docs/index.md#先确定手上的版本)。有未完成工作时，先协调或使用单独工作树。下面是外部贡献者修复坡道的示例，从仓库根目录执行。维护者直接在主分支工作时跳过 `git switch -c` 一行。
+先[确认任务基线](docs/tutorials/getting-started.md#确认手上的版本)。有未完成工作时，先协调或使用单独工作树。下面是外部贡献者修复坡道的示例，从仓库根目录执行。维护者直接在主分支工作时跳过 `git switch -c` 一行。
 
 ```sh
 git rev-parse --show-toplevel
@@ -47,15 +47,15 @@ npm run dev
 
 ## 代码和素材
 
-- 原创代码和配套文档按 [MIT](LICENSE) 贡献。请确认你有权这样提交。新增素材列明来源、作者、许可和修改方式，按[素材清单](docs/assets.md)更新游戏内外署名。地理数据库沿用 ODbL 1.0。
+- 原创代码和配套文档按 [MIT](LICENSE) 贡献。请确认你有权这样提交。新增素材列明来源、作者、许可和修改方式，按[素材清单](docs/reference/assets.md)更新游戏内外署名。地理数据库沿用 ODbL 1.0。
 - 请保持现有 TypeScript 风格、小范围改动和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。游戏依赖由 `game/package-lock.json` 固定，标记 `private` 用来防止误发到 npm。
 - 复现地图问题时优先提供游戏内截图、文字描述或公开资料链接。不要上传原始街景、可识别的个人影像、账号信息、存档或位置元数据。
 
 ## 验证与提交
 
-代码改动在 `game/` 执行 `npm run verify`，再按[测试指南](docs/testing.md)补充实测。纯文档修改核对命令与链接，说明省略了哪些测试。需要 AI 协助时从 [AGENTS.md](AGENTS.md) 开始，要求 AI 在提交前汇报完整差异。
+代码改动在 `game/` 执行 `npm run verify`，再按[测试指南](docs/how-to/testing.md)补充实测。文档修改按[文档维护约定](docs/README.md#维护这套文档)核对命令与链接，说明省略了哪些测试。需要 AI 协助时从 [AGENTS.md](AGENTS.md) 开始，要求 AI 在提交前汇报完整差异。
 
-下列命令从仓库根目录执行，示例路径请替换成你实际改过的文件。脚本使用 Node.js 标准库。
+先在仓库根用 `git status --short` 检查新增和删除的文件。下列命令从仓库根目录执行，示例路径请替换成你实际改过的文件。脚本使用 Node.js 标准库。
 
 ```sh
 git add -- game/src/world/grades.ts game/tests/grades.test.ts
@@ -71,8 +71,9 @@ node game/tools/commit-note.mjs draft
 node game/tools/commit-note.mjs check
 git commit -F "$(node game/tools/commit-note.mjs path)"
 git show --stat --oneline HEAD
-git push -u origin HEAD
 ```
+
+确认有推送权限、目标仓库和分支正确后，执行 `git push -u origin HEAD`。
 
 **可选的本地拦截**　读完 [.githooks/commit-msg](.githooks/commit-msg) 和[检查脚本](game/tools/commit-note.mjs)后，先查 `git config --show-origin --get core.hooksPath` 和 `.git/hooks/` 中是否已有自定义钩子。没有时可运行 `git config --local core.hooksPath .githooks`。已有钩子时将检查命令接入现有流程，避免覆盖同学的配置。克隆代码本身不会启用钩子。只在自己启用过且没有后续自定义设置时，用 `git config --local --unset core.hooksPath` 撤回。无需修改全局 Git 设置。
 

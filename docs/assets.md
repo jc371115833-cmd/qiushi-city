@@ -1,34 +1,5 @@
 # 素材与署名
 
-[交接入口](index.md) · [地图校核与参考链接](../game/地图校核.md) · [网页包说明](deployment.md)
+[查看完整的素材来源、许可和再分发说明](reference/assets.md)
 
-原创源代码、程序化模型的实现及配套文档采用 [MIT 许可](../LICENSE)。复制或分发时保留版权和许可声明。地理数据、字体及第三方素材分别按下表处理。仓库中出现的品牌、校名、校徽和其他标识归相应权利人所有。
-
-本项目独立制作，人物、剧情和驾驶规则均为虚构。实景照片、街景、视频与商业地图影像用于观察和比对，不随游戏分发。请勿将其加入可下载的素材或源码。
-
-## 随游戏使用的资源
-
-| 资源 | 来源和处理 |
-| --- | --- |
-| [yuquan.json](../game/src/data/yuquan.json)、[levels.json](../game/src/data/levels.json) | 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影和拟合后的改编数据库依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
-| [relief.json](../game/src/data/relief.json) | [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM terrain data courtesy of the U.S. Geological Survey. 山体约 30 米网格，校园内拟合网格间隔 3 米，精度有限 |
-| [groveSeeds.json](../game/src/data/groveSeeds.json)、[vergeSeeds.json](../game/src/data/vergeSeeds.json) | 程序化树木的固定采样起点和偏移，避免局部改路改变全校植被分布。数据生成与复核见[教学区分册](map/research.md) |
-| [场景模型](../game/src/art/)和[题字数据](../game/src/data/inscription.json) | 项目以代码构建几何、楼体、树木、标牌、人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
-| [纹理](../game/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。头像、猫、装备和服装图集由项目模型渲染 |
-| [音频](../game/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../game/src/client/sound.ts) 实时合成 |
-| [字体](../game/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../game/src/fonts/brush-lic.txt)和 [Barlow 许可](../game/src/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
-| Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../game/package.json) 和[锁文件](../game/package-lock.json) |
-| [文档截图](images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场和永谦演出，玩家指南为情人坡。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
-
-## 再分发
-
-- **源码和衍生版本**　保留根目录 [LICENSE](../LICENSE)、[NOTICE.txt](../game/NOTICE.txt) 以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
-- **网页包**　保留 `YUQUAN.txt` 和 `yuquan-osm-odbl.json`。地图数据库包含经过坐标投影、裁剪的道路与楼宇数据，以及拟合后的校园高程。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
-- **单文件版**　从标题页进入「制作与来源」，可导出地图数据和许可文本。离线文件不需要另行请求地图、字体或声音资源。
-
-## 维护方式
-
-- [图集工具](../game/tools/catalogue.mjs) 使用 [catalogue.html](../game/tests/catalogue.html) 渲染模型。运行 `node tools/catalogue.mjs garage` 会重写车辆图集。无参数会重建全部图集。仅在相关模型发生变化时生成，核对 `portraitOrder`、`rideOrder` 和样式中的格子顺序。
-- 永谦剧场的分发录音为 48 kHz 双声道、160 kbps。调整音轨要同步校准 [演出时钟](../game/src/activities/concert/song.ts)、两档节拍、暂停接回、结算及离线播放。
-- 引入新资源时记录原始页面、作者、许可、改动、输出路径和署名位置。来源不清的影像留在本地研究目录，不直接作贴图。
-- [制作与来源](../game/src/ui/handbook.ts) 提供「导出地图数据」与「保存许可全文」。[网页构建](../game/tools/build.mjs) 生成 `YUQUAN.txt` 和 `yuquan-osm-odbl.json`，[打包工具](../game/tools/pack.mjs) 将两者放进网页包。更新数据或署名时要同步核对游戏内导出与网页文件。
+早期网页包和离线版中的 `YUQUAN.txt` 指向本页。请保留这个地址，更新资料时编辑上面的资源清单。

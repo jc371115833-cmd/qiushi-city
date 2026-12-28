@@ -1,6 +1,6 @@
 # 生成与交付试玩包
 
-[项目文档](index.md) · [测试与排障](testing.md) · [素材与署名](assets.md)
+[项目文档](../README.md) · [测试与排障](testing.md) · [素材与署名](../reference/assets.md)
 
 **已有 `求是之城-网页包.zip` 时，直接从第二节开始。** 这是静态单人游戏。服务器只需提供文件访问，玩家无需 Node.js、数据库或账户。相机、存档和成绩卡都在浏览器内处理。
 
@@ -10,7 +10,7 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-从[版本记录](../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已在目标版本的仓库中可跳过克隆。
+从[版本记录](../../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已在目标版本的仓库中可跳过克隆。
 
 ```sh
 git clone --branch v1.2.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
@@ -91,6 +91,6 @@ yuquan-osm-odbl.json
 
 ## 可选的 Windows 校园网预览
 
-当前脚本从 `release/求是之城-双击游玩.html` 读取游戏。打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。
+当前脚本从 `release/求是之城-双击游玩.html` 读取游戏。打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。
 
 脚本仅绑定匹配网卡的 `10.x` 地址和 `8765` 端口，只返回游戏单文件。预览使用 HTTP，没有访问口令，可连接到本机该端口的 `10.x` 设备都可能打开游戏。无线网隔离、防火墙或学校网络策略可能使同学无法连接。请遵守所在网络的使用规定。

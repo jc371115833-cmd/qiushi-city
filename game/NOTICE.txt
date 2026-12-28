@@ -7,7 +7,7 @@ https://github.com/jc371115833-cmd/qiushi-city
 原创程序和配套文档采用 MIT 许可。地图数据库、字体、依赖和其他素材各按下述来源及许可处理。
 商标、校名、校徽及第三方标识归各自权利人所有，项目未获相关机构或品牌背书。
 Source code and accompanying documentation are available under the MIT License.
-See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/assets.md for asset provenance.
+See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/reference/assets.md for asset provenance.
 
 Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
 Adapted database under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/

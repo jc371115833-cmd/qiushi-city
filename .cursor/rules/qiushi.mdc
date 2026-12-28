@@ -3,4 +3,4 @@ description: GTA：求是之城的任务范围和 AI 提交前说明
 alwaysApply: true
 ---
 
-先阅读根目录 AGENTS.md、CONTRIBUTING.md 和 docs/ai-development.md。已有同学的变更必须保留。提交前逐文件列出实际变更、理由、验证、未测项、风险与回退，执行说明检查，并在授权范围内提交与推送。
+先阅读根目录 [AGENTS.md](../../AGENTS.md)，按[文档索引](../../docs/README.md)找到任务对应的代码和测试。按[AI 开发指南](../../docs/how-to/develop-with-ai.md)交代修改与验证，核对暂存说明，只在获得授权时提交或推送。
