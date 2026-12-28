@@ -33,11 +33,14 @@ assert.ok(!page.includes('data-destination="'),'离线版本不能提供在线�
 const catalog=readAreas()
 const files=await readSite('dist')
 verifySite(files,catalog)
-for(const name of Object.keys(files))files[name]=new Uint8Array(files[name])
-// ZIP stores a local date for every entry. A fixed date keeps identical builds identical.
-const bundle=zipSync(files,{level:8,mtime:new Date(2000,0,1)})
+// Filesystem enumeration differs between Windows and Linux. Fix both entry
+// order and ZIP local time so identical site contents produce the same ZIP.
+const names=Object.keys(files).sort()
+const entries=Object.fromEntries(names.map(name=>[name,new Uint8Array(files[name])]))
+const bundle=zipSync(entries,{level:8,mtime:new Date(2000,0,1)})
 const verify=unzipSync(bundle)
-for(const n of Object.keys(files))assert.deepEqual(files[n],verify[n])
+assert.deepEqual(Object.keys(verify),names)
+for(const name of names)assert.deepEqual(entries[name],verify[name])
 await writeRelease(releaseDir,page,bundle)
 console.log('输出目录',releaseDir)
 console.log('单文件 '+single+'   '+(Buffer.byteLength(page)/1048576).toFixed(2)+' MiB')
