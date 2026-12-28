@@ -10,6 +10,32 @@ try{
     await enter()
     await tap('map')
     await snap('findMap'+width)
+    const rect=await page.locator('#big-map').boundingBox()
+    const points=[.42,.58].map((ratio,id)=>({x:rect.x+rect.width*ratio,y:rect.y+rect.height*.47,id:id+1}))
+    assert.ok(await page.evaluate(pts=>pts.every(p=>document.elementFromPoint(p.x,p.y)?.id==='big-map'),points))
+    if(touch){
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        const dispatch=(type,touchPoints=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+        await dispatch('touchStart',points)
+        await dispatch('touchEnd')
+        assert.equal(await page.evaluate(()=>!client.map.select),true)
+        const zoom=await page.evaluate(()=>client.map.zoom)
+        await dispatch('touchStart',points)
+        await dispatch('touchMove',points.map(p=>({...p,x:p.x+(p.id===1?-18:18)})))
+        await page.waitForFunction(before=>client.map.zoom>before,zoom)
+        await dispatch('touchCancel')
+        await dispatch('touchStart',[points[0]])
+        await dispatch('touchCancel')
+      }finally{await cdp.detach()}
+    }else{
+      await page.mouse.move(points[0].x,points[0].y)
+      await page.mouse.down()
+      await key('Escape')
+      await key('m')
+      await page.mouse.up()
+    }
+    assert.equal(await page.evaluate(()=>client.map.full&&!client.map.select),true,'interrupted gestures cannot pick a destination')
     if(touch)await hit('#find-open')
     else{
       await key('/')
@@ -36,7 +62,7 @@ try{
     assert.equal(await page.evaluate(()=>client.g.waypoint.label),'小桥门')
     await tap('map')
     await hit('#find-open')
-    for(const [query,i] of [['毛像',27],['校医院',58],['古茗',69],['菜鸟',71]]){
+    for(const [query,i] of [['毛像',27],['校医院',58],['古茗',69],['杯中玉泉',12],['自由游泳',37],['我就在楼下',52],['双泉 北池',29],['菜鸟',71]]){
       await q.fill(query)
       assert.equal(await q.getAttribute('aria-activedescendant'),'place-'+i)
       if(touch)await hit('#place-'+i)

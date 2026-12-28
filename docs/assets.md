@@ -12,6 +12,7 @@
 | --- | --- |
 | [yuquan.json](../game/src/data/yuquan.json)、[levels.json](../game/src/data/levels.json) | 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影和拟合后的改编数据库依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
 | [relief.json](../game/src/data/relief.json) | [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM terrain data courtesy of the U.S. Geological Survey. 山体约 30 米网格，校园内拟合网格间隔 3 米，精度有限 |
+| [groveSeeds.json](../game/src/data/groveSeeds.json)、[vergeSeeds.json](../game/src/data/vergeSeeds.json) | 程序化树木的固定采样起点和偏移，避免局部改路改变全校植被分布。数据生成与复核见[教学区分册](map/research.md) |
 | [场景模型](../game/src/art/)和[题字数据](../game/src/data/inscription.json) | 项目以代码构建几何、楼体、树木、标牌、人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
 | [纹理](../game/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。头像、猫、装备和服装图集由项目模型渲染 |
 | [音频](../game/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../game/src/client/sound.ts) 实时合成 |

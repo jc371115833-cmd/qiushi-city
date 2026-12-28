@@ -6,7 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-GAME = Path(__file__).resolve().parents[2] / "求是之城-双击游玩.html"
+GAME = Path(__file__).resolve().parents[2] / "release" / "求是之城-双击游玩.html"
 NETWORK = ipaddress.ip_network("10.0.0.0/8")
 PORT = 8765
 MARKER = b"<!-- yuquan-after-class / self-contained -->"

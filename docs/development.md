@@ -19,11 +19,12 @@
 | [state.ts](../game/src/state.ts)、[content.ts](../game/src/content.ts)、[save.ts](../game/src/save.ts)、[progress.ts](../game/src/progress.ts) | 状态与事件、委托和解锁、存档及成就。纯数值工具见 [math.ts](../game/src/math.ts)、[format.ts](../game/src/format.ts) |
 | [world/](../game/src/world/) | 可复用的楼层、边界、路段、门洞和设施布局。`campus.ts` 注册碰撞，`places.ts` 维护导航点与取景位，[shelter.ts](../game/src/world/shelter.ts) 共享室内判定，[access.ts](../game/src/world/access.ts) 配置取车提示和复位出口 |
 | [simulation/](../game/src/simulation/) | `motion.ts` 处理步行、车和滑翔，`vehicleSpecs.ts` 定义车辆物理参数，`crowd.ts` 管人车，`pursuit.ts` 管追逐，`playground.ts` 管球与道具 |
-| [activities/](../game/src/activities/) | `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩、`remote` 遥控车、`concert` 演出 |
+| [activities/](../game/src/activities/) | `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩、`remote` 遥控车、`concert` 演出、`flight` 教十八航拍 |
 | [navigation/](../game/src/navigation/) | `directory.ts` 搜索，`navigation.ts` 路径与障碍，`directions.ts` 转向，`roomRoute.ts` 室内，`trailMap.ts` 山路换乘 |
 | [art/](../game/src/art/) | `city.ts` 组装，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管动态人物与车。`core/` 放网格、材质、光照、天空等共用部件，其他子目录按场景分组 |
 | [client/](../game/src/client/) | 输入、摄像机、驾驶视角、渲染节奏与音频。天气和画质选项见 [environment.ts](../game/src/environment.ts) |
 | [ui/](../game/src/ui/) | `hud.ts`、`panels.ts`、`map/`、`games/`、`media/` 和 `styles/` 分别处理提示、菜单、地图、活动、相机与成绩卡、样式 |
+| [distribution.ts](../game/src/distribution.ts) | [网页构建](../game/tools/build.mjs)和[手册下载](../game/src/ui/handbook.ts)共用的署名、地图数据序列化。保持独立于 Node 和 DOM |
 | [tests/](../game/tests/)、[tools/](../game/tools/) | 模拟测试和测试页面。`tools/qa/` 是浏览器专项，`tools/views/` 是复拍机位，`tools/map/` 是数据生成脚本 |
 
 空间尺寸和判定放在 `world/`，模型和室内图从那里读同一个参数。模拟层避免依赖 Three.js、DOM 和界面代码。活动需要游戏对象时用 `import type` 描述依赖，例如 [Seminar](../game/src/activities/study/seminar.ts)。调试可在开发地址后加 `?inspect`，查看 `window.client.g`、`window.client.rig`、`window.client.city` 和 `window.client.frameRate()`。
@@ -54,6 +55,12 @@
 **玉泉分馆外观**。`world/buildings/libraryCrown`、`libraryGarden` 和 `libraryPools` 分管屋顶高度、花境和两池。对应模型在 `art/library`。双泉由 `poolShow` 统一定时和判断座位，控制声音与 `doubleFountain`，不写存档。位置变化要同步核对地点 29、30 和影集 9、10。
 
 **碧玉池**。地点 28、影集 7。[池体尺寸与碰撞](../game/src/world/scenery/jadePond.ts)同时提供喷口速度、落点和浅水判定。石雕、绿化、水珠与水面分别由 `art/landscape/jadeStone`、`jadeGarden`、`jadeWater` 和 `jadeOptics` 生成。改动水线后同时复核镜像高度、浅水落地、关水过渡和纸翼。许愿倒计时只在当前游戏中保留。
+
+## 会话与输入的边界
+
+- `Game.leaveJob` 清理委托。中止和失败要恢复可操作状态，成功时允许继续滑翔。换任务和回标题由接收方安排出生点。`leaveLocation` 处理位置相关的活动，`travel` 清掉跳跃、道具和救援冷却。增添临时状态时同时检查[会话回归](../game/tests/session.test.ts)。
+- [Input](../game/src/client/input.ts) 分别记录键盘和各个触点。最后一个输入源正常松开才结算投掷。系统取消触点或丢失捕获要撤销蓄力。地图点选和双指缩放由 [MapGesture](../game/src/ui/map/gesture.ts) 单独判定，开关面板清除旧触点。
+- [crowd.ts](../game/src/simulation/crowd.ts) 的步行路线与玩家导航分开。修改路障、绿化、闸机和行人折点后，同时跑 [survey.test.ts](../game/tests/survey.test.ts) 和 `npm run test:routes`。
 
 ## 常见改动
 

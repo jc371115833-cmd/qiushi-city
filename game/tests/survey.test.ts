@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {Campus,buildings,greenIslands,water,roads,plazas} from '../src/world/campus'
 import {Game} from '../src/game'
-import {dist,inPoly,vec} from '../src/math'
+import {dist,inPoly,lerp,vec} from '../src/math'
 import {sites,sculptures,lawns,pitches,waters,landscapeFloor,bronzeCourt,bronzeBase,bronzeLevel,terrace,terraceLanding,terraceTop,terraceWalls,terracePots} from '../src/world/survey'
 import {PINS,PLACES,SPORTS,placeBuildings,RAMPS,JUMP_PADS} from '../src/world/places'
 import {gatesAt} from '../src/world/streets/entries'
@@ -45,6 +45,21 @@ test('the 1982 flagpole is on the east end of the lawn, with a separate landing 
   assert.equal(world.hit(x,z,.4,padY(x,z)+h+.1),null)
   assert.equal(world.hit(flagStop.x,flagStop.z,.64),null)
   assert.ok(flagStop.z>z&&dist(flagStop,flagPost)>10)
+})
+test('every pedestrian loop clears the mapped buildings, turnstiles, trees and lamps',()=>{
+  const {peers}=new Game(world).crowd
+  const routes=new Set(peers.filter(n=>n.route.length).map(n=>n.route))
+  assert.ok(routes.size>=55)
+  // Sample the closing segment too. The 5 cm margin covers the gaps
+  // between samples for a 26 cm pedestrian capsule.
+  for(const path of routes)for(const [i,a] of path.entries()){
+    const b=path[(i+1)%path.length],steps=Math.max(1,Math.ceil(dist(a,b)/.1))
+    for(let j=0;j<steps;j++){
+      const x=lerp(a.x,b.x,j/steps),z=lerp(a.z,b.z,j/steps)
+      const hit=world.hit(x,z,.31,undefined,1.7)
+      if(hit)assert.fail(`Pedestrian route hits ${hit.tag} at ${x}, ${z}`)
+    }
+  }
 })
 test('mounting a parked vehicle with no input cannot push either wheel out of scenery',()=>{
   const g=new Game(world),p=g.p

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checkDocs} from './check-docs.mjs'
 import ts from 'typescript'
 import {views} from './views/index.mjs'
 import {suites} from './browser-suites.mjs'
@@ -13,8 +14,8 @@ const read=file=>readFileSync(file,'utf8')
 const json=file=>JSON.parse(read(file))
 const files=dir=>readdirSync(dir,{recursive:true}).map(f=>dir+'/'+f.replaceAll('\\','/'))
 const directories=new Map()
-function checkPath(file,ref){
-  const target=path.normalize(ref.startsWith('/')?'game'+ref:path.join(path.dirname(file),ref)).replace(/\/$/,'')
+function checkPath(file,ref,base=path.dirname(file)){
+  const target=path.normalize(ref.startsWith('/')?'game'+ref:path.join(base,ref)).replace(/\/$/,'')
   assert.ok(target!=='..'&&!target.startsWith('../')&&existsSync(target),file+' → '+target)
   for(let p=target;p!=='.';p=path.dirname(p)){
     const parent=path.dirname(p)
@@ -32,36 +33,8 @@ assert.match(read('LICENSE'),/^MIT License\r?\n/)
 assert.ok(read('game/NOTICE.txt').includes('{version}'),'署名文件缺少版本占位符')
 const current=read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) /m)
 assert.equal(current?.[1],pkg.version,'请在版本记录开头写本次更新')
-const readme=read('README.md')
-assert.equal(readme.split(/\r?\n/)[0],'# GTA：求是之城')
-assert.ok(readme.includes('v'+pkg.version)&&read('docs/images/version.svg').includes('>v'+pkg.version+'<'),'同步更新 README 和版本徽章')
-assert.ok(read('game/index.html').includes('<title>GTA：求是之城</title>'))
-
 const docs=[...readdirSync('.'),...files('docs'),...files('.github'),'game/地图校核.md'].filter(f=>f.endsWith('.md'))
-let links=0
-for(const file of docs){
-  const raw=read(file)
-  for(const [,cmd] of raw.matchAll(/\bnpm(?:\.cmd)? run ([\w:-]+)/g)){
-    assert.ok(Object.hasOwn(pkg.scripts,cmd),file+' 未定义的 npm 脚本 '+cmd)
-  }
-  const content=raw.replace(/```[\s\S]*?```/g,'')
-  for(const [,url] of content.matchAll(/(?:\]\(|<img\s+src=")([^)"\s]+)/g)){
-    if(/^(?:<?https?:|mailto:)/.test(url))continue
-    const [local,heading]=decodeURIComponent(url).split('#')
-    if(local)checkPath(file,local)
-    if(heading){
-      const target=local?read(path.join(path.dirname(file),local)):content
-      const slugs=[...target.matchAll(/^#{1,6} (.+)$/gm)].map(([,title])=>
-        title.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu,'').replaceAll(' ','-'))
-      assert.ok(slugs.includes(heading),file+' → '+url)
-    }
-    links++
-  }
-}
-
-const testing=read('docs/testing.md')
-const listed=new Set([...testing.matchAll(/^\| [^|]+ \| `([a-z ]+)` \| /gm)].flatMap(([,names])=>names.split(' ')))
-assert.deepEqual(listed,new Set(suites.keys()),'同步更新测试指南的浏览器组')
+const links=checkDocs(docs,pkg,checkPath)
 for(const script of suites.values())checkPath('game/package.json',script)
 
 let imports=0

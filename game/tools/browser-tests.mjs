@@ -1,19 +1,16 @@
 // Keep one WebGL session at a time. Several tests use real-time steering
 // and their results are sensitive to competition for the same GPU.
 import {spawnSync} from 'node:child_process'
-import {suites} from './browser-suites.mjs'
+import {suites,selectSuites} from './browser-suites.mjs'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const args=process.argv.slice(2)
-if(args[0]==='--list'){
+if(args.length===1&&args[0]==='--list'){
   console.log([...suites.keys()].join(' '))
   process.exit(0)
 }
-const selected=args.length===0?['smoke','touch','landscape','end']:args[0]==='--all'?[...suites.keys()]:args
-for(const name of selected){
-  if(!suites.has(name))throw new Error('没有这组测试 '+name+'，用 --list 查看名称')
-}
+const selected=selectSuites(args)
 const failed=[]
 for(const name of selected){
   const start=Date.now()

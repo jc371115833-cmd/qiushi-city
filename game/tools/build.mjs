@@ -1,3 +1,4 @@
+import {licenceText,mapDatabase} from '../src/distribution.ts'
 import {build} from 'vite'
 import {lstatSync} from 'node:fs'
 import {readFile,readdir,unlink,writeFile} from 'node:fs/promises'
@@ -26,7 +27,7 @@ for(const entry of await readdir(dir,{withFileTypes:true})){
 
 // The web build is distributable on its own, even without the offline ZIP.
 const notices=await Promise.all(['NOTICE.txt','../LICENSE','node_modules/three/LICENSE','src/fonts/brush-lic.txt','src/fonts/race-lic.txt'].map(f=>readFile(f,'utf8')))
-await writeFile('dist/YUQUAN.txt',notices.join('\n\n').replace('{version}',version))
+await writeFile('dist/YUQUAN.txt',licenceText(version,notices))
 const levels=JSON.parse(await readFile('src/data/levels.json','utf8'))
 const geo=JSON.parse(await readFile('src/data/yuquan.json','utf8'))
-await writeFile('dist/yuquan-osm-odbl.json',JSON.stringify({source:'https://www.openstreetmap.org/copyright',licence:'https://opendatacommons.org/licenses/odbl/1-0/',...geo,levels}))
+await writeFile('dist/yuquan-osm-odbl.json',mapDatabase(geo,levels))

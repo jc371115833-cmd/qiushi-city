@@ -53,7 +53,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   const prevBoost=p.boosting,oldSpeed=speedOf(p),lastX=p.x,lastZ=p.z
   const input=clamp(hypot(c.forward,c.x))
   let impact=0,land=0,groundTag='',edge=false,liftOff=false
-  p.jumpLock=max(0,p.jumpLock-dt);p.padLock=max(0,p.padLock-dt);p.boardLock=max(0,p.boardLock-dt)
+  p.jumpLock=max(0,p.jumpLock-dt);p.padLock=max(0,p.padLock-dt)
   if(p.motion>0){p.motion-=dt;if(p.motion<=0)p.action='none'}
   if(p.action==='bench'&&(input>.1||c.jump)){p.action='none';p.motion=0}
   p.sliding=false;p.braking=false

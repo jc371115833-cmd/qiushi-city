@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
 import {draft,validateNote} from './commit-note.mjs'
 
 const files=['game/src/places.ts','game/tests/map.test.ts']
@@ -45,4 +46,14 @@ test('a large import permits an explicit directory, never a similarly prefixed s
   const msg=note.replace('game/src/places.ts','game/src/')
   assert.equal(errors(msg,paths),'')
   assert.match(errors(msg,[...paths,'game/src2/extra.ts']),/extra\.ts/)
+})
+
+test('the example in the AI guide names real files and passes the same checks as a commit',()=>{
+  const root=new URL('../../',import.meta.url)
+  const guide=readFileSync(new URL('docs/ai-development.md',root),'utf8')
+  const example=guide.match(/^```text\r?\n([^\n]+: [^\n]+\r?\n\r?\n## 目的[\s\S]*?)^```/m)?.[1]
+  assert.ok(example,'缺少完整的提交范例')
+  const paths=[...example.matchAll(/`(game\/[^`\n]+)`/g)].map(([,file])=>file)
+  for(const path of paths)assert.ok(existsSync(new URL(path,root)),path)
+  assert.deepEqual(validateNote(example,paths),[])
 })

@@ -1,6 +1,6 @@
 import {build} from 'vite'
-import {lstatSync} from 'node:fs'
-import {readFile,writeFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
+import {releaseDir,single,web,writeRelease} from './release-files.mjs'
 import path from 'node:path'
 import {zipSync,unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 import assert from 'node:assert/strict'
@@ -8,21 +8,7 @@ import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 process.chdir(root)
-const single='../求是之城-双击游玩.html'
-const web='../求是之城-网页包.zip'
 const tag='<!-- yuquan-after-class / self-contained -->'
-function exists(file){
-  const entry=lstatSync(file,{throwIfNoEntry:false})
-  if(entry&&!entry.isFile())throw new Error('打包目标必须是普通文件 '+file)
-  return !!entry
-}
-if(exists(single)){
-  if(!(await readFile(single,'utf8')).includes(tag))throw new Error('同名文件不是本项目生成的离线版，请检查 '+single)
-}
-if(exists(web)){
-  const zip=unzipSync(await readFile(web),{filter:f=>f.name==='YUQUAN.txt'})
-  if(!zip['YUQUAN.txt'])throw new Error('同名压缩包不是本项目生成的网页版，请检查 '+web)
-}
 // Build independently with all imported binary assets inlined as data: URLs.
 // There must be no code splitting or external resources for a file: navigation.
 const built=await build({mode:'portable',logLevel:'error',build:{
@@ -66,7 +52,7 @@ for(const asset of assets){
 const bundle=zipSync(files,{level:8,mtime:new Date(2000,0,1)})
 const verify=unzipSync(bundle)
 for(const n of Object.keys(files))assert.deepEqual(files[n],verify[n])
-await writeFile(single,page)
-await writeFile(web,bundle)
+await writeRelease(releaseDir,page,bundle)
+console.log('输出目录',releaseDir)
 console.log('单文件 '+single+'   '+(Buffer.byteLength(page)/1048576).toFixed(2)+' MiB')
 console.log('网页版 '+web+'   '+(bundle.byteLength/1048576).toFixed(2)+' MiB   '+Object.keys(files).length+' files')

@@ -5,7 +5,7 @@ export type Ride={kind:RideKind,x:number,z:number,yaw:number,deck?:number,paint?
 export type Player=V3&{
   vx:number;vy:number;vz:number;yaw:number;speed:number;steer:number;lean:number;tilt:number;
   boost:number;boosting:boolean;braking:boolean;sliding:boolean;grounded:boolean;gliding:boolean;
-  ride:Ride|null;clock:number;air:number;airStart:V2;boardLock:number;motion:number;action:'wave'|'throw'|'dance'|'bench'|'none';
+  ride:Ride|null;clock:number;air:number;airStart:V2;motion:number;action:'wave'|'throw'|'dance'|'bench'|'none';
   jumpLock:number;flip:number;padLock:number;stuck:number
 }
 export type Controls={
@@ -51,7 +51,7 @@ import {groundY} from './world/relief'
 export function spawnPlayer():Player{
   return {x:1.4,z:18.6,y:groundY(1.4,18.6),vx:0,vy:0,vz:0,speed:0,yaw:0,steer:0,lean:0,tilt:0,boost:100,
     boosting:false,braking:false,sliding:false,grounded:true,gliding:false,ride:null,clock:0,air:0,
-    airStart:{x:0,z:0},boardLock:0,motion:0,jumpLock:0,action:'none',flip:0,padLock:0,stuck:0}
+    airStart:{x:0,z:0},motion:0,jumpLock:0,action:'none',flip:0,padLock:0,stuck:0}
 }
 export type SolidProp=V3&{kind:'box'|'cone'|'bin'|'ball'|'barrier';vx:number;vy:number;vz:number;home:V2;rot:number;yaw:number;spin:number;radius:number;hit:number;lifted?:boolean;knocked:boolean;course:boolean}
 export type Plane=V3&{vx:number,vy:number,vz:number,life:number,hit:boolean}

@@ -16,8 +16,8 @@ try {
         Where-Object { $_.IPAddress -like '10.*' -and -not $_.SkipAsSource } |
         Select-Object -First 1 -ExpandProperty IPAddress
     if (!$ip) { throw '请先连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击启动。' }
-    if (!(Test-Path -LiteralPath '.\game\tools\campus_preview.py') -or !(Test-Path -LiteralPath '.\求是之城-双击游玩.html')) {
-        throw '请先在 game 目录打包游戏，并把启动文件放在仓库根目录。'
+    if (!(Test-Path -LiteralPath '.\game\tools\campus_preview.py') -or !(Test-Path -LiteralPath '.\release\求是之城-双击游玩.html')) {
+        throw '请在 game 目录运行 npm run package:local，并保留根目录的 release 文件夹。'
     }
     $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
     Write-Host '仅用于临时预览。请保持本窗口开启，按 Ctrl+C 即可停止分享。'

@@ -1,11 +1,43 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
+import {Mesh,MeshStandardMaterial,Texture,Vector3} from 'three'
 import {Geo} from '../src/art/core/mesh'
 import {rng} from '../src/math'
 import sites from '../src/data/groveSeeds.json'
 import verges from '../src/data/vergeSeeds.json'
 import {vergeKey,vergeTrees} from '../src/world/scenery/verges'
 import {roads} from '../src/world/campus'
+
+test('an ellipsoid keeps both caps without drawing collapsed pole triangles',()=>{
+  for(const [n,m] of [[4,2],[9,6]]){
+    const g=new Geo()
+    g.ellipsoid(0,0,0,2,1,.5,0xffffff,n,m)
+    assert.equal(g.idx.length,6*n*(m-1))
+    const at=(i:number)=>new Vector3().fromArray(g.pos,g.idx[i]*3)
+    for(let i=0;i<g.idx.length;i+=3){
+      const a=at(i),b=at(i+1),c=at(i+2)
+      assert.ok(b.sub(a).cross(c.sub(a)).dot(a)>1e-8)
+    }
+  }
+})
+
+test('sectors retain shared vertex and AO data with independent bounds and indices',()=>{
+  const g=new Geo()
+  for(const x of [0,160])g.box(x,1,-2,4,2,4,0xffffff)
+  const full=g.geometry(true)
+  const district=g.sectors(new MeshStandardMaterial({aoMap:new Texture()}),80)
+  assert.equal(district.children.length,2)
+  const [a,b]=district.children.map(o=>(o as Mesh).geometry)
+  for(const key of ['position','normal','uv','uv1','color']){
+    assert.equal(a.attributes[key],b.attributes[key])
+    assert.deepEqual(a.attributes[key].array,full.attributes[key].array)
+  }
+  assert.deepEqual([...a.index!.array,...b.index!.array],g.idx)
+  assert.equal(a.boundingBox!.max.x,2)
+  assert.equal(b.boundingBox!.min.x,158)
+  assert.equal(a.boundingSphere!.center.x,0)
+  assert.equal(b.boundingSphere!.center.x,160)
+})
 
 test('tiling uses the same metre scale on the underside of a long overhang and its roof',()=>{
   for(const tile of [0,2.5]){

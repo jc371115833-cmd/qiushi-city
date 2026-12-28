@@ -1,3 +1,4 @@
+import {licenceText,mapDatabase} from '../distribution'
 import {version} from '../../package.json'
 import levels from '../data/levels.json'
 import roadbook from '../data/yuquan.json'
@@ -100,6 +101,6 @@ export function credits(){
     <div class="button-row">${btn('data','导出地图数据','map')}${btn('licence','保存许可全文','download')}</div></div>`
 }
 export function saveSources(data:boolean){
-  if(data)downloadFile(JSON.stringify({source:'https://www.openstreetmap.org/copyright',licence:'https://opendatacommons.org/licenses/odbl/1-0/',...roadbook,levels}),'yuquan-osm-odbl.json','application/json')
-  else downloadFile([notice,licence,three,brush,race].join('\n\n').replace('{version}',version),'YUQUAN.txt','text/plain;charset=utf-8')
+  if(data)downloadFile(mapDatabase(roadbook,levels),'yuquan-osm-odbl.json','application/json')
+  else downloadFile(licenceText(version,[notice,licence,three,brush,race]),'YUQUAN.txt','text/plain;charset=utf-8')
 }

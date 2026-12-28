@@ -1,4 +1,5 @@
 import {viewport} from '../../client/viewport'
+import {MapGesture} from './gesture'
 import {HOSPITAL,serviceBlock,inpatientBlock} from '../../world/buildings/clinic'
 import {atrium,flow,link} from '../../world/buildings/westLabs'
 import {cartMarkers,coverage} from './patrolRadar'
@@ -212,40 +213,42 @@ export class Cartography{
     }
     return this.preview.length?roadProfile([...this.preview,...this.previewWalk.slice(1)]):null
   }
-  full=false
+  private gesture=new MapGesture()
+  private opened=false
+  get full(){return this.opened}
+  set full(open:boolean){
+    this.gesture.clear()
+    this.opened=open
+  }
   constructor(private game:Game,private mini:HTMLCanvasElement,private big:HTMLCanvasElement){
-    const fingers=new Map<number,V2>()
-    let drag=0,lastGap=0
-    window.addEventListener('resize',()=>fingers.clear())
+    const {gesture}=this
+    window.addEventListener('resize',()=>gesture.clear())
+    window.addEventListener('blur',()=>gesture.clear())
+    document.addEventListener('visibilitychange',()=>gesture.clear())
     big.addEventListener('pointerdown',e=>{
-      const {x,y}=viewport.point(e)
-      e.preventDefault();big.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x,z:y});drag=0;lastGap=0
+      if(!this.full||e.button!==0)return
+      e.preventDefault();big.setPointerCapture(e.pointerId)
+      gesture.start(e.pointerId,viewport.point(e))
     })
     big.addEventListener('pointermove',e=>{
-      const v=fingers.get(e.pointerId);if(!v)return
-      const {x,y}=viewport.point(e),dx=x-v.x,dz=y-v.z
-      v.x=x;v.z=y;drag+=abs(dx)+abs(dz)
-      if(fingers.size===2){
-        const [a,b]=Array.from(fingers.values()),gap=dist(a,b)
-        if(lastGap>0)this.changeZoom(gap/lastGap)
-        lastGap=gap;drag=100
-        return
-      }
-      this.center.x=clamp(this.center.x-dx/this.size,LIMIT.left,LIMIT.right)
-      this.center.z=clamp(this.center.z-dz/this.size,LIMIT.back,LIMIT.front)
+      const change=gesture.move(e.pointerId,viewport.point(e))
+      if(!change)return
+      if(change.zoom!==undefined){this.changeZoom(change.zoom);return}
+      this.center.x=clamp(this.center.x-change.dx/this.size,LIMIT.left,LIMIT.right)
+      this.center.z=clamp(this.center.z-change.dy/this.size,LIMIT.back,LIMIT.front)
       this.render()
     })
     big.addEventListener('pointerup',e=>{
-      if(!fingers.has(e.pointerId))return
-      fingers.delete(e.pointerId)
-      if(drag<8&&fingers.size===0){
-        const rect=viewport.box(big),{x,y}=viewport.point(e)
-        const u=(x-rect.left-rect.width/2)/this.size+this.center.x
-        const v=(y-rect.top-this.centerY)/this.size+this.center.z
-        this.pick({x:u,z:v})
-      }
+      const point=viewport.point(e)
+      if(!gesture.end(e.pointerId,point))return
+      const rect=viewport.box(big)
+      const u=(point.x-rect.left-rect.width/2)/this.size+this.center.x
+      const v=(point.y-rect.top-this.centerY)/this.size+this.center.z
+      this.pick({x:u,z:v})
     })
-    big.addEventListener('pointercancel',e=>fingers.delete(e.pointerId))
+    for(const event of ['pointercancel','lostpointercapture'] as const){
+      big.addEventListener(event,e=>gesture.cancel(e.pointerId))
+    }
     big.addEventListener('wheel',e=>{
       e.preventDefault();this.changeZoom(e.deltaY>0?.83:1.21)
     },{passive:false})

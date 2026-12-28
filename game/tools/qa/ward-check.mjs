@@ -1,10 +1,11 @@
+import {selectCases} from '../browser-suites.mjs'
 import {strict as assert} from 'node:assert'
 import {startSession,live,holdForward} from '../live.mjs'
 
+const screens=selectCases([[1440,850,false],[844,390,true],[390,844,true]])
 const {browser,url,close}=await startSession()
 try{
-  for(const [width,height,touch] of [[1440,850,false],[844,390,true],[390,844,true]]){
-    if(process.argv.length>2&&!process.argv.slice(2).includes(String(width)))continue
+  for(const [width,height,touch] of screens){
     const {page,snap,state,finish,enter}=await live(browser,{url,width,height,touch})
     await enter()
     for(const [id,label] of [[151,'住院部'],[58,'门诊']]){

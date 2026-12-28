@@ -21,6 +21,15 @@ test('Common names, numerals, IME forms and road names find entrances',()=>{
   assert.deepEqual(find('三食堂','运动'),[])
 })
 
+test('activity and achievement names lead to playable entrances in the map finder',()=>{
+  for(const [q,i] of [['我就在楼下',52],['听声寻人',52],['麦思威 拉花',12],['杯中玉泉',12],
+    ['咖啡拉花',12],['自由游泳',37],['随便游',37],['樱花合影',150]] as const)
+    assert.equal(find(q)[0],i,q)
+  assert.deepEqual(new Set(find('团结向上 双泉')),new Set([29,30]))
+  assert.deepEqual(find('坐下看双泉 北池'),[29])
+  assert.deepEqual(find('双泉 南池'),[30])
+})
+
 test('nearby services resolve by branch, old name and street number',()=>{
   assert.deepEqual(new Set(find('瑞幸')),new Set([62,103]))
   for(const [q,i] of [['瑞幸咖啡智泉路店',103],['求是便利7号',103],['瑞幸新桥门店',62],['新桥门收发室',109],['求是茶叶',104],['达克布蕾',105],['眼镜店',107],['KFC',108],['电信',111],['留学生宿舍',112],['ICZU',112],['祖国万岁',113],['国旗杆',113]] as const)

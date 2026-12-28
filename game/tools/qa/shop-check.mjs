@@ -1,5 +1,7 @@
+import {selectCases} from '../browser-suites.mjs'
 import {startSession,live} from '../live.mjs'
 import {strict as assert} from 'node:assert'
+const shopIds=selectCases([0,1,3,4,5,6,7,2])
 const {browser,url,close}=await startSession()
 try{
   for(const [width,height,touch] of [[1440,850,false],[390,844,true]]){
@@ -13,7 +15,7 @@ try{
       await send('touchStart',[{x,y,id:1}]);await send('touchMove',[{x,y:y-65,id:1}])
     }
     const stop=()=>touch?send('touchEnd',[]):page.keyboard.up('w')
-    for(const id of [0,1,3,4,5,6,7,2].filter(i=>process.argv.length===2||process.argv.slice(2).includes(String(i)))){
+    for(const id of shopIds){
       if(touch)await tap('map');else await key('h')
       await tap('progress');await tap('record.place');await tap('viewPlace.'+[69,70,71,72,78,89,62,103][id]);await tap('travel')
       await snap('shopStart'+id+'_'+width,680)

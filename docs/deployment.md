@@ -6,7 +6,24 @@
 
 ## 1. 从源码生成
 
-默认构建当前 `main`。要复现首个试玩快照，可取 [release/v1.1.0](https://github.com/jc371115833-cmd/qiushi-city/tree/release/v1.1.0)。有 Git 历史时先记下 `git rev-parse HEAD`。使用 Node.js 24，在仓库根目录执行以下命令。
+### 选择源码
+
+构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
+
+从[版本记录](../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已在目标版本的仓库中可跳过克隆。
+
+```sh
+git clone --branch v1.2.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
+cd qiushi-deploy
+git describe --tags --exact-match
+git rev-parse HEAD
+```
+
+复现 [2026-12-28 的旧部署快照](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.1.1%2Bdeploy.20261228) 时，将上面的标签换成 `v1.1.1+deploy.20261228`，并另选空目录。它指向 `8939b18bb518d68485887839570d96146d83add4`，包内显示 `1.1.1`。**旧快照会把两件成品写到仓库根目录，可能覆盖同名文件。** 下文的 `release/` 目录和校验清单从 v1.2.0 开始提供。
+
+### 构建和验收
+
+使用 Node.js 24，在选定版本的仓库根目录执行以下命令。浏览器验收需要 Chromium 或 Windows 已安装的 Edge。找不到浏览器时进入 `game/` 执行 `npx playwright install chromium` 后重试。
 
 ```sh
 cd game
@@ -14,18 +31,26 @@ npm ci
 npm run release
 ```
 
-`release` 依次运行项目检查、类型检查、网页构建、模拟与导航测试、打包、浏览器实测。Playwright 找不到可用浏览器时，在 `game/` 执行 `npx playwright install chromium` 再重试。Windows 也支持已安装的 Edge。
-
-| 命令 | 结果 |
+| 命令 | 输出与检查 |
 | --- | --- |
-| `npm run build` | `game/dist/` 内有网页、资源与署名文件 |
-| `npm run package:local` | 验证代码并在仓库根生成下列两件成品，不启动浏览器 |
-| `npm run release` | 生成同样的成品，再测试禁网打开、子目录、署名与地图导出、拍照下载、演出、存档恢复和异常加载 |
+| `npm run build` | 类型检查和网页构建，结果在 `game/dist/`。可用 `npm run preview` 本机预览 |
+| `npm run package:local` | 执行 `npm run verify`，生成下列三份文件，不启动浏览器 |
+| `npm run release` | 先执行 `npm run package:local`，再实测禁网打开单文件、从子目录运行 ZIP、下载署名和地图、拍照、演出、存档恢复与异常加载 |
 
-- **求是之城-网页包.zip** 适合放上服务器，解压后直接得到站点内容。
-- **求是之城-双击游玩.html** 是单文件离线版。可在桌面浏览器中直接打开，文件名沿用旧版。
+```text
+release/
+├── 求是之城-网页包.zip
+├── 求是之城-双击游玩.html
+└── SHA256SUMS.txt
+```
 
-源码仓库不跟踪成品。GitHub 的 Download ZIP 下载的是源码。打包脚本会更新上次生成的同名文件，需保留旧版时先复制到独立的版本目录。
+网页包解压后用于站点，离线 HTML 可以在桌面浏览器直接打开。清单记录这两个文件的 SHA-256。GitHub 的 Download ZIP 仅含源码。打包命令只生成和测试本地文件。
+
+### 核对成品
+
+- 在 `release/` 目录中，Linux 执行 `sha256sum -c SHA256SUMS.txt`。Windows PowerShell 执行 `Get-FileHash -Algorithm SHA256 -LiteralPath '求是之城-网页包.zip','求是之城-双击游玩.html'`，逐项与 `Get-Content -Encoding utf8 SHA256SUMS.txt` 比对，忽略摘要大小写。
+- 再次打包会更新通过校验的上一套产物。要保留旧版，请先将整套文件复制到独立版本目录。遇到同名文件缺失、被改动或指向符号链接时，脚本会中止。请先核实并备份原文件，移开冲突项后重建。
+- 若发布测试失败或打包中断，保留线上版本。清单只能检查文件内容是否一致。交付前还需确认 `npm run release` 正常退出。
 
 ## 2. 准备站点
 
@@ -66,6 +91,6 @@ yuquan-osm-odbl.json
 
 ## 可选的 Windows 校园网预览
 
-打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。
+当前脚本从 `release/求是之城-双击游玩.html` 读取游戏。打包后连接 ZJUWLAN 或 ZJUWLAN-Secure，再双击[校园网预览脚本](../求是之城-启动校园网分享.cmd)。需要 Python 3。看到地址后保持窗口开启，按 Ctrl+C 停止。更换网络后需要重启。正常构建和静态部署无需此脚本。
 
 脚本仅绑定匹配网卡的 `10.x` 地址和 `8765` 端口，只返回游戏单文件。预览使用 HTTP，没有访问口令，可连接到本机该端口的 `10.x` 设备都可能打开游戏。无线网隔离、防火墙或学校网络策略可能使同学无法连接。请遵守所在网络的使用规定。

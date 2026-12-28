@@ -1,4 +1,4 @@
-import {startSession,live} from './live.mjs'
+import {startSession,live} from '../live.mjs'
 import {strict as assert} from 'node:assert'
 const {browser,url,close}=await startSession()
 try{

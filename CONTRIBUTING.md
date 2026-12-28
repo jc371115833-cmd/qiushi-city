@@ -15,6 +15,7 @@ git clone https://github.com/YOUR-ACCOUNT/qiushi-city.git
 cd qiushi-city
 git remote add upstream https://github.com/jc371115833-cmd/qiushi-city.git
 git remote -v
+git fetch upstream --tags
 ```
 
 以下示例中 `origin` 是你自己的 Fork，`upstream` 是主仓库。直接在主仓库协作的维护者可以在同步命令中把 `upstream` 换成 `origin`。不要在聊天、远端地址或仓库里粘贴个人访问令牌。
@@ -23,7 +24,9 @@ git remote -v
 
 较大的改动先查 [Issues](https://github.com/jc371115833-cmd/qiushi-city/issues) 和[已有 PR](https://github.com/jc371115833-cmd/qiushi-city/pulls)，标清地点、期望行为和复现方法。小范围纠错可直接提交 PR。改地标时约定好谁维护坐标、谁维护模型，并在同一个 PR 中验证结果。
 
-从仓库根目录开始。先确认当前目录、分支和已有改动。如果有未完成工作，先协调或使用单独工作树。下面以修复某处坡道为例。
+仓库只长期保留 `main`。历史版本用[标签](CHANGELOG.md)固定。维护者日常在更新后的 `main` 工作。外部贡献者在自己的 Fork 建临时分支，向上游 `main` 提交 PR。需要多人并行或大型重构时也可以建临时分支。
+
+先[确认任务基线](docs/index.md#先确定手上的版本)。有未完成工作时，先协调或使用单独工作树。下面是外部贡献者修复坡道的示例，从仓库根目录执行。维护者直接在主分支工作时跳过 `git switch -c` 一行。
 
 ```sh
 git rev-parse --show-toplevel
@@ -38,9 +41,9 @@ npm ci
 npm run dev
 ```
 
-- 一个分支解决一个问题。分支名可用 `feat/`、`fix/`、`perf/`、`docs/`、`test/`。尽量把资源、代码和对应测试放在同一个可运行的改动里。
+- 开 PR 前用 `git diff --stat upstream/main...HEAD` 确认差异只含本次修改。一个临时分支解决一个问题。分支名可用 `feat/`、`fix/`、`perf/`、`docs/`、`test/`。尽量把资源、代码和对应测试放在同一个可运行的改动里。
 - 不在共享分支改写历史。合并前若主线变化，先在本地取回变化，处理冲突，重跑相应测试。不要清空同学的暂存区。
-- 引入新依赖先说明用途、体积和替代方案，同时提交 `package.json` 与锁文件。不要把 `node_modules`、`dist`、`reference`、`artifacts`、本地存档、口令或构建成品放进提交。
+- 引入新依赖先说明用途、体积和替代方案，同时提交 `package.json` 与锁文件。不要把 `node_modules`、`dist`、`release`、`reference`、`artifacts`、本地存档、口令或构建成品放进提交。
 
 ## 代码和素材
 
@@ -79,5 +82,6 @@ git push -u origin HEAD
 
 1. 从你的任务分支向 `jc371115833-cmd/qiushi-city` 的 `main` 发起 PR，使用 [PR 模板](.github/pull_request_template.md)。说明解决的问题，关联 Issue，填写改前、改后、复现与验收步骤。界面或地图变化附相同机位和视口的前后截图，去掉身份信息。
 2. 请另一位同学读关键差异并实际走一次用户路径。重点确认键鼠和触控、镜头、碰撞、存档及异常退出。检查通过也需要人工判断内容是否真实。
-3. 处理反馈后再合并，保留可追溯的说明。若压缩提交，合并说明应覆盖整个 PR 的文件和验证。发现回归时从主线建修复分支，使用 `git revert` 产生可评审的反向提交，并补上回归用例。
-4. 里程碑版本汇总到 [CHANGELOG.md](CHANGELOG.md)。打包只生成本地文件。部署、公开发布、仓库可见性变更与邀请协作者由负责人另行决定。
+3. 处理反馈后再合并，保留可追溯的说明。若压缩提交，合并说明应覆盖整个 PR 的文件和验证。发现回归时从主线建修复分支，确认工作区干净后，对普通提交执行 `git revert --no-commit <SHA>`。检查反向差异，补上回归用例，按上文重新测试、核对暂存内容、生成说明并提交。撤销合并提交时先与维护者确认要保留的父提交。
+4. 合并后核对改动已进入 `main`，没有遗漏独有提交，再清理本人用过的本地和远端临时分支。不要删除其他人的未合并工作。
+5. 里程碑版本用 `v主版本.次版本.修订号` 格式的附注标签固定，汇总到 [CHANGELOG.md](CHANGELOG.md)。打包只生成本地文件。部署、公开发布、仓库可见性变更与邀请协作者由负责人另行决定。

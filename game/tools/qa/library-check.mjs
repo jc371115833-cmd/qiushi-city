@@ -1,9 +1,10 @@
+import {selectCases} from '../browser-suites.mjs'
 import {startSession,live} from '../live.mjs'
 import {strict as assert} from 'node:assert'
+const screens=selectCases([[1440,850,false,0],[390,844,true,1],[844,390,true,2]])
 const {browser,url,close}=await startSession()
 try{
- for(const [width,height,touch,id] of [[1440,850,false,0],[390,844,true,1],[844,390,true,2]]){
-  if(process.argv.length>2&&!process.argv.slice(2).includes(String(width)))continue
+ for(const [width,height,touch,id] of screens){
   const {page,key,snap,tap,state,finish,enter:enterGame}=await live(browser,{url,width,height,touch})
   const interact=()=>touch?tap('interact'):key('e')
   const cdp=await page.context().newCDPSession(page)

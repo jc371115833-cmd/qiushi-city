@@ -12,13 +12,14 @@ npm run verify
 
 | 检查 | 覆盖范围 |
 | --- | --- |
-| `npm run check:project` | 核对版本与许可、入口、文档路径与标题锚点、npm 脚本与浏览器组、测试工具的导入、机位、重复导入、循环依赖和未连接的源码模块 |
+| `npm run check:project` | 核对版本与许可、首页游戏数据、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、机位、重复导入、循环依赖和未连接的源码模块 |
+| `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、浏览器组和用例筛选、打包目录与成品校验清单 |
 | `npm run check` | TypeScript 检查游戏、测试、TS 工具和 Vite 配置，包含未使用参数、局部变量、缺失返回、分支穿透和无法到达的代码 |
 | `npm run build` | 先跑类型检查，再生成 `dist/` 和网页署名文件 |
 | `npm test` | 无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
-| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。当前为每种方式 906 条路线 |
+| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
 
-`verify` 依次运行项目检查、构建、模拟测试和导航检查。失败时先看第一条错误和执行目录。纯文档改动至少复查正文与 `npm run check:project`，记录哪些测试未做。
+`verify` 依次运行项目检查、工具测试、构建、模拟测试和导航检查。失败时先看第一条错误和执行目录。纯文档改动至少复查正文与 `npm run check:project`，记录哪些测试未做。
 
 ## 浏览器实测
 
@@ -33,11 +34,13 @@ npm run test:browser -- --all
 
 第一条默认跑 `smoke`、`touch`、`landscape` 和 `end`。第二条列出当前测试名。第三条只跑指定场景。最后一条跑所有已注册的浏览器组，包含有实际时长的演出、竞速和触控测试，可能需要较长时间。每组单独输出 PASS 或 FAIL，任一失败会使整轮返回非零状态。相同命令可直接用于复测失败项。
 
+[浏览器注册表](../game/tools/browser-suites.mjs) 自动发现 `tools/qa/` 下以 `-check.mjs` 结尾的文件。新增专项时用小写英文命名，在下表登记。采样、截图或性能诊断工具保留普通文件名。支持按尺寸或编号筛选的专项应复用 `selectCases`，防止拼错参数却显示成功。多组用空格分开，`--all` 和 `--list` 各自单独使用。
+
 | 改动范围 | 选择的组 | 重点观察 |
 | --- | --- | --- |
 | 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 检查空闲标题页、刷新及两页并发存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |
 | 手机方向与输入 | `touch landscape` | `touch` 测主动竖屏与原生横向窗口。`landscape` 点默认入口，模拟锁定获准与被拒，检验转屏、摇杆、视角、选点、相机与退出时释放锁定 |
-| 地图、导视、坡地 | `finder street turn grade stair hike` | 中文输入和别名、导航转向、上下坡、教七外梯与山脚下车 |
+| 地图、导视、坡地 | `finder street turn grade stair hike` | 中文输入和活动别名、双指缩放、取消手势、导航转向、上下坡、教七外梯与山脚下车 |
 | 教十八与云上玉泉 | `flight` | 从 65 号出发，切换光线与视角，操纵摇杆接管。验证六个机位、单张与六格导出、返航、触控退出、再起飞续拍和恢复原天气。可在 `game/` 下执行 `node tools/qa/flight-check.mjs 844` 单测横屏 |
 | 邵科馆樱花林 | `spring` | 淋雨到场、切换季节与姿势、接花、重拍、导出。桌面、两种横屏尺寸和主动竖屏都要能返回原天气，再按 P 取景 |
 | 校庆倒计时、教学楼 | `clock bme research meetup` | 北京日期、取景、门洞、楼前高差。`research` 还检查教十一侧门导航、门厅内外的镜头、拼图和纪念卡下载。`meetup` 从土木科技楼接单，拨号导航、骑车、下车、折返上三楼、击掌、下载 1740×1220 合影并返回外廊 |
@@ -46,7 +49,7 @@ npm run test:browser -- --all
 | 怡膳堂、二食堂、民族餐厅、四食堂 | `meal table lunch season` | 一二楼、门扇、折返梯、梯下穿行、端盘拼桌、咖啡、明档和称重。检查餐桌视角、印章与楼层 |
 | 碧玉池与图书馆双泉 | `jade` | 地图到达、影集 7、9、10 取景收录、许愿、池沿拦截、跨入浅水、借水柱起跳、展开纸翼、落地与两侧长椅看泉和起身。桌面、手机横竖屏和旋转后的双指同按 |
 | 七舍游泳池 | `swim` | 从地图搜索进场、两种出发动作、按节拍与长按、切镜头、失焦暂停、成绩卡下载和重赛退出 |
-| 运动、驾驶、追逐 | `stadium court cockpit pursuit cycle roll fork rc` | 看台就座、投篮、第一人称、失去视线、上坡、换道、码放、遥控车计时 |
+| 运动、驾驶、追逐 | `stadium court cockpit pursuit cycle roll fork rc` | 看台就座、投篮中断和键鼠交接、第一人称、失去视线、上坡、换道、码放、遥控车计时 |
 | 读书与课堂 | `library defense wave` | 楼层导览、进度恢复、座位、飞行、暂停和成绩图 |
 | 剧场和音乐 | `theatre concert` | 前厅到舞台、楼座、两档节奏、音画同步、暂停与离场 |
 | 天气和画面 | `weather light` | 晴雨切换、菜单快捷键与读档、夜景、灯光、反射、室内遮挡 |
@@ -75,7 +78,7 @@ npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.
 
 ## 交付前
 
-1. 在仓库根运行 `node --test game/tools/commit-note.test.mjs`，按 [AI 开发指南](ai-development.md) 对照实际暂存路径。已提交的区间可用 `node game/tools/commit-note.mjs range <基准编号> <本次编号>` 检查。
+1. `npm run verify` 已覆盖提交说明工具的测试。在仓库根按 [AI 开发指南](ai-development.md) 对照实际暂存路径。已提交的区间可用 `node game/tools/commit-note.mjs range <基准编号> <本次编号>` 检查。
 2. 在全新目录按锁文件安装，运行 `npm run release`。它在断网状态打开单文件，再从 `/yuquan/` 提供真实 ZIP 内容，检查标题、许可和地图导出、拍照、驾驶、存档、字体与音乐。另模拟脚本、样式和 WebGL 不可用。详见 [release-test.mjs](../game/tools/release-test.mjs)。
 3. 在普通浏览器按[玩家指南](play.md)从正大门出发自由探索，试一场完赛、一次主动退出、一次返回标题和刷新。手机竖屏 390 × 844、横屏 844 × 390 与桌面 1440 × 850 是常用对照尺寸。动过性能或触控时另记真机覆盖范围。
-4. [GitHub Actions](../.github/workflows/verify.yml) 在面向 `main` 的 PR 和 `main` 推送时检查提交说明、说明工具、安装、验证和打包。[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml) 可查失败步骤。当前工作流不跑 Playwright，不自动部署。
+4. [GitHub Actions](../.github/workflows/verify.yml) 在面向 `main` 的 PR 和 `main` 推送时检查提交说明、按锁文件安装、回环预览、完整验证和打包。[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml) 可查失败步骤。当前工作流不跑 Playwright，不自动部署。

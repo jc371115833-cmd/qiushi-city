@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.1.1](docs/images/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.2.0](docs/images/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/three.svg)](game/package.json)
@@ -39,6 +39,8 @@ npm ci
 npm run dev
 ```
 
+以上命令克隆主分支 `main`。需要固定版本时可按[部署指南](docs/deployment.md)获取 [v1.2.0 源码](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已有源码可以直接在 `game/` 目录运行最后两条命令。
+
 打开终端显示的本机地址，点击「进入校园」。无需登录，进度自动保存在当前浏览器。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
@@ -53,17 +55,17 @@ npm run dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run verify` | 项目检查、类型检查、生产构建、模拟测试与导航检查 |
+| `npm run verify` | 文档与工具测试、类型检查、生产构建、模拟测试与导航检查 |
 | `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
-生成的成品在仓库根目录。GitHub 的 Download ZIP 提供源码。解压 `求是之城-网页包.zip` 即可用于静态站点，详见[部署与回退](docs/deployment.md)。
+从 v1.2.0 起，打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。旧版直接写到仓库根目录。固定版本和上线检查见[部署与回退](docs/deployment.md)。
 
 ## 一起完善玉泉
 
 熟悉校园的同学可以[反馈地标偏差](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=map.md)，注明站在哪里、朝哪个方向看、哪处与现实不同。发现其他问题可以[提交反馈](https://github.com/jc371115833-cmd/qiushi-city/issues/new?template=bug.md)。
 
-欢迎 Fork 后提交 Pull Request。开发前请阅读[协作流程](CONTRIBUTING.md)。用 AI 开发请从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
+欢迎 Fork 后提交 Pull Request。初次接手请看[项目交接指南](docs/index.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
 [代码结构](docs/development.md) · [测试指南](docs/testing.md) · [地图校核](game/地图校核.md) · [版本记录](CHANGELOG.md)
 

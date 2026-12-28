@@ -120,35 +120,47 @@ export class Geo {
   ellipsoid(x:number,y:number,z:number,rx:number,ry:number,rz:number,color:Color,n=9,m=6){
     const i=this.pos.length/3
     for(let j=0;j<=m;j++){
-      const v=j/m*PI-PI/2
+      const v=j/m*PI-PI/2,dy=sin(v),ring=j===0||j===m?0:cos(v)
       for(let l=0;l<=n;l++){
-        const a=TAU*l/n,dx=sin(a)*cos(v),dy=sin(v),dz=cos(a)*cos(v)
+        const a=TAU*l/n,dx=sin(a)*ring,dz=cos(a)*ring
         this.vert([x+dx*rx,y+dy*ry,z+dz*rz],[dx,dy,dz],color,l/n,j/m)
         if(j<m&&l<n){
           const k=i+j*(n+1)+l
-          this.idx.push(k,k+1,k+n+2,k,k+n+2,k+n+1)
+          // UVs split each pole into coincident vertices. Only one triangle
+          // in the first and last rows has any area.
+          if(j>0)this.idx.push(k,k+1,k+n+2)
+          if(j<m-1)this.idx.push(k,k+n+2,k+n+1)
         }
       }
     }
   }
-  geometry(ao=false){
+  private vertices(ao:boolean){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3))
     g.setAttribute('normal',new T.Float32BufferAttribute(this.norm,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.col,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
     if(ao){
-      const uv=[]
-      for(let i=0;i<this.pos.length;i+=3)uv.push((this.pos[i]+550)/1536,1-(this.pos[i+2]+1152)/1376)
-      g.setAttribute('uv1',new T.Float32BufferAttribute(uv,2))
+      const uv=new Float32Array(this.pos.length/3*2)
+      for(let i=0,j=0;i<this.pos.length;i+=3){
+        uv[j++]=(this.pos[i]+550)/1536
+        uv[j++]=1-(this.pos[i+2]+1152)/1376
+      }
+      g.setAttribute('uv1',new T.BufferAttribute(uv,2))
     }
+    return g
+  }
+  geometry(ao=false){
+    const g=this.vertices(ao)
     g.setIndex(this.idx)
     g.computeBoundingSphere()
     return g
   }
   /** Partition index buffers in world space. Positions, UVs and normals stay shared. */
   sectors(mat:Mat,cell:number,cast=true,receive=true,radial=false){
-    const base=this.geometry(!!(mat as T.MeshStandardMaterial).aoMap)
+    // Each sector builds its own index and bounds. Skip allocating and
+    // scanning a second complete index for the shared attributes.
+    const base=this.vertices(!!(mat as T.MeshStandardMaterial).aoMap)
     const chunks=new Map<number,{indices:number[],bounds:T.Box3}>()
     const pt=new T.Vector3(),pos=base.attributes.position
     const group=new T.Group()

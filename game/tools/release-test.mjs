@@ -2,11 +2,14 @@ import {startBrowser,live} from './live.mjs'
 import {strict as assert} from 'node:assert'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
+import {join} from 'node:path'
+import {readRelease,releaseDir,single} from './release-files.mjs'
 import {pathToFileURL} from 'node:url'
 import {unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 
 const {version}=JSON.parse(await readFile('package.json','utf8'))
-const data=unzipSync(await readFile('../求是之城-网页包.zip'))
+const {bundle}=await readRelease(releaseDir)
+const data=unzipSync(bundle)
 const notices=new TextDecoder().decode(data['YUQUAN.txt'])
 assert.ok(notices.startsWith('GTA：求是之城    /    YUQUAN · AFTER CLASS    /    '+version+'\n'))
 for(const file of ['../LICENSE','node_modules/three/LICENSE','src/fonts/brush-lic.txt','src/fonts/race-lic.txt']){
@@ -31,7 +34,7 @@ let browser
 try{
   browser=await startBrowser()
   for(const offline of [true,false]){
-    const url=offline?pathToFileURL('../求是之城-双击游玩.html').href:hosted
+    const url=offline?pathToFileURL(join(releaseDir,single)).href:hosted
     console.log(offline?'Single HTML, network disabled':'ZIP served under /yuquan/')
     const {page,tap,key,requests,finish,snap}=await live(browser,{offline,url,inspectMedia:true})
     assert.equal(await page.title(),'GTA：求是之城')

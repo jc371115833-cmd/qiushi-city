@@ -2,6 +2,12 @@
 
 [返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
 
+## 行人通行校核
+
+2026-12-28 · 游戏内碰撞复测。调整 [NPC 步行折点](../../game/src/simulation/crowd.ts)，小桥门行人走现有中央闸道，科工楼附近绕开附楼、路灯和树干。共调整 12 条行人路线。校门、地物、快旅落点和影集编号保持原位。这些折点只用于行人模拟，真实通行规则仍以现场为准。
+
+在 `game/` 运行 `npx tsx --test tests/survey.test.ts`，沿每条闭合路线按最多 0.1 米间距采样。检测半径 0.31 米，含 0.05 米采样余量。改设施时另跑 `npm run test:routes` 核对玩家路线，按[测试指南](../testing.md#地图和建模)带人物复拍。
+
 ## 校园内部的坡度
 
 以 [Mapzen 的 SRTM 地表数据](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N30/N30E120.hgt.gz)生成底图，使用同一投影检查 [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) 在校内的起伏趋势。两者都会受到屋顶、树冠和雷达采样的影响。后者仅作独立比较，未混入游戏数据。地面参考包括[从校内上坡的步行记录](https://you.ctrip.com/travels/Hangzhou14/4140907.html)、[八舍与西区球场的高差](https://commons.wikimedia.org/wiki/File:Yuquan_campus_7.jpg)。

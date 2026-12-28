@@ -1,11 +1,11 @@
+import {selectCases} from '../browser-suites.mjs'
 import {strict as assert} from 'node:assert'
 import {live,startSession} from '../live.mjs'
 
+const screens=selectCases([[1440,850],[390,844],[844,390]])
 const {browser,url,close}=await startSession()
 try{
-  const sizes=process.argv.slice(2).map(Number)
-  for(const [width,height] of [[1440,850],[390,844],[844,390]]){
-    if(sizes.length&&!sizes.includes(width))continue
+  for(const [width,height] of screens){
     const {page,finish,tap,key,snap,enter}=await live(browser,{width,height,touch:width<1000,url})
     await enter()
     await page.evaluate(()=>{

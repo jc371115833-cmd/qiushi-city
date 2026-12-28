@@ -421,7 +421,7 @@ export class Game{
     if(this.p.ride?.kind==='fork')this.fork.release(this.p)
   }
   returnToTitle(){
-    this.abort(false);this.leaveLocation();this.clearHeat()
+    this.leaveJob('replace');this.leaveLocation();this.clearHeat()
     this.p=spawnPlayer()
     this.dropTemp()
     this.crowd.resetParking()
@@ -443,6 +443,9 @@ export class Game{
     if(p.ride){p.ride=null;this.nav.setParking(this.crowd.parked)}
     const next=this.world.clearSpot(v.x,v.z,.67)
     stopPlayer(p);Object.assign(p,next)
+    p.jumpLock=p.padLock=0
+    this.resettle=this.bigImpact=this.fence=0
+    this.park.charge=this.park.cooldown=0
     const floor=shopFloor(p.x,p.z)
     p.y=max(groundY(p.x,p.z),floor>0?padY(p.x,p.z)+floor:0);p.boost=100
     this.face(yaw,pitch)
@@ -523,9 +526,7 @@ export class Game{
   start(id:JobId){
     const j=jobFor(id)
     if(this.isLocked(j)){this.toast('毕业展还差 '+(JOB_TARGET-this.progress)+' 枚签名','完成不同委托可以获得签名');return false}
-    this.exitCourt()
-    this.abort(false)
-    this.introTime=0
+    this.leaveJob('replace')
     this.clearHeat()
     this.fireworks=0;this.overrideHour=null
     this.waypoint=null;this.combo=0;this.chain=0;this.drift=0
@@ -534,8 +535,8 @@ export class Game{
     this.active={job:j,index:0,elapsed:0,remaining:j.time,spilled:0,cones:0,countdown:j.time?2.25:.48,warning:0,strikes:0,lap:[],ballTime:0}
     if(j.ride)this.summon(j.ride,true,{x,z},yaw)
     if(id==='meetup')this.active.meetup=new Meetup()
-    if(id==='cargo'){this.active.cargo=new StackRun();this.face(yaw,.581);this.resettle=0}
-    if(isClimb(id)){this.active.climb=new Climb(id,this.journal.bikeRuns[id]);this.resettle=0}
+    if(id==='cargo'){this.active.cargo=new StackRun();this.face(yaw,.581)}
+    if(isClimb(id))this.active.climb=new Climb(id,this.journal.bikeRuns[id])
     if(j.id==='downhill'){this.active.descent=new Downhill();this.p.boost=0}
     if(j.id==='escape')this.park.startCourse()
     if(j.id==='football')this.resetBall()
@@ -544,19 +545,27 @@ export class Game{
     }
     if(j.id==='finale')this.overrideHour=18.35
     if(j.id==='cats')for(let i=0;i<CATS.length;i++)Object.assign(this.crowd.pets[i],CATS[i])
-    this.park.charge=0
     this.routeCheck=0;this.marked='';this.updateRoute()
     this.sfx('ring')
     return true
   }
   abort(announce=true){
     if(!this.active)return
-    if(this.active.job.id==='escape')this.clearHeat()
-    if(this.active.cargo)this.stowForklift()
-    if(this.active.descent||this.active.climb){stopPlayer(this.p);this.p.boost=100}
-    if(this.active.job.id==='flight'&&this.p.gliding){this.p.gliding=false;this.resettle=0}
-    this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
+    this.leaveJob('abort')
     if(announce)this.toast('已返回自由探索','随时可以从委托册重新开始')
+  }
+  private leaveJob(reason:'replace'|'abort'|'win'|'loss'){
+    const a=this.active
+    if(!a)return
+    this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
+    if(a.job.id==='escape')this.clearHeat()
+    if(a.cargo)this.stowForklift()
+    if(a.descent||a.climb){stopPlayer(this.p);this.p.boost=100}
+    // A win keeps the wings open. Replacing the session supplies its own spawn.
+    if(a.job.id==='flight'&&(reason==='abort'||reason==='loss')){
+      const [x,z,yaw]=a.job.starts
+      this.travel({x,z},yaw,true)
+    }
   }
   private stowForklift(){
     // Loaner belongs to the yard. It must not bypass the unlock when
@@ -588,13 +597,7 @@ export class Game{
       this.fx('confetti',this.p,this.p.y+1.75,3.11)
       this.sfx('success')
     }else this.sfx('fail')
-    this.active=null;this.overrideHour=null;this.route=[];this.waypoint=null
-    if(cargo)this.stowForklift()
-    if(b||a.climb){stopPlayer(this.p);this.p.boost=100}
-    if(job.id==='escape')this.clearHeat()
-    if(job.id==='flight'&&!win){
-      this.p.gliding=false;this.travel({x:job.starts[0],z:job.starts[1]},PI,true)
-    }
+    this.leaveJob(win?'win':'loss')
     if(job.id==='finale'&&win){
       this.fireworks=58;this.overrideHour=19.45;this.send({type:'celebrate'})
     }
@@ -1172,12 +1175,7 @@ export class Game{
         this.toast('偷得浮生半日闲',this.touch?'拖动视角看风景，点起身离开':'按 E 起身，拖动视角看风景')
         break
       }
-      case 'stand':{
-        if(this.seminar.stand()||this.books.stand())break
-        if(this.leaveSeat())break
-        Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z);p.action='none';p.motion=0;this.face(p.yaw)
-        break
-      }
+      case 'stand':this.leaveSeat();break
       case 'bell':this.sfx('bell');this.crowd.provoke(p,this.send);this.toast('提前下课！','有人已经冲向了食堂。','gold');this.trouble(12);break
       case 'ball':this.resetBall();break
       case 'springPhoto':this.send({type:'photo',blossom:true});break
@@ -1185,19 +1183,16 @@ export class Game{
     }
   }
   private leaveSeat(){
-    if(this.p.action!=='bench')return false
-    if(this.canteen.stand())return true
-    const seat=oldFoyer.seat(this.p)??spectator(this.p)
-    if(!seat)return false
-    Object.assign(this.p,seat.leave,{action:'none',motion:0})
-    this.face(this.p.yaw)
-    return true
+    const p=this.p
+    if(p.action!=='bench'||this.seminar.stand()||this.books.stand()||this.canteen.stand())return
+    const seat=oldFoyer.seat(p)??spectator(p)
+    if(seat)Object.assign(p,seat.leave)
+    else{Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z)}
+    p.action='none';p.motion=0;this.face(p.yaw)
   }
   emote(){
     if(this.active?.meetup?.greeting)return
     this.leaveSeat()
-    this.seminar.stand()
-    if(this.books.reading)this.books.stand()
     if(this.p.ride){this.horn();return}
     this.p.action=this.p.action==='dance'?'wave':'dance';this.p.motion=this.p.action==='dance'?4:.92
     this.fx('confetti',this.p,this.p.y+1.5,.94);this.sfx('tap')

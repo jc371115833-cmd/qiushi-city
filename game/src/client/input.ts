@@ -14,6 +14,7 @@ const controlKeys=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyX','ShiftLeft','ShiftR
 const axis=(p:number,n:number)=>clamp(p-n,-1,1)
 export class Input{
   private down=new Set<string>()
+  private keyboard=new Set<string>()
   private fingers=new Map<number,{x:number,y:number}>()
   private pointerKeys=new Map<number,string>()
   private stick=el('stick')
@@ -103,8 +104,11 @@ export class Input{
       this.unlock()
       if(!k.startsWith('Shift')){this.touchMode=false;this.refresh()}
       this.press(k)
+      if(this.down.has(k))this.keyboard.add(k)
     })
-    window.addEventListener('keyup',e=>this.lift(e.code))
+    window.addEventListener('keyup',e=>{
+      if(this.keyboard.delete(e.code)&&!this.pointerHeld(e.code))this.lift(e.code)
+    })
     document.addEventListener('pointerdown',e=>{
       if(e.pointerType==='touch'){this.touchMode=true;this.refresh()}
       this.unlock()
@@ -198,15 +202,17 @@ export class Input{
     this.thumb.style.transform=''
     this.stick.style.left=this.stick.style.top='';this.stick.classList.remove('active')
   }
+  private pointerHeld(code:string){
+    return [...this.pointerKeys.values()].includes(code)
+  }
   private endPointer(e:PointerEvent){
-    this.fingers.delete(e.pointerId);this.lastDist=0
+    if(this.fingers.delete(e.pointerId))this.lastDist=0
     if(this.joy.id===e.pointerId)this.clearStick()
     const code=this.pointerKeys.get(e.pointerId)
     if(code){
       this.pointerKeys.delete(e.pointerId)
-      if(![...this.pointerKeys.values()].includes(code)){
-        if(e.type==='pointercancel'){this.down.delete(code);this.g.hoops?.cancelCharge()}
-        else this.lift(code)
+      if(!this.pointerHeld(code)){
+        if(!this.keyboard.has(code))this.lift(code,e.type!=='pointerup')
         document.querySelectorAll(`[data-key="${code}"]`).forEach(b=>b.classList.remove('held'))
       }
     }
@@ -225,12 +231,17 @@ export class Input{
     if(k==='Space')this.jump=true
     this.down.add(k)
   }
-  private lift(k:string){
+  private lift(k:string,cancelled=false){
     if(!this.down.delete(k))return
+    if(cancelled){
+      if(k==='Space')this.jump=false
+      if(k==='KeyQ')this.g.hoops?.cancelCharge()
+      return
+    }
     if(k==='KeyQ'&&this.mode()==='game'&&!this.g.p.ride)this.release=true
   }
   clear(){
-    this.down.clear();this.fingers.clear();this.pointerKeys.clear()
+    this.down.clear();this.keyboard.clear();this.fingers.clear();this.pointerKeys.clear()
     this.jump=this.release=false
     this.clearStick()
     this.g.hoops?.cancelCharge()
