@@ -87,7 +87,7 @@ i svg {
 #stage.rotated #hud { --edge: max(14px, env(safe-area-inset-top)) }
 #stage.rotated #hud #joystick,
 #stage.rotated #hud #run { bottom: 25px }
-#stage.rotated #hud nav { bottom: 12px }
+#stage.rotated #hud #modes { bottom: 12px }
 #stage.rotated #hud #indoor { bottom: 64px }
 #stage.rotated .mini { width: 117px; top: 62px }
 #stage.rotated #osm { top: 166px }
@@ -172,9 +172,23 @@ i svg {
 #osm {
   pointer-events: auto;
 }
-#hud.off {
+#hud.off, #hud.vista {
   opacity: 0;
   visibility: hidden;
+}
+#skipVista {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  padding: 11px 19px;
+  border-radius: 24px;
+}
+#indoor #action.lightAction {
+  background: #ffd27b;
+  color: #30200b;
+}
+#indoor #action.lightAction kbd {
+  color: #633911;
 }
 header {
   position: absolute;
@@ -215,7 +229,7 @@ small {
     0 4px 20px #00142824,
     inset 0 1px 0 #ffffff0d;
 }
-nav,
+#modes,
 .tools,
 .tip,
 .go {
@@ -223,24 +237,24 @@ nav,
   display: flex;
   align-items: center;
 }
-nav,
+#modes,
 .tools {
   padding: 5px;
   gap: 2px;
   height: 49px;
 }
-nav button,
+#modes button,
 .tools button {
   border-radius: 30px;
   height: 37px;
   padding: 0 17px;
 }
-nav button:hover,
+#modes button:hover,
 .tools button:hover,
 .go:hover {
   background-color: #ffffff24;
 }
-nav button[aria-pressed='true'] {
+#modes button[aria-pressed='true'] {
   background: #fcfefd;
   color: #123149;
   font-weight: 650;
@@ -788,7 +802,7 @@ dt {
   .tip {
     display: none;
   }
-  nav button {
+  #modes button {
     padding: 0 11px;
   }
   .brand {
@@ -814,14 +828,14 @@ dt {
     justify-content: space-between;
     align-items: flex-start;
   }
-  nav {
+  #modes {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
     bottom: calc(13px + env(safe-area-inset-bottom));
     height: 44px;
   }
-  nav button {
+  #modes button {
     font-size: 12px;
     height: 32px;
   }

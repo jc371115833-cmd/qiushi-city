@@ -39,8 +39,30 @@ async function checkEntry({browser,hosted,origin},area,offline=false){
   assert.deepEqual(errors,[])
   assert.ok(await page.evaluate(()=>window.booted),await page.locator('[data-boot-status]').textContent())
   assert.equal(await page.locator('html').getAttribute('data-area'),area.id)
-  if(!offline&&catalog.areas.length>1)await page.locator('[data-switch-area]').waitFor({timeout:30000})
+  const destinations=offline?[]:catalog.areas.filter(a=>a.id!==area.id)
+  const expected=destinations.map(a=>[a.id,hosted+a.entry])
+  const links=selector=>page.locator(selector+' [data-destination]').evaluateAll(
+    anchors=>anchors.map(a=>[a.dataset.destination,a.href]))
+  assert.deepEqual(await links('[data-boot]'),expected,area.id+' 启动时的校区链接')
+  const open=page.locator('[data-switch-area]')
+  if(destinations.length)await open.waitFor({timeout:30000})
+  if(destinations.length>1){
+    // An extra destination replaces the direct link with a modal. The
+    // player's title or outfit picker underneath must survive cancellation.
+    const url=page.url()
+    const dialogs=()=>page.locator('dialog[open]').evaluateAll(ds=>ds.map(d=>d.id))
+    const before=await dialogs()
+    await open.click()
+    const picker='[data-area-picker][open]'
+    await page.locator(picker).waitFor()
+    assert.deepEqual(await links(picker),expected,area.id+' 切换菜单')
+    await page.locator(picker).getByRole('button',{name:'留在这里'}).click()
+    assert.deepEqual(await dialogs(),before)
+    assert.equal(page.url(),url)
+    assert.ok(await open.isVisible())
+  }
   if(offline||!analytics)assert.equal(await page.locator('[data-stats]').count(),0)
+  assert.deepEqual(errors,[])
   await context.close()
   console.log('Started',offline?'offline':area.entry,area.id)
 }
@@ -65,6 +87,10 @@ try{
   if(!smoke&&['yuquan','zhoushan'].every(id=>catalog.areas.some(a=>a.id===id))){
     const {testTrip}=await import('../tests/campus-trip.mjs')
     await testTrip(session)
+  }
+  if(!smoke&&['yuquan','zhoushan','xixi','huajiachi'].every(id=>catalog.areas.some(a=>a.id===id))){
+    const {testHangzhouTrip}=await import('../tests/campus-trip.mjs')
+    await testHangzhouTrip(session)
   }
   if(!analytics)assert.deepEqual(server.collected,[])
 }finally{

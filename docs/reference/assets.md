@@ -22,7 +22,9 @@
 
 ## 舟山校区
 
-网页版的[舟山场景](../../game/areas/zhoushan/)改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 [v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)，本次同步至 [v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+网页版的[舟山场景](../../game/areas/zhoushan/)改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 [v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)，随后同步至 [v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+
+启真塔与夜景改编自[校园漫游开发版](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)。sadlywo 的[建模脚本](../../game/areas/zhoushan/tools/build_lighthouse.py)生成[启真塔模型](../../game/areas/zhoushan/assets/models/qizhen.glb)，内嵌经处理的 [Poly Haven Red Brick](https://polyhaven.com/a/red_brick) 砖墙贴图（CC0）。夜空、光束及步道指引由代码生成。灯塔照片和航拍图只用于比对。
 
 南门与临湖建筑细节、玻璃百叶贴图、跳跃动作、图书馆台阶、大学精神石、树木、五款原创跑车及驾驶舱和碰撞效果均由代码生成。精神石上的文字使用设备字体绘制，未打包参考照片或额外字体。小潮使用已有角色素材，迎新对话参考[校区简介](https://www.zjucce.zju.edu.cn/zh-cn/zhoushangxiaoqu.html)与[海洋实验设施介绍](https://atc.zju.edu.cn/about/detail-18.html)。南门、海研楼旁试驾与皮划艇截图取自本项目运行画面。
 
@@ -32,10 +34,20 @@
 | [角色与头像](../../game/areas/zhoushan/assets/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
 | [天空与地表纹理](../../game/areas/zhoushan/assets/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 
+## 西溪与华家池
+
+[西溪](../../game/areas/xixi/README.md)与[华家池](../../game/areas/huajiachi/README.md)由 [sadlywo](https://github.com/sadlywo) 维护。两个独立页面的场景、校园手记、小游戏和明信片来自[同一份开发记录](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)，本次贡献的原创代码与文档采用本仓库的 MIT 许可。门楼、藤架、路牌及手记插图由程序绘制。校方照片、手绘地图和三维示意图用于核对比例和位置，未随游戏打包。
+
+| 资源 | 来源和处理 |
+| --- | --- |
+| [西溪地理数据](../../game/areas/xixi/src/xixi.json) | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。裁剪、投影并补绘楼体和水面。详见[西溪校核](../map/xixi.md) |
+| [华家池地理数据](../../game/areas/huajiachi/src/huajiachi.json) | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。裁剪、投影并修整湖岸、桥下水面和建筑轮廓。详见[华家池校核](../map/huajiachi.md) |
+| 角色、头像、天空和地表 | 沿用[舟山校区](#舟山校区)中 Casual Walker、MakeHuman 和 Poly Haven 的 CC0 素材及处理方式。见[西溪角色记录](../../game/areas/xixi/assets/character/CREDITS.md)、[华家池角色记录](../../game/areas/huajiachi/assets/character/CREDITS.md) |
+
 ## 再分发
 
-- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
-- **网页包**　保留 `YUQUAN.txt`、`yuquan-osm-odbl.json` 和 `zhoushan-osm-odbl.json`。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
+- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)、[西溪署名](../../game/areas/xixi/NOTICE.txt)、[华家池署名](../../game/areas/huajiachi/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
+- **网页包**　保留 `YUQUAN.txt`、`yuquan-osm-odbl.json`、`zhoushan-osm-odbl.json`、`xixi-osm-odbl.json` 和 `huajiachi-osm-odbl.json`。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
 - **单文件版**　仅含玉泉。从标题页进入「制作与来源」，可导出玉泉地图数据和许可文本。离线文件不需要另行请求地图、字体或声音资源。
 
 ## 维护方式
@@ -45,4 +57,4 @@
 - [图集工具](../../game/areas/yuquan/tools/catalogue.mjs) 使用 [catalogue.html](../../game/areas/yuquan/tests/catalogue.html) 渲染模型。运行 `node areas/yuquan/tools/catalogue.mjs garage` 会重写车辆图集。无参数会重建全部图集。仅在相关模型发生变化时生成，核对 `portraitOrder`、`rideOrder` 和样式中的格子顺序。
 - 永谦剧场的分发录音为 48 kHz 双声道、160 kbps。调整音轨要同步校准 [演出时钟](../../game/areas/yuquan/src/activities/concert/song.ts)、两档节拍、暂停接回、结算及离线播放。
 - 引入新资源时记录原始页面、作者、许可、改动、输出路径和署名位置。来源不清的影像留在本地研究目录，不直接作贴图。
-- 玉泉的[制作与来源](../../game/areas/yuquan/src/ui/handbook.ts)提供「导出地图数据」与「保存许可全文」。在[舟山页面](../../game/areas/zhoushan/index.html)打开「操作指南」可选「下载舟山地图数据」。[网页构建](../../game/tools/build.mjs)输出署名文件和两校区的地图数据库，[打包工具](../../game/tools/pack.mjs)将三者及 `SITE-SHA256.txt` 放进网页包。[署名组装](../../game/tools/areas.mjs)按 [areas.json](../../game/areas.json) 顺序加入本成品包含的校区及各自 `licenses/` 中的许可。更新数据或署名时要同步核对游戏内导出与网页文件。
+- 玉泉的[制作与来源](../../game/areas/yuquan/src/ui/handbook.ts)提供「导出地图数据」与「保存许可全文」。在[舟山页面](../../game/areas/zhoushan/index.html)打开「操作指南」可选「下载舟山地图数据」。[网页构建](../../game/tools/build.mjs)输出署名文件和各校区的地图数据库，[打包工具](../../game/tools/pack.mjs)将这些文件及 `SITE-SHA256.txt` 放进网页包。[署名组装](../../game/tools/areas.mjs)按 [areas.json](../../game/areas.json) 顺序加入本成品包含的校区及各自 `licenses/` 中的许可。更新数据或署名时要同步核对游戏内导出与网页文件。

@@ -6,9 +6,12 @@ import {checkJump,testSupercar} from '../areas/zhoushan/tools/release.mjs'
 // Hold the actual model requests until input has been exercised. A fixed
 // timeout could let fast machines finish loading before the first key.
 async function enterWhileLoading(page,errors,{hosted,holdModels}){
-  const release=holdModels()
+  // The tower is assembled before the controls exist. Stall the two
+  // character models only, leaving scenery available during this test.
+  const character=path=>/\/(?:student|heads)-[^/]+\.glb$/.test(path)
+  const release=holdModels(character)
   try{
-    await Promise.all([page.waitForRequest('**/*.glb',{timeout:60000}),chooseArea(page,'zhoushan')])
+    await Promise.all([page.waitForRequest(r=>character(r.url()),{timeout:60000}),chooseArea(page,'zhoushan')])
     const back=page.locator('#loading:not(.done) [data-destination=yuquan]')
     await back.waitFor()
     // The models now start downloading before the controls are bound.
@@ -98,7 +101,9 @@ export async function testTrip(session){
   await page.locator('#boatCard').waitFor({state:'hidden'})
   await testSupercar(page,key)
   await key('n')
-  assert.equal(await page.locator('#missionBoard[open] [data-mission]').count(),3)
+  const missions=page.locator('#missionBoard[open] [data-mission]')
+  assert.deepEqual(await missions.evaluateAll(nodes=>nodes.map(n=>n.dataset.mission).sort()),
+    ['beacon','courier','regatta','survey'])
   assert.equal(await page.locator('#missionBoard #welcome').count(),0)
   await page.locator('[data-mission="survey"]').click()
   await page.locator('#missionHub.tracking').filter({hasText:'观测广场'}).waitFor()
@@ -115,4 +120,79 @@ export async function testTrip(session){
   console.log('Zhoushan keyboard jump, kayak brake, mission start and abandon passed')
   assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
   await finish()
+}
+
+// Exercise the same controls on both campuses. An adjacent visit can return
+// through the browser cache, so always wait for the destination's own picker.
+export async function testHangzhouTrip(session){
+  const {browser,hosted,origin,analytics,collected}=session
+  const {page,requests,finish}=await live(browser,{url:hosted,touch:true,width:844,height:390})
+  await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined})
+  const stored=key=>page.evaluate(k=>localStorage.getItem(k),key)
+  const journal=await stored('yuquan.v1.journal')
+  const explorer=id=>stored(id+'.explorer.3').then(JSON.parse)
+  const visit=async id=>{
+    await chooseArea(page,id,true)
+    await page.locator('html[data-area="'+id+'"] #start[open]').waitFor({timeout:90000})
+    assert.equal(page.url(),hosted+id+'/index.html')
+  }
+  const profiles=[
+    ['xixi','世纪之光',{face:1,look:1,anchor:'1',custom:null}],
+    ['huajiachi','紫藤长廊',{face:2,look:2,anchor:'2',custom:null}]
+  ]
+  const controls=({face,look,anchor})=>[
+    '#faces [data-face="'+face+'"]','#looks [data-look="'+look+'"]','#choices [data-point="'+anchor+'"]'
+  ]
+  for(const [id,name,profile] of profiles){
+    const start=collected.length
+    await visit(id)
+    assert.equal(await explorer(id),null)
+    for(const selector of controls(profile))await page.locator(selector).tap()
+    // Escape should dismiss only the switcher, without starting a game or
+    // losing the player's unconfirmed selection in the dialog underneath.
+    await page.locator('[data-switch-area]').tap()
+    const picker=page.locator('[data-area-picker][open]')
+    await picker.waitFor()
+    // The in-game view toolbar also uses a nav element. On a phone, its
+    // fixed positioning must not push any destination out of the dialog.
+    const contained=await picker.evaluate(dialog=>{
+      const box=dialog.getBoundingClientRect()
+      return [...dialog.querySelectorAll('a,button')].every(el=>{
+        const r=el.getBoundingClientRect()
+        return r.width>0&&r.height>0&&r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom
+      })
+    })
+    assert.ok(contained,id+' 横屏切换菜单超出对话框')
+    await page.keyboard.press('Escape')
+    await page.locator('[data-area-picker][open]').waitFor({state:'detached'})
+    assert.ok(await page.locator('#start[open]').isVisible())
+    assert.equal(await explorer(id),null)
+    assert.equal(await page.locator('#begin span').textContent(),'从'+name+'出发')
+    await page.locator('#begin').tap()
+    await page.waitForFunction(label=>document.querySelector('#place')?.textContent===label,name)
+    assert.deepEqual(await explorer(id),profile)
+    if(analytics){
+      await session.waitForEvents(e=>e.area===id&&e.event==='enter',1,start)
+      await session.waitForEvents(e=>e.area===id&&e.event==='place'&&e.place===Number(profile.anchor),1,start)
+    }
+    await page.locator('#personal').tap()
+    for(const selector of controls({face:0,look:0,anchor:'0'}))await page.locator(selector).tap()
+    assert.deepEqual(await explorer(id),profile)
+  }
+  for(const [id,name,profile] of profiles){
+    await visit(id)
+    assert.equal(await page.locator('#begin span').textContent(),'从'+name+'出发')
+    for(const selector of controls(profile)){
+      assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',id+' '+selector)
+    }
+  }
+  await visit('zhoushan')
+  await chooseArea(page,'yuquan',true)
+  await page.locator('html[data-area="yuquan"] #load.done[hidden]').waitFor({state:'attached',timeout:90000})
+  for(const [id,,profile] of profiles)assert.deepEqual(await explorer(id),profile)
+  assert.equal(await explorer('zhoushan'),null)
+  assert.equal(await stored('yuquan.v1.journal'),journal)
+  assert.ok(requests.every(r=>r.startsWith(hosted)||(analytics&&r===origin+'/_qiushi')))
+  await finish()
+  console.log('Touch trip: restored independent Xixi and Huajiachi profiles, cancelled picker and returned via Zhoushan')
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {build} from 'vite'
 import {readFile} from 'node:fs/promises'
 import {startBrowser} from './live.mjs'
+import {readAreas} from './areas.mjs'
 
 async function client(mode,enabled){
   const result=await build({configFile:false,mode,envFile:false,logLevel:'error',
@@ -15,10 +16,11 @@ const source=await client('production','1')
 for(const [mode,enabled] of [['production','0'],['portable','1']]){
   assert.ok(!(await client(mode,enabled)).includes('/_qiushi'),mode+' must not include the collector')
 }
-const html=`<!doctype html><div class="home-foot"><button>credits</button></div>
+const {areas}=readAreas()
+const destinations=new Map(areas.map(area=>[area.path,area.id]))
+const html=id=>`<!doctype html><html data-area="${id}"><div class="home-foot"><button>credits</button></div>
 <script type="module">
   import {enableStats} from '/platform/analytics.ts'
-  document.documentElement.dataset.area=location.pathname==='/'?'yuquan':'zhoushan'
   window.stats=enableStats(document.querySelector('.home-foot button'))
   window.ready=true
 </script>`
@@ -30,7 +32,9 @@ try{
   await context.route('**/*',route=>{
     const req=route.request()
     const {pathname}=new URL(req.url())
-    if(pathname==='/'||pathname==='/zhoushan/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+    if(destinations.has(pathname)&&req.url().startsWith(origin+'/')){
+      return route.fulfill({contentType:'text/html; charset=utf-8',body:html(destinations.get(pathname))})
+    }
     if(pathname==='/platform/analytics.ts')return route.fulfill({contentType:'application/javascript',body:source})
     if(req.url()!==origin+'/_qiushi'||req.method()!=='POST'){
       errors.push('unexpected request '+req.url())
@@ -65,8 +69,25 @@ try{
   assert.equal(await first.evaluate(()=>localStorage.getItem('qiushi.stats.id')),null)
   const third=await tab()
   assert.match(await toggle(third).textContent(),/关/)
+  // New area tabs opened after opt-out must neither register a view nor
+  // defer a play event for delivery when the player later opts back in.
+  const extra=[]
+  for(const {id,path} of areas){
+    if(id==='yuquan'||id==='zhoushan')continue
+    const page=await tab(null,path)
+    assert.match(await toggle(page).textContent(),/关/)
+    await page.evaluate(()=>window.stats.enter(0))
+    await page.waitForLoadState('networkidle')
+    assert.equal(calls.length,3)
+    extra.push({id,page})
+  }
   await toggle(first).click()
   await second.getByText('匿名统计 · 开').waitFor()
+  for(const {page} of extra){
+    await page.getByText('匿名统计 · 开').waitFor()
+    await page.evaluate(()=>{window.stats.update(16000,true);window.stats.exit(17000)})
+    await page.waitForLoadState('networkidle')
+  }
   await second.evaluate(()=>{window.stats.update(32000,true);window.stats.exit(33000);window.stats.enter(34000)})
   await first.waitForLoadState('networkidle')
   await second.waitForLoadState('networkidle')
@@ -92,6 +113,20 @@ try{
   await restricted.evaluate(()=>window.stats.enter(0))
   await restricted.close()
   assert.equal(calls.length,8)
+  for(const {page,id} of extra){
+    const start=calls.length
+    await page.reload()
+    await page.waitForFunction(()=>window.ready)
+    await page.waitForLoadState('networkidle')
+    const entered=page.waitForResponse(r=>r.url()===origin+'/_qiushi'&&r.request().postDataJSON().event==='enter')
+    await page.evaluate(()=>window.stats.enter(0))
+    await entered
+    const events=calls.slice(start)
+    assert.deepEqual(events.map(e=>[e.area,e.event]),[[id,'view'],[id,'enter']])
+    assert.ok(events.every(e=>e.visitor===calls[6].visitor))
+    assert.equal(events[0].page,events[1].page)
+    assert.ok(!calls.slice(0,start).some(e=>e.page===events[0].page))
+  }
   assert.deepEqual(errors,[])
   console.log('Privacy OK: default/offline builds, no cookies or referrer, cross-tab opt-out, ID rotation and expiry, DNT, GPC, blocked storage')
 
@@ -100,8 +135,9 @@ try{
   const admin=await browser.newContext({serviceWorkers:'block'})
   const dashboard=await readFile('../deploy/analytics/dashboard.html','utf8')
   const site='http://127.0.0.1:18745'
-  const mock={pv:2,uv:1,players:1,games:2,duration:35,online:1,returned:0,cohort:1,
-    jobs:[],devices:[],places:[],areas:['玉泉','舟山'].map(name=>({name,pv:1,uv:1,players:1,games:1,duration:35,online:0}))}
+  const names=areas.map(area=>area.name.replace(/校区$/,''))
+  const mock={pv:names.length,uv:1,players:1,games:names.length,duration:35,online:1,returned:0,cohort:1,
+    jobs:[],devices:[],places:[],areas:names.map(name=>({name,pv:1,uv:1,players:1,games:1,duration:35,online:0}))}
   let expiredSession=false
   await admin.route('**/*',route=>{
     const req=route.request()
@@ -120,7 +156,7 @@ try{
     await report.evaluate(()=>localStorage.setItem('umami.auth',JSON.stringify('local-test')))
     await report.reload()
     await report.getByText('舟山',{exact:true}).waitFor()
-    assert.deepEqual(await report.locator('#areas tr td:first-child').allTextContents(),['玉泉','舟山'])
+    assert.deepEqual(await report.locator('#areas tr td:first-child').allTextContents(),names)
     if(expired){
       expiredSession=true
       await report.locator('#range').selectOption('7')
