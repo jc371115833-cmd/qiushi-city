@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {GameViewport} from '../src/client/viewport'
+import {GameViewport} from '../platform/viewport'
 
 test('a portrait phone with rotation locked has the same field and pointer coordinates as landscape',()=>{
   const view=new GameViewport()

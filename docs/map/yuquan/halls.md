@@ -9,7 +9,7 @@
 - 依据[图书馆正面](https://commons.wikimedia.org/wiki/File:Yuquan_campus_18.jpg)、[125 周年图集](https://www.thepaper.cn/newsDetail_forward_18656595)、[玉泉分馆图集](https://libweb.zju.edu.cn/56683/list.htm)与[暮色照片](https://tt.jxnews.com.cn/news/2542032)调整高出屋面的山墙、退台、屋脊、窗格、入口和前景绿篱。屋顶、雨篷、花境和池沿都可承托落地。树丛避开步道，经过草坪的同学绕开行道树。
 - 保留[北池](https://www.openstreetmap.org/way/494814576)、[南池](https://www.openstreetmap.org/way/494814577)、[团结](https://www.openstreetmap.org/node/14144103787)和[向上](https://www.openstreetmap.org/node/14144103788)的轮廓或中心。对照[两池照片](https://mt.sohu.com/20161018/n470590784.shtml)，北池改为方形石座和 60 节点球架，南池改为高低立管和镂空螺旋。沿池边保留低矮压顶，靠入口一侧加高。
 - 屋脊高度、钢管直径、球径约 4.2 米和螺旋立杆高度约 13.7 米均为图像估算。照片能看见环管和喷泉，喷头数量、整点时段、长椅点播、灯色与摆位由游戏设计。参考影像不随包分发。
-- 复查机位用 `node tools/scenery.mjs jadeLibrary libCrease libBlueHour libAnniversary cageAcross coilAgainst cageNight coilLamp --people`。再用 `npm run test:browser -- jade library` 检查取景、起身和入馆。
+- 复查机位用 `node areas/yuquan/tools/scenery.mjs jadeLibrary libCrease libBlueHour libAnniversary cageAcross coilAgainst cageNight coilLamp --people`。再用 `npm run test:browser -- jade library` 检查取景、起身和入馆。
 
 ## 玉泉分馆入馆及阅览空间
 
@@ -21,11 +21,11 @@
 
 ### 分馆布局与寻书测试
 
-[玉泉分馆](../../../game/src/world/buildings/library.ts)的局部坐标以中门为原点，横向为 `u`，向书库为 `d`。楼板、楼梯、支撑面、闸机和家具的数据同时供 [内景](../../../game/src/art/library/libraryInterior.ts)、[路线](../../../game/src/navigation/roomRoute.ts)和[小地图](../../../game/src/ui/map/libraryMap.ts) 使用，室内导览在同一平面上逐层计算。修改几何后运行 `node tools/scenery.mjs libEntry libService libSteps libWindow libGallery --people`。场景仅在门窗不可见且镜头在馆内时隐藏室外绘制。新增开口要同步校核 [city.ts](../../../game/src/art/city.ts) 的视锥判断。
+[玉泉分馆](../../../game/areas/yuquan/src/world/buildings/library.ts)的局部坐标以中门为原点，横向为 `u`，向书库为 `d`。楼板、楼梯、支撑面、闸机和家具的数据同时供 [内景](../../../game/areas/yuquan/src/art/library/libraryInterior.ts)、[路线](../../../game/areas/yuquan/src/navigation/roomRoute.ts)和[小地图](../../../game/areas/yuquan/src/ui/map/libraryMap.ts) 使用，室内导览在同一平面上逐层计算。修改几何后运行 `node areas/yuquan/tools/scenery.mjs libEntry libService libSteps libWindow libGallery --people`。场景仅在门窗不可见且镜头在馆内时隐藏室外绘制。新增开口要同步校核 [city.ts](../../../game/areas/yuquan/src/art/city.ts) 的视锥判断。
 
-测试覆盖正门进出、乘梯、绕行书架、纸翼与车辆限制、可坐书桌、返回馆外和旧档续读。更改平面时同步检查 [专项测试](../../../game/tests/library.test.ts)、[交互回放](../../../game/tools/qa/library-check.mjs) 和窗景剔除。
+测试覆盖正门进出、乘梯、绕行书架、纸翼与车辆限制、可坐书桌、返回馆外和旧档续读。更改平面时同步检查 [专项测试](../../../game/areas/yuquan/tests/library.test.ts)、[交互回放](../../../game/areas/yuquan/tools/qa/library-check.mjs) 和窗景剔除。
 
-[寻书流程](../../../game/src/activities/study/reading.ts)只在自由探索中运行。[存档](../../../game/src/save.ts) 按故事序号索引 `bookBest` 和 `bookNotes`，前者保存最佳用时，后者保存当前夹页下标、局内秒数与错取数。条目在 [margins.ts](../../../game/src/activities/study/margins.ts) 按序追加。更改编号、夹页数量或进度含义前应迁移旧档。脚本 `node tools/qa/perf.mjs lib libdesk libstack libwindow libgallery` 可复测室内遮挡与窗景性能。
+[寻书流程](../../../game/areas/yuquan/src/activities/study/reading.ts)只在自由探索中运行。[存档](../../../game/areas/yuquan/src/save.ts) 按故事序号索引 `bookBest` 和 `bookNotes`，前者保存最佳用时，后者保存当前夹页下标、局内秒数与错取数。条目在 [margins.ts](../../../game/areas/yuquan/src/activities/study/margins.ts) 按序追加。更改编号、夹页数量或进度含义前应迁移旧档。脚本 `node areas/yuquan/tools/qa/perf.mjs lib libdesk libstack libwindow libgallery` 可复测室内遮挡与窗景性能。
 
 ## 邵逸夫科学馆与 117 报告厅（2026-12-27）
 
@@ -37,19 +37,19 @@
 ## 邵科馆东侧樱花林（2026-12-28）
 
 - [浙江大学《穿林而过，到春天来！》](https://m.thepaper.cn/newsDetail_forward_22264846)的玉泉段给出林地相对邵科馆的方向、早期植株比道路高约一米，以及 2019 年向道路两侧续种的记录。照片可辨树干分杈、低石坎、草地和黑色庭灯。与[学校平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)、[OSM 道路](https://www.openstreetmap.org/way/515866862)和 [Esri 俯视图](https://www.arcgis.com/apps/mapviewer/index.html?center=120.1160,30.26268&level=19&basemap=satellite)交叉核对林带与周边楼宇。未引入照片、航片或地图瓦片。
-- 从智泉路往上看，数学楼在右，邵科馆在左。[地形定义](../../../game/src/world/scenery/cherryBank.ts)用道路中心的纵坡作基准，两侧另做种植坡和退台，保留现有交叉口，在靠近工控新楼处调整弯道。游戏中树木、灯位、石坎断面、缓坡开口、具体株数与弯道控制点按图估算，未逐株实测。「樱花坡」是游戏取景名。季节、灯光与接花动作为玩法。
-- [渲染入口](../../../game/src/art/landscape/blossomWalk.ts)与碰撞共用坡面采样。改动后核对地点 150、取景 38，运行 `node tools/scenery.mjs cherryUp cherryDown cherryLights cherrySummer --people`。跑 `npm run test:browser -- spring weather` 对照雨天往返和春樱设置，不要用合影模式的临时天气覆盖存档。
+- 从智泉路往上看，数学楼在右，邵科馆在左。[地形定义](../../../game/areas/yuquan/src/world/scenery/cherryBank.ts)用道路中心的纵坡作基准，两侧另做种植坡和退台，保留现有交叉口，在靠近工控新楼处调整弯道。游戏中树木、灯位、石坎断面、缓坡开口、具体株数与弯道控制点按图估算，未逐株实测。「樱花坡」是游戏取景名。季节、灯光与接花动作为玩法。
+- [渲染入口](../../../game/areas/yuquan/src/art/landscape/blossomWalk.ts)与碰撞共用坡面采样。改动后核对地点 150、取景 38，运行 `node areas/yuquan/tools/scenery.mjs cherryUp cherryDown cherryLights cherrySummer --people`。跑 `npm run test:browser -- spring weather` 对照雨天往返和春樱设置，不要用合影模式的临时天气覆盖存档。
 
 ## 永谦学生活动中心、剧场和门前广场（2026-12-27）
 
 - 对照 [OSM 建筑 28728155](https://www.openstreetmap.org/way/28728155)、[广场 529020724](https://www.openstreetmap.org/way/529020724) 及 [Esri 卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.118803,30.267466&level=19&basemap=satellite)，按扇形轴线重做主厅、两翼、侧面圆厅、升高的舞台塔和广场圆心。圆心在游戏坐标 (316.25, −300.69)，轴线角约 0.717 弧度。屋顶有视差，檐口高度和地面花纹为近似值。
 - [浙江大学后勤集团的剧场改造图文](https://zulg.zju.edu.cn/info/1021/93617.htm)、[校园报道及剧场照片](https://tidenews.com.cn/tmh_news.html?id=68f9ace1a48ba90001f381d1)、[校网历史照片](https://www.zju.edu.cn/2016/0624/c33414a1519292/pagem.htm) 用于辨认弧形门廊、窗扇、阶梯、红色软座、首排桌席、木色墙面、舞台和大屏。[2001 年报道](https://edu.sina.com.cn/l/2001-11-22/18923.html) 记载过 960 座，游戏按此布置池座 18 排、楼座 8 排。年份不同，当前准确容量、排布、门数与折返楼梯尺寸均待核实。
-- [theatre.ts](../../../game/src/world/buildings/theatre.ts) 统一局部坐标、两层过道、门洞、座椅碰撞、舞台、室内图和机位。地点 9 的落点在广场圆心外约 8 米处，标记与「永谦之夜」对准正门。送餐和毕业巡游在广场边停靠，毕业照在圆形铺地上面向剧场拍摄。天气、摄像机和步行脱困使用对应室内范围。
+- [theatre.ts](../../../game/areas/yuquan/src/world/buildings/theatre.ts) 统一局部坐标、两层过道、门洞、座椅碰撞、舞台、室内图和机位。地点 9 的落点在广场圆心外约 8 米处，标记与「永谦之夜」对准正门。送餐和毕业巡游在广场边停靠，毕业照在圆形铺地上面向剧场拍摄。天气、摄像机和步行脱困使用对应室内范围。
 - 门厅海报、横幅、排练、演出曲目、灯光编排、对外开放条件和任务均为游戏创作。影像只用于核对空间关系与建模，无影像、瓦片或学校三维资源进入游戏包。
 
 [永谦学生活动中心](https://jp.trip.com/travel-guide/attraction/hangzhou/zhejiang-university-58281653/)补充广场周边参考。
 
-剧场采用局部横向 u 和进深 d，门厅、池座、楼座、LED 屏、[室内图](../../../game/src/ui/map/theatreMap.ts)和[毕业合影](../../../game/src/ui/media/graduation.ts)共用轴线和地面标高。调整门宽时要连同室内外可见性、角色和相机碰撞复测。用 `node tools/scenery.mjs yqRose yqFoyer yqStage yqCircle yqBand yqEncore` 对照场景。演出状态机在 [encore.ts](../../../game/src/activities/concert/encore.ts)，判定、舞台、灯光和节奏条以 [song.ts](../../../game/src/activities/concert/song.ts) 的播放时钟为准。断音时改用单调计时，恢复时预放一段音乐，不得重新计分。合奏和主奏的纪录在 `journal.gigs`，中途离场不发奖励。
+剧场采用局部横向 u 和进深 d，门厅、池座、楼座、LED 屏、[室内图](../../../game/areas/yuquan/src/ui/map/theatreMap.ts)和[毕业合影](../../../game/areas/yuquan/src/ui/media/graduation.ts)共用轴线和地面标高。调整门宽时要连同室内外可见性、角色和相机碰撞复测。用 `node areas/yuquan/tools/scenery.mjs yqRose yqFoyer yqStage yqCircle yqBand yqEncore` 对照场景。演出状态机在 [encore.ts](../../../game/areas/yuquan/src/activities/concert/encore.ts)，判定、舞台、灯光和节奏条以 [song.ts](../../../game/areas/yuquan/src/activities/concert/song.ts) 的播放时钟为准。断音时改用单调计时，恢复时预放一段音乐，不得重新计分。合奏和主奏的纪录在 `journal.gigs`，中途离场不发奖励。
 
 ## 永谦数学大楼与智泉路（2026-12-27）
 

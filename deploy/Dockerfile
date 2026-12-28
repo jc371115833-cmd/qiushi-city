@@ -6,10 +6,14 @@ FROM ${NGINX_IMAGE}
 COPY --chown=nginx:nginx nginx.conf /etc/nginx/nginx.conf
 COPY --chown=nginx:nginx site/ /srv/qiushi/
 USER nginx
-RUN test -s /srv/qiushi/index.html && test -s /srv/qiushi/YUQUAN.txt \
-    && test -s /srv/qiushi/yuquan-osm-odbl.json \
-    && test -s /srv/qiushi/zhoushan/index.html \
-    && test -s /srv/qiushi/zhoushan-osm-odbl.json && nginx -t
+# Recompute the inventory instead of trusting paths from a supplied manifest.
+# A missing asset, stray page or stale file must prevent image creation.
+RUN set -eu; cd /srv/qiushi; \
+    test -s index.html; test -s YUQUAN.txt; test -s SITE-SHA256.txt; \
+    test -z "$(find . -type l -print)"; \
+    find . -type f ! -path './SITE-SHA256.txt' | sed 's|^\./||' | LC_ALL=C sort \
+    | while IFS= read -r name; do sha256sum "$name"; done > /tmp/site-sums; \
+    cmp SITE-SHA256.txt /tmp/site-sums; rm /tmp/site-sums; nginx -t
 
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=4s --start-period=5s --retries=3 \

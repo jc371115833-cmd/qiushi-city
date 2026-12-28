@@ -1,17 +1,19 @@
 # 浏览器测试组与覆盖范围
 
-[文档首页](../README.md) · [运行与排障](../how-to/testing.md#浏览器实测) · [全部测试脚本](../../game/tools/qa/)
+[文档首页](../README.md) · [运行与排障](../how-to/testing.md#浏览器实测) · [玉泉测试脚本](../../game/areas/yuquan/tools/qa/)
 
-从 `game/` 运行 `npm run test:browser -- --list` 查看当前组名。一次可选多个，例如 `npm run test:browser -- finder court`。表中同一组可能覆盖多个问题。
+从 `game/` 运行 `npm run test:browser -- --list` 查看当前组名。一次可选多个，例如 `npm run test:browser -- finder court`。完整名称由区域 ID 和组名组成，如 `yuquan:court`。省略前缀时选择默认区域玉泉，表中同一组可能覆盖多个问题。
 
-[浏览器注册表](../../game/tools/browser-suites.mjs) 自动发现 `tools/qa/` 下以 `-check.mjs` 结尾的文件。新增专项时用小写英文命名，在下表登记。采样、截图或性能诊断工具保留普通文件名。支持按尺寸或编号筛选的专项应复用 `selectCases`，防止拼错参数却显示成功。多组用空格分开，`--all` 和 `--list` 各自单独使用。
+[浏览器注册表](../../game/tools/browser-suites.mjs) 自动发现各区 `areas/<id>/tools/qa/` 下以 `-check.mjs` 结尾的文件。新增专项时用小写英文命名，在下表登记。采样、截图或性能诊断工具保留普通文件名。支持按尺寸或编号筛选的专项应复用 `selectCases`，防止拼错参数却显示成功。多组用空格分开，`--all` 和 `--list` 各自单独使用。
 
 | 改动范围 | 选择的组 | 重点观察 |
 | --- | --- | --- |
+| 舟山校区 | `zhoushan:smoke` | [触屏直达](../../game/areas/zhoushan/tools/qa/smoke-check.mjs)、上艇与返岸、选角与返回入口 |
+| 舟山校区 | `zhoushan:tour` | [南门迎新](../../game/areas/zhoushan/tools/qa/tour-check.mjs)、委托中止、图书馆与智海楼、北区传送、精神石视角和锚点重载、五款跑车试驾 |
 | 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 检查空闲标题页、刷新及两页并发存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |
 | 手机方向与输入 | `touch landscape` | `touch` 测主动竖屏与原生横向窗口。`landscape` 点默认入口，模拟锁定获准与被拒，检验转屏、摇杆、视角、选点、相机与退出时释放锁定 |
 | 地图、导视、坡地 | `finder street turn grade stair hike` | 中文输入和活动别名、双指缩放、取消手势、导航转向、上下坡、教七外梯与山脚下车 |
-| 教十八与云上玉泉 | `flight` | 从 65 号出发，切换光线与视角，操纵摇杆接管。验证六个机位、单张与六格导出、返航、触控退出、再起飞续拍和恢复原天气。可在 `game/` 下执行 `node tools/qa/flight-check.mjs 844` 单测横屏 |
+| 教十八与云上玉泉 | `flight` | 从 65 号出发，切换光线与视角，操纵摇杆接管。验证六个机位、单张与六格导出、返航、触控退出、再起飞续拍和恢复原天气。可在 `game/` 下执行 `node areas/yuquan/tools/qa/flight-check.mjs 844` 单测横屏 |
 | 邵科馆樱花林 | `spring` | 淋雨到场、切换季节与姿势、接花、重拍、导出。桌面、两种横屏尺寸和主动竖屏都要能返回原天气，再按 P 取景 |
 | 校庆倒计时、教学楼 | `clock bme research meetup` | 北京日期、取景、门洞、楼前高差。`research` 还检查教十一侧门导航、门厅内外的镜头、拼图和纪念卡下载。`meetup` 从土木科技楼接单，拨号导航、骑车、下车、折返上三楼、击掌、下载 1740×1220 合影并返回外廊 |
 | 校医院、商店、取件 | `ward eagle shop parcel` | 门诊与住院部感应门、出入接待厅、取件往返、挑战退出、触控和长焦解锁 |
@@ -24,4 +26,4 @@
 | 剧场和音乐 | `theatre concert` | 前厅到舞台、楼座、两档节奏、音画同步、暂停与离场 |
 | 天气和画面 | `weather light` | 晴雨切换、菜单快捷键与读档、夜景、灯光、反射、室内遮挡 |
 
-额外的 `node tools/qa/roll-input.mjs` 用真实时间和移动控件跑长板下坡。`node tools/qa/peek.mjs phone` 留下触控布局截图。`node tools/qa/perf.mjs`、`node tools/qa/render-budget.mjs` 和 `node tools/qa/draw-profile.mjs` 提供分析数据，需在同一设备、相同机位和画质下对照。模拟触控与桌面帧率不能代替手机真机验收。
+额外的 `node areas/yuquan/tools/qa/roll-input.mjs` 用真实时间和移动控件跑长板下坡。`node areas/yuquan/tools/qa/peek.mjs phone` 留下触控布局截图。`node areas/yuquan/tools/qa/perf.mjs`、`node areas/yuquan/tools/qa/render-budget.mjs` 和 `node areas/yuquan/tools/qa/draw-profile.mjs` 提供分析数据，需在同一设备、相同机位和画质下对照。模拟触控与桌面帧率不能代替手机真机验收。

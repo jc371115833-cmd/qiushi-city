@@ -17,7 +17,7 @@ jobs:
   verify:
     name: 提交说明、游戏测试和离线打包
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: 检出变更历史
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,3 +49,15 @@ jobs:
       - name: 工具及统计服务测试、类型检查、构建、模拟测试与离线打包
         working-directory: game
         run: npm run package:local
+
+      - name: 安装测试用 Chromium
+        working-directory: game
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: 检查隐私开关和管理页退出
+        working-directory: game
+        run: npm run test:privacy
+
+      - name: 启动离线成品和网页包的每个入口
+        working-directory: game
+        run: node tools/release-test.mjs --smoke

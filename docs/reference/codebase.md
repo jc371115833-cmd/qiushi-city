@@ -6,50 +6,51 @@
 
 | 路径 | 维护内容 |
 | --- | --- |
-| [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。入口页面在 [index.html](../../game/index.html) |
-| [game/src/](../../game/src/) | TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
-| [game/zhoushan/](../../game/zhoushan/) | [舟山入口](../../game/zhoushan/src/main.js)、独立 JavaScript 模拟与场景、角色模型和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
-| [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 模拟测试、浏览器用例、固定机位、构建、打包与文档校验。命令见[测试指南](../how-to/testing.md) |
+| [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
+| [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
+| [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
+| [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、独立 JavaScript 模拟与场景、角色模型和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
+| [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 公共测试、[跨区往返](../../game/tests/campus-trip.mjs)、构建、打包与文档校验。区域内的 `tests/` 与 `tools/` 存放各自的模拟测试、浏览器用例和专用工具。命令见[测试指南](../how-to/testing.md) |
 | [deploy/](../../deploy/) | 静态站点的容器模板、代理示例和发布工具。[analytics/](../../deploy/analytics/) 是独立的可选统计服务 |
 | [docs/](../README.md) 与 [.github/](../../.github/) | 文档索引、地图依据和项目图片，以及协作模板和 CI 工作流 |
 | 本地目录 | `game/node_modules/` 是依赖，`game/reference/` 是研究资料，`game/artifacts/` 是诊断输出，`game/dist/` 和根目录 `release/` 是构建产物。这些目录无需提交 |
 
 ## 源码入口
 
-玉泉源码路径相对 [game/src/](../../game/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
+玉泉源码路径相对 [game/areas/yuquan/src/](../../game/areas/yuquan/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
-| 启动和一帧的调度 | [main.ts](../../game/src/main.ts) 的 `begin`、`mode`、`act`、`render`、`events`、`checkpoint` |
-| 游戏状态和操作 | [game.ts](../../game/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
-| 玩法配置 | [content.ts](../../game/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/src/environment.ts) 定义天气、画质及其校验 |
-| 活动规则 | [activities/](../../game/src/activities/) 下的 `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩等、`remote` 遥控车、`concert` 演出、`flight` 教十八航拍 |
-| 移动与人车 | [simulation/](../../game/src/simulation/) 的 `motion.ts` 处理步行、驾驶和滑翔，`vehicleSpecs.ts` 定义车身尺寸和座位，`crowd.ts` 管行人、交通和停车，`pursuit.ts` 管追逐，`playground.ts` 管球和道具 |
-| 地点和空间规则 | [world/](../../game/src/world/) 的 `places.ts` 管到达点、图钉和取景，`campus.ts` 注册碰撞，`shelter.ts` 判室内遮雨，`access.ts` 配置取车提示和复位出口。基础地图与高程在 [data/](../../game/src/data/) |
-| 搜索与路线 | [navigation/](../../game/src/navigation/) 的 `directory.ts` 管检索与别名，`navigation.ts` 算路径，`directions.ts` 生成转向指引，`roomRoute.ts` 处理图书馆室内，`trailMap.ts` 管山路换乘，`wayfinding.ts` 管导视牌。行人路线另见 `crowd.ts` |
-| 可见场景 | [art/](../../game/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/src/art/core/) 存放共用网格、材质、光照和天空。启动时[加载纹理和字体](../../game/src/art/core/assets.ts)，绘制大贴图时按[画布分配策略](../../game/src/client/drawing.ts)选择像素尺寸 |
-| 浏览器设备 | [client/](../../game/src/client/) 的 `input.ts`、`viewport.ts`、`camera.ts`、`driverView.ts`、`renderPace.ts`、`sound.ts` 依次负责输入、视口、镜头、驾驶视角、渲染节奏和音频 |
-| 玩家界面 | [ui/](../../game/src/ui/) 的 `templates.ts`、`hud.ts`、`panels.ts` 分别负责界面模板、屏幕提示、菜单。`map/`、`games/`、`media/`、`styles/` 分别放地图、活动界面、相机与成绩卡、样式 |
-| 共用工具 | [math.ts](../../game/src/math.ts) 数学和几何，[format.ts](../../game/src/format.ts) 显示格式。[distribution.ts](../../game/src/distribution.ts) 为[网页构建](../../game/tools/build.mjs)和[手册下载](../../game/src/ui/handbook.ts)生成相同的署名与地图数据，不依赖 Node 或 DOM |
-| 验证和离线工具 | [tests/](../../game/tests/) 模拟测试与测试页面，[tools/qa/](../../game/tools/qa/) 浏览器专项，[tools/views/](../../game/tools/views/) 复拍机位，[tools/map/](../../game/tools/map/) 地图生成脚本 |
+| 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`mode`、`act`、`render`、`events`、`checkpoint` |
+| 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
+| 玩法配置 | [content.ts](../../game/areas/yuquan/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/areas/yuquan/src/environment.ts) 定义天气、画质及其校验 |
+| 活动规则 | [activities/](../../game/areas/yuquan/src/activities/) 下的 `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩等、`remote` 遥控车、`concert` 演出、`flight` 教十八航拍 |
+| 移动与人车 | [simulation/](../../game/areas/yuquan/src/simulation/) 的 `motion.ts` 处理步行、驾驶和滑翔，`vehicleSpecs.ts` 定义车身尺寸和座位，`crowd.ts` 管行人、交通和停车，`pursuit.ts` 管追逐，`playground.ts` 管球和道具 |
+| 地点和空间规则 | [world/](../../game/areas/yuquan/src/world/) 的 `places.ts` 管到达点、图钉和取景，`campus.ts` 注册碰撞，`shelter.ts` 判室内遮雨，`access.ts` 配置取车提示和复位出口。基础地图与高程在 [data/](../../game/areas/yuquan/src/data/) |
+| 搜索与路线 | [navigation/](../../game/areas/yuquan/src/navigation/) 的 `directory.ts` 管检索与别名，`navigation.ts` 算路径，`directions.ts` 生成转向指引，`roomRoute.ts` 处理图书馆室内，`trailMap.ts` 管山路换乘，`wayfinding.ts` 管导视牌。行人路线另见 `crowd.ts` |
+| 可见场景 | [art/](../../game/areas/yuquan/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/areas/yuquan/src/art/core/) 存放共用网格、材质、光照和天空。启动时[加载纹理和字体](../../game/areas/yuquan/src/art/core/assets.ts)，绘制大贴图时按[画布分配策略](../../game/platform/drawing.ts)选择像素尺寸 |
+| 浏览器设备 | [client/](../../game/areas/yuquan/src/client/) 的 `input.ts`、`camera.ts`、`driverView.ts`、`sound.ts` 依次负责输入、镜头、驾驶视角和音频。视口与[渲染节奏](../../game/platform/renderPace.ts)在公共层 |
+| 玩家界面 | [ui/](../../game/areas/yuquan/src/ui/) 的 `templates.ts`、`hud.ts`、`panels.ts` 分别负责界面模板、屏幕提示、菜单。`map/`、`games/`、`media/`、`styles/` 分别放地图、活动界面、相机与成绩卡、样式 |
+| 共用工具 | [math.ts](../../game/areas/yuquan/src/math.ts) 数学和几何，[format.ts](../../game/areas/yuquan/src/format.ts) 显示格式。[distribution.ts](../../game/areas/yuquan/src/distribution.ts) 为[网页构建](../../game/tools/build.mjs)和[手册下载](../../game/areas/yuquan/src/ui/handbook.ts)生成相同的地图数据。版本和署名由[分发模块](../../game/platform/distribution.ts)读取构建时注入的值 |
+| 验证和离线工具 | [areas/yuquan/tests/](../../game/areas/yuquan/tests/) 模拟测试与测试页面，[areas/yuquan/tools/qa/](../../game/areas/yuquan/tools/qa/) 浏览器专项，[areas/yuquan/tools/views/](../../game/areas/yuquan/tools/views/) 复拍机位，[areas/yuquan/tools/map/](../../game/areas/yuquan/tools/map/) 地图生成脚本 |
 
 ## 可选的游玩统计
 
-默认构建可独立运行。统计启用后，访问、进入校园和前台时长由 [main.ts](../../game/src/main.ts) 与 [analytics.ts](../../game/src/client/analytics.ts) 记录。地标和委托沿 `Game` → [事件类型](../../game/src/state.ts)（`place`、`jobState`）→ `events()` 传递。不要在模拟循环里直接发网络请求。
+默认构建可独立运行。统计启用后，访问、进入校园和前台时长由 [main.ts](../../game/areas/yuquan/src/main.ts) 与 [analytics.ts](../../game/platform/analytics.ts) 记录。地标和委托沿 `Game` → [事件类型](../../game/areas/yuquan/src/state.ts)（`place`、`jobState`）→ `events()` 传递。不要在模拟循环里直接发网络请求。
 
 - 客户端只向同源 `/_qiushi` 上报。[接收服务](../../deploy/analytics/server.mjs)负责请求和权限，[活动库](../../deploy/analytics/activity.mjs)负责校验、去重和聚合，[报表](../../deploy/analytics/dashboard.html)呈现结果。统计库不承担存档恢复。
-- 上报校区 ID 与区内编号。玉泉地标用 `PLACES` 下标，委托用 `JobId`。舟山用 [stops](../../game/zhoushan/src/locations.js) 下标（平面距离 12 米内到访）、[舟山委托](../../game/zhoushan/src/missionJournal.js)的字符串 ID 和独立 [kayak](../../game/zhoushan/src/kayakHud.js) 计时。接取六门挑战后，划艇结果只计入对应委托。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
+- 上报校区 ID 与区内编号。玉泉地标用 `PLACES` 下标，委托用 `JobId`。舟山用 [stops](../../game/areas/zhoushan/src/locations.js) 下标（平面距离小于 12 米时只记最近一处）、[舟山委托](../../game/areas/zhoushan/src/missionJournal.js)的字符串 ID 和独立 [kayak](../../game/areas/zhoushan/src/kayakHud.js) 计时。接取六门挑战后，划艇结果只计入对应委托。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
 - 变更事件时运行[统计与隐私专项](../how-to/testing.md#统计与隐私)，核对[指标与隐私](../how-to/deploy.md#指标与隐私)。在已有站点更新两端时要能处理仍在运行的旧页面。
 
 ## 存档兼容
 
-舟山由 [progress.js](../../game/zhoushan/src/progress.js) 管理两个存档键。[选角页](../../game/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
+舟山共有三个存档键，其中两个由 [progress.js](../../game/areas/zhoushan/src/progress.js) 管理。[选角页](../../game/areas/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
 
-[地标数组](../../game/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。新增地点时同步[统计名称表](#可选的游玩统计)。
+[地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。新增地点时同步[统计名称表](#可选的游玩统计)。
 
-[委托记录](../../game/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。
+[委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。
 
-玉泉的 [save.ts](../../game/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
+玉泉的 [save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
 
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |
@@ -64,37 +65,39 @@
 
 | 进度字段 | 编号或名称的来源 |
 | --- | --- |
-| `places`、`photos`、`seals`、`cats`、`buddy` | [places.ts](../../game/src/world/places.ts) 的 `PLACES`、`PHOTOS`、`SEALS`、`CATS` 下标。`places` 始终包含正大门 0，`buddy` 是猫的下标，-1 表示未选择 |
-| `outfit`、`rides` | [content.ts](../../game/src/content.ts) 中的服装下标和 `rideOrder` 中的载具字符串 |
-| `jobs` | `JobId` 字符串映射到 `time`、`best`、`medal`、`count`。仅恢复 `JOBS` 内已知委托。[badgeCount](../../game/src/progress.ts) 统计不同的常规委托，排除 `finale` |
-| `achievements` | [progress.ts](../../game/src/progress.ts) 中的成就名。`badgeStatus().earned` 包括已获的旧奖，`complete` 只看当前目标是否达成 |
-| `aerial` | [航拍机位 frames](../../game/src/activities/flight/shots.ts) 的下标，与普通相册独立。六格小图只存内存，回标题清空 |
-| `teas`、`dishes`、`canteen` | [杯贴](../../game/src/activities/delivery/errands.ts)与[节气菜](../../game/src/activities/dining/seasons.ts)用下标。[怡膳堂](../../game/src/activities/dining/tables.ts)用去重后的窗口名，两处怡家馆共用一枚章 |
-| `latte` | 按[图案顺序](../../game/src/activities/dining/latte.ts)保存各图案最高分，当前为三个 0 到 100 的整数。端走才结算，草稿和导出图片不入档 |
-| `bookBest`、`bookNotes` | 按[图书馆故事](../../game/src/activities/study/margins.ts)顺序保存成绩和书签，分别由 `validBest`、`validNotes` 校验 |
+| `places`、`photos`、`seals`、`cats`、`buddy` | [places.ts](../../game/areas/yuquan/src/world/places.ts) 的 `PLACES`、`PHOTOS`、`SEALS`、`CATS` 下标。`places` 始终包含正大门 0，`buddy` 是猫的下标，-1 表示未选择 |
+| `outfit`、`rides` | [content.ts](../../game/areas/yuquan/src/content.ts) 中的服装下标和 `rideOrder` 中的载具字符串 |
+| `jobs` | `JobId` 字符串映射到 `time`、`best`、`medal`、`count`。仅恢复 `JOBS` 内已知委托。[badgeCount](../../game/areas/yuquan/src/progress.ts) 统计不同的常规委托，排除 `finale` |
+| `achievements` | [progress.ts](../../game/areas/yuquan/src/progress.ts) 中的成就名。`badgeStatus().earned` 包括已获的旧奖，`complete` 只看当前目标是否达成 |
+| `aerial` | [航拍机位 frames](../../game/areas/yuquan/src/activities/flight/shots.ts) 的下标，与普通相册独立。六格小图只存内存，回标题清空 |
+| `teas`、`dishes`、`canteen` | [杯贴](../../game/areas/yuquan/src/activities/delivery/errands.ts)与[节气菜](../../game/areas/yuquan/src/activities/dining/seasons.ts)用下标。[怡膳堂](../../game/areas/yuquan/src/activities/dining/tables.ts)用去重后的窗口名，两处怡家馆共用一枚章 |
+| `latte` | 按[图案顺序](../../game/areas/yuquan/src/activities/dining/latte.ts)保存各图案最高分，当前为三个 0 到 100 的整数。端走才结算，草稿和导出图片不入档 |
+| `bookBest`、`bookNotes` | 按[图书馆故事](../../game/areas/yuquan/src/activities/study/margins.ts)顺序保存成绩和书签，分别由 `validBest`、`validNotes` 校验 |
 | `lap`、`hillLap` | 竞速和长板下坡回放，每秒采样 10 次。帧损坏或长度越界时丢弃整段回放，已通过校验的成绩保留 |
-| `rc`、`bikeRuns` | [遥控车](../../game/src/activities/remote/rcCourse.ts)按赛道标识校验成绩和轨迹。[骑行](../../game/src/activities/sports/cycling.ts)按委托标识校验分段时间和轨迹，分段数须与旗门数一致 |
-| `swimBest`、`gigs` | [游泳](../../game/src/activities/sports/swim.ts)按 `sprint`、`practice` 记录时间，[演出](../../game/src/activities/concert/encore.ts)按 `groove`、`solo` 记录成绩 |
+| `rc`、`bikeRuns` | [遥控车](../../game/areas/yuquan/src/activities/remote/rcCourse.ts)按赛道标识校验成绩和轨迹。[骑行](../../game/areas/yuquan/src/activities/sports/cycling.ts)按委托标识校验分段时间和轨迹，分段数须与旗门数一致 |
+| `swimBest`、`gigs` | [游泳](../../game/areas/yuquan/src/activities/sports/swim.ts)按 `sprint`、`practice` 记录时间，[演出](../../game/areas/yuquan/src/activities/concert/encore.ts)按 `groove`、`solo` 记录成绩 |
 
-完整字段以 [save.ts](../../game/src/save.ts) 的 `Journal` 和 `Options` 为准。旧档样例见[存档测试](../../game/tests/save.test.ts)，扩充集合后保留奖项的样例见[成就测试](../../game/tests/progress.test.ts)。
+完整字段以 [save.ts](../../game/areas/yuquan/src/save.ts) 的 `Journal` 和 `Options` 为准。旧档样例见[存档测试](../../game/areas/yuquan/tests/save.test.ts)，扩充集合后保留奖项的样例见[成就测试](../../game/areas/yuquan/tests/progress.test.ts)。
 
 ## 坐标与高度
 
-世界距离用米，`yaw` 用弧度。正大门附近为原点，面朝图书馆为 −Z，右侧为 +X，向上为 +Y。[move](../../game/src/math.ts) 中 `yaw = 0` 朝 −Z，`π/2` 朝 +X。局部轴沿大草坪布置，地理投影的 20.1° 旋转见 [bake_map.py](../../game/tools/map/bake_map.py) 的 `project`。车身使用另一套局部轴，车头为 +Z，驾驶员左侧为 +X。
+以下为玉泉的空间约定。舟山另以图书馆为原点，参阅[舟山交接](../../game/areas/zhoushan/README.md)。
+
+世界距离用米，`yaw` 用弧度。正大门附近为原点，面朝图书馆为 −Z，右侧为 +X，向上为 +Y。[move](../../game/areas/yuquan/src/math.ts) 中 `yaw = 0` 朝 −Z，`π/2` 朝 +X。局部轴沿大草坪布置，地理投影的 20.1° 旋转见 [bake_map.py](../../game/areas/yuquan/tools/map/bake_map.py) 的 `project`。车身使用另一套局部轴，车头为 +Z，驾驶员左侧为 +X。
 
 | 接口 | 高度基准 |
 | --- | --- |
-| [padY、abovePad](../../game/src/world/grades.ts) | `padY(x,z)` 从拟合网格插值得到建筑基面。`abovePad(p)` 等于脚底世界高度减去当地基面 |
-| [groundY](../../game/src/world/relief.ts) | 室外地表的世界高度，包括局部台阶、池岸、折桥和山路。可能低于相邻建筑基面 |
-| [Campus](../../game/src/world/campus.ts) | `solid` 的顶和底相对指定的 `datum`，默认用判定点的 `padY`。`post` 从 `groundY` 起算。`roof` 和 `ceiling` 接收世界高度。`hit` 的可选 `y` 也用世界高度，省略则取 `padY` |
-| [placeOnGrades](../../game/src/art/core/grading.ts) | 普通静态模型按基面抬高。已用绝对高度定位的根节点标记 `userData.surveyed = true`。实例化网格在生成时处理高度 |
+| [padY、abovePad](../../game/areas/yuquan/src/world/grades.ts) | `padY(x,z)` 从拟合网格插值得到建筑基面。`abovePad(p)` 等于脚底世界高度减去当地基面 |
+| [groundY](../../game/areas/yuquan/src/world/relief.ts) | 室外地表的世界高度，包括局部台阶、池岸、折桥和山路。可能低于相邻建筑基面 |
+| [Campus](../../game/areas/yuquan/src/world/campus.ts) | `solid` 的顶和底相对指定的 `datum`，默认用判定点的 `padY`。`post` 从 `groundY` 起算。`roof` 和 `ceiling` 接收世界高度。`hit` 的可选 `y` 也用世界高度，省略则取 `padY` |
+| [placeOnGrades](../../game/areas/yuquan/src/art/core/grading.ts) | 普通静态模型按基面抬高。已用绝对高度定位的根节点标记 `userData.surveyed = true`。实例化网格在生成时处理高度 |
 
 ### 地点与镜头
 
-[places.ts](../../game/src/world/places.ts) 中，`PLACES` 是可站立的到达点，`PINS` 是同编号的地图图钉，`driveEntrances` 列出部分驾驶入口。`PHOTOS` 有独立编号、目标和取景位，不能用地点下标代替。
+[places.ts](../../game/areas/yuquan/src/world/places.ts) 中，`PLACES` 是可站立的到达点，`PINS` 是同编号的地图图钉，`driveEntrances` 列出部分驾驶入口。`PHOTOS` 有独立编号、目标和取景位，不能用地点下标代替。
 
 - 常用地点包括田径场 8、二食堂 12、四食堂 57、怡膳堂 59、民族餐厅 60、乒乓球房 63、教十八 65、校庆倒计时 148。
-- 图书馆北池「团结」是地点 29、影集 9，南池「向上」是地点 30、影集 10。[屋顶](../../game/src/world/buildings/libraryCrown.ts)、[花境](../../game/src/world/buildings/libraryGarden.ts)和[两池](../../game/src/world/buildings/libraryPools.ts)提供空间参数，[可见模型](../../game/src/art/library/)与声音共用 `poolShow` 的时间和座位判定。
-- 碧玉池是地点 28、影集 7。[jadePond.ts](../../game/src/world/scenery/jadePond.ts) 提供碰撞、喷口速度、落点和浅水判定。[景观模型](../../game/src/art/landscape/)中的 `jadeStone`、`jadeGarden`、`jadeWater`、`jadeOptics` 分管石雕、绿化、水珠与水面。许愿倒计时只在当前局内生效。
+- 图书馆北池「团结」是地点 29、影集 9，南池「向上」是地点 30、影集 10。[屋顶](../../game/areas/yuquan/src/world/buildings/libraryCrown.ts)、[花境](../../game/areas/yuquan/src/world/buildings/libraryGarden.ts)和[两池](../../game/areas/yuquan/src/world/buildings/libraryPools.ts)提供空间参数，[可见模型](../../game/areas/yuquan/src/art/library/)与声音共用 `poolShow` 的时间和座位判定。
+- 碧玉池是地点 28、影集 7。[jadePond.ts](../../game/areas/yuquan/src/world/scenery/jadePond.ts) 提供碰撞、喷口速度、落点和浅水判定。[景观模型](../../game/areas/yuquan/src/art/landscape/)中的 `jadeStone`、`jadeGarden`、`jadeWater`、`jadeOptics` 分管石雕、绿化、水珠与水面。许愿倒计时只在当前局内生效。
 
 实景依据见[地图校核](../map/README.md)，落点、楼层和镜头的复测步骤见[修改地图](../how-to/modify-map.md)。

@@ -22,10 +22,11 @@ git ls-files --others --exclude-standard
 
 ## 开发时
 
-- [首次启动](docs/tutorials/getting-started.md)和 npm 命令在 `game/` 下执行。游戏是单人静态网页，默认无需后端。[浏览器入口](game/src/main.ts)调度[游戏模拟](game/src/game.ts)。可选的[统计服务](deploy/analytics/)独立部署，统计不可用时也应能玩。
+- [首次启动](docs/tutorials/getting-started.md)和 npm 命令在 `game/` 下执行。游戏是单人静态网页，默认无需后端。先读负责区域的一页交接（[玉泉](game/areas/yuquan/README.md)或[舟山](game/areas/zhoushan/README.md)）。可选的[统计服务](deploy/analytics/)独立部署，统计不可用时也应能玩。
+- [areas.json](game/areas.json) 决定公开入口。新增区域先按[接入步骤](docs/how-to/add-area.md)在名单外预览。校区之间不导入彼此的代码、素材和类型。[公共模块](game/platform/)只提供浏览器能力，不依赖校区。改公共层或构建时跨区复测，并验证离线玉泉。
 - 改进度或收集项前查[存档兼容](docs/reference/codebase.md#存档兼容)，保留已有标识与读取旧档的能力。改玩法核对进入、退出和存档。改显示或输入核对桌面与触控。
 - 改地图要区分实景依据与玩法推断。同步检查可见模型、碰撞、路网、楼层、快速旅行和摄影机位。涉及位置的实质变化须按[校核模板](docs/map/README.md#校核记录模板)更新对应分册，写明来源、日期和未核实项。
-- 优先保留现有结构和依赖。避免无关的全文件格式化、删除、历史改写和强制推送。不提交密钥、环境配置、原始参考影像、依赖、生成包、调试截图或其他项目内容。新增可分发资源同步[素材清单](docs/reference/assets.md)和 [NOTICE.txt](game/NOTICE.txt)，遵循[许可](LICENSE)。安全问题按[私下报告流程](SECURITY.md)处理。
+- 优先保留现有结构和依赖。避免无关的全文件格式化、删除、历史改写和强制推送。不提交密钥、环境配置、原始参考影像、依赖、生成包、调试截图或其他项目内容。新增可分发资源同步[素材清单](docs/reference/assets.md)和所在区域的 `NOTICE.txt`，公共署名见 [game/NOTICE.txt](game/NOTICE.txt)，遵循[许可](LICENSE)。安全问题按[私下报告流程](SECURITY.md)处理。
 
 ## 每次提交前都要做
 

@@ -8,7 +8,7 @@ import {startBrowser} from './live.mjs'
 async function client(mode,enabled){
   const result=await build({configFile:false,mode,envFile:false,logLevel:'error',
     define:{'import.meta.env.VITE_ANALYTICS':JSON.stringify(enabled)},
-    build:{write:false,lib:{entry:'src/client/analytics.ts',formats:['es'],fileName:'analytics'}}})
+    build:{write:false,lib:{entry:'platform/analytics.ts',formats:['es'],fileName:'analytics'}}})
   return result[0].output[0].code
 }
 const source=await client('production','1')
@@ -17,8 +17,9 @@ for(const [mode,enabled] of [['production','0'],['portable','1']]){
 }
 const html=`<!doctype html><div class="home-foot"><button>credits</button></div>
 <script type="module">
-  import {enableStats} from '/src/client/analytics.ts'
-  window.stats=enableStats(location.pathname==='/'?'yuquan':'zhoushan',document.querySelector('.home-foot button'))
+  import {enableStats} from '/platform/analytics.ts'
+  document.documentElement.dataset.area=location.pathname==='/'?'yuquan':'zhoushan'
+  window.stats=enableStats(document.querySelector('.home-foot button'))
   window.ready=true
 </script>`
 const origin='http://127.0.0.1:18707'
@@ -30,7 +31,7 @@ try{
     const req=route.request()
     const {pathname}=new URL(req.url())
     if(pathname==='/'||pathname==='/zhoushan/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
-    if(pathname==='/src/client/analytics.ts')return route.fulfill({contentType:'application/javascript',body:source})
+    if(pathname==='/platform/analytics.ts')return route.fulfill({contentType:'application/javascript',body:source})
     if(req.url()!==origin+'/_qiushi'||req.method()!=='POST'){
       errors.push('unexpected request '+req.url())
       return route.abort()

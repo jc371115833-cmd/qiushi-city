@@ -38,9 +38,9 @@
 
 ## 坐标与编号
 
-玉泉分册里的距离以米为单位，方位按校园轴线描述，换算方法见[坐标与高度](../reference/codebase.md#坐标与高度)。[地点与取景编号](../reference/codebase.md#地点与镜头)各自从 0 起算，请与校方楼号、OSM 编号、[固定复拍机位名](../../game/tools/views/)分开记录。
+玉泉分册里的距离以米为单位，方位按校园轴线描述，换算方法见[坐标与高度](../reference/codebase.md#坐标与高度)。[地点与取景编号](../reference/codebase.md#地点与镜头)各自从 0 起算，请与校方楼号、OSM 编号、[固定复拍机位名](../../game/areas/yuquan/tools/views/)分开记录。
 
-玉泉分册内的命令均从 `game/` 运行。例如校庆装置用 `node tools/arrivals.mjs 148 shot33` 对照快旅与取景，再用 `node tools/scenery.mjs clockAxis clockFace --people` 检查正面与轴线。机位参数及输出见[地图和建模](../how-to/testing.md#地图和建模)。
+玉泉分册内的命令均从 `game/` 运行。例如校庆装置用 `node areas/yuquan/tools/arrivals.mjs 148 shot33` 对照快旅与取景，再用 `node areas/yuquan/tools/scenery.mjs clockAxis clockFace --people` 检查正面与轴线。机位参数及输出见[地图和建模](../how-to/testing.md#地图和建模)。
 
 ## 校核记录模板
 

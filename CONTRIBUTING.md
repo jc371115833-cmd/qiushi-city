@@ -39,7 +39,8 @@ git switch -c fix/terrace-landing
 ## 代码和素材
 
 - 原创代码和配套文档按 [MIT](LICENSE) 贡献。请确认你有权这样提交。新增素材列明来源、作者、许可和修改方式，按[素材清单](docs/reference/assets.md)更新游戏内外署名。地理数据库沿用 ODbL 1.0。
-- 保持现有 TypeScript 风格和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。新增依赖说明用途、体积和替代方案，同时更新 [package.json](game/package.json) 和[锁文件](game/package-lock.json)。
+- 先读[玉泉](game/areas/yuquan/README.md)或[舟山](game/areas/zhoushan/README.md)的交接页。地图、玩法、素材和测试留在各区内部。新地图先按[新增校区](docs/how-to/add-area.md)独立预览，准备开放时再登记。
+- 保持所在模块的 TypeScript 或 JavaScript 风格和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。新增依赖说明用途、体积和替代方案，同时更新 [package.json](game/package.json) 和[锁文件](game/package-lock.json)。
 - 不提交依赖、生成物、原始影像、存档、凭据或主机配置。按[目录速查](docs/reference/codebase.md#仓库目录)区分源码和本地产物。
 - 复现地图问题时优先提供游戏内截图、文字描述或公开资料链接。不要上传原始街景、可识别的个人影像、账号信息、存档或位置元数据。
 
@@ -50,7 +51,7 @@ git switch -c fix/terrace-landing
 先在仓库根用 `git status --short` 检查新增和删除的文件。下列命令从仓库根目录执行，示例路径请替换成你实际改过的文件。脚本使用 Node.js 标准库。
 
 ```sh
-git add -- game/src/world/grades.ts game/tests/grades.test.ts
+git add -- game/areas/yuquan/src/world/grades.ts game/areas/yuquan/tests/grades.test.ts
 git diff --cached --name-status
 git diff --cached
 git diff --cached --check
@@ -72,7 +73,7 @@ git show --stat --oneline HEAD
 
 ## 发起 Pull Request
 
-向 `main` 提交 PR 或向 `main` 推送时，[校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)会核对每个新增非合并提交的正文与路径，并重新安装、构建、跑测试、打包。打开 PR 的 Checks 查看失败步骤。若说明校验失败，先核对日志中的提交编号与漏写路径。请在推送前检查每个本地提交，避免需要重做共享历史。
+向 `main` 提交 PR 或向 `main` 推送时，[校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)会核对每个新增非合并提交的正文与路径，并重新安装、构建、跑测试、打包，随后验证隐私开关和成品的浏览器启动。打开 PR 的 Checks 查看失败步骤。若说明校验失败，先核对日志中的提交编号与漏写路径。请在推送前检查每个本地提交，避免需要重做共享历史。
 
 1. 从你的任务分支向 `jc371115833-cmd/qiushi-city` 的 `main` 发起 PR，使用 [PR 模板](.github/pull_request_template.md)。说明解决的问题，关联 Issue，填写改前、改后、复现与验收步骤。界面或地图变化附相同机位和视口的前后截图，去掉身份信息。
 2. 请另一位同学读关键差异并实际走一次用户路径。重点确认键鼠和触控、镜头、碰撞、存档及异常退出。检查通过也需要人工判断内容是否真实。

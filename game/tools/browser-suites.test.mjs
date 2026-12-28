@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import {selectCases,selectSuites,suites} from './browser-suites.mjs'
 
 test('one registry covers the default browser run, named groups and --all',()=>{
-  assert.deepEqual(selectSuites([]),['smoke','touch','landscape','end'])
-  assert.deepEqual(selectSuites(['jade','flight','jade']),['jade','flight'])
+  const defaults=selectSuites([])
+  assert.deepEqual(defaults.slice(0,4),['yuquan:smoke','yuquan:touch','yuquan:landscape','yuquan:end'])
+  assert.deepEqual(defaults.filter(key=>key.endsWith(':smoke')),[...suites.keys()].filter(key=>key.endsWith(':smoke')))
+  assert.deepEqual(selectSuites(['jade','flight','yuquan:jade']),['yuquan:jade','yuquan:flight'])
   assert.deepEqual(selectSuites(['--all']),[...suites.keys()])
   for(const args of [['--all','jade'],['--list','abc'],['touch','typo']]){
     assert.throws(()=>selectSuites(args),/没有这组测试/)

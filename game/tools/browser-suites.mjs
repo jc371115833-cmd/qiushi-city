@@ -1,10 +1,19 @@
-// One registry for the CLI and the test guide. QA diagnostics such as
-// perf.mjs are opt-in and are never run by --all.
-import {readdirSync} from 'node:fs'
+// Keep the canonical CLI name unambiguous. Legacy short names refer to the home area.
+import {existsSync,readdirSync} from 'node:fs'
+import {readAreas} from './areas.mjs'
 
+const {areas,home}=readAreas()
 export const suites=new Map()
-for(const file of readdirSync(new URL('./qa/',import.meta.url)).sort()){
-  if(file.endsWith('-check.mjs'))suites.set(file.slice(0,-10),'tools/qa/'+file)
+for(const {id,dir} of areas){
+  const folder=new URL('../'+dir+'/tools/qa/',import.meta.url)
+  if(!existsSync(folder))continue
+  for(const file of readdirSync(folder).sort()){
+    if(!file.endsWith('-check.mjs'))continue
+    const name=file.slice(0,-10)
+    const key=id+':'+name
+    if(!/^[a-z][a-z0-9-]*$/.test(name)||suites.has(key))throw Error('测试组名错误或重复 '+key)
+    suites.set(key,dir+'/tools/qa/'+file)
+  }
 }
 
 // Reject typos before opening a browser. Previously a width filter could
@@ -21,9 +30,13 @@ export function selectCases(cases,args=process.argv.slice(2)){
 
 export function selectSuites(args){
   if(args.length===1&&args[0]==='--all')return [...suites.keys()]
-  const names=args.length?args:['smoke','touch','landscape','end']
+  const names=args.length?args:['smoke','touch','landscape','end',
+    ...areas.filter(a=>a.id!==home&&suites.has(a.id+':smoke')).map(a=>a.id+':smoke')]
+  const selected=new Set()
   for(const name of names){
-    if(!suites.has(name))throw new Error('没有这组测试 '+name+'，用 --list 查看名称')
+    const key=name.includes(':')?name:home+':'+name
+    if(!suites.has(key))throw new Error('没有这组测试 '+name+'，用 --list 查看名称')
+    selected.add(key)
   }
-  return [...new Set(names)]
+  return [...selected]
 }

@@ -1,7 +1,7 @@
 {
   "name": "yuquan-after-class",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "GTA：求是之城 · 以浙江大学为背景的单人 3D 校园游戏",
   "license": "MIT",
   "repository": {
@@ -14,15 +14,17 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "check": "tsc --noEmit",
+    "dev": "node tools/dev.mjs",
+    "check": "node tools/check-types.mjs",
     "build": "npm run check && tsx tools/build.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "tsx --test tests/*.test.ts && node --test zhoushan/tests/*.test.js",
+    "test": "node tools/test-areas.mjs",
+    "test:area": "node tools/test-areas.mjs --area",
     "test:browser": "node tools/browser-tests.mjs",
-    "test:routes": "tsx tools/route-audit.ts",
+    "test:routes": "tsx tools/test-routes.mjs",
     "test:tools": "node --test tools/*.test.mjs",
     "test:analytics": "node --test ../deploy/analytics/*.test.mjs",
+    "test:expansion": "node tools/test-expansion.mjs",
     "test:privacy": "node tools/analytics-privacy.mjs",
     "analytics:labels": "tsx tools/analytics-labels.ts",
     "check:project": "tsx tools/check-project.mjs",

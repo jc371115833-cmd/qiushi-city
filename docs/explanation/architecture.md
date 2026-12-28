@@ -2,34 +2,56 @@
 
 [文档首页](../README.md) · [源码和数据速查](../reference/codebase.md) · [修改玩法](../how-to/gameplay.md)
 
+## 区域与平台
+
+网页按校区分入口。玉泉在 `/`，舟山在 `/zhoushan/`。每次加载只创建当前校区的场景、模拟、音频和输入。同源下切换页面可保留本地记录，未完成的活动留在原页面。浏览器可自行回收或缓存旧页面。仅需连续走过去的街区归同一世界管理。需要独立装载和存档的地图才另建区域。
+
+| 归属 | 管什么 | 依赖范围 |
+| --- | --- | --- |
+| [玉泉](../../game/areas/yuquan/README.md)、[舟山](../../game/areas/zhoushan/README.md) | 游戏入口、坐标、高度、模型、交互、活动与存档格式 | 自己的源码和资源、平台、已批准的运行依赖 |
+| [平台](../../game/platform/) | 启动恢复、校区切换、画布、横屏和渲染节奏、存储容错与统计 | 平台内部和运行依赖。无校区引用，不解释地标或任务 |
+| [工程工具](../../game/tools/) | 从名单生成页面、检查依赖与文档、编排测试、构建和打包 | 可调用各区约定的工具入口。运行时不引用工具、测试或部署脚本 |
+| [公共测试](../../game/tests/) | 平台单元测试、跨校区真实操作 | 可以组合各区测试助手。各区玩法测试保留在自己的目录 |
+
+[依赖检查](../../game/tools/runtime-graph.mjs)沿入口追踪静态、动态、类型和资源引用。类型引用也受校区边界约束，但不会产生运行时循环。只有多个区域都需要、职责可独立测试的浏览器能力才提取到平台。玉泉的 `Game.tick()` 以及舟山的 [frame()](../../game/areas/zhoushan/src/main.js) 保持独立。
+
+## 从登记到成品
+
+1. [登记表](../../game/areas.json)定义区域 ID、显示顺序、首页和离线区域。[读取器](../../game/tools/areas.mjs)检查路径大小写、入口、署名和交接页。[开发服务](../../game/tools/dev.mjs)可以额外预览一个草稿，公开名单不变。
+2. [Vite](../../game/vite.config.ts)从每区的 `index.html` 生成相对链接，在外部脚本之前注入[启动恢复](../../game/platform/boot.js)。脚本、样式或关键资源失败时仍可刷新或转到另一区域。只有一个目的地时直接跳转，更多时由[切换器](../../game/platform/switcher.ts)打开选择框。浏览器支持导航记录且双方都标记安全返回时才复用相邻页面，否则打开目标地址。
+3. [构建](../../game/tools/build.mjs)按入口核对 Vite 清单与延迟依赖。输出只含可达资源、署名、地图导出和 `SITE-SHA256.txt`。先校验临时目录，再替换已有的构建目录。[打包](../../game/tools/pack.mjs)重新核对文件并生成 ZIP，另做一次只含玉泉的内联构建。分发与回退见[交付指南](../how-to/deploy.md)。
+4. [读写工具](../../game/platform/storage.ts)提供读写与保存前的原文比对。由各区决定如何验证或合并数据。统计只在显式启用的网页包中工作，按区域 ID 和区内编号记事件。[统计服务](../../deploy/analytics/)只读生成的名称表，无需运行 3D 场景。
+
+新增区域见[接入步骤](../how-to/add-area.md)。以下以玉泉为例，沿一个操作追踪模拟、画面、输入和保存。
+
 玩家按下互动键时，浏览器知道按了哪个键，游戏模拟知道附近有什么、当前能做什么。两者通过指令和事件协作。例如在怡膳堂，端起餐盘、找到同层的空位、坐下得章都可以在 Node 中验证。镜头有没有穿过隔断、手机上能否点到按钮，则需要浏览器验证。
 
 ## 浏览器和模拟共用一个校园
 
-[入口页面](../../game/index.html)提供载入画面和画布。[main.ts](../../game/src/main.ts) 挂载界面模板、恢复画质设置，调用 [createCity](../../game/src/art/city.ts) 创建 Three.js 场景和 [Campus](../../game/src/world/campus.ts)。随后用 `city.world`、本页进度和设置创建 [Game](../../game/src/game.ts)。模拟测试可以直接构造 `new Game(new Campus())`，省去整个渲染过程。
+[入口页面](../../game/areas/yuquan/index.html)提供载入画面和画布。[main.ts](../../game/areas/yuquan/src/main.ts) 挂载界面模板、恢复画质设置，调用 [createCity](../../game/areas/yuquan/src/art/city.ts) 创建 Three.js 场景和 [Campus](../../game/areas/yuquan/src/world/campus.ts)。随后用 `city.world`、本页进度和设置创建 [Game](../../game/areas/yuquan/src/game.ts)。模拟测试可以直接构造 `new Game(new Campus())`，省去整个渲染过程。
 
-渲染器成功创建后，[启动资源加载器](../../game/src/art/core/assets.ts)并行读取字体和地面纹理。贴图超时或解码失败时，网页包重试一次，再用近似颜色。字体可以退回系统字形。建筑图集和地图底图通过[画布分配函数](../../game/src/client/drawing.ts)绘制。触屏设备会缩小大型静态画布的像素尺寸，用缩放变换保留绘制坐标。若直接操作像素或复制图集，应按画布实际宽高换算。排障步骤见[启动与显示](../how-to/testing.md#启动与显示排障)。
+渲染器成功创建后，[启动资源加载器](../../game/areas/yuquan/src/art/core/assets.ts)并行读取字体和地面纹理。贴图超时或解码失败时，网页包重试一次，再用近似颜色。字体可以退回系统字形。建筑图集和地图底图通过[画布分配函数](../../game/platform/drawing.ts)绘制。触屏设备会缩小大型静态画布的像素尺寸，用缩放变换保留绘制坐标。若直接操作像素或复制图集，应按画布实际宽高换算。排障步骤见[启动与显示](../how-to/testing.md#启动与显示排障)。
 
-校园的空间规则保存在 `world/`。同一段楼梯的尺寸供模型、支撑面和室内地图使用。楼上和楼下能有相同的平面坐标，所以互动还要考虑脚底高度。[怡膳堂的座位判定](../../game/src/activities/dining/tables.ts)会检查楼层、接近方向和沿途遮挡。只挪动模型，玩家仍会在旧位置遇到障碍。
+校园的空间规则保存在 `world/`。同一段楼梯的尺寸供模型、支撑面和室内地图使用。楼上和楼下能有相同的平面坐标，所以互动还要考虑脚底高度。[怡膳堂的座位判定](../../game/areas/yuquan/src/activities/dining/tables.ts)会检查楼层、接近方向和沿途遮挡。只挪动模型，玩家仍会在旧位置遇到障碍。
 
-`Game` 组织活动、移动、导航和结算。活动可以调用游戏提供的能力，例如[课堂答辩](../../game/src/activities/study/seminar.ts)通过构造函数接收游戏实例，用 `import type` 引用它的类型。这样活动无需反向加载创建自己的模块，也无需访问 DOM。
+`Game` 组织活动、移动、导航和结算。活动可以调用游戏提供的能力，例如[课堂答辩](../../game/areas/yuquan/src/activities/study/seminar.ts)通过构造函数接收游戏实例，用 `import type` 引用它的类型。这样活动无需反向加载创建自己的模块，也无需访问 DOM。
 
 ## 一次互动如何变成画面
 
-1. [Input](../../game/src/client/input.ts) 把键盘和触控的单次指令交给 `main.ts` 的 `act()`。例如按 E 时，当前模式决定它交给普通互动还是专用活动。在普通探索中，`Game.action()` 选择附近的操作，`Game.interact()` 执行它。
-2. 移动和刹车等持续输入由 `Input.sample()` 生成 [Controls](../../game/src/state.ts)。普通游戏模式下，`render()` 每帧最多累积 0.1 秒，每满 1/60 秒调用一次 `Game.tick()`。因此一帧可以运行零个或多个模拟步。跳跃和松手信号采样一次就清除，补跑多个模拟步也只触发一次。
+1. [Input](../../game/areas/yuquan/src/client/input.ts) 把键盘和触控的单次指令交给 `main.ts` 的 `act()`。例如按 E 时，当前模式决定它交给普通互动还是专用活动。在普通探索中，`Game.action()` 选择附近的操作，`Game.interact()` 执行它。
+2. 移动和刹车等持续输入由 `Input.sample()` 生成 [Controls](../../game/areas/yuquan/src/state.ts)。普通游戏模式下，`render()` 每帧最多累积 0.1 秒，每满 1/60 秒调用一次 `Game.tick()`。因此一帧可以运行零个或多个模拟步。跳跃和松手信号采样一次就清除，补跑多个模拟步也只触发一次。
 3. 游戏把声音、镜头、提示、结算和保存请求放入事件队列。`events()` 在指令处理后或模拟步之间消费一批事件。若结算打开面板，循环会清掉剩余时间并停止推进普通模拟，避免结算画面出现后角色还在移动。
 4. 客户端更新镜头、天气、人物、特效、声音、屏幕提示和反射，再调用 `city.draw()`。普通拍照与航拍在绘制后读取当前画布，使导出内容对应刚刚取景的这一帧。
 
-活动使用的时间来源取决于玩家在控制谁。游泳和遥控车在 `Game.tick()` 中接管输入。演出、摆波和航拍有各自的更新分支。比如航拍时地面角色停在教十八，[FlightStudio](../../game/src/ui/media/flightStudio.ts) 推进飞行并摆放相机，取景光线只影响这次航拍。面板也有例外，配餐和视力挑战由 `tickArcade()` 单独计时。
+活动使用的时间来源取决于玩家在控制谁。游泳和遥控车在 `Game.tick()` 中接管输入。演出、摆波和航拍有各自的更新分支。比如航拍时地面角色停在教十八，[FlightStudio](../../game/areas/yuquan/src/ui/media/flightStudio.ts) 推进飞行并摆放相机，取景光线只影响这次航拍。面板也有例外，配餐和视力挑战由 `tickArcade()` 单独计时。
 
 ## 触控为什么要转换坐标
 
-[GameDisplay](../../game/src/client/viewport.ts) 在移动设备默认横屏入口尝试[请求全屏](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen)和[锁定方向](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock)。实际窗口可能依然是竖向，此时游戏把整个 `#viewport` 顺时针旋转 90°。窗口真正横过来后，页面撤掉旋转。主动选择竖屏只影响本局，回标题时释放游戏申请的方向锁和自动全屏。
+[GameDisplay](../../game/platform/viewport.ts) 在移动设备默认横屏入口尝试[请求全屏](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen)和[锁定方向](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock)。实际窗口可能依然是竖向，此时游戏把整个 `#viewport` 顺时针旋转 90°。窗口真正横过来后，页面撤掉旋转。主动选择竖屏只影响本局，回标题时释放游戏申请的方向锁和自动全屏。
 
 这时屏幕上的右边缘对应游戏画面的上边缘。指针位置和控件边界要一起换算到游戏坐标，摇杆才会沿手指推动的方向移动。原生按钮点击由浏览器命中，导出照片来自画布，两者都无需再旋转。
 
-同一个动作可能同时由键盘和多个触点按住。最后一个输入源正常松开时才结算投篮。系统取消最后一个触点、丢失捕获或窗口失焦时撤销蓄力。[地图手势](../../game/src/ui/map/gesture.ts)另行跟踪触点，第二根手指加入后即使没有移动，也会取消本次点选资格。
+同一个动作可能同时由键盘和多个触点按住。最后一个输入源正常松开时才结算投篮。系统取消最后一个触点、丢失捕获或窗口失焦时撤销蓄力。[地图手势](../../game/areas/yuquan/src/ui/map/gesture.ts)另行跟踪触点，第二根手指加入后即使没有移动，也会取消本次点选资格。
 
 ## 哪些状态会留下
 
@@ -39,8 +61,8 @@
 | 餐盘、座位、起身位置等现场状态 | 传送和回标题都会调用 `leaveLocation()`。回标题还会重建玩家、恢复停车位及其导航障碍，清除剩余事件 |
 | 已获印章、成绩、收藏和设置 | 存入浏览器的进度或设置。再次进入时从正大门开始，无需重建上次的现场 |
 
-以[怡膳堂](../../game/src/activities/dining/canteen.ts)为例，端盘是临时动作，坐下吃饭才把窗口名写入进度。刷新后即使餐盘消失，已获印章仍在。相同的窗口名也能让两条队伍共用一枚章。
+以[怡膳堂](../../game/areas/yuquan/src/activities/dining/canteen.ts)为例，端盘是临时动作，坐下吃饭才把窗口名写入进度。刷新后即使餐盘消失，已获印章仍在。相同的窗口名也能让两条队伍共用一枚章。
 
 `Game.save()` 先结算成就，再发保存事件。`main.ts` 合并同一批事件中的写入请求。游戏页隐藏时会清空输入、静音并尝试保存，空闲标题页跳过这次写入，避免刚打开的页面覆盖原有进度。
 
-多个标签页可能各自持有不同进度。[openJournal()](../../game/src/save.ts) 写前重新读取本地原文，与本页最近读入或成功写出的原文比较。这样即便浏览器还没通知本页，旧页面关掉时也能发现另一页已保存或删除的进度。发现差异后本页暂停写入，刷新才会载入新进度。具体字段和状态码见[存档兼容](../reference/codebase.md#存档兼容)。
+多个标签页可能各自持有不同进度。[openJournal()](../../game/areas/yuquan/src/save.ts) 通过 [openSlot()](../../game/platform/storage.ts) 在写前重新读取本地原文，与本页最近读入或成功写出的原文比较。这样即便浏览器还没通知本页，旧页面关掉时也能发现另一页已保存或删除的进度。发现差异后本页暂停写入，刷新才会载入新进度。具体字段和状态码见[存档兼容](../reference/codebase.md#存档兼容)。

@@ -1,0 +1,38 @@
+// null means the key is absent. undefined means storage access was denied.
+export function readLocal(key:string){
+  try{return localStorage.getItem(key)}catch{return undefined}
+}
+
+export function writeLocal(key:string,value:string){
+  try{localStorage.setItem(key,value);return true}catch{return false}
+}
+
+export type SaveStatus='ok'|'blocked'|'changed'
+
+// Compare the bytes a tab actually loaded, including a missing key. Keep
+// validation, migrations and merge policies specific to the area.
+export function openSlot(key:string,get=readLocal,set=writeLocal){
+  let previous=get(key)
+  const initial=previous
+  let failed=false
+  function check():SaveStatus{
+    const current=get(key)
+    if(current===undefined||previous===undefined)return 'blocked'
+    return previous===current?'ok':'changed'
+  }
+  function status():SaveStatus{
+    const state=check()
+    return state==='ok'&&failed?'blocked':state
+  }
+  function save(value:unknown):SaveStatus{
+    const state=check()
+    if(state!=='ok')return state
+    try{
+      const raw=JSON.stringify(value)
+      if(typeof raw!=='string'||(raw!==previous&&!set(key,raw)))throw new Error('write failed')
+      previous=raw;failed=false
+      return 'ok'
+    }catch{failed=true;return 'blocked'}
+  }
+  return {initial,status,save}
+}

@@ -30,6 +30,7 @@
 # Local installs, input imagery, test output and build caches
 node_modules/
 /game/dist/
+/game/.build-*/
 /game/reference/
 /game/artifacts/
 coverage/

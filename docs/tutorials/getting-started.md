@@ -35,15 +35,19 @@ npm run dev
 3. 按 J 打开委托，选择「早八，林荫道见」并接受。按 Esc，选择「离开委托」。确认可以继续自由探索。
 4. 在本机开发地址后加 `?inspect` 重新打开，在浏览器控制台查看 `window.client.g` 和 `window.client.frameRate()`。它们分别提供当前游戏状态和渲染统计，生产包关闭此入口。
 
+## 从玉泉去舟山
+
+回到标题页，点「舟山校区」。在选角页选择皮划艇码头出发，按 E 上艇，再按 E 返岸。按 C，点「返回玉泉」。如果专门开发舟山，也可运行 `npm run dev -- --area zhoushan`，打开带 `/zhoushan/` 的地址。两个页面分别读写自己的进度，使用另一个端口时会看到新的存档。
+
 ## 对照源码和测试
 
 在第二个终端进入 `game/`，先运行搜索测试。第一条仅检查搜索逻辑，第二条自动启动单独的测试页面，实际选点、查找、导航和传送。
 
 ```sh
-npx tsx --test tests/directory.test.ts
+npx tsx --test areas/yuquan/tests/directory.test.ts
 npm run test:browser -- finder
 ```
 
-[搜索测试](../../game/tests/directory.test.ts) 在原点附近断言「古茗」优先命中地点 69。匹配分相同时按距离排序，站在北门店旁再搜时，78 会排在前面。[浏览器专项](../../game/tools/qa/finder-check.mjs) 成功时会看到 `PASS finder`。若缺浏览器，按[浏览器实测](../how-to/testing.md#浏览器实测)准备环境。停止开发服务可回到第一个终端按 Ctrl+C。
+[搜索测试](../../game/areas/yuquan/tests/directory.test.ts) 在原点附近断言「古茗」优先命中地点 69。匹配分相同时按距离排序，站在北门店旁再搜时，78 会排在前面。[浏览器专项](../../game/areas/yuquan/tools/qa/finder-check.mjs) 成功时会看到 `PASS finder`。若缺浏览器，按[浏览器实测](../how-to/testing.md#浏览器实测)准备环境。停止开发服务可回到第一个终端按 Ctrl+C。
 
-**下一步**　若结果错误，从[地名与别名](../../game/src/navigation/directory.ts)查搜索排序，从[地点数据](../../game/src/world/places.ts)查实际落点。结果正确但按键或列表异常时查[搜索界面](../../game/src/ui/finder.ts)。先补一条能复现问题的断言，再按[修改地图](../how-to/modify-map.md)和[贡献流程](../../CONTRIBUTING.md#验证与提交)完成验证。
+**下一步**　若结果错误，从[地名与别名](../../game/areas/yuquan/src/navigation/directory.ts)查搜索排序，从[地点数据](../../game/areas/yuquan/src/world/places.ts)查实际落点。结果正确但按键或列表异常时查[搜索界面](../../game/areas/yuquan/src/ui/finder.ts)。先补一条能复现问题的断言，再按[修改地图](../how-to/modify-map.md)和[贡献流程](../../CONTRIBUTING.md#验证与提交)完成验证。

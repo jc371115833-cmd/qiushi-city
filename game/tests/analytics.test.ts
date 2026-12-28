@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PlayStats} from '../src/client/analytics'
+import {PlayStats} from '../platform/analytics'
 
 test('play duration ignores menus and hidden tabs; each play and job has a separate id',()=>{
   const events:Record<string,number|string>[]=[]

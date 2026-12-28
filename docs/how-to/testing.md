@@ -10,14 +10,18 @@
 
 | 检查 | 覆盖范围 |
 | --- | --- |
-| `npm run check:project` | 核对版本与许可、首页游戏数据、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、重复导入、循环依赖和未连接的源码模块 |
+| `npm run check:project` | 核对版本与许可、首页游戏数据、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、重复导入、运行时循环依赖、跨校区引用和未连接的源码或资源 |
 | `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、文档链接、浏览器组和用例筛选、打包目录与成品校验清单 |
 | `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
-| `npm run build` | 先用 `npm run check` 检查游戏、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名文件与改编地图数据库 |
-| `npm test` | 玉泉与舟山的无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
-| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
+| `npm run build` | 先用 `npm run check` 检查公开区域、平台、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名、地图数据库与逐文件清单 |
+| `npm test` | 公共模块、玉泉与舟山的无渲染模拟、地图和存档测试。用 `npm run test:area -- yuquan` 或 `npm run test:area -- zhoushan` 只跑一个区域。可用 `npx tsx --test areas/yuquan/tests/session.test.ts` 重跑单个文件 |
+| `npm run test:routes` | 按登记表加载区域路线检查。玉泉从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
 
 失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
+
+## 多校区变更
+
+改入口、平台或构建时，在常规验证外执行 `npm run test:expansion`。[演练脚本](../../game/tools/test-expansion.mjs)在临时目录模拟第三校区，检查预览、独立测试、打包、登记和移除。两次双区成品必须逐字节一致。带 `-- --browser` 时还实测三地菜单。临时区域不会进入本地 `release/` 或正式词典。具体接入方式见[新增校区](add-area.md)。
 
 ## 浏览器实测
 
@@ -30,9 +34,9 @@ npm run test:browser -- clock meal end
 npm run test:browser -- --all
 ```
 
-默认跑 `smoke`、`touch`、`landscape`、`end`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
+默认跑玉泉 `smoke`、`touch`、`landscape`、`end` 和其他公开区域的 `smoke`。直接指定可用 `npm run test:browser -- yuquan:smoke zhoushan:smoke`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
 
-双校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP，阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点。[舟山触屏与容错](../../game/tools/zhoushan-release.mjs) 检查直达上艇、摇杆加速、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。统计版另核对两区开关、委托与自由计时的独立记录。浏览器仿真通过后仍需单独记录真机体验。
+双校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。统计版另核对两区开关、委托与自由计时的独立记录。浏览器仿真通过后仍需单独记录真机体验。
 
 ## 启动与显示排障
 
@@ -40,9 +44,9 @@ npm run test:browser -- --all
 
 | 现象 | 优先检查 |
 | --- | --- |
-| 脚本或样式未载入 | 看[入口页](../../game/index.html)和浏览器网络面板，核对 HTML 引用的文件、响应类型与[静态站点配置](deploy.md#2-准备站点)。服务器返回成功状态仍需检查解码与执行 |
-| 个别材质或字体异常 | 从[资源加载](../../game/src/art/core/assets.ts)追到[场景创建](../../game/src/art/city.ts)。外部贴图失败会重试，仍失败使用近似颜色。字体超时或加载失败时检查系统字体能否继续显示 |
-| 手机无法创建画布、WebGL 2 不可用或黑屏 | 分清 [2D 画布](../../game/src/client/drawing.ts)分配失败与 WebGL 上下文失败。在真机关闭其他占用内存的页面后重试，记下出现问题的浏览器和方向。桌面模拟触控无法覆盖手机的内存、发热或锁屏行为 |
+| 脚本或样式未载入 | 看[入口页](../../game/areas/yuquan/index.html)和浏览器网络面板，核对 HTML 引用的文件、响应类型与[静态站点配置](deploy.md#2-准备站点)。服务器返回成功状态仍需检查解码与执行 |
+| 个别材质或字体异常 | 从[资源加载](../../game/areas/yuquan/src/art/core/assets.ts)追到[场景创建](../../game/areas/yuquan/src/art/city.ts)。外部贴图失败会重试，仍失败使用近似颜色。字体超时或加载失败时检查系统字体能否继续显示 |
+| 手机无法创建画布、WebGL 2 不可用或黑屏 | 分清 [2D 画布](../../game/platform/drawing.ts)分配失败与 WebGL 上下文失败。在真机关闭其他占用内存的页面后重试，记下出现问题的浏览器和方向。桌面模拟触控无法覆盖手机的内存、发热或锁屏行为 |
 | 触控选点偏移 | 比较 `landscape` 和 `finder`，记录物理窗口方向、游戏逻辑宽高和相机状态 |
 | 单元测试通过但浏览器操作失败 | 查看 `artifacts/` 的截图，核对面板焦点、按键时序与控制台。确认是否只有打包后的版本出错，再用[成品测试](../../game/tools/release-test.mjs)复查 |
 
@@ -61,18 +65,18 @@ npm run test:privacy
 ## 地图和建模
 
 ```sh
-node tools/arrivals.mjs 8 12 59 63 148 shot2 shot32 shot33 shot34
-node tools/arrivals.mjs all album
-node tools/scenery.mjs --list
-node tools/scenery.mjs clockAxis laneTiers ysDoor msTop --people
-npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.ts tests/fourth.test.ts
+node areas/yuquan/tools/arrivals.mjs 8 12 59 63 148 shot2 shot32 shot33 shot34
+node areas/yuquan/tools/arrivals.mjs all album
+node areas/yuquan/tools/scenery.mjs --list
+node areas/yuquan/tools/scenery.mjs clockAxis laneTiers ysDoor msTop --people
+npx tsx --test areas/yuquan/tests/athletics.test.ts areas/yuquan/tests/pingHall.test.ts areas/yuquan/tests/yishan.test.ts areas/yuquan/tests/fourth.test.ts
 ```
 
-- [到达与取景](../../game/tools/arrivals.mjs)使用从零开始的地点编号，`shotN` 是摄影点编号。`all album` 遍历所有地点和取景点，结束时应看到 `issues []`。先检查照片中是否有遮挡，再核对实际走近、上下车和 NPC。
-- [固定机位](../../game/tools/scenery.mjs) 无参数只拍五处常用视角，`--all` 才拍全部。`--people` 带车辆与人物，`--pair` 对比后期，`--terrain` 对比地形及遮挡建筑裁剪。机位数据在 [views/](../../game/tools/views/) 按区域分组。位置与目标高度都相对当地 `padY`。
-- `node tools/qa/light-check.mjs all` 用固定镜头和全校到达点比较开启与关闭裁剪时的画面。`normal` 和 `visible` 计三角面总数，`maxDelta` 是单帧中任一通道差值超过阈值的最大像素数。出现异常时先用 `node tools/scenery.mjs poolNorth poolBank --terrain` 这类命令复拍对应位置，再查[地形窗口](../../game/src/art/landscape/terrainView.ts)和[建筑包围盒](../../game/src/art/core/hiddenBuildings.ts)。三角面数不能直接换算为帧率。
-- 地点与别名见 [places.ts](../../game/src/world/places.ts) 和 [directory.ts](../../game/src/navigation/directory.ts)。实景依据、未核实项和各处可重拍的机位在[地图校核](../map/README.md)。
-- 改委托时用 `npx tsx tools/pilot.ts race downhill cargo` 观察路线与耗时，再跑 `npm run test:browser -- end`。驾驶脚本只供诊断，不代替手动操作和带断言的测试。
+- [到达与取景](../../game/areas/yuquan/tools/arrivals.mjs)使用从零开始的地点编号，`shotN` 是摄影点编号。`all album` 遍历所有地点和取景点，结束时应看到 `issues []`。先检查照片中是否有遮挡，再核对实际走近、上下车和 NPC。
+- [固定机位](../../game/areas/yuquan/tools/scenery.mjs) 无参数只拍五处常用视角，`--all` 才拍全部。`--people` 带车辆与人物，`--pair` 对比后期，`--terrain` 对比地形及遮挡建筑裁剪。机位数据在 [views/](../../game/areas/yuquan/tools/views/) 按区域分组。位置与目标高度都相对当地 `padY`。
+- `node areas/yuquan/tools/qa/light-check.mjs all` 用固定镜头和全校到达点比较开启与关闭裁剪时的画面。`normal` 和 `visible` 计三角面总数，`maxDelta` 是单帧中任一通道差值超过阈值的最大像素数。出现异常时先用 `node areas/yuquan/tools/scenery.mjs poolNorth poolBank --terrain` 这类命令复拍对应位置，再查[地形窗口](../../game/areas/yuquan/src/art/landscape/terrainView.ts)和[建筑包围盒](../../game/areas/yuquan/src/art/core/hiddenBuildings.ts)。三角面数不能直接换算为帧率。
+- 地点与别名见 [places.ts](../../game/areas/yuquan/src/world/places.ts) 和 [directory.ts](../../game/areas/yuquan/src/navigation/directory.ts)。实景依据、未核实项和各处可重拍的机位在[地图校核](../map/README.md)。
+- 改委托时用 `npx tsx areas/yuquan/tools/pilot.ts race downhill cargo` 观察路线与耗时，再跑 `npm run test:browser -- end`。驾驶脚本只供诊断，不代替手动操作和带断言的测试。
 
 ## 校园网预览脚本
 
@@ -82,4 +86,4 @@ npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.
 
 - 纯文档修改按[维护约定](../README.md#维护这套文档)检查。修改检查脚本本身要跑完整 `npm run verify`。提交说明和历史区间按[协作流程](../../CONTRIBUTING.md#验证与提交)及[说明工具](develop-with-ai.md#工具怎样工作)核对。
 - 交付候选包时按[打包与验收步骤](deploy.md#构建和验收)运行 `npm run release`。[成品测试](../../game/tools/release-test.mjs)使用真实 ZIP 和断网单文件。另按[玩家指南](../player/guide.md)实走，覆盖完赛、主动退出、返回标题和刷新。常用尺寸为桌面 1440 × 850、手机竖屏 390 × 844 和横屏 844 × 390。另记实际设备覆盖范围。
-- [GitHub Actions](../../.github/workflows/verify.yml) 检查提交说明、依赖安装、校园网预览并运行 `npm run package:local`。CI 不执行 Playwright 实测，也不会部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。
+- [GitHub Actions](../../.github/workflows/verify.yml) 检查提交说明、依赖安装、校园网预览并运行 `npm run package:local`。随后用 Chromium 运行 `npm run test:privacy` 和 `node tools/release-test.mjs --smoke`，检查断网单文件及 ZIP 的各区启动。完整游玩验收仍需本地运行，CI 不部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。

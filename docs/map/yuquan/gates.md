@@ -2,7 +2,7 @@
 
 [地图校核索引](../README.md) · [修改地图](../../how-to/modify-map.md) · [复查机位与路线](../../how-to/testing.md#地图和建模)
 
-正大门建筑、门扇和报告树见[校园中轴](central-axis.md#从玉古路进正门)。其余出入口的游戏通行范围可对照[校界与开口](../../../game/src/world/streets/perimeter.ts)。
+正大门建筑、门扇和报告树见[校园中轴](central-axis.md#从玉古路进正门)。其余出入口的游戏通行范围可对照[校界与开口](../../../game/areas/yuquan/src/world/streets/perimeter.ts)。
 
 ## 正门外的玉古路东侧
 
@@ -47,4 +47,4 @@
 
 ## 校门复拍
 
-在 `game/` 运行 `node tools/arrivals.mjs 0 22 13 14 15 36 43` 核对七个地图落点。对照 `node tools/scenery.mjs xiaoWicket xinFront gateNorth gateSouth gateWest hikeEntry --people`，检查人行通道、车道和山脚下车点。上山导航见[坡地与交通](terrain.md#大草坪两侧道路和上山导航)。
+在 `game/` 运行 `node areas/yuquan/tools/arrivals.mjs 0 22 13 14 15 36 43` 核对七个地图落点。对照 `node areas/yuquan/tools/scenery.mjs xiaoWicket xinFront gateNorth gateSouth gateWest hikeEntry --people`，检查人行通道、车道和山脚下车点。上山导航见[坡地与交通](terrain.md#大草坪两侧道路和上山导航)。

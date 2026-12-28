@@ -10,33 +10,33 @@
 | --- | --- |
 | ![原版南门广场与中轴](../images/screenshots/zhoushan-south-v140.jpg) | ![小潮在南门广场向玩家招手](../images/screenshots/zhoushan-south.jpg) |
 
-对照[舟山漫游 v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)和原有 [OSM 数据](../../game/zhoushan/src/osm.json)核对游戏坐标。本次沿用建筑轮廓与道路数据，未作现场测绘。
+对照[舟山漫游 v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)和原有 [OSM 数据](../../game/areas/zhoushan/src/osm.json)核对游戏坐标。本次沿用建筑轮廓与道路数据，未作现场测绘。
 
 | 站位和朝向 | 建模与通行处理 | 估算与待核实项 |
 | --- | --- | --- |
-| 图书馆前广场 `(0, 74)` 向北 | 图书馆落点从 `(-4, 104)` 前移。[南北两侧楼梯](../../game/zhoushan/src/librarySteps.js)各有两段共 28 级，穿过中庭可到学生活动中心。正门下楼右转到[智海楼侧门](../../game/zhoushan/src/libraryBase.js) `(-21.8, 34)`，原智海楼入口保留 | 以场景内楼宽和门厅为参照，高台约 4.2 米。台阶数量、侧门位置与室内连通关系为游戏设定 |
-| 学生宿舍西侧沿环路北行，从路牌右转 | [北区道路](../../game/zhoushan/src/grounds.js)以 OSM 道路 `543898188` 为基础，在运行时调整弯道和山体，为双向车道及遵义北楼、医务楼的步行入口留出空间。地图将医务楼标为校医院 | 路牌、转弯半径和实际可通行范围待核实。树木、路灯、电线杆与车辆碰撞按游戏规则模拟 |
-| 启真塔西侧山脚，从西向东看[大学精神石](../../game/zhoushan/src/spiritStone.js) | 石形、花带和竺可桢演讲摘句排布参考[2018 年 1 月 4 日的揭幕报道](https://www.sohu.com/a/214544890_683769)。横屏落点 `(25.35, 150.8)`，竖屏再向西退 2.15 米方便看全题字 | 报道未给出精确位置，游戏将石体放在 `(30.8, 150.8)`，尺寸与朝向按取景需要估算 |
+| 图书馆前广场 `(0, 74)` 向北 | 图书馆落点从 `(-4, 104)` 前移。[南北两侧楼梯](../../game/areas/zhoushan/src/librarySteps.js)各有两段共 28 级，穿过中庭可到学生活动中心。正门下楼右转到[智海楼侧门](../../game/areas/zhoushan/src/libraryBase.js) `(-21.8, 34)`，原智海楼入口保留 | 以场景内楼宽和门厅为参照，高台约 4.2 米。台阶数量、侧门位置与室内连通关系为游戏设定 |
+| 学生宿舍西侧沿环路北行，从路牌右转 | [北区道路](../../game/areas/zhoushan/src/grounds.js)以 OSM 道路 `543898188` 为基础，在运行时调整弯道和山体，为双向车道及遵义北楼、医务楼的步行入口留出空间。地图将医务楼标为校医院 | 路牌、转弯半径和实际可通行范围待核实。树木、路灯、电线杆与车辆碰撞按游戏规则模拟 |
+| 启真塔西侧山脚，从西向东看[大学精神石](../../game/areas/zhoushan/src/spiritStone.js) | 石形、花带和竺可桢演讲摘句排布参考[2018 年 1 月 4 日的揭幕报道](https://www.sohu.com/a/214544890_683769)。横屏落点 `(25.35, 150.8)`，竖屏再向西退 2.15 米方便看全题字 | 报道未给出精确位置，游戏将石体放在 `(30.8, 150.8)`，尺寸与朝向按取景需要估算 |
 
 **复查路线**　从图书馆沿中轴上下台阶并跳跃，检查鞋底是否贴合踏面，再进智海楼侧门确认没有跨层。分别从地图 16、17 号地标走进两栋楼，切到 18 号地标查看题字。回到图书馆前的冰蓝敞篷，检查路边杆件轻碰回正、倾倒后可通行。
 
-**模拟结果**　在 `game/` 下使用 Node.js 24.24.0 运行以下 18 项测试，全部通过。覆盖了地标落点、精神石朝向、台阶高度、门厅通行、环路车道和碰撞响应。实际场地尺寸和开放情况待核实。
+**模拟结果**　[原作者的验收记录](https://github.com/jc371115833-cmd/qiushi-city/pull/2)中，Node.js 24.24.0 下通过了以下 18 项测试。在 `game/` 运行迁移后的命令可复查。覆盖了地标落点、精神石朝向、台阶高度、门厅通行、环路车道和碰撞响应。实际场地尺寸和开放情况待核实。
 
 ```sh
-node --test zhoushan/tests/campus.test.js zhoushan/tests/library.test.js zhoushan/tests/northCampus.test.js zhoushan/tests/roadside.test.js
+npx tsx --test areas/zhoushan/tests/campus.test.js areas/zhoushan/tests/library.test.js areas/zhoushan/tests/northCampus.test.js areas/zhoushan/tests/roadside.test.js
 ```
 
 ## 中轴立面与临湖台阶（2026-12-28）
 
 ![南门广场起跳，面向花带、石墙与图书馆中轴](../images/screenshots/zhoushan-gate.jpg)
 
-**依据和取舍**　对照[浙大建筑设计研究院项目照片](https://www.uad.com.cn/case_detail/19.html)中的红砖门柱、石墙、灰瓦屋面、窗格和临湖立面。照片拍摄日期不详。以现有轮廓和门洞为基准，细化[南门及中轴牌坊](../../game/zhoushan/src/centralAxis.js)、[图书馆挑檐、窗格及教学楼石屏](../../game/zhoushan/src/facades.js)。石板分缝、浮雕纹样、花带与百叶开合为游戏表现，砖层数、出檐和台阶高度为估算，待近景和现场尺寸核实。委托的采样点和交付路线为游戏设计。
+**依据和取舍**　对照[浙大建筑设计研究院项目照片](https://www.uad.com.cn/case_detail/19.html)中的红砖门柱、石墙、灰瓦屋面、窗格和临湖立面。照片拍摄日期不详。以现有轮廓和门洞为基准，细化[南门及中轴牌坊](../../game/areas/zhoushan/src/centralAxis.js)、[图书馆挑檐、窗格及教学楼石屏](../../game/areas/zhoushan/src/facades.js)。石板分缝、浮雕纹样、花带与百叶开合为游戏表现，砖层数、出檐和台阶高度为估算，待近景和现场尺寸核实。委托的采样点和交付路线为游戏设计。
 
-**复查**　在 Chromium 1440 × 850 下，从南门广场、图书馆前 `(-4, 104)` 和码头分别向北看，核对门柱、分格窗和湖对岸的教学楼。在南门和图书馆前起跳落地，从码头上艇、返岸。于 `game/` 执行 `node --test zhoushan/tests/facades.test.js zhoushan/tests/missions.test.js` 检查门房与图书馆入口、临水边界、观测和送件路线。
+**复查**　在 Chromium 1440 × 850 下，从南门广场、原图书馆前机位 `(-4, 104)` 和码头分别向北看，核对门柱、分格窗和湖对岸的教学楼。在南门和图书馆前起跳落地，从码头上艇、返岸。于 `game/` 执行 `npx tsx --test areas/zhoushan/tests/facades.test.js areas/zhoushan/tests/missions.test.js` 检查门房与图书馆入口、临水边界、观测和送件路线。
 
 ## 南门广场至实验馆（2026-12-28）
 
-本次对照 [sadlywo 的舟山漫游 v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6) 的来源记录、[地理数据](../../game/zhoushan/src/osm.json)和[出生点](../../game/zhoushan/src/locations.js)核对。未标日期的图片拍摄时间不详，未作现场测绘。
+本次对照 [sadlywo 的舟山漫游 v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6) 的来源记录、[地理数据](../../game/areas/zhoushan/src/osm.json)和[出生点](../../game/areas/zhoushan/src/locations.js)核对。未标日期的图片拍摄时间不详，未作现场测绘。
 
 **位置与朝向**　站在南门广场 `(-3, 319)`，沿校区主轴向北看图书馆。以图书馆中心为原点，单位为米，向南为 +Z。投影旋转角为 26.7°。坐标、出生点和机位均独立于玉泉。
 
@@ -44,9 +44,9 @@ node --test zhoushan/tests/campus.test.js zhoushan/tests/library.test.js zhousha
 | --- | --- | --- |
 | 南门、图书馆与湖岸 | [OpenStreetMap 校区边界](https://www.openstreetmap.org/way/482783619)、道路、湖岸及 23 处建筑轮廓。南门与红砖、灰瓦、院落参考[浙大建筑设计研究院项目实景](https://www.uad.com.cn/case_detail/19.html) | 楼高、室内分隔和启真塔山坡按游玩需要调整。湖畔皮划艇码头与六道浮标为游戏设施 |
 | 北门与运动场 | [校区手绘图](https://images.chinasinew.com/mob/map/map-zs-1.jpg)和北门两侧的 [OSM 道路一](https://www.openstreetmap.org/way/543898185)、[道路二](https://www.openstreetmap.org/way/543898186) | 门址为估算，外街楼宇只做外观。跑道比场外低约 3.24 米是模拟值 |
-| 圆池馆、近海馆与水声馆 | 校方的[操纵性实验系统](https://atc.zju.edu.cn/instrument/detail-1732.html)、[大型断面水槽](https://atc.zju.edu.cn/instrument/detail-1615.html)和[水池吸声构件](https://atc.zju.edu.cn/instrument/detail-1625.html)资料 | [实验馆模型](../../game/zhoushan/src/halls.js)参考设备平面尺寸。观景台、通道、设备布置和运动效果为展示设计 |
+| 圆池馆、近海馆与水声馆 | 校方的[操纵性实验系统](https://atc.zju.edu.cn/instrument/detail-1732.html)、[大型断面水槽](https://atc.zju.edu.cn/instrument/detail-1615.html)和[水池吸声构件](https://atc.zju.edu.cn/instrument/detail-1625.html)资料 | [实验馆模型](../../game/areas/zhoushan/src/halls.js)参考设备平面尺寸。观景台、通道、设备布置和运动效果为展示设计 |
 | 南门以南的东海实验室 | [《舟山日报》2022-05-18 园区报道](https://epaper.wifizs.cn/zsrb/2022-05/18/content_9970926.html)及[海洋研究方向介绍](https://www.thepaper.cn/newsDetail_forward_25852292) | 压缩南门到园区的距离，以三座楼展示海洋研究设备 |
 
-校内海工楼侧门、教育超市铺位和行政楼附近的地下车库按漫游路线设计。车库与地面共用平面坐标，[坡道和楼层高度](../../game/zhoushan/src/garage.js)决定人物和车辆所在层。
+校内海工楼侧门、教育超市铺位和行政楼附近的地下车库按漫游路线设计。车库与地面共用平面坐标，[坡道和楼层高度](../../game/areas/zhoushan/src/garage.js)决定人物和车辆所在层。
 
-**复查记录**　对照数据确认图书馆中心为 `(0, 0)`，北门出生点为 `(163.15, -321.43)`，皮划艇码头出生点为 `(234.6, 229.82)`。[校园测试](../../game/zhoushan/tests/campus.test.js)现覆盖 18 个目的地与湖面、墙体的关系。在 Chromium 桌面视口（1440 × 850）从玉泉标题页进入舟山，选码头出发，按 E 登上橙色艇，面向第一对浮标，再按 E 成功返岸。各处实际通行条件和开放时间仍待现场核实。
+**复查记录**　对照数据确认图书馆中心为 `(0, 0)`，北门出生点为 `(163.15, -321.43)`，皮划艇码头出生点为 `(234.6, 229.82)`。[校园测试](../../game/areas/zhoushan/tests/campus.test.js)现覆盖 18 个目的地与湖面、墙体的关系。在 Chromium 桌面视口（1440 × 850）从玉泉标题页进入舟山，选码头出发，按 E 登上橙色艇，面向第一对浮标，再按 E 成功返岸。各处实际通行条件和开放时间仍待现场核实。

@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.4.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.5.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -28,7 +28,7 @@
 
 ## 去舟山划艇
 
-舟山校区由 [sadlywo](https://github.com/sadlywo) 通过 [PR #1](https://github.com/jc371115833-cmd/qiushi-city/pull/1) 贡献。启动本地游戏，或打开用这份源码构建的网页版。在玉泉标题页点右上角的「舟山校区」，选「皮划艇码头」出发。按 `E` 上艇，按 `Q` 开始计时挑战，穿过湖上的六道浮标。上岸后可以去圆池馆看船模，或从南门走到东海实验室。
+[sadlywo](https://github.com/sadlywo) 贡献了[舟山校区](https://github.com/jc371115833-cmd/qiushi-city/pull/1)和后续的[迎新导览、跑车与地图更新](https://github.com/jc371115833-cmd/qiushi-city/pull/2)。启动本地游戏，或打开用这份源码构建的网页版。在玉泉标题页点右上角的「舟山校区」，选「皮划艇码头」出发。按 `E` 上艇，按 `Q` 开始计时挑战，穿过湖上的六道浮标。上岸后可以去圆池馆看船模，或从南门走到东海实验室。
 
 ![舟山校区湖畔码头，橙色皮划艇前方的浮标赛道](docs/images/screenshots/zhoushan.jpg)
 
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**当前源码为 [v1.4.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.4.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
+**当前源码为 [v1.5.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
 
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
 
@@ -53,7 +53,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址即可在本地游玩。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
+打开终端显示的本机地址进入玉泉，或在地址后加 `zhoushan/` 直达舟山。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -68,7 +68,8 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run verify` | 文档、工具与统计服务测试、类型检查、生产构建、模拟测试与导航检查 |
-| `npm run test:browser` | 实测键鼠、触控、横屏切换、全部委托和毕业合影 |
+| `npm run test:area -- zhoushan` | 只测舟山。替换为 `yuquan` 单测玉泉 |
+| `npm run test:browser` | 实测玉泉键鼠、触控、横屏、委托和毕业合影，以及舟山划艇 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
 源码默认关闭统计。打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
@@ -79,7 +80,7 @@ npm run dev
 
 欢迎 Fork 后提交 Pull Request。初次接手请看[从启动到第一次测试](docs/tutorials/getting-started.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
-[游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
+[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
 
 ## 许可与署名
 

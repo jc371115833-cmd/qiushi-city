@@ -1,0 +1,14 @@
+舟山校区 · Zhoushan
+改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 v3.3.0
+https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6
+https://github.com/jc371115833-cmd/qiushi-city/pull/1
+舟山地图、迎新导览、车辆与碰撞由 sadlywo 更新至 v3.7.0
+https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5
+https://github.com/jc371115833-cmd/qiushi-city/pull/2
+Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Adapted database: zhoushan-osm-odbl.json under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Body and rig adapted from Casual Walker v1 by tevy.dev (CC0) https://tevy.dev/models/casual-walker
+Heads and facial textures adapted from MakeHuman hm08 and system assets (CC0)
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Selected textures from Poly Haven (CC0) https://polyhaven.com/license
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/

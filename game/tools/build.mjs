@@ -1,34 +1,66 @@
-import {licenceText,mapDatabase} from '../src/distribution.ts'
 import {build} from 'vite'
-import {lstatSync} from 'node:fs'
-import {copyFile,readFile,readdir,unlink,writeFile} from 'node:fs/promises'
-import {fileURLToPath} from 'node:url'
+import {lstatSync,existsSync} from 'node:fs'
+import {mkdir,mkdtemp,rename,rm,writeFile} from 'node:fs/promises'
+import {setTimeout as delay} from 'node:timers/promises'
+import {dirname,join} from 'node:path'
 import assert from 'node:assert/strict'
+import {gameDir,notices,readAreas} from './areas.mjs'
+import {checksums,collectOutput,readSite,sums,verifySite} from './site.mjs'
 
-process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const {version}=JSON.parse(await readFile('package.json','utf8'))
-// Check before Vite empties its output, including Windows junctions.
-const dir='dist/assets'
-for(const path of ['dist',dir,'dist/zhoushan']){
-  const entry=lstatSync(path,{throwIfNoEntry:false})
-  assert.ok(!entry||entry.isDirectory(),'构建目录不可指向文件或符号链接 '+path)
+process.chdir(gameDir)
+const catalog=readAreas()
+const {output}=await build({build:{write:false}})
+const files=collectOutput(output,catalog)
+files['YUQUAN.txt']=Buffer.from(notices(catalog))
+for(const {id,dir} of catalog.areas){
+  const url=new URL('../'+dir+'/tools/database.ts',import.meta.url)
+  if(!existsSync(url))continue
+  const {database}=await import(url.href)
+  const json=database()
+  assert.ok(JSON.parse(json),'地图数据为空 '+id)
+  files[id+'-osm-odbl.json']=Buffer.from(json)
 }
-const {output}=await build()
-const current=new Set(output.map(item=>item.fileName))
-assert.ok(current.has('index.html')&&current.has('zhoushan/index.html')&&current.has('.vite/manifest.json'))
+files[sums]=Buffer.from(checksums(files))
+verifySite(files,catalog)
 
-// Some Windows shared folders keep old hashes after Vite empties dist.
-// Only remove obsolete generated assets. Never follow a directory symlink.
-for(const path of ['dist',dir])assert.ok(lstatSync(path).isDirectory(),path)
-for(const entry of await readdir(dir,{withFileTypes:true})){
-  if(!entry.isFile()||current.has('assets/'+entry.name))continue
-  if(/^[\w-]+-[\w-]{8}\.(?:js|css|ttf|woff2|webp|mp3|jpg|png|glb|svg)$/.test(entry.name))await unlink(dir+'/'+entry.name)
+// Only replace a known generated directory. Refuse unknown files, junctions
+// and symlinks. Keep the last working build on any failure before the swap.
+const prior=lstatSync('dist',{throwIfNoEntry:false})
+if(prior){
+  const old=await readSite('dist')
+  assert.ok(!Object.keys(old).length||old[sums]||old['.vite/manifest.json'],'dist 含有来源不明的文件')
+  if(old[sums])assert.equal(old[sums].toString(),checksums(old),'dist 内有手工更改，请先备份')
 }
-
-// The web build is distributable on its own, even without the offline ZIP.
-const notices=await Promise.all(['NOTICE.txt','../LICENSE','node_modules/three/LICENSE','src/fonts/brush-lic.txt','src/fonts/race-lic.txt'].map(f=>readFile(f,'utf8')))
-await writeFile('dist/YUQUAN.txt',licenceText(version,notices))
-const levels=JSON.parse(await readFile('src/data/levels.json','utf8'))
-const geo=JSON.parse(await readFile('src/data/yuquan.json','utf8'))
-await writeFile('dist/yuquan-osm-odbl.json',mapDatabase(geo,levels))
-await copyFile('zhoushan/src/osm.json','dist/zhoushan-osm-odbl.json')
+// A Windows scanner can briefly retain a file handle after verification.
+async function moveBuild(from,to){
+  for(let attempt=0;;attempt++){
+    try{return await rename(from,to)}
+    catch(error){
+      if(attempt===8||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error
+      await delay(50*(attempt+1))
+    }
+  }
+}
+const work=await mkdtemp(join(gameDir,'.build-'))
+const next=join(work,'next'),backup=join(work,'previous')
+let pending=false
+try{
+  for(const [name,bytes] of Object.entries(files)){
+    const path=join(next,name)
+    await mkdir(dirname(path),{recursive:true})
+    await writeFile(path,bytes,{flag:'wx'})
+  }
+  verifySite(await readSite(next),catalog)
+  if(prior){await moveBuild('dist',backup);pending=true}
+  try{
+    await moveBuild(next,'dist')
+    pending=false
+  }catch(error){
+    if(pending){await moveBuild(backup,'dist');pending=false}
+    throw error
+  }
+}finally{
+  if(!pending)await rm(work,{recursive:true,force:true,maxRetries:4})
+  else console.error('请保留上次的构建目录',backup)
+}
+console.log('网页入口',catalog.areas.map(a=>a.path).join(' '),Object.keys(files).length,'files')

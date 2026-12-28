@@ -1,0 +1,10 @@
+玉泉校区 · Yuquan
+Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Adapted database under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Web: yuquan-osm-odbl.json. Standalone: 制作与来源 → 导出地图数据.
+Mapzen Terrain Tiles https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+SRTM terrain data courtesy of the U.S. Geological Survey.
+Selected textures from Poly Haven (CC0) https://polyhaven.com/license
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+《放学路上》《最后一圈》《散场前再来一首》及校园环境声由 Sound 为本游戏生成。
+Ma Shan Zheng, Barlow Condensed (SIL OFL 1.1)

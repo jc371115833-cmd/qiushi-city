@@ -1,7 +1,7 @@
 import {build} from 'vite'
-import {readFile} from 'node:fs/promises'
+import {readAreas} from './areas.mjs'
+import {readSite,verifySite} from './site.mjs'
 import {releaseDir,single,web,writeRelease} from './release-files.mjs'
-import path from 'node:path'
 import {zipSync,unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
@@ -29,28 +29,11 @@ const page=html.source
 assert.ok(!page.includes('="./assets/')&&!page.includes('url(./assets/'))
 assert.ok(page.includes('data:audio/mpeg;base64,')||page.includes('data:audio/mp3;base64,'))
 assert.ok(page.includes('data:image/webp;base64,'))
-const files={}
-const manifest=JSON.parse(await readFile('dist/.vite/manifest.json','utf8'))
-const entries=['index.html','zhoushan/index.html']
-const assets=new Set([...entries,'YUQUAN.txt','yuquan-osm-odbl.json','zhoushan-osm-odbl.json'])
-for(const e of Object.values(manifest)){
-  assets.add(e.file)
-  for(const file of [...e.assets||[],...e.css||[]])assets.add(file)
-}
-for(const n of assets){
-  assert.match(n,/^((zhoushan\/)?index\.html|YUQUAN\.txt|(yuquan|zhoushan)-osm-odbl\.json|assets\/[\w.-]+\.(webp|mp3|js|css|woff2|ttf|jpg|png|glb|svg))$/)
-  files[n]=new Uint8Array(await readFile(path.join('dist',n)))
-}
-for(const entry of entries){
-  assert.ok(manifest[entry]?.isEntry,entry)
-  assert.ok(new TextDecoder().decode(files[entry]).includes(manifest[entry].file),entry)
-}
-for(const asset of assets){
-  if(!/\.(?:css|js)$/.test(asset))continue
-  // Zhoushan also uses unhashed model and texture names as lookup keys.
-  const refs=new TextDecoder().decode(files[asset]).match(/(?:[\w-]+\.(?:webp|mp3|woff2|ttf)|[\w-]+-[\w-]{8}\.(?:jpg|png|glb|svg))\b/g)||[]
-  for(const n of refs)assert.ok(assets.has('assets/'+n),n+' missing from release')
-}
+assert.ok(!page.includes('data-destination="'),'离线版本不能提供在线区域入口')
+const catalog=readAreas()
+const files=await readSite('dist')
+verifySite(files,catalog)
+for(const name of Object.keys(files))files[name]=new Uint8Array(files[name])
 // ZIP stores a local date for every entry. A fixed date keeps identical builds identical.
 const bundle=zipSync(files,{level:8,mtime:new Date(2000,0,1)})
 const verify=unzipSync(bundle)

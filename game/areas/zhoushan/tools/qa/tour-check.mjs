@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import {startSession} from '../../../../tools/live.mjs'
+import {checkJump,testSupercar} from '../release.mjs'
+
+const {browser,url,close}=await startSession('zhoushan')
+try{
+  const page=await browser.newPage({viewport:{width:1366,height:768}})
+  page.setDefaultTimeout(90000)
+  const key=k=>page.keyboard.press(k)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const place=name=>page.locator('#place').filter({hasText:name}).waitFor()
+  const mode=i=>page.locator('[data-mode="'+i+'"][aria-pressed=true]').waitFor({state:'attached'})
+  const start=async index=>{
+    await key('c')
+    await page.locator('#choices [data-point="'+index+'"]').click()
+    await page.locator('#begin').click()
+  }
+
+  await page.goto(url+'?start=south',{waitUntil:'domcontentloaded'})
+  await page.locator('#action').filter({hasText:'和小潮聊聊'}).waitFor()
+  await key('e')
+  await page.locator('#missionBoard[open] #welcome').filter({hasText:'小潮'}).waitFor()
+  await page.locator('[data-mission=survey]').click()
+  await page.locator('#missionHub.tracking').waitFor()
+  await key('n')
+  await page.locator('#missionAbort').click()
+  await page.locator('#missionHub.tracking').waitFor({state:'detached'})
+  await key('n')
+  await page.locator('#missionBoard[open]').waitFor()
+  assert.equal(await page.locator('#welcome').count(),0)
+  assert.equal(await page.locator('#missionBoard [data-mission]:enabled').count(),3)
+  await key('n')
+
+  await start(1)
+  await place('图书馆')
+  await checkJump(page)
+  await key('b')
+  await page.locator('#findEntry').fill('智海楼')
+  await page.locator('#entryList .enter').filter({hasText:'智海楼·图书馆侧门'}).click()
+  await place('智海楼')
+  for(const [i,name] of [[15,'遵义北楼'],[16,'校医院'],[17,'大学精神石']]){
+    await key('m')
+    const row=page.locator('#places button').nth(i)
+    assert.match(await row.textContent(),new RegExp(name))
+    await row.click()
+    await place(name)
+    await mode(i===17?1:0)
+  }
+  await key('1')
+  await mode(0)
+  for(const model of ['veloce','fulmine','brezza','ombra','lunga']){
+    await testSupercar(page,key,model)
+  }
+
+  await start(17)
+  await place('大学精神石')
+  // An ordinary visit must offer the saved anchor, without a direct-start URL.
+  await page.goto(url,{waitUntil:'domcontentloaded'})
+  await page.locator('#start[open]').waitFor()
+  assert.equal(await page.locator('#choices [aria-pressed=true]').getAttribute('data-point'),'17')
+  await page.locator('#begin').click()
+  await place('大学精神石')
+  await mode(1)
+  assert.deepEqual(errors,[])
+  console.log('舟山南门迎新、委托中止、图书馆、智海楼、北区、试驾与精神石锚点通过')
+}finally{await close()}

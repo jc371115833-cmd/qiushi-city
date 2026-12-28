@@ -2,6 +2,15 @@
 
 按玩家能感知的变化记版本。每次提交的逐文件说明和验证证据保留在 Git 历史和 Pull Request 中。
 
+## 1.5.0 · 多校区工程
+
+2026-12-28（UTC）· [固定版本](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0) · [新增校区](docs/how-to/add-area.md)
+
+- 感谢 [sadlywo](https://github.com/sadlywo) 的[第二次贡献](https://github.com/jc371115833-cmd/qiushi-city/pull/2)。在舟山南门找小潮问路，登图书馆大台阶，去遵义北楼、校医院和大学精神石。五款新跑车可切换驾驶舱，路边树木、杆件和单车会响应碰撞。
+- 玉泉和舟山保留原网址、操作与本地存档。加载时即可转去另一校区。离线版仍只收录玉泉。
+- 两区的源码、测试、素材和署名各自归档，共用启动恢复、横屏、存储和统计。新校区可单独预览、测试，再登记公开。
+- 网页包新增逐文件校验清单。升级静态站点时请同步采用[对应版本的容器配置](docs/how-to/deploy.md)。
+
 ## 1.4.0 · 玉泉与舟山
 
 2026-12-28（UTC）· [固定版本](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.4.0) · [舟山校区贡献](https://github.com/jc371115833-cmd/qiushi-city/pull/1)

@@ -1,0 +1,8 @@
+{
+  "default": "yuquan",
+  "offline": "yuquan",
+  "published": [
+    { "id": "yuquan", "name": "玉泉校区" },
+    { "id": "zhoushan", "name": "舟山校区" }
+  ]
+}

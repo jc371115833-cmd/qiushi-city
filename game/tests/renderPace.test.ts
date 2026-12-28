@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {RenderPace} from '../src/client/renderPace'
+import {RenderPace} from '../platform/renderPace'
 
 test('frame pacing preserves resolution at a steady 30 or 32 Hz but detects dropped frames',()=>{
   for(const hz of [30,32,60,90,120]){

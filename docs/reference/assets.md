@@ -10,31 +10,31 @@
 
 | 资源 | 来源和处理 |
 | --- | --- |
-| [yuquan.json](../../game/src/data/yuquan.json)、[levels.json](../../game/src/data/levels.json) | 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影和拟合后的改编数据库依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
-| [relief.json](../../game/src/data/relief.json) | [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM terrain data courtesy of the U.S. Geological Survey. 山体约 30 米网格，校园内拟合网格间隔 3 米，精度有限 |
-| [groveSeeds.json](../../game/src/data/groveSeeds.json)、[vergeSeeds.json](../../game/src/data/vergeSeeds.json) | 程序化树木的固定采样起点和偏移，避免局部改路改变全校植被分布。数据生成与复核见[教学区分册](../map/yuquan/research.md) |
-| [场景模型](../../game/src/art/)和[题字数据](../../game/src/data/inscription.json) | 项目以代码构建几何、楼体、树木、标牌、人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
-| [纹理](../../game/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。头像、猫、装备和服装图集由项目模型渲染 |
-| [音频](../../game/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/src/client/sound.ts) 实时合成 |
-| [字体](../../game/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/src/fonts/brush-lic.txt)和 [Barlow 许可](../../game/src/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
+| [yuquan.json](../../game/areas/yuquan/src/data/yuquan.json)、[levels.json](../../game/areas/yuquan/src/data/levels.json) | 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影和拟合后的改编数据库依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
+| [relief.json](../../game/areas/yuquan/src/data/relief.json) | [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM terrain data courtesy of the U.S. Geological Survey. 山体约 30 米网格，校园内拟合网格间隔 3 米，精度有限 |
+| [groveSeeds.json](../../game/areas/yuquan/src/data/groveSeeds.json)、[vergeSeeds.json](../../game/areas/yuquan/src/data/vergeSeeds.json) | 程序化树木的固定采样起点和偏移，避免局部改路改变全校植被分布。数据生成与复核见[教学区分册](../map/yuquan/research.md) |
+| [场景模型](../../game/areas/yuquan/src/art/)和[题字数据](../../game/areas/yuquan/src/data/inscription.json) | 项目以代码构建几何、楼体、树木、标牌、人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
+| [纹理](../../game/areas/yuquan/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。头像、猫、装备和服装图集由项目模型渲染 |
+| [音频](../../game/areas/yuquan/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/areas/yuquan/src/client/sound.ts) 实时合成 |
+| [字体](../../game/areas/yuquan/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/areas/yuquan/licenses/brush-lic.txt)和 [Barlow 许可](../../game/areas/yuquan/licenses/race-lic.txt)，均为 SIL OFL 1.1 |
 | Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../../game/package.json) 和[锁文件](../../game/package-lock.json) |
 | [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出和舟山皮划艇，玩家指南为情人坡和舟山试驾，舟山地图分册有南门同机位对照。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
 
 ## 舟山校区
 
-网页版的[舟山场景](../../game/zhoushan/)改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 [v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)，本次同步至 [v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+网页版的[舟山场景](../../game/areas/zhoushan/)改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 [v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)，本次同步至 [v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
 
 南门与临湖建筑细节、玻璃百叶贴图、跳跃动作、图书馆台阶、大学精神石、树木、五款原创跑车及驾驶舱和碰撞效果均由代码生成。精神石上的文字使用设备字体绘制，未打包参考照片或额外字体。小潮使用已有角色素材，迎新对话参考[校区简介](https://www.zjucce.zju.edu.cn/zh-cn/zhoushangxiaoqu.html)与[海洋实验设施介绍](https://atc.zju.edu.cn/about/detail-18.html)。南门、海研楼旁试驾与皮划艇截图取自本项目运行画面。
 
 | 资源 | 来源和处理 |
 | --- | --- |
-| [舟山地理数据](../../game/zhoushan/src/osm.json) | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影、旋转并补充楼名，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
-| [角色与头像](../../game/zhoushan/public/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
-| [天空与地表纹理](../../game/zhoushan/public/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
+| [舟山地理数据](../../game/areas/zhoushan/src/osm.json) | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影、旋转并补充楼名，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
+| [角色与头像](../../game/areas/zhoushan/assets/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
+| [天空与地表纹理](../../game/areas/zhoushan/assets/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 
 ## 再分发
 
-- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[NOTICE.txt](../../game/NOTICE.txt) 以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
+- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
 - **网页包**　保留 `YUQUAN.txt`、`yuquan-osm-odbl.json` 和 `zhoushan-osm-odbl.json`。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
 - **单文件版**　仅含玉泉。从标题页进入「制作与来源」，可导出玉泉地图数据和许可文本。离线文件不需要另行请求地图、字体或声音资源。
 
@@ -42,7 +42,7 @@
 
 以下生成命令从 `game/` 执行。请保留[旧包使用的入口](../assets.md)，以便早期用户找到本清单。
 
-- [图集工具](../../game/tools/catalogue.mjs) 使用 [catalogue.html](../../game/tests/catalogue.html) 渲染模型。运行 `node tools/catalogue.mjs garage` 会重写车辆图集。无参数会重建全部图集。仅在相关模型发生变化时生成，核对 `portraitOrder`、`rideOrder` 和样式中的格子顺序。
-- 永谦剧场的分发录音为 48 kHz 双声道、160 kbps。调整音轨要同步校准 [演出时钟](../../game/src/activities/concert/song.ts)、两档节拍、暂停接回、结算及离线播放。
+- [图集工具](../../game/areas/yuquan/tools/catalogue.mjs) 使用 [catalogue.html](../../game/areas/yuquan/tests/catalogue.html) 渲染模型。运行 `node areas/yuquan/tools/catalogue.mjs garage` 会重写车辆图集。无参数会重建全部图集。仅在相关模型发生变化时生成，核对 `portraitOrder`、`rideOrder` 和样式中的格子顺序。
+- 永谦剧场的分发录音为 48 kHz 双声道、160 kbps。调整音轨要同步校准 [演出时钟](../../game/areas/yuquan/src/activities/concert/song.ts)、两档节拍、暂停接回、结算及离线播放。
 - 引入新资源时记录原始页面、作者、许可、改动、输出路径和署名位置。来源不清的影像留在本地研究目录，不直接作贴图。
-- 玉泉的[制作与来源](../../game/src/ui/handbook.ts)提供「导出地图数据」与「保存许可全文」。在[舟山页面](../../game/zhoushan/index.html)打开「操作指南」可选「下载舟山地图数据」。[网页构建](../../game/tools/build.mjs)输出署名文件和两校区的地图数据库，[打包工具](../../game/tools/pack.mjs)将三者放进网页包。更新数据或署名时要同步核对游戏内导出与网页文件。
+- 玉泉的[制作与来源](../../game/areas/yuquan/src/ui/handbook.ts)提供「导出地图数据」与「保存许可全文」。在[舟山页面](../../game/areas/zhoushan/index.html)打开「操作指南」可选「下载舟山地图数据」。[网页构建](../../game/tools/build.mjs)输出署名文件和两校区的地图数据库，[打包工具](../../game/tools/pack.mjs)将三者及 `SITE-SHA256.txt` 放进网页包。[署名组装](../../game/tools/areas.mjs)按 [areas.json](../../game/areas.json) 顺序加入本成品包含的校区及各自 `licenses/` 中的许可。更新数据或署名时要同步核对游戏内导出与网页文件。
