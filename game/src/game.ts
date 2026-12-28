@@ -1,3 +1,4 @@
+import {oldFoyer} from './world/buildings/gateHalls'
 import {spectator} from './world/sports/stadium'
 import {northGoal,fieldAt,shootingU} from './world/sports/athletics'
 import {Reading,pages} from './activities/study/reading'
@@ -11,6 +12,8 @@ import {inEthnic,ethnicOrder} from './world/dining/ethnic'
 import {insideYishan,yOrder,yStalls} from './world/dining/yishan'
 import {insidePing} from './world/sports/pingHall'
 import {insideTheatre,hallLocal,houseVisit,onStage} from './world/buildings/theatre'
+import {Flight} from './activities/flight/flight'
+import {atLaunch,labStop} from './activities/flight/shots'
 import {Encore} from './activities/concert/encore'
 import {insideScience} from './world/buildings/scienceHall'
 import {Forklift,StackRun,goldTime,silverTime} from './activities/delivery/loader'
@@ -21,10 +24,14 @@ import {insideLibrary} from './world/buildings/library'
 import {Climb,isClimb} from './activities/sports/cycling'
 import {Downhill,PAGE_TARGET,rollMap} from './activities/sports/downhill'
 import {guideposts,nearbyGuide} from './navigation/wayfinding'
+import {HighFive} from './activities/study/highFive'
+import {Meetup,meetingFriend} from './activities/study/meetup'
+import {byWorksStair} from './world/buildings/worksStair'
 import {inFlights} from './world/buildings/hillHalls'
 import {padY,abovePad} from './world/grades'
 import {type EagleRound,EAGLE_TARGET} from './activities/study/eagle'
 import {eyeBoard,inClinic} from './world/buildings/clinic'
+import type {LatteArt} from './activities/dining/latte'
 import {ParcelRun,PARCEL_TIME,TEA_TIME,atCounter,zoneName,activityLabels,drinks,supplies} from './activities/delivery/errands'
 import {TowerWalk,onTower,lakeHeading} from './world/buildings/towerWalk'
 import {Hike} from './activities/sports/hike'
@@ -38,7 +45,8 @@ import {blocksLine} from './world/streets/perimeter'
 import {Playground} from './simulation/playground'
 import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './simulation/motion'
 import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
-import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS} from './world/places'
+import {underCherries} from './world/scenery/cherryBank'
+import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} from './world/places'
 import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,defaults} from './save'
 import {addOnce,badgeCount,achievements} from './progress'
@@ -47,18 +55,26 @@ import {vehicleSpecs,type RideKind} from './simulation/vehicleSpecs'
 import {SPECIAL_SECONDS,windows,specials,courseOf} from './activities/dining/seasons'
 import {inFirst,menuPoints} from './world/dining/refectory'
 import {inDiner,serving,buffetSide,LEVEL,stairsY} from './world/dining/dining'
+import {poolAt,poolExit} from './activities/sports/freeSwim'
+import {pools,deckY} from './world/sports/swimming'
+import {SwimMeet,heatNames,poolSide} from './activities/sports/swim'
 import {HALF_COURTS,Hoops,HOOPS_TARGET,nearCourt} from './activities/sports/hoops'
 import {sites} from './world/survey'
+import {poolSeat,works as poolSculptures} from './world/buildings/libraryPools'
+import {inShallows,landing} from './world/scenery/jadePond'
+import {Canteen} from './activities/dining/canteen'
 import {LUNCH_TARGET} from './activities/dining/lunch'
 export const ESCAPE_TIME=8
 export const RIVAL_TIME=48
 export class Game{
   concert:Encore|null=null
   wave:WaveRun|null=null
+  aerial:Flight|null=null
   readonly fork=new Forklift()
   readonly rc=new RadioClub(this)
   readonly seminar=new Seminar(this)
   readonly books=new Reading(this)
+  readonly canteen=new Canteen(this)
   readonly hike=new Hike()
   readonly tower=new TowerWalk()
   public nav:Navigator
@@ -100,16 +116,20 @@ export class Game{
     const p=this.p
     return p.grounded&&!p.gliding&&!p.ride&&abovePad(p)<.71&&!this.parcels&&!this.hoops&&!this.heatLevel&&!this.active?atCounter(p):-1
   }
-  shopAction(counter:number,id:number){
+  shopAction(counter:number,id:number,cup?:LatteArt){
+    if(cup&&(counter!==8||!cup.strokes.length))return false
     if(counter!==this.shop||counter<0||!Number.isInteger(id)||id<0||id>2)return false
     const j=this.journal
     if(counter===0||counter===4||counter===6||counter===7||counter===8){
       const coffee=counter>=6
-      this.drink=coffee?id+3:id;this.teaSeconds=TEA_TIME
+      const art=cup?.record(j)
+      this.drink=coffee?id+3:id;this.teaSeconds=TEA_TIME+(art?.bonus||0)
       const v=drinks[this.drink],first=!coffee&&addOnce(j.teas,id)
       this.fx('heart',this.p,this.p.y+1.69,.899)
-      this.toast(v.name+' · '+v.effect,TEA_TIME+' 秒内有效'+(first?'　新杯贴 +25 灵感':''),'gold')
-      if(first){j.score+=25;this.save()}
+      const extra=first?'　新杯贴 +25 灵感':art?.prize?'　初次拉花 +'+art.prize+' 灵感':art?.bonus?'　拉花成功':''
+      this.toast(v.name+' · '+v.effect,this.teaSeconds+' 秒内有效'+extra,'gold')
+      if(first)j.score+=25
+      if(first||art?.improved)this.save()
     }else if(counter===2){
       this.parcels=new ParcelRun(this.random)
       this.waypoint=null;this.route=[];this.park.charge=0
@@ -177,6 +197,7 @@ export class Game{
   endless=false
   paintStorm=false
   hoops:Hoops|null=null
+  swim:SwimMeet|null=null
   spring=false
   private springSpent=false
   soundwave=false
@@ -215,6 +236,7 @@ export class Game{
   get target(): (V2&{label:string})|null {
     const a=this.active
     if(a){
+      if(a.meetup)return a.meetup.target(this.p,a.index)
       if(a.job.id==='escape'&&a.index===1)return null
       if(a.job.id==='football')return {...this.park.ball,label:'足球'}
       if(a.job.id==='cats'&&this.goal){const p=this.crowd.pets[this.goal.ref!];return {...p,label:this.goal.label}}
@@ -229,7 +251,7 @@ export class Game{
   get heatLevel(){return alertLevel(this.heat)}
   get progress(){return badgeCount(this.journal)}
   get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
-  get lockedIn(){return !!this.concert||!!this.wave||this.rc.open||!!this.seminar.round||!!this.parcels||!!this.hoops||!!this.active?.climb||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill','cargo'].includes(this.active.job.id)}
+  get lockedIn(){return !!this.active?.meetup?.greeting||!!this.swim||!!this.concert||!!this.wave||!!this.aerial||this.rc.open||!!this.seminar.round||!!this.parcels||!!this.hoops||!!this.active?.climb||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill','cargo'].includes(this.active.job.id)}
   get ridgeLaunch(){return this.journal.hikeBest>0&&dist(this.p,sites.ridge)<13.6&&!this.active}
   get canTakeOff(){return this.unlockedFlight||this.brew===5||this.ridgeLaunch||(!this.active&&onTower(this.p))}
   get unlockedFlight(){return !!this.journal.jobs.flight}
@@ -362,6 +384,7 @@ export class Game{
     if(this.lockedIn){this.toast('挑战中暂时收好纸翼');return}
     const p=this.p
     if(p.gliding){p.gliding=false;this.toast('已收起纸翼','再次展开可滑翔');return}
+    if(byWorksStair(p)){this.toast('离开外廊再展开纸翼');return}
     if(inFlights(p.x,p.z)&&abovePad(p)<29.98){this.toast('到楼顶再展开纸翼');return}
     if(onMathTerrace(p)&&this.world.ceiling(p.x,p.z,p.y+1.76,p.y+17)<Infinity){this.toast('走出格架再展开纸翼');return}
     if(indoors(p)){this.toast('室外才能展开纸翼');return}
@@ -392,13 +415,13 @@ export class Game{
   // Travel and returning to the menu both leave any activity tied to a
   // location. Pause reading before replacing the player so its bookmark lives.
   private leaveLocation(){
-    this.leaveConcert();this.leaveWave();this.rc.leave()
-    this.seminar.leave();this.seminar.stand();this.books.pause(false)
+    this.exitCourt();this.leaveSwim();this.leaveConcert();this.leaveWave();this.leaveFlight();this.rc.leave()
+    this.seminar.leave();this.seminar.stand();this.books.pause(false);this.canteen.reset()
     this.hike.reset();this.tower.reset();this.parcels=null
     if(this.p.ride?.kind==='fork')this.fork.release(this.p)
   }
   returnToTitle(){
-    this.exitCourt();this.abort(false);this.leaveLocation();this.clearHeat()
+    this.abort(false);this.leaveLocation();this.clearHeat()
     this.p=spawnPlayer()
     this.dropTemp()
     this.crowd.resetParking()
@@ -414,7 +437,7 @@ export class Game{
     this.events.length=0
   }
   travel(v:V2,yaw=0,force=false,pitch?:number){
-    if(!force&&(this.concert||this.wave||this.rc.open||this.seminar.round||this.parcels||this.hoops||this.active||this.heatLevel)){this.toast('挑战或追逐中无法传送');return false}
+    if(!force&&(this.swim||this.concert||this.wave||this.aerial||this.rc.open||this.seminar.round||this.parcels||this.hoops||this.active||this.heatLevel)){this.toast('挑战或追逐中无法传送');return false}
     const p=this.p
     this.leaveLocation()
     if(p.ride){p.ride=null;this.nav.setParking(this.crowd.parked)}
@@ -432,12 +455,24 @@ export class Game{
     return true
   }
   rescue(){
+    if(this.active?.meetup?.greeting)return
+    if(this.swim){this.leaveSwim();return}
     if(this.concert){this.leaveConcert();return}
+    if(this.aerial){this.leaveFlight();return}
     if(this.wave){this.leaveWave();return}
     if(this.rc.open){this.rc.run?.recall();return}
     const a=this.active,p=this.p
     if(this.seminar.round){this.seminar.leave();return}
     if(this.parcels){this.parcels=null;this.toast('已结束取件');return}
+    if(a?.meetup&&a.index===2&&a.meetup.atStair(p)){
+      if(this.resettle>0)return
+      this.resettle=.64
+      stopPlayer(p)
+      Object.assign(p,a.meetup.regroup())
+      this.face(heading(p,a.meetup.corner),.139)
+      this.toast('已回到外梯平台','继续沿外廊前进')
+      return
+    }
     if(a?.job.id==='football'){this.resetBall();this.toast('重新摆球');return}
     if(a?.job.id==='flight'){this.relaunch();return}
     if(a?.cargo){
@@ -498,6 +533,7 @@ export class Game{
     this.travel({x,z},yaw,true)
     this.active={job:j,index:0,elapsed:0,remaining:j.time,spilled:0,cones:0,countdown:j.time?2.25:.48,warning:0,strikes:0,lap:[],ballTime:0}
     if(j.ride)this.summon(j.ride,true,{x,z},yaw)
+    if(id==='meetup')this.active.meetup=new Meetup()
     if(id==='cargo'){this.active.cargo=new StackRun();this.face(yaw,.581);this.resettle=0}
     if(isClimb(id)){this.active.climb=new Climb(id,this.journal.bikeRuns[id]);this.resettle=0}
     if(j.id==='downhill'){this.active.descent=new Downhill();this.p.boost=0}
@@ -563,7 +599,7 @@ export class Game{
       this.fireworks=58;this.overrideHour=19.45;this.send({type:'celebrate'})
     }
     this.save()
-    this.send({type:'result',result:{job,win,reason,time:elapsed,best,prize,medal,first,hill,climb,cargo}})
+    this.send({type:'result',result:{job,win,reason,calls:a.meetup?.calls,time:elapsed,best,prize,medal,first,hill,climb,cargo}})
   }
   private advance(){
     const a=this.active
@@ -601,6 +637,20 @@ export class Game{
     p.boost=100;this.face(PI)
     this.toast('重新起飞','瞄准前面的风环')
   }
+  leaveFlight(){
+    if(!this.aerial)return
+    this.aerial=null
+    this.send({type:'aerial'})
+  }
+  shootAerial(){
+    const ref=this.aerial?.framed()??-1
+    if(!this.aerial)return false
+    this.sfx('shutter')
+    if(ref<0||!addOnce(this.journal.aerial,ref))return false
+    this.journal.score+=60
+    this.save()
+    return true
+  }
   photograph(ref:number){
     this.sfx('shutter')
     if(ref<0){
@@ -619,6 +669,15 @@ export class Game{
     if(a.job.time){
       a.remaining=a.job.time-a.elapsed
       if(a.remaining<=0){this.end(false,'时间到了。熟悉路线后再跑一次吧。');return}
+    }
+    if(a.meetup){
+      const shared=a.meetup.shared
+      if(a.meetup.step(p,a.index,dt)){
+        this.advance()
+        if(a.index===1)this.toast('麦芽 · 我刚上楼了！','我在红楼 302，左边有铁楼梯。','ok')
+        else this.toast('找到外梯','沿铁梯折返两次，三楼右转。')
+      }else if(shared&&!a.meetup.shared){this.route=[];this.marked=''}
+      return
     }
     if(a.cargo){
       if(a.cargo.step(p,dt,this.world,this.send))this.advance()
@@ -693,6 +752,10 @@ export class Game{
   }
   private updateRoute(){
     if(this.books.available){this.route=[];this.marked='';return}
+    const a=this.active
+    if(a?.meetup&&a.index===2&&a.meetup.atStair(this.p)){
+      this.route=[];this.marked='';return
+    }
     if(this.active?.climb){this.route=this.active.climb.route(this.p);return}
     const b=this.active?.descent
     if(b){this.route=[xy(this.p.x,this.p.z),...rollMap.filter(p=>p.d>b.d)];return}
@@ -717,9 +780,67 @@ export class Game{
     }
     this.routeCheck=this.p.ride?.23:.38
   }
+  beginSwim(i:number,landing=false){
+    const p=this.p,heat=heatNames[i]
+    if(!heat||!p.grounded||p.ride||p.gliding||this.heatLevel||this.active||this.hike.running)return false
+    if(this.swim){
+      if(!this.swim.end&&this.swim.phase!=='select')return false
+    }else if(this.lockedIn||poolSide(p)<0||abovePad(p)>.92)return false
+    // Racing returns to the starting spot. Free swim exits at a ladder.
+    const y=p.y
+    stopPlayer(p);p.y=y;this.park.charge=0
+    this.swim=new SwimMeet(heat,this.send)
+    if(landing){
+      this.swim.roam(p)
+      Object.assign(p,poolExit(this.world,this.swim.pool,p))
+      p.y=padY(p.x,p.z)+deckY
+    }
+    this.introTime=0
+    this.send({type:'swim'})
+    return true
+  }
+  leaveSwim(){
+    if(!this.swim)return
+    const free=this.swim.free
+    if(free){
+      const p=this.p,at=free.position
+      Object.assign(p,poolExit(this.world,free.b,at))
+      p.y=padY(p.x,p.z)+deckY
+      p.yaw=heading(p,at)
+      this.routeCheck=0
+      this.sfx('swish',.436)
+    }
+    this.swim=null;this.nearCheck=0
+    this.face(this.p.yaw);this.send({type:'swim'})
+  }
+  private poolLanding(i:number){
+    const p=this.p
+    if(!p.ride&&this.beginSwim(i,true))return true
+    // A delivery, a chase or a vehicle can't join a swim. Keep its state
+    // and timer intact, and move the entire vehicle off the narrow deck.
+    const gate=PLACES[37],ride=p.ride
+    const q=ride?this.world.clearSpot(gate.x,gate.z,vehicleSpecs[ride.kind].length*.53+.177):
+      poolExit(this.world,pools[i],p)
+    Object.assign(p,q);stopPlayer(p)
+    if(ride)Object.assign(ride,q,{deck:undefined})
+    else p.y=padY(p.x,p.z)+deckY
+    this.face(p.yaw);this.routeCheck=0
+    this.sfx('swish',.741)
+    this.toast('水花满分',ride?'载具已扶到泳池入口':'先完成手头的事，再来游一圈')
+    return false
+  }
+  private swimStep(round:SwimMeet,dt:number,input:Controls){
+    round.step(dt,input)
+    this.crowd.update(this.p,dt,this.send,false,this.journal.buddy)
+    const prize=round.credit(this.journal.swimBest)
+    if(prize){
+      this.journal.score+=prize
+      this.save()
+    }
+  }
   beginCourt(i:number){
     const h=HALF_COURTS[i]
-    if(!h||this.seminar.round||this.seminar.seated||this.active||this.heatLevel||this.p.ride||!this.p.grounded)return false
+    if(!h||this.swim||this.seminar.round||this.seminar.seated||this.active||this.heatLevel||this.p.ride||!this.p.grounded)return false
     this.hoops=new Hoops(h,this.send)
     stopPlayer(this.p)
     Object.assign(this.p,this.hoops.player);this.p.y=groundY(this.p.x,this.p.z)
@@ -781,6 +902,11 @@ export class Game{
     this.journal.waveBest=max(this.journal.waveBest,r.score)
     this.save()
   }
+  get canJetJump(){
+    const p=this.p
+    return this.spray>0&&!this.active&&!this.lockedIn&&!this.heatLevel&&!p.ride&&p.grounded&&
+      !p.gliding&&inShallows(p)&&dist(p,sites.fountain)<landing+.639
+  }
   get longLens(){return this.journal.eagleBest>=EAGLE_TARGET}
   finishEagle(round:EagleRound){
     if(round.mode!=='score'||round.credited)return
@@ -792,8 +918,9 @@ export class Game{
   }
   action():Action|null{
     const p=this.p,a=this.active
-    if(p.action==='bench')return {kind:'stand',ref:0,label:'起身'}
+    if(p.action==='bench')return {kind:'stand',ref:0,label:this.canteen.eating?'吃完起身':'起身'}
     if(p.gliding||!p.grounded)return null
+    if(a?.meetup)return a.countdown>0?null:a.meetup.action(p,a.index)
     if(a?.job.id==='photo'&&this.goal&&dist(p,this.goal)<this.goal.r)return {kind:'photo',ref:this.goal.ref!,label:'打开相机'}
     if(a?.job.id==='football')return {kind:'ball',ref:0,label:'重新摆球'}
     if(this.parcels){
@@ -802,10 +929,18 @@ export class Game{
     }
     if(this.lockedIn)return null
     if(!a&&!this.heatLevel&&!p.ride&&!this.hike.running){
+      if(atLaunch(p)&&abovePad(p)<1.213)return {kind:'aerial',ref:labStop,label:'云上玉泉 · 起飞航拍'}
+      if(underCherries(p.x,p.z)&&abovePad(p)<1.35)return {kind:'springPhoto',ref:blossomShot,label:'樱花合影 · 迎风接花'}
+      const pool=poolSide(p)
+      if(pool>=0&&abovePad(p)<.92)return {kind:'swim',label:'七舍浪花杯 · 自由泳',ref:pool}
       const at=insideTheatre(p)
       if(at||dist(p,houseVisit)<7.42&&abovePad(p)<1.216)
         return {kind:'concert',ref:0,label:onStage(p)?'上台 · 散场前再来一首':at&&hallLocal(p).d>31?'加入校园乐队':'永谦乐队专场 · 入场'}
     }
+    if(!p.ride&&!a&&!this.heatLevel&&!this.waypoint&&dist(PLACES[49],p)<4.68&&abovePad(p)<.61)
+      return {kind:'printRoute',label:'找校史展板 · 导航去教十一侧门',ref:49}
+    if(!p.ride&&!a&&!this.heatLevel&&oldFoyer.inside(p)&&dist(p,oldFoyer.display)<4.31)
+      return {kind:'print',label:'玉泉记忆 · 看展板与拼图',ref:49}
     const rc=this.rc.action()
     if(rc)return rc
     if(!p.ride&&!this.heatLevel&&!a&&(inMathHall(p)||onMathTerrace(p))){
@@ -836,7 +971,7 @@ export class Game{
         const court=nearCourt(p)
         if(court>=0)return {kind:'hoops',label:'课后七球 · 投篮挑战',ref:court}
       }
-      if(!p.ride&&abovePad(p)<.68&&dist(p,sites.fountain)<12.5)return {kind:'spray',ref:0,label:this.spray>0?'静静看水面':'许愿 · 让碧玉池喷水'}
+      if(!p.ride&&abovePad(p)<.68&&dist(p,sites.fountain)<12.5)return {kind:'spray',ref:0,label:this.spray>0?'关水 · 看倒影':'许愿 · 让碧玉池喷水'}
       if(!this.heatLevel&&abovePad(p)<.63&&this.currentSpeed<2.25){
         const index=nearbyGuide(p)
         if(index>=0)return {kind:'street',label:'看路牌 · '+guideposts[index].across.name,ref:index}
@@ -852,7 +987,14 @@ export class Game{
       if(portion)return {kind:'buffet',label:portion.label+' · 用餐半小时',ref:portion.ref}
       if(!p.ride&&p.grounded&&ethnicOrder(p))return {kind:'buffet',label:'民族餐厅 · 用餐半小时',ref:-2}
       const order=!p.ride&&p.grounded?yOrder(p):-1
-      if(order!==-1)return {kind:'buffet',label:yStalls[order].name+' · 用餐半小时',ref:1+order}
+      if(order!==-1){
+        const name=yStalls[order].name
+        return {kind:'buffet',label:name+(this.journal.canteen.includes(name)?' ✓':'')+' · 用餐半小时',ref:1+order}
+      }
+      if(!p.ride){
+        const chair=this.canteen.action()
+        if(chair)return chair
+      }
       let nearest=-1,low=5.33
       for(const [i,j] of JOBS.entries())if(dist(j,p)<low&&abs(p.y-groundY(j.x,j.z))<1.64){low=dist(j,p);nearest=i}
       if(nearest>=0)return {kind:'offer',ref:nearest,label:JOBS[nearest].title}
@@ -863,15 +1005,19 @@ export class Game{
         if(n.npc||n.panic>0)continue
         if(dist(p,n)<2.3&&Math.abs(p.y-groundY(n.x,n.z))<1.38)return {kind:'talk',ref:i,label:'和'+n.name+'聊聊'}
       }
+      if(!a&&oldFoyer.seat(p))return {kind:'bench',ref:-1,label:'在教十一歇一会儿'}
       if(p.grounded&&!a&&spectator(p))return {kind:'bench',ref:-1,label:'坐下看比赛'}
-      for(const [i,b] of benchSites.entries())if(dist(p,b)<2.09&&abs(p.y-groundY(b.x,b.z))<1.04)return {kind:'bench',ref:i,label:'坐一会儿'}
+      for(const [i,b] of benchSites.entries())if(dist(p,b)<2.09&&abs(p.y-groundY(b.x,b.z))<1.04)return {kind:'bench',ref:i,label:poolSeat(b)<0?'坐一会儿':'坐下看双泉'}
       const r=this.nearestRide()
       if(r>=0&&!pedestrianArea(p))return {kind:'car',ref:r,label:'使用'+rides[q.parked[r].kind].name}
     }
     return null
   }
   interact(){
+    if(this.active?.meetup?.greeting)return
+    if(this.swim){this.leaveSwim();return}
     if(this.concert){this.leaveConcert();return}
+    if(this.aerial){this.leaveFlight();return}
     if(this.wave){this.leaveWave();return}
     if(this.rc.open){this.rc.leave();return}
     if(this.seminar.round){this.seminar.leave();return}
@@ -880,6 +1026,24 @@ export class Game{
     if(!action){this.emote();return}
     const p=this.p,r=action.ref
     switch(action.kind){
+      case 'meetup':{
+        const a=this.active,m=a?.meetup
+        if(!m)return
+        if(r===0&&m.call()){
+          this.routeCheck=0;this.marked='';this.updateRoute()
+          this.sfx('ring');this.toast('麦芽 · 位置共享 10 秒',m.hint(p),'ok')
+        }else if(r===1)this.dismount(false)
+        else if(r===2){
+          m.toggle(p)
+          if(m.guiding)this.face(heading(p,m.corner),.139)
+          this.sfx('tap')
+        }else if(r===3&&m.found(p)){
+          stopPlayer(p);p.y=meetingFriend.y
+          m.greeting=new HighFive(p,meetingFriend)
+          this.route=[]
+        }
+        break
+      }
       case 'hike':{
         this.hike.guide=!this.hike.guide
         if(this.hike.guide){
@@ -907,9 +1071,10 @@ export class Game{
       case 'spray':{
         this.spray=this.spray?0:36
         this.sfx(this.spray?'ring':'tap')
-        if(this.spray)this.toast('许愿成功','愿下一次选课不用拼手速。','gold')
+        if(this.spray)this.toast('许愿成功 · 水柱开启 36 秒','跳进池里，在喷水处起跳，试试飞去图书馆。','gold')
         break
       }
+      case 'swim':this.beginSwim(r);break
       case 'hoops':this.beginCourt(r);break
       case 'library':this.send({type:'library',page:pages[r]});break
       case 'rc':this.rc.enter();break
@@ -920,6 +1085,13 @@ export class Game{
         stopPlayer(p);p.y=level
         this.concert=new Encore();this.introTime=0
         this.send({type:'concert'});break
+      }
+      case 'aerial':{
+        const y=p.y
+        stopPlayer(p);p.y=y
+        this.aerial=new Flight(this.world)
+        this.introTime=0
+        this.send({type:'aerial'});break
       }
       case 'wave':
         stopPlayer(p);p.y=mathDatum+foyer
@@ -938,17 +1110,23 @@ export class Game{
       case 'shop':this.send({type:'shop',counter:r});break
       case 'parcel':this.pickParcel();break
       case 'season':this.send({type:'season',counter:r});break
+      case 'printRoute':{
+        const {x,z}=oldFoyer.exit
+        this.showMapTarget(x,z,'教十一侧门')
+        this.toast('展板在教十一的侧门里','沿导航走进小院，穿过中间的玻璃门')
+        break
+      }
+      case 'print':this.send({type:'print'});break
       case 'eagle':this.send({type:'eagle'});break
       case 'lunch':this.send({type:'lunch'});break
+      case 'diningChair':this.canteen.sit();break
       case 'buffet':{
         this.overrideHour=null;this.fireworks=0
         this.hour=(this.hour+.5)%24;this.sfx('ring')
         const portion=portions.find(q=>q.ref===r)
         if(portion)this.toast(portion.label,portion.note,'ok')
-        else if(r>0){
-          const stall=yStalls[r-1]
-          this.toast('怡膳堂 · '+stall.name,stall.note,'ok')
-        }else if(r===-2)this.toast('民族餐厅','吃好了，趁窗边还有空位坐一会儿。','ok')
+        else if(r>0)this.canteen.take(r-1)
+        else if(r===-2)this.toast('民族餐厅','吃好了，趁窗边还有空位坐一会儿。','ok')
         else if(r===-1)this.toast('风味明档','等师傅现做了一碗面，吃完正好回去上课。','ok')
         else this.toast('二楼自选餐厅','吃完一盘小份菜，顺手把餐盘送回去。','ok')
         break
@@ -973,41 +1151,51 @@ export class Game{
       case 'car':this.toggleRide();break
       case 'bench':{
         if(r===-1){
-          const seat=spectator(p)
+          const chair=oldFoyer.seat(p),seat=chair??spectator(p)
           if(!seat)return
           stopPlayer(p)
           p.x=seat.x;p.y=seat.y;p.z=seat.z;p.yaw=seat.yaw;p.action='bench';p.motion=999999
-          this.face(p.yaw,.12)
-          this.toast('看台上吹会儿风',this.touch?'拖动视角，点起身离开':'拖动视角，按 E 起身')
+          if(chair)this.send({type:'camera',yaw:p.yaw+PI-.61,pitch:.143})
+          else this.face(p.yaw,.12)
+          this.toast(chair?'课间十分钟':'看台上吹会儿风',this.touch?'拖动视角，点起身离开':'拖动视角，按 E 起身')
           break
         }
         const b=benchSites[r]
         stopPlayer(p);Object.assign(p,move(b,b.yaw,.02));p.y=groundY(p.x,p.z);p.yaw=b.yaw;p.action='bench';p.motion=999999
+        const pool=poolSeat(b)
+        if(pool>=0){
+          this.send({type:'camera',yaw:heading(p,poolSculptures[pool]),pitch:pool?-.218:-.051})
+          this.toast('团结向上 · 双泉',this.touch?'拖动看水花，点起身离开':'拖动看水花，按 E 起身')
+          break
+        }
         this.send({type:'camera',yaw:p.yaw+PI-.57,pitch:.13})
         this.toast('偷得浮生半日闲',this.touch?'拖动视角看风景，点起身离开':'按 E 起身，拖动视角看风景')
         break
       }
       case 'stand':{
         if(this.seminar.stand()||this.books.stand())break
-        if(this.leaveStands())break
+        if(this.leaveSeat())break
         Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z);p.action='none';p.motion=0;this.face(p.yaw)
         break
       }
       case 'bell':this.sfx('bell');this.crowd.provoke(p,this.send);this.toast('提前下课！','有人已经冲向了食堂。','gold');this.trouble(12);break
       case 'ball':this.resetBall();break
+      case 'springPhoto':this.send({type:'photo',blossom:true});break
       case 'photo':this.send({type:'photo'});break
     }
   }
-  private leaveStands(){
+  private leaveSeat(){
     if(this.p.action!=='bench')return false
-    const seat=spectator(this.p)
+    if(this.canteen.stand())return true
+    const seat=oldFoyer.seat(this.p)??spectator(this.p)
     if(!seat)return false
     Object.assign(this.p,seat.leave,{action:'none',motion:0})
     this.face(this.p.yaw)
     return true
   }
   emote(){
-    this.leaveStands()
+    if(this.active?.meetup?.greeting)return
+    this.leaveSeat()
     this.seminar.stand()
     if(this.books.reading)this.books.stand()
     if(this.p.ride){this.horn();return}
@@ -1105,13 +1293,16 @@ export class Game{
   }
   private closestPlace(){
     const p=this.p
+    // On the far decks a dorm entrance across the fence can be nearer
+    // than either swimming marker. Stay at the pool until we leave it.
+    if(poolSide(p)>=0&&abovePad(p)<4.1)return {next:37,low:0}
     let next=0,low=Infinity
     PLACES.forEach((place,i)=>{
       const drive=driveEntrances[i]
       const d=min(dist(p,place),dist(p,PINS[i]),drive?dist(p,drive):Infinity)
       if(d<low){low=d;next=i}
     })
-    const indoor=inFourth(p)?57:inEthnic(p)?60:insideYishan(p)?59:insidePing(p)?63:inDiner(p.x,p.z)&&abovePad(p)<11.51?12:-1
+    const indoor=inFourth(p)?57:inEthnic(p)?60:insideYishan(p)?59:insidePing(p)?63:inDiner(p.x,p.z)&&abovePad(p)<9?12:-1
     if(indoor>=0&&p.grounded){next=indoor;low=0}
     return {next,low}
   }
@@ -1140,10 +1331,12 @@ export class Game{
     if(this.awardAchievements())this.queueSave()
   }
   tick(dt:number,input:Controls){
-    if(this.wave||this.concert)return
+    if(this.wave||this.aerial||this.concert||this.swim?.paused)return
     const p=this.p,a=this.active
     this.clock+=dt
     this.journal.hours+=dt/3600
+    this.canteen.tick(dt)
+    if(this.swim){this.swimStep(this.swim,dt,input);return}
     if(this.rc.open){this.rc.step(dt,input);return}
     if(this.seminar.round){this.seminar.step(dt,input);return}
     this.resettle=max(0,this.resettle-dt)
@@ -1156,7 +1349,7 @@ export class Game{
     }
     if(this.teaActive){
       this.teaSeconds=max(0,this.teaSeconds-dt)
-      if(this.teaSeconds===0)this.toast(this.drink>2?'咖啡喝完了':'茶喝完了',this.drink>2?'新桥门和智泉路的瑞幸都能续杯。':'两家古茗还有另外两款，等你来尝。')
+      if(this.teaSeconds===0)this.toast(this.drink>2?'咖啡喝完了':'茶喝完了',this.drink>2?'二食堂生活空间和两家瑞幸都能续杯。':'两家古茗还有另外两款，等你来尝。')
     }
     if(this.mealActive){
       this.remainingMeal=max(0,this.remainingMeal-dt)
@@ -1184,6 +1377,17 @@ export class Game{
     this.timeSinceSave+=dt
     if(this.timeSinceSave>18)this.save()
     this.nearCheck-=dt;this.routeCheck-=dt;this.gateCheck-=dt;this.fence-=dt;this.bigImpact-=dt
+    if(a?.meetup?.greeting){
+      // Stop the quest timer at the button press, before the two poses meet.
+      const scene=a.meetup.greeting,beat=scene.step(p,dt)
+      if(beat==='clap'){
+        this.sfx('clap');this.fx('heart',scene.impact,scene.impact.y,.443)
+      }else if(beat==='done'){
+        this.face(p.yaw,.076)
+        this.advance()
+      }
+      return
+    }
     if(a?.descent){this.skate(a,a.descent,input,dt);return}
     if(p.action==='bench'){
       if(abs(input.x)+abs(input.forward)>.1||input.jump)this.interact()
@@ -1204,10 +1408,18 @@ export class Game{
         }
       }
       if(p.grounded)this.springSpent=false
+      if(input.jump&&!p.jumpLock&&this.canJetJump){
+        p.grounded=false;p.air=0;p.airStart={x:p.x,z:p.z}
+        p.jumpLock=.34;p.vy=24.48
+        this.fx('air',p,p.y+.313,1.56)
+        this.sfx('splash');this.sfx('boost',.764)
+        this.toast('碧玉池 · 水上飞',this.touch?'点纸翼展开滑翔':'按 G 展开纸翼','ok')
+      }
       if((this.spring||this.brew===4)&&!a&&!p.ride&&!p.gliding&&!p.grounded&&input.jump&&!this.springSpent&&p.air>.112&&p.vy<6.9){
         p.vy=this.moon||this.flavor===0||this.brew===0?12.95:8.26;this.springSpent=true;p.jumpLock=.166
         this.sfx('boost',.76);this.fx('air',p,p.y+.17,1.6)
       }
+      if(a?.meetup)input=a.meetup.steer(p,input)
       if(a?.cargo)input=a.cargo.controls(p,input,dt,this.options.assist,this.send)
       else if(p.ride?.kind==='fork'){
         this.fork.step(p,input,dt,this.world,this.park.things,this.send)
@@ -1219,6 +1431,13 @@ export class Game{
         p.ride.raised=max(2.231+.5*height,height+1.324)
       }
       const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1)
+      if(p.grounded&&p.x>194&&p.x<278&&p.z> -28&&p.z< -3&&abovePad(p)<.552){
+        const i=poolAt(p)
+        if(i>=0){
+          if(this.poolLanding(i))return
+          stats.land=stats.impact=0
+        }
+      }
       if(this.tower.finished(p)){
         p.vx=p.vz=p.speed=0
         this.face(heading(p,lakeHeading),.342)
@@ -1267,7 +1486,7 @@ export class Game{
         if(jump>2.84){
           this.journal.jumps++;this.journal.longJump=max(this.journal.longJump,jump)
           this.stunt('飞跃 '+Math.floor(jump)+' 米',min(200,12+jump*3.6))
-          this.fx('dust',p,p.y+.2,1.25)
+          if(!inShallows(p))this.fx('dust',p,p.y+.2,1.25)
         }
       }
       if(p.sliding&&abs(p.steer)>.15){
@@ -1275,7 +1494,7 @@ export class Game{
         if(this.drift>4){this.stunt('漂移',26);this.drift=0}
       }else this.drift=0
       if(!p.ride&&p.grounded&&this.currentSpeed>1.6&&this.clock-this.lastStep>clamp(1.46/this.currentSpeed,.235,.43)){
-        this.sfx('step',.24);this.lastStep=this.clock
+        this.sfx(inShallows(p)?'splash':'step',.24);this.lastStep=this.clock
       }
       this.journal.km+=stats.moved*.001
       this.journal.topSpeed=max(this.journal.topSpeed,this.currentSpeed*3.6)

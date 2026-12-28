@@ -3,6 +3,7 @@ import {type Batch,type Geo,type P3,canvasMap,basicMat} from '../core/mesh'
 import {type DinerFinish} from './dinerFinish'
 import {Front} from '../core/front'
 import {HALL,dinePoint,tables,loungeColumns,longTable} from '../../world/dining/dining'
+import {pastryCase} from './patisserie'
 import {rng,sin,cos} from '../../math'
 
 const walnut='#735643',mustard='#d89a46',brass='#ad8845',dark='#342e2c',stone='#a9a297'
@@ -24,9 +25,15 @@ function plant(g:Geo,x:number,y:number,z:number,size:number){
   }
 }
 function easyChair(f:Front,g:Geo,r:Geo,x:number,z:number,s:number,c:string){
-  f.box(g,x,.568,z,.51,.122,.543,c)
-  f.box(g,x+.236*s,.772,z,.093,.461,.561,c)
-  f.box(r,x+.294*s,.772,z,.038,.438,.473,'#a77940')
+  f.box(g,x,.568,z,.484,.119,.463,c)
+  f.box(g,x+.236*s,.772,z,.093,.414,.463,c)
+  f.box(r,x+.258*s,.772,z,.068,.394,.441,c)
+  for(const side of [-1,1]){
+    const [cx,,cz]=f.at(x+.236*s,.568,z+.227*side)
+    r.pole(cx,.566,cz,.058,.054,.411,c,7)
+    f.line(r,[x-.222,.569,z+.227*side],[x+.222,.569,z+.227*side],.055,c,7)
+  }
+  f.line(r,[x+.236*s,.969,z-.228],[x+.236*s,.969,z+.228],.056,c,8)
   for(const k of [-1,1]){
     f.box(r,x+.194*s,.795,z+k*.252,.082,.349,.05,c)
     for(const i of [-1,1])
@@ -70,32 +77,43 @@ export function bistroSeats(f:Front,b:Batch,small:Batch,m:DinerFinish){
   const {u,d,length}=longTable
   f.box(wood,u,.075,-d,4.231,.035,length+.513,'#ebd3a9',3.774)
   f.box(wood,u,.82,-d,1.056,.078,5.671,'#cbad87',2.984)
-  f.box(g,u,3.216,-d,4.051,.154,length+.366,'#4d403e')
+  f.box(g,u,3.327,-d,4.051,.093,length+.366,'#423e3c')
   for(const s of [-1,1]){
     for(let j=-1;j<=1;j++){
       f.box(g,u+s*.435,.444,-d+j*2.484,.062,.727,.065,dark)
       f.box(g,u,.112,-d+j*2.484,.931,.058,.066,dark)
     }
     for(let i=0;i<6;i++)easyChair(f,g,fine,u+s*.938,-d+(i-2.5)*.899,s,mustard)
-    f.box(g,u+s*1.968,1.596,-d,.084,3.084,length+.244,'#836b5a')
+    const edge=u+s*1.978
+    // Alternating timber portals and recessed screens. The front shelf
+    // and illuminated aisle keep an open view through the communal table.
     for(let i=0;i<10;i++){
       const z=-d+(i-4.5)*.784
-      f.box(wood,u+s*1.958,1.706,z,.181,3.271,.146,'#88776a',1.813)
-      if(s===1)f.box(wood,u,3.141,z,3.88,.143,.149,'#867566',1.864)
+      f.box(wood,edge,1.685,z,.207,3.262,.151,'#897a72',1.813)
+      if(s===1)f.box(wood,u,3.187,z,3.894,.182,.153,'#94877e',1.864)
+      if(i===9)continue
+      f.box(g,edge,1.614,z+.391,.053,3.109,.651,'#6c6865')
+      for(let j=0;j<6;j++){
+        const h=.112+j*.112
+        f.box(fine,edge,1.609,z+h,.061,3.115,.056,j%2?'#908982':'#797572')
+      }
+      f.box(wood,edge,.149,z+.391,.151,.179,.673,walnut,2.143)
     }
   }
   for(let i=-2;i<=2;i++){
-    lamp(fine,lit,u,d+1.189*i,2.426,.293)
+    lamp(fine,lit,u,d+1.189*i,2.452,.287)
+    const [cx,cz]=dinePoint(u,d+1.189*i)
+    fine.pole(cx,2.509,cz,.123,.062,.078,'#292926',12)
     const [x,z]=dinePoint(u,d+1.226*i)
     plant(fine,x,.857,z,.836)
   }
   for(let i=0;i<6;i++){
     const z=-(d-length*.5)+.137,h=.117+i*.552
-    f.box(wood,u-1.556,h,z,.939,.056,.401,'#9d8874',1.763)
+    f.box(wood,u-1.556,h,z,.939,.056,.401,'#b09b88',1.763)
     f.box(wood,u-1.103,h+.252,z,.038,.508,.393,'#a7937f',1.763)
     if(i%2||i===2){
       const [x,v]=dinePoint(u-1.531,-z)
-      plant(fine,x,h+.034,v,.922)
+      plant(fine,x,h+.034,v,1.074)
     }
   }
 }
@@ -152,7 +170,7 @@ function cafeMenu(){
 export function bistroLine(root:T.Group,f:Front,b:Batch,small:Batch,m:DinerFinish){
   const g=b.get(m.room),wood=b.get(m.wood),glass=b.get(m.glass)
   const r=small.get(m.room),tile=small.get(m.stone),lit=b.get(m.lit)
-  const steel='#a6b2b5',ivory='#fffcf1',rand=rng(7342)
+  const steel='#a6b2b5',ivory='#fffcf1'
   const box=(x:number,y:number,d:number,w:number,h:number,l:number,c:string)=>f.box(r,x,y,-d,w,h,l,c)
   function lampAt(u:number,d:number){
     const [x,z]=dinePoint(u,d)
@@ -174,10 +192,11 @@ export function bistroLine(root:T.Group,f:Front,b:Batch,small:Batch,m:DinerFinis
     for(let i=0;i<8;i++)lampAt(l+.718+i*(w-1.504)/7,12.464)
     for(let i=0;i<6;i++){
       const u=l+w*(i+.5)/6
-      if(i!==2||!cafe)f.box(glass,u,2.447,-12.083,w/6-.029,2.576,.019,'#a1c2cd')
+      if(!cafe||i>2)f.box(glass,u,2.447,-12.083,w/6-.029,2.576,.019,'#a1c2cd')
+      if(cafe&&i<2)f.box(glass,u,2.842,-12.083,w/6-.031,1.747,.015,'#b8c9cb')
       box(u+w/12,2.445,12.072,.024,2.614,.039,steel)
       if(!cafe||i<2){
-        for(const h of [1.624,2.971,3.229])box(u,h,12.063,w/6,.019,.029,'#d2dcd7')
+        for(const h of [cafe?1.981:1.624,2.971,3.229])box(u,h,12.063,w/6,.019,.029,'#d2dcd7')
       }
     }
     f.box(g,x,.608,-16.614,w,.992,.884,steel)
@@ -255,19 +274,18 @@ export function bistroLine(root:T.Group,f:Front,b:Batch,small:Batch,m:DinerFinis
       r.pole(x,1.876,z,.083,.067,.027,'#483e34',8)
     }
   }
-  for(let j=0;j<3;j++){
-    const y=1.212+j*.284
-    box(8.201,y,12.624,3.411,.046,.775,dark)
-    f.box(lit,8.201,y-.032,-12.279,3.374,.023,.06,'#fff3ce')
-    for(let k=-4;k<=4;k++){
-      const [x,z]=dinePoint(8.201+k*.352,12.612)
-      for(let a=0;a<2;a++){
-        const d=z+(rand()-.5)*.036
-        r.ellipsoid(x+a*.265,y+.118,d,.139,.092,.122,j===1?'#d5954c':j===0?'#824224':'#e7bc78',8,4)
-        r.ellipsoid(x+a*.265,y+.193,d,.073,.021,.052,j===1?'#ffeccc':'#f5ca83',6,3)
-      }
-    }
+  pastryCase(f,r,lit,glass)
+  // Keep one cup on the service ledge beside the payment terminal.
+  const [cx,cz]=dinePoint(10.327,12.177)
+  r.pole(cx,1.173,cz,.194,.199,.023,'#ddd9cf',14)
+  r.pole(cx,1.195,cz,.079,.137,.139,'#f5f0e2',14)
+  r.pole(cx,1.332,cz,.127,.124,.009,'#9e663c',14)
+  for(let j=-3;j<=3;j++)for(const s of [-1,1]){
+    r.ellipsoid(cx+j*.023,1.342,cz+s*.029,.014,.003,.037-.002*j*j,'#fbe4b4',6,3)
   }
+  r.rod([cx-.085,1.343,cz],[cx+.099,1.343,cz],.008,.003,'#ffedc7',5)
+  r.rod([cx,1.237,cz+.119],[cx,1.282,cz+.188],.014,.016,ivory,6)
+  r.rod([cx,1.282,cz+.188],[cx,1.304,cz+.122],.016,.014,ivory,6)
   box(11.031,1.413,12.039,.534,.441,.092,dark)
   box(11.031,1.415,11.984,.479,.382,.025,'#31545c')
   for(let i=0;i<4;i++)f.box(lit,10.943,1.312+.071*i,-11.963,.184+.029*i,.023,.025,'#d9f1ec')

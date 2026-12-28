@@ -6,7 +6,7 @@ import {el} from './ui'
 import {meters} from '../format'
 
 const kinds:Record<Kind,string>={校门:'gate',吃喝:'bowl',服务:'shop',教学:'book',宿舍:'home',运动:'basketball',景观:'pin',周边:'map'}
-const symbols:Partial<Record<number,string>>={58:'hospital',62:'tea',69:'tea',71:'parcel',78:'tea',79:'tea',80:'bowl',81:'shop',83:'shop',43:'flag'}
+const symbols:Partial<Record<number,string>>={58:'hospital',151:'hospital',62:'tea',69:'tea',71:'parcel',78:'tea',79:'tea',80:'bowl',81:'shop',83:'shop',43:'flag'}
 
 export class PlaceFinder{
   private root=el('place-finder')

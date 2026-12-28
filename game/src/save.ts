@@ -1,3 +1,5 @@
+import {swimTimes,type SwimTimes} from './activities/sports/swim'
+import {fewestMoves} from './activities/study/campusPrint'
 import {validRC,type Notebook} from './activities/remote/rcCourse'
 import {validNotes,validBest} from './activities/study/margins'
 import {type BikeBook,validBikeBook} from './activities/sports/cycling'
@@ -9,6 +11,9 @@ import {flavors} from './activities/delivery/errands'
 import {type Weather,type Quality,isWeather,isQuality} from './environment'
 import {totalPages} from './activities/sports/downhill'
 import {JOBS,jobFor,outfits,rideOrder,type JobId} from './content'
+import {flightCount} from './activities/flight/shots'
+import {designs} from './activities/dining/latte'
+import {canteenCard} from './activities/dining/tables'
 import {achievements} from './progress'
 export type RecordBook=Partial<Record<JobId,{time:number,best:number,medal:number,count:number}>>
 export interface Journal {
@@ -18,6 +23,7 @@ export interface Journal {
   cats:number[]
   places:number[]
   photos:number[]
+  aerial:number[]
   outfit:number
   buddy:number
   intro:boolean
@@ -32,14 +38,18 @@ export interface Journal {
   teas:number[]
   parcelBest:number
   dishes:number[]
+  canteen:string[]
+  latte:number[]
   lunchBest:number
   paperBest:number
   waveBest:number
   gigs:Results
   eagleBest:number
+  printBest:number
   bookBest:number[]
   bookNotes:number[][]
   hoopsBest:number
+  swimBest:SwimTimes
   hikeBest:number
   hours:number
   talk:number
@@ -51,8 +61,8 @@ export interface Journal {
   lap:number[][]
 }
 export const fresh=():Journal=>({
-  score:0,jobs:{},teas:[],parcelBest:0,dishes:[],seals:[],cats:[],places:[0],photos:[],outfit:0,buddy:-1,intro:false,achievements:[],
-  km:0,jumps:0,longJump:0,topSpeed:0,bestCombo:0,escaped:0,goals:0,lunchBest:0,eagleBest:0,waveBest:0,gigs:validGig(null),paperBest:0,bookBest:validBest([]),bookNotes:validNotes([]),hoopsBest:0,hikeBest:0,hours:0,talk:0,rides:[],rc:{},bikeRuns:{},hillPages:0,hillLap:[],lap:[]
+  score:0,jobs:{},teas:[],parcelBest:0,dishes:[],canteen:[],latte:designs.map(()=>0),seals:[],cats:[],places:[0],photos:[],aerial:[],outfit:0,buddy:-1,intro:false,achievements:[],
+  km:0,jumps:0,longJump:0,topSpeed:0,bestCombo:0,escaped:0,goals:0,lunchBest:0,eagleBest:0,printBest:0,waveBest:0,gigs:validGig(null),paperBest:0,bookBest:validBest([]),bookNotes:validNotes([]),hoopsBest:0,swimBest:swimTimes(null),hikeBest:0,hours:0,talk:0,rides:[],rc:{},bikeRuns:{},hillPages:0,hillLap:[],lap:[]
 })
 export type Options={stunts:boolean,weather:Weather,volume:number,music:boolean,quality:Quality,sensitivity:number,autoTime:boolean,clock:number,shake:boolean,assist:boolean,touch:boolean}
 export const defaults=():Options=>({stunts:false,weather:'sun',volume:.58,music:true,quality:'auto',sensitivity:1,autoTime:true,clock:9.3,shake:true,assist:true,touch:false})
@@ -93,17 +103,23 @@ function journal(data:Fields,j:Journal){
     const v=data[name]
     if(valid(v))j[name]=v
   }
+  j.swimBest=swimTimes(data.swimBest)
+  j.printBest=integer(data.printBest,fewestMoves)
   j.jobs=records(data.jobs)
   j.seals=ids(data.seals,SEALS.length)
   j.cats=ids(data.cats,CATS.length)
   j.places=ids(data.places,PLACES.length,[0])
   j.photos=ids(data.photos,PHOTOS.length)
+  j.aerial=ids(data.aerial,flightCount)
   j.outfit=integer(data.outfit,0,outfits.length-1)
   j.buddy=integer(data.buddy,-1,CATS.length-1,-1)
   j.achievements=labels(data.achievements,achievements.map(a=>a.name))
   j.intro=data.intro===true
   j.teas=ids(data.teas,flavors.length)
   j.dishes=ids(data.dishes,specials.length)
+  j.canteen=labels(data.canteen,canteenCard)
+  const latte=data.latte
+  if(Array.isArray(latte))j.latte=designs.map((_,i)=>integer(latte[i],0,100))
   j.paperBest=integer(data.paperBest,0,100)
   j.waveBest=integer(data.waveBest,0,pendulums*patterns.length)
   j.gigs=validGig(data.gigs)

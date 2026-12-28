@@ -3,6 +3,7 @@ import {Batch,textPlate,tint,canvasMap,flatMat,type P3} from '../core/mesh'
 import type {Surfaces} from '../core/surfaces'
 import {branchReach,cedarBase,cedarRise} from '../../world/streets/mainEntrance'
 import {sites} from '../../world/survey'
+import {academyStone} from './academyStone'
 import {boundaryStone,oldCamphor} from '../../world/scenery/gardens'
 import {TAU,PI,cos,sin,rng} from '../../math'
 
@@ -82,32 +83,21 @@ function gateCedar(root:T.Group,s:Surfaces,b:Batch){
   g.box(x+1.59,.461,z-.73,.041,.51,.068,'#323f3a')
 }
 function oldStone(root:T.Group,b:Batch,s:Surfaces){
-  const stone=b.get(s.masonry),g=b.get(s.plain),green=b.get(s.bushes)
-  const {x,z}=boundaryStone,a=-1.92,cs=cos(a),sn=sin(a)
-  const at=(u:number,h:number,d:number):P3=>[x+u*cs+d*sn,h,z-u*sn+d*cs]
-  stone.box(x,.14,z,2.42,.245,2.03,'#8f8577',a,1.85)
-  stone.box(x,.32,z,1.78,.183,1.32,'#a29486',a,1.34)
-  stone.box(x,1.19,z,.714,1.753,.38,'#c1b4a0',a,2.14)
-  stone.box(x,2.053,z,.68,.112,.367,'#a39b8c',a,1.24)
-  const r=rng(319)
-  for(const [i,ch] of Array.from('求是書院界').entries()){
-    const txt=textPlate(ch,.288,.283,{font:'Brush',color:'#48463f',width:144})
-    txt.position.set(...at(0,1.797-i*.288,.194));txt.rotation.y=a;root.add(txt)
-  }
-  const info=textPlate('求是书院界碑',1.036,.48,{bg:'#3c4742',border:'#c2ae7c',color:'#e5d9b6',sub:'一九九二年迁置于此'})
-  info.position.set(...at(1.23,.827,.412));info.rotation.y=a;root.add(info)
-  for(const u of [1,1.46])g.box(...at(u,.45,.35),.063,.81,.063,'#64472f',a)
-  for(let i=0;i<21;i++){
-    const t=.12+.131*i,k=1.7+r()*.68
-    green.ellipsoid(...at(k*cos(t),.22,-k*sin(t)),.58,.48+r()*.34,.59,tint('#588044',r()*.39+.72),8,5)
+  root.add(academyStone())
+  const {x,z}=boundaryStone
+  const g=b.get(s.plain),light=b.get(s.lit)
+  // Small flush lights and stone benches flank the red paving.
+  for(const side of [-1,1]){
+    const d=z+side*1.644
+    b.get(s.masonry).box(x+.974,.2,d,1.622,.413,.398,'#bebbb0',0,.828)
+    g.pole(x-3.968,.006,d,.066,.063,.389,'#84908d',8)
+    light.pole(x-3.968,.394,d,.055,.061,.055,'#f7da99',8)
+    g.pole(x-3.968,.449,d,.067,.018,.052,'#7b827e',8)
   }
   const tree=oldCamphor
-  for(let j=0;j<11;j++){
-    const a=j*2.4
-    g.rod([tree.x,.55,tree.z],[tree.x+cos(a),.029,tree.z+sin(a)],.169,.033,'#695849',6)
-  }
-  const label=textPlate('樟',.35,.278,{font:'Brush',color:'#f4efda',bg:'#38694a',sub:'010631200004',width:192})
-  label.position.set(tree.x-.518,1.451,tree.z-.044);label.rotation.y=-PI/2;root.add(label)
+  const label=textPlate('樟',.35,.278,{font:'Brush',color:'#f4efda',bg:'#38694a',sub:tree.id,width:192})
+  g.box(tree.x-.434,1.437,tree.z+.015,.125,.171,.12,'#554532')
+  label.position.set(tree.x-.501,1.451,tree.z+.015);label.rotation.y=-PI/2;root.add(label)
 }
 export function gateGarden(s:Surfaces){
   const root=new T.Group(),b=new Batch()

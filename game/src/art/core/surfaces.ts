@@ -3,6 +3,9 @@ import asphaltUrl from '../../textures/asphalt.webp'
 import stoneUrl from '../../textures/granite.webp'
 import grassUrl from '../../textures/grass.webp'
 import pavingUrl from '../../textures/paving.webp'
+import {leafAtlas} from '../landscape/foliage'
+import {cherries,gardenLamps} from '../../world/scenery/cherryBank'
+import {camphorProfile} from '../../world/scenery/gardens'
 import barkUrl from '../../textures/bark.webp'
 import brickUrl from '../../textures/brick.webp'
 import plasterUrl from '../../textures/plaster.webp'
@@ -35,8 +38,13 @@ function aoMap(world:Campus){
     }
     for(let i=0;i<2300;i++)spot(random()*1500-550,random()*1000-800,random()*33+2,random()*.2,.4)
     for(const t of world.trees){
-      spot(t.x,t.z,(t.kind===5?8.48:6.8)*t.scale,t.kind===5?.51:.43,.5);spot(t.x,t.z,1.8*t.scale,.86,.21)
+      const broad=t.kind===5||!!camphorProfile(t.kind)
+      spot(t.x,t.z,(broad?8.48:6.8)*t.scale,broad?.51:.43,.5);spot(t.x,t.z,1.8*t.scale,.86,.21)
     }
+    for(const t of cherries){
+      spot(t.x,t.z,6.77*t.scale,.36,.41);spot(t.x,t.z,1.265*t.scale,.83,.29)
+    }
+    for(const l of gardenLamps)spot(l.x,l.z,.76,.82,.18)
     for(const l of world.lamps)spot(l.x,l.z,.87,.7,.1)
     c.lineJoin='round';c.lineCap='round'
     const trace=(p:Point[])=>{
@@ -122,6 +130,7 @@ export class Surfaces {
   readonly glass=standardMat({roughness:.23,metalness:.38})
   readonly lit=basicMat()
   readonly trim=flatMat({side:T.DoubleSide})
+  readonly sprigs=flatMat({map:leafAtlas(),side:T.DoubleSide,alphaTest:.302})
   readonly bushes=flatMat({map:tileTexture(leafTexture()),alphaTest:.16})
   readonly windowLight=basicMat()
   readonly water=standardMat({roughness:.23,metalness:.26})

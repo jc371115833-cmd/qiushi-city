@@ -2,10 +2,24 @@
 
 [返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
 
+## 玉泉校医院（2026-12-28）
+
+[校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)的 46 号与[四食堂和医院上空](https://www.arcgis.com/apps/mapviewer/index.html?center=120.11973,30.26979&level=19&basemap=satellite)对照。按[浙大 E 校园](https://map.zju.edu.cn/index.html)玉泉校区检索「医院」的三张楼宇卡片分栋。卡片中的层数与门牌照片用于手工建模，照片和校方地图不入包。
+
+| 楼座 | 校方卡片与可见细节 | 游戏处理 |
+| --- | --- | --- |
+| [医院门诊 1](https://map.zju.edu.cn/upload/entity/thumb/YQ45N-B%281%29.jpg) | 四层，浅色墙面、成排的高低窗、空调外机 | 保留 58 号入口及一楼候诊区，主楼改为四层。调整屋顶机房、外窗和雨棚，玻璃门接近时自动打开 |
+| [医院辅助用房](https://map.zju.edu.cn/upload/entity/thumb/YQ44D-X%281%29.jpg) | 一层，深色小门、红字、低檐，后方另有上层窗户 | 用门诊右侧的低矮建筑表示。檐上名称用卡片简写，未辨出照片上的字 |
+| [医院住院部](https://map.zju.edu.cn/upload/entity/thumb/YQ43DN-XB%281%29.jpg) | 四层，竖向绿色玻璃带，横向浅色分隔，雨棚上立红字 | 取靠国际教育大楼的一翼。151 号落点朝向接待厅，病区门关闭。门前原来的一株树移至雨棚侧面，入口与门诊间可步行至中庭 |
+
+三栋的合计占地沿用 OSM 的[医院轮廓](https://www.openstreetmap.org/way/252081342)。照片缺少全景，分界、入口朝向、楼高、屋顶设备、绿化及座椅位置均为估算。平面图的后街有独立条形轮廓，年代和现状待核实，仍保留后街实景所见的花坛与车道。两处室内均为游戏设计，无真实病区、患者资料或就诊功能。
+
+[楼体、通道与家具](../../game/src/world/buildings/clinic.ts)与[感应门](../../game/src/art/residence/clinicDoors.ts)使用同一门轴。`node tools/scenery.mjs clinicFront clinicSky clinicCourt wardFront wardEntry wardThreshold wardDesk wardExit --people` 查看两楼和院落。`npm run test:browser -- ward eagle` 检查步行进出和挑战，单测还会从辅助楼与住院部之间穿行到两处长椅。
+
 ## 生活区
 
 - [玉泉校医院屋顶](https://www.google.com/maps/@30.26981,120.11979,20z/data=!3m1!1e3)与[校方餐饮指南](https://zulg.zju.edu.cn/guide/food.htm)用于分辨门诊楼、院落、四食堂和中间的道路。[校医院所在图斑](https://www.openstreetmap.org/way/252081342)覆盖院区，楼体另按实景估算。
-- [玉泉分院介绍](https://zdyy.zju.edu.cn/37601/list.htm)、[一楼门诊药房](https://zdyy.zju.edu.cn/2026/0920/c37598a3205773/page.htm)、[二楼特检科](https://zdyy.zju.edu.cn/2026/0920/c37598a3205774/page.htm)和[三楼耳鼻喉科](https://zdyy.zju.edu.cn/2026/0920/c37598a3205792/page.htm)用于院名和楼层标注。可步行进一层门厅。候诊区纵深、挂号台、药柜和自助机按游戏体验布置，反应挑战为虚构。两处快旅观察点分处同一条路两侧，地点判定也考虑门槛，防止进门时显示对街店名。检查机位 clinicAngle、clinicLobby、clinicExit、clinicGlow。运行 `node tools/qa/eagle-check.mjs` 在浏览器验证进门、按键、触屏、倒计时、存档与旋转屏幕后的等效焦距。
+- [玉泉分院介绍](https://zdyy.zju.edu.cn/37601/list.htm)、[一楼门诊药房](https://zdyy.zju.edu.cn/2026/0920/c37598a3205773/page.htm)、[二楼特检科](https://zdyy.zju.edu.cn/2026/0920/c37598a3205774/page.htm)和[三楼耳鼻喉科](https://zdyy.zju.edu.cn/2026/0920/c37598a3205792/page.htm)用于院名和楼层标注。可步行进一层门厅。候诊区纵深、挂号台、药柜和自助机按游戏体验布置，反应挑战为虚构。门诊与四食堂的快旅观察点分处同一条路两侧，地点判定也考虑门槛，防止进门时显示对街店名。检查机位 clinicAngle、clinicLobby、clinicExit、clinicGlow。运行 `node tools/qa/eagle-check.mjs` 在浏览器验证进门、按键、触屏、倒计时、存档与旋转屏幕后的等效焦距。
 - [一舍附近航拍](https://www.google.com/maps/@30.26769,120.11969,20z/data=!3m1!1e3)、[求是生活启园店](https://zulg.zju.edu.cn/info/1196/6345.htm)与[店头照片](https://zulg.zju.edu.cn/__local/8/59/40/C6792930B5404D9C031DB2C889F_C414ACBE_563EC.jpg)显示一舍和二舍间的商店与古茗。对街是永谦活动中心。[求是生活玉泉店](https://zulg.zju.edu.cn/info/1196/6347.htm)是另一处门店。
 - [校方邮递服务](https://zulg.zju.edu.cn/guide/post.htm)、[服务站实景](https://zulg.zju.edu.cn/__local/2/23/19/36FCE89C741CE8C559033594B49_9932534F_142E3.jpg)、[搬迁通知](https://zulg.zju.edu.cn/info/1297/8454.htm)与[地图位置](https://www.amap.com/place/B0H3NS149I)用于校对菜鸟驿站。游戏内收件台和货架为挑战关卡设计。
 - [2026 年春季寄递通知](https://zulg.zju.edu.cn/info/1036/97097.htm)再次确认玉泉常设邮递服务站位于北门。2016 年资料中的新桥门自提点是早期布置，不能据此推断北门的室内格局。门口以现有站照中白砖立面、黑色门廊、三道浅台阶、透明门帘、两侧墨色玻璃和独立的菜鸟标识为依据。店内八区、货架、柜台及面单为游戏创作。

@@ -1,19 +1,24 @@
 import type {Player,Controls,Ride,Dispatch} from '../state'
+import {inShallows} from '../world/scenery/jadePond'
 import {standFloor} from '../world/sports/stadium'
 import {matRise} from '../world/sports/athletics'
 import {vehicleSpecs} from './vehicleSpecs'
 import {blocksLine} from '../world/streets/perimeter'
 import {padY} from '../world/grades'
+import {onGallery} from '../world/buildings/worksStair'
 import {inFlights,laboratorySteps} from '../world/buildings/hillHalls'
 import {groundY,grade,onWalk} from '../world/relief'
 import {type Campus,rampGround} from '../world/campus'
 import {rides} from '../content'
 import {ease,turn,clamp,abs,hypot,min,max,sin,cos,move,dist} from '../math'
+import {poolWalk} from '../world/sports/swimming'
 import {landscapeFloor} from '../world/survey'
 import {JUMP_PADS,LIMIT,gymFloor} from '../world/places'
 import {shopFloor} from '../world/streets/service'
 import {westSteps} from '../world/buildings/westLabs'
 import {mathSteps} from '../world/buildings/mathCentre'
+import {zhiSteps} from '../world/buildings/zhiquan'
+import {gateSteps} from '../world/buildings/gateHalls'
 import {labSteps} from '../world/buildings/researchCourt'
 import {caoStairs} from '../world/buildings/cao'
 import {managementSteps} from '../world/streets/south'
@@ -183,9 +188,9 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     groundTag='校园围墙';impact=max(impact,oldSpeed*.64)
   }
   const slope=stunts?rampGround(p.x,p.z):null,prior=stunts?rampGround(lastX,lastZ):null
-  const datum=padY(p.x,p.z),base=p.y-datum>.12||inFlights(p.x,p.z)?world.roof(p.x,p.z,p.y):0
+  const datum=padY(p.x,p.z),base=p.y-datum>.12||inFlights(p.x,p.z)||onGallery(p.x,p.z)?world.roof(p.x,p.z,p.y):0
   const soil=groundY(p.x,p.z)
-  const level=max(standFloor(p.x,p.z,p.y-datum),matRise(p.x,p.z),fourthSteps(p.x,p.z),yStairs(p.x,p.z),pingFloor(p.x,p.z),theatreFloor(p.x,p.z,p.y-datum),westSteps(p.x,p.z),mathSteps(p.x,p.z,p.y-datum),labSteps(p.x,p.z),scienceFloor(p.x,p.z,p.y-datum),laboratorySteps(p.x,p.z),caoStairs(p.x,p.z),managementSteps(p.x,p.z),shopFloor(p.x,p.z),gymFloor(p.x,p.z),landscapeFloor(p.x,p.z))
+  const level=max(standFloor(p.x,p.z,p.y-datum),matRise(p.x,p.z),fourthSteps(p.x,p.z),yStairs(p.x,p.z,p.y),pingFloor(p.x,p.z),theatreFloor(p.x,p.z,p.y-datum),westSteps(p.x,p.z),mathSteps(p.x,p.z,p.y-datum),labSteps(p.x,p.z),gateSteps(p.x,p.z),zhiSteps(p.x,p.z),scienceFloor(p.x,p.z,p.y-datum),laboratorySteps(p.x,p.z),caoStairs(p.x,p.z),managementSteps(p.x,p.z),shopFloor(p.x,p.z),gymFloor(p.x,p.z),poolWalk(p.x,p.z),landscapeFloor(p.x,p.z))
   let floor=max(base,soil,level>0?datum+level:0),tilt=grade(p.x,p.z,p.yaw,spec?max(.86,spec.length*.397):1)
   const tread=stairsY(p.x,p.z)
   if(tread!==null)floor=max(floor,datum+tread)
@@ -222,7 +227,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     }
     if(p.y<=floor&&(p.vy<=0||soil>p.y+.12)){
       land=p.air;p.grounded=true;p.vy=0;p.gliding=false;p.air=0
-      if(land>.3)send({type:'sfx',name:'land',vol:min(1,.28+land*.3)})
+      if(land>.3)send({type:'sfx',name:inShallows({x:p.x,y:floor,z:p.z})?'splash':'land',vol:min(1,.28+land*.3)})
     }
   }
   if(p.grounded)p.y=floor

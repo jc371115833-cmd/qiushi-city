@@ -3,6 +3,7 @@ import {Geo,Batch,textPlate,tint,canvasMap,type P3,standardMat} from '../core/me
 import type {Surfaces} from '../core/surfaces'
 import {PI,TAU,cos,sin,rng} from '../../math'
 import {sites} from '../../world/survey'
+import {libraryArt} from '../library/libraryPools'
 import {terraceGarden} from './terraceGarden'
 
 type Palette={stone:Geo,base:Geo,patina:Geo,leaf:Geo,steel:Geo,plaques:T.Group}
@@ -10,57 +11,6 @@ function nameplate(stage:Palette,x:number,y:number,z:number,rot:number,words:str
   const plaque=textPlate(words,w,h,{sub,bg:back,color:ink,width:512})
   plaque.position.set(x,y,z);plaque.rotation.y=rot;stage.plaques.add(plaque)
 }
-function libraryArt(p:Palette){
-  const {steel,base,stone}=p
-  const silver='#c8ccca'
-  {
-    // Truncating all 30 edges of an icosahedron gives 60 welded ball joints.
-    const {x,z}=sites.unity,phi=(1+Math.sqrt(5))/2,centre=new T.Vector3(x,4.08,z)
-    const corners:T.Vector3[]=[],joints:T.Vector3[]=[]
-    for(const a of [-1,1])for(const b of [-phi,phi]){
-      corners.push(new T.Vector3(0,a,b),new T.Vector3(a,b,0),new T.Vector3(b,0,a))
-    }
-    for(const u of corners)for(const v of corners){
-      if(Math.abs(u.distanceTo(v)-2)>.001)continue
-      const pt=u.clone().lerp(v,1/3).normalize().multiplyScalar(3.28).add(centre)
-      for(const other of joints)if(other.distanceTo(pt)<1.45)
-        steel.rod(pt.toArray(),other.toArray(),.069,.069,silver,8,false)
-      joints.push(pt)
-      steel.ellipsoid(pt.x,pt.y,pt.z,.155,.155,.155,'#ccd0d1',9,6)
-    }
-    stone.pole(x,.09,z,2.26,2.18,.281,'#776d61',30,1)
-    base.pole(x,.358,z,1.71,1.58,.13,'#7b7368',30)
-    for(const pt of joints)if(pt.y<1.36){
-      steel.pole(pt.x,.46,pt.z,.121,.082,pt.y-.45,silver,10)
-      steel.pole(pt.x,.385,pt.z,.173,.14,.139,'#b8b7ab',10)
-    }
-  }
-  {
-    const {x,z}=sites.ascent
-    base.pole(x,.112,z,2.48,2.47,.29,'#b2aea2',40)
-    stone.pole(x,.367,z,2.26,2.14,.47,'#756a5d',40,.86)
-    const height=13.15
-    const coord=(a:number,y:number,r:number):P3=>[x+r*sin(a),y,z+r*cos(a)]
-    for(let i=0;i<10;i++){
-      const a=i/10*TAU,r=1.26,h=9.53+2.62*(.5+.5*sin(a))+.65*cos(2*a)
-      steel.rod(coord(a,.727,r),coord(a,h+.715,r),.108,.079,silver,10)
-      steel.rod(coord(a,.716,r),coord(a,1.069,r),.179,.13,'#a2a59d',10)
-    }
-    for(const turn of [0,PI]){
-      const at=(t:number,r:number,delta=0):P3=>coord(turn+t*TAU*1.273,.812+t*height+delta,r*(1-.16*t))
-      for(let j=0;j<108;j++){
-        const a=j/108,b=(j+1)/108
-        for(const v of [-.085,.085]){
-          steel.quad(at(a,1.59,v),at(b,1.59,v),at(b,2.26,v),at(a,2.26,v),'#cacec9')
-          steel.rod(at(a,2.26,v),at(b,2.26,v),.087,.087,'#e0e4e0',7,false)
-        }
-        steel.quad(at(a,2.26,-.085),at(b,2.26,-.085),at(b,2.26,.085),at(a,2.26,.085),'#adb5b7')
-        if(j%5===0)steel.rod(at(a,1.59),at(a,-1.59),.049,.049,'#a6b4b7',6)
-      }
-    }
-  }
-}
-
 function feiPavilion(p:Palette){
   const {x,z}=sites.fei,{base,stone,patina}=p
   const box=(u:number,y:number,v:number,w:number,h:number,d:number,c:string)=>base.box(x+u,y,z+v,w,h,d,c)

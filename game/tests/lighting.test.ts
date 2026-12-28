@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Campus} from '../src/world/campus'
+import {padY} from '../src/world/grades'
 import {groundY} from '../src/world/relief'
 import {lampData,lampCoverage} from '../src/art/core/lanterns'
 import {TerrainView} from '../src/art/landscape/terrainView'
@@ -23,6 +24,44 @@ test('each road lamp can be located from its actual tile, including slopes and d
     })
     assert.ok(lamp,'missing lamp '+l.x+', '+l.z)
   }
+})
+
+test('only static distant meshes fully hidden by an opaque wall are filtered in the main view',()=>{
+  const world=new Campus(),ground=new T.Group(),district=new T.Group()
+  const start=world.blocks.length
+  world.solid([[-12,-42],[12,-42],[12,-38],[-12,-38]],18,'楼宇')
+  const y=padY(0,0)+1.67
+  const box=(x:number,z:number,h=6)=>{
+    const geo=new T.BoxGeometry(8,h,8).translate(x,y+h/2,z)
+    // Geo batches have no material groups in the scene.
+    geo.clearGroups()
+    const b=new T.Mesh(geo,new T.MeshBasicMaterial())
+    district.add(b);return b
+  }
+  const blocked=box(0,-220),wide=box(66,-220),tall=box(0,-220,150)
+  const near=box(0,-79),caster=box(0,-126),moving=box(0,-236),invisible=box(0,-210)
+  const local=box(0,-234),glass=box(0,-215)
+  caster.castShadow=true;invisible.visible=false
+  local.position.x=133;glass.material.transparent=true
+  const view=new TerrainView(ground,world.blocks.slice(start),district)
+  const eye=new T.PerspectiveCamera(63,1.67,.2,900)
+  eye.position.set(0,y,0)
+  moving.geometry.attributes.position.needsUpdate=true
+  for(const dx of [0,.51,1.26]){
+    eye.position.x=dx
+    view.begin(eye)
+    assert.equal(blocked.visible,false)
+    for(const b of [wide,tall,near,caster,moving,local,glass])assert.ok(b.visible)
+    view.end()
+    assert.ok(blocked.visible)
+    assert.equal(invisible.visible,false)
+  }
+  // The following mirror pass sees the original scene, and a glider can
+  // look back over the roof without carrying the pedestrian's mask along.
+  eye.position.y+=82
+  view.begin(eye)
+  assert.ok(blocked.visible)
+  view.end()
 })
 
 test('opposite cameras can reuse original pavement and keep an entire triangle crossing the view',()=>{

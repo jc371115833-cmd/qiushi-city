@@ -1,11 +1,12 @@
 import {theatrePlan,theatreMap} from './theatreMap'
 import {maths,inMathHall,terraceLift,waveBase} from '../../world/buildings/mathCentre'
+import {oldFoyer as hall} from '../../world/buildings/gateHalls'
 import {bio,inAtrium,outerDoor,backDoor,crossing} from '../../world/buildings/bme'
 import {libraryMap} from './libraryMap'
 import {abovePad} from '../../world/grades'
 import {type Campus,type Block} from '../../world/campus'
 import type {Game} from '../../game'
-import {entryU,eyeBoard,lobby,medical} from '../../world/buildings/clinic'
+import {entryU,eyeBoard,lobby,medical,inWard,inpatient,wardEntry,wardLobby} from '../../world/buildings/clinic'
 import {cafes,type StreetFrame} from '../../world/streets/highStreet'
 import {clamp,cos,PI,sin,TAU,type Point,type V2} from '../../math'
 import {inShop,market,parcelShelves,post,qDoors,store} from '../../world/streets/service'
@@ -46,9 +47,13 @@ const station:Plan={f:post,room:[.3,40.04,-11.69],doors:[[18.66,21.83]],zoom:6.7
 const plans:Record<string,Plan>={
   maths:{f:maths,room:[16.41,47.61,-17.12],doors:[[38.71,42.29]],zoom:6.211,
     spots:[['书',21.461,-11.48],['梯',terraceLift.u,terraceLift.ground+1],['摆',waveBase.u,waveBase.d]]},
+  eleven:{f:hall.f,room:[hall.l,hall.r,hall.back],doors:[[hall.m-hall.gap,hall.m+hall.gap]],zoom:12.48,
+    spots:[['展',hall.exhibit.u,hall.exhibit.d+.68],['座',hall.bench.u,hall.bench.d]]},
   bio:{f:bio,room:[0,50.38,-45.64],doors:[[outerDoor.l,outerDoor.r]],zoom:4.106,spots:[['展',26,-24.81]]},
   post:station,
   store:{f:store,room:[-.92,11.07,-14.48],doors:qDoors,zoom:10.4,spots:[['茶',9.35,-3.02],['购',3.31,-3.29]]},
+  ward:{f:inpatient,room:[wardLobby.left,wardLobby.right,wardLobby.back],doors:[[wardEntry-wardLobby.half,wardEntry+wardLobby.half]],zoom:13.92,
+    spots:[['座',4.949,-4.447],['询',11.946,-6.214],['柜',13.728,-2.527]]},
   clinic:{f:medical,room:[lobby.left,lobby.right,lobby.back],doors:[[entryU-lobby.half,entryU+lobby.half]],zoom:9.02,
     spots:[['药',2.009,-12.362],['眼',5.38,-16.221],['挂',8.933,-12.362]]},
   market:{f:market,room:[14.08,38.269,-18.649],doors:[[24.831,27.683]],zoom:6.87,spots:[['购',26.273,-3.981]]},
@@ -89,8 +94,10 @@ export function interiorPlan(p:V2&{y:number}){
   if(inDiner(p.x,p.z)&&abovePad(p)<9.04)return dinerFloors[Number(abovePad(p)>=LEVEL/2)]
   if(insidePing(p))return ballRoom
   if(abovePad(p)>3.58)return
+  if(inWard(p.x,p.z))return plans.ward
   if(inMathHall(p))return plans.maths
   if(inAtrium(p))return plans.bio
+  if(hall.inside(p))return plans.eleven
   const key=inShop(p.x,p.z)
   if(!key)return
   return key==='coffee'?coffee[p.x<550?0:1]:plans[key]

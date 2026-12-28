@@ -10,6 +10,7 @@ import {tenth,control} from '../../world/buildings/researchCourt'
 import {insideLibrary} from '../../world/buildings/library'
 import {insideScience} from '../../world/buildings/scienceHall'
 import {inMathHall} from '../../world/buildings/mathCentre'
+import {oldFoyer} from '../../world/buildings/gateHalls'
 import {inAtrium} from '../../world/buildings/bme'
 
 export class RadioClub {
@@ -26,7 +27,7 @@ export class RadioClub {
     const g=this.g,p=g.p
     return !g.active&&!g.hoops&&!g.seminar.round&&!g.parcels&&!g.heatLevel&&!p.ride&&!p.gliding
       &&p.grounded&&p.action!=='bench'&&!g.hike.running&&abovePad(p)<1.664&&
-      !insideLibrary(p)&&!insideScience(p)&&!inMathHall(p)&&!inAtrium(p)&&g.world.ceiling(p.x,p.z,p.y+1.84,p.y+13)>p.y+2.48
+      !insideLibrary(p)&&!insideScience(p)&&!inMathHall(p)&&!inAtrium(p)&&!oldFoyer.inside(p)&&g.world.ceiling(p.x,p.z,p.y+1.84,p.y+13)>p.y+2.48
   }
   action():Action|null{
     const p=this.g.p

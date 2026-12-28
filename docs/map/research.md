@@ -1,6 +1,52 @@
-# 生仪楼、工控楼群与西侧实验楼
+# 教学与实验楼
 
 [返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
+
+## 正门内的教十一与教十二（2026-12-28）
+
+从正门朝图书馆走，右手是教十一，左手是教十二。地图 ID 49、50 沿用旧存档。两座楼快旅均落在中轴侧的门前。教十一可进入的门厅在靠正门的小院里，沿庭院小路穿过停车区，登两级台阶后走中间的玻璃门。老行政楼指教十一，搜“行政楼”仍到教十三（ID 67）。
+
+- [浙大 E 校园](https://map.zju.edu.cn/index.html)玉泉校区楼宇卡片（底图标示 2026-08-21 更新）列出第十一教学大楼（老行政楼）建成于 1962 年，主楼 5 层。第十二教学大楼建成于 1978 年，主楼 6 层。位置与[校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)序号 34、3 互校。中轴侧楼名牌、窗格、雨棚和竖向构件按照片与比例推定，具体门位仍需实测。
+- 按 [教十一轮廓](https://www.openstreetmap.org/way/28728165)和[教十二轮廓](https://www.openstreetmap.org/way/28728176)分成 5 段和 4 段相接的体量。按 [Esri 卫星图](https://www.arcgis.com/apps/mapviewer/index.html?center=120.119795,30.263914&level=19&basemap=satellite)对照浅色长屋面、颜色较深的端翼、庭树与停车空地。影像存在楼顶视差，树冠遮住路面。各翼层数、楼高、设备、车位和单株树位为建模估计。
+- [校方 2025 年教十一到达指引](https://atc.zju.edu.cn/upload/tinsfile/1758597777jbeqw.pdf)第 2 页的两张照片可见三跨玻璃门、双柱平顶雨棚、台阶侧墙、两边停车、方格吊顶、白色隔断和绿植。按这些线索搭建了底层门厅，尺寸、自动门、等候椅和“玉泉记忆”展板为游戏设计。室内只开放门厅，楼内其他房间未复原。未将照片、卫星图或校园图用作游戏贴图。
+- “玉泉记忆”是游戏创作的纪念画。门厅、拼图和纪念卡复用 `art/teaching/yuquanPrint.ts` 的绘制结果，不能以插画反推实景。展板的交互点和小地图用 `world/buildings/elevenFoyer.ts` 统一定位。
+- [分翼、入口与车位](../../game/src/world/buildings/gateHalls.ts)和[一层门厅](../../game/src/world/buildings/elevenFoyer.ts)提供共享尺寸。改变轮廓时要保留正负方向，核对门厅凹口上方的楼板和侧门小地图。整栋的实墙使用碰撞标签“楼宇”，让地面与树冠的遮挡计算识别。同步复查[外墙](../../game/src/art/teaching/gateHalls.ts)、[雨棚](../../game/src/art/teaching/gatePorch.ts)、[门厅](../../game/src/art/teaching/elevenInterior.ts)和[出入口视线](../../game/src/art/city.ts)。
+- 在 `game/` 运行 `node --import tsx --test tests/gateHalls.test.ts` 和 `npm run test:browser -- research`。拍照用 `node tools/scenery.mjs axisTowers hall11 hall12 hall11Garden hall12Garden hall11Entry hall11Foyer hall11Exhibit hall11Exit academy --people`。留意界碑前视线、四个入口高差、院内上下车与玩家转身时是否能看到室外。
+
+## 土木科技楼与科工楼（2026-12-28）
+
+[校方平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)把教五和智泉大楼之间的 29 号标为科工楼。[浙大 E 校园](https://map.zju.edu.cn/index.html)玉泉校区中，点选同一幢楼得到“土木科技楼”，搜索“科工楼”则定位到崇德路老光仪厂。两处按点选结果分别建模，保留历史叫法用于检索。
+
+| 导航地点 | 核对依据 | 实现与待核实项 |
+| --- | --- | --- |
+| 52 土木科技楼 | E 校园卡片记载 2000 年、7 层。参考[入口照片](https://map.zju.edu.cn/upload/entity/thumb/YQ107.jpg)、[总图轮廓](https://www.openstreetmap.org/way/526831011)和[卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.117216,30.266040&level=19&basemap=satellite) | 保留原 ID 和路段。校核浅色墙面、方柱、门灯、圆厅与后部凹口。屋顶选较新影像的平顶和蓝色覆盖面。穹顶曲率、后院停车和无障碍坡道尺度为估计。搜“智泉路科工楼”仍指向这里。 |
+| 149 科工楼 | E 校园卡片为光仪厂 CAD 纺织楼，1979 年、3 层。[后勤问答](https://zulg.zju.edu.cn/info/1296/8345.htm)另列科工楼（CAD 纺织楼）。[校方照片](https://map.zju.edu.cn/upload/entity/thumb/YQ270XN-DB%281%29.jpg)可见砖红外墙、转角百叶、白色竖格栅、室外钢梯。[一层 103](https://atc.zju.edu.cn/instrument/detail-1289.html)和[三层 302](https://atc.zju.edu.cn/instrument/detail-1033.html)有校方仪器平台记录。 | 搜“科工楼”优先到崇德路院内。钢梯折返、外廊、房号在走廊上的排列和车棚样式为玩法推定。E 校园的楼宇选区还覆盖相邻拱顶厂房，充电桩标记靠院子一侧。房间不开放。 |
+
+- 以教学楼、车辆所、崇德路、穿院小路和校墙作参照，按校图、E 校园三维体量和[卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.119125,30.262168&level=19&basemap=satellite)估算老厂院边界。周边附楼层数、门窗、车道与树位未实测。[2026 年屋面及外立面改造公告](https://www.ccgp.gov.cn/cggg/zygg/cjgg/202607/t20260724_27004390.htm)不能证明改造后的配色和完工状态。保留校方照片能辨认的细节，后续优先补拍崇德路外立面、车棚和院角。
+- [土木科技楼](../../game/src/world/buildings/civilTech.ts)、[老厂院](../../game/src/world/buildings/instrumentWorks.ts)和[折返梯](../../game/src/world/buildings/worksStair.ts)集中保存尺寸。外廊脚下局部找平，院路仍下坡。其余楼体用固定的 `datum` 统一模型与碰撞，低处露出墙基。改台阶时联查楼上楼下、抬头和回望的相机、召车、纸翼与雨棚净空。
+- 在 `game/` 运行 `node --import tsx --test tests/civilTech.test.ts tests/instrumentWorks.test.ts tests/groundcover.test.ts tests/meetup.test.ts`。用 `node tools/arrivals.mjs 52 149` 和 `node tools/scenery.mjs civilEntry civilDome civilRear worksRoad worksCourt worksStack worksUpper worksShed worksCharge worksRoof worksLight worksNight --people` 对照。
+
+- “我就在楼下”以两座楼的名称差异编写，人物、302 室和碰头情节为虚构。任务和相片见 [meetup.ts](../../game/src/activities/study/meetup.ts) 和 [meetupCard.ts](../../game/src/ui/media/meetupCard.ts)。移动门或廊柱后，执行 `node tools/qa/meetup-check.mjs` 检查两处入口、折返路线、三楼击掌和相片取景。
+
+## 智泉大楼与红楼（2026-12-28）
+
+沿智泉路经过土木科技楼，在红砖院墙前转弯上坡。穿过道闸，左边是老红楼，前方是架空外廊，D 座在右。地图 51 号落在庭院横路，朝向南翼。红楼门廊和新楼架空层可走，实验室未开放。
+
+| 位置 | 建模依据与取舍 |
+| --- | --- |
+| 红楼 | [红楼轮廓](https://www.openstreetmap.org/way/526831013)定长边方向。[浙大植树节图文](https://m.thepaper.cn/newsDetail_forward_22264846)的两张照片能看到两层砖楼、通高砖柱、带圆孔的楼板边、门前台阶、铁栏砖墙、绿地与道闸。东绿地 010631200010 的树高、冠幅、胸径为 26 米、21 米、90 厘米，靠墙 010631200009 为 23 米、17 米、75 厘米。位置和枝形依据照片估计。 |
+| 智泉内院 | [校区图 28 号](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)、[浙大 E 校园](https://map.zju.edu.cn/index.html)和[卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.11697,30.26678&level=19&basemap=satellite)可对照长翼、内院树列和南侧独立楼。因此在[主楼轮廓](https://www.openstreetmap.org/way/526831006)上分出南侧凹口和独立楼，游戏内部编号 -8201。 |
+| 立面与台阶 | [设计者访谈](https://www.archdaily.com/zh/1008669/bu-zhi-shi-jian-zhu-geng-shi-chong-sheng-huo-fang-shi-zhuan-fang-zhe-da-yuan-qian-xi-dong)说明底层架空、清水混凝土、陶土板与立体绿化。[德国设计奖 2022 年项目图](https://www.german-design-award.com/en/gallery/detail/architecture/zhiquan-building-2022)可见 D 字牌、两层外廊、玻璃栏板、楼顶格栅和横向长阶。层数、柱网、屋顶设备、门位、坡度和背面窗列按比例推定，车辆穿行、无障碍坡道位置和自动抬杆为玩法安排。 |
+
+- [红楼](../../game/src/world/buildings/zhiquan.ts)与[内院](../../game/src/world/buildings/zhiCourt.ts)各有局部坐标。学生活动、角色落脚和物理检测共用 `zhiSteps`。改轮廓时一起检查 `courtEntry` 的顺时针边序、两条穿廊线和后坡。模型从 [redHouse.ts](../../game/src/art/science/redHouse.ts) 和 [zhiCourt.ts](../../game/src/art/science/zhiCourt.ts) 进入。
+- [散植点](../../game/src/data/groveSeeds.json)保存原 5,100 个随机候选中保留的 1,106 个采样起点。每处独立取值，避免铺一段路就让别处树木跟着移动。[行道树](../../game/src/world/scenery/verges.ts)用[道路与树位索引](../../game/src/data/vergeSeeds.json)保留 165 段旧路的起点相位与各位置的随机偏移。双侧交替编号，候选间距 12 米。新增道路按起点单独取种子，同一起点的支路须检查索引冲突。移灯或改路口后，核对变动范围外的坐标、树种、大小和朝向。挂牌古樟另在 [gardens.ts](../../game/src/world/scenery/gardens.ts) 维护，贴墙一侧在屋脊以下收冠。
+- 进入 `game/`，执行 `node --import tsx --test tests/zhiquan.test.ts tests/academy.test.ts tests/geometry.test.ts`。再用 `node tools/arrivals.mjs 51 52 shot36 shot37` 检查地标和相机识别。复拍用 `node tools/scenery.mjs zhiFrontGate zhiShade zhiHall zhiReal zhiBadge zhiPaving zhiCovered zhiFlight zhiDusk zhiRain zhiDistant --people`。最后两处机位覆盖阵雨与流畅档。
+
+## 教十三与内院（2026-12-28）
+
+- [校区图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)把 35 号教十三画在教十一、田径场和七舍之间。用 [主楼](https://www.openstreetmap.org/way/28728161)和[方形配楼](https://www.openstreetmap.org/way/28728167)两个轮廓。[浙大 E 校园](https://map.zju.edu.cn/index.html)在两处显示同一张楼宇卡片，主楼 1985 年建成，六层，面积 8072.82 平方米。[校方仪器目录](https://atc.zju.edu.cn/instrument/detail-2045.html)也采用“第十三教学大楼（原行政楼）”的名称。“原行政楼”指教十三，“老行政楼”指教十一。
+- [楼名近照](https://map.zju.edu.cn/upload/entity/thumb/YQ247XN-DB%281%29.jpg)能辨认灰白色竖板、横梁上的三个深色字、百叶、横向上亮和空调支架。三维图中配楼是红顶，主楼东端错出一段，端墙有深色竖缝。[卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.12054,30.26517&level=19&basemap=satellite)的屋面色调较暗，可以辨认车位和高树。配楼用途、三层的估计、屋顶间、门位、构件尺寸及车树的具体位置尚未实测。游戏把带楼名的一面放在教十一与教十三之间的院子里，67 号快旅移到院中，七舍一面仍可走到门前。两座楼均只做外部。
+- [楼体和车位](../../game/src/world/buildings/administration.ts)与[门前台阶](../../game/src/world/buildings/teachingEntry.ts)同时供[楼体美术](../../game/src/art/teaching/administration.ts)、[遮阳板与门头](../../game/src/art/teaching/officeEntry.ts)、导航和碰撞使用。摄影点 35 排在怡膳堂之后。运行 `node --import tsx --test tests/administration.test.ts`、`node tools/arrivals.mjs 49 66 67 shot35` 和 `node tools/scenery.mjs hall13 hall13Name hall13Tower hall13Dorm hall13Park hall13Track hall13Night --people`。复查两侧台阶、机房落脚、内院挪车和旧相册。
 
 ## 生仪楼与体苑路（2026-12-27）
 
@@ -22,6 +68,12 @@
 
 - [校史图文](https://kknews.cc/zh-my/travel/xm53erg.html)提到 1943 届同学捐赠的纪念钟曾在教十墙面。原物是否保留、钟面外观和确切墙位未证实。游戏把钟放在雨棚上方并同步游戏时间，摄影册第 28 号机位位于环岛。编号均从零起算。
 - [入口参数](../../game/src/world/buildings/researchCourt.ts)共享台阶、雨棚底面与屋面标高。教十和教十八分别从坡下和坡上接近门厅。高差来自游戏地形，未实测，阶数、层高、树池、雨棚构件、停车数量与同学路线均含玩法设计。五栋楼本次开放室外台阶及雨棚下方，室内未开放。
+
+### 教十八门前与「云上玉泉」（2026-12-28）
+
+沿用上表的校方照片、旧门照和楼宇轮廓。对照三层暖棕色小砖、浅色窗框、凸起的门檐、铭牌和矮绿篱，重做[窗组](../../game/src/art/teaching/eighteenWindows.ts)、[入口](../../game/src/art/teaching/labEntry.ts)与[转角花园](../../game/src/art/teaching/eighteenGarden.ts)。照片只用于观察。砖缝、窗格间距、空调数量、楼梯转角、树和庭灯的具体位置为推测。保留 65 号落点、原楼轮廓、四级台阶和门前车道。机座、红枫和庭灯有独立碰撞。
+
+[校方介绍](https://person.zju.edu.cn/whxu)将教十八与智能控制研究联系起来，[研究方向](https://person.zju.edu.cn/0019250)也给了我们空中拍摄的灵感。楼前起降垫、飞行器、操作范围和[六个航拍位置](../../game/src/activities/flight/shots.ts)均为游戏设计。避障仅按虚拟楼顶、树冠和山地模型计算，不代表现实有起降点或允许飞行。
 
 ### 教十遥控赛（2026-12-27）
 

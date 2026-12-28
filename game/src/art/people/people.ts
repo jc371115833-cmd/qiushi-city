@@ -1,3 +1,5 @@
+import {palms} from '../../activities/study/highFive'
+import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
 import {openUmbrella} from './umbrella'
 import { makeHead } from './peopleFaces'
@@ -7,8 +9,8 @@ import type { Group, SkinnedMesh } from 'three'
 
 export { createCat } from './peopleCat'
 
-export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'panic' |
-  'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
+export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'petal' | 'five' | 'panic' |
+  'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'dine' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
 
 export interface Person {
   root: Group
@@ -41,7 +43,7 @@ function jointAngle(a: number, b: number, opposite: number) {
 }
 
 function seated(mode: PersonMode) {
-  return mode === 'ride' || mode === 'sit' || mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'bench' || mode === 'scooter' || mode === 'drive'
+  return mode === 'ride' || mode === 'sit' || mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'bench' || mode === 'dine' || mode === 'scooter' || mode === 'drive'
 }
 
 /** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
@@ -140,6 +142,7 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
     const moving = mode === 'walk' || running
     const panic = mode === 'panic'
     const sitting = seated(mode)
+    const bite=mode==='dine'?clamp(1.44*sin(2.23*t)-.386):0
     const pedalling = mode === 'ride'
     const dance = mode === 'dance'
     const stride = t * (running ? 1.67 : 1.02)
@@ -183,6 +186,10 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
       tilt = -x
       look *= .48
       neck = mode === 'read' ? .319 + .026 * cos(.9 * t) : -.84 * lean
+      if(mode==='dine'){
+        lean=.214+.044*bite;neck=.204+.069*cos(t*2.23)
+        look=.064*sin(1.077*t)
+      }
       if(mode === 'read') look = sin(1.84*t)*.104
     } else if (mode === 'board') {
       y = .855 - .083 * intensity + .013 * tick - .159 * boardAir
@@ -232,6 +239,18 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
       turn=.096;hipsYaw=-.074;neck=-.217-.089*extend;look=-.038
     } else if (mode === 'present') {
       turn=-.118;lean=.019;neck=-.114
+    } else if (mode === 'petal') {
+      lean = .037
+      turn = -.117
+      neck = .186 + .054 * sin(t * 2)
+      look = -.173
+      headRoll = .112
+    } else if (mode === 'five') {
+      // Align both shoulders to the same plane, leaving the head free to look up/down.
+      lean = turn = tilt = hipsYaw = x = z = 0
+      y = .935 - .039*(1-intensity)
+      neck = (hero?.123:-.155) + .046*(1-intensity)
+      look = hero?-.101:.1
     } else if (mode === 'wave') {
       turn = -.09
       tilt = -.056
@@ -281,6 +300,15 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
             rotate(l.elbow,-.503,0,.152*sin(t*5.6))
             rotate(l.hand,-.176,-1.516,.306*cos(t*5.6))
           }else grab(l,lean,y,.128,.984,.351)
+        } else if (mode === 'dine') {
+          plant(l,y-.78+.457-.085,.374+k*.041,0,k*.044,k*.126)
+          if(k<0){
+            // A forked elbow path keeps the wrist between bowl and lips
+            // without flipping the elbow when it passes shoulder height.
+            rotate(l.arm,-.191-.241*bite-.095*bite*bite,.309-.068*bite,-.436-.042*bite)
+            rotate(l.elbow,-2.03-.365*bite)
+            rotate(l.hand,-.121+.133*bite,.42,.05-.075*bite)
+          }else grab(l,lean,y,.183,1.147,.324)
         } else if (mode === 'bench') {
           plant(l, y - .78 + .457 - .085, .409 + k * .04, 0, k * .094, k * .17)
           grab(l, lean, y, .143, .943, .379)
@@ -327,9 +355,37 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
         rotate(l.hand,-.197+.906*lift,-k*.66,k*.224)
         continue
       }
+      if(hero&&carried>=trayItem){
+        grab(l,lean,y,.214,1.103+.005*tick,.411)
+        rotate(l.fingers,0,0,-k*.718)
+        continue
+      }
       if(hero&&carried===12){
         grab(l,lean,y,.114,1.144+.009*tick,.318)
         rotate(l.fingers,0,0,-k*.96)
+        continue
+      }
+      if(mode==='petal'&&k<0){
+        // Supinate the right hand and keep the palm level through the breathing cycle.
+        const bend=-1.562-.071*tick
+        rotate(l.arm,-.385,-.08,-.131)
+        rotate(l.elbow,bend)
+        rotate(l.hand,-PI*.5+.34-bend,-1.572)
+        rotate(l.fingers,0,0,.219)
+        continue
+      }
+      if(mode==='five'&&k===(hero?-1:1)){
+        // Solve the wrist in unscaled rig space. Turn the palm towards
+        // the other person, fingers up, as the elbow extends.
+        const scale=root.children[0].scale
+        const down=y+.52-(.977+(palms.height/scale.y-.977)*intensity)
+        const reach=.211+((hero?palms.hero:palms.friend)/scale.z-.211)*intensity
+        const d=Math.hypot(down,reach)
+        const pitch=Math.atan2(-reach,down)+jointAngle(.313,d,.302)
+        const bend=jointAngle(.313,.302,d)-PI
+        rotate(l.arm,pitch)
+        rotate(l.elbow,bend)
+        rotate(l.hand,(-PI-pitch-bend)*intensity,-k*PI*.5*intensity)
         continue
       }
       if(hero && carried>=0&&(carried>2&&carried<6||k<0)){
@@ -429,8 +485,8 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
     bones[hip].position.fromArray(last, count * 3)
     if(umbrella&&!canopy)canopy=openUmbrella(root.children[0] as SkinnedMesh,bones[limbs[1].hand],seed)
     if(canopy)canopy(time,umbrella)
-    if(carried>=0&&!item)item=holdItem(root.children[0] as SkinnedMesh,bones[limbs[0].hand],bones[limbs[1].hand])
-    if(item)item(carried)
+    if((carried>=0||mode==='dine')&&!item)item=holdItem(root.children[0] as SkinnedMesh,bones[limbs[0].hand],bones[limbs[1].hand])
+    if(item)item(carried,mode==='dine'?bite:-1)
     // Stow the bag in motor vehicles with a backrest, keeping the single skinned mesh.
     bones[harness].scale.setScalar(mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'sit' || mode === 'drive' ? .001 : 1)
     const blink = (t + .26 * sin(t * .73) + 1.42) / 4.77

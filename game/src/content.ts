@@ -15,7 +15,8 @@ export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:
   van:{name:'最后一公里',flavour:'后备箱装着整栋楼的快递。',top:21.2,power:9.4,reverse:5.2,turn:1.6,grip:6.4,mass:3.12,color:'#fbcb65'}
 }
 export const rideOrder:RideKind[]=['scooter','bike','board','shuttle','coupe','van','patrol','fork']
-export type JobId=ClimbId|'morning'|'race'|'soup'|'football'|'photo'|'cats'|'escape'|'flight'|'downhill'|'cargo'|'finale'
+import {meetupJob} from './activities/study/meetup'
+export type JobId=ClimbId|'meetup'|'morning'|'race'|'soup'|'football'|'photo'|'cats'|'escape'|'flight'|'downhill'|'cargo'|'finale'
 export type Goal=V2 & {y?:number,label:string,r:number,kind?:'air'|'photo'|'pet'|'drop'|'passenger'|'finish',ref?:number}
 export type Job=V2&{
   id:JobId;title:string;type:string;name:string;spot:string;icon:string;color:string;face:number;starts:[number,number,number];ride?:RideKind
@@ -109,6 +110,7 @@ export const JOBS:Job[]=[
     task:'W 前进，S 倒车，A / D 转向。让货叉伸到蓝色目标下，亮绿灯按空格叉起。送到黄台再按空格码放。摞满三层过关。',
     outro:'师兄发来一条语音。「辛苦了，还有个小件。」你果断把叉车开走了。随时可以在车库叫车。',
     goals:freightGoals},
+  meetupJob,
   {id:'finale',title:'把夏天开到永谦',type:'毕业巡游',name:'阿栗',face:4,x:306.32,z:-304.04,spot:'永谦活动中心',icon:'stars',color:'#ffe066',time:210,prize:600,
     starts:[2,17.3,0],ride:'shuttle',
     intro:'签名凑齐了，开场前还差一车人。借来的小白车就在校门口，带大家绕校园最后一圈吧。',

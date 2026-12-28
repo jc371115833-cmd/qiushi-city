@@ -1,6 +1,7 @@
 import {viewport} from '../client/viewport'
 import {theatrePlan} from './map/theatreMap'
 import {insideTheatre,onStage,bowlStart,stairU,stairD,upperEnd} from '../world/buildings/theatre'
+import {oldFoyer} from '../world/buildings/gateHalls'
 import {libPoint,localLibrary} from '../world/buildings/library'
 import {stories,stopCount} from '../activities/study/margins'
 import {pacePanel} from './games/cycleUI'
@@ -19,7 +20,7 @@ import {type V2,dist,clamp,heading,wrap,sin,cos,max,min,abs} from '../math'
 import {forkGuide,forkHint} from './games/forkHud'
 import {JOBS,JOB_TARGET,rides} from '../content'
 import {icon} from './icons'
-import {eyeBoard,entryU,medical,inClinic} from '../world/buildings/clinic'
+import {eyeBoard,entryU,medical,inClinic,inWard} from '../world/buildings/clinic'
 import {MAIN_COURT,COURTS,nearCourt} from '../activities/sports/hoops'
 import {groundY} from '../world/relief'
 import {PLACES} from '../world/places'
@@ -31,8 +32,8 @@ import {inShop,post,store,counters} from '../world/streets/service'
 import {inFirst,menuPoints} from '../world/dining/refectory'
 import {inFourth,deck as fourthDeck,local as fourthLocal,stairs as fourthStairs} from '../world/dining/fourth'
 import {inEthnic} from '../world/dining/ethnic'
-import {insideYishan,yBase,yDeck,yLocal} from '../world/dining/yishan'
-import {serving,inDiner,interior as dineLocal} from '../world/dining/dining'
+import {insideYishan,yBase,yDeck,yLocal,front as yFront} from '../world/dining/yishan'
+import {serving,coffee,inDiner,interior as dineLocal} from '../world/dining/dining'
 import type {Event} from '../state'
 import {el,bar,update,wipe} from './ui'
 import {timeOfDay,duration,meters} from '../format'
@@ -102,6 +103,9 @@ export class Hud{
   show(t:number,yaw:number,touch:boolean){
     this.clock=t
     const g=this.g,p=g.p
+    const greeting=!!g.active?.meetup?.greeting
+    el('hud').classList.toggle('greeting',greeting)
+    if(greeting)return
     this.map.small(t,yaw)
     if(t>this.nextFrame){
       this.nextFrame=t+1/56
@@ -131,7 +135,7 @@ export class Hud{
     const stairs=house&&abs(house.u)>stairU&&house.d>stairD&&house.d<upperEnd&&
       (house.d<bowlStart||abs(house.u)>13.12)
     const zone=house?(onStage(p)?'舞台':stairs?'侧楼梯':house.upper?'二楼楼座':house.d<bowlStart?'门厅':'一楼池座'):''
-    update(el('district'),house?'永谦 · '+zone:g.seminar.available?g.seminar.zone:inside?b.level+'F · '+b.zone:road||loc.name)
+    update(el('district'),oldFoyer.inside(p)?'教十一 · 一楼门厅':house?'永谦 · '+zone:g.seminar.available?g.seminar.zone:inside?b.level+'F · '+b.zone:road||loc.name)
     let turn:Direction|null=null
     let label='',summary='',extra='',symbol='book',tally=''
     if(inside){
@@ -167,6 +171,15 @@ export class Hud{
       }
       if(id==='escape')summary=!a.index?'撞飞条纹路锥　'+a.cones+' / 6':'离开巡逻车的视线'
       if(id==='football')summary=`进球 ${a.index} / 3　${goal?.label.split(' · ')[0]}`
+      if(a.meetup){
+        const m=a.meetup
+        if(!a.index){
+          summary=m.shared?'麦芽 · 共享位置　'+Math.ceil(m.signal)+' 秒':'崇德路 · 拱顶厂房旁的充电棚'
+          extra=m.shared?bar(m.signal/10,j.color):'<small>'+m.hint(p)+'</small>'
+        }else if(m.found(p))summary='302 · 麦芽在等你'
+        else if(a.index===1||!m.atStair(p))summary=p.ride?'到红楼院里下车':'找红楼左端的铁楼梯'
+        else summary='302 门口 · '+(m.guiding?'跟着外梯走':'沿外梯上三楼')
+      }
       if(id==='flight'&&goal)extra=`<small>高度 ${Math.round(p.y)} m · 风环 ${goal.y} m</small>`
     }else if(house&&g.action()?.kind==='concert'){
       symbol='music';label='校园乐队专场'
@@ -225,11 +238,15 @@ export class Hud{
     const act=g.action()
     const actionable=act&&act.kind!=='ball'
     update(el('context'),actionable?
-      `<button data-act="interact">${touch?icon(act.kind==='concert'?'music':act.kind==='cat'?'paw':act.kind==='photo'?'camera':act.kind==='street'?'navigation':'check',21):key(act.kind==='car'?'F':'E')}${act.label}</button>`:'')
+      `<button data-act="interact">${touch?icon(act.kind==='meetup'&&act.ref===0?'phone':act.kind==='concert'?'music':act.kind==='cat'?'paw':act.kind==='diningChair'||act.kind==='buffet'?'bowl':act.kind==='photo'||act.kind==='springPhoto'||act.kind==='aerial'?'camera':act.kind==='street'?'navigation':'check',21):key(act.kind==='car'?'F':'E')}${act.label}</button>`:'')
     const mode=p.gliding?'wings':r||'foot'
     if(mode!==this.oldMode){this.oldMode=mode;this.rideAt=t}
     let help=''
     if(g.park.charge>0)help=`<b>${g.park.nearBall(p)?'射门':'纸飞机'}</b><span class="power">${bar(g.park.charge,'#ffda45')}</span>${Math.round(g.park.charge*100)}%`
+    else if(act?.kind==='spray'&&g.spray>0&&!g.heatLevel){
+      const timer=`水柱 ${Math.ceil(g.spray)} 秒　·　`
+      help=timer+(g.canJetJump?touch?'点起飞，再点纸翼':key('空格')+' 水上飞　'+key('G')+' 展翼':'跳进池内，靠近池心的水柱')
+    }
     else if(!a&&r&&g.heatLevel&&g.soundwave&&g.echo<=0&&g.crowd.police.some(v=>v.visible&&dist(p,v)<12.5)){
       help=touch?'点鸣笛 · 让巡逻车减速':key('Q')+' 扩音铃 · 让巡逻车减速'
     }
@@ -250,6 +267,11 @@ export class Hud{
     else if(g.hike.surge>0)help='顺风冲刺 · '+g.hike.surge.toFixed(1)+' 秒'
     else if(g.hike.running&&g.hike.until<68&&g.hike.step<700)help='还有 '+max(0,g.hike.until-19)+' 阶进入加速区'
     else if(a?.countdown&&j?.time)help=''
+    else if(a?.meetup){
+      const m=a.meetup
+      if(m.guiding&&!m.found(p))help=touch?'上推摇杆沿阶走 · 横推退出':key('W')+' 沿阶上楼 · 左右移动退出'
+      else if(a.index===2&&!m.guiding&&m.atStair(p)&&!m.found(p))help='铁梯折返两次 · 三楼右转'
+    }
     else if(a?.cargo)help=forkHint(a.cargo,p,touch,g.options.assist)
     else if(r==='fork')help=g.fork.load?(touch?'点落叉轻放 · 点抛出投掷':key('空格')+' 放下 '+key('Q')+' 抛出'):
       g.fork.near?(touch?'对准了 · 点叉起':'已对准 · '+key('空格')+' 叉起'):touch?'对准纸箱或路锥 · 点货叉':key('空格')+' 升降货叉 · 靠近纸箱或路锥'
@@ -268,6 +290,10 @@ export class Hud{
         help=touch?'老和山门 · 下车步行，登上 719 阶':`老和山门 · ${key('F')} 下车，步行上山`
       }else if(r&&radiusOf(p)>.7&&p.grounded&&(dist(p,PLACES[15])<18||dist(p,PLACES[36])<18)){
         help='前方有车止柱　可下车步行或骑车通过'
+      }else if(oldFoyer.inside(p)){
+        if(!act)help='门厅尽头的展板上有一幅校园拼图'
+      }else if(inWard(p.x,p.z)&&abovePad(p)<3.45){
+        help='住院部 · 接待厅　出门右转可到门诊大厅'
       }else if(inClinic(p.x,p.z)&&abovePad(p)<3.6){
         if(act?.kind!=='eagle')help='穿过候诊区，在两个窗口之间挑战求是鹰眼'
       }else if(inShop(p.x,p.z)&&abovePad(p)<3.6&&act?.kind!=='shop'){
@@ -285,16 +311,21 @@ export class Hud{
       }else if(inEthnic(p)){
         if(act?.kind!=='buffet')help='民族餐厅 · 穿过中间过道，到窗口用餐'
       }else if(insideYishan(p)){
-        const {u,d}=yLocal(p)
-        if(act?.kind!=='buffet'){
+        const {u,d}=yLocal(p),meal=g.canteen
+        if(meal.eating)help=meal.dish+'　·　食堂印章 '+meal.progress
+        else if(meal.place)help='坐下歇会儿　·　靠近窗口可以取餐'
+        else if(meal.carrying)help=meal.dish+'　·　找空椅坐下，出门自动打包'
+        else if(act?.kind==='buffet')help='食堂印章 '+meal.progress+'　·　取餐后坐下盖章'
+        else {
           if(d>29.71)help=p.y-yBase>yDeck-.32?'二楼东侧窗座 · 沿楼梯旁的通道回大厅':'一楼西侧窗座 · 沿楼梯旁的通道回大厅'
+          else if(d<yFront.mid&&abs(u)>yFront.start&&p.y-yBase<1.293)help='怡膳堂 · 梯下避雨处，沿花格墙去正门'
           else if(d<0&&abs(u)>7.835||d>22.938&&abs(u)>24.18)help='怡膳堂 · 到平台转身，接着走另一段楼梯'
           else if(p.y-yBase>yDeck-.32)help='怡膳堂二楼 · 玫瑰简餐、怡家馆、小乐惠'
           else if(d<1.63)help='怡膳堂 · 直进一楼，向左或向右走外梯上二楼'
           else help='怡膳堂一楼 · 沿过道去风味窗口，两端有楼梯'
         }
       }else if(inDiner(p.x,p.z)&&abovePad(p)<8.7){
-        if(abovePad(p)<.21&&act?.kind!=='lunch'&&act?.kind!=='shop')help='进门左侧点咖啡，西餐台右侧上二楼'
+        if(abovePad(p)<.21&&act?.kind!=='lunch'&&act?.kind!=='shop')help='西边生活空间点咖啡、玩拉花，西餐台右侧上二楼'
         else if(abovePad(p)>4.5&&act?.kind!=='buffet')help=dineLocal(p.x,p.z).u<6?'窗前两边是自选餐和风味明档':'二楼自选餐厅 · 沿中间过道去取餐台'
       }else if(!p.grounded&&!p.gliding&&p.y-groundY(p.x,p.z)>1.58)help=touch?'点纸翼展开滑翔':`${key('G')} 展开纸翼`
       else if(!r&&g.park.nearBall(p))help=touch?'按住射门蓄力':`${key('Q')} 蓄力射门`
@@ -319,6 +350,7 @@ export class Hud{
     if(touch){
       const canBoard=!r&&g.nearestRide()>=0,ball=g.park.nearBall(p)
       const labels=[r?'下车':canBoard?'上车':'长板',r&&r!=='board'?'手刹':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']
+      if(g.canJetJump)labels[1]='起飞'
       if(r==='fork'){
         labels[1]=a?.cargo?a.cargo.carrying?'码放':'叉起':g.fork.load?'落叉':g.fork.near?'叉起':g.fork.lift>.1?'落叉':'起叉'
         if(g.fork.load)labels[3]='抛出'
@@ -376,9 +408,14 @@ export class Hud{
     }
     if(target&&!active?.cargo&&!active?.descent&&(!active?.climb||active.climb.missed)&&active?.job.id!=='football'){
       const d=dist(p,target),air=g.goal?.kind==='air'
-      const top=air?(g.goal?.y||0)+(g.goal?.r||6)+.6:groundY(target.x,target.z)+clamp(3.1+d*.018,2.9,13.4)
-      const left=g.waypoint&&g.route.length>1&&!p.gliding?remaining(p,g.route):d
-      if(d>(air?22:2.9))mark('obj',target,top,'flag','#ffdb48',meters(left),'target')
+      if(active?.meetup&&active.index===2&&active.meetup.atStair(p)){
+        const y='y' in target&&typeof target.y==='number'?target.y:p.y
+        if(!active.meetup.guiding&&!active.meetup.found(p)&&d>1.08)mark('obj',target,y+.783,'navigation','#77e5cc',d>6?'302':'','target')
+      }else{
+        const top=air?(g.goal?.y||0)+(g.goal?.r||6)+.6:groundY(target.x,target.z)+clamp(3.1+d*.018,2.9,13.4)
+        const left=g.waypoint&&g.route.length>1&&!p.gliding?remaining(p,g.route):d
+        if(d>(air?22:2.9))mark('obj',target,top,active?.meetup?'phone':'flag',active?.meetup?'#77e5cc':'#ffdb48',meters(left),'target')
+      }
     }
     if(g.parcels){
       const v=g.parcels.goal
@@ -403,6 +440,10 @@ export class Hud{
       }
       const nearFood=dist(p,serving)
       if(nearFood<38&&nearFood>3.62&&abovePad(p)<2.7&&p.x<510)mark('lunch',serving,2.24,'bowl','#ffbf63',nearFood<24?'二食堂 · 配餐挑战':'','job')
+      if(inDiner(p.x,p.z)&&abovePad(p)<2.7&&!g.heatLevel){
+        const cafe=dist(p,coffee)
+        if(cafe>3.156&&cafe<19.4)mark('latte',coffee,1.91,'tea','#ffd4a6','生活空间 · 拉花','job')
+      }
       if(!inDiner(p.x,p.z))for(const [i,j] of JOBS.entries()){
         const d=dist(j,p)
         if(d<52&&(!target||dist(target,j)>8))mark('job'+i,j,2.38,g.isLocked(j)?'lock':j.icon,g.isLocked(j)?'#dde2ea':j.color,d<18&&d>5.3?j.title:'',d>30?'small':'job')

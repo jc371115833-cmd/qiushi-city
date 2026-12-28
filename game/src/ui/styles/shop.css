@@ -1,7 +1,7 @@
 #panel-root.dialog.shop{width:min(484px,94cqw);background:#fffbef;color:#28322e;outline:0;border:0;border-radius:16px}
 .retail-card{--pad:clamp(13px,4cqw,23px);text-align:left}
 .retail-card header{display:flex;align-items:center;padding:18px var(--pad);justify-content:space-between;background:var(--ink);color:#fff9ea}
-.retail-card header small{font-weight:700;font-size:13px;opacity:.88}
+#panel .retail-card header small{color:#fff5e6;font-weight:700;font-size:13px;opacity:.88}
 .retail-card header h2{font:900 31px "Microsoft YaHei",sans-serif;letter-spacing:2px;margin-top:3px;line-height:1.25}
 .retail-card header button{background:#ffffff21;width:36px;height:36px;border-radius:50%;align-self:flex-start}
 .retail-card header button:hover{background:#ffffff47}
@@ -31,7 +31,7 @@
   #panel-root.dialog.shop{width:min(666px,95cqw)}
   .retail-card{display:grid;grid-template-columns:28% 1fr;--pad:15px}
   .retail-card header{grid-area:1/1/7;position:relative}.retail-card header button{position:absolute;right:10px;top:10px}
-  .retail-card header h2{font-size:25px}.retail-card header small{font-size:11px}
+  .retail-card header h2{font-size:25px}#panel .retail-card header small{font-size:11px}
   .retail-row{margin-top:10px}.retail-row button{gap:3px;padding-block:6px}.retail-row b{font-size:13px}
   .retail-row i,.retail-row i svg{height:57px}.retail-text{margin-block:10px;font-size:12px}
   .retail-foot{padding-block:9px}.retail-foot button{height:38px}.retail-instruction{padding-bottom:9px}

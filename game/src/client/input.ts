@@ -5,7 +5,7 @@ import type {Game} from '../game'
 import type {CameraRig} from './camera'
 import {abs,hypot,clamp,max} from '../math'
 import {el} from '../ui/ui'
-type Mode='concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
+type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const keys:Record<string,string>={
   KeyF:'mount',KeyE:'interact',KeyR:'reset',KeyM:'map',KeyJ:'missions',KeyB:'garage',KeyH:'how',KeyP:'photo',
   KeyL:'bookGuide',KeyT:'weather',KeyN:'music',KeyG:'wings',KeyC:'perspective',KeyV:'dance',Escape:'escape',Tab:'map',Enter:'enter',NumpadEnter:'enter'
@@ -31,9 +31,24 @@ export class Input{
       if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return
       if(e.target instanceof HTMLInputElement&&e.target.type==='search')return
       const k=e.code,mode=this.mode()
-      if(mode==='panel'&&el('panel').dataset.tab==='library'&&/^(Digit|Numpad)[1-8]$/.test(k)){
+      const tab=mode==='panel'?el('panel').dataset.tab:undefined
+      if(tab==='shop'&&k==='KeyL'){
         e.preventDefault()
-        if(!e.repeat)this.act('bookKey.'+k.slice(-1))
+        if(!e.repeat)this.act('latteStart')
+        return
+      }
+      if(tab==='latte'&&!(e.target instanceof HTMLButtonElement&&k==='Space'&&e.target.matches(':focus-visible'))){
+        const cmd=k.startsWith('Arrow')?'cupArrow.'+k.slice(5):k==='Space'?'cupPen':
+          /^(Digit|Numpad)[1-4]$/.test(k)?'cupPick.'+(Number(k.slice(-1))-1):k==='Backspace'?'cupUndo':''
+        if(cmd){
+          e.preventDefault()
+          if(!e.repeat||k.startsWith('Arrow'))this.act(cmd)
+          return
+        }
+      }
+      if((tab==='library'||tab==='print')&&/^(Digit|Numpad)[1-8]$/.test(k)){
+        e.preventDefault()
+        if(!e.repeat)this.act(tab==='print'?'swap.'+(Number(k.slice(-1))-1):'bookKey.'+k.slice(-1))
         return
       }
       if(mode==='panel'&&el('panel').dataset.tab==='street'&&k.startsWith('Arrow')){
@@ -46,7 +61,12 @@ export class Input{
         if(!e.repeat)this.act('orient.'+directionKeys[k])
         return
       }
-      if(mode==='camera'&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(k)){
+      if(mode==='drone'&&/^(Digit|Numpad)[1-6]$/.test(k)){
+        e.preventDefault()
+        if(!e.repeat)this.act('airGo.'+(Number(k.slice(-1))-1))
+        return
+      }
+      if((mode==='camera'||mode==='drone')&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(k)){
         e.preventDefault()
         if(!e.repeat)this.act(k==='Equal'||k==='NumpadAdd'?'photoPlus':'photoMinus')
         return
@@ -61,6 +81,11 @@ export class Input{
         if(!e.repeat)this.act('dish.'+(Number(k.slice(-1))-1))
         return
       }
+      if(mode==='game'&&this.g.swim?.phase==='select'&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(k)){
+        e.preventDefault()
+        if(!e.repeat)this.act('swimPool.'+Number(k==='KeyD'||k==='ArrowRight'))
+        return
+      }
       if(mode==='concert'){
         const action:Record<string,string>={KeyF:'beat0',KeyJ:'beat1',ArrowLeft:'beat0',ArrowRight:'beat1',
           Space:'concertPause',Escape:'escape',Enter:'enter',NumpadEnter:'enter',KeyN:'music',Tab:'concertLevel'}
@@ -72,7 +97,7 @@ export class Input{
       if(!keys[k]&&!controlKeys.includes(k))return
       if((e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)&&k.startsWith('Arrow'))return
       if(mode!=='game'&&k==='Tab')return
-      if((mode==='panel'||mode==='title'||mode==='album')&&['Enter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+      if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&['Enter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
       e.preventDefault()
       if(e.repeat)return
       this.unlock()
@@ -93,10 +118,10 @@ export class Input{
     const canvas=el('game')
     canvas.addEventListener('contextmenu',e=>e.preventDefault())
     canvas.addEventListener('pointerdown',e=>{
-      if(!['game','camera'].includes(this.mode()))return
+      if(!['game','camera','drone'].includes(this.mode()))return
       e.preventDefault();canvas.setPointerCapture(e.pointerId)
       const point=viewport.point(e)
-      if(e.pointerType==='touch'&&this.mode()==='game'&&point.x<viewport.width*.43&&point.y>viewport.height*.33&&this.joy.id<0){
+      if(e.pointerType==='touch'&&this.mode()!=='camera'&&point.x<viewport.width*.43&&point.y>viewport.height*.33&&this.joy.id<0){
         this.stickDown(e,true);return
       }
       this.fingers.set(e.pointerId,point)
@@ -111,23 +136,23 @@ export class Input{
       if(this.fingers.size===2){
         const [a,b]=this.fingers.values(),d=hypot(a.x-b.x,a.y-b.y)
         if(!this.lastDist||abs(d-this.lastDist)>12){
-          if(this.lastDist)this.rig.scroll(this.lastDist-d)
+          if(this.lastDist)this.scroll(this.lastDist-d)
           this.lastDist=d
         }
       }else if(this.fingers.size===1){
         const k=e.pointerType==='touch'?1.35:1
-        this.rig.rotate(dx*k,dy*k)
+        this.rotate(dx*k,dy*k)
       }
     })
     canvas.addEventListener('wheel',e=>{
-      if(['game','camera'].includes(this.mode())){e.preventDefault();this.rig.scroll(e.deltaY)}
+      if(['game','camera','drone'].includes(this.mode())){e.preventDefault();this.scroll(e.deltaY)}
     },{passive:false})
     this.stick.addEventListener('pointerdown',e=>{
       if(this.joy.id>=0)return
       e.preventDefault();this.stick.setPointerCapture(e.pointerId);this.stickDown(e,false)
     })
     this.stick.addEventListener('pointermove',e=>this.stickMove(e))
-    for(const b of document.querySelectorAll<HTMLButtonElement>('#actions button,#shoot-hoop,#cast-plane,#rc-buttons button[data-key]')){
+    for(const b of document.querySelectorAll<HTMLButtonElement>('#actions button,#shoot-hoop,#swim-stroke,#swim-free button[data-key],#cast-plane,#rc-buttons button[data-key],#air-hands button[data-key]')){
       b.addEventListener('pointerdown',e=>{
         e.preventDefault();b.setPointerCapture(e.pointerId)
         const k=b.dataset.key!
@@ -189,11 +214,13 @@ export class Input{
   private press(k:string){
     const m=this.mode()
     if(this.down.has(k))return
+    if(m==='drone'&&k==='KeyE'){this.down.add(k);return}
+    if(m==='drone'&&k==='Space'){this.act('snap');return}
     if(keys[k]){this.act(keys[k]);return}
     if(m==='wave'&&k==='Space'){this.act('snap');return}
     if(m==='camera'&&k==='Space'){this.act('snap');return}
     if(m==='title'&&k==='Space'){this.act('start');return}
-    if(m!=='game'&&m!=='camera')return
+    if(m!=='game'&&m!=='camera'&&m!=='drone')return
     if(k==='KeyQ'&&this.g.p.ride){if(m==='game')this.g.horn();return}
     if(k==='Space')this.jump=true
     this.down.add(k)
@@ -207,17 +234,38 @@ export class Input{
     this.jump=this.release=false
     this.clearStick()
     this.g.hoops?.cancelCharge()
-    for(const b of document.querySelectorAll('#touch .held,#shoot-hoop.held,#cast-plane.held,#rc-buttons .held'))b.classList.remove('held')
+    for(const b of document.querySelectorAll('#touch .held,#shoot-hoop.held,#swim-stroke.held,#swim-free .held,#cast-plane.held,#rc-buttons .held,#air-hands .held'))b.classList.remove('held')
+  }
+  private scroll(delta:number){
+    const f=this.g.aerial
+    if(f)f.zoom(clamp(delta*.062,-8,8))
+    else this.rig.scroll(delta)
+  }
+  private rotate(x:number,y:number){
+    const f=this.g.aerial
+    if(!f){this.rig.rotate(x,y);return}
+    const sensitivity=.00395*this.g.options.sensitivity*clamp(f.fov/55,.42,1)
+    f.turn(x*sensitivity,y*sensitivity)
+  }
+  pilot(){
+    const on=(s:string)=>Number(this.down.has(s))
+    return {
+      x:axis(on('KeyD'),on('KeyA'))||this.joy.u,
+      forward:axis(on('KeyW'),on('KeyS'))||this.joy.v,
+      lift:axis(on('KeyE'),on('KeyQ')),
+      fast:!!(on('ShiftLeft')||on('ShiftRight'))
+    }
   }
   look(dt:number){
+    if(this.g.swim)return
     const on=(s:string)=>Number(this.down.has(s))
     const inVehicle=this.mode()==='game'&&(this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open)
     const x=on('ArrowRight')-on('ArrowLeft'),y=on('ArrowDown')-on('ArrowUp')
-    if(!inVehicle&&(x||y))this.rig.rotate(x*dt*447,y*dt*300)
+    if(!inVehicle&&(x||y))this.rotate(x*dt*447,y*dt*300)
   }
   sample():Controls{
     const input=neutral(this.rig.yaw),on=(s:string)=>Number(this.down.has(s))
-    const vehicle=this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open
+    const vehicle=this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open||this.g.swim?.free
     const left=axis(on('KeyD'),on('KeyA')),fwd=axis(on('KeyW'),on('KeyS'))
     const dx=left||this.joy.u||(vehicle?axis(on('ArrowRight'),on('ArrowLeft')):0)
     const dy=fwd||this.joy.v||(vehicle?axis(on('ArrowUp'),on('ArrowDown')):0)

@@ -1,70 +1,21 @@
 import {outpatientHall} from './outpatientHall'
-import {Front,fronts} from '../core/front'
-import {entryU,medical,wing,wards} from '../../world/buildings/clinic'
+import {hospitalShell} from './hospitalShell'
+import {Front} from '../core/front'
+import {entryU,medical,wing,outpatientBlock} from '../../world/buildings/clinic'
 import {windowPane,aircon,letters,ledStrip,type Zone} from '../retail/shopfront'
 import {PI,sample,cos,sin} from '../../math'
 
 export const hospitalFront=new Front(medical.a,medical.b)
 const chalk='#e9e6de',aluminum='#d1d5d6',basalt='#544c49',dark='#283337'
 export function outpatient(k:Zone){
-  const {g,stone,wall,steel,finish,metal,little,signs}=k
+  const {g,stone,steel,finish,metal,little,signs}=k
   const f=hospitalFront
   const cream='#ded9d1'
-  // Main volume, deep court and low side wing. Keep the upper parts of
-  // the party wall, but never draw coincident windows inside the seam.
-  for(const [j,slab] of wards.entries()){
-    const {h,p}=slab,levels=j?2:3,story=h/levels
-    g.floor(p,h,'#97958d')
-    for(const side of fronts(p)){
-      const l=side.len,m=l/2
-      const a=medical.toLocal(...side.start),b=medical.toLocal(...side.end)
-      const seam=Math.abs(a.u-wing)<.05&&Math.abs(b.u-wing)<.05
-      const isEntrance=Math.abs(a.d)+Math.abs(b.d)<.059
-      if(seam){
-        if(!j)side.face(wall,m,(h+wards[1].h)/2,0,l,h-wards[1].h,cream,3.48)
-        continue
-      }
-      if(isEntrance&&!j)side.face(wall,m,(h+4.36)/2,0,l,h-4.36,'#c7c2b7',3.48)
-      else side.face(wall,m,h/2,0,l,h,cream,3.48)
-      side.box(g,m,h,.027,l+.064,.122,.286,'#9b978d')
-      if(!isEntrance||j)side.box(g,m,.177,.06,l,.35,.134,'#85827f')
-      if(isEntrance||l<2.39)continue
-      const count=Math.max(1,Math.round(l/3.6)),bay=l/count
-      for(let floor=0;floor<levels;floor++){
-        const y=floor*story+2.059
-        if(floor)side.box(g,m,floor*story,.07,l,.149,.18,'#c4bcae')
-        for(let i=0;i<count;i++){
-          const u=(i+.5)*bay,w=bay*(j?.61:.66)
-          windowPane(side,k,u,y,.076,w,1.917,false)
-          side.box(finish,u,y+.422,.094,w,.059,.059,aluminum)
-          side.box(finish,u,y,.089,.053,1.929,.067,aluminum)
-          if(i%3===1)aircon(side,k,u+w*.635,y-.742,.21,.97)
-        }
-      }
-    }
-  }
-  // Flat roof membranes, drainage joints, cap stones and service pipes.
-  for(const [l,stop,d,e,h] of [[-12.26,-.61,-57.5,-8.72,12.51],[.04,38.02,-57.44,-47.59,12.51],
-    [32.14,45.08,-46.98,-.53,12.51],[.23,10.22,-20.12,-.159,12.51],[10.69,25.08,-26.61,-.31,8.28]]){
-    for(let j=d;j<e;j+=3.17)f.box(finish,(l+stop)/2,h+.012,j,stop-l,.021,.052,'#878681')
-    for(let j=l;j<stop;j+=3.17)f.box(finish,j,h+.012,(d+e)/2,.048,.022,e-d,'#838480')
-    for(let j=0;j<2;j++)f.line(finish,[l+.42+j*.294,h+.261,d+.32],[l+.42+j*.294,h+.261,e-.32],.073,'#a7a6a2')
-    for(let j=d+.39;j<e-.21;j+=3.21)f.box(finish,l+.51,h+.156,j,1.06,.214,.135,'#706d67')
-  }
-  for(const [u,d] of [[-6.13,-17.15],[31.76,-50.06],[38.44,-22.35]]){
-    f.box(g,u,13.12,d,4.13,1.27,3.82,'#aaa498')
-    f.box(g,u,13.86,d,4.34,.262,4.08,'#c1bab2')
-    for(const i of [-1,1]){
-      f.box(finish,u+i,14.26,d,1.64,.778,1.91,'#dad4ca')
-      const [x,z]=medical.pt(u+i,d)
-      finish.pole(x,14.623,z,.688,.688,.067,'#464b49',9)
-      for(let m=-4;m<=4;m++)f.box(little,u+i+.157*m,14.715,d,.027,.016,1.46,'#bfbeb6')
-    }
-  }
-  // Continuous glazed bands on the two floors above the lobby.
+  hospitalShell(f,k)
+  // Continuous glazed bands on the three floors above the lobby.
   const mid=wing*.5
-  for(let i=0;i<2;i++){
-    const base=4.57+i*3.82
+  for(let i=0;i<3;i++){
+    const base=4.57+i*3.697
     f.box(g,mid,base+.88,.099,wing+.07,1.795,.35,'#c6beb3')
     f.box(g,mid,base+.055,.17,wing+.11,.116,.382,'#87857e')
     f.box(g,mid,base+2.637,.055,wing-.235,1.729,.137,dark)
@@ -77,12 +28,10 @@ export function outpatient(k:Zone){
     }
     f.box(g,mid,base+3.61,.142,wing+.105,.431,.331,cream)
   }
-  f.box(g,mid,12.213,.13,wing+.29,.673,.565,'#b6b0a5')
-  f.box(g,2.61,12.665,-4.436,4.8,1.44,3.679,'#b9b3ac')
-  f.box(g,2.61,13.436,-4.436,5.10,.18,3.859,'#989489')
+  f.box(g,mid,outpatientBlock.h-.214,.13,wing+.29,.556,.565,'#b6b0a5')
   for(let j=0;j<2;j++){
     const u=.365+j*9.81
-    f.box(g,u,7.01,.278,.148,5.949,.142,cream)
+    f.box(g,u,9.561,.278,.148,10.837,.142,cream)
   }
   letters(f,k,5.226,5.514,.335,6.01,1.217,'浙大医院','#9e3e31','#6e413d','800',.24)
   letters(f,k,5.745,9.54,.321,3.076,.964,'门诊部','#fbf5e6','#86715a','600')
@@ -122,7 +71,7 @@ export function outpatient(k:Zone){
   }
   for(let i=0;i<4;i++)f.box(g,a,.052+i*.029,1.228,7.11,.037,3.088-i*.258,i%2?'#c7c2bb':'#bcb9b2')
   f.panel(signs,a-2.822,1.662,.884,.335,.481,'门诊',{color:'#37617d',bg:'#f4f6f4',width:96})
-  // The two-storey bay and the post-supported bicycle awning.
+  // The low service block meets the outpatient tower at the bicycle awning.
   const w=f.len-wing,center=wing+w/2
   f.box(g,center,4.108,.172,w,.346,.393,'#d1c9ba')
   f.box(steel,center,4.107,1.116,w+.587,.182,2.182,'#b3afaa')
@@ -133,15 +82,15 @@ export function outpatient(k:Zone){
   }
   for(const [i,s] of [1.12,3.61,6.2,9.72,12.39,14.386].entries()){
     const u=wing+s,ww=[1.242,1.882,1.253,2.154,1.67,1.26][i]
-    windowPane(f,k,u,6.24,.061,ww,1.774,false)
-    f.box(finish,u,6.564,.125,ww,.051,.065,aluminum)
-    f.box(finish,u,6.245,.125,.056,1.747,.059,aluminum)
     if(i===1||i===4){aircon(f,k,u-.396,2.4,.278);continue}
     windowPane(f,k,u,1.794,.067,ww,1.57,false)
     for(let j=-3;j<=3;j++)f.box(little,u+ww*j/8,1.813,.144,.024,1.514,.035,'#626761')
   }
   f.wire(metal,11.27,17.73,2.975,.73,.14,.018,'#43423c')
-  f.box(g,15.644,1.354,.115,1.245,2.612,.219,'#3d4141')
+  f.box(g,15.644,1.354,.115,1.245,2.612,.219,'#183d43')
+  f.box(metal,16.068,1.28,.249,.043,.419,.049,aluminum)
+  letters(f,k,15.681,4.593,1.969,3.056,.652,'辅助用房','#ac5657','#6c4242','700')
+  for(const u of [14.49,15.27,16.067,16.85])f.box(metal,u,4.354,1.903,.042,.929,.051,'#554b4a')
   forecourt(k)
 }
 

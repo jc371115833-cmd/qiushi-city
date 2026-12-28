@@ -1,3 +1,4 @@
+import {cherryHeight} from './scenery/cherryBank'
 import {embankment} from './streets/hillRoads'
 import {gardenContour,parkDeck} from './scenery/hollow'
 import {padY,benchSeam,westBench} from './grades'
@@ -172,7 +173,7 @@ export function landscapeY(x:number,z:number){
 import {courtStep} from './buildings/westCourts'
 export function groundY(x:number,z:number){
   if(z>=-552){
-    const h=padY(x,z)
+    const h=cherryHeight(x,z)||padY(x,z)
     return z< -397&&z> -462&&x>453&&x<502?Math.max(h,courtStep(x,z)):h
   }
   const t=onWalk(x,z)
@@ -184,7 +185,7 @@ export function gardenY(x:number,z:number){
   const w=onWalk(x,z)
   return unclipped(x,z)-(w ? .229*smooth((2.93-w.d)/1.48) : 0)
 }
-function atSlope(x:number,z:number){return Math.max(drape(x,z),parkDeck(x,z))}
+function atSlope(x:number,z:number){return cherryHeight(x,z)||Math.max(drape(x,z),parkDeck(x,z))}
 export function grade(x:number,z:number,yaw:number,length=1){
   if(!Number.isFinite(yaw))return 0
   const u=Math.sin(yaw)*length,v=-Math.cos(yaw)*length

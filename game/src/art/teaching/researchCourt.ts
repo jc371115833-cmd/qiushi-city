@@ -1,6 +1,8 @@
-import {ninth,tenth,eighteenth,control,engineering,labs,labRoofs,labBays,bushes,type Lab} from '../../world/buildings/researchCourt'
+import {labGarden} from './eighteenGarden'
+import {ninth,tenth,eighteenth,control,engineering,labs,labRoofs,labBays,type Lab} from '../../world/buildings/researchCourt'
 import {Front} from '../core/front'
 import {type ShopKit,type Zone,letters} from '../retail/shopfront'
+import {copperTile} from './eighteenWindows'
 import {labWindow} from './labWindows'
 import {labRibbon,labGlass} from './labGlass'
 import {labEntry} from './labEntry'
@@ -13,7 +15,7 @@ function envelope(k:Zone,b:Lab){
   for(let edge=0;edge<p.length;edge++){
     const f=new Front(p[(edge+1)%p.length],p[edge])
     const a=f.len*.5,trim=b===eighteenth?'#80523b':bone
-    const tile=b===ninth?(edge>=8&&edge<=19?'#d7b799':'#f2e2d1'):b===eighteenth?'#955e48':b===tenth?'#fcfbf5':white
+    const tile=b===ninth?(edge>=8&&edge<=19?'#d7b799':'#f2e2d1'):b===eighteenth?'#fffdfb':b===tenth?'#fcfbf5':white
     f.face(k.wall,a,h*.5-.57,0,f.len,h+1.14,tile,b===eighteenth?4.15:2.967)
     f.box(k.g,a,.048,.052,f.len,.711,.128,b===eighteenth?'#857870':'#b9b5a8')
     f.box(k.g,a,h-.153,-.011,f.len+.043,.26,.36,trim)
@@ -77,19 +79,12 @@ function engineeringAtrium(k:Zone,f:Front){
   }
   letters(f,k,m,4.204,.808,5.73,.684,'工程控制中心楼','#ead5a8','#534237')
 }
-function topiary(k:Zone,f:Front){
-  for(const [i,{u,d}] of bushes.entries()){
-    const [x,,z]=f.at(u,0,d)
-    f.box(k.stucco,u,.134,d,3.42,.364,2.673,'#c5b49f',1.74)
-    f.box(k.green,u,.436,d,3.117,.73,2.344,'#68934b')
-    k.green.ellipsoid(x,.948,z,1.117,1.029,1.085,i%2?'#547e44':'#506f3b',10,6)
-  }
-}
 export function researchCourt(shops:ShopKit){
   let clock:(hour:number,night:number)=>void
   for(const b of labs){
     const f=new Front(b.f.a,b.f.b)
     shops.zone(f,k=>{
+      if(b===eighteenth)k.wall=k.surface(copperTile())
       envelope(k,b)
       roofKit(k,b)
       for(const bay of labBays)if(bay.b===b){
@@ -105,7 +100,7 @@ export function researchCourt(shops:ShopKit){
       if(b===control)controlStair(k,f)
       if(b===engineering)engineeringAtrium(k,f)
       if(b===tenth)clock=campusClock(f,k)
-      if(b===eighteenth)topiary(k,f)
+      if(b===eighteenth)labGarden(k,f)
       labEntry(k,f,b)
     },b===ninth||b===tenth?102:86)
   }

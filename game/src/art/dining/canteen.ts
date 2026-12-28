@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,Geo,canvasMap} from '../core/mesh'
+import type {Visitor} from '../core/doorStrips'
 import {Front} from '../core/front'
 import {canteenFront} from './canteenFront'
 import {dinerFinish} from './dinerFinish'
@@ -58,9 +59,10 @@ export function canteen(s:Surfaces){
   decor.finish(inside,false,false)
   small.finish(tiny,false,false)
   root.add(inside,tiny)
-  return {root,update(x:number,z:number,night:number){
+  return {root,update(x:number,z:number,night:number,dt:number,visitor?:Visitor){
     m.night.value=night
-    shell.visible=(x-505)**2+(z+244)**2<158**2
+    shell.details.visible=(x-505)**2+(z+244)**2<158**2
+    if(shell.details.visible)shell.swing(dt,visitor)
     inside.visible=(x-505)**2+(z+244)**2<118**2
     tiny.visible=inside.visible&&inDiner(x,z,35)
   }}

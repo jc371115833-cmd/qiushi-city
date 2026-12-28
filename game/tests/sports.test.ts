@@ -5,7 +5,8 @@ import {Navigator} from '../src/navigation/navigation'
 import {PLACES} from '../src/world/places'
 import {dist,boxOf,inPoly,vec} from '../src/math'
 import {sites} from '../src/world/survey'
-import {tennis,shortPool,gameLights} from '../src/world/sports/sportSites'
+import {trainingPool} from '../src/world/sports/swimming'
+import {tennis,gameLights} from '../src/world/sports/sportSites'
 
 const w=new Campus(),nav=new Navigator(w)
 test('the six point-surveyed tennis nets are at the newer marks and each playing half is accessible',()=>{
@@ -24,7 +25,7 @@ test('the six point-surveyed tennis nets are at the newer marks and each playing
 })
 test('the outdoor basins are distinct, with a clear entry and a walkway between them',()=>{
   assert.equal(w.hit(sites.swim.x,sites.swim.z,.4)?.tag,'水池')
-  const small=boxOf(shortPool)
+  const small=boxOf(trainingPool.outline)
   assert.equal(w.hit(small.x,small.z,.4)?.tag,'水池')
   for(const [x,z] of [[220,-28.35],[248.3,-22],[248.3,-15],[248.3,-5]]){
     assert.equal(w.hit(x,z,.7),null)

@@ -33,7 +33,7 @@ export function dinerFinish(){
         float contact=abs(h-(high?4.889:.071));
         float side=min(d,17.8-d);
         float sky=exp(-.376*max(.0,side))*(1.-.91*insideNight);
-        float exitGlow=exp(-.237*length(vec2(u,d-8.9)));
+        float exitGlow=exp(-.237*length(vec2(u,d-8.9)))*(1.-.86*insideNight);
         float wallDistance=min(min(u,54.6-u),side);
         float occlusion=.63+.37*smoothstep(.0,.729,max(0.,wallDistance)+.913*contact);
         float edge=exp(-6.2*contact)*(1.-abs(n.y));
@@ -42,18 +42,19 @@ export function dinerFinish(){
         float bar=high?exp(-.185*abs(u-3.22)):exp(-.354*abs(d-12.11));
         float lamp=abs(fract(.25*u+.5)-.5)*4.;
         float dotGlow=.261*exp(-.96*lamp*lamp);
-        vec3 energy=high?vec3(.598,.546,.486):vec3(.724,.688,.661);
+        vec3 energy=high?vec3(.598,.546,.486):vec3(.446,.402,.362);
         vec3 warm=high?vec3(1.,.817,.596):vec3(1.,.919,.81);
-        energy+=warm*(.169*middle+.329*bar+dotGlow);
-        energy+=vec3(.784,.892,1.)*(sky*(high?1.023:1.16)+exitGlow*1.57);
-        if(high&&h>8.383)energy+=vec3(.73,.815,.929)*(.63+.353*dotGlow);
+        energy+=warm*(.181*middle+.496*bar+dotGlow);
+        energy+=vec3(.784,.892,1.)*(sky*(high?1.023:.786)+exitGlow*.874);
+        if(high&&h>8.383)energy+=vec3(.73,.815,.929)*(.457+.257*dotGlow)*(1.-.536*insideNight);
+        if(high)energy*=mix(vec3(1.),vec3(1.07,.893,.721),insideNight);
         outgoingLight*=energy*face*occlusion*(1.-.362*edge);
         outgoingLight/=1.+.318*outgoingLight;
         if(n.y>.956&&contact<.017){
           float reflection=pow(max(0.,1.-abs(eye.y)),3.);
           float streak=exp(-18.*lamp*lamp);
           float slit=exp(-.8*abs(d-8.9));
-          float gloss=high?.241:.227;
+          float gloss=high?.241:.176;
           outgoingLight+=reflection*gloss*(vec3(.637,.84,1.)*(sky+slit*exitGlow+.25*slit)+warm*(.088+.184*streak+.136*bar));
         }
         #include <opaque_fragment>
@@ -83,6 +84,6 @@ export function dinerFinish(){
     c.fillStyle='#594f465d';c.fillRect(0,0,512,.91);c.fillRect(0,0,.91,512)
   }))
   return {night,room:make(),wood:make(grain),stone:make(tile),lit:basicMat({side:T.DoubleSide,fog:false}),
-    glass:basicMat({side:T.DoubleSide,transparent:true,opacity:.22,depthWrite:false,color:0xf2ffff})}
+    glass:basicMat({side:T.DoubleSide,transparent:true,opacity:.116,depthWrite:false,color:0xf2ffff})}
 }
 export type DinerFinish=ReturnType<typeof dinerFinish>

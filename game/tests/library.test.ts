@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Campus} from '../src/world/campus'
+import {crown,copperRoof,endWalls,roofTiers} from '../src/world/buildings/libraryCrown'
 import {Game} from '../src/game'
 import {abovePad,padY} from '../src/world/grades'
 import {insideLibrary,libPoint,levels,flights,localLibrary,rangeMark,type Floor} from '../src/world/buildings/library'
@@ -21,6 +22,30 @@ function walk(g:Game,v:Local,fast=false){
   drive(p,{...neutral(heading(p,b)),forward:Math.min(1,len*1.67),fast},dt,w,()=>{},false,false)
   assert.ok(p.grounded,'fell off at '+JSON.stringify(localLibrary(p)))
 }
+test('the rooftop supports the player on the hip, stepped terraces, raised end walls and portico',()=>{
+  const g=new Game(w),p=g.p
+  assert.equal(copperRoof(crown.x,crown.peakZ),crown.peak)
+  assert.equal(copperRoof(crown.x,crown.front),crown.eave)
+  assert.equal(copperRoof(crown.x,crown.rear-.3),-Infinity)
+  function land(x:number,z:number,h:number){
+    const base=padY(x,z)
+    Object.assign(p,{x,z,y:base+39,vx:0,vz:0,vy:-6,grounded:false})
+    for(let i=0;i<150;i++)drive(p,neutral(0),dt,w,()=>{},false,false)
+    assert.ok(p.grounded)
+    assert.ok(Math.abs(abovePad(p)-h)<.012,`${x}, ${z} at ${abovePad(p)} m instead of ${h} m`)
+    assert.ok(dist(p,{x,z})<.003)
+  }
+  land(crown.x,crown.peakZ,crown.peak)
+  for(const [x,z] of [[12,-525],[2,-530],[-6,-516]])land(x,z,copperRoof(x,z))
+  land(22,-526,roofTiers[0].top)
+  land(14.5,-532,roofTiers[1].top)
+  land(2,-512,9.711)
+  for(const {x,z,d,h} of endWalls){
+    land(x,z,h)
+    assert.equal(w.hit(x,z+d/2+.44,.32),null)
+    assert.equal(w.hit(x,z+d/2+.16,.32)?.tag,'图书馆端墙')
+  }
+})
 test('all library flights can be walked up and down without jumping',()=>{
   for(const s of flights.slice(1)){
     const sign=Math.sign(s.to-s.from),g=new Game(w)

@@ -27,6 +27,18 @@ export class Driver {
       this.nextReport=this.elapsed+4
       this.logs.push(`${this.elapsed.toFixed(1)} ${[p.x,p.y,p.z].map(v=>v.toFixed(0))} yaw ${wrap(p.yaw).toFixed(1)} speed ${p.speed.toFixed(1)} goal ${goal.label} ${id==='escape'?a.cones+' cones, '+g.heat.toFixed(1)+' heat, cooldown '+g.cooling.toFixed(1):id==='soup'?a.spilled.toFixed(0)+'% spilt':''}`)
     }
+    if(a.meetup){
+      if(a.meetup.greeting)return c
+      if(!a.index&&!a.meetup.shared)g.interact()
+      if(a.index>0&&p.ride){g.interact();this.route=[];return c}
+      if(a.index===2&&a.meetup.atStair(p)){
+        this.goal=goal.label
+        if(a.meetup.found(p)){g.interact();return c}
+        if(!a.meetup.guiding)g.interact()
+        c.forward=1
+        return c
+      }
+    }
     if(a.cargo){
       const d=a.cargo.gap(p),angle=a.cargo.direction(p)
       c.jump=c.brake=a.cargo.ready(p)&&d<.279
@@ -103,7 +115,9 @@ export class Driver {
     if(goal.kind==='drop'||goal.kind==='passenger')speed=min(speed,d<5?2.45:Math.sqrt((d-4)*14))
     c.forward=sp<speed?1:sp>speed+1?-1:0
     c.x=clamp(err*1.56,-1,1)
-    if(id==='cats'){c.x=0;c.forward=1;c.fast=true;c.yaw=heading(p,target)}
+    if(id==='cats'||a.meetup&&!p.ride){
+      c.x=0;c.forward=1;c.fast=true;c.yaw=heading(p,target)
+    }
     this.stuck=sp<1.52?this.stuck+1/60:0
     if(this.stuck>.76){
       this.route=[]

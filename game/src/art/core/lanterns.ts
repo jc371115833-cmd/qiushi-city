@@ -1,5 +1,8 @@
 import * as T from 'three'
+import {gardenLamps,lanternY} from '../../world/scenery/cherryBank'
 import {countdown,relayLights} from '../../world/scenery/anniversary'
+import {gardenLights} from '../../world/scenery/jadePond'
+import {DEPTH,dxy,pineLights,westLights} from '../../world/dining/dining'
 import {groundY} from '../../world/relief'
 import {flow,polymer,westLabs,works,foundry} from '../../world/buildings/westLabs'
 import {entryU,medical} from '../../world/buildings/clinic'
@@ -40,8 +43,15 @@ export function lampData(world:Pick<Campus,'lamps'>){
     }
   }
   for(const lamp of world.lamps)point(lamp,6.33,1)
+  for(const p of gardenLights)point(p,.774,.267)
+  for(const lamp of gardenLamps)point(lamp,lanternY,.537)
   // Existing lamps at the gate and under shop canopies. Group neighbouring
   // ceiling bulbs to approximate their footprint without adding point lights.
+  for(const {u,d} of pineLights)point(dxy(u,d),4.351,.753)
+  // Each three-lantern row shares a light. Keeping the two facing rows
+  // together in the grid prevents bright seams across the entry paving.
+  for(const side of [-1,1])point(dxy(-westLights[1],DEPTH*.5+side*3.18),1.154,.382)
+  for(const u of [21.57,25.346,29.326,34.194,41.893,48.921])point(dxy(u,-1.953),3.8,.492)
   for(const p of relayLights)point(p,3.238,.613)
   point(countdown,1.116,.127)
   for(const x of [-3.37,3.37])point({x,z:0},5.986,.96)

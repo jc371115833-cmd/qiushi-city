@@ -1,6 +1,7 @@
 import {driverEye,driverFov,driverPitch,bodyRoll} from './driverView'
 import type {Ride} from '../state'
 import {seventh,towerTop} from '../world/buildings/hillHalls'
+import {swimShot} from './swimCamera'
 import {courseCamera} from '../activities/sports/downhill'
 import {padY,abovePad} from '../world/grades'
 import * as T from 'three'
@@ -8,15 +9,21 @@ import {lensMm,lensAngle} from '../activities/study/eagle'
 import {grade,groundY} from '../world/relief'
 import {Game} from '../game'
 import {type City} from '../art/city'
-import {PI,cos,sin,clamp,heading,abs,min,max,turn,ease,wrap,move,dist,lerp} from '../math'
+import {PI,cos,sin,clamp,heading,abs,min,max,turn,ease,wrap,move,dist,lerp,smooth} from '../math'
 import {vehicleSpecs} from '../simulation/vehicleSpecs'
-import {PHOTOS} from '../world/places'
+import {PHOTOS,blossomShot} from '../world/places'
+import {SpringPortrait} from './springPortrait'
+import {meetingFriend} from '../activities/study/meetup'
+import {blocksWorksLens} from '../world/buildings/worksStair'
 import {cedarInView} from '../world/streets/mainEntrance'
+import {poolAudience} from '../world/buildings/libraryPools'
+import {inWard} from '../world/buildings/clinic'
 import {inShop} from '../world/streets/service'
 import {inFirst} from '../world/dining/refectory'
 import {RCLens} from '../art/vehicles/rcLens'
 import {defenseShot} from '../art/science/paperLesson'
 import {inMathHall} from '../world/buildings/mathCentre'
+import {oldFoyer} from '../world/buildings/gateHalls'
 import {inAtrium} from '../world/buildings/bme'
 import {inFourth} from '../world/dining/fourth'
 import {inEthnic} from '../world/dining/ethnic'
@@ -33,6 +40,7 @@ export class CameraRig{
   shake=0
   manual=0
   photo=false
+  portrait:SpringPortrait|null=null
   hidden=false
   photoZoom=1
   private normalFov=54
@@ -70,10 +78,19 @@ export class CameraRig{
     if(this.photo)this.photoZoom=clamp(this.photoZoom+f*.115,.21,2.95)
     else this.zoom=clamp(this.zoom+f*.109,.64,1.77)
   }
-  openPhoto(){
+  openPhoto(blossom=false){
     this.restore={yaw:this.yaw,pitch:this.pitch}
     this.photo=true;this.photoFov=54;this.photoZoom=1.24;this.hidden=false
     const g=this.game.goal,p=this.game.p
+    this.portrait=blossom?new SpringPortrait():null
+    if(this.portrait){
+      this.yaw=this.portrait.angle(p,this.city.camera.aspect)
+      this.pitch=this.city.camera.aspect<.9?-.058:-.093
+      this.photoFov=44
+      this.photoZoom=.667
+      this.initial=true
+      return
+    }
     const place=g?.kind==='photo'&&g.ref!==undefined?PHOTOS[g.ref]:
       PHOTOS.filter(v=>dist(p,v)<v.far-1&&dist(p,v)>v.near-6&&(!v.night||this.city.sky.night>=.41)&&abs(wrap(heading(p,v)-this.yaw))<.68)
         .sort((a,b)=>dist(p,a.from)-dist(p,b.from))[0]
@@ -88,10 +105,11 @@ export class CameraRig{
     this.initial=true
   }
   closePhoto(){
-    this.photo=false;this.hidden=false
+    this.photo=false;this.hidden=false;this.portrait=null
     this.snap(this.restore.yaw,this.restore.pitch)
   }
   framed(){
+    if(this.portrait)return blossomShot
     const {camera,world}=this.city
     const goal=this.game.goal
     let best=-1,err=Infinity
@@ -105,7 +123,7 @@ export class CameraRig{
       for(let u=2;u<d*.73;u+=2){
         const t=u/d
         const hit=world.hit(lerp(x,v.x,t),lerp(z,v.z,t),.12,lerp(y,v.y,t),.2,false)
-        if(hit&&['楼宇','周亦卿楼','永谦数学大楼','清水砖墙','邵逸夫科学馆','玻璃幕墙','117 报告厅','银幕墙'].includes(hit.tag))return
+        if(hit&&['楼宇','周亦卿楼','永谦数学大楼','清水砖墙','邵逸夫科学馆','玻璃幕墙','117 报告厅','银幕墙','智泉楼厅','智泉外廊'].includes(hit.tag))return
       }
       const k=abs(pt.x)+abs(pt.y)-(goal?.kind==='photo'&&i===goal.ref?3:dist(this.game.p,v.from)<5?.63:0)
       if(k<err){err=k;best=i}
@@ -137,6 +155,7 @@ export class CameraRig{
     }
     this.rcLens.reset()
     if(this.game.seminar.round){defenseShot(camera,this.game.seminar.round);this.initial=true;return}
+    if(this.game.swim){swimShot(camera,this.game.swim);this.initial=true;return}
     if(this.game.hoops){
       const r=this.game.hoops,target=r.hoop,phone=camera.aspect<.89
       this.yaw=r.player.yaw
@@ -202,6 +221,13 @@ export class CameraRig{
       this.yaw=turn(this.yaw,this.game.hike.direction(p),8.18,dt)
       this.pitch=ease(this.pitch,first?-.296:-.15,3.05,dt)
     }
+    const meetup=this.game.active?.meetup
+    if(!photo&&meetup?.greeting){this.greeting(camera);return}
+    if(!photo&&meetup?.guiding&&this.manual<=0&&!lookBack){
+      if(!first&&meetup.found(p)){this.greeting(camera);return}
+      this.yaw=turn(this.yaw,heading(p,meetup.corner),8.613,dt)
+      this.pitch=ease(this.pitch,meetup.corner.y-p.y>.52?first?-.262:-.096:.136,5.31,dt)
+    }
     const descent=!photo&&this.game.active?.descent
     if(descent){
       const ahead=courseCamera(descent.d)
@@ -227,28 +253,41 @@ export class CameraRig{
     if(this.game.tower.guiding&&!photo&&!first&&!lookBack&&this.manual<=0){
       this.watchSteps(dt,camera);return
     }
-    const y=first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading?1.274:1.638):photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
-    const offset=first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
+    const inFoyer=oldFoyer.inside(p,.41)
+    // Raise the walking boom as the print fills the frame so the avatar
+    // doesn't cover its title. Never move a photographer's chosen viewpoint.
+    const lift=inFoyer&&!photo&&!first&&!lookBack&&p.action!=='bench'?
+      smooth((7.51-dist(p,oldFoyer.display))/3.12)*smooth((-cos(this.yaw-oldFoyer.exit.yaw)-.36)/.49)*
+      smooth((.51-abs(this.pitch))/.26)*smooth((.44-abs(p.y-oldFoyer.datum-oldFoyer.top))/.39):0
+    // Aim at the tray between the two diners. A bench-height chase ray
+    // begins inside the dining collision box and collapses onto the chair.
+    const dining=!photo&&!!this.game.canteen.place
+    const basin=photo?-1:poolAudience(p)
+    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
+    const offset=dining?(first?.043:this.game.canteen.focus):first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
     let shift=photo&&!this.hidden?-Math.min(2.32,camera.aspect*1.22)*Math.min(1,this.photoZoom)*Math.min(1,this.photoFov/52):0
-    const angle=(ride||flight)&&!photo&&!descent?p.yaw:this.yaw
+    // Look over the seated player's shoulder without hitting the bench back.
+    if(basin>=0&&!first)shift=Math.min(.976,camera.aspect*.789)
+    if(this.portrait)shift*=camera.aspect<.9?.19:.715
+    const angle=dining||(ride||flight)&&!photo&&!descent?p.yaw:this.yaw
     let ahead=move(p,angle,offset,shift)
     while(shift<-.01&&world.hit(ahead.x,ahead.z,.24,y-.19,.39,true)){
       shift=shift<-.24?shift+.24:0
       ahead=move(p,angle,offset,shift)
     }
-    this.focus.set(ahead.x,y,ahead.z)
+    this.focus.set(ahead.x,y+lift*.912,ahead.z)
     if(this.initial||photo||first||this.smoothFollow.distanceToSquared(this.focus)>169)this.smoothFollow.copy(this.focus)
     else this.smoothFollow.lerp(this.focus,1-Math.exp(-dt*(ride?16:21)))
     const yaw=lookBack?this.yaw+PI:this.yaw
     const pitch=this.pitch
     // While looking up, let the lens tilt before moving the boom below the ground.
-    const reading=inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)
+    const reading=inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)||inFoyer
     const armPitch=pitch<0&&!first&&!flight?pitch*.21:
-      reading&&!photo&&!first&&pitch>0?pitch*(.279+.721*clamp((pitch-.187)/.338)):pitch
+      reading&&!dining&&!photo&&!first&&pitch>0?pitch*(.279+.721*clamp((pitch-.187)/.338)):pitch
     const fx=sin(yaw)*cos(armPitch),fz=-cos(yaw)*cos(armPitch),fy=-sin(armPitch)
-    const raw=(photo?5.61*this.photoZoom:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:4.43)
-    const indoor=reading||(inShop(p.x,p.z,.5)&&abovePad(p)<3.86)||(inDiner(p.x,p.z,.3)&&abovePad(p)<8.6)||(inFirst(p.x,p.z,.4)&&abovePad(p)<4.2)
+    const raw=(basin>=0?2.746:photo?5.61*this.photoZoom:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:dining?2.684:4.43)
+    const indoor=reading||((inShop(p.x,p.z,.5)||inWard(p.x,p.z,.5))&&abovePad(p)<3.86)||(inDiner(p.x,p.z,.3)&&abovePad(p)<8.6)||(inFirst(p.x,p.z,.4)&&abovePad(p)<4.2)
     const ideal=first?.08:raw*(indoor&&!photo?.697:1)*(photo?1:this.zoom*(mode===1?1.47:1))*(camera.aspect<.9?1.18:1)
     const origin=this.smoothFollow
     let safe=ideal
@@ -256,7 +295,7 @@ export class CameraRig{
       for(let d=.36;d<ideal+.29;d+=.29){
         const x=origin.x-fx*d,z=origin.z-fz*d,y=origin.y-fy*d
         const height=y-groundY(x,z)
-        if(height<.34||cedarInView(x,z,height)||world.hit(x,z,.176,y-.15,.3,true)){
+        if(height<.34||blocksWorksLens(x,z,y)||cedarInView(x,z,height)||world.hit(x,z,.176,y-.15,.3,true)){
           safe=max(.44,d-.32);break
         }
       }
@@ -270,9 +309,25 @@ export class CameraRig{
     const roll=photo?0:(p.gliding?p.lean*.17:ride?p.steer*.027*clamp(speed/16):0)
     camera.rotation.set(-pitch,-yaw,roll,'YXZ')
     this.shake=ease(this.shake,0,8,dt)
-    const fov=photo?this.photoFov:first?78:(ride?65:61.5)+(p.boosting?descent?(descent.heat>.25?7:3):8:0)+clamp(speed/29)*6+(camera.aspect<.9?6:0)
+    const fov=photo?this.photoFov:first?(dining?camera.aspect<.9?93:83:78):(ride?65:basin>=0?basin?52:39:dining?camera.aspect<.9?65:52:61.5)+(p.boosting?descent?(descent.heat>.25?7:3):8:0)+clamp(speed/29)*6+(camera.aspect<.9?6:0)
     camera.fov=this.initial||photo?fov:ease(camera.fov,fov,6.1,dt)
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
+    this.initial=false
+  }
+  private greeting(c:T.PerspectiveCamera){
+    // Cut to the courtyard side of the balcony. Keep both faces in
+    // the opening between the two pillars, above the front rail.
+    const p=this.game.p,b=meetingFriend
+    this.smoothFollow.set((p.x+b.x)/2,b.y+1.336,(p.z+b.z)/2)
+    c.position.copy(this.smoothFollow)
+    c.position.x+=.376;c.position.y+=.784
+    c.position.z+=3.291*Math.max(1,.984/c.aspect)
+    c.lookAt(this.smoothFollow)
+    this.yaw=heading(c.position,this.smoothFollow)
+    this.pitch=.187;this.distance=c.position.distanceTo(this.smoothFollow)
+    const push=smooth((this.game.active?.meetup?.greeting?.time??0)/1.23)
+    c.fov=(c.aspect<.93?56.1:44.75)-push*4.2
+    c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=false
   }
   private watchSteps(dt:number,c:T.PerspectiveCamera){
@@ -294,5 +349,9 @@ export class CameraRig{
     c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=false
   }
-  hideHero(){return this.game.rc.open?dist(this.game.p,this.city.camera.position)<.82:this.game.seminar.round?this.game.seminar.round.flying||this.game.seminar.round.phase==='land':this.game.hoops?false:this.photo?this.hidden:this.game.cameraMode===2||this.distance<1.45}
+  hideHero(){
+    if(!this.photo&&this.game.active?.meetup?.greeting)return false
+    if(this.game.swim)return true
+    return this.game.rc.open?dist(this.game.p,this.city.camera.position)<.82:this.game.seminar.round?this.game.seminar.round.flying||this.game.seminar.round.phase==='land':this.game.hoops?false:this.photo?this.hidden:this.game.cameraMode===2||this.distance<1.45
+  }
 }

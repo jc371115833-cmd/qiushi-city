@@ -13,15 +13,14 @@ function glazing(f:Front,k:Zone){
   for(const side of [-1,1]){
     f.box(k.stone,a+side*2.803,1.807,.628,.451,3.621,.486,'#5a4c49',1.7)
     f.box(m,a+side*2.551,1.374,.594,.076,2.46,.347,'#7d8a89')
-    for(let i=0;i<2;i++){
-      const u=a+side*(1.963-.067*i),d=.634-.206*i
+    {
+      const u=a+side*1.963,d=.634
       f.face(clear,u,1.348,d,1.172,2.296,'#a8bfc3')
       for(const v of [-1,1])f.box(m,u+v*.569,1.348,d,.039,2.323,.073,metal)
       for(const y of [.211,2.507])f.box(m,u,y,d,1.179,.086,.092,'#8d9d9b')
       f.box(g,u,1.189,d+.01,1.146,.115,.024,'#345c94')
       for(const j of [-1,1])f.box(m,u+.19*j,1.38,d+.022,.016,.173,.042,'#b2d0dc')
     }
-    f.box(k.little,a+side*1.411,1.309,.341,.046,.484,.082,'#aca386')
     f.panel(signs,a+side*1.951,1.188,.667,.913,.081,'浙 江 大 学 校 医 院',{color:ivory,width:320,emissive:.372})
   }
   f.box(m,a,2.535,.455,5.164,.153,.592,'#8b9090')

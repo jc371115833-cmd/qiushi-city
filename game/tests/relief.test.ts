@@ -11,11 +11,24 @@ import {PLACES} from '../src/world/places'
 import {sites} from '../src/world/survey'
 
 const world=new Campus()
-test('each campus building has a level pad, stair rises are positive and head out towards the ridge',()=>{
+test('each campus building has a level pad or a level footing set into a slope',()=>{
   for(const b of buildings){
+    if(b.datum!==undefined){
+      const slab=world.blocks.find(s=>s.p===b.p)
+      assert.ok(slab,'missing supporting wall '+b.id)
+      assert.equal(slab.datum,b.datum)
+      assert.equal(slab.h,b.h)
+      for(const pt of b.p){
+        const grade=drape(...pt)-b.datum
+        assert.ok(grade>=slab.bottom&&grade<slab.h-2,b.id+' '+pt)
+      }
+      continue
+    }
     const level=padY(...b.p[0])
     for(const pt of b.p)assert.ok(Math.abs(drape(...pt)-level)<.002,b.id+' '+b.name+' '+pt)
   }
+})
+test('stair rises are positive and head out towards the ridge',()=>{
   assert.equal(treadCount,719)
   assert.equal(dist(vec(walk[0]),sites.trailHead),0)
   assert.equal(dist(vec(walk[walk.length-1]),sites.ridge),0)

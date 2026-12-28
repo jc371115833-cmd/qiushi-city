@@ -1,7 +1,8 @@
 import * as T from 'three'
+import {coolingPanels} from '../core/aircon'
 import {doorStrips,type Visitor} from '../core/doorStrips'
 import {packaging} from './packaging'
-import {Batch,canvasMap,type P3,type Geo,flatMat,tileTexture} from '../core/mesh'
+import {Batch,canvasMap,type Geo,flatMat,tileTexture} from '../core/mesh'
 import {Front} from '../core/front'
 import type {Surfaces} from '../core/surfaces'
 import {rng,sample,cos,sin,TAU} from '../../math'
@@ -69,6 +70,7 @@ function stripMaterial(){
 }
 export class ShopKit{
   readonly strips=stripMaterial()
+  readonly cooling=coolingPanels()
   readonly doors:ReturnType<typeof doorStrips>[]=[]
   private glassLight={value:1}
   readonly shadow=ambientContact()
@@ -119,23 +121,26 @@ export class ShopKit{
       `)
     }
   }
-  zone(at:Front,build:(kit:Zone)=>void,reach=69){
+  // A self-contained room can be reparented alongside the library. Its
+  // fixtures stay visible when no patch of the outside fits through the door.
+  zone(at:Front,build:(kit:Zone)=>void,reach=69,mount?:T.Group){
     const far=new Batch(),close=new Batch(),tiny=new Batch()
     const s=this.s
     const group=new T.Group(),detail=new T.Group()
     const [x,,z]=at.at(at.len/2,0,-5)
     const g=far.get(s.plain),stone=far.get(s.masonry),wall=far.get(this.ceramic),steel=far.get(s.metal)
     const pane=far.get(this.glazing),finish=close.get(s.plain),metal=close.get(s.metal)
-    const helper={g,stone,shadow:close.get(this.shadow),green:close.get(s.bushes),stucco:far.get(this.stucco),brick:far.get(s.brick),wall,steel,finish,metal,pane,inside:close.get(this.inside),tile:close.get(this.floor),
+    const helper={g,stone,sprigs:close.get(s.sprigs),surface:(material:T.Material)=>far.get(material),units:close.get(this.cooling),shadow:close.get(this.shadow),green:close.get(s.bushes),stucco:far.get(this.stucco),brick:far.get(s.brick),wall,steel,finish,metal,pane,inside:close.get(this.inside),tile:close.get(this.floor),
       bright:close.get(s.lit),slats:far.get(this.slats),little:tiny.get(s.plain),fixtures:tiny.get(this.inside),labels:tiny.get(this.merch),
-      clear:close.get(this.pane),signs:this.signRoot,random:this.random,
+      clear:close.get(this.pane),signs:mount??this.signRoot,random:this.random,
       strips:(f:Front,a:number,b:number,low:number,high:number,d:number,opening:number)=>{
         const v=doorStrips(f,this.strips,a,b,low,high,d,opening,this.random)
         this.doors.push(v);group.add(v.mesh)
       }}
     build(helper)
-    far.finish(this.root);close.finish(group);tiny.finish(detail)
-    this.root.add(group,detail);this.regions.push({group,x,z,limit:reach},{group:detail,x,z,limit:Math.max(32,at.len*.5+15)})
+    const host=mount??this.root
+    far.finish(host);close.finish(group);tiny.finish(detail)
+    host.add(group,detail);this.regions.push({group,x,z,limit:reach},{group:detail,x,z,limit:Math.max(32,at.len*.5+15)})
   }
   finish(){
     this.root.add(this.signRoot)
@@ -152,7 +157,7 @@ export class ShopKit{
     }}
   }
 }
-export type Zone={g:Geo,shadow:Geo,green:Geo,stucco:Geo,brick:Geo,wall:Geo,stone:Geo,steel:Geo,metal:Geo,pane:Geo,finish:Geo,inside:Geo,tile:Geo,
+export type Zone={sprigs:Geo,surface:(material:T.Material)=>Geo,g:Geo,units:Geo,shadow:Geo,green:Geo,stucco:Geo,brick:Geo,wall:Geo,stone:Geo,steel:Geo,metal:Geo,pane:Geo,finish:Geo,inside:Geo,tile:Geo,
   strips:(f:Front,a:number,b:number,bottom:number,top:number,d:number,opening:number)=>void,
   little:Geo,labels:Geo,fixtures:Geo,bright:Geo,slats:Geo,clear:Geo,signs:T.Group,random:()=>number}
 
@@ -185,18 +190,7 @@ export function curtain(f:Front,k:Zone,a:number,b:number,bottom:number,top:numbe
   k.strips(f,a,b,bottom,top,d,opening)
   f.box(k.metal,(a+b)/2,top,d,b-a,.089,.09,steel)
 }
-export function aircon(f:Front,k:Zone,u:number,y:number,d:number,r=1){
-  const box=(x:number,t:number,z:number,w:number,h:number,depth:number,c:string)=>
-    f.box(k.finish,u+x*r,y+t*r,d+z*r,w*r,h*r,depth*r,c)
-  box(0,0,0,.903,.626,.397,'#dbd9ce')
-  const pt=(offset:number):P3=>f.at(u-.1*r,y,d+offset*r)
-  k.finish.rod(pt(.197),pt(.214),.238*r,.238*r,'#445667',14)
-  k.little.rod(pt(.215),pt(.23),.064*r,.064*r,steel,8)
-  for(let i=-4;i<=4;i++)f.box(k.little,u-.1*r,y+i*.046*r,d+.224*r,
-    2*Math.sqrt(.231**2-(i*.046)**2)*r,.009*r,.008,steel)
-  box(.285,.095,.202,.149,.064,.015,'#417588')
-  for(const sign of [-1,1])box(sign*.31,-.35,-.022,.042,.074,.473,'#777670')
-}
+export {aircon} from '../core/aircon'
 export function windowPane(f:Front,k:Zone,u:number,y:number,d:number,w:number,h:number,light=true){
   const j=Math.floor(k.random()*8),v=light?0:.5
   k.pane.quad(f.at(u-w/2,y-h/2,d),f.at(u+w/2,y-h/2,d),f.at(u+w/2,y+h/2,d),f.at(u-w/2,y+h/2,d),

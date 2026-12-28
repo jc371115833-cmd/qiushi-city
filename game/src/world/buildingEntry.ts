@@ -1,3 +1,8 @@
+import {works,worksEntrance} from './buildings/instrumentWorks'
+import {civilTech,entranceRatio} from './buildings/civilTech'
+import {court,courtEntry} from './buildings/zhiCourt'
+import {OFFICE,officeFace} from './buildings/administration'
+import {eleven,twelve} from './buildings/gateHalls'
 import {westEntries} from './buildings/westLabs'
 import {labApproaches} from './buildings/researchCourt'
 import {polygonArea,eachEdge,distance,clamp,hypot,type Point} from '../math'
@@ -7,9 +12,9 @@ export const clockwise=(p:Point[])=>polygonArea(p)>0?[...p].reverse():p
 // Index of a street-facing wall in the clockwise ring, then optional position along it.
 // These approaches are visual estimates. They do not claim official entrances.
 const approaches:Record<number,[number,number?]>={
-  28728165:[12],28728176:[8],288874057:[0,.85],255607737:[6,.352],
+  [eleven.id]:[eleven.front],[twelve.id]:[twelve.front],288874057:[0,.85],255607737:[6,.352],
   288874059:[5,40.5/68],255607739:[0,.523],...labApproaches,...westEntries,30411677:[20,.715],
-  288874058:[11],526831006:[5,.435],526831011:[2],28728161:[5],28728177:[5],
+  288874058:[11],[court.id]:courtEntry,[civilTech.id]:entranceRatio,[works.id]:worksEntrance,[OFFICE]:officeFace,28728177:[5],
   28664322:[3,.57],28664324:[3],28907124:[3],541829403:[3,.79],
   529027112:[1],28907122:[0]
 }

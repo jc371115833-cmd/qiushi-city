@@ -1,12 +1,15 @@
 import {summer} from './scenery/gardenLayout'
+import {longPool} from './sports/swimming'
 import data from '../data/yuquan.json'
 import {type Point,type V2,rect,lerp,eachEdge,line,distance} from '../math'
 
 export type SiteId=keyof typeof data.sites
 export type Site=V2&{p:Point[],source:string,name:string}
 // One metre per unit. X runs towards the sports field, -Z towards the library.
-// "p" is the projected footprint without a duplicate closing vertex.
-export const sites=data.sites as unknown as Record<SiteId,Site>
+// Keep the extract untouched. Replace the swim footprint once, upstream of
+// the pin, the minimap, the water surface and the physical barrier.
+const mapped=data.sites as unknown as Record<SiteId,Site>
+export const sites={...mapped,swim:{...mapped.swim,x:longPool.x,z:longPool.z,p:longPool.outline}}
 export const lawns=['entranceLawn','eastLawn','westLawn','poolIsland','libraryLawn',
   'qiushiLawn','garden','northLawn','hill'] as const
 export const pitches=['track','court','shuren','tennis','xishan','basketball','southTennis','dormPitch'] as const

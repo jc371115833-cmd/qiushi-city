@@ -2,10 +2,10 @@ import * as T from 'three'
 import {type DinerFinish} from './dinerFinish'
 import {type Geo,type Batch,type P3,canvasMap,basicMat} from '../core/mesh'
 import {Front} from '../core/front'
-import {HALL,DEPTH,LEVEL,dinePoint,tables} from '../../world/dining/dining'
+import {HALL,DEPTH,LEVEL,dinePoint,tables,roofAt,HEIGHT,roofPitch} from '../../world/dining/dining'
 import {PI,rng} from '../../math'
 
-const mid=DEPTH/2,beam='#31271f',black='#212125',base=LEVEL+.052
+const mid=DEPTH/2,beam='#372e26',black='#212125',base=LEVEL+.052
 function rafters(f:Front,g:Geo,x:number,y:number,d:number,h:number,e:number,w:number,t:number,c:string){
   const len=Math.hypot(h-y,e-d),vz=(h-y)*t/len*.5,vy=(e-d)*t/len*.5
   const at=(j:number,k:number,s:number):P3=>f.at(x+s*w*.5,(j?h:y)+k*vy,-(j?e:d)+k*vz)
@@ -14,9 +14,29 @@ function rafters(f:Front,g:Geo,x:number,y:number,d:number,h:number,e:number,w:nu
     g.quad(at(0,s,-1),at(0,s,1),at(1,s,1),at(1,s,-1),c)
   }
 }
-function timberRoof(f:Front,g:Geo,r:Geo,lit:Geo){
+// One camera-facing glow per actual bulb. All pendants share a single
+// transparent draw, clipped by the rafters and the suspended ceiling.
+function pendantHalos(){
+  const map=canvasMap(96,96,c=>{
+    const halo=c.createRadialGradient(48,48,0,48,48,48)
+    halo.addColorStop(0,'#fffbecdf');halo.addColorStop(.193,'#fff5c787')
+    halo.addColorStop(.354,'#ffd78c42');halo.addColorStop(.64,'#ffbf5014')
+    halo.addColorStop(1,'#ffb74100')
+    c.fillStyle=halo;c.fillRect(0,0,96,96)
+  })
+  const material=basicMat({map,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,opacity:.594})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+      mvPosition.xyz+=vec3((uv-.5)*.951,.082);
+      gl_Position=projectionMatrix*mvPosition;
+    `)
+  }
+  return material
+}
+function timberRoof(f:Front,g:Geo,r:Geo,lit:Geo,halos:Geo){
   const random=rng(5663)
-  const ridge=11.947,eave=8.905,clear='#d7dee4'
+  const ridge=HEIGHT-.298,eave=roofAt(.192)-.298,clear='#d7dee4'
   for(const s of [-1,1]){
     const side=mid+s*8.708
     rafters(f,g,HALL/2,ridge+.069,mid,eave+.071,side,HALL-.273,.154,'#484748')
@@ -35,38 +55,41 @@ function timberRoof(f:Front,g:Geo,r:Geo,lit:Geo){
     f.box(g,HALL/2,8.762,-side+s*.273,HALL,.162,.357,beam)
   }
   for(let j=0;j<=8;j++){
-    const d=mid+(j-4)*2.112,h=11.725-Math.abs(j-4)*.736
+    const d=mid+(j-4)*2.112,h=roofAt(d)-.519
     f.box(g,HALL/2,h,-d,HALL-.427,.185,.166,beam)
   }
   for(let j=0;j<12;j++){
     const u=2.077+j*4.529
     f.box(g,u,8.532,-mid,.207,.24,17.246,beam)
-    f.box(g,u,9.918,-mid,.253,3.541,.153,beam)
+    const crown=HEIGHT-.681
+    f.box(g,u,(crown+8.151)/2,-mid,.253,crown-8.151,.153,beam)
     for(const sign of [-1,1]){
-      rafters(f,g,u,11.527,mid,8.542,mid+8.577*sign,.236,.193,beam)
+      rafters(f,g,u,crown,mid,crown-8.577*roofPitch,mid+8.577*sign,.236,.193,beam)
       for(let i=0;i<3;i++){
-        const d=mid+2.516*i*sign,h=11.387-.874*i
-        rafters(f,r,u,8.539,d,h-.523,d+1.892*sign,.134,.133,beam)
-        f.box(r,u,8.542+(h-9.022)*.5,-d-sign*1.896,.131,h-8.904,.137,beam)
+        const d=mid+2.516*i*sign,end=d+1.892*sign,h=roofAt(end)-.702
+        rafters(f,r,u,8.539,d,h,end,.134,.133,beam)
+        f.box(r,u,(8.539+h)/2,-end,.131,h-8.535,.137,beam)
       }
     }
     for(let k=-2;k<=2;k++)f.box(r,u,8.523,-mid+3.271*k,.244,.262,.087,'#827058')
   }
-  for(let j=0;j<19;j++)for(let k=0;k<8;k++){
-    const u=2.79+j*2.686+random()*.735,d=1.362+k*2.082+random()*.566
-    const top=11.647-Math.abs(d-mid)*.354
-    const h=7.471+random()*(Math.min(9.305,top-.31)-7.471)
-    const [x,z]=dinePoint(u,d),radius=.093+.047*random()
-    r.pole(x,h,z,.009,.008,top-h,black,4)
-    r.pole(x,h+.052,z,.039,.034,.121,'#9b8057',7)
-    lit.ellipsoid(x,h,z,radius,radius*1.054,radius,random()<.7?'#fff8df':'#ffedc3',8,5)
+  for(let j=0;j<23;j++)for(let k=0;k<9;k++){
+    const u=1.596+j*2.244+random()*1.272,d=1.098+k*1.854+random()*.893
+    const top=roofAt(d)-.313
+    const h=7.232+random()*(Math.min(9.741,top-.36)-7.232)
+    const [x,z]=dinePoint(u,d),radius=.071+.041*random()
+    r.pole(x,h,z,.007,.006,top-h,black,4)
+    r.pole(x,h+.052,z,.035,.024,.098,'#98764b',6)
+    const center:P3=[x,h,z]
+    lit.ellipsoid(x,h,z,radius,radius*1.103,radius,random()<.7?'#fffdf0':'#fff2d3',7,5)
+    halos.quad(center,center,center,center,'#ffffff',[0,0,1,1],[0,1,0])
   }
 }
 function panelling(g:Geo,f:Front,exit:boolean){
   const random=rng(7924),colors=['#8e4e30','#a3633d','#7f452b','#af6e3f','#743f2a','#875231']
   for(let j=0;j<76;j++){
     const u=(j+.5)*DEPTH/76,offset=Math.abs(u-mid)
-    const top=11.882-offset*.346
+    const top=roofAt(u)-.351
     const bottom=offset<1.401?(exit?7.864:7.391):base
     f.box(g,u,(bottom+top)/2,1.013,DEPTH/76-.006,top-bottom,.129,colors[Math.floor(random()*colors.length)],1.914)
     f.box(g,u-.115,(bottom+top)/2,1.081,.013,top-bottom,.021,'#53311e')
@@ -115,7 +138,7 @@ function dishes(g:Geo,detail:Geo,glass:Geo,lit:Geo,f:Front){
 export function upperHall(root:T.Group,f:Front,room:Batch,fine:Batch,m:DinerFinish){
   const g=room.get(m.room),r=fine.get(m.room),lit=room.get(m.lit)
   const west=new Front(dinePoint(0,0),dinePoint(0,DEPTH)),east=new Front(dinePoint(HALL,DEPTH),dinePoint(HALL,0))
-  timberRoof(f,g,r,lit)
+  timberRoof(f,g,r,lit,fine.get(pendantHalos()))
   panelling(g,east,false);panelling(g,west,true)
   dishes(g,r,room.get(m.glass),lit,west)
   west.panel(root,mid-4.761,base+2.284,1.205,2.844,.666,'二楼自选餐',{color:'#ffeed0',emissive:.68,width:384})
@@ -134,7 +157,7 @@ export function hallTables(f:Front,b:Batch,small:Batch,m:DinerFinish){
   const cane=small.get(basicMat({map:woven,side:T.DoubleSide})),g=b.get(m.room),r=small.get(m.room),top=b.get(m.wood)
   for(const {u,d,y} of tables){
     if(y!==LEVEL)continue
-    f.box(top,u,y+.784,-d,.961,.067,1.894,'#946644',2.724)
+    f.box(top,u,y+.784,-d,.961,.067,1.894,'#996f50',2.724)
     for(const a of [-1,1]){
       f.box(g,u+a*.416,y+.687,-d,.055,.141,1.735,beam)
       for(const side of [-1,1]){
@@ -148,7 +171,7 @@ export function hallTables(f:Front,b:Batch,small:Batch,m:DinerFinish){
         }
         for(const h of [.624,1.093])f.box(g,back,y+h,z,.052,.053,.553,beam)
         const at=(v:number,h:number):P3=>f.at(back,y+h,z+v)
-        cane.quad(at(-.236,.649),at(.236,.649),at(.236,1.068),at(-.236,1.068),'#ddc298')
+        cane.quad(at(-.236,.649),at(.236,.649),at(.236,1.068),at(-.236,1.068),'#c4baa6')
       }
     }
     if(d<3.23||d>14.5){

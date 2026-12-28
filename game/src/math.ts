@@ -16,8 +16,8 @@ export const vec=([x,z]:Point)=>({x,z})
 export const point=(v:V2):Point=>[v.x,v.z]
 export const heading=(a:V2,b:V2)=>Math.atan2(b.x-a.x,a.z-b.z)
 export const move=(p:V2,yaw:number,forward:number,right=0):V2=>({x:p.x+sin(yaw)*forward+cos(yaw)*right,z:p.z-cos(yaw)*forward+sin(yaw)*right})
-export function rng(seed:number){
-  let s=seed|0
+export function rng(seed:number,offset=0){
+  let s=(seed+Math.imul(offset,0x6d2b79f5))|0
   return ()=>{s=(s+0x6d2b79f5)|0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}
 }
 export const sample=<T>(r:()=>number,arr:readonly T[]):T=>arr[Math.floor(r()*arr.length)]

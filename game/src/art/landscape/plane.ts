@@ -1,4 +1,5 @@
-import {Geo,type P3,tint,flatMat,canvasMap,tileTexture} from '../core/mesh'
+import {spray} from './foliage'
+import {Geo,type P3,flatMat,canvasMap,tileTexture} from '../core/mesh'
 import {rng,cos,sin,TAU,sample} from '../../math'
 
 // Platanus trunks have smooth, mottled bark, pollarded forks and a painted
@@ -61,18 +62,17 @@ export function planeTree(lod:number){
     }
   }
   for(const [i,p] of clumps.entries()){
-    for(let j=0;j<(lod===2?1:lod?3:6);j++){
-      const n=leaves.pos.length/3,theta=r()*TAU,slant=.11+r()*1.53
-      const width=(1.36+.723*r())*(lod===2?1.453:lod?1.18:1),length=width*.976
-      const u0=Math.floor(r()*2)*.5,v0=Math.floor(r()*2)*.5
-      const x=p[0]+.871-r()*1.742,y=p[1]+.913-r()*1.826,z=p[2]+.878-r()*1.756
-      for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-        const h=v*length*cos(slant),w=u*width
-        const color=tint(i%2?'#96b55c':'#769847',(v>0?1.12:.69)*(.63+y*.019))
-        leaves.vert([x+cos(theta)*w-h*sin(theta),y+v*length*sin(slant),z+sin(theta)*w+h*cos(theta)],
-          [.31*cos(theta),.934,.31*sin(theta)],color,u0+(u>0?.498:0),v0+(v>0?.498:0))
-      }
-      leaves.idx.push(n,n+1,n+2,n,n+2,n+3)
+    // Keep the first shoots attached to the same branches across LODs.
+    const seed=rng(6745+i*427)
+    for(let j=0;j<(lod===2?1:lod?3:4);j++){
+      const theta=seed()*TAU,slant=.11+seed()*1.53
+      const width=(1.36+.723*seed())*(lod===2?1.453:lod?1.18:1.07)
+      const x=p[0]+.871-seed()*1.742,y=p[1]+.913-seed()*1.826,z=p[2]+.878-seed()*1.756
+      const a=cos(theta),b=sin(theta),h=cos(slant)*width
+      const r=1/Math.hypot(x*.119,.92,z*.119)
+      spray(leaves,{center:j?[x,y,z]:p,right:[a*width,0,b*width],up:[-h*b,sin(slant)*width,h*a],
+        normal:[x*.119*r,.92*r,z*.119*r],base:i%2?'#99bc61':'#799d4a',
+        brightness:.647+y*.021,tile:2,bend:lod?0:j%2?.498:-.411})
     }
   }
   return {trunk:trunk.geometry(),leaves:leaves.geometry()}

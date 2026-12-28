@@ -76,7 +76,7 @@ function token(){
   return root
 }
 export class Effects{
-  private group=new T.Group()
+  readonly group=new T.Group()
   private sparks=new Sparks()
   private marks=token()
   private stamps=SEALS.map(()=>this.marks.clone())
@@ -144,7 +144,7 @@ export class Effects{
       mesh.visible=!active&&dist(JOBS[i],p)<44
       mesh.material.opacity=game.isLocked(JOBS[i])?.26:.75+.21*sin(time*3)
     }
-    this.gate.root.visible=!!g&&!active?.climb&&!active?.cargo&&!active?.descent&&active?.job.id!=='football'&&active?.job.id!=='escape'&&g.kind!=='pet'
+    this.gate.root.visible=!!g&&!active?.meetup&&!active?.climb&&!active?.cargo&&!active?.descent&&active?.job.id!=='football'&&active?.job.id!=='escape'&&g.kind!=='pet'
     if(g){
       this.gate.halo.visible=g.kind==='air'
       this.gate.arch.visible=g.kind!=='air'

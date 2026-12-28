@@ -255,6 +255,25 @@ def solve():
     # with the existing slab and retain the fall of the path to the gate.
     strip=(X>=495)&(X<=582)&(Z==3)
     grid[strip]=grid[(-6-z0)//step,(537-x0)//step]
+    # The small projection at the back of the Zhiquan gallery is outside
+    # the original OSM polygon. Match the slab at both corners of each
+    # affected terrain triangle. Blend the bank back to the unmodified road
+    # at z=-522 instead of changing the campus-wide elevation constraints.
+    level = grid[(-501-z0)//step,(168-x0)//step]
+    road = grid[(-522-z0)//step,:]
+    blend = np.clip(np.minimum(xs-147,189-xs)/9,0.,1.)
+    for z in range(-519,-506,step):
+        slope = level + (road-level)*max(0,(-510-z)/12)
+        strip = grid[(z-z0)//step,:]
+        strip += (slope-strip)*blend
+    # Only level the three-storey optical works' gallery and the return
+    # landings beside it. The back wall is cut into the slope. Preserve
+    # Chongde Road and the long downhill alley along the factory exactly.
+    def apron(axis,lo,hi,fall):
+        return np.clip(1-np.maximum(0,np.maximum(lo-axis,axis-hi))/fall,0.,1.)
+    landing = grid[(-87-z0)//step,(-210-x0)//step]
+    weight = apron(X,-222,-195,18)*apron(Z,-96,-87,15)
+    grid += (landing-grid)*weight
     return grid,labels,group
 
 def write(grid):

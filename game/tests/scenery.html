@@ -4,6 +4,7 @@
 <script type="module">
 import * as T from 'three'
 import {Encore} from '../src/activities/concert/encore'
+import {poolSeats} from '../src/world/buildings/libraryPools'
 import {padY} from '../src/world/grades'
 import {createCity} from '../src/art/city'
 import {createPerson} from '../src/art/people/people'
@@ -22,12 +23,14 @@ if(location.search.includes('people')){
   g=new Game(city.world)
   actors=new Actors(city,g)
 }
-window.show=function(x,y,z,tx,ty,tz,h=9,f=55,m=false,q='auto',climate='sun',song=0){
+window.show=function(x,y,z,tx,ty,tz,h=9,f=55,m=false,q='auto',climate='sun',song=0,spray=false){
   camera.position.set(x,y+padY(x,z),z);camera.lookAt(tx,ty+padY(tx,tz),tz);camera.fov=f;camera.updateProjectionMatrix()
   city.configure(q)
   const r=song?new Encore():null
   if(r){r.start('groove',{groove:0,solo:0});for(const n of r.notes)if(n.at<=song)r.strike(n.side,n.at);r.seek(song)}
-  city.update(h,2,2,m,climate,false,2,q,undefined,false,r)
+  const [bx,bz]=poolSeats[0]
+  const audience=spray&&z< -460?{x:bx,y:padY(bx,bz),z:bz,action:'bench'}:undefined
+  city.update(h,2,2,m,climate,spray&&!audience,2,q,audience,false,r)
   if(actors){
     hero.root.visible=ride.root.visible=false
     g.options.weather=climate;g.options.quality=q

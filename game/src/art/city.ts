@@ -3,6 +3,7 @@ import {theatreHall} from './theatre/theatreHall'
 import {pingHall} from './sports/pingHall'
 import {base as pingBase,pingAt,pingLocal,insidePing,hallEnd,entryWidth,passWidth} from '../world/sports/pingHall'
 import {insideTheatre,theatreDoorVisible,hallLocal,baseY as theatreBase,hallPos,entry as foyerEntry} from '../world/buildings/theatre'
+import {oldFoyer} from '../world/buildings/gateHalls'
 import {insideScience,SX,SZ} from '../world/buildings/scienceHall'
 import {insideLibrary,localLibrary,LIB_X,LIB_Z} from '../world/buildings/library'
 import {padY} from '../world/grades'
@@ -10,6 +11,7 @@ import {placeOnGrades} from './core/grading'
 import {staticDetail} from './core/detail'
 import {ContactLight} from './core/contactLight'
 import {Lanterns} from './core/lanterns'
+import {blossomWalk} from './landscape/blossomWalk'
 import {TerrainView} from './landscape/terrainView'
 import {windowWeather} from './library/libraryKit'
 import * as T from 'three'
@@ -63,14 +65,16 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   const forest=new Forest(s,world)
   const groundCover=new GroundCover(world)
   scene.add(forest.root,groundCover.root)
-  const windowGround=new TerrainView(terrain.root,world.blocks)
   const detail=staticDetail(blocks.root,terrain.root,props.root,entry.root,ponds.root)
+  const windowGround=new TerrainView(terrain.root,world.blocks,blocks.root,props.root)
   // Keep the neighbourhood in view through the actual entry glazing and
   // reading-room windows. Behind the book stacks the outside is occluded.
   const outside=new T.Group(),exhibition=hydraulics()
   outside.add(exhibition.root)
+  const blossom=blossomWalk(s)
+  outside.add(blossom.root)
   const theatre=theatreHall(),ping=pingHall(s)
-  scene.add(outside,blocks.library,blocks.shaw.root,theatre.root,ping.root)
+  scene.add(outside,blocks.library,blocks.gateFoyer,blocks.shaw.root,theatre.root,ping.root)
   outside.add(terrain.root,entry.root,ponds.root,lawn.root,blocks.root,props.root,forest.root,groundCover.root)
   const visible=new T.Frustum(),clip=new T.Matrix4(),base=padY(LIB_X,LIB_Z)
   function opening(u0:number,u1:number,d:number,lo:number,hi:number){
@@ -98,6 +102,11 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     }
     return set
   })
+  const oldDoors:T.Vector3[]=[]
+  for(const u of [oldFoyer.l-.15,oldFoyer.r+.15]){
+    const {x,z}=oldFoyer.f.spot(u,-.28)
+    for(const y of [0,oldFoyer.ceiling+.23])oldDoors.push(new T.Vector3(x,oldFoyer.datum+y,z))
+  }
   function throughExit(corners=exitCorners){
     let n=4,src=front,dst=back
     for(let j=0;j<4;j++)src[j].copy(corners[j<2?j:5-j])
@@ -116,6 +125,11 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   }
   function showCampus(){
     const p=camera.position
+    if(oldFoyer.inside(p)&&oldFoyer.f.toLocal(p.x,p.z).d<-.66){
+      camera.updateMatrixWorld()
+      visible.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      return throughExit(oldDoors)
+    }
     if(insidePing(p)){
       const {d}=pingLocal(p)
       if(d>.357){
@@ -167,6 +181,7 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     theatre.update(local.u,local.d,camera.position.y-theatreBase,sky.night,concert,outfit)
     ping.update(camera.position,sky.night)
     exhibition.update(x,z,camera.position.y,time)
+    blossom.update(camera.position,time,budget,mode,sky.night,dt,visitor)
     forest.update(camera,time,budget,mode==='fall')
     groundCover.update(camera.position,time,budget,mode==='fall')
     terrain.update(x,z);nets.update(x,z)
@@ -174,7 +189,7 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     windowWeather(weather==='rain'?.92:weather==='mist'?.67:0)
     blocks.update(x,z,sky.night,dt,visitor,camera.position.y,hour,lecture)
     props.update(x,z,sky.night,trafficClock)
-    ponds.update(time,sky.night,camera.position,spray)
+    ponds.update(time,sky.night,camera.position,spray,dt,mode==='rain',hour,visitor)
     entry.update(x,z,dt,menu,trafficClock,sky.night)
     lawn.update(x,z,time,mode==='rain')
   }
@@ -189,8 +204,8 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   // Keep profiling independent of the order and reparenting of scene nodes.
   const profileRoots=import.meta.env.DEV?{
     ground:terrain.root,gate:entry.root,pools:ponds.root,lawn:lawn.root,blocks:blocks.root,
-    street:props.root,trees:forest.root,grass:groundCover.root,library:blocks.library,
+    street:props.root,blossom:blossom.root,trees:forest.root,grass:groundCover.root,library:blocks.library,gateFoyer:blocks.gateFoyer,
     lecture:blocks.shaw.root,theatre:theatre.root,ping:ping.root,exhibition:exhibition.root
   }:undefined
-  return {scene,renderer,camera,world,s,theatre,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
+  return {scene,renderer,camera,world,s,theatre,petals:blossom.petals,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
 }

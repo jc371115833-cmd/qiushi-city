@@ -8,6 +8,13 @@ import {dxy} from './dining/dining'
 import {PING,pingGate,pingVisit,pingAt,hallPhoto} from './sports/pingHall'
 import {hallPos,houseVisit} from './buildings/theatre'
 import {westIndex,westLabs,westPins,westDoors,flow,polymer} from './buildings/westLabs'
+import {redHouse} from './buildings/zhiquan'
+import {cherryStop,trailAxis} from './scenery/cherryBank'
+import {works,worksDoor,worksVisit} from './buildings/instrumentWorks'
+import {civilTech,civilDoor,civilVisit} from './buildings/civilTech'
+import {court,courtDoor,courtVisit} from './buildings/zhiCourt'
+import {OFFICE,officeView,dormEntry,officePhoto} from './buildings/administration'
+import {eleven,twelve} from './buildings/gateHalls'
 import {control,engineering,ninth,tenth,eighteenth} from './buildings/researchCourt'
 import {MATH_CENTRE,maths,mathArrival,mathGate} from './buildings/mathCentre'
 import {BIO,bioArrival,bio} from './buildings/bme'
@@ -15,7 +22,7 @@ import {padY} from './grades'
 import {flagStop} from './scenery/lawn'
 import {collegeVisit} from './buildings/international'
 import {newCoffee,townVisits} from './streets/highStreet'
-import {dormStops,dormIds,dormPitch} from './buildings/dormRoutes'
+import {dorms,dormStops,dormIds,dormPitch} from './buildings/dormRoutes'
 import {westDorms,D8,D32} from './buildings/westCourts'
 import {oldCourts,D3,D4,D5,D6,D12} from './buildings/studentCourts'
 import {cornerShops} from './streets/yuguShops'
@@ -25,7 +32,7 @@ import {southLanding,southernPlaces} from './streets/south'
 import {northOutside} from './streets/xixi'
 import {northView,northDirections} from './streets/north'
 import {villagePass} from './buildings/residence'
-import {visitClinic,entryU,medical} from './buildings/clinic'
+import {visitClinic,entryU,medical,wardVisit,wardDoor} from './buildings/clinic'
 import {shopVisits,store,post} from './streets/service'
 import {stairView,labView} from './buildings/towerWalk'
 import {soakPlace,leafyPlace,bridgeCentre} from './scenery/hollow'
@@ -94,7 +101,7 @@ export const PLACES:Destination[]=[
   visit('family',.2,9.5,'树人路','母与子'),
   visit('infinity',0,11.6,'科学馆东侧','无穷大'),
   westLanding,
-  visit('swim',-.6,-15.3,'七舍东侧','游泳池'),
+  visit('swim',-.6,-16.222,'七舍东侧','游泳池'),
   visit('shuren',-18,0,'树人路东段'),
   visit('basketball',0,3,'五舍、六舍之间','西区篮球场'),
   {...visit('tennis',-11.9,-21.18,'新桥门北侧','网球中心'),yaw:1.36},
@@ -106,10 +113,9 @@ export const PLACES:Destination[]=[
   visit('yanqing',-14.6,1.3,'老和山游步道'),
   visit('cedar',6.8,.25,'东大门外 · BG 树','报告树'),
   gardenVisit(0),
-  {name:'第十一教学楼',x:6.42,z:-94.7,yaw:1.286,zone:'正门内北侧'},
-  {name:'第十二教学楼',x:-8.417,z:-96.825,yaw:-1.55,zone:'正门内南侧'},
-  {name:'智泉大楼',x:206.56,z:-457.3,yaw:-1.622,zone:'图书馆东北侧'},
-  {name:'科工楼',x:134.1,z:-390.3,yaw:.152,zone:'智泉路'},
+  eleven.visit,twelve.visit,
+  courtVisit,
+  civilVisit,
   gardenVisit(1),gardenVisit(2),gardenVisit(3),
   {name:'第八教学楼',x:-46.127,z:-607.6,yaw:-1.999,zone:'图书馆南侧'},
   fourthVisit,
@@ -121,31 +127,33 @@ export const PLACES:Destination[]=[
   pingVisit,
   tenth.visit,
   eighteenth.visit,
-  {name:'七舍',x:235.72,z:-36.56,yaw:.015,zone:'游泳池与田径场之间'},
-  {name:'行政楼',x:155.41,z:-76.96,yaw:-1.595,zone:'教十三 · 七舍南侧'},
+  dorms[0].place,
+  officeView,
   {name:'外经贸楼',x:-128.32,z:-17.82,yaw:3.15,zone:'教十四 · 玉古路'},
   ...shopVisits,villagePass,...northDirections,...northOutside,...southernPlaces,...caoSides,...cornerShops,
   {name:'老和山休息坪',zone:'山脊小路 · 近似位置',x:447.45,z:-887.93,yaw:2.091},
   {name:'秦亭山观景台',zone:'秦亭旁 · 近似位置',x:239.152,z:-936.145,yaw:3.503},
-  ...oldCourts,...townVisits,collegeVisit,flagStop,...westDorms,...dormStops,soakPlace,leafyPlace,stairView,labView,bioArrival,control.visit,engineering.visit,mathArrival,...westLabs.map(b=>b.visit),anniversaryVisit
+  ...oldCourts,...townVisits,collegeVisit,flagStop,...westDorms,...dormStops,soakPlace,leafyPlace,stairView,labView,bioArrival,control.visit,engineering.visit,mathArrival,...westLabs.map(b=>b.visit),anniversaryVisit,worksVisit,cherryStop,wardVisit
 ]
 // Never use the centre of an artwork, pond or building as a spawn position.
 const mappedPins:Partial<Record<number,SiteId>>={
   0:'gate',1:'eastLawn',8:'track',9:'theatreCourt',13:'xinqiao',14:'north',15:'south',22:'xiaoqiao',25:'zhu',26:'court',18:'hill',44:'ridge',57:'foodFour',59:'xiaolehui'
 }
 export const placeBuildings:Partial<Record<number,number>>={
-  139:BIO,140:control.id,141:engineering.id,142:MATH_CENTRE,...westPins,114:D8,115:D32,...dormIds,
+  149:works.id,139:BIO,140:control.id,141:engineering.id,142:MATH_CENTRE,...westPins,114:D8,115:D32,...dormIds,
   98:D3,99:D4,100:D5,101:D6,102:D12,
   2:HALLS[0],3:HALLS[1],4:LIBRARY,5:HALLS[2],6:HALLS[3],7:GYM,9:28728155,
   10:28537705,11:196957598,12:28907119,16:30411677,17:288874057,19:253573020,
-  20:HALLS[4],21:HALLS[5],23:30411679,24:288874058,49:28728165,50:28728176,51:526831006,52:526831011,56:255607737,
+  20:HALLS[4],21:HALLS[5],23:30411679,24:288874058,49:eleven.id,50:twelve.id,51:court.id,52:civilTech.id,56:255607737,
   75:255607730,76:196954864,77:541829402,85:529020717,87:196954487,88:196957747,
-  58:252081342,60:529027112,61:28907122,63:PING,64:30411678,65:30411681,67:28728161,68:28728177
+  58:252081342,60:529027112,61:28907122,63:PING,64:30411678,65:30411681,67:OFFICE,68:28728177
 }
 // A concave footprint's centroid may lie in a courtyard or the adjacent dorm.
 // Place the label in occupied space, favouring a clear margin and the main entrance.
 function insideBuilding(id:number,arrival:V2){
   // Anchor in the four-storey tower, clear of the open entrance and the well.
+  if(id===works.id)return works.spot(11.04,-8.17)
+  if(id===court.id)return court.spot(-10.52,27.541)
   if(id===PING)return pingAt(0,22)
   if(id===flow.id)return flow.frame.spot(8.66,33.463)
   const row=data.buildings.find(b=>b.id===id)!
@@ -165,8 +173,9 @@ function insideBuilding(id:number,arrival:V2){
 // Two viewing spots on the opposite verges of the same lane face each
 // other. Use the thresholds as well, so a walk up a drive stays in its zone.
 export const driveEntrances:Partial<Record<number,V2>>={
+  49:eleven.side.door,50:twelve.side.door,51:courtDoor,52:civilDoor,67:dormEntry.door,149:worksDoor,
   59:yishanGate,63:pingGate,9:hallPos(0,22.99),23:ninth.door,64:tenth.door,65:eighteenth.door,140:control.door,141:engineering.door,142:mathGate,...westDoors,
-  57:fourthAt(-.512,fourthGate.d),58:medical.spot(entryU,.61),139:bio.spot(26,-24.8)
+  57:fourthAt(-.512,fourthGate.d),58:medical.spot(entryU,.61),151:wardDoor,139:bio.spot(26,-24.8)
 }
 export const PINS=PLACES.map((v,i)=>{
   if('plot' in v&&v.plot)return v.plot
@@ -204,7 +213,7 @@ export const FENCES=[...fieldFences,...perimeter]
 export const approachPitch:Partial<Record<number,number>>={
   0:-.087,1:.036,2:-.143,3:-.143,4:-.218,5:-.148,6:-.148,7:-.17,8:.069,9:-.093,10:-.169,
   11:-.151,12:-.102,16:-.16,17:-.254,18:.104,19:-.136,20:-.143,21:-.143,23:-.24,24:-.087,
-  25:.018,27:-.215,28:.043,29:-.184,30:-.277,31:-.073,32:-.031,33:.067,34:-.019,35:-.032,43:-.111,44:.24,45:-.07,47:-.179,48:.065,49:-.163,50:-.163,51:-.24,52:-.179,53:-.13,54:-.036,55:-.099,56:-.227,57:-.129,58:-.235,59:-.112,60:-.113,61:-.24,62:-.097,63:-.145,64:-.278,65:-.135,66:-.163,67:-.131,68:-.143,69:-.117,70:-.112,71:-.092,72:-.125,73:-.254,74:-.153,14:-.072,75:-.225,76:-.237,77:-.214,78:-.126,79:-.121,80:-.123,81:-.126,82:-.081,83:-.139,84:-.118,96:.057,97:.157,98:-.098,99:-.082,100:-.142,101:-.117,102:-.117,113:-.342,114:-.162,115:-.192,135:.083,136:-.089,137:-.313,138:-.162,139:-.27,140:-.227,141:-.292,142:-.235,143:-.21,144:-.226,145:-.204,146:-.159,147:-.289,148:.038,...dormPitch
+  25:.018,27:-.215,28:.043,29:-.081,30:-.308,31:-.073,32:-.031,33:.067,34:-.019,35:-.032,43:-.111,44:.24,45:-.07,47:-.179,48:.065,49:-.163,50:-.163,51:-.24,52:-.179,53:-.13,54:-.036,55:-.099,56:-.227,57:-.129,58:-.235,59:-.112,60:-.113,61:-.24,62:-.097,63:-.145,64:-.278,65:-.135,66:-.163,67:-.211,68:-.143,69:-.117,70:-.112,71:-.092,72:-.125,73:-.254,74:-.153,14:-.072,75:-.225,76:-.237,77:-.214,78:-.126,79:-.121,80:-.123,81:-.126,82:-.081,83:-.139,84:-.118,96:.057,97:.157,98:-.098,99:-.082,100:-.142,101:-.117,102:-.117,113:-.342,114:-.162,115:-.192,135:.083,136:-.089,137:-.313,138:-.162,139:-.27,140:-.227,141:-.292,142:-.235,143:-.21,144:-.226,145:-.204,146:-.159,147:-.289,148:.038,149:-.214,150:-.198,...dormPitch
 }
 type Photograph=V2&{y:number,name:string,near:number,far:number,from:V2,night?:boolean,lens?:number,portraitLens?:number}
 function vista(index:number,y:number,near:number,far:number,from:V2=PLACES[index],name=PLACES[index].name):Photograph{
@@ -218,8 +227,9 @@ export const PHOTOS:Photograph[]=[
   {name:'图书馆',x:2,y:14,z:-504,near:19,far:145,from:{x:1,z:-425}},
   {name:'大 U',x:372,y:9,z:-210,near:15,far:82,from:PLACES[10]},
   {name:'永谦之夜',...hallPos(0,24.3),y:7.7,near:25,far:124,from:PLACES[9],night:true},
-  vista(27,9.66,15,125),vista(28,1.6,11,55),vista(25,2.45,7,40),
-  vista(29,4.65,10,38),vista(30,6.52,10,38),vista(31,2.51,8,47),
+  vista(27,9.66,15,125),{...vista(28,2.982,10.6,55),lens:28.3,portraitLens:46.32},vista(25,2.45,7,40),
+  {...vista(29,2.665,10,38),lens:32.4,portraitLens:48},
+  {...vista(30,7.69,10,38),lens:61.8,portraitLens:68},vista(31,2.51,8,47),
   vista(32,3.28,9,52),vista(33,1.96,7,58,undefined,'西迁之路'),
   vista(34,2.21,7,44),vista(35,2.78,8,44),
   {name:'体育馆',x:258.4,y:8.44,z:-344,near:14,far:94,from:PLACES[7]},
@@ -240,9 +250,14 @@ export const PHOTOS:Photograph[]=[
   {name:'新高分子 · 砖与玻璃',...polymer.frame.spot(29.71,48.54),y:12.749,near:11,far:59,from:polymer.frame.spot(51.372,65.493),lens:56,portraitLens:78},
   {name:'新桥门 · 乒乓球房',...hallPhoto,near:8,far:29,from:pingVisit,lens:40,portraitLens:78},
   {name:'求是启真 · 校庆倒计时',x:countdown.x,z:countdown.z,y:1.109,near:2.2,far:27,from:anniversaryVisit,lens:35,portraitLens:54},
-  {name:'怡膳堂 · 双梯',...yStairPhoto,near:6,far:45,from:yVisit,lens:65,portraitLens:94}
+  {name:'怡膳堂 · 双梯',...yStairPhoto,near:6,far:45,from:yVisit,lens:65,portraitLens:94},
+  {name:'教十三 · 行政楼窗格',...officePhoto},
+  {name:'智泉 · 古樟与红楼',...redHouse.spot(33.226,1.314),y:4.292,near:6,far:29,from:redHouse.spot(46.716,9.111),lens:57,portraitLens:79},
+  {name:'智泉 · 庭院回廊',...court.spot(41.261,.825),y:10.718,near:17,far:63,from:court.spot(41.876,49.814),lens:54,portraitLens:77},
+  {name:'邵科馆 · 樱花坡',...trailAxis.spot(26.832,5.079),y:5.8,near:6,far:36,from:cherryStop,lens:54,portraitLens:74}
 ]
 for(const v of PHOTOS)v.y+=padY(v.x,v.z)
+export const blossomShot=PHOTOS.findIndex(v=>v.from===cherryStop)
 export function shotView(index:number){
   const place=PHOTOS[index],v=place.from
   return {x:v.x,z:v.z,yaw:heading(v,place),pitch:-Math.min(.28,Math.atan2(place.y-padY(v.x,v.z)-1.5,Math.hypot(v.x-place.x,v.z-place.z)+5)*.7)}

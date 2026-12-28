@@ -1,10 +1,12 @@
 import * as T from 'three'
 import {Geo,flatMat} from '../core/mesh'
+import {trayItem,trayMesh} from '../dining/mealTray'
 import {flavors} from '../../activities/delivery/errands'
 
 const cache=new Map<number,T.Mesh>()
 const material=flatMat()
 function accessory(id:number){
+  if(id>=trayItem)return trayMesh(id-trayItem)
   const g=new Geo()
   if(id===12){
     g.box(0,0,0,.237,.068,.126,'#253645')
@@ -67,6 +69,15 @@ function accessory(id:number){
   }
   return g.mesh(material)
 }
+function chopsticks(){
+  const g=new Geo()
+  for(const s of [-1,1]){
+    g.rod([s*.01,0,-.079],[s*.002,0,.178],.0051,.0027,'#8c481f',6)
+    g.rod([s*.009,0,-.074],[s*.009,0,-.051],.0057,.0054,'#df9e50',6)
+  }
+  g.ellipsoid(0,0,.171,.014,.013,.021,'#ffe1a1',7,4)
+  return g.mesh(material,false,false)
+}
 export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
   const position=new T.Vector3(),along=new T.Vector3()
   const grip=(bone:T.Bone,at:T.Vector3)=>{
@@ -77,8 +88,17 @@ export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
       at.applyMatrix4(parent.matrix);parent=parent.parent
     }
   }
-  let mesh:T.Mesh|undefined,last=-1
-  return (id:number)=>{
+  const tip=new T.Vector3(0,0,1)
+  let mesh:T.Mesh|undefined,sticks:T.Mesh|undefined,last=-1
+  return (id:number,bite=-1)=>{
+    if(sticks)sticks.visible=bite>=0
+    if(bite>=0){
+      if(!sticks){sticks=chopsticks();actor.add(sticks)}
+      grip(right,position)
+      sticks.position.copy(position)
+      along.set(-.044+.043*bite,1.138+.371*bite,.438-.205*bite)
+      sticks.quaternion.setFromUnitVectors(tip,along.sub(position).normalize())
+    }
     if(id!==last){
       mesh?.removeFromParent();mesh=undefined;last=id
       if(id<0)return
@@ -88,9 +108,9 @@ export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
     }
     if(!mesh)return
     grip(right,position)
-    if(id===12||id>2&&id<6){
+    if(id>=12||id>2&&id<6){
       grip(left,along)
-      position.lerp(along,.5);position.y+=id===12?.003:.039;position.z+=.014
+      position.lerp(along,.5);position.y+=id>=trayItem?.021:id===12?.003:.039;position.z+=.014
     }else{position.x+=.021;position.z+=.041}
     mesh.position.copy(position)
   }

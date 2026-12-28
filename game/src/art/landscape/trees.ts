@@ -3,61 +3,25 @@ import {groundY} from '../../world/relief'
 import {Geo,flatMat,canvasMap,type P3,tint} from '../core/mesh'
 import {type Surfaces} from '../core/surfaces'
 import type {Campus,Tree} from '../../world/campus'
-import {TAU,PI,rng,cos,sin,hypot,abs,lerp} from '../../math'
-import {camphor} from './camphor'
+import {TAU,PI,rng,cos,sin,hypot,abs} from '../../math'
+import {highPine,camphorProfile} from '../../world/scenery/gardens'
+import {canteenCamphor} from './canteenCamphor'
+import {camphor,fitAncient} from './camphor'
 import {planeTree,planeBark} from './plane'
 import {CanopyMask} from '../core/occlusion'
 import type {Quality} from '../../environment'
 
-// Foliage cards are clusters of twigs, not photos facing the camera. Branching, crown
-// position, bark and hue are deterministic so shadows and silhouettes stay stable.
-function sprig(){
-  const random=rng(817)
-  const texture=canvasMap(1024,1024,c=>{
-    for(let k=0;k<4;k++){
-      const ox=(k%2)*512,oy=Math.floor(k/2)*512
-      c.save();c.translate(ox,oy);c.beginPath();c.rect(3,3,506,506);c.clip()
-      function leaf(x:number,y:number,a:number,s:number){
-        c.save();c.translate(x,y);c.rotate(a);c.scale(s,s)
-        const v=110+Math.floor(random()*146)
-        c.fillStyle=`rgb(${Math.floor(v*.98)},${v},${Math.floor(v*.84)})`
-        c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-8,-3,-8,-13,0,-19)
-        c.bezierCurveTo(8,-11,7,-4,0,0);c.fill()
-        c.fillStyle='rgba(23,40,17,.13)';c.beginPath();c.moveTo(0,-19);c.quadraticCurveTo(12,-4,0,0);c.fill()
-        c.restore()
-      }
-      function twig(x:number,y:number,a:number,len:number,n:number){
-        const ex=x+cos(a)*len,ey=y+sin(a)*len
-        c.lineWidth=n*.62+.4;c.strokeStyle=n>2?'#544737':'#908968'
-        c.beginPath();c.moveTo(x,y);c.lineTo(ex,ey);c.stroke()
-        if(n<=2)for(let j=0;j<6;j++){
-          const t=random()
-          leaf(lerp(x,ex,t)+random()*16-8,lerp(y,ey,t)+random()*15-7,a+1.57+(random()-.5)*3.8,(.6+random()*.81)*(k===2?.73:1))
-        }
-        if(n===0)return
-        for(let j=0;j<3;j++)twig(ex,ey,a+(j-1)*.8+(random()-.5)*.66,len*(.58+random()*.23),n-1)
-      }
-      for(let j=0;j<8;j++)twig(256+random()*34-17,256+random()*30-15,j*TAU/8+random()*.41,52+random()*36,3)
-      for(let j=0;j<10;j++){
-        const a=random()*TAU,r=random()*95
-        twig(256+cos(a)*r,256+sin(a)*r,a,32+random()*20,2)
-      }
-      // Small twigs close the hollow centre where the branch meets a card.
-      for(let j=0;j<9;j++)twig(256,256,j*TAU/9+.4,19+random()*17,2)
-      c.restore()
-    }
-  })
-  texture.anisotropy=2
-  return texture
-}
-function treeModel(kind:number,lod:number){
+import {spray} from './foliage'
+
+export function treeModel(kind:number,lod:number,eastFork=false){
   const random=rng(621+kind*862)
   const trunk=new Geo(),crown=new Geo()
-  const pine=kind===2,low=kind===3
-  const old=kind===5||kind===7,redwood=kind===6
+  const lane=kind===highPine,pine=kind===2||lane,low=kind===3
+  const record=camphorProfile(kind),veteran=!!record
+  const old=kind===5||kind===7||veteran,redwood=kind===6
   const H=redwood?21.07:pine?16:low?8.7:old?11.76:14.8,W=redwood?2.764:pine?3.66:low?4.5:old?9.354:7.47
-  const bark=pine?'#ac9078':low?'#c0a686':'#dfd2b9'
-  const base=redwood?'#609659':old?'#64994c':['#83a456','#a7ae58','#437555','#6a9b4d'][kind]
+  const bark=lane?'#847167':pine?'#ac9078':low?'#c0a686':'#dfd2b9'
+  const base=lane?'#3b6d53':kind===7?'#49743f':redwood?'#609659':old?'#64994c':['#83a456','#a7ae58','#437555','#6a9b4d'][kind]
   const anchors:{p:P3,r:number}[]=[]
   if(redwood){
     // Whorled branches and a long leader above a clear, whitewashed bole.
@@ -78,10 +42,14 @@ function treeModel(kind:number,lod:number){
       if(!(i%2))anchors.push({p:[x*.63+z*.328,h+.49,z*.63-x*.328],r:r*.47+.394})
     }
     anchors.push({p:[0,H-.142,0],r:.863})
-  }else if(old)anchors.push(...camphor(trunk,lod))
+  }else if(kind===7)anchors.push(...canteenCamphor(trunk,lod,eastFork))
+  else if(old)anchors.push(...camphor(trunk,lod,veteran))
   else {
     const trunkH=H*(pine?.94:.67),crook=random()*.72-.36
-    function center(t:number):P3{return [t*t*crook,trunkH*t,.41*sin(t*5)*t]}
+    function center(t:number):P3{
+      const bend=lane?2.884*t*t+.392*t:0
+      return [t*t*crook+bend,trunkH*t,.41*sin(t*5)*t]
+    }
     const trunkW=low?.23:pine?.255:.35
     if(lod<2){
       for(let i=0;i<6;i++){
@@ -98,7 +66,7 @@ function treeModel(kind:number,lod:number){
     const count=pine?16:9
     for(let j=0;j<count;j++){
       const t=(j+random()*.66)/count,th=j*2.4+random()*.27
-      const a=center((pine?.234:.36)+t*(pine?.733:.57))
+      const a=center(lane?.492+t*.485:(pine?.234:.36)+t*(pine?.733:.57))
       const len=pine?(1.1-t*.92)*W*.83:W*(.68+random()*.17)*(1-.56*t)
       const dy=pine?.35:H*(.227+random()*.134)
       const b:P3=[a[0]+cos(th+.16)*len*.49,a[1]+dy*.42,a[2]+sin(th+.16)*len*.49]
@@ -117,35 +85,32 @@ function treeModel(kind:number,lod:number){
     }
     anchors.push({p:[0,H*.87,0],r:pine?1.75:W*.49})
   }
-  function clump(center:P3,size:number,angle:number,tilt:number,brightness:number){
+  function clump(center:P3,size:number,angle:number,tilt:number,brightness:number,fold:boolean){
     const [x,y,z]=center
     const n=new T.Vector3(x/W*.89,.29+.5*(y/H),z/W*.89).normalize()
-    const u=cos(angle),v=sin(angle),k=cos(tilt),m=sin(tilt),r=size/2
-    const uv=Math.floor(random()*4),q=uv%2*.5,t=Math.floor(uv/2)*.5
-    const i=crown.pos.length/3,vert=(a:number,b:number)=>{
-      const color=tint(base,brightness*(b>0?1.15:.69))
-      crown.vert([x+r*(a*u-b*v*m),y+b*r*k,z+r*(a*v+b*u*m)],[n.x,n.y,n.z],color,q+(a>0?.498:.002),t+(b>0?.498:.002))
-    }
-    vert(-1,-1);vert(1,-1);vert(1,1);vert(-1,1)
-    crown.idx.push(i,i+1,i+2,i,i+2,i+3)
+    const u=cos(angle),v=sin(angle),r=size*.5,m=sin(tilt)*r
+    const t=random(),tile=pine||redwood?3:old?+(t>.731):+(t>.423)
+    spray(crown,{center,right:[r*u,0,r*v],up:[-m*v,cos(tilt)*r,m*u],normal:[n.x,n.y,n.z],
+      base,brightness,tile,bend:fold?(t>.5?.531:-.477):0})
   }
   const rand=rng(kind*132+829)
   for(let i=0;i<anchors.length;i++){
     const {p,r}=anchors[i]
-    const n=lod===0?(redwood?3:pine?5:9):lod===1?(pine||redwood?2:3):1
+    const n=lod===0?(redwood?3:pine?4:6):lod===1?(pine||redwood?2:3):1
     for(let j=0;j<(pine?5:10);j++){
       // The first sprig is rooted at the end of the actual twig. Keep
       // further cards within half a sprig of it, even in a gust.
       const a=2.4*j+rand()*1.8,t=j?rand()*(pine?.51:.647):0
-      const size=(1.01+rand()*.45)*r*(lod===0?.985:lod===1?1.32:1.89)
+      const size=(1.01+rand()*.45)*r*(lod===0?.985:lod===1?1.32:veteran?1.647:1.89)
       const pos:P3=[p[0]+r*t*cos(a),p[1]+r*(rand()-.48)*(j?.71:0),p[2]+r*t*sin(a)]
       const bright=(.64+.59*rand())*(.63+.7*pos[1]/H)
       // Sample in the same order at each LOD to prevent shifting canopies.
       const tilt=rand()*2.6-1.3
-      if(j<n&&(lod<2||i%3===0||i===anchors.length-1))clump(pos,size,a+1.57,tilt,bright)
+      if(j<n&&(lod<2||veteran||i%3===0||i===anchors.length-1))clump(pos,size,a+1.57,tilt,bright,!lod&&j<4)
       else random()
     }
   }
+  if(record)fitAncient(trunk,crown,record)
   if(kind===7){
     // The two camphors at the third canteen were pruned against the
     // canopy. Let them spread over the street and up above the glass,
@@ -153,7 +118,7 @@ function treeModel(kind:number,lod:number){
     for(const {pos} of [trunk,crown])for(let i=0;i<pos.length;i+=3){
       const y=pos[i+1],z=pos[i+2]
       if(z<-.41){
-        const depth=.49+Math.max(0,y-8.196)*.844
+        const depth=.54+Math.max(0,y-8.9)*.844
         pos[i+2]=-.41+depth*Math.tanh((z+.41)/depth)
       }
     }
@@ -177,8 +142,11 @@ function groveTexture(){
 }
 function distantTree(kind:number){
   const trunk=new Geo(),top=new Geo()
-  const pine=kind===2||kind===6,low=kind===3,h=kind===6?21:pine?16:low?9.1:kind===5?12.31:15.1,r=kind===6?2.973:pine?3.9:low?4.65:kind===5?9.71:8.37
-  const tintBase=['#779646','#a0ac4c','#537456','#66904d','#849e53','#5b9049','#5e9054'][kind]
+  const pine=kind===2||kind===6,low=kind===3
+  const veteran=!!camphorProfile(kind)
+  const h=veteran?20:kind===6?21:pine?16:low?9.1:kind===5?12.31:15.1
+  const r=veteran?9.6:kind===6?2.973:pine?3.9:low?4.65:kind===5?9.71:8.37
+  const tintBase=['#779646','#a0ac4c','#537456','#66904d','#849e53','#5b9049','#5e9054'][veteran?5:kind]
   trunk.rod([0,0,0],[0,h*.53,0],.31,.124,'#bcb39c',3,false,2)
   for(let i=0;i<3;i++){
     const a=i*PI/3,b=i===2?PI*.5:i===1?-.28:.18,base=top.pos.length/3
@@ -191,6 +159,9 @@ function distantTree(kind:number){
   }
   return {trunk:trunk.geometry(),leaves:top.geometry()}
 }
+
+const eastDining=highPine+1
+const bucket=(tree:Tree)=>tree.eastFork?eastDining:tree.kind
 
 type Pair={wood:T.InstancedMesh,leaves:T.InstancedMesh,count:number}
 export class Forest{
@@ -209,8 +180,7 @@ export class Forest{
   private entries:{tree:Tree,mat:T.Matrix4,color:T.Color}[]=[]
   constructor(s:Surfaces,world:Campus){
     this.cover=new CanopyMask(world.blocks)
-    const random=rng(625)
-    const leaves=flatMat({map:sprig(),side:T.DoubleSide,alphaTest:.355})
+    const leaves=flatMat({map:s.sprigs.map,side:T.DoubleSide,alphaTest:.302})
     leaves.forceSinglePass=true
     leaves.onBeforeCompile=shader=>{
       shader.uniforms.clock=this.wind
@@ -228,10 +198,11 @@ export class Forest{
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
     }
     const planes=planeBark()
-    for(let kind=0;kind<8;kind++){
+    for(let index=0;index<=eastDining;index++){
+      const kind=index===eastDining?7:index,capacity=world.trees.filter(t=>bucket(t)===index).length
       const row:Pair[]=[]
       for(let lod=0;lod<4;lod++){
-        const mdl=lod===3?distantTree(kind===7?5:kind):kind===4?planeTree(lod):treeModel(kind,lod),capacity=world.trees.filter(t=>t.kind===kind).length
+        const mdl=lod===3?distantTree(kind===7?5:kind===highPine?2:kind):kind===4?planeTree(lod):treeModel(kind,lod,index===eastDining)
         const pair={wood:new T.InstancedMesh(mdl.trunk,kind===4?planes:s.bark,capacity),leaves:new T.InstancedMesh(mdl.leaves,lod===3?far:leaves,capacity),count:0}
         for(const mesh of [pair.wood,pair.leaves]){
           mesh.castShadow=lod===0
@@ -246,10 +217,13 @@ export class Forest{
     }
     const tmp=new T.Object3D()
     for(const tree of world.trees){
+      // A removed sapling must not recolour or rescale the next forest.
+      const random=rng(Math.imul(Math.round(tree.x*100),73856093)^Math.imul(Math.round(tree.z*100),19349663))
       const hills=tree.z< -674
       tmp.position.set(tree.x,groundY(tree.x,tree.z)-(hills?.196:0),tree.z)
       tmp.rotation.y=tree.rot;tmp.scale.set(tree.scale,tree.scale*(.85+.3*random()),tree.scale)
-      if(tree.kind===7)tmp.scale.y=tree.z< -177?1.293:1.227
+      if(tree.height!==undefined)tmp.scale.y=tree.height/(tree.kind===3?10.7:20)
+      if(tree.kind===7)tmp.scale.y=1
       tmp.updateMatrix()
       const color=new T.Color().setRGB(.76+random()*.58,.86+random()*.46,.63+random()*.49)
       if(hills)color.multiply(new T.Color(.49,.742,.68))
@@ -284,10 +258,10 @@ export class Forest{
         const top=mat.elements[13]+(tree.kind===3?13:21)*mat.elements[5]
         if(this.cover.behind(dx,dz,Math.sqrt(dist),r,top))continue
       }
-      const a=this.buckets[tree.kind][hills?
+      const a=this.buckets[bucket(tree)][hills?
         (dist<Math.min(32*32,d0*d0)?0:dist<Math.min(73*73,d1*d1)?1:dist<Math.min(147*147,d2*d2)?2:3):
         dist<d0*d0?0:dist<d1*d1?1:dist<d2*d2?2:3]
-      a.wood.setMatrixAt(a.count,mat);a.leaves.setMatrixAt(a.count,mat);if(autumn&&tree.kind!==2&&tree.kind!==5&&tree.kind!==7){
+      a.wood.setMatrixAt(a.count,mat);a.leaves.setMatrixAt(a.count,mat);if(autumn&&tree.kind!==2&&tree.kind!==highPine&&tree.kind!==5&&tree.kind!==7&&!tree.height){
         const t=.5+.5*sin(tree.x*.62+tree.z*.89),red=tree.kind===1||t>.72
         this.seasonal.copy(color)
         this.seasonal.r*=red?2.31:3.11

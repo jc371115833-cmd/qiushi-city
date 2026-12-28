@@ -1,3 +1,6 @@
+import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
+import {jade} from '../world/scenery/jadePond'
+import {abovePad} from '../world/grades'
 import {indoors} from '../world/shelter'
 import breeze from '../audio/garden.mp3'
 import ride from '../audio/summer.mp3'
@@ -97,6 +100,7 @@ export class AudioBus{
     const tone=(a:number,b:number,t:number,v:number,w:OscillatorType='sine',delay=0)=>this.tone(a,b,t,v*vol,w,delay)
     const noise=(hz:number,t:number,v:number,w:BiquadFilterType='lowpass')=>this.noise(hz,t,v*vol,w)
     switch(name){
+      case 'clap':noise(1760,.079,.61,'bandpass');noise(5900,.062,.172,'highpass');tone(242,108,.053,.162);break
       case 'tap':tone(790,440,.097,.097);noise(2080,.032,.078);break
       case 'start':tone(240,1080,.28,.16,'triangle');tone(1060,1540,.16,.054,'sine',.082);break
       case 'collect': case 'ring':tone(730,960,.26,.15);tone(1470,1580,.36,.094,'sine',.088);break
@@ -120,6 +124,12 @@ export class AudioBus{
       case 'bounce':tone(216,113,.133,.34);tone(335,136,.089,.205,'triangle');noise(1336,.11,.34);break
       case 'rim':tone(528,489,.269,.21,'triangle');tone(284,278,.193,.18);noise(2211,.139,.54,'bandpass');break
       case 'swoosh':noise(1206,.22,.26,'highpass');break
+      case 'splash':{
+        const f=387+Math.random()*169
+        noise(3807,.284,.376,'bandpass');noise(973,.196,.393)
+        tone(f,f*2.039,.081,.072,'sine',.019);tone(f*.817,f*1.427,.166,.038,'sine',.071)
+        break
+      }
       case 'swish':noise(4458,.298,.52,'bandpass');noise(1412,.219,.3);break
       case 'whistle':tone(1396,1764,.29,.132);tone(1544,1780,.44,.09,'sine',.085);break
       case 'photo':case 'shutter':noise(3010,.087,.49);tone(990,251,.073,.126);tone(507,73,.138,.15,'triangle',.066);break
@@ -134,14 +144,19 @@ export class AudioBus{
     if(quiet)this.ctx?.suspend().catch(()=>{})
     else this.ctx?.resume().catch(()=>{})
   }
-  update(dt:number,paused:boolean,yaw=this.game.p.yaw){
+  update(dt:number,paused:boolean,yaw=this.game.p.yaw,weather=this.game.options.weather){
     if(!this.ctx||this.quiet)return
     const g=this.game,c=this.ctx,time=c.currentTime,p=g.p
     const target=(param:AudioParam,v:number)=>param.setTargetAtTime(v,time,.081)
     target(this.master!.gain,g.options.volume)
-    const shower=g.options.weather==='rain'
+    const shower=weather==='rain'
     const sheltered=indoors(p)
-    target(this.drizzle!.gain,shower&&!g.concert?(paused?.018:sheltered?.043:.115):0)
+    const court=poolShow(g.overrideHour??g.hour,p)&&!sheltered?
+      clamp((31-Math.hypot(Math.min(dist(p,poolSculptures[0]),dist(p,poolSculptures[1])),abovePad(p)-1))/24)*(.077+.012*sin(time*1.754)):0
+    const mist=g.spray>0&&!sheltered?
+      clamp((21-Math.hypot(dist(p,jade),abovePad(p)-1))/17)*(.093+.007*sin(time*3.61)):0
+    const rain=shower?(paused?.018:sheltered?.043:.115):0
+    target(this.drizzle!.gain,g.concert?0:Math.hypot(rain,paused?0:mist,paused?0:court))
     const rover=g.rc.run&&!g.rc.run.paused&&!g.rc.run.end?g.rc.run.car:null
     const chase=!!rover&&!!g.rc.run?.track||g.heat>0||g.active?.job.id==='race'||!!g.active?.descent
     const value=g.options.volume*(paused?.34:1)
@@ -149,7 +164,8 @@ export class AudioBus{
       const level=g.concert?0:t===this.wind?sheltered?.194:shower?.31:.81:!g.options.music?0:t===this.radio?chase?0:.32:chase?.28:0
       t.level=lerp(t.level,level,1-Math.exp(-dt*3.83));t.el.volume=clamp(value*t.level)
     }
-    const car=p.ride?.kind,speed=rover?Math.abs(rover.speed):g.currentSpeed,k=clamp(speed/33)
+    const flight=g.aerial,spin=flight?clamp(flight.launchProgress*6):0
+    const car=p.ride?.kind,speed=flight?flight.speed:rover?Math.abs(rover.speed):g.currentSpeed,k=clamp(speed/33)
     const low=car==='van'||car==='coupe',idle=car==='board'||car==='bike'
     const height=car==='fork'?g.active?.cargo?.lift??g.fork.lift:0
     const pump=car==='fork'?clamp((height-this.forkLift)/Math.max(dt,.005),-1,1):0
@@ -158,10 +174,10 @@ export class AudioBus{
       this.reverseAt=time+.749
       this.tone(913,914,.239,.037)
     }
-    const hz=rover?135+speed*21:car==='fork'?131+speed*17+pump*53:low?40+52*((speed%9)/9)+k*45:86+speed*8
+    const hz=flight?82+spin*(115+28*k+7*sin(time*19)):rover?135+speed*21:car==='fork'?131+speed*17+pump*53:low?40+52*((speed%9)/9)+k*45:86+speed*8
     target(this.engine!.frequency,hz);target(this.accent!.frequency,hz*(low?.54:2.004))
-    target(this.motor!.gain,paused?0:rover?Math.min(.048,speed*.0054):!car||idle?0:car==='fork'?.004+k*.147+Math.abs(pump)*.047:low?.078+k*.128:.011+k*.044)
-    target(this.road!.gain,paused?0:p.gliding?.129:rover?k*.194:car?k*.115:0)
+    target(this.motor!.gain,paused?0:flight?spin*(flight.chase?.012:.006):rover?Math.min(.048,speed*.0054):!car||idle?0:car==='fork'?.004+k*.147+Math.abs(pump)*.047:low?.078+k*.128:.011+k*.044)
+    target(this.road!.gain,paused?0:flight?spin*(.051+k*.068):p.gliding?.129:rover?k*.194:car?k*.115:0)
     target(this.skid!.gain,!paused&&(rover?rover.drift:p.sliding)?.146:0)
     if(this.alarm){
       const {level,panner,osc,filter}=this.alarm

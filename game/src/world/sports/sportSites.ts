@@ -1,4 +1,5 @@
 import {sites} from '../survey'
+import {poolApron,poolFence,poolGates,meshHeight} from './swimming'
 import {type Point,distance,line,sin,cos,PI} from '../../math'
 
 // Field-local axes, with the long edge pointing along local Z.
@@ -20,10 +21,6 @@ export const tennis=[
 ]
 export const northApron:Point[]=[[588.7,-78.8],[639.6,-78.9],[639.6,-42.3],[626.1,-41.8],[626.29,-5.02],[589.03,-4.91]]
 export const clubApron:Point[]=[[560.7,-204.67],[595.2,-205.51],[596.56,-150.33],[561.69,-149.64]]
-// The numbered campus plan shows a shorter second pool just north of the
-// mapped eight-lane pool. The small basin is reconstructed from that plan.
-export const shortPool:Point[]=[[276.75,-24.61],[251.2,-25.27],[250.61,-5.07],[276.17,-4.43]]
-export const poolApron:Point[]=[[188.61,-28.7],[283.1,-27.37],[282.63,-1.31],[188.41,-3.82]]
 // The two marks between dorm 7 and the track have no explicit sport tag.
 export const dormPads=[sites.fieldEastA,sites.fieldEastB].map(p=>court(p.x,p.z,PI/2+.014,12.89,20.86))
 export const courtOutline=(p:Pitch)=>[p.at(-p.w/2,-p.d/2),p.at(p.w/2,-p.d/2),p.at(p.w/2,p.d/2),p.at(-p.w/2,p.d/2)]
@@ -59,14 +56,15 @@ for(const v of [-1,1]){
   run(line(a,b,(u+3.17-a[0])/(b[0]-a[0])),b,3.98)
 }
 for(const p of [clubApron,northApron])for(let i=0;i<p.length;i++)run(p[i],p[(i+1)%p.length],3.74,i===p.length-1||i===1?5.59:0)
-// The chain-link fence is low around the outdoor pool, with one opening
-// facing the passage through dorm 7, a second between the basins and a side gate.
-run(poolApron[0],[217.05,-28.30],1.89)
-run([223.82,-28.21],[245.55,-27.89],1.89)
-run([250.98,-27.82],poolApron[1],1.89)
-run(poolApron[1],poolApron[2],1.89,5.55)
-run(poolApron[2],poolApron[3],1.89)
-run(poolApron[3],poolApron[0],1.89,5.55)
+// Two gates on the dorm walk, and a south opening beside the service room.
+const [a,b]=poolGates,west=(x:number):Point=>[x,poolFence(x)]
+run(poolApron[0],west(a[0]),meshHeight)
+run(west(a[1]),west(b[0]),meshHeight)
+run(west(b[1]),poolApron[1],meshHeight)
+run(poolApron[1],poolApron[2],meshHeight)
+run(poolApron[2],poolApron[3],meshHeight)
+run(poolApron[3],[188.5,-19.27],meshHeight)
+run([188.56,-23.17],poolApron[0],meshHeight)
 export const gameLights:[number,number,number,number][]=[]
 function lamps(a:Point,b:Point,n:number,h:number,yaw:number){
   for(let i=0;i<n;i++)gameLights.push([...line(a,b,(i+.5)/n),h,yaw])
@@ -77,7 +75,6 @@ for(const i of [-1,1]){
   lamps([566.6,-178.4+i*27.02],[590.57,-178.87+i*27.02],2,8.42,i>0?PI:0)
   lamps([578.8+i*16.72,-203.4],[578.96+i*16.72,-151.58],3,8.28,-i*PI/2)
   lamps([357.83,-163+i*8.95],[438.9,-184.86+i*9.42],4,8.54,(i>0?PI:0)+.248)
-  lamps([197.5,-16.22+i*11.74],[278.48,-14.15+i*11.86],4,7.33,i>0?PI:0)
   lamps([531+i*45.86,-81.4],[531.27+i*45.86,-22.1],4,12.18,-i*PI/2)
   lamps([591,-59.7+i*18.34],[638,-59.72+i*18.34],4,8.11,i>0?PI:0)
 }

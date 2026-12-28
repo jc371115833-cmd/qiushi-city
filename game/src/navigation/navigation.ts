@@ -1,4 +1,5 @@
 import {outwardGuide} from './driving'
+import {poolGates,poolFence} from '../world/sports/swimming'
 import {xiaoqiao} from '../world/streets/bridges'
 import {westGate} from '../world/streets/west'
 import {blocksLine} from '../world/streets/perimeter'
@@ -89,11 +90,13 @@ export class Navigator {
     // halfway across never sends the player to the opposite bank first.
     for(const [f,g,before,after] of [[grid(302,2),grid(302,14.5),-4.362,2.712],[grid(302,19.5),grid(299.5,32),14.184,21.598]]){
       const bends=[before,after].map(d=>vec(xiaoqiao.pos(0,d)))
-      const chain=[from(f),...bends,from(g)]
-      if(this.weight(f)<255&&this.weight(g)<255&&chain.every((q,i)=>!i||this.clear(chain[i-1],q,.622))){
-        this.narrow.set(f,g);this.narrow.set(g,f);this.turns.set(f,bends);this.turns.set(g,bends.slice().reverse())
-      }
+      this.passage(f,g,bends)
     }
+    // Both corners of the pool have staggered obstacles. Connect clear
+    // pedestrian cells through the actual gap, never through the net.
+    const [left,right]=poolGates[1],aisle=(left+right)/2
+    this.passage(grid(247,-30.5),grid(249.5,-23),[xy(aisle,poolFence(aisle)),xy(aisle,-24.4)])
+    this.passage(grid(187,-23),grid(192,-23),[xy(188.484,-21.826),xy(190.21,-21.836)])
     // The 2.5 m raster cannot follow the 7° skew between the booths and the
     // Xixi pavement. Connect the two clear grid cells on the centre lane.
     // Inside West Gate the yard fence shifts by a cell at the corner of
@@ -106,6 +109,13 @@ export class Navigator {
         this.through.set(u,v);this.through.set(v,u)
       }
     }
+  }
+  private passage(a:number,b:number,turns:V2[]){
+    const chain=[from(a),...turns,from(b)]
+    if(this.weight(a)===255||this.weight(b)===255||turns.some(p=>this.world.hit(p.x,p.z,.622)))return
+    if(!chain.every((p,i)=>!i||this.clear(chain[i-1],p,.622)))return
+    this.narrow.set(a,b);this.narrow.set(b,a)
+    this.turns.set(a,turns);this.turns.set(b,turns.slice().reverse())
   }
   private weight(id:number){
     if(this.cost[id])return this.cost[id]

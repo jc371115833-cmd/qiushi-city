@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {Batch,canvasMap,type Geo,type P3,shadow,tint,textPlate,tileTexture} from '../core/mesh'
 import type {Surfaces} from '../core/surfaces'
+import {spray} from '../landscape/foliage'
+import {courtBeds,courtShrubs} from '../../world/buildings/libraryGarden'
 import {sites,bronzeCourt as court,bronzeLevel,bronzeBase} from '../../world/survey'
 import {rng,TAU,sin,cos,sample} from '../../math'
 
@@ -61,45 +63,54 @@ function stonework(root:T.Group,b:Batch,k:Batch,s:Surfaces){
 
 // Overlapping trimmed shrubs, cut to a common level. Uneven edges, gaps
 // close to the soil and a few taller sprays remain after trimming.
-function planting(screen:Geo,plants:Geo,low:Geo,sprays:Geo){
+function planting(screen:Geo,plants:Geo,low:Geo,sprays:Geo,sprigs:Geo){
   const r=rng(738137)
-  const flat=(u:number,y:number,d:number,w:number,h:number,l:number,c:string,tufts:number)=>{
-    screen.box(u,y+h*.5,d,w,h,l,c,0,1.362)
-    for(let j=0;j<tufts;j++){
-      const a=r(),b=r(),side=j%5
-      const xx=side===1?1:side===2?0:a,zz=side===3?1:side===4?0:b
-      const yy=side===0?1:r()
-      const size=.071+.11*r()
-      const px=u+(xx-.5)*(w-.046),pz=d+(zz-.5)*(l-.046)
-      plants.ellipsoid(px,y+yy*h,pz,size,.064+r()*.052,size*.81,tint(c,.68+r()*.71),6,3)
-    }
+  function leaf(px:number,y:number,pz:number,a:number,s:number,h:number,shade:number,color:string){
+    const dx=cos(a),dz=sin(a)
+    spray(sprigs,{center:[px,y,pz],right:[s*dz,0,-s*dx],up:[dx*s*.257,h,dz*s*.257],
+      normal:[dx*.746,.665,dz*.746],base:color,brightness:shade*(.848+.505*r()),tile:1,bend:.18})
   }
   low.box(x,.169,z-2.317,7.483,.278,1.642,'#363934')
-  flat(x,bronzeLevel+.076,z-2.361,6.877,court.screen-bronzeLevel-.076,1.035,'#557634',163)
   for(let i=-3;i<=3;i++){
-    const u=x+i*.962
-    low.pole(u,.286,z-2.359,.093,.082,.495,'#574b36',8)
-    screen.ellipsoid(u,1.648,z-2.338,.614,1.543,.604,'#507133',13,7)
+    low.pole(x+i*.962,.286,z-2.359,.093,.082,.495,'#574b36',8)
   }
-  flat(x,.256,z-1.91,7.267,.487,.533,'#8b9e42',44)
+  for(const {x:u,y,z:d,w,h,l,color} of courtBeds){
+    const tall=h>1,step=tall?.319:.244
+    screen.box(u,y+h*.5,d,w-.071,h-.055,l-.072,color,0,.813)
+    // Dark woody core under an uneven surface of twigs. Each face gets a
+    // single continuous run of foliage, including the narrow return beds.
+    for(let face=0;face<4;face++){
+      const a=face*Math.PI/2,dx=cos(a),dz=sin(a)
+      const span=face%2?w:l,reach=.5*(face%2?l:w)
+      const n=Math.ceil(span/step),m=Math.ceil(h/step)
+      for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+        const t=(i+.5+(r()-.5)*.51)/n-.5,v=(j+.5+(r()-.5)*.464)/m
+        const px=u+dx*reach+dz*t*span,pz=d+dz*reach-dx*t*span
+        const s=(.843+r()*.31)*step,k=tall&&r()<.201?'#8a8056':color
+        leaf(px,y+h*v,pz,a+r()*.48-.24,s,s*.864,.62+.68*v,k)
+      }
+    }
+    const n=Math.ceil(w/step),m=Math.ceil(l/step)
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+      const px=u+((i+.33+.34*r())/n-.5)*w,pz=d+((j+.33+.34*r())/m-.5)*l
+      const s=step*(.72+.313*r()),a=r()*TAU,top=y+h-.023
+      spray(sprigs,{center:[px,top+r()*.057,pz],right:[s*cos(a),.032,s*sin(a)],
+        up:[s*sin(a),.066,-s*cos(a)],normal:[0,1,0],base:color,brightness:1.02+.54*r(),tile:0,bend:.122})
+    }
+  }
   for(const sign of [-1,1]){
-    const t=(n:number)=>x+n*sign
-    flat(t(4.42),.094,z-.823,1.61,.597,1.491,'#aabd5d',38)
-    flat(t(3.996),.074,z+.279,2.021,.451,.611,'#803d46',29)
-    flat(t(3.384),.092,z+1.83,.986,.282,3.016,'#7e8d37',28)
-    flat(t(4.197),.082,z+1.807,.536,.37,2.76,'#78343f',32)
     for(let j=0;j<16;j++){
-      const a=t(2.944+r()*1.144),v=z+4.401+r()*.417
+      const a=x+sign*(2.944+r()*1.144),v=z+4.401+r()*.417
       plants.ellipsoid(a,.182,v,.172,.157,.236,'#809447',6,3)
     }
-    for(const [u,v,size] of [[7.113,-7.338,1.338],[9.876,-8.209,1.741],[13.431,-9.814,1.393]]){
-      low.pole(t(u),0,z+v,.101,.087,.771,'#504633',7)
-      screen.ellipsoid(t(u),size*.719,z+v,size,size*.546,size*.89,'#4c7030',12,8)
-      for(let i=0;i<20;i++){
-        const a=TAU*i/20
-        plants.ellipsoid(t(u)+size*.741*sin(a),.692*size+r()*.282,z+v+size*.696*cos(a),.328,.382,.35,
-          tint('#577e36',.614+.737*r()),6,4)
-      }
+  }
+  for(const {x:u,z:d,r:size} of courtShrubs){
+    low.pole(u,0,d,.101,.087,.771,'#504633',7)
+    screen.ellipsoid(u,size*.719,d,size,size*.546,size*.89,'#507032',13,9)
+    for(let i=0;i<96;i++){
+      const a=2.4*i,b=(i/96-.29)*2.071
+      leaf(u+size*cos(a)*cos(b),size*(.719+.546*sin(b)),d+.89*size*sin(a)*cos(b),
+        a,.417,.261,.922+.413*sin(b),'#63823c')
     }
   }
   // Planted pots from the anniversary photos; use asymmetric heads
@@ -123,7 +134,7 @@ function planting(screen:Geo,plants:Geo,low:Geo,sprays:Geo){
 export function libraryGarden(s:Surfaces){
   const outer=new T.Group(),fine=new T.Group(),far=new Batch(),near=new Batch()
   const granite=stonework(fine,far,near,s)
-  planting(far.get(s.bushes),near.get(s.bushes),far.get(s.plain),near.get(s.plain))
+  planting(far.get(s.bushes),near.get(s.bushes),far.get(s.plain),near.get(s.plain),near.get(s.sprigs))
   far.finish(outer);near.finish(fine)
   return {outer,fine,update(a:number,b:number,night:number){
     const q=(x-a)**2+(z-b)**2

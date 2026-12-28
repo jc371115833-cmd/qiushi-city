@@ -1,6 +1,7 @@
 import type {Campus} from '../campus'
 import {heading,rect,type Point} from '../../math'
 import {sites} from '../survey'
+import {eleven,twelve} from '../buildings/gateHalls'
 
 // The 1982 class gift stands on the eastern edge of the long lawn between
 // teaching buildings 1 and 2. Its exact set-back is estimated from photos.
@@ -16,9 +17,13 @@ export const lawnHedges:[number,number,number,number,number][]=[]
 for(const s of [-1,1]){
   lawnSidewalks.push(rect(19.541*s,-181.72,3.811,118.156))
   lawnSidewalks.push(rect(32.39*s,-181.498,3.991,118.511))
+  // Line the opening in the hedge up with the actual (non-mirrored) doorway.
+  const {f,m}=(s>0?eleven:twelve).main
+  const z=f.spot(m,8.9).z
+  const start=z+2.37,end=z-2.37
   lawnHedges.push([s*11.275,-123.804,10.215,2.064,.653],[s*10.933,-128.589,9.11,.888,.537],
-    [s*9.581,-108.274,2.572,6.371,.671],[s*9.637,-88.506,2.372,13.164,.637],
-    [s*9.581,-101.913,2.572,6.367,.592])
+    [s*9.581,-108.274,2.572,6.371,.671],[s*9.637,(start-81.924)/2,2.372,-81.924-start,.637],
+    [s*9.581,(end-105.09)/2,2.572,end+105.09,.592])
 }
 // Parallel spaces leave the transverse path between the doors of halls 1
 // and 2 clear. Model the mix of vehicles, not any actual registration numbers.

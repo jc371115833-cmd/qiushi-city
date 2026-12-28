@@ -1,12 +1,18 @@
+import {yBikes} from '../world/dining/yishan'
 import {lap,laneRadius} from '../world/sports/athletics'
 import {pingAt,pingYaw} from '../world/sports/pingHall'
 import {labRides,flow,foundry} from '../world/buildings/westLabs'
+import {dormBays,eastBikes} from '../world/buildings/eastDorms'
+import {sevenBays} from '../world/buildings/dormRoutes'
+import {officeBays,officeBikes} from '../world/buildings/administration'
+import {courtCars,courtBikes,side11,side12} from '../world/buildings/gateHalls'
 import {labCars,labBikes,ninth,tenth,control} from '../world/buildings/researchCourt'
 import {bio,biocars} from '../world/buildings/bme'
 import {eastApproach,southApproach,zigzag,rockWay} from '../world/scenery/hollow'
 import {chemistryDrive} from '../world/buildings/hillHalls'
 import {lawnBays} from '../world/scenery/lawn'
 import {qf,oldRow,metro} from '../world/streets/xixi'
+import {sideTurnstiles} from '../world/streets/mainEntrance'
 import {northEntry} from '../world/streets/north'
 import {addAvenueTraffic,addXixiTraffic,driveAvenue} from '../world/streets/yugu'
 import type {Weather} from '../environment'
@@ -17,6 +23,10 @@ import {Campus} from '../world/campus'
 import {Navigator} from '../navigation/navigation'
 import {JOBS,MESS,idleLines} from '../content'
 import type {RideKind} from './vehicleSpecs'
+import {court} from '../world/buildings/zhiCourt'
+import {works,worksRides} from '../world/buildings/instrumentWorks'
+import {civilTech,civilRides} from '../world/buildings/civilTech'
+import {redHouse} from '../world/buildings/zhiquan'
 import {CATS} from '../world/places'
 import {type Point,rng,PI,sin,cos,heading,lerp,turn,wrap,move,clamp,abs,max,dist,vec,sample,ease} from '../math'
 import {radiusOf,speedOf} from './motion'
@@ -29,15 +39,16 @@ const patrolPaths:Point[][]=[
   [[25,-246],[98,-242],[216,-238],[287,-238],[319,-248],[394,-268],[459,-272],[460,-212],[461,-180],[470,-172],[468.263,-107],[467.752,-57],[468.73,-8.31],[468,-4],[468,40],[302,36],[75,37],[20,39],[21,0],[21,-70],[6,-80],[5,-115],[26,-117]],
   [[-345,-122],[-346,-224],[-355,-226],[-365,-234],[-368,-245],[-364,-257],[-354,-262],[-347,-264],[-350,-384],[-258,-384],[-254,-243],[-254,-118]]
 ]
+const laneIn=(sideTurnstiles[0]+sideTurnstiles[1])/2,laneOut=-(sideTurnstiles[1]+sideTurnstiles[2])/2
 const walkingPaths:Point[][]=[
-  [[7,22],[7,10],[5,-9],[13,-24],[14,-54],[14,-77]],
-  [[-9,20],[-11,12],[-10,-7],[-14,-26],[-14,-61]],
+  [[7,22],[laneIn,8.78],[laneIn,-8.11],[13,-24],[12.71,-53],[14,-77]],
+  [[-9,20],[laneOut,7.32],[laneOut,-7],[-14,-26],[-12.35,-48],[-14,-61]],
   [[2,-10],[3.4,-19.77],[11.638,-25.36],[12.833,-29.991],[13.32,-51.146],[12.76,-66.94],[6.022,-71.39],[1,-76],[-5,-97],[-5,-114]],
-  [[21,-90],[24,-112],[35,-123],[86,-123]],
+  [[6.5,-91.03],[6.5,-112],[25,-114.125],[86,-114.128]],
   [[-3,-128],[-3,-222],[-5,-240],[-12,-252],[-17.91,-259],[-19.08,-278],[-19.63,-297],[-7,-326]],
   [[20,-129],[20,-226],[21,-251],[21,-341]],
   [[-20,-131],[-19,-235],[-18,-265],[-17,-336]],
-  [[3,-416],[3,-437],[11,-440],[15,-462],[12,-478],[4,-493]],
+  [[3,-416],[3,-437],[16.462,-441.5],[16.462,-464.3],[12,-478],[4,-493]],
   [[49,-338],[6,-338],[-46,-338]],
   [[-18,-468],[-6,-467],[15,-473],[15,-497]],
   [[42,-378],[105,-378],[219,-378],[292,-378],[381,-383]],
@@ -68,10 +79,10 @@ const walkingPaths:Point[][]=[
 const cars:[RideKind,number,number,number,string?][]=[
   ['scooter',2.68,17.6,-.132],['bike',-6.2,10.8,.02],['board',-3.1,-15.2,.65],
   ['coupe',20.5,-35,-.1],['shuttle',-21,-46,0],['van',41,-107,0],['scooter',27,-106,-.58],
-  ['bike',-29,-107,-.41],['scooter',32,-173,1.44,'#f4ba50'],['bike',-34,-171,1.4],
+  ['bike',-29,-111.78,-.41],['scooter',32,-173,1.44,'#f4ba50'],['bike',-34,-171,1.4],
   ['van',-53,-235,PI/2],['coupe',-41,-237,-PI/2],['scooter',39,-335,-1.3],
   ['shuttle',35,-392,-1.57],['scooter',26,-448,1.4],['bike',-22,-456,0],
-  ['coupe',-64,-486,1.5,'#259fc0'],['scooter',-15,-484,0],['bike',3,-413,.34],
+  ['coupe',-64,-486,1.5,'#259fc0'],['scooter',-15,-481.185,PI/2],['bike',3,-413,.34],
   ['scooter',-59,-574,-1.6],['patrol',66,-489,-PI/2],
   ['board',127,-125,PI/2],['bike',141,-128,.78],['coupe',262,-123,PI/2,'#f0c33f'],
   ['scooter',294,-349,0],['shuttle',294,-276,PI],['board',302,-265,0],
@@ -198,6 +209,36 @@ export class Crowd{
       ['scooter',-94.511,-553.09,-2.65],['bike',90.512,-573.871,1.272],['bike',90.153,-574.814,1.17],
       ['scooter',89.903,-587.734,1.205],['coupe',-82.851,-601.582,3.132]
     ] as const)if(!world.hit(x,z,kind==='coupe'?2:.72))this.parked.push({kind,x,z,yaw})
+    for(const {park,empty,yaw,paint} of courtCars)if(!empty)this.parked.push({...park,kind:'coupe',yaw,paint})
+    for(const bike of courtBikes)this.parked.push({...bike})
+    for(const {pt,empty,yaw,paint} of officeBays)if(!empty)this.parked.push({...pt,kind:'coupe',yaw,paint})
+    for(const bike of officeBikes)this.parked.push({...bike})
+    for(const {pt,yaw,paint} of [...sevenBays,...dormBays])if(paint)this.parked.push({...pt,yaw,paint,kind:'coupe'})
+    for(const bike of eastBikes)this.parked.push({...bike})
+    for(const e of [side11,side12]){
+      const {m,f}=e
+      const walk=[f.pt(m-.747,e.approach-.552),f.pt(m-.747,17.24),f.pt(m-.567,5.87),f.pt(m-.651,1.21)]
+      if(e===side11){
+        walk.push(f.pt(m-.611,-2.3),f.pt(m-.846,-6.773))
+        stroll('校史社的小陈',67,'老行政楼？你找对了。教十一侧门进去，展板上还有它的老邻居。',walk,1)
+      }else stroll('赶早八的同学',74,'老师说抬头看飞机。我在教十二门口抬了十分钟，才发现他说的是课件。',walk,2)
+    }
+    const p=court.pt,h=redHouse.pt
+    stroll('等风的同学',69,'从红楼拐进来，抬头找到蓝底的 D。往后退几步，正好能把回廊拍全。',
+      [p(45.861,42.555),p(45.846,33.121),p(45.58,16.818),p(45.1,9.72),p(44.783,1.592),p(38.537,.412),p(27.32,.125)],2)
+    stroll('赶组会的学姐',17,'导师说组会推迟半小时。我在这儿晒了五分钟太阳，半小时就没了。',
+      [p(1.62,28.991),p(10.708,28.992),p(10.704,17.171),p(38.26,17.14),p(39.382,8.176),p(39.376,1.51)],1)
+    stroll('树下看书的同学',98,'这棵樟树有二十多米高。每回约在树下碰头，朋友都先去找校门口那棵。',
+      [h(11.84,3.83),h(26.128,3.885),h(39.146,3.884),h(50.511,3.877)],1)
+    for(const ride of civilRides)this.parked.push({...ride})
+    const tech=civilTech.pt
+    stroll('约错地方的同学',24,'约在科工楼？先问哪条路。上回我在智泉路，室友在崇德路，互相说了三次「我就在楼下」。',
+      [tech(16.52,1.329),tech(16.59,4.157),tech(20.928,4.114),tech(27.168,4.086),tech(32.468,2.878),tech(32.772,-9.441)],2)
+    for(const ride of worksRides)this.parked.push({...ride})
+    const old=works.pt
+    stroll('找插座的室友',42,'我就在科工楼。边上有个拱顶的老厂房，楼外有铁楼梯。等会儿，你那边怎么看得见教五？',
+      [old(1.407,3.546),old(19.371,3.507),old(19.564,20.923),old(20.968,23.159),old(31.061,23.126)],1)
+    for(const bike of yBikes)this.parked.push({...bike})
     this.stalls=this.parked.map(ride=>({...ride}))
   }
   resetParking(){

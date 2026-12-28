@@ -9,6 +9,7 @@ import {PINS,PLACES,SPORTS,placeBuildings,RAMPS,JUMP_PADS} from '../src/world/pl
 import {gatesAt} from '../src/world/streets/entries'
 import {flagPost,flagStop,flagPaving,lawnSidewalks,lawnBays} from '../src/world/scenery/lawn'
 import {neutral} from '../src/state'
+import {drive,stopPlayer} from '../src/simulation/motion'
 
 const world=new Campus()
 test('the entrance, squares, two statues and fountain follow the mapped east–west sequence',()=>{
@@ -44,6 +45,15 @@ test('the 1982 flagpole is on the east end of the lawn, with a separate landing 
   assert.equal(world.hit(x,z,.4,padY(x,z)+h+.1),null)
   assert.equal(world.hit(flagStop.x,flagStop.z,.64),null)
   assert.ok(flagStop.z>z&&dist(flagStop,flagPost)>10)
+})
+test('mounting a parked vehicle with no input cannot push either wheel out of scenery',()=>{
+  const g=new Game(world),p=g.p
+  for(const v of g.crowd.parked){
+    Object.assign(p,{x:v.x,z:v.z,yaw:v.yaw,ride:{...v}})
+    stopPlayer(p)
+    drive(p,neutral(v.yaw),1/60,world,()=>{},false,false)
+    assert.ok(dist(p,v)<.003,`${v.kind} at ${v.x}, ${v.z} moved ${dist(p,v)} m`)
+  }
 })
 test('parked cars keep the teaching building entrances and both tree-lined footpaths clear',()=>{
   const g=new Game(world)

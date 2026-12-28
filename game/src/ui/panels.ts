@@ -8,30 +8,37 @@ import {PlaceFinder} from './finder'
 import type {Result,Event} from '../state'
 import type {Cartography} from './map/map'
 import type {SaveStatus} from '../save'
+import {canteenCard} from '../activities/dining/tables'
 import {achievements,badgeStatus,level} from '../progress'
 import {bikeInfo,cycleResult} from './games/cycleUI'
 import {JOBS,JOB_TARGET,portraitOrder,rideOrder,rides,outfits,jobFor,type Job,type JobId} from '../content'
 import {CATS,PHOTOS,PINS,PLACES,TROPHY,SEALS,approachPitch,shotView} from '../world/places'
-import {bar,btn,el,hint,flash} from './ui'
+import {bar,btn,el,hint,flash,download} from './ui'
 import {duration,meters,timeOfDay} from '../format'
 import {dist} from '../math'
 import {credits,manual,saveSources} from './handbook'
 import {icon} from './icons'
+import {LattePanel} from './games/latteUI'
+import {designs,passed} from '../activities/dining/latte'
 import {shopCard} from './shopUI'
 import {seasonCard} from './games/seasonUI'
 import {recommend,courseOf} from '../activities/dining/seasons'
+import {PrintPanel} from './games/printUI'
 import {EaglePanel} from './games/eagleUI'
 import {LunchPanel} from './games/lunchUI'
+import {flightCount,labStop} from '../activities/flight/shots'
 import {weatherNames,qualityNames,nextWeather,isWeather,isQuality} from '../environment'
 import {estimatedPlots} from '../world/scenery/gardenLayout'
+import {poolTime} from '../activities/sports/swim'
 import {lapTime} from '../activities/remote/rcCourse'
 import {passMark} from '../activities/study/defense'
 import {HOOPS_TARGET} from '../activities/sports/hoops'
 import {LUNCH_TARGET} from '../activities/dining/lunch'
 
-export type Tab='pause'|'map'|'missions'|'garage'|'progress'|'how'|'settings'|'credits'|'offer'|'result'|'talk'|'leave'|'eagle'|'lunch'|'season'|'shop'|'street'|'library'
+export type Tab='pause'|'map'|'missions'|'garage'|'progress'|'how'|'settings'|'credits'|'offer'|'result'|'keepsake'|'talk'|'leave'|'print'|'eagle'|'lunch'|'season'|'shop'|'latte'|'street'|'library'
 type Talk=Extract<Event,{type:'talk'}>
 type PanelHooks={
+  meetupCard:(result:Result)=>string
   home:()=>boolean;resume:()=>void;exit:()=>void;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
 }
 const tabs:[Tab,string,string,string][]=[
@@ -52,6 +59,7 @@ export class Panels{
   private previous:Tab|null=null
   private job:Job=JOBS[0]
   private result?:Result
+  private keepsake=''
   get cargoResult(){return this.current==='result'&&this.result?.cargo?this.result:undefined}
   get hillResult(){return this.current==='result'&&(this.result?.hill||this.result?.climb)?this.result:undefined}
   private talk?:Talk
@@ -62,6 +70,8 @@ export class Panels{
   private storage:SaveStatus='ok'
   private selection=0
   private shopId=0
+  private latte?:LattePanel
+  private print?:PrintPanel
   private eagle:EaglePanel
   private lunch:LunchPanel
   private finder:PlaceFinder
@@ -93,6 +103,7 @@ export class Panels{
   open(tab:Tab){
     this.hook.clear()
     this.finder.hide(tab!=='map')
+    if(tab!=='result'&&tab!=='keepsake')this.keepsake=''
     this.previous=this.current
     this.current=tab;this.map.full=tab==='map'
     if(tab==='missions')this.job=this.game.active?.job||JOBS.find(j=>!this.game.journal.jobs[j.id]&&!this.game.isLocked(j))||this.job
@@ -102,12 +113,18 @@ export class Panels{
       if(r)this.selectedRide=rideOrder.indexOf(r.kind)
     }
     if(tab==='map')this.map.select=null
+    if(tab==='latte')this.latte=new LattePanel(this.game,this.selection)
+    else this.latte=undefined
+    if(tab==='print')this.print=new PrintPanel(this.game)
     if(tab==='eagle')this.eagle.reset(this.hook.touch())
     if(tab==='lunch')this.lunch.reset(this.hook.touch())
     el('panel').hidden=false;el('title').hidden=true;el('hud').hidden=true
     this.draw()
   }
   close(){
+    if(this.latte){this.latte=undefined;this.root.replaceChildren()}
+    if(this.print){this.print=undefined;this.root.replaceChildren()}
+    if(this.keepsake){this.keepsake='';this.root.replaceChildren()}
     this.current=this.previous=null
     this.finder.hide(true)
     this.map.full=false
@@ -115,7 +132,9 @@ export class Panels{
     this.hook.clear();this.hook.resume()
   }
   back(){
+    if(this.current==='latte'){this.open('shop');return}
     if(this.current==='map'&&this.finder.visible){this.finder.hide();return}
+    if(this.current==='keepsake'){this.open('result');return}
     if(this.current==='leave'){this.open('pause');return}
     if(this.current==='credits'&&this.previous==='settings'){this.open('settings');return}
     if(this.current==='offer'&&this.previous==='map'){this.open('map');return}
@@ -147,11 +166,13 @@ export class Panels{
   enter(){
     if(this.current==='library'){this.action('bookEnter');return}
     if(this.current==='street'){this.action('guideGo');return}
+    if(this.current==='print'){this.action(this.print!.primary());return}
     if(this.current==='eagle'){
       if(this.eagle.round.mode==='intro')this.action('eyeStart')
       else if(this.eagle.round.mode==='score')this.close()
       return
     }
+    if(this.current==='latte'){this.action('cupTake');return}
     if(this.current==='shop'){this.action('shopTake');return}
     if(this.current==='season'){this.action('taste');return}
     if(this.current==='lunch'){
@@ -165,6 +186,7 @@ export class Panels{
     else if(this.current!=='leave')this.back()
   }
   showResult(result:Result){
+    this.keepsake=''
     this.result=result;this.job=result.job;this.open('result')
   }
   speak(talk:Talk){this.talk=talk;this.open('talk')}
@@ -186,7 +208,8 @@ export class Panels{
     const d=profile?.d??dist(g.p,s.at)
     const selected=s.type==='place'?PLACES[s.index]:null
     const region=selected&&estimatedPlots.find(p=>p===PINS[s.index])
-    const where=region?region.area+' · 约位（虚线范围）':selected?.zone
+    const next=selected&&s.index===59?canteenCard.find(stall=>!g.journal.canteen.includes(stall)):null
+    const where=next?'食堂印章 '+g.canteen.progress+' · 去尝尝'+next:region?region.area+' · 约位（虚线范围）':selected?.zone
     const how=legs||
       (job?job.type:s.type==='place'?where:s.type==='photo'?(PHOTOS[s.index].night?'夜间拍摄 · 可在设置调时':'按 P 取景'):'地图标记')+' · '+meters(d)
     box.innerHTML=`<div><strong>${icon(job?.icon||(s.type==='photo'?'camera':'pin'),18)}${s.label}</strong><small>${how}</small></div>${profile?elevationChart(profile):''}
@@ -204,6 +227,7 @@ export class Panels{
       cats:'跟随导航找到三只猫。下车走近，点摸猫按钮。完成后能随时叫一只猫跟你散步。',
       football:'靠近足球，拖动视角瞄准。按住射门键蓄力，松开踢球。点重置可重新摆球。',
       ascent:'摇杆上推骑行，穿过 8 道旗门。在亮带上点车铃，越靠近白线补得越多。点冲刺可开关持续加速。',
+      meetup:'沿崇德路找老光仪厂。点拨号，共享 10 秒位置。到充电棚旁下车，靠近红楼铁梯后可以开启辅助转弯。上三楼碰头。',
       switchback:'摇杆斜上推靠向亮带，压白线时点车铃。点冲刺开关持续加速。过完 12 道门，漏门点重置。',
       downhill:'长板自动顺坡转弯。摇杆左右换道，松手回中。蓝色讲义点跳跃接，连收三页加速。集齐 8 页过关。',
       flight:'自动起飞。摇杆左右控制转向，上推俯冲，下拉抬头。按住爬升可消耗能量升高。'
@@ -298,15 +322,21 @@ export class Panels{
       area=`<p class="muted">${photo?'从合适的角度拍下地标。按 P 打开相机，识别到地标时会显示名称。':'点地标可在地图中定位。绿色勾号表示已经到访。'}</p><div class="postmarks">${points.map((v,i)=>`<button data-act="${photo?'viewPhoto':'viewPlace'}.${i}" class="${(photo?j.photos:j.places).includes(i)?'visited':''}">${icon((photo?j.photos:j.places).includes(i)?'check':photo?'camera':'pin',17)}${v.name}</button>`).join('')}</div>`
     }
     const courtRecords=`<div class="extra-records"><button data-act="viewPlace.26">${icon('basketball',19)} 课后七球 <b>${j.hoopsBest} 分</b>${icon('pin',16)}</button><button data-act="viewPlace.12">${icon('bowl',19)} 二食堂配餐 <b>${j.lunchBest} 份</b>${icon('pin',16)}</button><button data-act="viewPlace.43">${icon('flag',19)} 719 阶 <b>${j.hikeBest?duration(j.hikeBest,true):'未计时'}</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.${labStop}">${icon('camera',19)} 云上玉泉 <b>${j.aerial.length} / ${flightCount}</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.37">${icon('swimmer',19)} 长池 50 米 <b>${poolTime(j.swimBest.sprint)}</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.37">${icon('swimmer',19)} 短池 25 米 <b>${poolTime(j.swimBest.practice)}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.4">${icon('book',19)} 漂流借书卡 <b>${completed(j.bookBest)} / ${stories.length}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.24">${icon('plane',19)} 纸飞机答辩 <b>${j.paperBest} 分</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.64">${icon('gamepad',19)} 遥控环岛 <b>${lapTime(j.rc.island?.time??0)}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.64">${icon('gamepad',19)} 车缝穿梭 <b>${lapTime(j.rc.garage?.time??0)}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.9">${icon('music',19)} 永谦乐队专场 <b>${Math.max(j.gigs.groove,j.gigs.solo).toLocaleString('zh-CN')}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.142">${icon('camera',19)} 摆波快照 <b>${j.waveBest} / 45</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.49">${icon('gate',19)} 玉泉记忆 <b>${j.printBest?j.printBest+' 步':'去教十一'}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.58">${icon('eye',19)} 求是鹰眼 <b>${j.eagleBest} 次</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.71">${icon('parcel',19)} 菜鸟取件 <b>${j.parcelBest?duration(j.parcelBest,true):'未计时'}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.69">${icon('tea',19)} 古茗杯贴 <b>${j.teas.length} / 3</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.12">${icon('tea',19)} 杯中玉泉 <b>${passed(j.latte)} / ${designs.length}</b>${icon('pin',16)}</button>
+      <button data-act="viewPlace.59">${icon('bowl',19)} 怡膳堂印章 <b>${g.canteen.progress}</b>${icon('pin',16)}</button>
       <button data-act="viewPlace.19">${icon('bowl',19)} 一食堂节气菜 <b>${j.dishes.length} / 24</b>${icon('pin',16)}</button></div>`
     const picture=j.jobs.finale?`<div class="album-replay">${btn('groupPlay','重拍毕业合影','camera')}</div>`:''
     return info+courtRecords+picture+this.switcher([['badge','成就 '+j.achievements.length+'/'+achievements.length,'medal'],['place','地标 '+j.places.length+'/'+PLACES.length,'pin'],['picture','摄影 '+j.photos.length+'/'+PHOTOS.length,'camera']],'record',this.recordTab)+area
@@ -357,7 +387,7 @@ export class Panels{
       ${finale?`<div class="album-replay">${btn('groupSave','保存毕业合影','download')}${btn('groupPlay','重拍','camera')}</div>`:''}
         <div class="button-row">${r.win?btn('back',finale?'去看烟花':'继续探索','play','primary'):''}
         ${btn('startJob.'+j.id,'重新挑战','retry',r.win?'':'primary')}
-        ${r.win?r.cargo?btn('cargoSave','保存交接单','download'):r.hill||r.climb?btn('rollSave','保存成绩卡','download'):btn('missions','委托册','book'):btn('back','自由探索','home')}</div></div></div>`
+        ${r.win?r.cargo?btn('cargoSave','保存交接单','download'):r.hill||r.climb?btn('rollSave','保存成绩卡','download'):j.id==='meetup'?btn('meetView','查看合影','camera'):btn('missions','委托册','book'):btn('back','自由探索','home')}</div></div></div>`
   }
   private pause(){
     const g=this.game,a=g.active
@@ -383,24 +413,30 @@ export class Panels{
         case 'how':return manual(this.hook.touch())
         case 'offer':return this.jobDetail(this.job,true)
         case 'result':return this.resultView()
+        case 'keepsake':return `<img alt="两座科工楼和 302 门口的毕业合影"><div class="button-row">${btn('meetSave','保存合影','download','primary')}${btn('back','返回结算','close')}</div>`
         case 'pause':return this.pause()
         case 'library':return this.library!.html(this.hook.touch())
         case 'street':return this.street!.html(this.hook.touch())
+        case 'latte':return this.latte!.html(this.hook.touch())
         case 'shop':return shopCard(this.shopId,this.selection,this.game.journal,this.hook.touch())
         case 'season':return seasonCard(courseOf(this.selection),this.selection,this.game.journal.dishes,this.hook.touch())
+        case 'print':return this.print!.html(this.hook.touch())
         case 'eagle':return this.eagle.html()
         case 'lunch':return this.lunch.html()
         case 'talk':return `<div class="conversation"><h3>${icon('person')}${this.talk!.name}</h3><p>${this.talk!.text}</p><div class="button-row">${btn('back','回头见','check','primary')}</div></div>`
         case 'leave':return `<div class="conversation"><h2>回到标题画面？</h2><p>成就和收藏将保留。下次从正大门开始，当前委托和导航会结束。</p><div class="button-row">${btn('exit','返回标题','home','primary')}${btn('back','取消')}</div></div>`
       }
     }
-    const modal=['offer','result','talk','leave','pause','eagle','lunch','season','shop','street','library'].includes(tab)
+    const modal=['offer','result','keepsake','talk','leave','pause','print','eagle','lunch','season','shop','latte','street','library'].includes(tab)
     const header=home||tab==='credits'?`<strong>${tab==='credits'?'制作与来源':tab==='settings'?'游戏设置':'操作指南'}</strong>`:
       `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${key}</kbd>`:''}</button>`).join('')}</nav>`
     this.root.className=modal?'dialog '+tab:'book'
     this.root.innerHTML=modal?contents():`<header>${header}<button class="close-book" data-act="back" aria-label="返回">${icon('close',21)}</button></header>
        <div class="pages tab-${tab}">${contents()}</div>`
     el('panel').dataset.tab=tab
+    if(tab==='keepsake')this.root.querySelector('img')!.src=this.keepsake
+    if(tab==='latte')this.latte!.paint(this.root)
+    if(tab==='print')this.print!.paint(this.root)
     if(tab==='street')this.map.inset(el<HTMLCanvasElement>('street-preview'),this.street!.path)
     el('atlas').hidden=tab!=='map'
     if(tab==='map'){
@@ -425,6 +461,11 @@ export class Panels{
       else if(result==='close')this.close()
       return
     }
+    if(this.current==='print'&&this.print){
+      if(op==='back')this.back()
+      else if(this.print.action(op,param))this.draw()
+      return
+    }
     if(this.current==='eagle'){
       if(op==='back')this.back()
       else if(op==='eyeStart'){this.eagle.start();this.draw()}
@@ -436,8 +477,15 @@ export class Panels{
       if(op==='guideMap'){this.action('viewPlace.'+this.street.selected);return}
       if(this.street.choose(op,param)){this.draw();return}
     }
+    if(this.current==='latte'&&this.latte){
+      if(op==='back')this.back()
+      else if(op==='cupTake'){if(this.latte.take())this.close()}
+      else if(this.latte.action(op,param))this.draw()
+      return
+    }
     if(this.current==='shop'){
       if(op==='back')this.back()
+      else if(op==='latteStart'&&this.shopId===8&&g.shop===8)this.open('latte')
       else if(op==='shopTake'){g.shopAction(this.shopId,this.selection);this.close()}
       else if((op==='choiceKey'||op==='shopPick')&&this.shopId!==2&&['0','1','2'].includes(param)){this.selection=+param;this.draw()}
       return
@@ -463,6 +511,17 @@ export class Panels{
     }
     switch(op){
       case 'back':this.back();return
+      case 'meetView':
+        if(this.current==='result'&&this.result?.job.id==='meetup'&&this.result.win){
+          try{
+            this.keepsake||=this.hook.meetupCard(this.result)
+            this.open('keepsake')
+          }catch{hint('照片未能冲印，请再试一次')}
+        }
+        return
+      case 'meetSave':
+        if(this.current==='keepsake'&&this.keepsake)download(this.keepsake,'求是之城-我就在楼下.jpg')
+        return
       case 'exit':this.hook.exit();this.close();return
       case 'offer':this.offer(jobFor(param as JobId));return
       case 'stopParcels':g.parcels=null;this.close();return

@@ -1,4 +1,5 @@
 import {viewport} from '../../client/viewport'
+import {HOSPITAL,serviceBlock,inpatientBlock} from '../../world/buildings/clinic'
 import {atrium,flow,link} from '../../world/buildings/westLabs'
 import {cartMarkers,coverage} from './patrolRadar'
 import {roadProfile} from '../../navigation/gradient'
@@ -117,6 +118,10 @@ function mapLayer(){
     c.strokeStyle=b.campus?'#768d8d':'#435763';c.lineWidth=1.1;c.stroke()
     c.save();c.translate(0,-2.2)
     line(c,b.p,true);c.fillStyle=b.campus?'#748588':'#3e555d';c.fill()
+    if(b.id===HOSPITAL){
+      line(c,serviceBlock.p,true);c.fillStyle='#5a7378';c.fill()
+      line(c,inpatientBlock.p,true);c.fillStyle='#789397';c.fill()
+    }
     if(b.id===flow.id||b.courtyard){
       line(c,b.id===flow.id?atrium:b.courtyard as Point[],true);c.fillStyle='#2b4d40';c.fill();c.strokeStyle='#4e6264';c.stroke()
     }

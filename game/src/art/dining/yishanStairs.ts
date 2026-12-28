@@ -1,12 +1,26 @@
 import {front,inner,outsideLanes,insideLanes,stairCount,yHeights,yDeck,floor} from '../../world/dining/yishan'
-import {type Geo,type P3,tint} from '../core/mesh'
+import {type Geo,type P3} from '../core/mesh'
 import {truss} from './yishanFinish'
 
 const cement='#cdd1d1',light='#f3f2eb',rail='#98a5ad',dark='#706c64'
-function lattice(g:Geo,a:number,b:number,z:number,height:number){
-  const n=Math.round(Math.abs(a-b)/.322),step=(b-a)/n,m=Math.round(height/.322)
-  for(let i=0;i<=n;i++)g.box(a+step*i,height/2,z,.067,height,.185,light)
-  for(let i=0;i<=m;i++)g.box((a+b)/2,height*i/m,z,Math.abs(b-a)+.059,.064,.181,'#ecefe9')
+// Square hollow blocks. The rear screen is in the shade of the upper
+// flight. Clip each course to its soffit so it never rises onto a tread.
+function lattice(g:Geo,a:number,b:number,z:number,under=false){
+  const n=under?19:10,step=(b-a)/n,m=16,base=under?.296:.344,top=4.562
+  const shade=under?'#76818a':'#aeb6b9',face=under?'#bdc3c5':'#f1f3f1'
+  const slope=under?2.409:0
+  for(let i=0;i<=n;i++){
+    const x=a+step*i,h=top-slope*i/n-base
+    g.box(x,base+h*.5,z,.081,h,.23,shade)
+    g.box(x,base+h*.5,z+.121,.061,h,.021,face)
+  }
+  for(let j=0;j<=m;j++){
+    const y=base+(top-base)*j/m,t=under?Math.min(1,(top-y)/slope):1
+    if(!t)continue
+    const x=a+(b-a)*.5*t,w=Math.abs(b-a)*t+.06
+    g.box(x,y,z,w,.077,.229,shade)
+    g.box(x,y,z+.121,w,.057,.019,face)
+  }
 }
 
 // Real transverse switchbacks flank the south entrance. The two narrower
@@ -49,7 +63,10 @@ export function yStairsModel(body:Geo,finish:Geo,exterior:boolean){
             // open steel frame leaves the perforated wall visible.
             const l=point(0,-.336,off-.12),r=point(stairCount,-.336,off-.12)
             truss(body,l,r,.231,.211,'#f0f4f3')
-            body.tri(l,r,[l[0],r[1],l[2]],'#c4cccf')
+            const corner:P3=[l[0],r[1],l[2]]
+            if(s<0)body.tri(l,r,corner,'#c4cccf')
+            else body.tri(l,corner,r,'#c4cccf')
+            finish.box(s*11.428,3.893,5.404,3.326,.017,.024,'#929fa5')
           }
         }
       }
@@ -59,17 +76,21 @@ export function yStairsModel(body:Geo,finish:Geo,exterior:boolean){
     if(exterior){
       // Three layers of hollow blocks: landing, return wall, side screen.
       const l=s*5.425,r=s*start
-      lattice(finish,l,r,-front.edge-.053,4.62)
-      lattice(finish,r,s*outer,-front.mid,top-.123)
+      lattice(finish,l,r,-front.edge-.053)
+      lattice(finish,r,s*end,-front.mid,true)
+      body.box((r+s*end)/2,.125,-front.mid,end-start+.072,.354,.366,'#b3b9bb')
+      body.box(s*(end+.061),1.169,-front.mid,.15,2.246,.402,cement)
+      for(let j=0;j<=3;j++)finish.box(s*14.529,.169+j*.06,2.611-j*.343,2.487,.104,.363,'#adaeaa')
+      for(let i=0;i<=9;i++)finish.box(s*(13.372+.251*i),.593,.691,.049,.752,.155,cement)
+      for(let i=0;i<=3;i++)finish.box(s*14.5,.278+.241*i,.691,2.32,.059,.158,light)
       for(let j=0;j<=8;j++)finish.box(l,2.31,2.74+j*.319,.24,4.62,.066,light)
       for(let j=0;j<=14;j++)finish.box(l,j*.329,4.018,.236,.068,2.613,'#e7ebea')
+      for(let i=0;i<=10;i++)finish.box(r,2.371,2.733+i*.257,.232,4.328,.062,'#ced5d2')
+      for(let j=0;j<=16;j++)finish.box(r,.271+j*.266,4.011,.23,.063,2.613,'#d1d7d5')
+      body.box(r,.144,4.016,.289,.33,2.691,cement)
       body.box((l+r)/2,.152,5.269,Math.abs(l-r)+.196,.376,.333,cement)
       for(const u of [5.361,8.107,13.17,15.78])body.box(s*u,5.219,5.316,.079,1.602,.196,'#eaf0f1')
       body.box(s*14.511,top-.191,1.447,2.534,.404,2.698,cement)
-      for(let j=0;j<7;j++){
-        const dz=-.041*j
-        finish.box(s*14.522,.36+j*.315,2.649+dz,2.518,.079,.149,tint(light,.874+j*.013))
-      }
     }else{
       body.box(s*(inner.edge-.106),5.21,-26.28,.222,10.42,6.721,'#eae6e0')
       body.box(s*26.023,5.21,-29.716,4.034,10.42,.143,'#e4ded2')

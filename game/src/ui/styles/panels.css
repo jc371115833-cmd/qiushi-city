@@ -40,6 +40,9 @@
 .award,.unlock{color:var(--sun)}
 .award{display:flex;align-items:center;gap:6px}
 #panel-root.dialog{overflow:auto;background:linear-gradient(132deg,#1b3441,#0e222e 68%);outline:1px solid #ffffff33;width:min(548px,92cqw);max-height:91cqh;animation:slip .25s ease}
+#panel-root.dialog.keepsake{width:min(94cqw,calc(126cqh - 102px),1118px);max-height:97cqh;border-radius:10px}
+.keepsake img{display:block;width:100%;height:auto;-webkit-touch-callout:default;user-select:auto}
+.keepsake .button-row{justify-content:center;padding:10px 4px;gap:8px}
 #panel-root.pause{width:min(385px,88cqw)}
 .pause-body{padding:clamp(19px,3cqh,37px);display:grid;gap:11px}
 .pause-heading,.finish{display:flex;gap:16px;align-items:center}

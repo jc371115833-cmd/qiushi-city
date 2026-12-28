@@ -2,8 +2,8 @@ import {flavors,roasts,supplies,TEA_TIME,PARCEL_TIME} from '../activities/delive
 import {icon} from './icons'
 import {duration} from '../format'
 import type {Journal} from '../save'
-function espresso(index:number){
-  const blue=['#0a2e78','#2364bc','#225098'][index]
+function espresso(index:number,house:boolean){
+  const blue=house?['#623829','#aa5d3b','#47645b'][index]:['#0a2e78','#2364bc','#225098'][index]
   return `<svg viewBox="0 0 78 82" width="76" height="76" aria-hidden="true">
     <ellipse cx="39" cy="74" rx="23" ry="3.8" opacity=".14"/>
     <g transform="rotate(${[-6,0,6][index]} 38 40)">
@@ -49,13 +49,13 @@ export function shopCard(ref:number,selected:number,j:Journal,touch:boolean){
   if(post)body=`<div class="mail-how">${parcels}<div><b>${PARCEL_TIME} 秒　·　3 个包裹</b>
       <p>看蓝色分区牌，按提示依次去货架前取件，最后回左侧服务台签收。找错一次扣 3 秒。</p></div></div>`
   else body=`<div class="retail-row">${list.map((v,i)=>`<button data-act="shopPick.${i}" aria-pressed="${i===selected}">
-    <i>${tea?cup(i):coffee?espresso(i):icon(supplies[i].icon,37)}</i><b>${v.name}</b><span>${v.effect}</span>
+    <i>${tea?cup(i):coffee?espresso(i,ref===8):icon(supplies[i].icon,37)}</i><b>${v.name}</b><span>${v.effect}</span>
     <em>${tea&&j.teas.includes(i)?icon('check',16):touch?'':i+1}</em></button>`).join('')}</div>
     <p class="retail-text">${list[selected].line}</p>`
   const score=post?(j.parcelBest?'最快 '+duration(j.parcelBest,true):'未完成挑战'):coffee?`探索有效　·　${TEA_TIME} 秒`:tea?`杯贴 ${j.teas.length} / 3　·　${TEA_TIME} 秒`:'自动标出位置'
   const hint=post?(touch?'走近后点取件提示':'WASD 移动　E 取件或交件'):(touch?'点选一种，再确认领取':'数字键 1–3 选择　回车确认')
   return `<section class="retail-card" style="--ink:${ref===8?'#864831':coffee?'#164895':tea?'#784534':post?'#215687':'#275445'}">
     ${head}${body}<div class="perforation"></div>
-    <div class="retail-foot"><strong>${score}</strong><button data-act="shopTake">${tea||coffee?'拿一杯':post?'开始取件':'领取补给'} ${icon(post?'play':'check',18)}</button></div>
+    <div class="retail-foot"><strong>${score}</strong>${ref===8?`<button class="cup-start" data-act="latteStart">试试拉花${touch?'':' · L'}</button>`:''}<button data-act="shopTake">${tea||coffee?'拿一杯':post?'开始取件':'领取补给'} ${icon(post?'play':'check',18)}</button></div>
     <p class="retail-instruction">${hint}</p></section>`
 }

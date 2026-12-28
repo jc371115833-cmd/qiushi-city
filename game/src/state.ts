@@ -13,10 +13,10 @@ export type Controls={
   release:boolean,look:boolean
 }
 export function neutral(yaw=0):Controls{return {x:0,forward:0,yaw,pitch:0,fast:false,brake:false,jump:false,aim:false,release:false,look:false}}
-export type Sfx='tap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'
+export type Sfx='tap'|'clap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'|'splash'
 export type FXType='confetti'|'paper'|'spark'|'dust'|'air'|'firework'|'wave'|'leaf'|'heart'|'smoke'
 export type HillScore={pages:number,peak:number,chain:number,missed:number[]}
-export type Result={job:Job,cargo?:import('./activities/delivery/loader').CargoScore,climb?:import('./activities/sports/cycling').ClimbScore,hill?:HillScore,win:boolean,reason:string,time:number,best:boolean,prize:number,medal:number,first:boolean}
+export type Result={job:Job,calls?:number,cargo?:import('./activities/delivery/loader').CargoScore,climb?:import('./activities/sports/cycling').ClimbScore,hill?:HillScore,win:boolean,reason:string,time:number,best:boolean,prize:number,medal:number,first:boolean}
 export type Event=
   | {type:'sfx',name:Sfx,vol:number}
   | {type:'fx',kind:FXType,x:number,y:number,z:number,size:number}
@@ -29,7 +29,9 @@ export type Event=
   | {type:'shake',power:number}
   | {type:'save'}
   | {type:'wave'}
+  | {type:'aerial'}
   | {type:'concert'}
+  | {type:'print'}
   | {type:'eagle'}
   | {type:'lunch'}
   | {type:'season',counter:number}
@@ -40,7 +42,8 @@ export type Event=
   | {type:'defense'}
   | {type:'rc'}
   | {type:'court'}
-  | {type:'photo'}
+  | {type:'swim'}
+  | {type:'photo',blossom?:boolean}
   | {type:'place',name:string,zone:string,first:boolean}
   | {type:'celebrate'}
 export type Dispatch=(e:Event)=>void
@@ -61,5 +64,5 @@ export type Patrol=V2&{
   fan:V2[],beam:number,impact:number,slip:number,brakeTime:number,destination?:V2
   passing:'clear'|'close'|'hit'|'bonus'
 }
-export type Season={job:Job,cargo?:import('./activities/delivery/loader').StackRun,climb?:import('./activities/sports/cycling').Climb,descent?:import('./activities/sports/downhill').Downhill,index:number,elapsed:number,remaining:number,spilled:number,cones:number,countdown:number,warning:number,strikes:number,lap:number[][],ballTime:number}
-export type Action={label:string,kind:'offer'|'cat'|'talk'|'car'|'exit'|'bench'|'stand'|'bell'|'photo'|'pad'|'ball'|'shop'|'parcel'|'lunch'|'eagle'|'season'|'buffet'|'hoops'|'spray'|'hike'|'soar'|'outsideSteps'|'street'|'library'|'readingChair'|'lecture'|'lectureSeat'|'rc'|'mathLift'|'wave'|'concert',ref:number}
+export type Season={job:Job,meetup?:import('./activities/study/meetup').Meetup,cargo?:import('./activities/delivery/loader').StackRun,climb?:import('./activities/sports/cycling').Climb,descent?:import('./activities/sports/downhill').Downhill,index:number,elapsed:number,remaining:number,spilled:number,cones:number,countdown:number,warning:number,strikes:number,lap:number[][],ballTime:number}
+export type Action={label:string,kind:'offer'|'meetup'|'cat'|'talk'|'car'|'exit'|'bench'|'stand'|'bell'|'photo'|'springPhoto'|'pad'|'ball'|'shop'|'parcel'|'lunch'|'print'|'printRoute'|'eagle'|'season'|'buffet'|'diningChair'|'hoops'|'swim'|'spray'|'hike'|'soar'|'outsideSteps'|'street'|'library'|'readingChair'|'lecture'|'lectureSeat'|'rc'|'mathLift'|'wave'|'aerial'|'concert',ref:number}

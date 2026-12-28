@@ -51,11 +51,16 @@
 
 **修一个地标**。[PLACES](../game/src/world/places.ts) 是可站立的到达点，`PINS` 为地图图钉，`PHOTOS` 含独立镜头。更改后核对别名、导航、实际走近与传送落点。地点 8 是田径场，12 是二食堂，57 是四食堂，59 是怡膳堂，60 是民族餐厅，63 是乒乓球房，148 是校庆装置。编号以源码为准。
 
+**玉泉分馆外观**。`world/buildings/libraryCrown`、`libraryGarden` 和 `libraryPools` 分管屋顶高度、花境和两池。对应模型在 `art/library`。双泉由 `poolShow` 统一定时和判断座位，控制声音与 `doubleFountain`，不写存档。位置变化要同步核对地点 29、30 和影集 9、10。
+
+**碧玉池**。地点 28、影集 7。[池体尺寸与碰撞](../game/src/world/scenery/jadePond.ts)同时提供喷口速度、落点和浅水判定。石雕、绿化、水珠与水面分别由 `art/landscape/jadeStone`、`jadeGarden`、`jadeWater` 和 `jadeOptics` 生成。改动水线后同时复核镜像高度、浅水落地、关水过渡和纸翼。许愿倒计时只在当前游戏中保留。
+
 ## 常见改动
 
 - **加入委托**。先在 `content.ts` 定义 `JobId` 和 `JOBS`，在 `activities/` 写目标、计时、失误与得分。接入 `Game.start`、更新、失败、重试、`abort`、`end` 和奖励，核对地图、触屏、成绩和存档。给 [Driver](../game/tests/driver.ts) 加一条能完成该委托的路线，再跑 `npm run test:browser -- end`。加入普通活动无需占用委托 ID。
+- **调整航拍**。地面人物保留在教十八，飞行期间暂停常规模拟。[Flight](../game/src/activities/flight/flight.ts) 计算航线、避障、光线和取景，[flightCamera](../game/src/client/flightCamera.ts) 摆放镜头，[FlightStudio](../game/src/ui/media/flightStudio.ts) 在渲染后取图。`journal.aerial` 只存机位编号，按原顺序追加。六格小图留在内存，回标题清空。
 - **调整驾驶**。驾驶座眼位和车身共用 [driverView.ts](../game/src/client/driverView.ts) 的局部轴与侧倾，车头为 +Z，左手为 +X。[cockpit.ts](../game/src/art/vehicles/cockpit.ts) 在实际车体和转向关节挂载内饰。换车、回头或进相机时卸载配件并恢复玻璃与角色几何。后视镜刷新时隐藏本车。
-- **改存档**。进度键 `yuquan.v1.journal`，设置键 `yuquan.v1.options`。`fresh` 和 `defaults` 提供默认值，`restore` 按字段恢复，再由活动校验自己的成绩与回放。`openJournal()` 持有本页最近成功读取或写入的原文，每次自动保存和关闭前先比对本地存档。发现其他页改写就返回 `changed`，写入失败返回 `blocked`，设置另走 `persistOptions`。新字段同步加默认值、恢复逻辑和[回归测试](../game/tests/save.test.ts)。地点、取景、纪念章、猫、服装、故事和菜谱按下标保存，新增尽量追加，改顺序要有显式迁移。委托使用稳定字符串 ID。局内位置和进行中的委托不会作为完整现场恢复。1.0.0 中无实际用途的 `units` 标志读取时会被忽略。
+- **改存档**。进度键 `yuquan.v1.journal`，设置键 `yuquan.v1.options`。`fresh` 和 `defaults` 提供默认值，`restore` 按字段恢复，再由活动校验自己的成绩与回放。`openJournal()` 持有本页最近成功读取或写入的原文，每次自动保存和关闭前先比对本地存档。发现其他页改写就返回 `changed`，写入失败返回 `blocked`，设置另走 `persistOptions`。新字段同步加默认值、恢复逻辑和[回归测试](../game/tests/save.test.ts)。地点、取景、纪念章、猫、服装、故事和菜谱按下标保存，新增尽量追加，改顺序要有显式迁移。委托使用稳定字符串 ID。怡膳堂的 `canteen` 按窗口名去重保存，两个怡家馆共用一枚章。改名时迁移旧印章。二食堂 `latte` 按[图案顺序](../game/src/activities/dining/latte.ts)记录三个 0 到 100 的整数最高分，端走咖啡才结算，草稿和导出图不写入进度。局内位置和进行中的委托不会作为完整现场恢复。1.0.0 中无实际用途的 `units` 标志读取时会被忽略。
 - **改成就**　在 [progress.ts](../game/src/progress.ts) 把名称、说明、目标和计数函数写在一起。旧档用名称标记已获奖项，改名要迁移。`Game.save()` 在发送存档事件前检查并结算奖励，行程和时速另在移动中检查。`main.ts` 在同一批事件结束时写一次。空闲标题页不写默认设置或空进度。重跑[成就测试](../game/tests/progress.test.ts)和 `npm run test:browser -- storage weather`。
 - **改视觉与文案**。从 `ui/templates.ts`、`ui/panels.ts`、`ui/styles/` 追到对应元素。浏览器页签、分享摘要和载入态在 [index.html](../game/index.html)，成绩图在 [ui/media/](../game/src/ui/media/)。新资源记入[素材记录](assets.md)。
 

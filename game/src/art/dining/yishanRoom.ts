@@ -17,7 +17,21 @@ function shell(b:Batch,f:Finish){
   tile.box(-23.95,floor-.167,-(depth+30.406)/2,8.012,.334,depth-30.406,'#c5bdae',0,3.411)
   g.box((rearEast-inner.edge)/2,6.72,-27.121,inner.edge+rearEast,3.811,1.547,pale)
   g.box((rearWest+inner.edge)/2,2.324,-27.116,inner.edge-rearWest,4.784,1.478,'#f5f3eb')
-  g.box(-21.792,2.307,-2.411,11.92,4.542,4.838,'#e5e0d5')
+  // Keep the preparation room behind the south window reveals. Its
+  // partition still backs the menu boards inside the public dining room.
+  g.box(-21.792,2.307,-4.617,11.92,4.542,.426,'#e5e0d5')
+  g.box(-15.967,2.307,-2.35,.269,4.542,4.25,'#e5e0d5')
+  g.box(-21.792,2.71,-4.376,11.921,3.311,.045,'#6d7d80')
+  for(const x of [-25.697,-21.697,-17.697]){
+    g.box(x,.565,-1.179,3.762,1.029,.893,'#758789')
+    g.box(x,1.102,-1.179,3.804,.054,.924,'#c1c6c3')
+    for(const side of [-1,1]){
+      g.box(x+side*1.36,1.942,-1.476,.046,1.668,.044,'#829798')
+      g.box(x+side*.71,1.37,-1.326,.619,.489,.407,'#a3aeaa')
+      g.box(x+side*.71,1.577,-1.326,.632,.036,.451,'#c9d4d0')
+    }
+    for(const y of [1.844,2.68])g.box(x,y,-1.376,2.817,.068,.416,'#85989b')
+  }
   g.box(-15.74,2.307,-11.614,.311,4.55,9.344,'#e1dfd6')
   g.box(-23.137,2.307,-16.31,9.273,4.546,.373,'#dfdad0')
   g.box(25.505,2.308,-18.301,4.526,4.56,4.13,'#d5d5cb')

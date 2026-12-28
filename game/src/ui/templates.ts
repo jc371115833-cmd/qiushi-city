@@ -1,5 +1,7 @@
+import {airMarkup} from './games/airUI'
 import {remoteMarkup} from './games/remoteUI'
 import {defenseMarkup} from './games/defenseUI'
+import {swimMarkup} from './games/swimUI'
 import {courtMarkup} from './games/courtUI'
 import {icon} from './icons'
 
@@ -54,8 +56,10 @@ export const shell=`
     </div>
   </section>
   ${courtMarkup}
+  ${swimMarkup}
   ${defenseMarkup}
   ${remoteMarkup}
+  ${airMarkup}
   <section id="panel" class="layer" hidden>
     <div class="overlay-shade"></div>
     <div id="panel-root"></div>
@@ -71,6 +75,11 @@ export const shell=`
     <div class="viewfinder"><i></i><i></i><i></i><i></i><b></b></div>
     <div class="lens-info">${icon('camera')} 玉泉相机 <small id="focal"></small></div>
     <div id="photo-target"></div><div id="photo-help">拖动取景 · 滚轮调距 · 空格拍照</div>
+    <div id="spring-tools" hidden>
+      <button data-act="springPose" title="切换动作（E）">${icon('person',18)}<span id="photo-pose"></span><kbd>E</kbd></button>
+      <button data-act="springLight" title="切换光线（T）">${icon('sun',18)}<span id="photo-light"></span><kbd>T</kbd></button>
+      <button data-act="springWind" title="吹起花瓣（R）">${icon('stars',18)}起风<kbd>R</kbd></button>
+    </div>
     <div id="photo-tools">${action('avatar','显示或隐藏人物','person')}${action('photoMinus','广角','minus')}${action('photoPlus','长焦','plus')}<button class="shutter" data-act="snap" aria-label="拍照"></button></div>
     <div class="photo-exit">${action('photoBack','退出相机','close')}</div>
   </section>

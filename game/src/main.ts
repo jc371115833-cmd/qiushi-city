@@ -3,14 +3,19 @@ import './ui/styles/panels.css'
 import './ui/styles/guide.css'
 import './ui/styles/finder.css'
 import './ui/styles/photo.css'
+import './ui/styles/flight.css'
 import './ui/styles/mobile.css'
 import './ui/styles/lunch.css'
 import './ui/styles/eagle.css'
+import './ui/styles/print.css'
 import './ui/styles/season.css'
 import './ui/styles/shop.css'
+import './ui/styles/latte.css'
 import './ui/styles/street.css'
 import './ui/styles/library.css'
 import './ui/styles/court.css'
+import './ui/styles/swim.css'
+import {SwimUI,swimCommand} from './ui/games/swimUI'
 import {ConcertStudio} from './ui/media/concertStudio'
 import './ui/styles/concert.css'
 import './ui/styles/waveStudio.css'
@@ -27,6 +32,7 @@ import './ui/styles/fork.css'
 import './ui/styles/cycling.css'
 import {RenderPace} from './client/renderPace'
 import {CargoCard} from './ui/media/cargoCard'
+import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
@@ -42,6 +48,8 @@ import {Hud} from './ui/hud'
 import {Input} from './client/input'
 import {GameDisplay,viewport} from './client/viewport'
 import {Panels,type Tab} from './ui/panels'
+import {meetupCard} from './ui/media/meetupCard'
+import {FlightStudio} from './ui/media/flightStudio'
 import {PhotoStudio} from './ui/media/photo'
 import {Graduation,SCREEN_TIME,PHOTO_AT} from './ui/media/graduation'
 import {el,hint,flash,update} from './ui/ui'
@@ -89,12 +97,14 @@ async function begin(){
   const concert=new ConcertStudio(city,g)
   const wave=new WaveStudio(city,g)
   const remote=new RemoteUI(),rcMemory=new RCMemory()
-  const defense=new DefenseUI(),court=new CourtUI(),hillCard=new HillCard(),cargoCard=new CargoCard()
+  const defense=new DefenseUI(),court=new CourtUI(),swim=new SwimUI(),swimCard=new SwimCard(),hillCard=new HillCard(),cargoCard=new CargoCard()
   const opening=el('curtain')
-  const mode=()=>panel.current?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':photo.album?'album':rig.photo?'camera':'game'
+  const mode=()=>panel.current?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()})
+  const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
-    home:()=>home,resume,clear:()=>{input.clear();acc=0;look=false},exit:goHome,configure,save,touch:()=>input.touch
+    home:()=>home,resume,clear:()=>{input.clear();acc=0;look=false},exit:goHome,configure,save,touch:()=>input.touch,
+    meetupCard:r=>meetupCard(city,g,[actors.root,fx.group],r,now)
   })
   progress(.94)
   const display=new GameDisplay(el('viewport'))
@@ -140,13 +150,16 @@ async function begin(){
     if(persist&&!persistOptions(options))hint('设置未能保存，本次游玩仍然有效')
   }
   function resume(){
-    last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!curtain||g.rc.open||!!g.hoops||!!g.seminar.round
+    last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.hoops||!!g.swim||!!g.seminar.round
     if(home)titleControls()
   }
   function goHome(){
     home=true;display.leave();onResize()
-    const hadConcert=!!g.concert,hadWave=!!g.wave
+    const hadConcert=!!g.concert,hadWave=!!g.wave,wasFlying=!!g.aerial
+    if(g.swim)swim.sync(null,g.journal.swimBest)
     g.returnToTitle()
+    if(wasFlying)flight.show()
+    flight.reset()
     if(hadWave)wave.show()
     if(hadConcert)concert.show()
     rig.zoom=1;hud.reset()
@@ -159,7 +172,7 @@ async function begin(){
     input.clear();hud.reset();resume()
     g.begin();sound.play('start',.76);flash(true)
   }
-  function openPhoto(){input.clear();photo.show();sound.play('tap',.6)}
+  function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
     shutter=false;photo.close();input.clear();resume()
     if(deferred){panel.showResult(deferred);deferred=null}
@@ -189,16 +202,20 @@ async function begin(){
         case 'camera':rig.snap(event.yaw,event.pitch);break
         case 'activity':panel.offer(event.job);break
         case 'talk':panel.speak(event);break
-        case 'photo':openPhoto();break
+        case 'photo':openPhoto(event.blossom);break
         case 'library':panel.showLibrary(event.page);break
         case 'lift':flash(true);break
         case 'street':panel.showStreet(event.post);break
         case 'shop':panel.showShop(event.counter);break
         case 'season':panel.showMenu(event.counter);break
-        case 'lunch':case 'eagle':panel.open(event.type);break
+        case 'lunch':case 'eagle':case 'print':panel.open(event.type);break
         case 'concert':
           input.clear();look=false;concert.show()
           if(!g.concert)rig.snap(g.p.yaw,.106)
+          resume();break
+        case 'aerial':
+          look=false;flight.show()
+          if(!g.aerial)rig.snap(g.p.yaw,.132)
           resume();break
         case 'wave':
           input.clear();look=false;wave.show()
@@ -208,6 +225,7 @@ async function begin(){
           input.clear();look=false;rcStreet??=new RCStreet(city)
           remote.sync(g.rc,input.touch);resume();break
         case 'defense':input.clear();look=false;defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch);resume();break
+        case 'swim':input.clear();look=false;swim.sync(g.swim,g.journal.swimBest);resume();break
         case 'court':input.clear();look=false;court.sync(g.hoops,g.journal.hoopsBest);resume();break
         case 'place':case 'toast':case 'bubble':hud.event(event);break
         case 'celebrate':openingNight();break
@@ -229,6 +247,7 @@ async function begin(){
       return
     }
     if(state==='wave'){wave.command(name);events();return}
+    if(state==='drone'||state==='airAlbum'){flight.command(name);events();return}
     if(state==='panel'){
       if(name==='cargoSave'&&panel.cargoResult){cargoCard.save(panel.cargoResult);return}
       if(name==='rollSave'&&panel.hillResult){hillCard.save(panel.hillResult);return}
@@ -239,7 +258,7 @@ async function begin(){
       if(name==='escape'||name===panel.current)panel.back()
       else if(name==='enter')panel.enter()
       else if(home&&['map','missions','garage','pause'].includes(name))return
-      else if(!['result','talk','offer','leave'].includes(panel.current!)||!['map','missions','garage','how'].includes(name)||name==='missions'&&panel.current==='result')panel.action(name)
+      else if(!['result','keepsake','talk','offer','leave'].includes(panel.current!)||!['map','missions','garage','how'].includes(name)||name==='missions'&&panel.current==='result')panel.action(name)
       events()
       return
     }
@@ -260,6 +279,7 @@ async function begin(){
       else if(name==='retake')photo.retake()
       else if(name==='savePicture'||name==='saveClean')photo.save(name==='savePicture')
       else if(state==='camera'){
+        if(rig.portrait)photo.control(name)
         if(name==='avatar')photo.toggle()
         if(name==='snap'||name==='enter')shutter=true
         if(name==='photoPlus'||name==='photoMinus')photo.zoom(name==='photoPlus'?-1:1)
@@ -278,12 +298,18 @@ async function begin(){
       else if(name==='enter'||name==='interact')r.cast()
       events();return
     }
+    if(g.swim){
+      if(name==='swimSave'){swimCard.save(g.swim);return}
+      swimCommand(g,name,()=>input.clear())
+      events();return
+    }
     if(g.hoops){
       if(['escape','hoopsLeave','interact'].includes(name))g.exitCourt()
       else if(g.hoops.end&&(name==='enter'||name==='hoopsAgain'))g.beginCourt(HALF_COURTS.indexOf(g.hoops.hoop))
       events();return
     }
     if(name==='escape'||name==='pause')panel.open('pause')
+    else if(g.active?.meetup?.greeting)return
     else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
     else if(name==='photo')openPhoto()
     else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
@@ -294,7 +320,8 @@ async function begin(){
     else if(name==='wings')g.toggleWings()
     else if(name==='perspective'){
       g.cameraMode=(g.cameraMode+1)%3
-      rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
+      if(g.canteen.place)g.canteen.frame()
+      else rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
       g.toast(['标准跟随','远景跟随','第一人称'][g.cameraMode])
     }else if(name==='weather'){
       options.weather=nextWeather(options.weather)
@@ -307,7 +334,7 @@ async function begin(){
   }
   let detail:typeof quality='auto'
   const writeFPS=(dt:number)=>{
-    if(dt<=0||dt>.29||panel.current||photo.album||document.hidden)return
+    if(dt<=0||dt>.29||panel.current||photo.album||flight.reviewing||document.hidden)return
     if(settle>0){settle-=dt;return}
     performanceTime+=dt;frames++
     if(performanceTime<2.1)return
@@ -334,14 +361,14 @@ async function begin(){
     }
     if(background)return
     const inMenu=home&&!panel.current
-    if((panel.current||photo.album)&&stamp-lastRender<110)return
+    if((panel.current||photo.album||flight.reviewing)&&stamp-lastRender<110)return
     if(inMenu&&stamp-lastRender<22)return
     const raw=max(0,(stamp-last)*.001),dt=min(raw,.1)
     last=stamp;lastRender=stamp
     if(!inMenu)writeFPS(raw)
     const live=mode()
     const playing=live==='game'
-    if(live!=='panel'&&live!=='album')now+=dt
+    if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){
       acc+=dt;input.look(dt)
       while(acc+1e-9>=step){
@@ -364,27 +391,31 @@ async function begin(){
       events()
     }else if(g.concert){concert.before(dt);if(g.events.length)events()}
     else if(g.wave)wave.before(dt)
+    else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
       rig.update(panel.current?0:dt,look)
     }
-    const frozen=!!panel.current||photo.album
-    const skyHour=home?9.25:curtain?18.934:(g.overrideHour??g.hour)
-    city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.wave&&!g.concert&&!g.rc.open&&!g.hoops&&!g.seminar.round
+    const frozen=!!panel.current||photo.album||flight.reviewing
+    const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)
+    city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.aerial&&!g.wave&&!g.concert&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round
     const budget=quality==='auto'&&playing?detail:quality
-    city.update(skyHour,now,frozen?0:dt,home,home||curtain?'sun':options.weather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p,!!g.seminar.round,g.concert,g.journal.outfit)
+    const skyWeather=home||curtain?'sun':rig.portrait?'spring':(g.aerial?.weather??options.weather)
+    city.update(skyHour,now,frozen?0:dt,home,skyWeather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p,!!g.seminar.round,g.concert,g.journal.outfit)
     if(playing){
       const mover=g.rc.run?.car??g.p
       city.groundCover.disturb(mover.x,mover.y,mover.z,g.rc.run?Math.abs(mover.speed):g.currentSpeed)
     }
+    flight.sync(frozen?0:dt)
     rcStreet?.update(g,now)
     actors.root.visible=!curtain&&!g.concert
-    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&rig.hideHero(),!home&&!g.wave&&rig.seated)
-    fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!curtain||g.rc.open||!!g.seminar.round,rig.yaw)
-    sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw)
+    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait)
+    fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.swim||!!g.seminar.round,rig.yaw)
+    sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw,skyWeather)
     if(live==='camera')photo.view()
     if(g.rc.open)remote.sync(g.rc,input.touch)
     if(g.seminar.round)defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch)
+    if(g.swim)swim.sync(g.swim,g.journal.swimBest)
     if(g.hoops)court.sync(g.hoops,g.journal.hoopsBest)
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
@@ -399,7 +430,9 @@ async function begin(){
     city.draw(budget)
     if(g.concert)concert.after(canvas)
     if(g.wave)wave.after(canvas)
+    if(g.aerial){flight.after(canvas);if(g.events.length)events()}
     rcMemory.watch(g.rc.run,canvas)
+    swimCard.watch(g.swim,canvas)
     if(playing&&g.active?.cargo)cargoCard.watch(g.active.cargo,canvas)
     if(playing&&g.active?.climb)hillCard.watchClimb(g.active.climb,canvas)
     if(playing&&g.active?.descent)hillCard.watch(g.active.descent,canvas)
@@ -434,11 +467,13 @@ async function begin(){
     if(background){
       input.clear();checkpoint()
       if(g.wave?.state==='playing')g.wave.paused=true
+      g.swim?.pause(true)
       if(g.rc.run&&!g.rc.run.paused&&!g.rc.run.end){g.rc.pause(true);events()}
-      if(mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.seminar.round)panel.open('pause')
+      if(mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round)panel.open('pause')
     }
     last=performance.now()
   })
+  window.addEventListener('blur',()=>g.swim?.pause(true))
   window.addEventListener('pagehide',checkpoint)
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop(new Error('WebGL context lost'))})
   canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
@@ -455,7 +490,7 @@ async function begin(){
     requestAnimationFrame(frame)
   })
   if(import.meta.env.DEV&&location.search.includes('inspect')){
-    Object.assign(window,{client:{g,actors,rig,map,city,fx,photo,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
+    Object.assign(window,{client:{g,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
   }
 }
 begin().catch(errorPage)

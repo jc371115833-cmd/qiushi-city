@@ -1,9 +1,12 @@
 import {drape} from '../../world/relief'
 import {sites} from '../../world/survey'
 import {waterLevel} from '../../world/scenery/hollow'
+import {pools as swimBasins,waterY} from '../../world/sports/swimming'
 import type {pools} from '../sports/pools'
 import {abovePad,padY} from '../../world/grades'
 import * as T from 'three'
+import {poolLine} from '../../world/buildings/libraryPools'
+import {pond} from '../../world/scenery/jadePond'
 import type {Surfaces} from './surfaces'
 import type {Weather,Quality} from '../../environment'
 import {indoors} from '../../world/shelter'
@@ -107,9 +110,10 @@ function drops(){
 
 const basins=[
   {x:-7,z:-586,y:waterLevel,r:22},
-  ...[sites.fountain,sites.libraryNorth,sites.librarySouth,sites.fei,sites.swim].map((p,i)=>({
-    x:p.x,z:p.z,y:padY(p.x,p.z)+[.351,.165,.165,.165,.128][i],r:[10,18,18,12,29][i]
-  }))
+  ...[sites.fountain,sites.libraryNorth,sites.librarySouth,sites.fei].map((p,i)=>({
+    x:p.x,z:p.z,y:padY(p.x,p.z)+(i===0?pond.line:i<3?poolLine:.165),r:[10,18,18,12][i]
+  })),
+  ...swimBasins.map(p=>({x:p.x,z:p.z,y:padY(p.x,p.z)+waterY,r:p.length/2+4}))
 ]
 export class Rain {
   private mirror=new T.PerspectiveCamera()

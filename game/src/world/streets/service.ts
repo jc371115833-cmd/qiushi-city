@@ -1,4 +1,4 @@
-import {inClinic,clinicFloor} from '../buildings/clinic'
+import {inClinic,clinicFloor,inWard,wardLobby} from '../buildings/clinic'
 import {MARKET,market,espressoCounters,inCoffee,cafeTile} from './highStreet'
 export {MARKET,market} from './highStreet'
 import {inArcade,yuguPoint,arcadeFloor} from './yuguShops'
@@ -61,6 +61,7 @@ export function inShop(x:number,z:number,extra=0){
 export function shopFloor(x:number,z:number){
   if(z>52)return arcadeFloor(x,z)
   if(x>596&&x<609&&z< -298&&z> -319)return clinicFloor(x,z)
+  if(inWard(x,z))return wardLobby.level
   if(x>449&&x<633){const high=cafeTile(x,z);if(high)return high}
   if(x>368&&x<404&&z<-234&&z>-265){
     const {u,d}=store.toLocal(x,z)

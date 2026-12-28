@@ -1,11 +1,14 @@
 import {buildings} from '../../world/campus'
-import {type Point,line,sample} from '../../math'
+import {type Point,line,sample,rng} from '../../math'
 import {dorms,type Dorm} from '../../world/buildings/dormRoutes'
 import {Geo,type P3} from '../core/mesh'
 import {Front,fronts} from '../core/front'
 import {type Zone,type ShopKit,aircon,ledStrip,windowPane} from '../retail/shopfront'
 import {hipped,clayTiles} from '../core/slate'
 import {rooftop} from './westDorms'
+import {sevenWall,sevenParking} from './seven'
+import {eastBlock} from '../../world/buildings/eastDorms'
+import {eastParking,eastRoof,eastWall,facingBrick} from './eastBuildings'
 
 const alabaster='#ede7d5',salt='#d7d5ca',graphite='#454340',iron='#555d60'
 const laundry=['#8d5249','#e5dcd5','#586578','#c9c0b0','#5a6445','#9ebcb4','#b19691']
@@ -58,9 +61,9 @@ function threshold(k:Zone,f:Front,d:Dorm){
 
 function windowRow(k:Zone,f:Front,u:number,y:number,width:number,j:number,no:number,side:boolean){
   const {g,finish,little}=k
-  const old=no===7||no>=13&&no<=22
+  const old=no>=13&&no<=22
   const h=old?1.842:1.774,r=k.random,b=width*.648
-  const c=no===7?'#9f6245':old?'#b3b1a3':'#e8e0d5'
+  const c=old?'#b3b1a3':'#e8e0d5'
   f.face(g,u,y,.031,b+.283,h+.214,old?'#715d4c':'#9b8f81')
   f.face(g,u,y,.048,b+.136,h+.096,c)
   windowPane(f,k,u,y,.059,b,h,r()<.57)
@@ -136,7 +139,7 @@ function roof(d:Dorm,k:Zone,fs:Front[],tiles:Geo){
   if(c===7){
     const sw:Point=[175.832,-46.044],nw:Point=[175.78,-92.5],ne:Point=[287.936,-91.137],se:Point=[287.766,-43.48]
     const p:Point=[175.718,-62.337],a:Point=[193.36,-62.04],b:Point=[259.187,-60.914],q:Point=[287.295,-60.849]
-    hipped(k,tiles,fs,[sw,p,a,a,b,b,q,se,se,ne,ne,q,b,b,p,nw,nw,sw],e,d.h,.922,'#c8c9c7')
+    hipped(k,tiles,fs,[sw,p,a,a,b,b,q,se,se,ne,ne,q,b,b,p,nw,nw,sw],e,d.h,.777,'#e9ebef')
   }else if(d.pitched){
     const p=fs.map(f=>f.start),a=line(p[0],p[1],.5),b=line(p[2],p[3],.5)
     const high=line(a,b,.196),low=line(a,b,.817)
@@ -148,6 +151,7 @@ function roof(d:Dorm,k:Zone,fs:Front[],tiles:Geo){
       f.box(k.g,f.len*.5,e+.139,-.083,f.len+.046,.556,.229,alabaster)
       f.box(k.g,f.len*.5,e+.437,-.083,f.len+.109,.119,.393,'#b5ada1')
     }
+    if(eastBlock(c)){eastRoof(k,d,fs);return}
     const outward=fs.filter(f=>f.nx>.73).sort((a,b)=>b.len-a.len)[0]
     if(outward&&c!==13){
       const m=outward.len/2
@@ -160,21 +164,24 @@ function roof(d:Dorm,k:Zone,fs:Front[],tiles:Geo){
 
 function block(k:Zone,d:Dorm,tiles:Geo){
   const b=buildings.find(r=>r.id===d.id)!,fs=fronts(b.p),c=d.no
-  const red=c>=25,spotted=c>=9&&c<=11,traditional=c===7,low=c===13||c===14
-  const face=traditional?k.stucco:red?k.brick:low?k.stucco:k.wall
-  const tone=traditional?'#ebd3b8':red?c>=27?'#d3c7c1':'#bfaca9':spotted?'#e9ddd8':low?'#e6d5a9':c>=23?'#e8e6df':'#d5cfc3'
+  const red=c>=25,low=c===13||c===14
+  if(eastBlock(c))k={...k,random:rng(d.id)}
+  const face=red?k.brick:low?k.stucco:k.wall
+  const tone=red?c>=27?'#d3c7c1':'#bfaca9':low?'#e6d5a9':c>=23?'#e8e6df':'#d5cfc3'
   k.g.floor(b.p,d.wall-.011,'#888179')
   for(const [i,f] of fs.entries()){
+    if(c===7){sevenWall(k,f,d,i);continue}
+    if(eastBlock(c)){eastWall(k,f,d,i);continue}
     const half=f.len*.5,m=f.len*d.t,h=d.wall
     f.face(face,half,h*.5,0,f.len,h,tone,red?1.72:3.337)
-    f.box(k.g,half,.286,.063,f.len+.156,.563,.165,traditional?'#a59682':'#91857a')
-    f.box(k.g,half,h-.24,.107,f.len+.149,.424,.456,traditional?cream:salt)
-    f.box(k.finish,half,h-.52,.122,f.len+.033,.068,.299,traditional?'#8e7762':'#898982')
+    f.box(k.g,half,.286,.063,f.len+.156,.563,.165,'#91857a')
+    f.box(k.g,half,h-.24,.107,f.len+.149,.424,.456,salt)
+    f.box(k.finish,half,h-.52,.122,f.len+.033,.068,.299,'#898982')
     if(f.len<5.69)continue
-    const side=traditional?f.len>22:Math.abs(f.nx)>.78&&f.len>13
-    const loggias=side&&(red&&(c<27||f.nx>0)||spotted&&f.nx>.81&&f.len>34)
+    const side=Math.abs(f.nx)>.78&&f.len>13
+    const loggias=side&&red&&(c<27||f.nx>0)
     const openAir=side&&c>=23&&c<=24&&f.nx<0
-    const broad=traditional?3.961:red?3.641:3.812
+    const broad=red?3.641:3.812
     const n=Math.max(1,Math.round((f.len-.413)/broad)),w=(f.len-.413)/n
     const start=i===d.face
     const step=(h-.389)/d.floors
@@ -189,7 +196,7 @@ function block(k:Zone,d:Dorm,tiles:Geo){
     }else for(let j=0;j<d.floors;j++){
       const y=(j+.575)*step
       if(j&&(!loggias||openAir)){
-        f.face(k.g,half,j*step,.025,f.len,.156,spotted?'#ce9987':traditional?'#ceb795':alabaster)
+        f.face(k.g,half,j*step,.025,f.len,.156,alabaster)
         if(openAir)f.box(k.g,half,j*step,.677,f.len,.218,1.446,alabaster)
       }
       if(low)f.face(k.g,half,y-.224,.031,f.len,1.372,j%2?'#d4ad6e':'#ddbb78')
@@ -209,7 +216,7 @@ function block(k:Zone,d:Dorm,tiles:Geo){
       if(a%2!==0&&!low&&!openAir)continue
       if(openAir)f.box(k.g,u,h*.5,1.236,.219,h,.269,alabaster)
       else if(!loggias&&side&&(!start||Math.abs(u-m)>d.breadth*.5)){
-        if(low||traditional||spotted)f.box(k.g,u,h*.5,.107,.227,h,.265,traditional?cream:spotted?'#ddbab0':salt)
+        if(low)f.box(k.g,u,h*.5,.107,.227,h,.265,salt)
         if(a%6===0){
           f.box(k.finish,u+.186,h*.5,.203,.116,h-.18,.122,'#937e70')
           for(let j=0;j<d.floors;j++)f.face(k.little,u+.186,(j+.55)*step,.269,.164,.084,'#615b56')
@@ -217,12 +224,14 @@ function block(k:Zone,d:Dorm,tiles:Geo){
       }
     }
   }
+  if(c===7)sevenParking(k)
+  if(c===10)eastParking(k)
   threshold(k,fs[d.face],d)
   roof(d,k,fs,tiles)
 }
 
 export function studentRows(kit:ShopKit){
-  const tiles=new Geo()
+  const tiles=new Geo(),brick=new Geo()
   const rows:[number,number,Point,Point,number][]=[
     [7,7,[168,-59],[295,-61],113],[9,11,[314,-84],[433,-84],106],
     [13,15,[517,-457],[578,-459],91],[16,19,[490,-121],[613,-128],102],
@@ -231,8 +240,9 @@ export function studentRows(kit:ShopKit){
   ]
   for(const [lo,hi,a,b,radius] of rows){
     kit.zone(new Front(a,b),k=>{
+      if(eastBlock(lo))k={...k,brick}
       for(const d of dorms)if(d.no>=lo&&d.no<=hi)block(k,d,tiles)
     },radius)
   }
-  kit.root.add(tiles.mesh(clayTiles()))
+  kit.root.add(tiles.mesh(clayTiles()),brick.mesh(facingBrick()))
 }

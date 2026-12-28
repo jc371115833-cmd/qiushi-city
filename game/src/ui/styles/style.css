@@ -64,6 +64,8 @@ kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/
 /* In-world interface */
 #hud,#photo{pointer-events:none}
 #hud button,#photo button{pointer-events:auto}
+#hud.greeting>:not(.hud-tools),#hud.greeting .hud-tools>:not([data-act=pause]){display:none}
+#hud.greeting [data-act=pause]{opacity:.63}
 #hud{background:linear-gradient(0deg,#06192352,transparent 22%,transparent 77%,#0619231a)}
 #hud .tool{height:40px;width:40px}
 .top-left{position:absolute;left:var(--safe-l);top:var(--safe-t);width:min(370px,36cqw)}

@@ -16,7 +16,7 @@ npm run verify
 | `npm run check` | TypeScript 检查游戏、测试、TS 工具和 Vite 配置，包含未使用参数、局部变量、缺失返回、分支穿透和无法到达的代码 |
 | `npm run build` | 先跑类型检查，再生成 `dist/` 和网页署名文件 |
 | `npm test` | 无渲染模拟、地图和存档测试。可用 `npx tsx --test tests/session.test.ts` 重跑单个文件 |
-| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。当前为每种方式 894 条路线 |
+| `npm run test:routes` | 从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。当前为每种方式 906 条路线 |
 
 `verify` 依次运行项目检查、构建、模拟测试和导航检查。失败时先看第一条错误和执行目录。纯文档改动至少复查正文与 `npm run check:project`，记录哪些测试未做。
 
@@ -38,9 +38,14 @@ npm run test:browser -- --all
 | 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 检查空闲标题页、刷新及两页并发存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |
 | 手机方向与输入 | `touch landscape` | `touch` 测主动竖屏与原生横向窗口。`landscape` 点默认入口，模拟锁定获准与被拒，检验转屏、摇杆、视角、选点、相机与退出时释放锁定 |
 | 地图、导视、坡地 | `finder street turn grade stair hike` | 中文输入和别名、导航转向、上下坡、教七外梯与山脚下车 |
-| 校庆倒计时、教学楼 | `clock bme research` | 北京日期、取景、门洞、楼前高差和通行 |
-| 校医院、商店、取件 | `eagle shop parcel` | 进门与柜台、取件往返、挑战退出、触控和长焦解锁 |
-| 怡膳堂、二食堂、民族餐厅、四食堂 | `meal lunch season` | 一二楼、折返梯、咖啡、明档和称重。检查楼层与室内图一致 |
+| 教十八与云上玉泉 | `flight` | 从 65 号出发，切换光线与视角，操纵摇杆接管。验证六个机位、单张与六格导出、返航、触控退出、再起飞续拍和恢复原天气。可在 `game/` 下执行 `node tools/qa/flight-check.mjs 844` 单测横屏 |
+| 邵科馆樱花林 | `spring` | 淋雨到场、切换季节与姿势、接花、重拍、导出。桌面、两种横屏尺寸和主动竖屏都要能返回原天气，再按 P 取景 |
+| 校庆倒计时、教学楼 | `clock bme research meetup` | 北京日期、取景、门洞、楼前高差。`research` 还检查教十一侧门导航、门厅内外的镜头、拼图和纪念卡下载。`meetup` 从土木科技楼接单，拨号导航、骑车、下车、折返上三楼、击掌、下载 1740×1220 合影并返回外廊 |
+| 校医院、商店、取件 | `ward eagle shop parcel` | 门诊与住院部感应门、出入接待厅、取件往返、挑战退出、触控和长焦解锁 |
+| 二食堂生活空间 | `latte` | 桌面鼠标、键盘，手机横屏、竖持自动旋转和保留竖屏。检查切换草稿、撤笔、导出 1080 × 1350 PNG、端走结算、返回直接点单 |
+| 怡膳堂、二食堂、民族餐厅、四食堂 | `meal table lunch season` | 一二楼、门扇、折返梯、梯下穿行、端盘拼桌、咖啡、明档和称重。检查餐桌视角、印章与楼层 |
+| 碧玉池与图书馆双泉 | `jade` | 地图到达、影集 7、9、10 取景收录、许愿、池沿拦截、跨入浅水、借水柱起跳、展开纸翼、落地与两侧长椅看泉和起身。桌面、手机横竖屏和旋转后的双指同按 |
+| 七舍游泳池 | `swim` | 从地图搜索进场、两种出发动作、按节拍与长按、切镜头、失焦暂停、成绩卡下载和重赛退出 |
 | 运动、驾驶、追逐 | `stadium court cockpit pursuit cycle roll fork rc` | 看台就座、投篮、第一人称、失去视线、上坡、换道、码放、遥控车计时 |
 | 读书与课堂 | `library defense wave` | 楼层导览、进度恢复、座位、飞行、暂停和成绩图 |
 | 剧场和音乐 | `theatre concert` | 前厅到舞台、楼座、两档节奏、音画同步、暂停与离场 |
@@ -59,7 +64,8 @@ npx tsx --test tests/athletics.test.ts tests/pingHall.test.ts tests/yishan.test.
 ```
 
 - [到达与取景](../game/tools/arrivals.mjs)使用从零开始的地点编号，`shotN` 是摄影点编号。`all album` 遍历所有地点和取景点，结束时应看到 `issues []`。先检查照片中是否有遮挡，再核对实际走近、上下车和 NPC。
-- [固定机位](../game/tools/scenery.mjs) 无参数只拍五处常用视角，`--all` 才拍全部。`--people` 带车辆与人物，`--pair` 对比后期，`--terrain` 对比地形裁剪。机位数据在 [views/](../game/tools/views/) 按区域分组。位置与目标高度都相对当地 `padY`。
+- [固定机位](../game/tools/scenery.mjs) 无参数只拍五处常用视角，`--all` 才拍全部。`--people` 带车辆与人物，`--pair` 对比后期，`--terrain` 对比地形及遮挡建筑裁剪。机位数据在 [views/](../game/tools/views/) 按区域分组。位置与目标高度都相对当地 `padY`。
+- `node tools/qa/light-check.mjs all` 用固定镜头和全校到达点比较开启与关闭裁剪时的画面。`normal` 和 `visible` 计三角面总数，`maxDelta` 是单帧中任一通道差值超过阈值的最大像素数。出现异常时先用 `node tools/scenery.mjs poolNorth poolBank --terrain` 这类命令复拍对应位置，再查[地形窗口](../game/src/art/landscape/terrainView.ts)和[建筑包围盒](../game/src/art/core/hiddenBuildings.ts)。三角面数不能直接换算为帧率。
 - 地点与别名见 [places.ts](../game/src/world/places.ts) 和 [directory.ts](../game/src/navigation/directory.ts)。实景依据、未核实项和各处可重拍的机位在[地图校核](../game/地图校核.md)。
 - 改委托时用 `npx tsx tools/pilot.ts race downhill cargo` 观察路线与耗时，再跑 `npm run test:browser -- end`。驾驶脚本只供诊断，不代替手动操作和带断言的测试。
 

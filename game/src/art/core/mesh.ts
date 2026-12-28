@@ -50,8 +50,9 @@ export class Geo {
       const k=(j+1)%4
       this.quad(l[j],l[k],t[k],t[j],color,tile?[x/tile,y/tile,(x+(j%2?d:w))/tile,(y+h)/tile]:originUV)
     }
-    this.quad(t[0],t[1],t[2],t[3],color,tile?[x/tile,z/tile,(x+w)/tile,(z+d)/tile]:originUV,UP)
-    this.quad(l[3],l[2],l[1],l[0],color,originUV,[0,-1,0])
+    const lid:typeof originUV=tile?[x/tile,z/tile,(x+w)/tile,(z+d)/tile]:originUV
+    this.quad(t[0],t[1],t[2],t[3],color,lid,UP)
+    this.quad(l[3],l[2],l[1],l[0],color,lid,[0,-1,0])
   }
   // A horizontal top with world-space UVs. Winding is independent of the OSM path direction.
   floor(p:Point[],y:number,c:Color,tile=1){

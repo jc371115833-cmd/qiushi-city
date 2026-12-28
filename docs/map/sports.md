@@ -1,4 +1,4 @@
-# 田径场、体育馆与乒乓球房
+# 田径场、游泳池、体育馆与乒乓球房
 
 [返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
 
@@ -13,6 +13,17 @@
 2026-12-27 校核。以[体艺部场馆说明](https://tyys.zju.edu.cn/redir.php?catalog_id=172636)、[校内服务通知](https://zulg.zju.edu.cn/info/1036/95557.htm)和[房屋轮廓](https://www.openstreetmap.org/way/28907124)确认地点与用途。[卫星图](https://www.arcgis.com/apps/mapviewer/index.html?center=120.1220172,30.2682129&level=19&basemap=satellite)上能看到球场与河道之间的狭长蓝灰屋顶及南端浅色顶棚。按 1646 平方米面积与屋顶比例估计，主体连门厅约 84.9 米 × 19.3 米。对照[校门方向街景](https://map.baidu.com/search/浙江大学玉泉校区小桥门/@13373369,3516777,21z,87t,-75.27h#panoid=2302520012230227192404604OI&panotype=street&heading=64.81&pitch=-2.41&l=13&tn=B_NORMAL_MAP&sc=0&newmap=1&shareurl=1&pid=2302520012230227192404604OI)留出围网和非机动车停车。该视角无法完整辨认门厅，招牌、借用台、储物柜、公告栏、入口位置和具体尺寸为推定。旧版校园三维地图仍有「旱冰场」标注，未采用作当前用途依据。
 
 依据[2024 年重新开放报道](https://www.sohu.com/a/767249136_121124306)和[室内照片](https://q3.itc.cn/q_70/images03/20240327/e440d5e3b4714a34a46777fc2ba1f77e.png)，重做红色地胶与深色中道、蓝灰墙裙、成排高窗、挡球板、风扇、银色风管和条灯。按校方公布的 26 台排成两列，各台编号和挡板间距是游戏设计。调整沿河侧的局部高程，让球房地板与南门接平，保留外侧通道坡度。入口快旅与相册「新桥门 · 乒乓球房」共用朝向。检查机位 ppSign、ppLane、ppFront、ppInside、ppTable、ppCross、ppLast、ppRoof。
+
+## 七舍和室外游泳池（2026-12-28）
+
+从 37 号游泳池往西可见 66 号七舍，往东隔着树和河是浙大路。沿长池向北看，白色拱棚盖在短池上方。站在两池之间往南看，七舍南翼后方露出教十三。两栋楼都能从室外走到门口。
+
+- [体艺部场馆介绍](https://www.tyys.zju.edu.cn/redir.php?catalog_id=172636)列出玉泉两座室外池，1982 年建成，2013 年翻修。结合[玉泉平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)、[长池轮廓](https://www.openstreetmap.org/way/340279991)和[俯视影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.12143,30.26564&level=19&basemap=satellite)判断两池相对位置、棚顶分跨、沿路车位和临河树带。
+- [浙大后勤 2025 年 7 月清池记录](https://zulg.zju.edu.cn/info/1021/91257.htm)同时涉及玉泉与华家池。以两端背景能接上七舍和教十三的两张照片为依据，参考池岸排水槽、弯管扶梯、出发台、拱形桁架、围网、矮篱、南端绿扶手和北端两排窗。水色按开放游泳时的场景表现。
+- [浙大 E 校园](https://map.zju.edu.cn/index.html)“学生宿舍七舍”卡片记录建于 1957 年、四层，建筑面积 9153.59 平方米。[工字形轮廓](https://www.openstreetmap.org/way/28664322)与[楼栋照片](https://map.zju.edu.cn/upload/entity/thumb/YQ252XN-DB%282%29.jpg)用于核对两翼和入口。白墙、浅黄窗下墙、竖向红褐色收边和空调参考池畔照片。远处红灰相间的楼按方位推断为[教十三](research.md)北面。
+- 游戏保留原始数据，沿场地长轴把 50 米和 25 米水面规整为八道。长池中心向东调整约 0.9 米，南端收正，给扶梯和人行带留出空间。池长、池深、分道、池门、标牌、车位、用房、楼梯及棚架尺寸均有估计。门禁、开放时段和屋顶可达性仅为玩法设计。
+
+两池的水面、碰撞、遮雨范围与踏步以 [swimming.ts](../../game/src/world/sports/swimming.ts) 为准。[池岸](../../game/src/art/sports/poolDeck.ts)、[棚顶](../../game/src/art/sports/poolRoof.ts)和[折射](../../game/src/art/sports/poolOptics.ts)分开渲染。用 [poolSite.test.ts](../../game/tests/poolSite.test.ts) 检查门柱、双向寻路、楼梯和楼前停车。固定机位有 `poolTop`、`poolNorth`、`poolBank`、`poolBlocks`、`poolStairs` 和 `poolDusk`。
 
 ## 补充图像来源
 

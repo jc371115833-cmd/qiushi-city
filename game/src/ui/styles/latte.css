@@ -1,0 +1,78 @@
+/* The drawing surface and ticket share the logical landscape viewport. */
+.retail-foot:has(.cup-start){gap:8px}
+.retail-foot:has(.cup-start) button{min-width:0;flex:1;padding:0 8px;white-space:nowrap}
+.retail-foot:has(.cup-start) strong{flex:.94;line-height:1.4;font-size:13px}
+.retail-foot .cup-start{background:#f6e2c6;color:var(--ink);border:1px solid #ad795448}
+#panel-root.dialog.latte{
+  --mocha:#693925;--accent:#9c4e31;--paper:#fff9eb;--line:#77402332;
+  background:var(--paper);color:var(--mocha);outline:0;border:0;max-height:96cqh;
+  display:grid;grid-template-columns:1fr 40%;width:min(938px,94cqw,150cqh);border-radius:19px
+}
+.cup-stage{background:#8c5433;display:grid;align-items:center;overflow:hidden}
+.cup-stage canvas{display:block;aspect-ratio:1;width:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.cup-ticket{display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2.3cqh,21px);padding:clamp(17px,3cqw,34px);text-align:left;min-width:0}
+.cup-ticket header,.cup-recipe,.cup-state,.cup-ticket footer,.cup-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cup-ticket header{color:var(--mocha);line-height:1.2}
+.cup-ticket h2{font:clamp(36px,4.6cqw,54px)/1.15 Brush,serif;margin-top:5px}
+#panel .cup-ticket header small{color:#7f5338;font-size:12px;letter-spacing:3px;font-weight:800}
+.cup-ticket button{touch-action:manipulation;color:var(--mocha);font-weight:750;font-size:14px;gap:4px;border-radius:9px;min-height:41px;background:#f3e8d7}
+.cup-ticket header button{width:37px;min-height:37px;border-radius:50%;align-self:flex-start}
+.cup-recipe{padding-block:10px;border-block:1px dashed var(--line);font-size:15px}
+.cup-recipe span,.cup-help{font-size:12px;color:#806549}
+.cup-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.cup-ticket button[aria-pressed=true],.cup-ticket [data-act=cupTake]{background:var(--accent);color:var(--paper)}
+.cup-ticket button:enabled:hover{filter:brightness(.944)}
+.cup-ticket button:disabled{opacity:.54}
+.cup-instructions{font-size:14px;line-height:1.5}
+.cup-state b{font-size:20px;font-variant-numeric:tabular-nums;margin-right:auto}
+.cup-state .passed{color:#216652}
+.cup-state span{font-size:12px}
+.cup-state meter{width:34%;height:14px;appearance:none;border:none;border-radius:9px;background:#e6d1af;overflow:hidden}
+.cup-state meter::-webkit-meter-bar{border:0;background:#e6d1af;height:100%}
+.cup-state meter::-webkit-meter-optimum-value{background:#a5653c}
+.cup-state meter::-moz-meter-bar{background:#a5653c}
+.cup-tools{gap:4px}
+.cup-tools button{flex:1;padding:0 3px;background:transparent;border:1px solid var(--line);font-size:13px}
+.cup-tools button:last-child{flex:1.27}
+.cup-ticket footer button{flex:1;min-height:46px}
+.cup-ticket footer button:last-child{flex:1.42}
+.cup-help{text-align:center;line-height:1.46}
+@container (max-width:900px) or (max-height:643px){
+  #panel-root.dialog.latte{grid-template-columns:min(50%,91cqh) 1fr;width:min(95cqw,calc(91cqh + 374px))}
+  .cup-ticket{gap:10px;padding:16px}
+  .cup-ticket h2{font-size:34px}
+  .cup-recipe{padding-block:6px}
+  .cup-ticket button{min-height:37px}
+  .cup-ticket footer button{min-height:42px}
+}
+@container (max-height:457px) and (min-width:510px){
+  #panel-root.dialog.latte{max-height:97cqh;border-radius:12px}
+  .cup-ticket{padding:10px 14px;gap:clamp(4px,1.75cqh,8px)}
+  .cup-ticket h2{font-size:27px;margin-top:1px}
+  #panel .cup-ticket header small,.cup-help{font-size:11px}
+  .cup-ticket button{min-height:35px;font-size:13px}
+  .cup-recipe{padding-block:3px;font-size:13px}
+  .cup-options{grid-template-columns:repeat(4,1fr);gap:4px}
+  .cup-options button{font-size:12px;gap:1px;padding:0 2px}
+  .cup-options svg{width:10px}
+  .cup-instructions{font-size:12px}
+  .cup-state b{font-size:17px}
+  .cup-ticket footer button{min-height:38px}
+}
+@container (max-height:360px) and (min-width:510px){
+  #panel-root.dialog.latte{grid-template-columns:min(47%,90cqh) 1fr}
+  .cup-ticket{gap:4px;padding:7px 12px}
+  .cup-ticket h2{font-size:24px}
+  .cup-instructions{line-height:1.35}
+  .cup-help{line-height:1.25}
+}
+@container (max-width:509px){
+  #panel-root.dialog.latte{width:min(94cqw,48cqh);grid-template-columns:1fr;border-radius:13px}
+  .cup-ticket{padding:11px 15px 15px;gap:9px}
+  .cup-ticket h2{font-size:31px}
+  .cup-options{grid-template-columns:repeat(4,1fr);gap:5px}
+  .cup-options button{font-size:12px}
+  .cup-instructions{font-size:13px}
+  #panel .cup-ticket header small{display:none}
+  .retail-foot:has(.cup-start) button{font-size:12px;padding:0 3px}
+}

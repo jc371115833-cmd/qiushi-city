@@ -1,10 +1,11 @@
+import {copperWindows} from './eighteenWindows'
 import {Front} from '../core/front'
 import {labRibbon,labGlass,framedGlass} from './labGlass'
 import {type Zone,aircon} from '../retail/shopfront'
 import {ninth,tenth,eighteenth,engineering,control,type Lab} from '../../world/buildings/researchCourt'
 
 const cream='#ede7df',white='#eeece7',sash='#cbc4b7'
-const brown='#946750',umber='#724a3b'
+
 function drain(k:Zone,f:Front,x:number,h:number){
   f.line(k.finish,[x,.1,.257],[x,h-.693,.257],.087,'#dcd8ce',8)
   f.line(k.finish,[x,h-.711,.258],[x,h-.48,-.024],.083,'#dedbd0',8)
@@ -99,34 +100,6 @@ function tenthWindows(f:Front,k:Zone,edge:number){
   rows(k,f,tenth,.521,f.len-.532,edge,edge===1||edge===9)
   if(edge===6)for(const j of [1,3,5])f.box(k.wall,f.len/2,4.136+j*3.729-3.81,.164,f.len+.012,1.576,.448,white,3.61)
 }
-function copper(f:Front,k:Zone,edge:number){
-  const m=eighteenth.m
-  if(edge===0||edge===6){
-    for(let j=0;j<3;j++)framedGlass(f,k,f.len*.573,2.303+j*4.071,.048,2.118,2.664,'#563627')
-    return
-  }
-  const short=f.len<13
-  function bays(a:number,b:number,j:number){
-    const n=Math.max(1,Math.round((b-a)/(short?4.22:5.45))),w=(b-a)/n,y=2.341+j*4.026
-    for(let i=0;i<n;i++){
-      const x=a+(i+.5)*w
-      f.face(k.g,x,y,.026,w-.247,2.965,'#412b23')
-      labRibbon(f,k,x-w*.5+.246,x+w*.5-.246,y,.053,2.773,2,'#a5bcc9','#2e404a')
-      f.box(k.finish,x,y+.136,.172,w-.453,.079,.127,'#2c3840')
-      f.box(k.wall,x,y+1.494,.12,w,.204,.324,brown,4.1)
-    }
-    for(let i=0;i<=n;i++)f.box(k.wall,a+i*w,y,.121,.34,3.231,.355,brown,4.1)
-  }
-  for(let j=0;j<3;j++){
-    if(edge===4&&!j){bays(.47,m-6.139,j);bays(m+6.139,f.len-.47,j)}
-    else bays(.378,f.len-.378,j)
-  }
-  for(let j=0;j<=3;j++){
-    const y=.341+j*4.037
-    f.box(k.wall,f.len*.5,y,.077,f.len,.897,.381,j?brown:umber,4.21)
-    f.box(k.finish,f.len*.5,y+.388,.224,f.len,.103,.15,'#80513f')
-  }
-}
 export function labWindow(k:Zone,f:Front,b:Lab,edge:number){
   const len=f.len
   if(b===tenth)tenthWindows(f,k,edge)
@@ -139,7 +112,7 @@ export function labWindow(k:Zone,f:Front,b:Lab,edge:number){
       if(len>17)for(let j=0;j<6;j++)
         f.box(k.g,len*.5,3.538+3.702*j,.108,len,.258,.317,cream)
     }
-  }else if(b===eighteenth)copper(f,k,edge)
+  }else if(b===eighteenth)copperWindows(f,k,edge)
   else if(b===control){
     if(edge===5){
       for(let j=0;j<4;j++)for(const x of [3.687,8.081]){

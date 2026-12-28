@@ -1,5 +1,5 @@
 // Options and saves do not depend on the WebGL renderer.
-export const weatherNames={sun:'晴空',rain:'阵雨',mist:'山雾',fall:'金秋'}
+export const weatherNames={sun:'晴空',rain:'阵雨',mist:'山雾',fall:'金秋',spring:'春樱'}
 export type Weather=keyof typeof weatherNames
 const cycle=Object.keys(weatherNames) as Weather[]
 export const nextWeather=(weather:Weather)=>cycle[(cycle.indexOf(weather)+1)%cycle.length]

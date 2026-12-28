@@ -35,6 +35,8 @@ export const eighteenth=portico({
   mouth:10.463,depth:4.529,tread:.411,top:.738,steps:4,span:5.345,path:13.29,
   arrival:15.583,shift:-.801,name:'第十八教学楼',zone:'教十八 · 智泉路'
 })
+const pad=eighteenth.f.spot(eighteenth.m-4.286,8.618)
+export const dronePad={...pad,y:padY(pad.x,pad.z)+.105}
 export const control=portico({
   id:30411680,floors:4,h:16.393,width:7.675,projection:3.347,soffit:3.43,slab:.614,
   mouth:6.329,depth:3.936,tread:.35,top:.526,steps:4,span:3.14,path:16.139,
@@ -54,6 +56,9 @@ export const labPaving:Point[][]=labs.map(({m,width,path,f})=>f.box(m-width*.5-1
 export const bushes=Array.from({length:6},(_,j)=>({
   u:eighteenth.m+(j<3?-1:1)*(8.83+j%3*3.378),d:2.675+j%3*.161
 }))
+export const cornerLamp=eighteenth.f.spot(36.378,4.723)
+export const cornerMaples=[[39.83,-.256,1.132],[41.75,-4.472,.851],[44.311,-8.931,1.218]]
+  .map(([u,d,scale])=>({...eighteenth.f.spot(u,d),u,d,scale}))
 export const labRoofs:[Lab,number,number,number,number,number][]=[
   [ninth,0,14.617,4.115,4.87,2.932],[ninth,4,8.368,4.145,5.267,3.374],
   [tenth,5,24.494,16.424,4.239,1.824],[tenth,8,tenth.m,5.711,4.82,1.01],
@@ -116,6 +121,10 @@ export function labSolids(w:Campus){
     const f=shopFrame(b.id,edge+1,edge)
     w.solid(f.box(u-width/2,u+width/2,-depth-1.114,-1.114),b.h+rise+.117,'楼顶机房',b.h-.092)
   }
+  const f=eighteenth.f
+  w.post(dronePad.x,dronePad.z,.596,.425,'航拍起降垫')
+  w.solid(f.box(f.w-.06,f.w+.921,-2.595,-.327),1.959,'教十八机座')
+  for(const {x,z,scale} of cornerMaples)w.post(x,z,.129*scale,2.879*scale,'教十八红枫')
   const front=shopFrame(ninth.id,1,0),end=shopFrame(tenth.id,6,5)
   w.solid(front.box(0,front.w,-.021,.528),ninth.h,'教九端墙')
   w.solid(end.box(end.w-9.338,end.w-5.581,-.018,.732),22.189,'教十楼梯间')

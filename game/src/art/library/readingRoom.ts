@@ -1,12 +1,14 @@
 import * as T from 'three'
-import {Batch,Geo,canvasMap,flatMat,tileTexture,type P3} from '../core/mesh'
+import {Batch,Geo,canvasMap,flatMat,tileTexture} from '../core/mesh'
 import {fronts,Front} from '../core/front'
 import type {Surfaces} from '../core/surfaces'
 import {buildings} from '../../world/campus'
+import {libraryCrown,facadeLighting} from './libraryCrown'
 import {libraryInterior} from './libraryInterior'
 import {bookStacks} from './libraryStacks'
 import {LIBRARY} from '../../world/places'
-import {clamp,lerp,rng,sample,abs,type Point,eachEdge} from '../../math'
+import {padY} from '../../world/grades'
+import {clamp,smooth,rng,sample,abs,type Point} from '../../math'
 
 // Small off-white glazed ceramic tiles, with larger expansion joints. Low
 // contrast grout avoids the mottling of the plaster on a long sunlit façade.
@@ -88,7 +90,8 @@ export function glazing(){
 export function readingRoom(s:Surfaces){
   const root=new T.Group(),b=new Batch(),windows=glazing(),ceramic=porcelain(),r=rng(34015)
   const g=b.get(s.plain),tile=b.get(ceramic),panes=b.get(windows),steel=b.get(s.metal),paving=b.get(s.stone)
-  const white='#fffdf8',cap='#d8d6cf',red='#af7661'
+  const crownLight=facadeLighting(ceramic,windows)
+  const white='#fffefa',cap='#d8d6cf',red='#b87860'
   const building=buildings.find(b=>b.id===LIBRARY)!
   const p=building.p
   const glass=(face:Front,x:number,y:number,z:number,w:number,h:number,bright=false)=>{
@@ -128,57 +131,68 @@ export function readingRoom(s:Surfaces){
     const h=2.16+3.13*row
     const spans=row<2?[[7.98,15.96],[65.28,15.96]]:[[36.63,73.26]]
     for(const [m,w] of spans){
-      wall.box(tile,m,h+1.544,.302,w,1.11,.722,row===0?cap:red,3.96)
+      wall.box(tile,m,h+1.544,.302,w,1.11,.722,row===0?cap:row===6?'#48484a':red,3.96)
+      if(row===6){
+        for(const y of [.182,.443,.629])
+          wall.box(g,m,h+1.101+y,.704,w,.044,.121,'#777778')
+      }
       wall.box(g,m,h-1.012,.615,w+.083,.155,.471,white)
       wall.box(g,m,h+1.026,.59,w+.083,.105,.382,'#d4c2b7')
     }
     for(let i=0;i<18;i++){
       const u=(i+.5)*4.07
       if(row<2&&i>=4&&i<=13)continue
-      if((row!==3&&row!==4)||i<1||i>3)glass(wall,u,h,.48,3.878,2.031)
+      // A front-facing sheet keeps all 18 bays intact from the lawn.
+      // From inside the 401 and 501 rooms only the real interior frame is drawn.
+      glass(wall,u,h,.48,3.878,2.031)
+      for(let k=-1;k<=1;k++)
+        wall.box(steel,u+.964*k,h,.511,.041,1.986,.091,k?'#434b51':'#56646e')
       wall.box(g,u,h+.682,.547,3.894,.047,.079,'#737374')
-      wall.box(g,u,h+.87,.643,3.942,.117,.346,'#514e4d')
+      wall.box(g,u,h+.867,.643,3.942,.117,.346,'#514e4d')
+      wall.box(g,u,h+.946,.721,3.946,.086,.436,'#dedcd5')
+      for(const side of [-1,1])wall.box(g,u+side*1.748,h+.887,.809,.137,.082,.164,'#767473')
     }
   }
   for(let j=0;j<=18;j++){
     const u=j*4.07
     const inHall=j>3&&j<15,low=inHall?8.204:4.07
     wall.box(tile,u,(low+23.47)*.5,.776,.397,23.47-low,1.576,white,3.47)
-    wall.box(g,u+.125,(low+23.47)*.5,1.571,.069,23.45-low,.044,'#d1cec6')
+    wall.box(g,u+.125,(low+23.47)*.5,1.601,.064,23.45-low,.052,'#bebcb2')
     if(!inHall&&j%2===0)wall.box(g,u,2.24,.856,.501,4.49,.922,cap)
   }
-  // Pale stepped parapets, stepped glass bands and the copper-coloured hip.
-  tile.box(2,25.624,-525.82,74.96,4.98,21.61,white,0,3.78)
-  g.box(2,23.159,-514.089,75.04,.304,2.427,'#b5b2a8')
-  tile.box(2,28.84,-525.856,28.54,4.716,21.92,white,0,3.78)
-  tile.box(2,30.85,-526.11,22.16,3.19,21.86,'#ebece7',0,3.78)
-  for(let j=0;j<4;j++){
-    const n=[80,22,14,6][j]
-    for(let i=0;i<n;i++){
-      const x=2+(i+.5-n/2)*.899
-      g.box(x,25.15+j*.987,-514.757,.888,.968,.151,'#adbabc')
-      g.box(x,24.675+j*.987,-514.658,.901,.029,.083,'#999b99')
-    }
-  }
-  for(let i=-12;i<=12;i++)g.box(2+i*.863,31.86,-515.11,.833,1.303,.173,'#a3b5bb')
-  g.box(2,32.59,-525.836,23.267,.223,22.82,'#856757')
-  const roof:Point[]=[[-9.73,-514.32],[13.73,-514.32],[13.73,-537.26],[-9.73,-537.26]]
-  eachEdge(roof,(a,b)=>{
-    const end:P3=[2,34.81,-518.43]
-    g.tri([a[0],32.73,a[1]],[b[0],32.73,b[1]],end,'#af6547')
-    for(let i=0;i<88;i++){
-      const t=i/88
-      g.rod([lerp(a[0],b[0],t),32.759,lerp(a[1],b[1],t)],end,.031,.004,'#d08962',4,false)
-    }
-  },true)
+  libraryCrown(g,tile,b.get(s.glass),steel)
   libraryEntry(root,s,b,g,tile,steel,paving,glass)
   b.finish(root,true,true)
-  const interior=libraryInterior()
-  root.add(interior.root)
+  const interior=libraryInterior(),reflection=porchGlass(windows)
+  root.add(interior.root,reflection)
   return {root,update(x:number,y:number,z:number,night:number,dt:number,visitor?:import('../core/doorStrips').Visitor,hour=9.3){
-    windows.emissiveIntensity=.771*night;interior.update(x,y,z,night,dt,visitor,hour)
+    const blend=Math.max(smooth((z+482)/59),smooth((Math.abs(x-2)-38)/22),
+      smooth((y-padY(2,-504)-16.8)/7.41))
+    reflection.visible=z> -503.901&&blend>.001
+    reflection.material.opacity=blend
+    reflection.material.emissiveIntensity=.312*night
+    crownLight.value=night
+    windows.emissiveIntensity=.771*night
+    interior.update(x,y,z,night,dt,visitor,hour)
   }}
 }
+// At the lawn and beyond, blend towards a dark glazed lobby before the
+// detailed interior is culled. One atlas, one plane per bay, front side only.
+function porchGlass(windows:T.MeshLambertMaterial){
+  const g=new Geo(),face=new Front([-20.3,-503.8],[24.2,-504.2])
+  for(let i=0;i<12;i++){
+    const u=face.len*.5+(i-5.5)*3,cell=(i*3+4)%8
+    const h=i===5||i===6?3.573:3.971
+    const at=(a:number,y:number)=>face.at(u+a,y,-.023)
+    g.quad(at(-1.498,.68),at(1.498,.68),at(1.498,h),at(-1.498,h),
+      i%4===1?'#797a71':'#67746d',[cell/8+.002,.004,(cell+1)/8-.002,.494])
+  }
+  const mat=flatMat({map:windows.map,emissiveMap:windows.emissiveMap,emissive:0xfbe2ca,transparent:true,depthWrite:false})
+  const mesh=new T.Mesh(g.geometry(),mat)
+  mesh.name='玉泉分馆 · 远景门厅'
+  return mesh
+}
+
 type Window=(face:Front,x:number,y:number,z:number,w:number,h:number,bright?:boolean)=>void
 function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,paving:Geo,glass:Window){
   const face=new Front([-20.3,-503.8],[24.2,-504.2])
@@ -194,7 +208,8 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
     glass(face,u,6.9,.047,pitch-.217,3.54,true)
     face.box(g,u,6.878,.107,pitch-.122,.072,.127,'#3d474c')
     face.box(g,u,5.073,.09,pitch,.098,.264,'#bcbcb4')
-    face.box(steel,u,6.869,.097,.05,3.56,.106,'#526168')
+    face.box(steel,u,6.869,.127,.051,3.56,.126,'#526168')
+    face.box(g,u,8.289,.118,pitch-.236,.053,.103,'#354454')
     face.box(g,u,8.733,.114,pitch,.197,.279,'#e9e9e0')
   }
   for(let i=0;i<=count;i++)face.box(tile,i*pitch,6.781,.268,.231,4.703,.673,white,3.51)
@@ -203,6 +218,10 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
   for(const [i,ch] of Array.from('图书馆').entries()){
     const u=mid+(i-1)*4.237
     face.box(steel,u,9.448,.783,1.328,1.319,.261,'#433c35')
+    for(const side of [-1,1]){
+      face.box(steel,u+.648*side,9.448,.917,.019,1.311,.024,'#c6ad73')
+      face.box(steel,u,9.448+.652*side,.917,1.303,.021,.024,'#c6ad73')
+    }
     face.panel(root,u,9.458,.926,1.26,1.26,ch,{font:'Brush',color:'#ffdb8a',emissive:.25,width:192})
   }
   for(const sign of [-1,1]){

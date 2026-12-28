@@ -1,31 +1,43 @@
 import * as T from 'three'
-import {Geo,Batch,flatMat,canvasMap,tileTexture} from '../core/mesh'
+import {Geo,Batch,flatMat,canvasMap,tileTexture,type P3} from '../core/mesh'
 import {Front} from '../core/front'
 import type {Surfaces} from '../core/surfaces'
-import {dinePoint,HALL,DEPTH,canopyPosts,westLights,southDoor} from '../../world/dining/dining'
+import {dinePoint,HALL,DEPTH,canopyPosts,westLights,southDoor,HEIGHT,roofAt,overhang,gableLip} from '../../world/dining/dining'
 import {rng} from '../../math'
+import {canteenGarden} from './canteenGarden'
+import {glassDoors} from './glassDoors'
 
 // Exposed grey brick with a few courses of clay red stretchers. The
 // shallow recesses around the steel windows stay visible when zooming.
 function greyBrick(){
   const random=rng(226)
   const map=tileTexture(canvasMap(512,512,c=>{
-    c.fillStyle='#aea79b';c.fillRect(0,0,512,512)
+    c.fillStyle='#928e89';c.fillRect(0,0,512,512)
     for(let i=0;i<28;i++)for(let j=-1;j<8;j++){
       const x=j*64+(i%2)*32,y=i*512/28
-      const a=Math.round(134+random()*67)
+      const a=Math.round(134+random()*56)
       c.fillStyle=`rgb(${a-4},${a},${a+5})`;c.fillRect(x+1,y+1,62,16.1)
-      c.fillStyle='#19233849';c.fillRect(x,y,63,1.36)
-      c.fillStyle='#efe5d333';c.fillRect(x+2,y+15,59,1.03)
+      c.fillStyle='#1f232d67';c.fillRect(x,y,63,1.36)
+      c.fillStyle='#efe5d336';c.fillRect(x+2,y+15,59,1.03)
     }
     for(let i=0;i<31513;i++){
-      c.fillStyle=i%2?'#22252525':'#ffffff25';c.fillRect(random()*512,random()*512,random()*5.48,.562+random()*1.62)
+      c.fillStyle=i%2?'#22252538':'#ffffff32';c.fillRect(random()*512,random()*512,random()*5.48,.562+random()*1.62)
     }
   }))
   return flatMat({map,side:T.DoubleSide})
 }
-const slate='#2f353b',black='#292b30',brick='#9da4ae'
+const slate='#2f353b',black='#292b30',brick='#8d929b'
 const half=DEPTH/2,bay=HALL/14
+// A folded panel, mitred at the ridge. The front and soffit share
+// the same ends, so there is no staircase silhouette in profile.
+function slopePanel(f:Front,g:Geo,x0:number,x1:number,y0:number,y1:number,front:number,back:number,drop:number,color:string){
+  const point=(i:number,j:number,k:number):P3=>f.at(i?x1:x0,(i?y1:y0)-j*drop,k?front:back)
+  for(const s of [0,1]){
+    g.quad(point(0,0,s),point(1,0,s),point(1,1,s),point(0,1,s),color)
+    g.quad(point(0,s,0),point(1,s,0),point(1,s,1),point(0,s,1),color)
+    g.quad(point(s,0,0),point(s,1,0),point(s,1,1),point(s,0,1),color)
+  }
+}
 function longWall(f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,front:boolean){
   for(let i=0;i<14;i++){
     const l=i*bay,u=l+bay/2
@@ -82,10 +94,25 @@ function porch(root:T.Group,f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
   for(let i=0;i<11;i++)f.box(lit,19.901+i*1.082,3.817,1.967,.067,.028,2.136,'#ffecd5')
   for(const x of canopyPosts){
     f.box(b,x,1.937,-.087,.632,3.871,.603,brick,2.074)
-    f.box(p,x,1.972,3.252,.248,3.911,.241,slate)
-    f.box(p,x,.166,3.253,.304,.338,.289,'#b2b0a2')
-    for(const k of [-1,0,1])f.box(r,x+k*.077,2.067,3.383,.041,3.556,.064,'#494f54')
+    f.box(p,x,1.972,3.252,.291,3.911,.312,black)
+    f.box(p,x,.193,3.253,.373,.386,.379,'#b9bab4')
+    for(const k of [-1.5,-.5,.5,1.5])for(const side of [-1,1]){
+      f.box(r,x+k*.084,2.112,3.252+side*.169,.043,3.491,.061,'#454b50')
+      f.box(r,x+side*.157,2.112,3.252+k*.077,.049,3.491,.042,'#484c51')
+    }
+    f.box(p,x,.356,.084,.681,.711,.702,'#aaa99f')
+    f.box(r,x,.729,.092,.679,.033,.705,'#8f918e')
     for(const y of [1.671,3.091])f.box(r,x,y,.221,.636,.122,.029,'#985b4e')
+  }
+  const post=canopyPosts[1]
+  f.box(p,post,2.566,3.503,.574,.682,.14,'#252526')
+  f.panel(root,post,2.565,3.589,.521,.394,'M Sweet',{sub:'麦思威',font:'Georgia, serif',color:'#fff5d7',width:256,emissive:.482})
+  for(const side of [-1,1]){
+    f.box(r,post+side*.089,2.566,3.419,.027,.611,.181,black)
+    const x=25.332+side*4.219
+    f.box(p,x,.057,3.967,3.964,.088,.279,'#a4a6a3')
+    f.box(r,x,.074,3.791,3.965,.069,.143,'#8c8e8e')
+    f.box(r,x,.105,3.718,3.965,.016,.115,'#ededdf')
   }
   f.box(p,25.338,3.171,.011,11.712,.142,.191,slate)
   for(const [x,w] of [[21.272,3.266],[29.424,3.276]]){
@@ -103,8 +130,12 @@ function porch(root:T.Group,f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
   f.box(p,25.336,3.497,.038,4.531,.582,.121,'#352f27')
   f.panel(root,25.336,3.502,.119,2.771,.552,'麦 思 威 餐 厅',{color:'#fff8e3',emissive:.711})
   f.panel(root,21.318,3.516,.117,1.967,.483,'生活空间',{color:'#ffe4bf',emissive:.47,width:384})
-  f.box(p,25.332,.017,1.856,12.403,.139,4.071,'#cec6b6')
-  for(let j=0;j<6;j++)f.box(r,20.187+j*2.056,.091,1.926,.019,.009,3.924,'#959898')
+  f.box(p,25.332,.017,1.856,12.403,.146,4.071,'#c5c4bf')
+  for(let j=0;j<6;j++)f.box(r,20.187+j*2.056,.094,1.926,.014,.009,3.844,'#94948e')
+  for(let j=0;j<4;j++)f.box(r,25.332,.094,.411+j*.991,12.374,.008,.013,'#86867f')
+  for(const x of [23.348,27.334]){
+    for(let k=0;k<3;k++)f.box(r,x+k*.029,.097,2.126,.014,.011,3.394,'#999999')
+  }
   for(let i=8;i<=12;i++){
     const u=i*bay+bay*.607
     f.box(p,u,4.032,1.317,bay-.62,.184,2.866,slate)
@@ -117,29 +148,28 @@ function porch(root:T.Group,f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
   }
   f.box(p,41.031,.009,1.37,19.362,.142,3.029,'#9c8774')
   for(let j=0;j<12;j++)f.box(r,41.022,.082,.118+.243*j,19.347,.011,.019,'#5e514a')
-  f.panel(root,HALL-2.144,7.361,.135,2.466,.921,'M Sweet',{font:'Georgia, serif',sub:'麦思威',color:'#302524',width:384})
+  f.panel(root,HALL-2.144,7.277,.139,3.071,1.131,'M Sweet',{font:'Georgia, serif',sub:'麦 思 威',color:'#252222',width:512})
 }
 
 function west(f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
-  const copper='#985d48',edge='#734a40'
+  const steel='#985d48',edge='#734a40'
   const on=(x:number,y:number,z:number)=>f.at(half+x,y,z)
-  const roof=(x:number)=>9.2-Math.abs(x)*.547
+  const roof=(x:number)=>9.917-Math.abs(x)*.578
   for(const sign of [-1,1]){
     const width=half-2.345
     f.box(b,half+sign*(2.345+width/2),4.495,-.155,width,9.01,.451,'#f0ede9',2.059)
     for(const y of [1.773,3.263,4.777,6.34,7.81]){
       const start=y<7.1?2.956:2.674
-      f.box(r,half+sign*(start+half)*.5,y,.079,half-start,.095,.023,'#a9745f')
+      f.box(r,half+sign*(start+half)*.5,y,.079,half-start,.082,.023,'#a9745f')
     }
-    f.box(p,half+sign*2.814,3.93,.252,.917,7.85,.967,copper)
-    f.box(r,half+sign*2.326,3.957,.271,.079,7.802,.931,edge)
+    f.box(p,half+sign*2.814,4.066,.252,.917,8.126,.967,steel)
+    f.box(r,half+sign*2.326,4.016,.271,.079,7.994,.931,edge)
     f.box(p,half+sign*2.844,.207,.246,.982,.403,.993,'#b9b8ad')
     for(let i=1;i<5;i++)f.box(r,half+sign*2.822,i*1.589,.738,.894,.019,.012,edge)
-    for(let i=0;i<21;i++){
-      const x=sign*(i+.5)*3.323/21,y=roof(x)
-      f.box(p,half+x,y+.118,.238,.161,.642,1.041,copper)
-      f.box(r,half+x,y-.182,.262,.16,.148,1.05,edge)
-      f.box(b,half+x,(y+9.2)*.5,-.167,.16,9.66-y,.432,'#dbdad3',2.147)
+    slopePanel(f,p,half,half+sign*3.327,roof(0),roof(3.327),.756,-.285,1.014,steel)
+    slopePanel(f,r,half,half+sign*2.403,roof(0)-.934,roof(2.403)-.934,.797,-.348,.079,edge)
+    for(const a of [0,1.112,2.224]){
+      slopePanel(f,r,half+sign*a,half+sign*(a+.019),roof(a),roof(a+.019),.777,.742,.988,edge)
     }
     for(const u of westLights){
       const x=half+sign*(2.923+u*.077)
@@ -157,8 +187,9 @@ function west(f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
     for(const a of [1.263,3.735]){
       const x=half+sign*a
       const [u,y,v]=f.at(x,.139,6.654)
-      r.ellipsoid(u,y+.207,v,.224,.226,.224,'#c5c5bd',12,7)
-      r.pole(u,.075,v,.201,.147,.116,'#a0a29c')
+      r.ellipsoid(u,y+.254,v,.217,.218,.217,'#c5c5bd',12,7)
+      r.pole(u,.057,v,.243,.227,.085,'#949693',12)
+      r.pole(u,.14,v,.191,.119,.097,'#babcbb',12)
     }
     for(let i=0;i<6;i++)f.box(r,half+sign*(2.421+i*.044),.079,1.111+i*1.059,.113,.029,1.061,'#858486')
     f.box(glass,half+sign*1.703,1.526,.012,1.141,2.967,.037,'#73888b')
@@ -176,21 +207,36 @@ function west(f:Front,b:Geo,p:Geo,r:Geo,glass:Geo,lit:Geo){
   f.box(p,half,5.93,.074,.067,5.893,.113,slate)
   for(let i=0;i<14;i++)f.box(p,half,.01,.231+i*.494,6.521+i*.152,.134,.502,'#d9d8d2')
   for(let j=1;j<6;j++)f.box(r,half,.077,1.1*j,4.84,.019,.049,'#858486')
-  f.box(p,half,9.757,.092,.947,.699,.083,'#737679')
-  for(let i=0;i<=8;i++)f.box(r,half,9.413+.082*i,.167,.967,.027,.051,slate)
+  // Recessed fanlight and the two small vents alongside the steel frame.
+  for(const sign of [-1,1]){
+    const x=half+sign*2.113
+    f.box(p,x,9.032,.085,.678,.561,.093,'#9b9996')
+    f.box(r,x,9.031,.149,.542,.448,.058,'#515459')
+    for(let j=0;j<5;j++)f.box(r,x,8.884+j*.078,.193,.511,.031,.031,'#777978')
+  }
+  const point=(i:number,radius:number):P3=>[half+Math.cos(i*Math.PI/16)*radius,9.961+Math.sin(i*Math.PI/16)*radius,.135]
+  for(let i=0;i<16;i++){
+    p.tri(f.at(half,9.961,.121),f.at(...point(i,.539)),f.at(...point(i+1,.539)),'#353b3d')
+    f.line(r,point(i,.559),point(i+1,.559),.049,'#a09e9b',5)
+  }
+  for(let i=0;i<8;i++){
+    const h=.04+i*.064
+    f.box(r,half,9.961+h,.173,2*Math.sqrt(.536**2-h*h),.022,.055,'#6e7373')
+  }
 }
 
 export function canteenFront(root:T.Group,s:Surfaces,front:Front){
   const shells=new Batch(),small=new Batch()
   const b=shells.get(greyBrick()),p=shells.get(s.trim),r=small.get(s.trim),lit=small.get(s.lit)
-  const window=flatMat({transparent:true,side:T.DoubleSide,opacity:.29,depthWrite:false})
+  const window=flatMat({transparent:true,side:T.DoubleSide,opacity:.249,depthWrite:false})
   window.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 incident=normalize(vViewPosition);
       vec3 reflectDir=(vec4(reflect(-incident,normal),0.)*viewMatrix).xyz;
       float height=smoothstep(-.141,.233,reflectDir.y-.057*sin(reflectDir.x*12.));
-      outgoingLight+=mix(vec3(.091,.126,.142),vec3(.497,.582,.707),height);
-      diffuseColor.a+=.53*pow(max(0.,1.-abs(dot(incident,normal))),2.);
+      outgoingLight*=.336;
+      outgoingLight+=mix(vec3(.014,.023,.028),vec3(.204,.286,.375),height);
+      diffuseColor.a+=.489*pow(max(0.,1.-abs(dot(incident,normal))),2.);
       #include <opaque_fragment>`)
   }
   const glass=shells.get(window)
@@ -215,23 +261,50 @@ export function canteenFront(root:T.Group,s:Surfaces,front:Front){
     right.box(r,half+sign*.28,1.441,.317,.043,.711,.069,slate)
     right.box(p,half,3.395,.443,6.54,.179,.951,'#666970')
   }
-  for(const face of [left,right])for(let i=0;i<70;i++){
-    const u=(i+.5)*DEPTH/70,h=3.007*(1-Math.abs(u-half)/half)
-    face.box(b,u,8.949+h/2,-.23,DEPTH/70+.005,h+.204,.554,'#e1e6e5',2.06)
-    face.box(p,u,8.983+h,.113,DEPTH/70+.008,.808,.64,'#616769')
+  for(const face of [left,right])for(const sign of [-1,1]){
+    const end=half+sign*(half+overhang),eave=roofAt(end)
+    const westEnd=face===left
+    // Cut the masonry around the tall west opening. Use wall coordinates
+    // for the brick courses, including the two halves of the gable.
+    const patch=(a:number,bottomA:number,z:number,bottomB:number)=>{
+      const i=b.pos.length/3
+      for(const [x,h] of [[a,bottomA],[z,bottomB],[z,roofAt(z)],[a,roofAt(a)]]){
+        b.vert(face.at(x,h,.051),[face.nx,0,face.nz],westEnd?'#f0ede9':'#e1e5e5',x/2.06,h/2.06)
+      }
+      b.idx.push(i,i+1,i+2,i,i+2,i+3)
+    }
+    const outer=half+sign*half
+    if(westEnd){
+      const x=half+sign*2.345
+      patch(Math.min(x,outer),8.94,Math.max(x,outer),8.94)
+      if(sign===1)patch(half,9.388,x,8.032)
+      else patch(x,8.032,half,9.388)
+    }else patch(Math.min(half,outer),8.94,Math.max(half,outer),8.94)
+    slopePanel(face,p,half,end,HEIGHT+.055,eave+.055,gableLip+.027,-.188,.751,'#707880')
+    slopePanel(face,r,half,end,HEIGHT-.608,eave-.608,gableLip+.055,-.214,.104,'#34383b')
+    for(let j=0;j<10;j++){
+      const u=half+(end-half)*j/10,v=u+sign*.024
+      slopePanel(face,r,u,v,roofAt(u)+.057,roofAt(v)+.057,gableLip+.042,gableLip,.68,'#3d444d')
+    }
   }
   const roofing=shells.get(flatMat({side:T.DoubleSide}))
   for(const side of [-1,1]){
-    const at=(u:number,y:number,d:number)=>front.at(u,y,-d),d=half+side*(half+.775)
-    roofing.quad(at(-.456,12.197,half),at(HALL+.456,12.197,half),at(HALL+.456,9.027,d),at(-.456,9.027,d),'#635c54')
+    const at=(u:number,y:number,d:number)=>front.at(u,y,-d),d=half+side*(half+overhang)
+    roofing.quad(at(-gableLip,HEIGHT,half),at(HALL+gableLip,HEIGHT,half),at(HALL+gableLip,roofAt(d),d),at(-gableLip,roofAt(d),d),'#635c54')
     for(let j=0;j<98;j++){
       const u=-.328+j*.57
-      front.line(r,[u,12.23,-half],[u,9.049,-d],.049,'#433c39',5)
+      front.line(r,[u,HEIGHT+.034,-half],[u,roofAt(d)+.027,-d],.049,'#433c39',5)
     }
   }
-  front.box(p,HALL/2,12.212,-half,HALL+.934,.192,.315,slate)
+  front.box(p,HALL/2,HEIGHT+.012,-half,HALL+gableLip*2,.192,.315,slate)
   const details=new T.Group()
+  canteenGarden(s,small)
+  const entry=new T.Group()
+  entry.position.set(...left.at(half,0,.068))
+  entry.rotation.y=left.yaw
+  const swing=glassDoors(entry,s.metal,window,true)
+  details.add(entry)
   shells.finish(root);small.finish(details,true,true)
   root.add(details)
-  return details
+  return {details,swing}
 }

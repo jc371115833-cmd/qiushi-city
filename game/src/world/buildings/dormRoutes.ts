@@ -2,6 +2,8 @@ import type {Campus} from '../campus'
 import data from '../../data/yuquan.json'
 import {clockwise} from '../buildingEntry'
 import {type Point,distance,line,heading,segmentDistance} from '../../math'
+import {coordinateFrame} from '../shopFrame'
+import {eastWalls,eastBlock} from './eastDorms'
 import {strip} from '../survey'
 
 // Building number, footprint, front edge, fraction along it, floor count,
@@ -9,10 +11,10 @@ import {strip} from '../survey'
 // One exterior visit serves both halves of the attached 14–15 block.
 type Approach=[number,number,number,number,number,number,number,string]
 const entries:Approach[]=[
-  [7,28664322,3,.569,5,15.154,0,'游泳池与田径场之间'],
+  [7,28664322,3,.569,4,15.154,0,'游泳池与田径场之间'],
   [9,28664319,1,.39,6,7.017,-1.628,'七舍北侧'],
   [10,28664320,1,.435,6,9.484,-2.472,'十一舍南侧'],
-  [11,28907112,1,.496,6,18.393,1.265,'树人路 · 靓园东侧'],
+  [11,28907112,1,.496,5,10.243,-.857,'树人路 · 靓园东侧'],
   [13,529015061,2,.5,5,10.939,-1.411,'六舍西侧'],
   [14,255607731,1,.452,5,10.631,-.632,'六舍与三十二舍之间'],
   [16,28907113,2,.478,5,10.739,-.842,'二食堂东侧'],
@@ -43,13 +45,38 @@ export const dorms=entries.map(([no,id,face,t,floors,depth,shift,zone],i)=>{
   const wall=(no===7?3.277:no>=16&&no<=22?3.046:3.127)*floors+.428
   const h=wall+(pitched?no===7?3.21:2.61:.474)
   const breadth=no===14?5.163:no===7?9.769:7.105
-  return {no,id,face,shift,t,floors,point,p,len,place,pitched,wall,h,breadth,index:i===0?66:115+i}
+  return {no,id,face,shift,t,floors,poly,point,p,len,place,pitched,wall,h,breadth,index:i===0?66:115+i}
 })
 export type Dorm=typeof dorms[number]
+// Parking faces the lane along the pool, between trees. Leave both the
+// marked footpath and the driveway beside the dorm entrance clear.
+export const sevenLane=coordinateFrame([[191,-37.63],[277,-36.168]])
+const strips=[
+  {x:195.313,colors:['#becad2','#343b40']},
+  {x:229.084,colors:['#8e4d4a','']},
+  {x:251.988,colors:['#374550','','#d6dbda']},
+  {x:265.038,colors:['#96887b','#dde1e1']},
+  {x:272.956,colors:['','#2e3941']}
+]
+const bay=3.093
+export const sevenBays=strips.flatMap(({x,colors})=>colors.map((paint,i)=>{
+  const u=x-sevenLane.a[0]+i*bay,pt=sevenLane.spot(u,0)
+  const yaw=heading(pt,sevenLane.spot(u,i%2?1:-1))
+  return {u,pt,paint,yaw,half:bay/2}
+}))
+export const sevenAprons=strips.map(({x,colors})=>{
+  const start=x-sevenLane.a[0]-bay*.5
+  return sevenLane.box(start-.206,start+bay*colors.length+.206,-3.059,3.234)
+})
+export const sevenTrees=[
+  [188.721,-41.302,.91,5],[196.408,-44.802,.642,0],[202.155,-46.38,.571,5],
+  [209.74,-46.32,.696,0],[216.78,-46.11,.661,5],[224.15,-44.637,.523,1],
+  [251.961,-44.385,.629,5],[259.332,-45.022,.589,0],[270.33,-43.366,.898,5]
+] as const
 export const dormStops=dorms.slice(1).map(q=>q.place)
 export const dormIds=Object.fromEntries(dorms.map(d=>[d.index,d.id]))
-export const dormPitch=Object.fromEntries(dorms.slice(1).map(d=>[d.index,d.no===11?-.135:-.176]))
-export const dormHeights:Record<number,number>=Object.fromEntries(dorms.map(d=>[d.id,d.h]))
+export const dormPitch=Object.fromEntries(dorms.slice(1).map(d=>[d.index,-.176]))
+export const dormById=new Map(dorms.map(d=>[d.id,d]))
 
 // Remaining access walks, inferred between mapped roads and entrances.
 // Their widths never add a large vehicle shortcut across a residence court.
@@ -94,7 +121,9 @@ export function atDormPath(x:number,z:number,margin=.97){
   return false
 }
 export function dormCollision(world:Campus){
-  for(const {point,breadth,no} of dorms){
+  for(const dorm of dorms){
+    const {point,breadth,no}=dorm
+    if(eastBlock(no))eastWalls(world,dorm)
     const d=no===7?3.893:2.653
     world.solid(strip(point(-breadth*.5,d*.5),point(breadth*.5,d*.5),d),3.993,'宿舍门檐',3.366)
     for(const s of [-1,1])world.solid(strip(point(s*(breadth/2-.383),.2),point(s*(breadth/2-.383),.911),.523),3.56,'宿舍门柱')

@@ -6,8 +6,10 @@ import {Paving,landscape,groundStrip,groundDisk,groundJoin} from './landscape/sl
 import {groundY,pathsOnHill} from '../world/relief'
 import {COURTS} from '../activities/sports/hoops'
 import {additionalCourts,matchEquipment} from './sports/sportGrounds'
-import {yApron,yBlock} from '../world/dining/yishan'
-import {dRect} from '../world/dining/dining'
+import {yApron,yBlock,yVerges} from '../world/dining/yishan'
+import {dRect,dinerLane,westApron} from '../world/dining/dining'
+import {court} from '../world/buildings/zhiCourt'
+import {academyApproach,academyWalk} from '../world/scenery/gardens'
 import {clockApron} from '../world/scenery/anniversary'
 import {apron} from '../world/streets/mainEntrance'
 import {sites,bank,openWater,bridgeSpans} from '../world/survey'
@@ -158,11 +160,17 @@ export function ground(s:Surfaces,world:Campus){
   const root=new T.Group()
   const batch=new Batch(()=>new Paving()),lawn=batch.get(s.lawn),paving=batch.get(s.paving),asphalt=batch.get(s.asphalt),lines=batch.get(s.lines),edge=batch.get(s.gravel),track=batch.get(s.track)
   for(const p of plazas)paving.floor(p,.019,'#ffffff',4.5)
-  paving.floor(dRect(-4.113,8.897,8.294,7.982),.044,'#f2f1e9',2.968)
-  asphalt.floor(dRect(25.92,-5.912,53.038,4.676),.047,'#dededc',3.5)
-  paving.floor(dRect(22.63,-3.186,49.135,6.465),.036,'#f5f3f1',3.075)
-  asphalt.floor(yApron,.032,'#fafafa',3.4)
-  asphalt.floor(yBlock(-8.946,8.946,-15.812,-5.165),.038,'#f7f7f7',3.4)
+  paving.floor(academyWalk,.031,'#e9cab3',2.267)
+  paving.floor(academyApproach,.041,'#d49e7b',1.836)
+  for(const i of [4,5,6])lines.stripe(academyWalk[i],academyWalk[i+1],.162,.052,'#dfdbcd')
+  paving.floor(westApron,.044,'#f2f1e9',2.968)
+  asphalt.floor(dinerLane,.047,'#dededc',3.5)
+  paving.floor(dRect(26.97,-2.239,57.77,4.571),.036,'#f5f3f1',3.075)
+  asphalt.floor(yApron,.047,'#afb1b7',3.4)
+  for(const verge of yVerges)eachEdge(verge,(a,b)=>{
+    lines.stripe(a,b,.193,.059,'#b5b4ad',1,.016)
+    lines.stripe(a,b,.137,.076,'#e6e2da',1,.011)
+  })
   paving.floor(yBlock(-5.354,5.354,-5.381,.054),.064,'#f5ece2',2.632)
   for(const u of [-5.472,5.472]){
     lines.floor(yBlock(u-1.121,u+1.121,-8.042,-5.642),.068,'#c6c7c1',1)
@@ -171,6 +179,7 @@ export function ground(s:Surfaces,world:Campus){
   asphalt.floor(clockApron,.041,'#ffffff',3.4)
   asphalt.floor(apron,.031,'#ffffff',3.41)
   asphalt.floor(clinicDrive,.026,'#ededf0',3.35)
+  asphalt.floor(sites.dormPark.p,.037,'#ffffff',3.41)
   // Dark drop-off apron reaches the station steps. The Qiyuan shop
   // projects over a narrow kerb, leaving the parallel line clear.
   asphalt.floor(post.box(.13,40.33,1.166,10.96),.029,'#eeeeed',3.35)
@@ -200,6 +209,9 @@ export function ground(s:Surfaces,world:Campus){
       }
     }
   }
+  const tiles=batch.get(s.court)
+  tiles.floor(court.box(37.836,47.582,-18.569,52.631),.052,'#eaecef',4.829)
+  tiles.floor(court.box(5.17,37.834,4.467,10.238),.05,'#f3f5f3',4.829)
   // The paved bridge and quadrangle form a continuous route through the opened gate.
   batch.get(s.court).floor(rect(0,-4.7,34,16.7),.039,'#ffffff',3.74)
   batch.get(s.court).floor(sites.gateSquare.p,.039,'#ffffff',3.74)

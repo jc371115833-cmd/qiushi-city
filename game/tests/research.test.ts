@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildings,Campus} from '../src/world/campus'
-import {labs,labSteps,tenth,eighteenth,labCars,labBikes,labRoofs} from '../src/world/buildings/researchCourt'
+import {labs,labSteps,tenth,eighteenth,cornerMaples,cornerLamp,labCars,labBikes,labRoofs} from '../src/world/buildings/researchCourt'
 import {buildingDoor} from '../src/world/buildingEntry'
 import {dist,heading} from '../src/math'
 import {Game} from '../src/game'
@@ -81,5 +81,16 @@ test('clock, parked vehicles and service roofs agree with the geometry',()=>{
   for(const [b,edge,u,,depth,rise] of labRoofs){
     const [x,z]=shopFrame(b.id,edge+1,edge).pt(u,-depth/2-1.114)
     assert.ok(Math.abs(world.roof(x,z,60)-padY(x,z)-(b.h+rise+.117))<.002)
+  }
+})
+
+test('the service plinth and maples protect the return wall while leaving an open path around 18',()=>{
+  const {f}=eighteenth
+  assert.equal(world.hit(...f.pt(f.w+.59,-1.53),.12)?.tag,'教十八机座')
+  assert.equal(world.hit(...f.pt(f.w+1.6,-1.53),.24),null)
+  assert.equal(world.hit(cornerLamp.x,cornerLamp.z,.3)?.tag,'庭灯')
+  for(const p of cornerMaples){
+    assert.equal(world.hit(p.x,p.z,.3)?.tag,'教十八红枫')
+    assert.equal(world.hit(...f.pt(p.u+1.15,p.d),.36),null)
   }
 })

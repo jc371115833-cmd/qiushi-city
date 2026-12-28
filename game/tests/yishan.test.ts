@@ -2,13 +2,16 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
+import {doorSwing} from '../src/art/dining/glassDoors'
+import {treeModel} from '../src/art/landscape/trees'
+import {groundY} from '../src/world/relief'
 import {neutral} from '../src/state'
 import {drive} from '../src/simulation/motion'
 import {heading,dist,clamp} from '../src/math'
 import {PLACES} from '../src/world/places'
 import {searchPlaces} from '../src/navigation/directory'
 import {indoors} from '../src/world/shelter'
-import {yPos,yBase,yDeck,yLocal,yVisit,insideLanes,outsideLanes,insideYishan,yStalls,yOrder} from '../src/world/dining/yishan'
+import {yPos,yBase,yDeck,yLocal,yVisit,yGrove,yTrees,yBikes,insideLanes,outsideLanes,insideYishan,yStalls,yOrder} from '../src/world/dining/yishan'
 import {ethnic,ethnicVisit,door,posts,inEthnic,ethnicOrder} from '../src/world/dining/ethnic'
 import {dxy,dineYaw,LEVEL,buffet,interior} from '../src/world/dining/dining'
 import {interiorPlan} from '../src/ui/map/indoorMap'
@@ -73,6 +76,82 @@ test('Yishan south doors, paired external stairs, opposite return landings and b
     }
     walk(g,0,-8.28)
     assert.ok(!insideYishan(g.p))
+  }
+})
+test('both sheltered bays can be entered and jumped in without snapping up to a landing',()=>{
+  for(const sign of [-1,1]){
+    const g=new Game(world),p=g.p
+    assert.ok(g.travel(yVisit,yVisit.yaw))
+    walk(g,0,-8.504)
+    walk(g,10.219*sign,-8.504)
+    walk(g,10.219*sign,-4.121)
+    for(const u of [10.219,14.996]){
+      walk(g,u*sign,-4.121)
+      assert.ok(indoors(p))
+      const ground=groundY(p.x,p.z),roof=world.ceiling(p.x,p.z,ground,ground+5)
+      assert.ok(roof-ground>1.81&&roof-ground<4)
+      for(let i=0;i<100;i++){
+        drive(p,{...neutral(),jump:i===0},1/60,world,()=>{},false,false)
+        assert.ok(p.y+1.77<roof&&p.y>=ground-.001)
+      }
+      assert.equal(p.y,ground)
+      assert.ok(p.grounded)
+    }
+    walk(g,17.262*sign,-4.121)
+    assert.ok(!insideYishan(p))
+  }
+})
+test('swing doors open away from the visitor, one floor at a time, and close after passage',()=>{
+  for(const floor of [0,yDeck])for(const s of [-1,1]){
+    const active=doorSwing(floor),other=doorSwing(yDeck-floor)
+    for(let j=0;j<=120;j++){
+      const d=(6-j*.1)*s,actor={...yPos(.34,d),y:yBase+floor}
+      const angle=active(1/60,actor)
+      if(Math.abs(d)<1.4)assert.ok(angle*s>1.56)
+      assert.ok(angle*s>=0)
+      assert.equal(Math.abs(other(1/60,actor)),0)
+    }
+    for(let j=0;j<150;j++)active(1/60)
+    assert.equal(Math.abs(active(1/60)),0)
+  }
+})
+test('the bikes beside the east flight can be mounted, ridden out and dismounted',()=>{
+  for(const bike of yBikes){
+    const g=new Game(world),p=g.p
+    const pose=yLocal(bike)
+    assert.ok(g.travel(yVisit,yVisit.yaw))
+    walk(g,0,-8.529)
+    walk(g,pose.u,-8.529)
+    assert.ok(g.action()?.kind==='car')
+    g.toggleRide()
+    assert.equal(p.ride?.kind,bike.kind)
+    assert.ok(dist(p,bike)<.01)
+    for(let j=0;j<60;j++)drive(p,{...neutral(bike.yaw),forward:1},1/60,world,()=>{},false,false)
+    assert.ok(yLocal(p).d< -8.5&&!insideYishan(p))
+    g.toggleRide()
+    assert.equal(p.ride,null)
+    assert.ok(!world.hit(p.x,p.z,.29,p.y))
+  }
+})
+test('the planting beds keep the lane open and both pruned tree crowns clear of the glass',()=>{
+  for(const tree of yGrove){
+    assert.ok(!world.surface(tree.x,tree.z,.57))
+    assert.ok(world.hit(tree.x,tree.z,.3)?.tag==='怡膳堂庭树')
+  }
+  assert.equal(world.trees.filter(t=>t.kind===7).length,2)
+  for(const t of yTrees){
+    assert.equal(world.hit(t.x,t.z,.3)?.tag,'食堂前香樟')
+    for(const lod of [0,1,2]){
+      const {trunk,leaves}=treeModel(7,lod,t.eastFork)
+      for(const geo of [trunk,leaves]){
+        const p=geo.getAttribute('position')
+        for(let j=0;j<p.count;j++){
+          assert.ok(p.getY(j)>8.77||p.getZ(j)>-1.017,'枝条或叶片伸入雨棚')
+          if(geo===leaves)assert.ok(p.getY(j)>6.2,'低枝遮住牌匾')
+        }
+        geo.dispose()
+      }
+    }
   }
 })
 test('the side aisles lead to different rear dining bays without crossing the stairwell',()=>{

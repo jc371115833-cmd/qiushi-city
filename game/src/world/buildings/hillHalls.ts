@@ -1,4 +1,5 @@
 import {libraryShell} from './library'
+import {crownShell} from './libraryCrown'
 import type {Campus} from '../campus'
 import {shopFrame} from '../shopFrame'
 import {type Point,clamp} from '../../math'
@@ -32,9 +33,7 @@ export function hillsideBlocks(w:Campus){
   // The extended portico is much lower than the books and reading rooms.
   const p=stacks.p
   libraryShell(w,p)
-  w.solid([[-35.48,-536.625],[39.48,-536.625],[39.48,-515.015],[-35.48,-515.015]],28.114,'图书馆阅览层',16.61)
-  w.solid([[-12.27,-536.816],[16.27,-536.816],[16.27,-514.896],[-12.27,-514.896]],31.202,'图书馆阅览层',28.11)
-  w.solid([[-9.73,-537.26],[13.73,-537.26],[13.73,-514.32],[-9.73,-514.32]],32.71,'图书馆顶层',30.94)
+  crownShell(w)
   for(const u of stackPylons)w.solid(stacks.box(u-3.386,u+3.386,-10.081,.821),stackEnd,'书库端楼')
   for(const u of stairCores)w.solid(stacks.box(u-4.188,u+4.188,-.029,.99),stackRoof,'书库楼梯间')
   w.solid(stacks.box(4.26,stacks.w-4.26,-6.56,.812),stackRoof,'书库屋檐',22.731)
@@ -98,9 +97,5 @@ function towerRails(w:Campus){
   fence(box(b-.013,c+.006,back,mid),lift/2)
   fence(box(b+.065,c-.065,mid-.052,mid+.052),towerTop-.93)
   fence(box(c,d,front-.073,front+.084),lift-.221,0,.35)
-}
-export function copperRoof(x:number,z:number){
-  if(x< -9.73||x>13.73||z< -537.26||z> -514.32)return -Infinity
-  return 34.81-2.08*Math.max(Math.abs(x-2)/11.73,(z+518.43)/4.11,(-518.43-z)/18.83)
 }
 export const hallHeights:Record<number,number>={[seventh.id]:towerTop,[eighth.id]:labTop}

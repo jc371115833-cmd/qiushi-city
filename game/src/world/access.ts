@@ -1,4 +1,6 @@
 import {PI,type V2,type V3} from '../math'
+import {oldFoyer} from './buildings/gateHalls'
+import {byWorksStair} from './buildings/worksStair'
 import {inFlights} from './buildings/hillHalls'
 import {libPoint} from './buildings/library'
 import {onMathTerrace} from './buildings/mathCentre'
@@ -23,6 +25,7 @@ const buildings:Record<NonNullable<ReturnType<typeof indoorSpace>>,Access>={
   ping:{walk:['球房里请步行','到门外再换车'],exit:doorway(pingVisit,'乒乓球房门前')},
   theatre:{walk:['剧场里请步行','到广场再换车'],exit:doorway(PLACES[9],'永谦广场')},
   science:{walk:['邵科馆内请步行','到楼梯下方再取车'],exit:doorway(PLACES[24],'邵科馆门前')},
+  eleven:{walk:['教十一内请步行','下台阶后再取车'],exit:doorway(oldFoyer.exit,'教十一侧门')},
   math:{walk:['数学楼内和露台请步行'],exit:doorway(PLACES[142],'永谦数学大楼门前')},
   bme:{walk:['生仪楼内请步行','走出门厅再取车'],exit:doorway(PLACES[139],'生仪楼门前')},
   library:{walk:['图书馆内请步行','到门外再取车'],exit:doorway({...libPoint(0,-7.2),yaw:PI},'图书馆门前')},
@@ -32,6 +35,7 @@ const buildings:Record<NonNullable<ReturnType<typeof indoorSpace>>,Access>={
 // Open terraces stay exposed to rain but share the building's pedestrian exit.
 // Shops and outdoor steps fall back to the nearest accessible road.
 export function pedestrianArea(p:V3):Access|null{
+  if(byWorksStair(p))return {walk:['外廊上请步行','到院里再取车'],exit:doorway(PLACES[149],'科工楼院内')}
   if(inFlights(p.x,p.z))return {walk:['楼梯上无法取车','回到空地再换车']}
   if(onMathTerrace(p))return buildings.math
   if(atTerrace(p))return buildings.science

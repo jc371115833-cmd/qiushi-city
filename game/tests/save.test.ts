@@ -18,12 +18,37 @@ function storage(run:(items:Map<string,string>)=>void,blocked=false){
     else Reflect.deleteProperty(globalThis,'localStorage')
   }
 }
+test('only three bounded latte marks survive migration while existing tea stickers remain untouched',()=>storage(items=>{
+  for(const [raw,expected] of [[undefined,[0,0,0]],[[98,100,-1,59],[98,100,0]],[[88.8,'99',101],[0,0,0]],[{},[0,0,0]]]){
+    items.set(SAVE,JSON.stringify({latte:raw,teas:[0,1],score:351}))
+    const j=restore(SAVE,fresh())
+    assert.deepEqual(j.latte,expected)
+    assert.deepEqual(j.teas,[0,1])
+    assert.equal(j.score,351)
+  }
+}))
+test('older journals and corrupt swim times cannot invent a race result',()=>storage(items=>{
+  for(const [swimBest,expected] of [
+    [undefined,{practice:0,sprint:0}],
+    [{practice:16.138,sprint:'29.37'},{practice:16.14,sprint:0}],
+    [{practice:1.23,sprint:28.82},{practice:0,sprint:28.82}],
+    [{practice:128,sprint:-42},{practice:0,sprint:0}]
+  ]){
+    items.set(SAVE,JSON.stringify({swimBest,score:36}))
+    const data=restore(SAVE,fresh())
+    assert.deepEqual(data.swimBest,expected)
+    assert.deepEqual(data.aerial,[])
+    assert.equal(data.score,36)
+  }
+}))
 test('v1 keys retain progress, medals, options and gallery indices across a reload',()=>storage(items=>{
   const j=fresh(),o=defaults()
-  j.score=2200;j.hours=.036;j.intro=true;j.talk=17;j.achievements=['骑车上学']
-  j.escaped=1;j.outfit=3;j.dishes=[2,15,22];j.teas=[2,0];j.rides=['van','board']
+  j.latte=[78,100,0]
+  j.printBest=7;j.score=2200;j.hours=.036;j.intro=true;j.talk=17;j.achievements=['骑车上学']
+  j.escaped=1;j.outfit=3;j.dishes=[2,15,22];j.canteen=['小火锅','怡家馆'];j.teas=[2,0];j.rides=['van','board']
   j.jobs.cats={time:139,best:76,medal:2,count:4};j.buddy=0
   j.places.push(PLACES.length-1);j.photos=[2,PHOTOS.length-1]
+  j.aerial=[4,3,1]
   j.lap=[[194.238,6.105,-130.15,1.59],[195.661,6.1,-130,1.59]]
   o.weather='fall';o.quality='light';o.volume=0;o.touch=true;o.assist=false
   items.set(OPTIONS,JSON.stringify({...o,units:true}))
@@ -35,6 +60,14 @@ test('v1 keys retain progress, medals, options and gallery indices across a relo
   assert.ok(items.has('yuquan.v1.journal')&&items.has('yuquan.v1.options'))
   assert.deepEqual(restore(SAVE,fresh()),j)
   assert.deepEqual(restore(OPTIONS,defaults()),o)
+}))
+test('old saves without a print and impossible step counts do not skip the first prize',()=>storage(items=>{
+  for(const printBest of [undefined,null,0,6,7.5,'7',1e24]){
+    items.set(SAVE,JSON.stringify({score:417,printBest}))
+    const j=restore(SAVE,fresh())
+    assert.equal(j.printBest,0)
+    assert.equal(j.score,417)
+  }
 }))
 test('a stale tab closing or autosaving cannot overwrite another page or undo a reset',()=>storage(items=>{
   const stale=openJournal(),current=openJournal()
@@ -64,15 +97,16 @@ test('a partially damaged old save is repaired on the next successful write',()=
 test('partial corruption cannot unlock the finale or send invalid positions to a camera',()=>storage(items=>{
   const old={score:417,km:5.82,outfit:-3,buddy:CATS.length,teas:[-1,1,1,'2'],
     jobs:{race:{time:21,best:20,medal:2,count:3},morning:null,cats:3,other:{best:6}},
-    places:[8,-2,8,4.5,PLACES.length,null],photos:[-1,2,2,PHOTOS.length],cats:17,
-    seals:[0,0,{},-7],dishes:[0,4,24],achievements:['骑车上学','骑车上学','未知'],
+    aerial:[2,-1,1,2,6,3.4,null,'3',5],places:[8,-2,8,4.5,PLACES.length,null],photos:[-1,2,2,PHOTOS.length],cats:17,
+    seals:[0,0,{},-7],dishes:[0,4,24],canteen:[null,'面食','面食','未知','轻食沙拉',3],achievements:['骑车上学','骑车上学','未知'],
     rides:['bike',0,'constructor'],hours:-1,lap:[null,1],hillLap:[[1,2,3,4],[1,2,3,87654]]}
   items.set(SAVE,JSON.stringify(old))
   const j=restore(SAVE,fresh())
   assert.equal(j.score,417);assert.equal(j.km,5.82);assert.equal(j.hours,0)
   assert.deepEqual(j.jobs,{race:old.jobs.race});assert.equal(j.outfit,0);assert.equal(j.buddy,-1)
-  assert.deepEqual(j.places,[0,8]);assert.deepEqual(j.photos,[2]);assert.deepEqual(j.cats,[])
+  assert.deepEqual(j.aerial,[2,1,5]);assert.deepEqual(j.places,[0,8]);assert.deepEqual(j.photos,[2]);assert.deepEqual(j.cats,[])
   assert.deepEqual(j.seals,[0]);assert.deepEqual(j.dishes,[0,4]);assert.deepEqual(j.teas,[1])
+  assert.deepEqual(j.canteen,['面食','轻食沙拉'])
   assert.deepEqual(j.rides,['bike']);assert.deepEqual(j.achievements,['骑车上学'])
   assert.deepEqual(j.lap,[]);assert.deepEqual(j.hillLap,[])
 }))
@@ -96,6 +130,19 @@ test('a full store allows a later retry without losing the last written snapshot
   assert.equal(book.save(),'ok')
   assert.equal(book.status(),'ok')
   assert.equal(restore(SAVE,fresh()).score,700)
+}))
+test('older campus visits keep their indices and the new meetup record round-trips separately',()=>storage(items=>{
+  const result={time:91,best:79,medal:2,count:3}
+  items.set(SAVE,JSON.stringify({places:[0,52,148],jobs:{photo:result,finale:result}}))
+  const book=openJournal()
+  assert.deepEqual(book.state.places,[0,52,148])
+  assert.equal(book.state.jobs.meetup,undefined)
+  book.state.jobs.meetup={time:71,best:71,medal:3,count:1}
+  book.state.places.push(149,150,151)
+  assert.equal(book.save(),'ok')
+  const j=restore(SAVE,fresh())
+  assert.deepEqual(j.jobs,{photo:result,finale:result,meetup:book.state.jobs.meetup})
+  assert.deepEqual(j.places,[0,52,148,149,150,151])
 }))
 test('disabled storage does not stop the session',()=>storage(()=>{
   assert.deepEqual(restore(SAVE,fresh()),fresh())

@@ -1,3 +1,4 @@
+import {flightCount} from './activities/flight/shots'
 import type {Journal} from './save'
 import {JOBS,rideOrder} from './content'
 import {PHOTOS,PLACES,SEALS,CATS} from './world/places'
@@ -8,6 +9,8 @@ import {passScore} from './activities/study/pendulum'
 import {EAGLE_TARGET} from './activities/study/eagle'
 import {sampledWindows,specials,windows} from './activities/dining/seasons'
 import {flavors} from './activities/delivery/errands'
+import {designs,passed,passMark as lattePass} from './activities/dining/latte'
+import {canteenCard} from './activities/dining/tables'
 import {LUNCH_TARGET} from './activities/dining/lunch'
 import {passMark} from './activities/study/defense'
 import {HOOPS_TARGET} from './activities/sports/hoops'
@@ -37,10 +40,13 @@ export const achievements=[
   goal('帽子戏法','累计踢进三球',3,p=>p.goals),
   goal('手稳不抖','二食堂单局配好 '+LUNCH_TARGET+' 份餐',LUNCH_TARGET,p=>p.lunchBest),
   goal('空心三分','露天篮球场七球挑战拿到 '+HOOPS_TARGET+' 分',HOOPS_TARGET,p=>p.hoopsBest),
+  goal('云上摄影师','从教十八出发，拍齐 '+flightCount+' 张空中风景',flightCount,p=>p.aerial.length),
   goal('玉泉光影志','拍齐 '+PHOTOS.length+' 处地标',PHOTOS.length,p=>p.photos.length),
   goal('一路向上','从教七后沿求是小路走完 719 阶',1,p=>p.hikeBest>0?1:0),
   goal('四季尝鲜','在一食堂的春夏秋冬四个窗口各吃一道菜',windows.length,p=>sampledWindows(p.dishes)),
+  goal('怡膳堂常客','在怡膳堂坐下尝遍 '+canteenCard.length+' 家窗口的菜',canteenCard.length,p=>p.canteen.length),
   goal('节气美食家','收集一食堂的 '+specials.length+' 道节气菜',specials.length,p=>p.dishes.length),
+  goal('杯中玉泉','二食堂一楼生活空间，每款拉花都拿到 '+lattePass+' 分',designs.length,p=>passed(p.latte)),
   goal('新茶研究员','在古茗收齐三款杯贴',flavors.length,p=>p.teas.length),
   goal('玉泉快递侠','在菜鸟驿站限时找齐三件包裹，回服务台签收',1,p=>p.parcelBest>0?1:0),
   goal('求是鹰眼','在校医院一局看准 '+EAGLE_TARGET+' 个方向',EAGLE_TARGET,p=>p.eagleBest),

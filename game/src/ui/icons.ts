@@ -1,4 +1,5 @@
 export const icons:Record<string,string>={
+  phone:'<path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-2.5l-5-2-2 2a16 16 0 0 1-7.5-7.4l2-2-2-5Z"/><path d="M14 3a8 8 0 0 1 7 7m-7-3a4 4 0 0 1 3 3"/>',
   fork:'<circle cx="6" cy="18" r="2.5"/><circle cx="14" cy="18" r="2.5"/><path d="M3 17V9h5V4h5l1.5 6H17M8 9l1.5 5h5V9m-6 9h3M18 3v16h4"/>',
   search:'<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
   gate:'<path d="M2 21h20M3 17V7l9-4 9 4v10M3 10h18M8 10v11m8-11v11"/>',
@@ -36,6 +37,7 @@ export const icons:Record<string,string>={
   medal:'<circle cx="12" cy="9" r="7"/><path d="m7 14-2 8 7-3 7 3-2-8m-7-5 1.6 1.6 3.2-3.3"/>',
   check:'<path d="m4 12 5 5L20 6" stroke-width="3"/>',
   time:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  swimmer:'<circle cx="18" cy="8" r="2.5"/><path d="M4 14l7-6-4-3H3m8 3 4 5m-13 2q2-3 5 0t5 0 5 0 5 0M2 20q2-3 5 0t5 0 5 0 5 0"/>',
   basketball:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2v20M4.9 5q5 7 0 14M19.1 5q-5 7 0 14"/>',
   ball:'<circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 5H9l-2-5 5-4Zm0-5v5m5 4 5-2M7 11 2 9m7 7-2 5m8-5 2 5"/>',
   retry:'<path d="M5 7H1V3M2 7a10 10 0 1 1 1 12"/>',

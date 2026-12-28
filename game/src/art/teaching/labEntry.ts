@@ -43,9 +43,15 @@ function vestibule(k:Zone,f:Front,b:Lab,d:number){
       // The vertical boards sit against the fixed side panes.
       f.box(k.finish,x,top+1.313,d+.137,.746,2.132,.035,'#244b62')
       f.box(k.finish,x,top+1.32,d+.16,.661,1.89,.023,'#f6f3e7')
-      const text=['智能控制','工业自动化','','','','','控制理论','系统工程'][j]
-      for(const s of [-1,1])f.box(k.little,x+s*.266,top+1.325,d+.181,.014,1.678,.009,'#57a9af')
-      f.panel(k.signs,x,top+1.32,d+.196,.237,1.447,text,{color:'#20344c',vertical:true,width:87})
+      // The departments are relevant to this building. The plaques are
+      // game signage, not a transcription of today's tenant list.
+      const text=['控制科学与工程学院','智能系统与控制研究所','','','','','智能机器人','系统与控制'][j]
+      for(const s of [-1,1]){
+        f.box(k.little,x+s*.266,top+1.325,d+.181,.014,1.678,.009,'#57a9af')
+        f.box(k.little,x,top+1.325+s*.849,d+.181,.537,.017,.009,'#57a9af')
+        for(const l of [-1,1])f.box(k.little,x+l*.227,top+1.325+s*.797,d+.186,.036,.036,.014,'#6c979c')
+      }
+      f.panel(k.signs,x,top+1.347,d+.196,.214,1.509,text,{color:'#20344c',vertical:true,width:82})
     }
   }
   f.box(k.metal,m+span/2,top+lim*.5,d+.129,.084,lim,.094,metal)
@@ -92,13 +98,29 @@ export function labEntry(k:Zone,f:Front,b:Lab){
       return
     }
     f.box(k.g,m,soffit+slab/2,projection/2-.061,width,slab,projection+.122,tone)
+    if(b===eighteenth){
+      f.box(k.finish,m,soffit+slab-.028,projection+.032,width+.078,.127,.124,'#e8e6de')
+      f.box(k.finish,m,soffit+.066,projection+.037,width+.084,.106,.097,'#c8beb0')
+      for(const sign of [-1,1]){
+        const a=m+sign*span
+        f.box(k.stucco,a,top+.241,projection-.677,.528,.51,.52,'#967c69',1.54)
+        f.box(k.finish,a,top+.52,projection-.677,.561,.067,.58,'#d5c3ac')
+        for(let j=0;j<4;j++)f.box(k.little,a,top+.862+j*.477,projection-.452,.425,.014,.013,'#a89f95')
+      }
+      // Narrow strips below the canopy, separate from the lit soffit.
+      for(const sign of [-1,1])for(let j=0;j<3;j++){
+        f.box(k.metal,m+sign*(4.816+j*.153),soffit-.114,1.018,.058,.39,1.479,'#a89985')
+      }
+      f.box(k.finish,m,top+.012,.912,3.756,.019,1.203,'#3f5559')
+      for(let i=0;i<12;i++)f.box(k.little,m,top+.026,.39+i*.091,3.617,.011,.021,'#627171')
+    }
     f.box(k.finish,m,soffit+.009,projection/2,width+.031,.062,projection+.047,'#908477')
     f.box(k.g,m,soffit+slab,projection/2,width+.079,.094,projection+.108,'#c6beb1')
     for(let i=-4;i<=4;i++)f.box(k.little,m+i*width*.107,soffit+slab/2,projection,.012,slab-.092,.012,'#afa499')
     for(let i=-2;i<=2;i++)ledStrip(f,k,m+i*width*.174,soffit-.104,projection-.807,.767,.147)
     for(const side of [-1,1]){
       const u=m+side*span,d=projection-.678
-      f.box(k.wall,u,(soffit-.58)*.5,d,.434,soffit+.59,.434,tone,2.672)
+      f.box(b===eighteenth?k.stucco:k.wall,u,(soffit-.58)*.5,d,.434,soffit+.59,.434,tone,2.672)
       f.box(k.g,u,(top-.21)*.5,d,.493,top+1.024,.49,'#9a887d')
       f.box(k.finish,u,soffit-.14,d,.482,.28,.483,'#beb0a1')
     }

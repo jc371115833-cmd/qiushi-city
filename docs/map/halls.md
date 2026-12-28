@@ -2,6 +2,15 @@
 
 [返回地图校核](../../game/地图校核.md) · [复查机位与路线](../testing.md)
 
+## 玉泉分馆外观与两座雕塑
+
+2026-12-28 核对。保留建筑轮廓、入口、馆内楼层和原来的地标编号。
+
+- 依据[图书馆正面](https://commons.wikimedia.org/wiki/File:Yuquan_campus_18.jpg)、[125 周年图集](https://www.thepaper.cn/newsDetail_forward_18656595)、[玉泉分馆图集](https://libweb.zju.edu.cn/56683/list.htm)与[暮色照片](https://tt.jxnews.com.cn/news/2542032)调整高出屋面的山墙、退台、屋脊、窗格、入口和前景绿篱。屋顶、雨篷、花境和池沿都可承托落地。树丛避开步道，经过草坪的同学绕开行道树。
+- 保留[北池](https://www.openstreetmap.org/way/494814576)、[南池](https://www.openstreetmap.org/way/494814577)、[团结](https://www.openstreetmap.org/node/14144103787)和[向上](https://www.openstreetmap.org/node/14144103788)的轮廓或中心。对照[两池照片](https://mt.sohu.com/20161018/n470590784.shtml)，北池改为方形石座和 60 节点球架，南池改为高低立管和镂空螺旋。沿池边保留低矮压顶，靠入口一侧加高。
+- 屋脊高度、钢管直径、球径约 4.2 米和螺旋立杆高度约 13.7 米均为图像估算。照片能看见环管和喷泉，喷头数量、整点时段、长椅点播、灯色与摆位由游戏设计。参考影像不随包分发。
+- 复查机位用 `node tools/scenery.mjs jadeLibrary libCrease libBlueHour libAnniversary cageAcross coilAgainst cageNight coilLamp --people`。再用 `npm run test:browser -- jade library` 检查取景、起身和入馆。
+
 ## 玉泉分馆入馆及阅览空间
 
 2026-12-27 保留[图书馆建筑轮廓](https://www.openstreetmap.org/way/255607738)、门前八级台阶、4 号地标、正面摄影机位、池边步道及馆后车道。主入口位于游戏坐标 (2, −504)，新增中央玻璃门、闸机、馆内宽阶和通往借阅大厅的楼梯。对照[图书馆正面](https://commons.wikimedia.org/wiki/File:16-03-31_Library_Building_Hanghzhou_University.jpg)和[背面照片](https://commons.wikimedia.org/wiki/File:Yuquan_campus_58.JPG)沿用红瓦、白框、窗下砖带及后部书库开间。
@@ -30,6 +39,12 @@
 - [浙大 E 校园](https://map.zju.edu.cn/index.html)搜索「数学」可看到「高等数学研究中心楼」。在玉泉校区，使用单位为数学科学研究中心，登记六层、建筑面积 6157 平方米。卡片所列建成年份为 2004 年。[浙大档案馆大事记](https://acv.zju.edu.cn/site/ztby_dsj_view.html?content=&currow=760&pagesize=10&searchday=&searchmonth=&searchyear=)与[校报落成典礼报道](https://zdjy.zju.edu.cn/review/toReview?dbID=23&dbName=ZHEJIANGDAXUEBAO&sysID=37412)另有 2002 年落成典礼的记载，未据此推断施工过程。楼牌不写年份。校园图的单楼缩略图未能加载，取形用三维视图、[公开外景照](https://so1.360tres.com/t01487378cb5357f077.jpg)及 [Esri 卫星影像](https://www.arcgis.com/apps/mapviewer/index.html?center=120.11717,30.26265&level=19&basemap=satellite)相互参照。
 - 保留 [OSM 288874059](https://www.openstreetmap.org/way/288874059) 八个轮廓顶点。游戏按约 68 米的临街长边布置门廊，门轴距南端约 40.5 米，正面朝智泉路。南端依次按两层、四层、五层屋面退台，白色格架开孔透光。近照可见浅石材柱、树丛、草坡、蓝色路牌。格架 13 道内梁、各级退距、门位、树种和路牌细字都是比例估计。门前铺地沿原地形网格下坡，台阶和雨棚按同一个水平面计算。快旅 142 号朝向入口，摄影点 29 号从智泉路对面看向格架。为保留入口空间避开了原有的程序路灯布点，灯数随地图更新。
 - [浙大图书馆院系资料室目录](https://libweb.zju.edu.cn/56616/list.htm)注明数学科学图书馆在玉泉数学中心大楼一楼，馆藏代号 YSX，不外借。书架、阅读桌、自动门、电梯和室外阶梯的精确位置无平面图佐证。「摆波快照」、分区标牌和开放露台是游戏内容。仅开放一楼部分房间和三层退台，不作为现实通行指南。没有打包外部照片、校图瓦片或第三方模型。
+
+## 邵科馆东侧樱花林（2026-12-28）
+
+- [浙江大学《穿林而过，到春天来！》](https://m.thepaper.cn/newsDetail_forward_22264846)的玉泉段给出林地相对邵科馆的方向、早期植株比道路高约一米，以及 2019 年向道路两侧续种的记录。照片可辨树干分杈、低石坎、草地和黑色庭灯。与[学校平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)、[OSM 道路](https://www.openstreetmap.org/way/515866862)和 [Esri 俯视图](https://www.arcgis.com/apps/mapviewer/index.html?center=120.1160,30.26268&level=19&basemap=satellite)交叉核对林带与周边楼宇。未引入照片、航片或地图瓦片。
+- 从智泉路往上看，数学楼在右，邵科馆在左。[地形定义](../../game/src/world/scenery/cherryBank.ts)用道路中心的纵坡作基准，两侧另做种植坡和退台，保留现有交叉口，在靠近工控新楼处调整弯道。游戏中树木、灯位、石坎断面、缓坡开口、具体株数与弯道控制点按图估算，未逐株实测。「樱花坡」是游戏取景名。季节、灯光与接花动作为玩法。
+- [渲染入口](../../game/src/art/landscape/blossomWalk.ts)与碰撞共用坡面采样。改动后核对地点 150、取景 38、`cherryUp`、`cherryDown`、`cherryLights` 与 `cherrySummer`。跑 `npm run test:browser -- spring weather` 对照雨天往返和春樱设置，不要用合影模式的临时天气覆盖存档。
 
 ## 补充图像来源
 

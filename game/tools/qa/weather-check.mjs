@@ -22,6 +22,11 @@ try{
  await key('t')
  assert.deepEqual(await page.evaluate(()=>[
    client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
+   document.querySelector('[data-act="weather.spring"]').classList.contains('selected')
+ ]),['spring','spring',true])
+ await key('t')
+ assert.deepEqual(await page.evaluate(()=>[
+   client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
    document.querySelector('[data-act="weather.sun"]').classList.contains('selected')
  ]),['sun','sun',true])
  await tap('weather.rain');await key('Escape')

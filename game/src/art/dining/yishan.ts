@@ -1,12 +1,14 @@
 import * as T from 'three'
-import {groundY} from '../../world/relief'
-import {centre,yTrees,axis,yBase,yDeck,front,doorHalf,half,top,depth,peak,rearWest,rearEast,insideYishan,yLocal} from '../../world/dining/yishan'
+import {centre,axis,yBase,yDeck,front,doorHalf,half,top,depth,peak,rearWest,rearEast,insideYishan,yLocal} from '../../world/dining/yishan'
 import {abs,cos,sin,rng} from '../../math'
 import {type Surfaces} from '../core/surfaces'
-import {Batch,type Geo,flatMat,textPlate} from '../core/mesh'
+import {Batch,type Geo,flatMat,textPlate,canvasMap} from '../core/mesh'
 import {truss,yFinish} from './yishanFinish'
 import {yStairsModel} from './yishanStairs'
 import {diningRooms} from './yishanRoom'
+import type {Visitor} from '../core/doorStrips'
+import {glassDoors} from './glassDoors'
+import {entryGarden} from './yishanGarden'
 
 const frame='#f5f6f2',blue='#c3cdd2',till='#8c969a'
 export function glazing(){
@@ -59,7 +61,7 @@ function building(g:Geo,trim:Geo,pane:Geo){
   for(const level of [0,yDeck]){
     const high=level>0,base=level+.052,clear=high?top-yDeck:yDeck
     for(const sign of [-1,1]){
-      // Full-height entrance doors with two open centre leaves.
+      // Fixed leaves flank a pair of operable glass doors.
       for(const j of [0,1,2,3]){
         const u=(doorHalf+.023+j*1.149)*sign
         trim.box(u,base+1.68,-.037,.071,3.361,.176,frame)
@@ -181,7 +183,21 @@ function entrance(root:T.Group,body:Geo,trim:Geo,pane:Geo,lit:Geo){
   letters.position.set(-.138,5.196,5.579)
   const no3=textPlate('叁',.374,.538,{color:'#efe9cf',border:'#efe9cf',width:120})
   no3.position.set(2.238,5.318,5.582)
-  root.add(letters,no3)
+  // Soft spill is masked by the real glyphs, so the lit fascia stays
+  // legible even when the sun is behind the entrance.
+  const label=letters.material.map!
+  const halo=canvasMap(896,320,c=>{
+    c.globalAlpha=.867
+    c.filter='blur(17px)'
+    c.drawImage(label.image,64,66)
+    c.filter='blur(5px)'
+    c.drawImage(label.image,64,66)
+  })
+  const glow=new T.Mesh(new T.PlaneGeometry(5.324,1.899),new T.MeshBasicMaterial({
+    map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42,color:'#ffe4b5'
+  }))
+  glow.position.copy(letters.position);glow.position.z-=.016
+  root.add(letters,no3,glow)
   // Glass over the deck. The narrow lip of each girder remains visible
   // against the transparent sheets and the first line of clerestories.
   pane.box(0,8.391,2.554,w+.215,.039,5.748,'#c4e0e5')
@@ -191,7 +207,14 @@ function entrance(root:T.Group,body:Geo,trim:Geo,pane:Geo,lit:Geo){
     trim.box(x,8.205,2.626,.157,.046,5.941,frame)
   }
   for(const z of [.095,1.846,3.585,5.449])trim.box(0,8.34,z,w+.244,.134,.113,frame)
-  for(let i=-2;i<=2;i++)trim.box(i*2.277,4.371,2.627,.077,.04,5.447,blue)
+  // Slatted soffit and recessed warm light beneath the upper landing.
+  for(let i=-24;i<=24;i++){
+    const x=i*.213
+    trim.box(x,4.469,2.738,.204,.119,5.31,i%3?'#dbb993':'#c9a77e')
+    trim.box(x+.091,4.411,2.738,.013,.014,5.31,'#997955')
+  }
+  for(const z of [.176,5.263])lit.box(0,4.385,z,10.321,.031,.086,'#ffdaad')
+  for(const s of [-1,1])lit.box(s*5.099,4.371,2.683,.087,.029,5.177,'#ffdaad')
   for(const x of [-3.331,-1.326,1.326,3.331])for(const z of [.84,2.643,4.448]){
     trim.pole(x,4.346,z,.184,.181,.092,'#7c807d')
     lit.pole(x,4.326,z,.154,.154,.032,'#fff1ca',14)
@@ -201,12 +224,6 @@ function entrance(root:T.Group,body:Geo,trim:Geo,pane:Geo,lit:Geo){
     trim.box(side*5.766,6.594,2.945,.174,3.397,.203,frame)
     trim.box(side*10.516,8.625,1.664,.059,1.782,.047,till)
     truss(trim,[side*10.516,9.672,-.19],[side*10.516,8.34,5.232],.058,.058,railColor)
-    body.box(side*12.059,.273,5.213,7.642,.435,.223,frame)
-    trim.box(side*12.061,.494,5.246,7.67,.053,.28,'#afb5b4')
-  }
-  for(const [j,t] of yTrees.entries()){
-    const h=groundY(t.x,t.z)-yBase,x=j===0?-5.472:5.472
-    trim.rod([x,h+.097,6.842],[x-.01,h+1.161,6.882],.493,.419,'#dfdfd9',14)
   }
   // Bronze kick plates, pull bars and a shallow threshold on each level.
   for(const h of [0,yDeck])for(const s of [-1,1]){
@@ -219,27 +236,31 @@ function entrance(root:T.Group,body:Geo,trim:Geo,pane:Geo,lit:Geo){
     trim.box(5.107*s,1.585+h,.078,.231,.184,.014,'#f3f0da')
   }
   treesInPots(trim)
-  return [letters,no3]
+  return {letters:[letters,no3],glow}
 }
 const railColor='#849195'
 export function yishan(s:Surfaces){
   const root=new T.Group(),details=new T.Group(),batch=new Batch(),more=new Batch()
   root.name='怡膳堂 · 第三食堂'
   root.position.set(centre.x,yBase,centre.z);root.rotation.y=-axis;root.userData.surveyed=true
-  const body=batch.get(s.trim),window=batch.get(glazing()),frame=more.get(s.trim),bulb=more.get(s.lit)
+  const glass=glazing(),swing=glassDoors(details,s.metal,glass)
+  const body=batch.get(s.trim),window=batch.get(glass),frame=more.get(s.trim),bulb=more.get(s.lit)
   building(body,frame,window)
   const words=entrance(details,body,frame,window,bulb)
+  entryGarden(frame,more.get(s.sprigs))
   batch.finish(root)
   more.finish(details,true)
   root.add(details)
   const finish=yFinish(),room=diningRooms(root,finish)
-  return {root,update(x:number,y:number,z:number,night:number){
+  return {root,update(x:number,y:number,z:number,night:number,dt:number,visitor?:Visitor){
     const dx=x-centre.x,dz=z-centre.z,d2=dx*dx+dz*dz
     root.visible=d2<530*530
     if(!root.visible)return
     details.visible=d2<174*174
+    swing(dt,visitor)
     finish.night.value=night
-    for(const w of words)w.material.emissiveIntensity=.762+night*.756
+    for(const w of words.letters)w.material.emissiveIntensity=1.18+night*.644
+    words.glow.material.opacity=.492-.235*night
     const p={x,y,z},local=yLocal(p)
     room(d2,insideYishan(p,0,false),y-yBase,local.d)
   }}

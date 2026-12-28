@@ -7,7 +7,7 @@ import {INTERNATIONAL,intl} from '../world/buildings/international'
 import {retailShells} from '../world/streets/highStreet'
 import {zhiquanRow} from './retail/zhiquan'
 import {bridgeStores} from './retail/shuren'
-import {dormHeights} from '../world/buildings/dormRoutes'
+import {dormById} from '../world/buildings/dormRoutes'
 import {studentRows} from './residence/dormRows'
 import {westHeights} from '../world/buildings/westCourts'
 import {westDormitories} from './residence/westDorms'
@@ -16,6 +16,18 @@ import {classicCourts} from './residence/studentCourts'
 import {type Surfaces} from './core/surfaces'
 import {Geo,type P3,canvasMap,flatMat,textPlate} from './core/mesh'
 import {type Building,buildingParts,buildings} from '../world/campus'
+import {officeBlocks} from '../world/buildings/administration'
+import {administration} from './teaching/administration'
+import {redHouse} from '../world/buildings/zhiquan'
+import {court,zhiAnnex} from '../world/buildings/zhiCourt'
+import {worksIds} from '../world/buildings/instrumentWorks'
+import {opticalWorks} from './science/opticalWorks'
+import {civilTech} from '../world/buildings/civilTech'
+import {civilTechBuilding} from './science/civilTech'
+import {zhiCourt} from './science/zhiCourt'
+import {redBuilding} from './science/redHouse'
+import {gateHallById} from '../world/buildings/gateHalls'
+import {gateBuildings} from './teaching/gateHalls'
 import {labHeights} from '../world/buildings/researchCourt'
 import {researchCourt} from './teaching/researchCourt'
 import {MATH_CENTRE} from '../world/buildings/mathCentre'
@@ -40,6 +52,8 @@ import {DORM,largeU} from './residence/dorm'
 import {canteen} from './dining/canteen'
 import {estateFront,estateLong} from '../world/buildings/residence'
 import {residences} from './landscape/terraces'
+import {clinicDoors} from './residence/clinicDoors'
+import {inpatientDoor,wardFront} from './residence/inpatientDoor'
 import {outpatient,hospitalFront} from './residence/outpatient'
 import {HOSPITAL} from '../world/buildings/clinic'
 import {ShopKit,kiosk,depot,grocer} from './retail/shopfront'
@@ -169,7 +183,6 @@ function surface(b:Building){
   if(b.id===28728155)return 3
   if(b.name.includes('食堂')||b.name==='靓园')return 5
   if(b.name.includes('舍'))return b.id===28537705?0:2
-  if([28728165,28728176,28728167,28728161].includes(b.id))return 1
   if(b.h>24)return b.id%3?3:6
   if(!b.campus)return b.id%2?6:2
   return [1,4,4,0,1,6][b.id%6]
@@ -250,7 +263,7 @@ export function architecture(s:Surfaces){
   const root=new T.Group(),facade=exteriorSheet()
   const groups=new Map<string,{g:Geo,d:Geo}>(),names=new T.Group()
   for(const b of buildings){
-    if(b.id===FOURTH||b.id===ETHNIC||b.id===YISHAN||b.id===PING||b.id===MATH_CENTRE||labHeights[b.id]||hallHeights[b.id]||b.id===INTERNATIONAL||retailShells.has(b.id)||dormHeights[b.id]||westHeights[b.id]||classicHeights[b.id]||facades[b.id]||westIndex.has(b.id)||caoHeights[b.id]||innIDs.has(b.id)||b.id===MANAGEMENT||streetHeights[b.id]||northHeights[b.id]||estateFront.has(b.id)||b.id===HOSPITAL||department.has(b.id)||customShops.has(b.id)||b.id===FIRST||HALLS.includes(b.id)||b.id===LIBRARY||b.id===BIO||b.id===SCIENCE||b.id===GYM||b.id===DORM||b.id===DINER||b.id===28728155)continue
+    if(worksIds.has(b.id)||b.id===civilTech.id||b.id===court.id||b.id===zhiAnnex||b.id===redHouse.id||b.id===FOURTH||b.id===ETHNIC||b.id===YISHAN||b.id===PING||b.id===MATH_CENTRE||gateHallById.has(b.id)||officeBlocks.has(b.id)||labHeights[b.id]||hallHeights[b.id]||b.id===INTERNATIONAL||retailShells.has(b.id)||dormById.has(b.id)||westHeights[b.id]||classicHeights[b.id]||facades[b.id]||westIndex.has(b.id)||caoHeights[b.id]||innIDs.has(b.id)||b.id===MANAGEMENT||streetHeights[b.id]||northHeights[b.id]||estateFront.has(b.id)||b.id===HOSPITAL||department.has(b.id)||customShops.has(b.id)||b.id===FIRST||HALLS.includes(b.id)||b.id===LIBRARY||b.id===BIO||b.id===SCIENCE||b.id===GYM||b.id===DORM||b.id===DINER||b.id===28728155)continue
     const {x,z}=boxOf(b.p)
     const tag=Math.floor(x/129)+','+Math.floor(z/129)
     let tile=groups.get(tag)
@@ -270,6 +283,8 @@ export function architecture(s:Surfaces){
   shops.zone(new Front(intl.a,intl.b),internationalHall,112)
   shops.zone(new Front([580,-393],[740,-397]),clinicStreet,146)
   shops.zone(hospitalFront,outpatient,88)
+  shops.zone(wardFront,inpatientDoor,54)
+  const hospital=clinicDoors(shops)
   shops.zone(kiosk,qiyuan)
   shops.zone(depot,postOffice)
   shops.zone(grocer,northMarket,81)
@@ -291,18 +306,27 @@ export function architecture(s:Surfaces){
   hillsideHalls(shops)
   const math=mathBuilding(shops)
   const helix=bmeBuilding(shops),clock=researchCourt(shops)
+  administration(shops)
+  const gateFoyer=gateBuildings(shops)
+  const gateArms=redBuilding(shops)
+  zhiCourt(shops)
+  civilTechBuilding(shops)
+  opticalWorks(shops)
   const stores=shops.finish()
   root.add(stores.root,names,gym(s),lib.root,shaw.root,center.root,dorm.root,diner.root,first.root,quarters.root,third.root,ethnic.root,fourth.root)
   for(let i=1;i<=6;i++)root.add(createHall(i))
-  return {root,library:lib.root,shaw,exposure:math.exposure,update(x:number,z:number,night:number,dt:number,visitor?:import('./core/doorStrips').Visitor,cameraY=0,hour=9.3,closed=false){
+  return {root,library:lib.root,gateFoyer:gateFoyer.root,shaw,exposure:math.exposure,update(x:number,z:number,night:number,dt:number,visitor?:import('./core/doorStrips').Visitor,cameraY=0,hour=9.3,closed=false){
     clock(hour,night)
+    hospital(x,z,dt,visitor)
     math.update(x,z,dt,visitor)
+    gateFoyer.update(x,z,dt,visitor)
+    gateArms(x,z,dt,visitor)
     helix(x,z,night,dt)
-    third.update(x,cameraY,z,night)
+    third.update(x,cameraY,z,night,dt,visitor)
     ethnic.update(x,z,night)
     fourth.update(x,cameraY,z,night)
     shaw.update(x,cameraY,z,night,closed)
-    lib.update(x,cameraY,z,night,dt,visitor,hour);center.update(night);dorm.update(x,z);diner.update(x,z,night);first.update(x,z);quarters.update(x,z,night)
+    lib.update(x,cameraY,z,night,dt,visitor,hour);center.update(night);dorm.update(x,z);diner.update(x,z,night,dt,visitor);first.update(x,z);quarters.update(x,z,night)
     stores.update(x,z,night,dt,visitor)
     facade.emissiveIntensity=night*.68
     for(const n of names.children)n.visible=(n.position.x-x)**2+(n.position.z-z)**2<130*130

@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {clearings} from '../../world/scenery/ridge'
 import {groundY} from '../../world/relief'
-import {type Campus,plazas,greenIslands,water} from '../../world/campus'
+import {type Campus,type Tree,plazas,greenIslands,water} from '../../world/campus'
 import {type Quality} from '../../environment'
 import {Geo,flatMat,UP} from '../core/mesh'
-import {clamp,inPoly,cos,sin,abs,rng,TAU,segmentDistance} from '../../math'
+import {Grid,boxOf,clamp,inPoly,cos,sin,abs,rng,TAU,segmentDistance,type Point} from '../../math'
 import {inDiner} from '../../world/dining/dining'
 import {SPORTS} from '../../world/places'
 
@@ -100,17 +100,31 @@ function maple(){
 }
 type Chunk={row:Float32Array,trees:Float32Array}
 const tile=8
+// The ground mesh, plazas and water are static. Restrict each of the
+// many scatter queries to polygons overlapping its 8 m cell.
+function coverage(areas:Point[][]){
+  const grid=new Grid<Point[]>(tile)
+  for(const p of areas){
+    const {x1,z1,x2,z2}=boxOf(p)
+    grid.put(x1,z1,x2,z2,p)
+  }
+  return (x:number,z:number)=>{
+    for(const p of grid.at(x,z))if(inPoly(x,z,p))return true
+    return false
+  }
+}
+const bare=coverage([...SPORTS,...water]),paved=coverage(plazas),lawn=coverage(greenIslands)
 // Static distribution uses local seeds, so plants do not slide when crossing cells.
-function bakeTile(world:Campus,cx:number,cz:number):Chunk{
+function bakeTile(world:Campus,cx:number,cz:number,local:Tree[]):Chunk{
   const r=rng(Math.imul(cx,259127)+Math.imul(cz,327889)+298)
   const row:number[]=[],trees:number[]=[]
   function groundAt(x:number,z:number){
     if(z< -830&&clearings.some(q=>(x-q.x)**2+(z-q.z)**2<36))return -1
-    if(inDiner(x,z,1)||SPORTS.some(p=>inPoly(x,z,p))||water.some(p=>inPoly(x,z,p)))return -1
+    if(inDiner(x,z,1)||bare(x,z))return -1
     if(z>11&&z<24&&x>-55&&x<635&&abs(x)>26)return -1
     if(abs(x)<17&&z<24&&z>-13)return .04
     if(z< -122.64&&z> -240.82&&abs(x)>17.52&&abs(x)<34.51)return .057
-    let height=plazas.some(poly=>inPoly(x,z,poly))?.02:greenIslands.some(poly=>inPoly(x,z,poly))?.005:-.028
+    let height=paved(x,z)?.02:lawn(x,z)?.005:-.028
     for(const s of world.strips.at(x,z)){
       if(s.road.kind==='lawn')continue
       const path=s.road.w<4.5||s.road.kind==='plaza'||s.road.kind==='pedestrian'
@@ -125,23 +139,24 @@ function bakeTile(world:Campus,cx:number,cz:number):Chunk{
     const x=(cx+r())*tile,z=(cz+r())*tile
     const y=groundAt(x,z)
     if(y!==-.028&&y!==.005)continue
-    if(world.hit(x,z,.04,0,.14,false))continue
     const exposed=abs(x)<17&&z<-120&&z>-472
     const height=(exposed?.31:.44)+r()*(exposed?.47:.61)
-    row.push(x,groundY(x,z)+y-.008,z,height,r(),r(),r())
+    const a=r(),b=r(),c=r(),soil=groundY(x,z)
+    if(!world.hit(x,z,.04,soil,.14,false))row.push(x,soil+y-.008,z,height,a,b,c)
   }
-  for(const tree of world.trees){
-    if(tree.kind===2||Math.floor(tree.x/tile)!==cx||Math.floor(tree.z/tile)!==cz)continue
+  for(const tree of local){
     const random=rng(Math.round((tree.x+643)*662+(tree.z+850)*5863))
     const count=tree.scale>1?104:69
     for(let j=0;j<count;j++){
       const a=random()*TAU,rad=.68+random()*6.32*tree.scale
       const x=tree.x+cos(a)*rad,z=tree.z+sin(a)*rad
       let y=groundAt(x,z)
-      if(y<-.2||world.hit(x,z,.05,0,.1,false))continue
+      if(y<-.2)continue
       const falling=j%20===0
       if(y<-.02||y===.052)y+=.009
-      trees.push(x,groundY(x,z)+y+.006+random()*.007,z,(falling?-1:1)*(.049+.063*random()),random(),random(),random())
+      const soil=groundY(x,z),elevation=soil+y+.006+random()*.007
+      const size=(falling?-1:1)*(.049+.063*random()),a0=random(),b=random(),c=random()
+      if(!world.hit(x,z,.05,soil,.1,false))trees.push(x,elevation,z,size,a0,b,c)
     }
   }
   return {row:new Float32Array(row),trees:new Float32Array(trees)}
@@ -183,7 +198,11 @@ export class GroundCover {
   private previous=-2
   private chunks=new Map<number,Chunk>()
   private cursor=0
-  constructor(private world:Campus){this.root.add(this.grass.mesh,this.leaves.mesh)}
+  private trees=new Grid<Tree>(tile)
+  constructor(private world:Campus){
+    for(const t of world.trees)if(t.kind!==2)this.trees.put(t.x,t.z,t.x,t.z,t)
+    this.root.add(this.grass.mesh,this.leaves.mesh)
+  }
   disturb(x:number,y:number,z:number,speed:number){
     const t=this.clock.value
     if(t-this.previous<.105||speed<2.3||y-groundY(x,z)>.59)return
@@ -216,7 +235,7 @@ export class GroundCover {
       const key=i*8192+j
       let chunk=this.chunks.get(key)
       if(!chunk){
-        chunk=bakeTile(this.world,i,j)
+        chunk=bakeTile(this.world,i,j,this.trees.at(i*tile,j*tile))
         this.chunks.set(key,chunk)
       }
       if(!light&&d<(gs.range.value+8)**2&&m+chunk.row.length<=g.length){
