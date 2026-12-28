@@ -6,6 +6,7 @@ import { createLandscape } from './landscape.js'
 import { buildGarage, rampHole, garageHeight } from './garage.js'
 import { donghaiGround } from './donghai.js'
 import { buildPier } from './kayakPier.js'
+import { terrace } from './facades.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 
@@ -213,6 +214,7 @@ export function grounds(scene, kit, data) {
   plane(225, 115, 29, 25, 0.02, paving)
   plane(226, 122, 28, 8, 0.067, paving)
   for (let i = 0; i < 6; i++) box(226, 0.05 + i * 0.06, 126 - 0.54 * i, 26, 0.1 + i * 0.12, 0.61, 0xbab6ae)
+  terrace(kit)
   for (let side of [-1, 1]) {
     const x = side * 16.3 - 3.9
     for (const z of [270, 251, 202, 69])
@@ -596,10 +598,13 @@ function flowers(scene, lake) {
     if (!gate && inside(x, z, lake)) z = 261 + rand() * 2
     dummy.position.set(x, gate ? 0.31 : 0, z)
     dummy.rotation.y = rand() * PI
-    dummy.scale.setScalar(0.34 + rand() * 0.35)
+    const scale = 0.34 + rand() * 0.35
+    dummy.scale.setScalar(gate ? scale * (0.92 - (z - 290.29) * 0.16) : scale)
     dummy.updateMatrix()
     flowers.setMatrixAt(i, dummy.matrix)
-    flowers.setColorAt(i, new T.Color(gate ? 0xff2938 : 0xffc025))
+    const band = z + 0.14 * Math.cos(x * 0.9)
+    const color = band < 290.97 ? 0xff3e23 : band < 291.61 ? 0xfff9ef : 0xffd443
+    flowers.setColorAt(i, new T.Color(gate ? color : 0xffc025))
   }
   flowers.receiveShadow = true
   scene.add(flowers)

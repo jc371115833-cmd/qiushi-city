@@ -42,7 +42,9 @@ async function enterWhileLoading(page,tap,errors){
     await Promise.all([page.waitForRequest('**/*.glb',{timeout:60000}),tap('zhoushan')])
     const back=page.locator('#loading:not(.done) a')
     await back.waitFor()
-    for(const k of ['c','k','r','g','j','l','e','Space','t','h','v','m','b','/'])await page.keyboard.press(k)
+    // The models now start downloading before the controls are bound.
+    await page.locator('#jump').waitFor({state:'attached',timeout:60000})
+    for(const k of ['c','k','r','g','j','l','e','Space','t','h','v','m','b','n','x','/'])await page.keyboard.press(k)
     assert.deepEqual(errors,[])
     assert.equal(await page.locator('dialog[open],#hud.off').count(),0)
     assert.equal(await page.locator('#time').textContent(),'晴昼')
@@ -57,6 +59,14 @@ async function enterWhileLoading(page,tap,errors){
   await page.locator('#start[open]').waitFor({timeout:90000})
   assert.equal(page.url(),hosted+'zhoushan/index.html')
   console.log('Delayed models: shortcuts ignored, return link available, character picker opened')
+}
+
+async function checkJump(page,touch=false){
+  const button=page.locator('#jump')
+  if(touch)await button.tap()
+  else await page.keyboard.press('Space')
+  await page.locator('#jump:disabled').waitFor({state:'attached'})
+  await page.locator('#jump:enabled').waitFor({state:'attached'})
 }
 
 let browser
@@ -142,9 +152,14 @@ try{
       const saved=await explorer()
       assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
       assert.equal(await journal(),before)
+      await checkJump(page)
       await key('c')
+      // A draft is not a committed change, even after a cached round trip.
+      await page.locator('#faces [data-face="0"]').click()
+      await page.locator('#choices [data-point="0"]').click()
       await page.locator('#start .yuquan').click()
       await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+      assert.ok([hosted,hosted+'index.html'].includes(page.url()))
       assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
       // Verify the restored game state through the UI, not just storage.
       await tap('start')
@@ -167,6 +182,22 @@ try{
       assert.equal(await journal(),after)
       assert.ok(requests.every(r=>r.startsWith(url))&&requests.length>=16)
       console.log('Restored Yuquan photo and outfit, Zhoushan face, look and pier spawn')
+      await key('e')
+      await page.locator('#boatCard').waitFor()
+      await key('Space')
+      assert.ok(await page.locator('#jump').evaluate(button=>button.hidden&&!button.disabled))
+      await key('e')
+      await page.locator('#boatCard').waitFor({state:'hidden'})
+      await key('n')
+      assert.equal(await page.locator('#missionBoard[open] [data-mission]').count(),3)
+      await page.locator('[data-mission="survey"]').click()
+      await page.locator('#missionHub.tracking').filter({hasText:'观测广场'}).waitFor()
+      await page.locator('#missionHub').click()
+      await page.locator('#missionAbort').click()
+      assert.equal(await page.locator('#missionHub.tracking').count(),0)
+      assert.equal(await explorer(),saved)
+      assert.equal(await journal(),after)
+      console.log('Zhoushan keyboard jump, kayak brake, mission start and abandon passed')
     }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()
@@ -187,6 +218,15 @@ try{
     await tap('map')
     await page.locator('#atlas').waitFor()
     console.log('Mobile ZIP opened in landscape, mounted scooter and opened map')
+    await page.goto(hosted+'zhoushan/index.html',{waitUntil:'domcontentloaded'})
+    await page.locator('#start[open]').waitFor({timeout:90000})
+    await page.locator('#begin').tap()
+    await checkJump(page,true)
+    await page.setViewportSize({width:568,height:320})
+    await page.locator('#missionHub').tap()
+    await page.locator('#missionBoard .close').tap()
+    await checkJump(page,true)
+    console.log('Zhoushan touch jump and landing in portrait and landscape passed')
     await finish()
   }
   // A broken upload or a disabled GPU must offer a way out of the loader.

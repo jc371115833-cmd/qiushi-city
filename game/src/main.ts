@@ -31,6 +31,7 @@ import './ui/styles/downhill.css'
 import './ui/styles/fork.css'
 import './ui/styles/cycling.css'
 import {RenderPace} from './client/renderPace'
+import {visitZhoushan} from './client/campus'
 import {CargoCard} from './ui/media/cargoCard'
 import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
@@ -265,7 +266,7 @@ async function begin(){
     if(state==='title'){
       if(['enter','start'].includes(name))start()
       else if(name==='portrait')start(false)
-      else if(name==='zhoushan'&&import.meta.env.MODE!=='portable')location.assign('./zhoushan/index.html')
+      else if(name==='zhoushan'&&import.meta.env.MODE!=='portable')visitZhoushan()
       else if(['how','settings','credits'].includes(name))panel.open(name as Tab)
       else if(name==='mute'){
         if(options.volume){wasVolume=options.volume;options.volume=0}

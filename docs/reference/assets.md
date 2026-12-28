@@ -22,7 +22,7 @@
 
 ## 舟山校区
 
-网页版的[舟山场景](../../game/zhoushan/)来自 sadlywo 的[浙江大学舟山校区三维漫游 v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+网页版的[舟山场景](../../game/zhoushan/)来自 sadlywo 的[浙江大学舟山校区三维漫游 v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)。南门与临湖建筑细节、玻璃百叶贴图和跳跃动作由代码生成。南门与皮划艇截图取自本项目运行画面。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
 
 | 资源 | 来源和处理 |
 | --- | --- |

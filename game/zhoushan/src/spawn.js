@@ -271,5 +271,10 @@ export function createSpawn(walker, map, handlers) {
     dress(walker.root, selected, { face })
     respawn()
   }
-  return { open, pin, respawn, startAt, draw: viewer.draw }
+  function reopen() {
+    begun = false
+    panel.close()
+    open()
+  }
+  return { open, reopen, pin, respawn, startAt, draw: viewer.draw }
 }
