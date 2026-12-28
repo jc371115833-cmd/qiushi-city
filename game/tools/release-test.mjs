@@ -17,7 +17,9 @@ for(const file of ['../LICENSE','node_modules/three/LICENSE','src/fonts/brush-li
 }
 const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
 assert.deepEqual(database.levels,JSON.parse(await readFile('src/data/levels.json','utf8')))
-const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp'}
+assert.equal(new TextDecoder().decode(data['zhoushan-osm-odbl.json']),await readFile('zhoushan/src/osm.json','utf8'))
+const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/html;charset=utf-8',css:'text/css',js:'text/javascript',woff2:'font/woff2',ttf:'font/ttf',mp3:'audio/mpeg',webp:'image/webp',
+  jpg:'image/jpeg',png:'image/png',svg:'image/svg+xml',glb:'model/gltf-binary'}
 const server=createServer((req,res)=>{
   const path=req.url.split('?')[0]
   const key=path.startsWith('/yuquan/')?(path.slice(8)||'index.html'):''
@@ -40,6 +42,7 @@ try{
     assert.equal(await page.title(),'GTA：求是之城')
     assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'),'GTA：求是之城')
     assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
+    assert.equal(await page.locator('[data-act=zhoushan]').count(),offline?0:1)
     await snap(offline?'home-offline':'home-web')
     assert.equal(await page.evaluate(()=>window.client===undefined),true)
     await tap('credits')
@@ -98,7 +101,25 @@ try{
     await page.waitForFunction(()=>document.querySelector('#load').matches('.done[hidden]'),null,{timeout:60000})
     assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
     if(offline)assert.deepEqual(requests,[])
-    else assert.ok(requests.every(r=>r.startsWith(url))&&requests.length>=16)
+    else{
+      // Only load Zhoushan on demand, even when both entries share a host.
+      assert.ok(!requests.some(r=>/\/zhoushan|\.(glb|jpg|png)$/.test(r)))
+      const journal=()=>page.evaluate(()=>localStorage.getItem('yuquan.v1.journal'))
+      const before=await journal()
+      await tap('zhoushan')
+      await page.locator('#start[open]').waitFor({timeout:90000})
+      assert.equal(page.url(),hosted+'zhoushan/index.html')
+      await page.locator('#choices [data-point="3"]').click()
+      await page.locator('#begin').click()
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3'))?.anchor==='3')
+      assert.equal(await journal(),before)
+      await key('c')
+      await page.locator('#start .yuquan').click()
+      await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
+      assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
+      assert.ok(requests.every(r=>r.startsWith(url))&&requests.length>=16)
+      console.log('Visited Zhoushan pier and returned with Yuquan progress')
+    }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()
   }

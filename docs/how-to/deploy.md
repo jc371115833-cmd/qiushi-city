@@ -10,7 +10,7 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-从[版本记录](../../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。已在目标版本的仓库中可跳过克隆。
+从[版本记录](../../CHANGELOG.md)选取标签。以下命令在新目录检出固定的 [v1.2.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.2.0)。该标签仅含玉泉。要构建双校区网页包，请使用包含 [舟山入口](../../game/zhoushan/index.html) 的提交，跳过下方旧版克隆命令。
 
 ```sh
 git clone --branch v1.2.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
@@ -54,17 +54,19 @@ release/
 
 ## 2. 准备站点
 
-解压网页包，将以下内容作为一个整体放在站点根目录或任意子目录。保留大小写、文件名、层级和署名。服务器从目录返回 `index.html`。
+解压网页包，将以下内容作为一个整体放在站点根目录或任意子目录。保留大小写、文件名、层级和署名。服务器从目录返回 `index.html`。旧版网页包没有舟山入口和对应的地图数据，双击游玩的单文件版仍只包含玉泉。
 
 ```text
 index.html
+zhoushan/index.html
 assets/
 YUQUAN.txt
 yuquan-osm-odbl.json
+zhoushan-osm-odbl.json
 ```
 
 - **路径**　资源通过相对路径加载。假设放在 `/yuquan/`，分享目录末尾带斜杠的地址，或使用 `/yuquan/index.html`。访问 `/yuquan` 时让服务器重定向到 `/yuquan/`。
-- **类型**　`.js` 使用 `text/javascript` 或 `application/javascript`，`.css` 使用 `text/css`。保留 `.webp`、`.mp3`、`.woff2`、`.ttf` 的正常媒体类型。资源缺失时返回 404，避免把 HTML 当作脚本。
+- **类型**　`.js` 使用 `text/javascript` 或 `application/javascript`，`.css` 使用 `text/css`，`.glb` 使用 `model/gltf-binary`。保留 `.webp`、`.jpg`、`.png`、`.svg`、`.mp3`、`.woff2`、`.ttf` 的正常媒体类型。资源缺失时返回 404，避免把 HTML 当作脚本。
 - **缓存**　入口 HTML 每次重新验证。`assets/` 里带内容哈希的资源可以长期缓存，建议打开文本压缩。`YUQUAN.txt` 和地图数据随版本刷新。
 - **边界**　仅发布包内文件。仓库、`.git/`、依赖、原始资料和测试日志留在开发机上。开发服务器和 `npm run preview` 只用于本机检查。
 
@@ -73,7 +75,8 @@ yuquan-osm-odbl.json
 1. 在无痕窗口打开分享地址。标题应为「GTA：求是之城」，设置中的「制作与来源」和 `YUQUAN.txt` 应显示相同版本。
 2. 骑车进校，地图搜「校庆」拍一张照片并下载。开启一项委托，中途离开，回到标题再进校，确认仍可骑车。用普通窗口换一次衣服，刷新检查保留情况。
 3. 去永谦尝试听一段演出并退出，检查声音停止。手机竖着打开，点默认入口确认游戏横向显示。试摇杆、相机、手册和暂停，回标题后点「竖屏玩」再走一次。
-4. 检查网络面板是否有脚本、字体或音频错误。确认地图数据和署名文件可以下载。记录版本、验收结果与浏览器。
+4. 双校区网页包还需从标题页点「舟山校区」，确认同一标签页打开 `zhoushan/index.html`。按[舟山指南](../player/guide.md#舟山校区)从码头上艇并返岸，打开选角页点「返回玉泉」，确认玉泉换装仍在。
+5. 检查网络面板是否有脚本、模型、贴图、字体或音频错误。确认地图数据和署名文件可以下载。记录版本、验收结果与浏览器。
 
 ## 4. 更新与回退
 

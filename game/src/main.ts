@@ -265,6 +265,7 @@ async function begin(){
     if(state==='title'){
       if(['enter','start'].includes(name))start()
       else if(name==='portrait')start(false)
+      else if(name==='zhoushan'&&import.meta.env.MODE!=='portable')location.assign('./zhoushan/index.html')
       else if(['how','settings','credits'].includes(name))panel.open(name as Tab)
       else if(name==='mute'){
         if(options.volume){wasVolume=options.volume;options.volume=0}
