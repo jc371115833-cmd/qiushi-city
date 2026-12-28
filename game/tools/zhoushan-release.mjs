@@ -1,5 +1,33 @@
 import assert from 'node:assert/strict'
 
+export async function testSupercar(page,key){
+  await key('m')
+  await page.locator('#fleetTab').click()
+  const models=await page.locator('#fleet button[data-model]').evaluateAll(rows=>rows.map(row=>row.dataset.model))
+  assert.deepEqual(models,['veloce','fulmine','brezza','ombra','lunga'])
+  await page.locator('#fleet [data-model=brezza]').click()
+  await page.locator('#action').filter({hasText:'驾驶 Brezza S'}).waitFor()
+  await key('e')
+  await page.locator('#gear').filter({hasText:'D1'}).waitFor()
+  await key('2')
+  assert.equal(await page.locator('[data-mode="1"]').getAttribute('aria-pressed'),'true')
+  // Use the speedometer and brake indicator instead of assuming a frame rate.
+  await page.keyboard.down('w')
+  try{
+    await page.waitForFunction(()=>Number(document.querySelector('#rideStatus strong').textContent)>0)
+    await page.keyboard.down('Space')
+    await page.locator('#rideStatus:has(#brake.applied) strong').filter({hasText:/^0$/}).waitFor()
+  }finally{
+    await page.keyboard.up('w')
+    await page.keyboard.up('Space')
+  }
+  await key('1')
+  assert.equal(await page.locator('[data-mode="0"]').getAttribute('aria-pressed'),'true')
+  await key('e')
+  await page.locator('#rideStatus').waitFor({state:'hidden'})
+  console.log('Zhoushan fleet, cockpit, acceleration, braking and dismount passed')
+}
+
 // Public UI only. Each failure simulation has a fresh browser context.
 export async function testZhoushan(browser,hosted,analytics){
   const url=hosted+'zhoushan/index.html'

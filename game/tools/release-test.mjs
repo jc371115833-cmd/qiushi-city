@@ -1,5 +1,5 @@
 import {startBrowser,live} from './live.mjs'
-import {testZhoushan} from './zhoushan-release.mjs'
+import {testSupercar,testZhoushan} from './zhoushan-release.mjs'
 import {strict as assert} from 'node:assert'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
@@ -226,8 +226,10 @@ try{
       assert.ok(await page.locator('#jump').evaluate(button=>button.hidden&&!button.disabled))
       await key('e')
       await page.locator('#boatCard').waitFor({state:'hidden'})
+      await testSupercar(page,key)
       await key('n')
       assert.equal(await page.locator('#missionBoard[open] [data-mission]').count(),3)
+      assert.equal(await page.locator('#missionBoard #welcome').count(),0)
       await page.locator('[data-mission="survey"]').click()
       await page.locator('#missionHub.tracking').filter({hasText:'观测广场'}).waitFor()
       await page.locator('#missionHub').click()
@@ -266,6 +268,10 @@ try{
     await page.locator('#start[open]').waitFor({timeout:90000})
     await page.locator('#begin').tap()
     await checkJump(page,true)
+    await page.locator('#action').filter({hasText:'和小潮聊聊'}).tap()
+    await page.locator('#missionBoard[open] #welcome').filter({hasText:'小潮'}).waitFor()
+    assert.equal(await page.locator('#missionBoard [data-mission]:enabled').count(),3)
+    await page.locator('#missionBoard .close').tap()
     await page.locator('#personal').tap()
     await page.locator('#wide').uncheck()
     await page.locator('#outfit').tap()
@@ -274,7 +280,7 @@ try{
     await page.locator('#missionHub').tap()
     await page.locator('#missionBoard .close').tap()
     await checkJump(page,true)
-    console.log('Zhoushan touch jump and landing in portrait and landscape passed')
+    console.log('Zhoushan volunteer greeting, touch jump and landing in portrait and landscape passed')
     await finish()
   }
   // Missing optional art, fonts and large drawing buffers must not block play.

@@ -1,4 +1,6 @@
 import { buildDonghai } from './donghai.js'
+import { LIBRARY_RISE } from './librarySteps.js'
+import { libraryBase, pavilionRadii, zhihaiDoor } from './libraryBase.js'
 import { southGate, memorial } from './centralAxis.js'
 import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
@@ -23,10 +25,11 @@ export function architecture(kit, data, ground) {
       lib = mode === 'library',
       floor = lib ? 4.85 : dorm ? 3.34 : 4.05
     const h = floors * floor + 0.48
+    const level = lib ? LIBRARY_RISE : 0
     const detailed = hip && floors > 1 && mode === 'academic' && (x > -150 && x < 270 && z > 28)
     function part(u, y, v, W, H, D, m, tint) {
       const [X, Z] = local(x, z, rot, u, v)
-      box(X, y, Z, W, H, D, m, rot, tint)
+      box(X, y + level, Z, W, H, D, m, rot, tint)
     }
     const passage = (lib && w > 50) || ['海工楼', '港工楼', '教学楼', '海科楼'].includes(name)
     const color = lib ? 0xe9b0a6 : 0xfff7f2
@@ -81,7 +84,7 @@ export function architecture(kit, data, ground) {
                 县工委旧址: 'history',
               }[name] || 'lab'
       const half = link ? 4.8 : 10.6
-      register(name, x, z, rot, d, kind, passage || link, half)
+      register(name, x, z, rot, d, kind, passage || link, half, level + 0.064)
       const fill = (lo, hi, near, far) => {
         const W = hi - lo,
           D = far - near,
@@ -89,7 +92,9 @@ export function architecture(kit, data, ground) {
           v = d / 2 - (near + far) / 2
         if (W < 0.001 || D < 0.001) return
         const [cx, cz] = local(x, z, rot, u, v)
-        obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + 3)
+        // The ground floor under the west wing has its own walls and entrance.
+        if (!(kind === 'library' && hi === -half))
+          obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + level + 3)
         part(u, 2, v, W, 4, D, lib ? brick : stone, lib ? color : undefined)
         if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
       }
@@ -110,7 +115,7 @@ export function architecture(kit, data, ground) {
       }
       part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
     } else {
-      obstacle(x, z, w + 0.4, d + 0.4, rot, h + 4)
+      obstacle(x, z, w + 0.4, d + 0.4, rot, h + level + 4)
       part(0, h / 2, 0, w, h, d, brick, color)
       if (!lib) {
         part(0, 2, 0, w + 0.22, 4, d + 0.22, stone)
@@ -134,7 +139,7 @@ export function architecture(kit, data, ground) {
       const [x0, z0] = local(x, z, a, 0, depth / 2)
       function front(u, y, v, W, H, D, m, tint, cast = true) {
         const [xx, zz] = local(x0, z0, a, u, v)
-        box(xx, y, zz, W, H, D, m, a, tint, cast)
+        box(xx, y + level, zz, W, H, D, m, a, tint, cast)
       }
       const n = lib
         ? Math.max(2, Math.round((width - 9) / 4.67))
@@ -223,10 +228,20 @@ export function architecture(kit, data, ground) {
         for (const s of [-1, 1]) {
           front(s * (canopy / 2 - 0.48), 2.08, 3, 0.54, 4.16, 0.54, stone)
           const [cx, cz] = local(x0, z0, a, s * (canopy / 2 - 0.48), 3)
-          obstacle(cx, cz, 0.54, 0.54, a, 4.2)
+          obstacle(cx, cz, 0.54, 0.54, a, level + 4.2)
         }
-        const [sx, sz] = local(x0, z0, a, 0, 3.745)
-        sign(name, sx, 4.62, sz, Math.min(canopy - 0.4, name.length * 1.12), 0.92, a, 'white')
+        const clinic = name === '医务楼'
+        const [sx, sz] = local(x0, z0, a, 0, clinic ? 3.766 : 3.745)
+        const title = clinic ? '校医院·医务楼' : name
+        const textWidth = Math.min(canopy - 0.4, title.length * 1.12)
+        if (clinic) {
+          front(0, 4.6, 3.737, canopy, 0.97, 0.012, 0x13706d)
+          for (const s of [-1, 1]) {
+            front(s * 4.71, 4.6, 3.761, 0.64, 0.21, 0.035, 0xfafffa)
+            front(s * 4.71, 4.6, 3.762, 0.21, 0.64, 0.036, 0xfafffa)
+          }
+        }
+        sign(title, sx, level + 4.62, sz, textWidth, 0.92, a, 'white')
         front(0, 0.026, 2.3, canopy + 0.4, 0.052, 4.6, trim)
         front(0, 4.06, 1.82, canopy + 0.03, 0.11, 3.84, 0x92765b)
         for (let j = -3; j <= 3; j++) front((j * canopy) / 8, 3.99, 2.08, 0.31, 0.06, 0.31, 0xffefc8)
@@ -253,7 +268,7 @@ export function architecture(kit, data, ground) {
         front(0, 4.135, 3.758, canopy + 0.12, 0.074, 0.093, finish)
         front(0, 5.052, 3.756, canopy + 0.12, 0.069, 0.089, finish)
         if (!link) {
-          const margin = canopy / 2 - Math.min(canopy - 0.4, name.length * 1.12) / 2
+          const margin = canopy / 2 - textWidth / 2 - (clinic ? 1.4 : 0)
           for (const s of [-1, 1])
             for (let i = 0; i < Math.floor((margin - 0.35) / 0.259); i++) {
               front(s * (canopy / 2 - 0.18 - i * 0.259), 4.581, 3.765, 0.088, 0.76, 0.122, finish)
@@ -278,21 +293,22 @@ export function architecture(kit, data, ground) {
     switch (b.id % 100000) {
       case 84013:
         // Four wings form the open central court of the library.
+        libraryBase(kit)
         block(0, 24, 65, 20, 7, 0, false, '图书馆', 'library')
         for (let s of [-1, 1]) block(s * 24, -1, 16, 29.9, 7, 0, false, '', 'library')
         block(0, -25, 65, 18, 7, PI, false, '学生活动中心', 'library')
-        cylinder(4, 0.18, -5, 5.3, 5.45, 0.36, trim, 8)
+        pavilionRadii.forEach((r, i) => cylinder(4, LIBRARY_RISE + 0.06 + i * 0.12, -5, r, r, 0.12, trim, 8))
         for (let i = 0; i < 8; i++)
           cylinder(
             4 + 3.6 * Math.sin((i * PI) / 4),
-            2,
+            LIBRARY_RISE + 2,
             -5 + 3.6 * Math.cos((i * PI) / 4),
             0.15,
             0.2,
             4,
             0x693d28,
           )
-        cylinder(4, 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
+        cylinder(4, LIBRARY_RISE + 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
         break
       case 96215:
         block(51.4, 237.7, 21, 63, 4, 0, true)
@@ -365,17 +381,20 @@ export function architecture(kit, data, ground) {
   footprint = null
   northGate(kit)
   southGate(kit, register)
-  for (const [x, z, here, there] of [
+  for (const [x, z, here, there, rot = 0] of [
     [-28, 265, '图书馆 ↑', '海工楼 ←'],
     [21, 178, '图书馆 ↑', '启真塔 →'],
     [36, 46, '教学楼 →', '图书馆 ←'],
     [68, -67, '知味馆 ↑', '体育馆 →'],
     [286, 31, '海科楼 →', '教学楼 ←'],
+    [0.84, -332.7, '遵义北楼 ↑', '校医院 ↑', 0.78],
+    [-36, -369.69, '遵义北楼 →', '校医院 →', 0.78],
   ]) {
     box(x, 1.36, z, 0.14, 2.72, 0.14, 0x2b3843)
     for (const [j, name] of [here, there].entries()) {
-      box(x, 2.4 - 0.51 * j, z, 2.55, 0.47, 0.13, 0x153957)
-      sign(name, x, 2.4 - 0.51 * j, z + 0.075, 1.89, 0.31, 0, 'white')
+      const [sx, sz] = local(x, z, rot, 0, 0.075)
+      box(x, 2.4 - 0.51 * j, z, 2.55, 0.47, 0.13, name.startsWith('校医院') ? 0x13706d : 0x153957, rot)
+      sign(name, sx, 2.4 - 0.51 * j, sz, 1.89, 0.31, rot, 'white')
     }
     obstacle(x, z, 0.16, 0.16, 0, 2.72)
   }
@@ -430,5 +449,6 @@ export function architecture(kit, data, ground) {
     kit.mesh(rail, iron)
   }
   buildDonghai(kit, entries, ground)
+  entries.push({ ...zhihaiDoor })
   return entries
 }

@@ -4,9 +4,11 @@ import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
 import { buildGarage, rampHole, garageHeight } from './garage.js'
-import { donghaiGround } from './donghai.js'
+import { donghaiGround, plantDonghai } from './donghai.js'
 import { buildPier } from './kayakPier.js'
 import { terrace } from './facades.js'
+import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.js'
+import { pavilionHeight, underLibrary } from './libraryBase.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 
@@ -28,6 +30,41 @@ export function inside(x, z, points) {
   }
   return yes
 }
+// The imported centreline hugs the east wall of the clinic, then passes
+// through the north dorm canopy. Keep the map, paving and tree clearance on
+// the same rounded loop, without changing the source survey points.
+export function northCampusRoutes(data) {
+  const roads = data.roads.map((road) => {
+    if (road.id !== 543898188) return road
+    return {
+      ...road,
+      surveyPoints: road.points,
+      points: [
+        ...road.points.slice(0, 5),
+        [-35.86, -459.78],
+        [-32.96, -461.75],
+        [-29.52, -462.47],
+        [-26.07, -461.82],
+        [-23.13, -459.9],
+        [2.71, -434.55],
+        [5.02, -431.16],
+        [5.85, -427.15],
+        [5.09, -423.13],
+        [2.85, -419.7],
+        [-43.06, -372.92],
+      ],
+    }
+  })
+  return { ...data, roads }
+}
+
+function distanceToSegmentSquared(x, z, [a, b], [c, d]) {
+  const u = c - a,
+    v = d - b
+  const k = T.MathUtils.clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1), 0, 1)
+  return (x - a - u * k) ** 2 + (z - b - v * k) ** 2
+}
+
 // Retain the actual walking surfaces in small horizontal cells. Sampling
 // rendered triangles also works on curved paths on the slope below the tower.
 export function makeSurfaceIndex() {
@@ -79,9 +116,14 @@ export function grounds(scene, kit, data) {
   const { mesh, box, grouped, obstacle, cylinder } = kit
   const rand = random(107)
   const flora = createLandscape(scene, 76)
+  function roadside(kind, actor, x, z, rot, w, height, base = 0) {
+    kit.colliders.push({ x, z, rot, w, d: w, h: height + base, roadside: { kind, actor, height, base } })
+  }
   function lamp(x, z, rot) {
-    flora.lamp(x, z, rot)
-    obstacle(x, z, 0.16, 0.16, 0, 5)
+    roadside('lamp', flora.lamp(x, z, rot), x, z, rot, 0.16, 5.07)
+  }
+  function pole(x, z, rot) {
+    roadside('pole', flora.pole(x, z, rot), x, z, rot, 0.38, 8.4)
   }
   function bench(x, z, rot) {
     flora.bench(x, z, rot)
@@ -116,6 +158,7 @@ export function grounds(scene, kit, data) {
   worldUV(apron)
   grouped(apron, paving, false)
   buildStadium(kit)
+  buildLibrarySteps(kit)
   buildGarage(kit)
   donghaiGround(kit, surfaces)
   const hill = new T.PlaneGeometry(156, 138, 156, 138).rotateX(-PI / 2).translate(128.27, 0, 144.76)
@@ -124,7 +167,7 @@ export function grounds(scene, kit, data) {
   hill.computeVertexNormals()
   worldUV(hill)
   mesh(hill, grass)
-  mountains(scene, kit, lawn)
+  mountains(scene, kit, lawn, data.boundary)
   // Continuous strips are sampled against the same height function as the avatar.
   function strip(points, width, y, mat, offset = 0, curve = false) {
     const line = curve
@@ -194,6 +237,7 @@ export function grounds(scene, kit, data) {
             ground(lx, lz) === 0 &&
             !blocked(lx, lz, 1) &&
             !insideStadium(lx, lz, 5.5) &&
+            !(Math.abs(lx) < 12 && Math.abs(Math.abs(lz) - 51.4) < 2.5) &&
             Math.hypot(lx - 52, lz + 280) > 10 &&
             !(lx > -32 && lx < 28 && lz > 60)
           )
@@ -207,6 +251,8 @@ export function grounds(scene, kit, data) {
   plane(-3, 279, 57, 8, 0.038, asphalt)
   plane(-4, 245, 32, 7, 0.039, asphalt)
   plane(-3, 47, 79, 26, 0.023, paving)
+  plane(0, -45, 30, 22, 0.023, paving)
+  plane(0, -1, 32, 30, LIBRARY_RISE + 0.002, paving)
   plane(79, 5, 96, 42, 0.009, paving)
   plane(127, 5, 8, 35, 0.04, asphalt)
   plane(-4, 215, 16, 19, 0.05, paving)
@@ -246,6 +292,14 @@ export function grounds(scene, kit, data) {
         b.angle,
       )
   }
+  // The two doors face the same street, offset along it by about 8.5 m.
+  const clinic = data.buildings.find((b) => b.name === '医务楼')
+  if (clinic) {
+    const { x, z, angle, d } = clinic
+    for (const offset of [-8.55, 0])
+      for (let i = -2; i <= 2; i++)
+        plane(...local(x, z, angle, offset + i * 0.71, d / 2 + 9), 0.36, 5.54, 0.047, stripe, angle)
+  }
   // Paths through the library and the four teaching courtyards.
   for (const b of data.buildings) {
     if (![96216, 98182, 99774, 96210, 84013].includes(b.id % 100000)) continue
@@ -256,7 +310,7 @@ export function grounds(scene, kit, data) {
         const px = b.x + (b.w / 2 - 24) * s,
           pz = b.z + Math.min(9, b.d / 2 - 23) * j
         if (b.x !== 0) tree(px, pz, 5.4 + rand() * 2, 'camphor')
-        flora.shrub(px + 0.79, pz + 1.18, 1.3)
+        flora.shrub(px + 0.79, pz + 1.18, 1.3, b.x === 0 ? LIBRARY_RISE : 0)
       }
   }
   // Waterside walk.
@@ -297,15 +351,24 @@ export function grounds(scene, kit, data) {
   }
   function tree(x, z, h, kind) {
     const y = ground(x, z)
-    flora.tree(x, z, h, kind, y)
-    obstacle(x, z, 0.34, 0.34, 0, h + y)
+    roadside('tree', flora.tree(x, z, h, kind, y), x, z, 0, 0.34, h, y)
   }
+  // Set utility posts outside the shuttle loop and the two main traffic lanes.
+  for (const z of [81, 116, 164, 211, 255, 288]) {
+    pole(-26, z, 0)
+    pole(19, z, 0)
+  }
+  pole(-29, 313, 0)
+  pole(23.9, 313, 0)
+  for (const x of [147, 189, 225, 258, 313, 352, 389]) pole(x, 27.7, PI / 2)
+  for (const x of [-142, -104, -68, -34]) pole(x, 284, PI / 2)
   // Frame the approach while preserving the open sight line along the main axis.
   for (let s of [-1, 1]) {
     for (let j = 0; j < 19; j++) {
       const z = 64 + 11.6 * j
       if (Math.abs(z - 194) < 6 || Math.abs(z - 246) < 5) continue
-      tree(-4 + s * 9.35, z, 6.1 + rand() * 2.7, j % 6 === 2 ? 'autumn' : 'camphor')
+      const treeX = j === 0 && s === 1 ? 7.05 : -4 + s * 9.35
+      tree(treeX, z, 6.1 + rand() * 2.7, j % 6 === 2 ? 'autumn' : 'camphor')
       if (j % 3 === 0) bench(-4 + s * 7.4, z + 4, (-s * PI) / 2)
       if (j % 2 === 0) lamp(-4 + s * 10.6, z + 4, (s * PI) / 2)
       if (Math.abs(z - 96) > 5 && z < 270) tree(-4 + s * 24.45, z, 7 + rand() * 3.5, 'camphor')
@@ -345,20 +408,18 @@ export function grounds(scene, kit, data) {
   ]) {
     tree(x, z, 7 + rand() * 3, 'willow')
   }
-  function nearRoad(x, z) {
-    for (const r of data.roads) {
+  function nearRoad(x, z, roads = data.roads) {
+    for (const r of roads) {
       const w = r.width / 2 + (r.role === 'walk' ? 1.24 : 3)
-      for (let i = 1; i < r.points.length; i++) {
-        const [a, b] = r.points[i - 1],
-          [c, d] = r.points[i],
-          u = c - a,
-          v = d - b
-        const k = T.MathUtils.clamp(((x - a) * u + (z - b) * v) / (u * u + v * v), 0, 1)
-        if ((x - a - u * k) ** 2 + (z - b - v * k) ** 2 < w * w) return true
-      }
+      for (let i = 1; i < r.points.length; i++)
+        if (distanceToSegmentSquared(x, z, r.points[i - 1], r.points[i]) < w * w) return true
     }
     return false
   }
+  // Preserve seeded placements elsewhere when the clinic loop changes.
+  // Draw the same candidates, then omit trees on the revised carriageway.
+  const survey = data.roads.map((r) => (r.surveyPoints ? { ...r, points: r.surveyPoints } : r))
+  const revised = data.roads.filter((r) => r.surveyPoints)
   for (let i = 0; i < 1950; i++) {
     const x = -280 + rand() * 720,
       z = -472 + rand() * 762
@@ -373,11 +434,11 @@ export function grounds(scene, kit, data) {
       (x > 20 && x < 131 && Math.abs(z) < 42)
     )
       continue
-    if (blocked(x, z, 5) || nearRoad(x, z) || ground(x, z) > 0) continue
+    if (blocked(x, z, 5) || nearRoad(x, z, survey) || ground(x, z) > 0) continue
     const h = 5 + rand() * 6,
       kind = rand() < 0.08 ? 'autumn' : rand() < 0.18 ? 'pine' : 'camphor',
       shrubSize = i % 3 === 0 ? 1 + rand() * 1.2 : 0
-    if (Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) continue
+    if ((Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) || nearRoad(x, z, revised)) continue
     tree(x, z, h, kind)
     if (shrubSize) flora.shrub(x + 0.87, z + 1.6, shrubSize)
   }
@@ -445,7 +506,8 @@ export function grounds(scene, kit, data) {
         }
       obstacle(x + 1.4, z, 1.83, 4.38, 0, 1.53)
     }
-  flora.finish()
+  plantDonghai(flora)
+  flora.finish(surfaces.height)
   flowers(scene, lake)
   for (const site of data.sports) {
     if (site.kind === 'soccer') continue
@@ -455,12 +517,36 @@ export function grounds(scene, kit, data) {
       .translate(site.x, 0.06, site.z)
     surfaces.add(g)
   }
-  return { waterUpdate: water, surfaceHeight: surfaces.height }
+  function surfaceHeight(x, z, altitude) {
+    if (Math.abs(x) <= 32.5 && Math.abs(z) <= 51.5 && !underLibrary(x, z)) {
+      const deck = libraryHeight(x, z)
+      if (deck !== undefined) return deck + pavilionHeight(x, z)
+    }
+    return surfaces.height(x, z, altitude)
+  }
+  function waterUpdate(time, camera) {
+    flora.update(time, camera)
+    water(time, camera)
+  }
+  return { waterUpdate, surfaceHeight }
 }
 
-function mountains(scene, kit, map) {
+// A ridge triangle can extend a full grid diagonal beyond its nearest
+// vertex. Keep that margin clear and grow the slope only outside campus.
+const ridgeWidth = 3800,
+  ridgeSteps = 300,
+  ridgeMargin = (Math.SQRT2 * ridgeWidth) / ridgeSteps + 0.1
+function ridgeClearance(x, z, boundary) {
+  if (inside(x, z, boundary)) return 0
+  let nearest = Infinity
+  for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++)
+    nearest = Math.min(nearest, distanceToSegmentSquared(x, z, boundary[i], boundary[j]))
+  return T.MathUtils.smoothstep(Math.sqrt(nearest), ridgeMargin, ridgeMargin + 54)
+}
+
+function mountains(scene, kit, map, boundary) {
   // Distant ridges surround the bowl, leaving the southern view open.
-  const geo = new T.PlaneGeometry(3800, 3800, 300, 300).rotateX(-PI / 2)
+  const geo = new T.PlaneGeometry(ridgeWidth, ridgeWidth, ridgeSteps, ridgeSteps).rotateX(-PI / 2)
   const { position: p, uv } = geo.attributes
   const colors = [],
     rand = random(2077)
@@ -482,6 +568,7 @@ function mountains(scene, kit, map) {
     y += peak(-213, -103, 152, 166) * (93 + 9 * slope + 4 * Math.sin(0.066 * x + 0.043 * z))
     y += peak(-151, -268, 163, 195) * (122 + 11 * slope + 6 * Math.cos(0.06 * x - 0.07 * z))
     y += peak(-396, 35, 121, 269) * (82 + 4 * Math.sin(0.05 * x + 0.06 * z))
+    if (y > 0 && distance < 748) y *= ridgeClearance(x, z, boundary)
     return y - 1.15
   }
   for (let i = 0; i < p.count; i++) {

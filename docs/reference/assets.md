@@ -18,11 +18,13 @@
 | [音频](../../game/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/src/client/sound.ts) 实时合成 |
 | [字体](../../game/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/src/fonts/brush-lic.txt)和 [Barlow 许可](../../game/src/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
 | Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../../game/package.json) 和[锁文件](../../game/package-lock.json) |
-| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出和舟山皮划艇，玩家指南为情人坡。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
+| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出和舟山皮划艇，玩家指南为情人坡和舟山试驾，舟山地图分册有南门同机位对照。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
 
 ## 舟山校区
 
-网页版的[舟山场景](../../game/zhoushan/)来自 sadlywo 的[浙江大学舟山校区三维漫游 v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)。南门与临湖建筑细节、玻璃百叶贴图和跳跃动作由代码生成。南门与皮划艇截图取自本项目运行画面。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+网页版的[舟山场景](../../game/zhoushan/)改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 [v3.3.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)，本次同步至 [v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。本次贡献的原创代码与文档采用本仓库的 MIT 许可。场景采用独立页面，随网页包分发。地图参考资料与估算范围见[舟山分册](../map/zhoushan.md)。
+
+南门与临湖建筑细节、玻璃百叶贴图、跳跃动作、图书馆台阶、大学精神石、树木、五款原创跑车及驾驶舱和碰撞效果均由代码生成。精神石上的文字使用设备字体绘制，未打包参考照片或额外字体。小潮使用已有角色素材，迎新对话参考[校区简介](https://www.zjucce.zju.edu.cn/zh-cn/zhoushangxiaoqu.html)与[海洋实验设施介绍](https://atc.zju.edu.cn/about/detail-18.html)。南门、海研楼旁试驾与皮划艇截图取自本项目运行画面。
 
 | 资源 | 来源和处理 |
 | --- | --- |

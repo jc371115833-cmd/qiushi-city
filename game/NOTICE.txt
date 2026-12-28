@@ -17,8 +17,10 @@ Mapzen Terrain Tiles https://github.com/tilezen/joerd/blob/master/docs/attributi
 SRTM terrain data courtesy of the U.S. Geological Survey.
 
 Selected textures from Poly Haven (CC0) https://polyhaven.com/license
-舟山校区（仅网页版）改编自 sadlywo 的浙江大学舟山校区三维漫游 v3.3.0
+舟山校区（仅网页版）改编自 sadlywo 的浙江大学舟山校区三维漫游，首次引入 v3.3.0
 https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6
+舟山地图、迎新导览、车辆与碰撞更新至 v3.7.0
+https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5
 Body and rig adapted from Casual Walker v1 by tevy.dev (CC0) https://tevy.dev/models/casual-walker
 Heads and facial textures adapted from MakeHuman hm08 and system assets (CC0)
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html

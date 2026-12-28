@@ -1,5 +1,6 @@
 import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
 import { createMissions } from './missions.js'
 import { createDisplay, loadCampus } from './display.js'
@@ -17,25 +18,28 @@ import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
 import { createKayaking } from './kayakHud.js'
 import { transport } from './ride.js'
+import { grandTourers } from './drivetrain.js'
 import { hallViews } from './halls.js'
 import { sceneryReady, sceneryTexture } from './scenery.js'
 import { GameDisplay, viewport } from '../../src/client/viewport.ts'
 import { enableStats } from '../../src/client/analytics.ts'
 import { createPedestrians } from './pedestrians.js'
-import data from './osm.json' with { type: 'json' }
+import osm from './osm.json' with { type: 'json' }
+import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
 import { pointAt, programs, relative, roomName } from './rooms.js'
-import { grounds, ground, inside } from './grounds.js'
+import { grounds, ground, inside, northCampusRoutes } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
 import { createBasketball } from './basketball.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
-import { stops } from './locations.js'
+import { starts, stops, STONE } from './locations.js'
 import { setupMap, $, icon, notify } from './ui.js'
 
+const data = northCampusRoutes(osm)
 const clamp = T.MathUtils.clamp
 const canvas = $('#world')
 const hud = $('#hud')
@@ -107,6 +111,7 @@ async function start() {
   await loader.phase('正在铺设道路与湖岸…')
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
+  buildSpiritStone(kit)
   await loader.phase('正在准备校园交通…')
   const traffic = createTraffic(scene, kit, data, surfaceHeight)
   const basketball = createBasketball(scene, data.sports, walker.root.position)
@@ -188,7 +193,7 @@ async function start() {
         const { bike, type, kayak } = rides.vehicle
         if (kayak) pitch = to === 1 ? -0.28 : -0.285
         else if (bike) pitch = to === 1 ? -0.23 : -0.145
-        else pitch = to === 0 ? -0.288 : type === 'm4' ? -0.17 : -0.13
+        else pitch = to === 0 ? -0.288 : grandTourers[type] ? -0.17 : -0.13
       }
     }
     mode = to
@@ -205,7 +210,7 @@ async function start() {
     document
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
-    const cockpit = mode === 1 && rides.vehicle?.type === 'm4'
+    const cockpit = mode === 1 && !!grandTourers[rides.vehicle?.type]
     const paddling = mode === 1 && rides.vehicle?.kayak
     camera.near = mode === 2 ? 1.4 : cockpit || paddling ? 0.042 : 0.19
     normalFov = paddling ? 76 : cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
@@ -232,13 +237,22 @@ async function start() {
     room = near = null
     deck = false
     tight = 0
-    setMode(0)
+    const reading = name === STONE.name
+    setMode(reading ? 1 : 0)
     yaw = bodyAngle = a
-    pos.set(x, surfaceHeight(x, z, height) + 0.005, z)
+    if (reading && camera.aspect < 1) {
+      // Step back on a tall screen to keep both ends of the inscription in frame.
+      pos.set(x - 2.15, surfaceHeight(x - 2.15, z, height) + 0.005, z)
+      camera.fov = 88
+      camera.updateProjectionMatrix()
+    } else {
+      pos.set(x, surfaceHeight(x, z, height) + 0.005, z)
+    }
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
     pitch = [
       -0.064, 0.068, -0.32, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
+      0.023, 0.023, -0.09,
     ][i]
     if (i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
@@ -251,7 +265,7 @@ async function start() {
       distance = 5.3
     }
     normalFov = camera.fov
-    map(x, z, yaw, true)
+    map(pos.x, pos.z, yaw, true)
     if (loading.classList.contains('done')) notify('已到达 · ' + name)
   }
   function visit(e, where) {
@@ -352,11 +366,20 @@ async function start() {
           ? 5.5
           : rides.vehicle.type === 'bus'
             ? 10.6
-            : rides.vehicle.type === 'm4'
+            : grandTourers[rides.vehicle.type]
               ? 6.8
               : 8.1
       pos.copy(rides.vehicle.position)
       lastDrag = 0
+      return
+    }
+    if (pedestrians.canTalk(pos)) {
+      keys.clear()
+      velocity.set(0, 0)
+      endPortrait()
+      social.cancel()
+      pedestrians.react(pedestrians.volunteer, 'wave', pos)
+      missions.welcome()
       return
     }
     if (deck) visit(tower, 'inside')
@@ -365,6 +388,10 @@ async function start() {
     else if (near) visit(near, 'inside')
   }
   action.onclick = interact
+  $('#hostPin').onclick = () => {
+    if (pedestrians.canTalk(pos) && !rides.label) interact()
+    else notify('走近红衣志愿者小潮，按 E 或点「和小潮聊聊」')
+  }
   const rooms = [$('#leftRoom'), $('#rightRoom')]
   function visitSide(i) {
     if (leap.airborne) return
@@ -372,22 +399,15 @@ async function start() {
   }
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
-    const label =
-      mode === 2 || basketball.playing || leap.airborne
-        ? ''
-        : basketball.label
-          ? basketball.label
-          : rides.label
-            ? rides.label
-            : deck
-              ? '返回塔内'
-              : room?.e.kind === 'tower'
-                ? '登上观景台'
-                : room
-                  ? '回到楼外'
-                  : near
-                    ? '进入' + near.name
-                    : ''
+    let label = ''
+    if (mode !== 2 && !basketball.playing && !leap.airborne) {
+      if (basketball.label || rides.label) label = basketball.label || rides.label
+      else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
+      else if (deck) label = '返回塔内'
+      else if (room?.e.kind === 'tower') label = '登上观景台'
+      else if (room) label = '回到楼外'
+      else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
+    }
     const pair = mode !== 2 && room?.e.half > 10
     const side =
       pair && room.e.hall
@@ -398,6 +418,7 @@ async function start() {
     const key = label + (room?.e.kind || '') + side
     if (key === actionKey) return
     actionKey = key
+    action.classList.toggle('hostAction', label === '和小潮聊聊')
     $('#indoor').hidden = !label
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
@@ -753,13 +774,12 @@ async function start() {
     if (near && near.kind !== 'tower') {
       const [u, z] = relative(near, pos.x, pos.z)
       if (z < 4.6 && Math.abs(u) < (near.kind === 'link' ? 3.6 : 6.35) && near.kind !== 'gate')
-        pos.y = Math.max(0.057, pos.y)
+        pos.y = Math.max(near.base - 0.007, pos.y)
     }
     if (room)
       pos.y = deck
         ? tower.base + 24.54
         : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
-    if (!room && Math.hypot(pos.x - 4, pos.z + 5) < 5.47) pos.y = 0.37
     const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
@@ -767,7 +787,8 @@ async function start() {
       normalFov +
       (mode === 0 ? tight * (67 - normalFov) : 0) +
       runBlend * 3.2 +
-      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0)
+      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0) +
+      (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
     if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
@@ -812,8 +833,8 @@ async function start() {
           pos.y + 0.94,
           pos.z - Math.cos(bodyAngle) * 0.11,
         )
-      } else if (vehicle?.type === 'm4') {
-        driverEye.set(0.37, 1.116, -0.245).applyAxisAngle(vertical, vehicle.body.rot)
+      } else if (grandTourers[vehicle?.type]) {
+        driverEye.fromArray(grandTourers[vehicle.type].eye).applyAxisAngle(vertical, vehicle.body.rot)
         camera.position.copy(pos).add(driverEye)
       } else
         camera.position.set(
@@ -865,8 +886,8 @@ async function start() {
             ? 1.51
             : vehicle.type === 'bus'
               ? 1.95
-              : vehicle.type === 'm4'
-                ? 1.14
+              : grandTourers[vehicle.type]
+                ? vehicle.model.h * 0.82
                 : 1.36
         : room?.e.hall
           ? 2.04
@@ -963,6 +984,7 @@ async function start() {
         cramped ||
         !!vehicle ||
         !!rides.label ||
+        pedestrians.canTalk(pos) ||
         !!basketball.label ||
         basketball.playing,
     )
@@ -1080,10 +1102,28 @@ async function start() {
       loading.querySelector('b').style.width = '100%'
       loading.classList.add('done')
       canvas.inert = hud.inert = false
-      if (new URLSearchParams(location.search).get('start') === 'kayak') {
-        spawn.startAt(3)
-        rides.refresh(pos, 0, false)
-        interact()
+      const start = new URLSearchParams(location.search).get('start')
+      const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
+      const index = car || start === 'south' ? 0 :
+        stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
+      if (index !== -1) {
+        spawn.startAt(index)
+        if (car) {
+          const point = rides.getPoint(false, car)
+          if (point) {
+            setPosition(point)
+            rides.refresh(pos, 0, false)
+            interact()
+          }
+        }
+        if (start === 'zhihai') {
+          const { x, z, name } = zhihaiDoor
+          setPosition({ x, z: z + 12, yaw: 0, name })
+        }
+        if (start === 'kayak') {
+          rides.refresh(pos, 0, false)
+          interact()
+        }
       } else spawn.open()
     }
     requestAnimationFrame(frame)

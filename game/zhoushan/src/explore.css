@@ -722,7 +722,7 @@
   }
 }
 /* Keep the primary actions in view. Only the list of stops scrolls when
-   there is not enough room for all fifteen rows. */
+   there is not enough room for all the rows. */
 @media (max-height: 680px) and (orientation: landscape),
        (max-width: 650px) and (orientation: portrait) {
   .startGrid {

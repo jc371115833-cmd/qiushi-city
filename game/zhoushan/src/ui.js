@@ -1,4 +1,5 @@
 import { donghaiFootprints } from './donghai.js'
+import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 const icons = {
   kayak:
@@ -39,7 +40,8 @@ export function notify(msg) {
   clearTimeout(timer)
   timer = setTimeout(() => el.classList.remove('show'), 1900)
 }
-import { stops } from './locations.js'
+import { stops, STONE } from './locations.js'
+const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
 export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
   const atlas = $('#atlas'),
     mini = $('#locator'),
@@ -132,10 +134,20 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     g.fillRect(-19, -2.5, 38, 5)
     g.restore()
     if (!isBig) {
+      for (const s of [-1, 1]) {
+        g.fillStyle = '#e3daca'
+        g.fillRect(-10.25, s * 34, 20.5, s * 17.4)
+        g.fillStyle = '#948a7c'
+        for (const z of [39, 41, 43, 47, 49, 51]) g.fillRect(-10.25, s * z, 20.5, 0.7)
+      }
       g.fillStyle = '#39594d'
       g.font = 'bold 8px Microsoft YaHei'
       g.textAlign = 'center'
-      for (const b of data.buildings) if (b.w > 39) g.fillText(b.name.replace('舟山校区', ''), b.x, b.z + 3)
+      for (const b of data.buildings) if (b.w > 39) g.fillText(buildingName(b.name), b.x, b.z + 3)
+      g.fillText('智海楼', zhihaiDoor.x, zhihaiDoor.z - 3)
+      g.fillText(STONE.name, STONE.x, STONE.z - 7)
+      g.fillStyle = '#73675a'
+      g.fillRect(STONE.x - 1, STONE.z - 3, 2, 6)
     }
     path(
       [
@@ -248,10 +260,14 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
     for (const b of [...data.buildings, ...donghaiFootprints])
-      if (b.w > 22) nearest.push([b.name.replace('舟山校区', ''), Math.hypot(b.x - x, b.z - z)])
-    if (room) $('#place').textContent = room.e.name + ' · ' + roomName(room.e, room.x, room.z, deck)
+      if (b.w > 22) nearest.push([buildingName(b.name), Math.hypot(b.x - x, b.z - z)])
+    if (room) $('#place').textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
+    else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
+      $('#place').textContent = zhihaiDoor.name
+    else if (Math.hypot(x - STONE.x, z - STONE.z) < 10)
+      $('#place').textContent = innerWidth < 650 ? STONE.name : '竺可桢 · ' + STONE.name
     else if (Math.abs(x + 4) < 32 && z > 110 && z < 263) $('#place').textContent = '校园中轴'
     else $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
   }
@@ -278,6 +294,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     row.querySelector('span').textContent = v.name
     dot.className = name
     dot.title = v.name
+    if (v.drawExotic) row.dataset.model = dot.dataset.model = v.type
     dot.textContent = i + 1
     row.onclick = dot.onclick = () => {
       atlas.close()
@@ -301,9 +318,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (cars) {
       fleet.forEach(({ row, dot, v }) => {
         const { x, z } = v.position
+        if (v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
         dot.style.left = 50 + (x - 72) / 10.56 + '%'
         dot.style.top = 50 + z / 10.56 + '%'
-        const tag = v.type === 'm4' ? '主车' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+        const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
           row.dataset.status + ' · ' + Math.round(Math.hypot(cx - x, cz - z)) + ' m'
@@ -320,7 +338,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     const rows = $('#entryList').children
     let found = 0
     entries.forEach((e, i) => {
-      const hide = !(e.name + programs[e.kind].slice(0, 3).join(' ')).toLowerCase().includes(q)
+      const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
+      const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
     })
@@ -335,20 +354,22 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     const row = document.createElement('div')
     const dot = document.createElement('button')
     const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ')
+    const name = e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
       '<button class="enter" title="直接进入' +
-      e.name +
+      name +
       '"><b><em>' +
       String(i + 1).padStart(2, '0') +
       '</em>' +
-      e.name +
+      name +
       '</b><span>' +
       label +
       '</span></button><button class="porch" title="前往' +
-      e.name +
+      name +
       '门口">门口</button>'
     dot.textContent = i + 1
-    dot.title = e.name
+    dot.title = name
+    dot.dataset.building = e.id === zhihaiDoor.id ? e.id : e.kind
     dot.style.left = 50 + (e.x - 72) / 10.56 + '%'
     dot.style.top = 50 + e.z / 10.56 + '%'
     row.querySelector('.enter').onclick = dot.onclick = () => {
