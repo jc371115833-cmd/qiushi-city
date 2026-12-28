@@ -16,7 +16,8 @@ concurrency:
 jobs:
   verify:
     name: 提交说明、游戏测试和离线打包
-    runs-on: ubuntu-latest
+    # Playwright 1.57 ships Chromium for Ubuntu 24.04. Recheck the OS when updating it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: 检出变更历史
