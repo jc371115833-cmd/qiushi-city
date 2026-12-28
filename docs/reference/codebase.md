@@ -46,7 +46,7 @@
 
 舟山共有三个存档键，其中两个由 [progress.js](../../game/areas/zhoushan/src/progress.js) 管理。[选角页](../../game/areas/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
 
-[地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。新增地点时同步[统计名称表](#可选的游玩统计)。
+[地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。回退到 v1.4.0 时，旧版不识别这三个新锚点，会在选角页默认选中南门。只打开页面再回到新版，新锚点仍在。若用旧版从南门出发并成功保存，下一次启动就以南门为准。新增地点时同步[统计名称表](#可选的游玩统计)。
 
 [委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。
 
