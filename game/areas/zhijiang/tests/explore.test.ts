@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {SIM_STEP} from '../../../engine/timing'
 import {openSlot} from '../../../platform/storage'
 import {benches,byId,buildings,obstructsCamera,projectingBays,corridor,dist,entrance,ground,hoops,nets,onField,passable,places,race,rooms,stairs,librarySteps,terrain,walkers} from '../src/campus'
 import {atHouse,houses,nextHouse,sketch} from '../src/sketches'
@@ -248,8 +249,8 @@ test('台阶只许步行，台面与脚底同高，能走过钟楼的拱门',()=
   }
   const game=play()
   game.x=82;game.z=176;game.yaw=0
-  for(let i=0;i<100;i++)game.step(.1,run)
-  assert.ok(Math.abs(game.z-106)<.001)
+  for(let i=0;i<12/SIM_STEP;i++)game.step(SIM_STEP,run)
+  assert.ok(Math.abs(game.z-106)<.5,'应能登上阶梯并穿过钟楼，在北侧平台落脚')
   assert.equal(game.height,16)
   assert.ok(!passable(88,127))
 })
@@ -469,7 +470,12 @@ test('车把回正、轮胎滚动、倒车与脚踏相位取自实际位移，�
   assert.equal(rear.rotation.x,g.rolled/.347)
   assert.equal(crank.rotation.x,phase)
   for(const p of crank.children)assert.equal(crank.rotation.x+p.rotation.x,0)
+  const before=g.rolled
+  g.step(SIM_STEP,idle)
+  assert.ok(g.rolled>before,'松开油门后单车应滑行')
+  for(let i=0;i<60;i++)g.step(SIM_STEP,{...idle,brake:true})
   const stop=g.rolled
+  assert.equal(g.speed,0)
   for(let i=0;i<10;i++)g.step(.1,idle)
   assert.ok(Math.abs(g.steer)<.00001)
   assert.equal(g.rolled,stop)
@@ -500,12 +506,13 @@ test('沿山路以实际骑行输入通过每一处计时点，重跑不抹去�
   for(const slow of [false,true]){
     game.startRace()
     let result
-    for(let i=0;i<3600&&game.checkpoint>=0;i++){
+    for(let i=0;i<180/SIM_STEP&&game.checkpoint>=0;i++){
       const p=race[game.checkpoint]
       const a=Math.atan2(p.x-game.x,game.z-p.z)-game.facing
       const turn=Math.atan2(Math.sin(a),Math.cos(a))
-      result=game.step(.05,{forward:Math.abs(turn)>.32?0:slow?.56:1,
-        right:Math.max(-1,Math.min(1,turn*4)),run:false})
+      const speed=Math.abs(turn)>.4?2.6:slow?5.5:8.5
+      result=game.step(SIM_STEP,{forward:game.speed<speed?1:0,brake:game.speed>speed+.5,
+        right:Math.max(-1,Math.min(1,turn*2.4)),run:false})
     }
     assert.equal(result,'win','卡在路标 '+game.checkpoint+' ('+game.x+','+game.z+')')
     assert.ok(game.journal.best>0)

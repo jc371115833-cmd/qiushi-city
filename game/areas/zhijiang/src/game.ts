@@ -1,5 +1,8 @@
+import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
+import {createJump} from '../../../engine/physics/jump.js'
+import {BICYCLE,driveWheels,stopWheels,type WheelState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
-import {collection,entryYaw,roomPoint,roomDepth,byId,clamp,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
+import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
   type Building,type Destination,type Point,type Rect} from './campus'
 import {goalIds,type Journal,type View} from './journal'
 import type {Subject} from './photography'
@@ -11,7 +14,7 @@ import {desk} from './screening'
 import type {Cinema} from './cinema'
 import type {Voyage} from './voyage'
 
-export type Input={forward:number,right:number,run:boolean}
+export type Input={forward:number,right:number,run:boolean,brake?:boolean}
 export function parcelPosts(b:Building){
   return [-1,1].flatMap(s=>[
     {x:b.x+s*5.47,z:b.z+1,w:.19,d:.33,h:3.11},
@@ -43,8 +46,14 @@ export class Game{
   facing=0
   pitch=.11
   speed=0
-  lift=0
-  vertical=0
+  private vx=0
+  private vz=0
+  readonly leap=createJump()
+  get lift(){return this.leap.lift}
+  readonly cycle:WheelState={
+    vx:0,vz:0,speed:0,yaw:0,steer:0,lean:0,boost:100,
+    grounded:true,braking:false,boosting:false,sliding:false,
+  }
   riding=-1
   rolled=0
   steer=0
@@ -110,7 +119,7 @@ export class Game{
   }
   get nearBike(){return this.bikes.findIndex(b=>dist(this,b)<3.8)}
   get nearBasket(){
-    if(this.inVehicle||this.room||this.lift>0)return
+    if(this.inVehicle||this.room||this.leap.airborne)return
     return hoops.find(p=>{
       const dx=this.x-p.rim.x,dz=this.z-p.rim.z
       const ux=(p.rim.x-p.x)/1.3,uz=(p.rim.z-p.z)/1.3
@@ -121,22 +130,29 @@ export class Game{
   // A marker across a bench or a wall can be close in plan view but several
   // turns away. Only finish on the same walkable or rideable surface.
   private reached(point:Point,radius:number){
-    return !this.room&&!this.lift&&dist(this,point)<radius&&clear(this,point,this.onBike)
+    return !this.room&&!this.leap.airborne&&dist(this,point)<radius&&clear(this,point,this.onBike)
   }
   get pressDesk(){
-    if(this.inVehicle||this.room||this.lift||this.checkpoint>=0)return
+    if(this.inVehicle||this.room||this.leap.airborne||this.checkpoint>=0)return
     return staff.find(s=>this.reached(byId(s.id),2.38))
   }
   get atStation(){
     const station=this.station
     return !this.inVehicle&&!!station&&this.reached(station,5)
   }
+  clearStride(){
+    this.vx=this.vz=0
+    if(!this.inVehicle)this.speed=0
+  }
   resetMotion(){
-    this.speed=this.lift=this.vertical=this.steer=0
+    this.clearStride()
+    this.leap.reset()
+    stopWheels(this.cycle)
+    this.speed=this.steer=0
     if(this.tour)this.tour.speed=0
   }
   mark(){
-    if(this.room||this.inVehicle||this.lift||!passable(this.x,this.z))return false
+    if(this.room||this.inVehicle||this.leap.airborne||!passable(this.x,this.z))return false
     const {x,z,yaw,pitch,view}=this
     this.journal.bookmark={x,z,yaw,pitch,view}
     return true
@@ -179,7 +195,7 @@ export class Game{
   // Report a race exit only when a free landing was found. Callers must
   // never cancel a timed run while the player is still pinned on the bike.
   ride():false|'bike'|'foot'|'aborted'{
-    if(this.room||this.lift>0)return false
+    if(this.room||this.leap.airborne)return false
     if(this.tour){
       // The cabin is returned when leaving the ride, so there is always
       // a clear landing inside its collision envelope.
@@ -216,7 +232,7 @@ export class Game{
       this.room=this.exit=undefined;this.firstPerson=false
     }else{
       const b=this.nearDoor
-      if(!b||this.inVehicle||this.lift>0)return false
+      if(!b||this.inVehicle||this.leap.airborne)return false
       this.exit={x:this.x,z:this.z}
       this.room=b;this.tables=furniture(b);this.pitch=.05
       const start=roomPoint(b,0,roomDepth(b)/2-1.6)
@@ -236,7 +252,8 @@ export class Game{
     return true
   }
   jump(){
-    if(!this.lift&&!this.inVehicle&&!this.room)this.vertical=4.8
+    if(!this.inVehicle&&!this.room)return this.leap.launch(this.height,false)
+    return false
   }
   startTour(){
     this.travel('gate')
@@ -245,6 +262,7 @@ export class Game{
   }
   startRace(){
     this.travel('gate')
+    this.cycle.boost=100
     this.riding=0;this.checkpoint=1;this.elapsed=0;this.yaw=this.facing=0
     this.x=race[0].x;this.z=race[0].z
     Object.assign(this.bikes[0],race[0],{yaw:0})
@@ -257,12 +275,12 @@ export class Game{
     }
     return passable(x,z,this.onBike?.57:.37,this.onBike)
   }
-  step(dt:number,input:Input){
-    const {forward,right,run}=input
+  step(dt:number,input:Input,wet=false){
+    const {forward,right,run,brake=false}=input
     this.glance=Math.max(0,this.glance-dt)
     if(this.tour){
       const ride=this.tour
-      ride.step(dt,forward,right,run)
+      ride.step(dt,forward,right,run,brake)
       this.x=ride.x;this.z=ride.z;this.speed=ride.speed
       this.facing=ride.yaw
       const offset=this.facing-this.yaw
@@ -272,41 +290,51 @@ export class Game{
     }
     // Heading is clockwise from -Z. Walk relative to the camera. On the bike
     // steering is independent of the camera so it can turn in a narrow bend.
-    let dx=0,dz=0
+    const start={x:this.x,z:this.z,y:this.height}
+    let dx:number,dz:number
     if(this.onBike){
-      const target=forward*(run?15:10)
-      const accel=forward?9:14
-      this.speed+=clamp(target-this.speed,-dt*accel,dt*accel)
-      const delta=right*dt*(2.6-Math.min(1,Math.abs(this.speed)*.07))
-      const angle=-right*Math.atan(2.38/Math.max(5.1,Math.abs(this.speed)))
-      this.steer+=(angle-this.steer)*(1-Math.exp(-12*dt))
-      this.facing+=delta
-      this.yaw+=delta
+      const bike=this.cycle
+      bike.yaw=this.facing
+      driveWheels(bike,{forward,x:right,fast:run,brake},dt,BICYCLE,'bike',true,
+        dir=>incline(start,dir,ground,.86),1,wet)
+      this.speed=bike.speed
+      this.steer=-bike.steer*.4
+      this.yaw+=bike.yaw-this.facing
+      this.facing=bike.yaw
       const offset=this.facing-this.yaw
       if(!this.glance)this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*Math.abs(this.speed))
-      dx=Math.sin(this.facing)*this.speed*dt
-      dz=-Math.cos(this.facing)*this.speed*dt
+      dx=bike.vx*dt;dz=bike.vz*dt
     }else{
-      const scale=(this.room?3:run?7:3.5)*dt/Math.max(1,Math.hypot(forward,right))
-      dx=(forward*Math.sin(this.yaw)+right*Math.cos(this.yaw))*scale
-      dz=(right*Math.sin(this.yaw)-forward*Math.cos(this.yaw))*scale
-      if(dx||dz)this.facing=Math.atan2(dx,-dz)
-      this.vertical-=dt*12
-      this.lift=Math.max(0,this.lift+this.vertical*dt)
-      if(!this.lift)this.vertical=0
+      const stride=walkStep(this.vx,this.vz,right,forward,this.yaw,run&&!this.room,this.leap.airborne,dt,
+        this.room?undefined:dir=>incline(start,dir,ground),this.room?3/WALK.speed:1)
+      this.vx=stride.vx;this.vz=stride.vz
+      dx=this.vx*dt;dz=this.vz*dt
+      if(stride.speed>.04){
+        const offset=Math.atan2(dx,-dz)-this.facing
+        this.facing+=Math.atan2(Math.sin(offset),Math.cos(offset))*(1-Math.exp(-WALK.turn*dt))
+      }
     }
-    const start={x:this.x,z:this.z}
+    // Small sweeps keep the local bridge rails, stair entrances and reading
+    // desks solid, including at top speed. Walkers can slide along a wall.
     const steps=Math.ceil(Math.hypot(dx,dz)/.18)
     for(let i=0;i<steps;i++){
       if(this.canMove(this.x+dx/steps,this.z))this.x+=dx/steps
       if(this.canMove(this.x,this.z+dz/steps))this.z+=dz/steps
     }
-    const speed=dist(start,this)/dt
     if(this.onBike){
-      this.rolled+=dist(start,this)*Math.sign(this.speed)
+      const travelled=dist(start,this)
+      this.rolled+=travelled*Math.sign(this.speed)
       Object.assign(this.bikes[this.riding],{x:this.x,z:this.z,yaw:this.facing})
-      if(speed<.05)this.speed=0
-    }else this.speed=speed
+      if(travelled<Math.hypot(dx,dz)*.6){
+        stopWheels(this.cycle)
+        this.speed=this.steer=0
+      }
+    }else{
+      const stride=clipStride(this.vx,this.vz,this.x-start.x,this.z-start.z,dt)
+      this.vx=stride.vx;this.vz=stride.vz
+      this.speed=Math.hypot(this.vx,this.vz)
+      this.leap.step(dt,this.height,!!this.room)
+    }
     if(this.checkpoint>=0){
       this.elapsed+=dt
       if(dist(this,race[this.checkpoint])<4.3&&++this.checkpoint===race.length){

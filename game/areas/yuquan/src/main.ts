@@ -38,7 +38,7 @@ import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
 import {setControlScheme} from '../../../engine/controls'
-import {FixedClock} from '../../../engine/timing'
+import {GameLoop,type SceneFrame} from '../../../engine/timing'
 import {openProfile,type Profile} from '../../../gameplay/profile'
 import {consumeArrival,arrival} from '../../../gameplay/travel'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
@@ -76,6 +76,7 @@ function errorPage(err:unknown){
   console.error(err)
   const text=String(err).toLowerCase()
   const message=err instanceof CanvasCapacityError?'无法为校园画面分配内存。请关闭其他页面后重新载入，或用系统浏览器打开。':
+    text.includes('webgl context lost')?'图形设备已断开，恢复后将重新载入。也可以刷新页面重试。':
     /webgl|context|gpu/.test(text)?'本游戏需要 WebGL 2。请在支持硬件加速的现代浏览器中打开，关闭占用显存的其他页面后再试。':
     '校园画面加载中断。请重新载入。如果仍然失败，请用系统浏览器打开。'
   window.dispatchEvent(new CustomEvent('campus-load-error',{detail:message}))
@@ -86,7 +87,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
   const {state:options,save:saveOptions}=openOptions()
-  const pace=new RenderPace(),simulation=new FixedClock()
+  const pace=new RenderPace(),loop=new GameLoop(canvas,errorPage)
   setControlScheme(profile.state.keys)
   if(hasGraphics()){
     if(graphics()==='high')options.quality='high'
@@ -94,13 +95,14 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   }
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
   const city=await createCity(canvas,options.quality,progress)
+  if(loop.stopped||el('load').classList.contains('error'))return
   const {renderer,camera}=city
   const journal=openJournal()
   const g=new Game(city.world,journal.state,options)
   const rig=new CameraRig(city,g),map=new Cartography(g,el('mini'),el('big-map'))
   const actors=new Actors(city,g),fx=new Effects(city,g)
   const sound=new AudioBus(g),hud=new Hud(g,rig,map),photo=new PhotoStudio(g,rig)
-  let home=true,now=0,last=performance.now(),background=false,look=false
+  let home=true,now=0,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
   let lastWarning:SaveStatus='ok'
   let ready=false,quality:Quality=options.quality,ratio=1,preferred=1
@@ -112,13 +114,13 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const remote=new RemoteUI(),rcMemory=new RCMemory()
   const defense=new DefenseUI(),court=new CourtUI(),swim=new SwimUI(),swimCard=new SwimCard(),hillCard=new HillCard(),cargoCard=new CargoCard()
   const opening=el('curtain')
-  const life=new LifePanel(g,city,()=>{input.clear();simulation.reset();look=false;last=performance.now()},openPhoto,
+  const life=new LifePanel(g,city,()=>{input.clear();loop.reset();look=false},openPhoto,
     ()=>profile.state.portrait?.name||'新同学')
   const mode=()=>panel.current||life.open?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()},()=>!!life.action)
   const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
-    home:()=>home,resume,clear:()=>{input.clear();simulation.reset();look=false},exit:goHome,configure,save,touch:()=>input.touch,
+    home:()=>home,resume,clear:()=>{input.clear();loop.reset();look=false},exit:goHome,configure,save,touch:()=>input.touch,
     currentOutfit:()=>profile.look-3,
     outfit:index=>{
       const status=profile.choose(index+3,profile.face)
@@ -144,8 +146,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const worldMenu=createWorldMenu({
     area:'yuquan',profile,applyPortrait:()=>actors.setAppearance(profile.look,profile.face,profile.portrait),playing:()=>!home,apply:()=>{applyProfile();saveOptions()},
     pause:open=>{
-      input.clear();simulation.reset();look=false;last=performance.now()
-      if(open)stats?.update(last,false)
+      input.clear();look=false
+      if(open)loop.pause()
+      else loop.reset()
       sound.silence(open||document.hidden)
     },
     blocked:()=>g.heatLevel?'请先摆脱追逐，再跨校旅行。':undefined,
@@ -166,6 +169,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     refreshHome(g.hasRecord||profile.state.journey.visited.includes('yuquan'),display.portraitMenu,options.volume)
   }
   const onResize=()=>{
+    if(loop.stopped)return
     if(display.resize())input.clear()
     if(home)titleControls()
     const {width:w,height:h}=viewport
@@ -215,7 +219,8 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     }
   }
   function resume(){
-    last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.hoops||!!g.swim||!!g.seminar.round
+    loop.reset()
+    el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.hoops||!!g.swim||!!g.seminar.round
     if(home)titleControls()
   }
   function goHome(){
@@ -464,34 +469,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(Math.abs(next-ratio)>.022){ratio=next;renderer.setPixelRatio(ratio);settle=1}
     performanceTime=frames=0
   }
-  let lastRender=0
-  const render=(stamp:number)=>{
-    if(!document.hidden)pace.sampleFrame(stamp)
-    if(panel.current==='lunch'||panel.current==='eagle'){
-      panel.tickArcade(stamp,background||document.hidden)
-      if(g.events.length)events()
-    }
-    if(background||worldMenu.active)return
+  function paint({dt,playing}:SceneFrame){
     const inMenu=home&&!panel.current
-    if((life.open||panel.current||photo.album||flight.reviewing)&&stamp-lastRender<110)return
-    if(inMenu&&stamp-lastRender<22)return
-    const raw=max(0,(stamp-last)*.001),dt=min(raw,.1)
-    last=stamp;lastRender=stamp
-    if(!inMenu)writeFPS(raw)
     const live=mode()
-    stats?.update(stamp,!home&&!life.open&&!rig.photo&&!photo.album&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
-    const playing=live==='game'
-    if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
-    if(playing){
-      input.look(dt)
-      simulation.advance(dt,step=>{
-        const ctrl=input.sample();look=ctrl.look
-        if(g.seminar.round)defense.control(ctrl)
-        g.tick(step,ctrl)
-        if(g.events.length)events()
-        return mode()==='game'&&!worldMenu.active
-      })
-    }else simulation.reset()
     if((playing||live==='camera')&&g.events.length)events()
     if(home){
       if(inMenu)g.crowd.update(g.p,dt,g.send,true,-1)
@@ -553,71 +533,87 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(curtain&&curtain<=.0013)endCurtain()
     if(shutter&&live==='camera'){shutter=false;photo.shutter(canvas);events()}
   }
-  let stopped=false
-  function stop(error:unknown){
-    if(stopped)return
-    stopped=true
-    input.clear();if(!home)save()
-    sound.silence(true);errorPage(error)
-  }
-  function frame(t:number){
-    if(stopped)return
-    try{render(t)}catch(error){stop(error);return}
-    requestAnimationFrame(frame)
-  }
-  // An idle title screen must not write a fresh journal or repair an old one
-  // just because the player switches tabs. Returning home already saves.
+  // An idle title screen must not create or repair a journal on tab changes.
   function checkpoint(){
     if(home||worldMenu.active&&profile.needsChoice)return
     if(g.concert)concert.pause()
     save();saveTime()
   }
-  document.addEventListener('visibilitychange',()=>{
-    if(stopped)return
-    if(panel.current==='lunch'||panel.current==='eagle')panel.tickArcade(performance.now(),true)
-    background=document.hidden
-    if(background)stats?.update(performance.now(),false)
-    sound.silence(background||worldMenu.active)
-    if(!background)reportStorage(journal.status())
-    if(background){
-      input.clear();checkpoint()
+  const arcade=()=>panel.current==='lunch'||panel.current==='eagle'
+  applyProfile()
+  resume()
+  progress(1)
+  loop.start({
+    stats,
+    clear(){input.clear();look=false},
+    playing:()=>mode()==='game'&&!worldMenu.active,
+    active:()=>!home&&!life.open&&!worldMenu.active&&!rig.photo&&!photo.album&&!flight.reviewing&&
+      (!panel.current||arcade())&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused,
+    sample(stamp){
+      if(!ready&&el('load').classList.contains('error'))return loop.stop()
+      pace.sampleFrame(stamp)
+      // The timed lunch counter and eye chart remain responsive even when
+      // the 3D background behind their panels is only drawn every 110 ms.
+      if(arcade()){
+        panel.tickArcade(stamp,worldMenu.active)
+        if(g.events.length)events()
+      }
+    },
+    interval:()=>worldMenu.active?Infinity:life.open||panel.current||photo.album||flight.reviewing?110:home?22:0,
+    before({playing,dt,delta}){
+      if(!home||panel.current)writeFPS(delta)
+      if(!life.open&&!panel.current&&!photo.album&&!flight.reviewing)now+=dt
+      if(playing)input.look(dt)
+    },
+    update(step){
+      const ctrl=input.sample();look=ctrl.look
+      if(g.seminar.round)defense.control(ctrl)
+      g.tick(step,ctrl)
+      if(g.events.length)events()
+    },
+    render(frame){
+      paint(frame)
+      if(ready||loop.stopped)return
+      window.dispatchEvent(new Event('campus-ready'))
+      el('load').classList.add('done')
+      ready=true
+      if(consumeResume('yuquan')||arrival('yuquan'))start()
+      else if(params.get('play')==='1'){
+        // The link records the initial choice. Reloading after a switch should
+        // resume the current bookmark, even in a file:// portable copy.
+        const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
+        const returning=!fromLobby&&(nav?.type==='reload'||nav?.type==='back_forward')
+        start(params.get('portrait')!=='1',undefined,returning&&journal.hasLife?null:params.get('plan'))
+      }
+      reportStorage(journal.status())
+      window.setTimeout(()=>{if(!loop.stopped)el('load').hidden=true},510)
+    },
+    blur(){g.swim?.pause(true)},
+    suspend(stamp){
+      shutter=false
+      panel.tickArcade(stamp,true)
+      sound.silence(true)
+      checkpoint()
       if(g.wave?.state==='playing')g.wave.paused=true
       g.swim?.pause(true)
       if(g.rc.run&&!g.rc.run.paused&&!g.rc.run.end){g.rc.pause(true);events()}
       if(!worldMenu.active&&mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round)panel.open('pause')
-    }
-    last=performance.now()
-  })
-  window.addEventListener('blur',()=>g.swim?.pause(true))
-  window.addEventListener('pagehide',checkpoint)
-  window.addEventListener('pageshow',event=>{
-    if(!event.persisted)return
-    profile.refresh();worldMenu.restore()
-    if(home){panel.close();applyProfile();resume()}
-    last=performance.now();simulation.reset()
-  })
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop(new Error('WebGL context lost'))})
-  canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
-  applyProfile()
-  resume()
-  progress(1)
-  render(performance.now())
-  requestAnimationFrame(()=>{
-    if(stopped||el('load').classList.contains('error'))return
-    window.dispatchEvent(new Event('campus-ready'))
-    el('load').classList.add('done')
-    ready=true;last=performance.now()
-    if(consumeResume('yuquan')||arrival('yuquan'))start()
-    else if(params.get('play')==='1'){
-      // The link records the initial choice. Reloading after a switch should
-      // resume the current bookmark, even in a file:// portable copy.
-      const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
-      const returning=!fromLobby&&(nav?.type==='reload'||nav?.type==='back_forward')
-      start(params.get('portrait')!=='1',undefined,returning&&journal.hasLife?null:params.get('plan'))
-    }
-    reportStorage(journal.status())
-    window.setTimeout(()=>{if(!stopped)el('load').hidden=true},510)
-    requestAnimationFrame(frame)
+    },
+    resume(stamp){
+      panel.tickArcade(stamp,true)
+      sound.silence(worldMenu.active)
+      reportStorage(journal.status())
+    },
+    restore(){
+      profile.refresh();worldMenu.restore()
+      if(home){panel.close();applyProfile();resume()}
+      onResize()
+    },
+    failure(){
+      ready=false
+      sound.silence(true)
+      checkpoint()
+    },
   })
   if(import.meta.env.DEV&&location.search.includes('inspect')){
     Object.assign(window,{client:{g,life,profile,worldMenu,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})

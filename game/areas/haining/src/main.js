@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createWalker } from '../../../engine/avatar/walker.js'
 import { loadPortraits } from '../../../engine/avatar/faces.js'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
-import { FixedClock } from '../../../engine/timing.ts'
+import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
 import { setControlScheme, keyLabel } from '../../../engine/controls.ts'
 import { openProfile } from '../../../gameplay/profile.ts'
 import { consumeArrival } from '../../../gameplay/travel.ts'
@@ -42,25 +42,27 @@ const saveWarning = (status) => status === 'changed' ? '另一页已更新存档
 async function start() {
   shell()
   const canvas = $('#world'), stage = $('#stage'), display = new GameDisplay(stage)
-  const profile = openProfile(area), stats = bindHome(), clock = new FixedClock()
+  const profile = openProfile(area), stats = bindHome()
+  const loop = new GameLoop(canvas, (error) => {
+    console.error(error)
+    failed('海宁校园绘制中断，请刷新或切换校区重试。')
+  })
   const { scene, camera, mobile, render, sample, resize, shadowSize } = createDisplay(canvas, new RenderPace(), () => {
     display.resize()
     return viewport
   }, 3500)
-  let stopped = false
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault()
-    stopped = true
-    failed('图形设备中断，请刷新后重试。')
-  })
-  canvas.addEventListener('webglcontextrestored', () => location.reload())
   const eyeNear = camera.near
   const sun = new T.DirectionalLight(), ambient = new T.HemisphereLight()
   scene.add(sun, sun.target, ambient)
   sun.castShadow = true
   sun.shadow.mapSize.set(shadowSize, shadowSize)
-  Object.assign(sun.shadow.camera, { left: -64, right: 64, bottom: -64, top: 64, near: 1, far: 365 })
-  sun.shadow.camera.updateProjectionMatrix()
+  function shadowFrame(aerial) {
+    const span = aerial ? 530 : 64
+    if (sun.shadow.camera.right === span) return
+    Object.assign(sun.shadow.camera, { left: -span, right: span, bottom: -span, top: span, near: 1, far: aerial ? 2000 : 620 })
+    sun.shadow.camera.updateProjectionMatrix()
+  }
+  shadowFrame(false)
   sun.shadow.normalBias = 0.037
   sun.shadow.bias = -0.00013
   const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
@@ -68,19 +70,22 @@ async function start() {
   const walker = createWalker(scene)
   const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, loadPortraits()])
   await sceneryReady()
-  if (stopped || document.documentElement.classList.contains('failed')) return
+  if (loop.stopped || document.documentElement.classList.contains('failed')) return loop.stop()
 
   const ornaments = landmarks(land.district, land.kit, model.flagRuns)
   const illuminate = illuminateLake(land.district, land.water)
   const day = campusDay({ scene, ...land, sun, ambient, mobile, profile })
   const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify)
   const surveyor = survey(camera, canvas, () => {
+    camera.near = eyeNear
+    camera.updateProjectionMatrix()
     $('#home').hidden = !title
     $('#hud').hidden = title
     if (!title) focusGame(canvas)
   })
   const update = hud(book, player, prompt)
-  let title = true, hidden = false, last = performance.now(), previousHud = -1, elapsed = 0
+  const homeFocus = new T.Vector3(321 * metres, 0, 322 * metres)
+  let title = true, hidden = false, previousHud = -1, elapsed = 0
   let ui, map, input, pause, menu, resized = false
   const lake = showcase({
     stage, camera, book, photograph,
@@ -91,17 +96,19 @@ async function start() {
     leave() {
       previousHud = -1
       $('#hud').hidden = hidden
-      if (stopped || document.hidden) day.tick(0, false)
+      if (loop.stopped || document.hidden) day.tick(0, false)
       else { paint(0, false); focusGame(canvas) }
     },
   })
   const active = () => !title && !surveyor.active && !lake.show.active &&
     !photo.active && !document.hidden && !document.querySelector('dialog[open]')
-  function freeze() {
+  function clear() {
     input.clear()
     player.freeze()
-    clock.reset()
-    stats?.update(performance.now(), false)
+  }
+  function freeze() {
+    clear()
+    loop.pause()
     $('#toast').hidden = true
   }
   function visit(id) {
@@ -139,7 +146,7 @@ async function start() {
     apply()
   }
   function go(point) {
-    player.travel(point)
+    player.travel(point, camera.aspect)
     previousHud = -1
     notify('抵达 · ' + (point.name ?? '个人存点'))
     focusGame(canvas)
@@ -182,10 +189,10 @@ async function start() {
       distance(player, shore) < 2.8 && ground.clear(player, shore)
   }
   function prompt() {
-    if (player.bike) return { dialogue: '', vehicle: '下车' }
+    if (player.bike) return { dialogue: '', vehicle: player.view === 2 ? '' : '下车' }
     const lamp = player.lamp()
     const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
-    return { dialogue, vehicle: player.nearBike() ? '骑上单车' : '' }
+    return { dialogue, vehicle: player.view !== 2 && player.nearBike() ? '骑单车' : '' }
   }
   // The lake show has a scripted camera and its own P shortcut. Keep the
   // instantaneous clean JPEG here; free-roam photos use the shared album.
@@ -220,7 +227,7 @@ async function start() {
       case 'travel': case 'settings': case 'character': return world(id)
       case 'weather': return world('settings')
       case 'escape':
-        if (player.portrait) { player.portrait = null; return }
+        if (player.portrait) return action('selfie')
         if (hidden) { hidden = false; $('#hud').hidden = false; return }
         freeze()
         return pause.open()
@@ -228,26 +235,39 @@ async function start() {
       case 'garage': return map.show(undefined, 'fleet')
       case 'buildings': return map.show(undefined, 'building')
       case 'map': return map.show()
-      case 'selfie': return player.selfie()
+      case 'selfie':
+        if (player.view === 2 && !player.bike) action('view0')
+        player.selfie()
+        // P can freeze the HUD before the next throttled refresh.
+        return update()
       case 'photo':
         if (!active()) return
-        player.draw(0, camera)
+        player.draw(0, camera, day.evening || day.isNight)
+        update() // The camera may have backed out of a blocked portrait.
         map.assist(false)
         return photo.open()
       case 'show': if (active()) lake.start(); return
-      case 'perspective': case 'view0': case 'view1': case 'view2':
+      case 'perspective': case 'view0': case 'view1': case 'view2': {
+        const mode = id === 'perspective' ? (player.view + 1) % 3 : Number(id.at(-1))
+        if ((player.view === 2) !== (mode === 2)) input.clear()
         player.portrait = null
-        player.view = id === 'perspective' ? (player.view + 1) % 3 : Number(id.at(-1))
-        profile.update({ camera: player.view })
+        player.view = mode
+        previousHud = -1
+        profile.update({ camera: mode })
         return
-      case 'mount': return player.mount()
+      }
+      case 'mount':
+        if (player.view === 2) action('view0')
+        input.clear()
+        previousHud = -1
+        return player.mount()
       case 'jump': return player.jump()
       case 'interact': {
         const site = player.lamp()
         if (site >= 0) return ui.play(site)
         if (atLake()) return lake.start()
         if (player.canTalk() && player.greet()) return ui.journal()
-        if (player.bike || player.nearBike()) return player.mount()
+        if (player.bike || player.nearBike()) return action('mount')
         return
       }
       case 'pin': {
@@ -295,75 +315,49 @@ async function start() {
     if (e.code === 'KeyU') $('#camera-nav').hidden = !$('#camera-nav').hidden
   })
   function suspend() {
-    freeze()
     if (!title && !menu.active) { save(); profile.save() }
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) suspend()
-    else last = performance.now()
-  })
-  window.addEventListener('pagehide', () => { photo.close(); lake.close(); suspend() })
-  window.addEventListener('pageshow', (e) => {
-    if (!e.persisted) return
+  // A simple tab switch keeps the shot or lantern puzzle. Leaving the page
+  // closes temporary cameras before the browser takes its history snapshot.
+  function closeCameras() { photo.close(); lake.close() }
+  window.addEventListener('pagehide', closeCameras)
+  function restore() {
     pause.close()
     profile.refresh()
     menu.restore()
     apply()
-  })
-  function draw(now) {
-    if (stopped || document.documentElement.classList.contains('failed')) return
-    requestAnimationFrame(draw)
-    if (document.hidden || (title && !surveyor.active && now - last < 39)) return
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
-    last = now
-    const moving = active()
-    if (!title) stats?.update(now, moving)
-    if (photo.active) {
-      photo.frame(render, resized, dt)
-      resized = false
-      return
-    }
-    if (moving) {
-      sample(now, dt)
-      clock.advance(dt, (step) => player.tick(step, input.read(step)))
-    }
-    // A resize clears the backing buffer even when a modal pauses play.
-    if (!title && !moving && !surveyor.active && !menu.active && !resized && !lake.show.active) return
-    resized = false
-    paint(dt, moving, now)
   }
   function paint(dt, moving, now = performance.now()) {
     const screening = lake.show.active
     const tick = moving || title || (screening && !lake.show.paused) ? dt : 0
     elapsed += tick
     const overview = title || surveyor.active || screening
-    day.tick(moving ? dt : 0, screening)
+    if (!moving) day.tick(0, screening)
+    const aerial = !overview && player.view === 2
     if (overview) {
-      if (camera.fov !== 56) { camera.fov = 56; camera.updateProjectionMatrix() }
+      const near = surveyor.active ? Math.max(eyeNear, (camera.position.y - 60) / 16) : eyeNear
+      if (camera.fov !== 56 || camera.near !== near) {
+        camera.fov = 56
+        camera.near = near
+        camera.updateProjectionMatrix()
+      }
       if (screening) lake.draw(tick)
       else if (!surveyor.active) surveyor.home(elapsed)
-      walker.root.visible = false
+      player.hide()
     } else {
-      player.draw(tick, camera)
+      player.draw(tick, camera, day.evening || day.isNight)
       if (now - previousHud >= 90 || previousHud < 0) { map.update(now); update(); previousHud = now }
     }
-    map.assist(!overview && !hidden && !player.portrait)
-    const focus = screening ? lake.focus : surveyor.focus
-    const x = focus ? focus.x / metres : title ? 321 : player.x
-    const z = focus ? focus.z / metres : title ? 322 : player.z
-    sun.target.position.set(Math.round(x * metres), 0, Math.round(z * metres))
-    sun.position.copy(sun.target.position).add(new T.Vector3(-75, day.evening ? 37 : 102, 68))
-    day.draw(tick, camera, overview || player.view === 2, false)
-    land.update(camera, sun, elapsed, day.isNight, day.evening, screening)
+    map.assist(!overview && !aerial && !hidden && !player.portrait)
+    const focus = screening ? lake.focus : surveyor.focus ?? (title ? homeFocus : aerial ? player.fly.target : walker.root.position)
+    shadowFrame(aerial)
+    day.placeSun(focus, aerial)
+    day.draw(tick, camera, overview || aerial, false)
+    land.update(camera, sun, elapsed, day, screening)
     ornaments(Number($('#clock').dataset.minute), elapsed, book.best, day.isNight)
     illuminate(lake.show, camera, book.best, day.isNight, elapsed)
     // The shared fog is tuned for eye height. At the 1.26 km overhead
     // survey position it would otherwise hide nearly the entire plan.
-    const near = surveyor.active ? Math.max(eyeNear, (camera.position.y - 60) / 16) : eyeNear
-    if (camera.near !== near) {
-      camera.near = near
-      camera.updateProjectionMatrix()
-    }
     const density = scene.fog.density
     if (surveyor.active) scene.fog.density = Math.min(density, 0.16 / Math.max(1, camera.position.y))
     render()
@@ -376,10 +370,34 @@ async function start() {
     const surveyView = new URLSearchParams(location.search).get('survey')
     if (surveyView !== null) action('survey', surveyView)
   }
-  draw(performance.now() + 40)
-  window.dispatchEvent(new Event('campus-ready'))
-  $('[data-boot]').classList.add('done')
-  $('[data-boot]').hidden = true
+  let ready = false
+  loop.start({
+    stats, clear, playing: active, active: playing => playing,
+    suspend, restore,
+    resume() { resized = true },
+    failure() { closeCameras(); suspend() },
+    interval() {
+      if (document.documentElement.classList.contains('failed')) { loop.stop(); return Infinity }
+      if (resized || surveyor.active || lake.show.active || photo.active) return 0
+      if (title) return 39
+      return !menu.active && document.querySelector('dialog[open]') ? Infinity : 0
+    },
+    before({ playing, stamp, delta }) { if (playing) sample(stamp, delta) },
+    update(step) {
+      day.tick(step, false)
+      player.tick(step, input.read(step))
+    },
+    render({ playing, stamp, dt }, steps) {
+      if (photo.active) photo.frame(render, resized, dt)
+      else if (!playing || steps || resized || previousHud < 0) paint(playing ? steps * SIM_STEP : dt, playing, stamp)
+      resized = false
+      if (ready) return
+      ready = true
+      window.dispatchEvent(new Event('campus-ready'))
+      $('[data-boot]').classList.add('done')
+      $('[data-boot]').hidden = true
+    },
+  })
 }
 
 start().catch((error) => {

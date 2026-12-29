@@ -199,3 +199,28 @@
   bottom: calc(var(--safe-b) + var(--t) * 1.43);
   transform: none;
 }
+
+/* On a bicycle the sprint, brake and dismount buttons occupy the same
+   thumb arc as their counterparts in the campus with the full garage. */
+.touch #hud.riding-bike #run { bottom: calc(var(--t) * 1.27) }
+.touch #hud.riding-bike #indoor {
+  right: calc(var(--safe-r) + var(--t) * 2.49);
+  bottom: calc(var(--safe-b) + var(--t) * .087);
+}
+.touch #hud.riding-bike #action {
+  width: var(--t);
+  height: var(--t);
+  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.1;
+  background: #102533bb;
+  color: white;
+  border: 1px solid #ffffff96;
+  border-radius: 50%;
+}
+@container (max-width: 510px) and (orientation: landscape) {
+  .touch #hud.riding-bike .gauge .fuel { width: 65px; gap: 2px }
+  .touch #hud.riding-bike .gauge { padding-inline: 8px }
+}

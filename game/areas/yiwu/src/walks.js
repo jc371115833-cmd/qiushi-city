@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { clearPath } from '../../../gameplay/roaming/encounters.js'
-import { beginWalk, walkJournal, walkRoutes } from './walkRules.js'
+import { beginWalk, walkJournal, walkLens, walkRoutes } from './walkRules.js'
 import { exhibit } from './cities.js'
 import { walkGallery } from './walkSigns.js'
 import { stationName, tr } from './language.js'
@@ -182,15 +182,21 @@ export function createWalks({ scene, campus, slot, people, surfaceHeight, walls,
       <small>${footer}</small>
     </div>`
   }
+  // Keep both clocks in view when the guide leaves. Restore the regular
+  // lens gradually as the visitor moves away from the finished artwork.
+  function framing() {
+    if (trip) return 1
+    if (!lastView) return 0
+    const d = Math.hypot(player.x-lastView.x,player.z-lastView.z)
+    if (d >= 5) lastView = null
+    return Math.max(0,Math.min(1,(5-d)/3))
+  }
   return {
-    // Do not cut a completed pair of clocks in half when the guide leaves.
-    // Blend back to the normal zoom as the visitor moves away.
-    get framing() {
-      if (trip) return 1
-      if (!lastView) return 0
-      const d = Math.hypot(player.x-lastView.x,player.z-lastView.z)
-      if (d >= 5) lastView = null
-      return Math.max(0,Math.min(1,(5-d)/3))
+    pace: 2.6,
+    departure: () => tr('将结束本次同行，已选的图案会保留。', 'This walk will end. Your design will be kept.'),
+    viewFov(normal, aspect) {
+      const weight = framing()
+      return weight ? normal + (walkLens(aspect) - normal) * weight : normal
     },
     checkpoint: journal.checkpoint,
     get active() { return !!trip },

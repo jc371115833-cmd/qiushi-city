@@ -1,5 +1,5 @@
-import {driveWheels} from '../../../../engine/physics/wheels'
-import {WALK,jumpRise,strideBlend,walkSpeed} from '../../../../engine/physics/walking'
+import {driveWheels,forwardSpeed,stopWheels} from '../../../../engine/physics/wheels'
+import {WALK,jumpRise,walkStep} from '../../../../engine/physics/walking'
 import type {Player,Controls,Ride,Dispatch} from '../state'
 import {inShallows} from '../world/scenery/jadePond'
 import {standFloor} from '../world/sports/stadium'
@@ -37,11 +37,14 @@ export function startGlide(p:Player,height=0){
   p.y=max(height,p.y);p.vy=height>5?-.4:15
   p.vx=sin(p.yaw)*18;p.vz=-cos(p.yaw)*18;p.speed=18;p.air=0
   p.action='none';p.motion=0;p.airStart={x:p.x,z:p.z};p.steer=0;p.tilt=0;p.lean=0
+  p.braking=p.sliding=p.boosting=false
 }
 export function stopPlayer(p:Player){
-  p.vx=p.vy=p.vz=p.steer=p.lean=p.tilt=p.speed=p.motion=p.air=p.flip=0
-  p.braking=p.boosting=p.gliding=p.sliding=false
+  stopWheels(p)
+  p.vy=p.tilt=p.motion=p.air=p.flip=0
+  p.gliding=false
   p.action='none';p.grounded=true;p.y=groundY(p.x,p.z);p.stuck=0
+  p.jumpLock=p.padLock=0
 }
 export const radiusOf=(p:Player)=>p.ride?max(.386,vehicleSpecs[p.ride.kind].width*.5):.32
 export const speedOf=(p:Player)=>hypot(p.vx,p.vz)
@@ -56,7 +59,10 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   const prevBoost=p.boosting,oldSpeed=speedOf(p),lastX=p.x,lastZ=p.z
   const input=clamp(hypot(c.forward,c.x))
   let impact=0,land=0,groundTag='',edge=false,liftOff=false
-  p.jumpLock=max(0,p.jumpLock-dt);p.padLock=max(0,p.padLock-dt)
+  // Take-off is requested at the start of the tick, before advancing
+  // the landing timer, just as in createJump.launch.
+  const canJump=p.grounded&&!p.jumpLock
+  p.jumpLock=p.jumpLock>dt+1e-9?p.jumpLock-dt:0;p.padLock=max(0,p.padLock-dt)
   if(p.motion>0){p.motion-=dt;if(p.motion<=0)p.action='none'}
   if(p.action==='bench'&&(input>.1||c.jump)){p.action='none';p.motion=0}
   p.sliding=false;p.braking=false
@@ -82,17 +88,16 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   }else{
     p.lean=ease(p.lean,0,15,dt);p.boosting=false;p.steer=0
     p.boost=clamp(p.boost+dt*12,0,100)
-    const dir=c.yaw+Math.atan2(c.x,c.forward)
-    // The 719-step trail times, strides and boosts are calibrated on its
-    // measured stair profile. Apply the street walking model off the steps.
-    const climb=p.grounded&&input>.01&&!(p.z< -700&&onWalk(p.x,p.z))?sin(grade(p.x,p.z,dir,WALK.slopeSpan)):0
-    const speed=input*walkSpeed(c.fast,climb)*(surge?1.48:1)*(c.aim?.56:1)
-    if(input>.01)p.yaw=turn(p.yaw,dir,WALK.turn,dt)
+    // The stair challenge has its own measured cadence. Only apply the
+    // shared hill penalty outside that course.
+    const jumping=c.jump&&canJump
+    const stride=walkStep(p.vx,p.vz,c.x,c.forward,c.yaw,c.fast,!p.grounded||jumping,dt,
+      dir=>p.z< -700&&onWalk(p.x,p.z)?0:sin(grade(p.x,p.z,dir,WALK.slopeSpan)),
+      (surge?1.48:1)*(c.aim?.56:1))
+    if(input>.01)p.yaw=turn(p.yaw,stride.dir,WALK.turn,dt)
     if(c.aim)p.yaw=turn(p.yaw,c.yaw,21,dt)
-    const k=strideBlend(input,!p.grounded,dt)
-    p.vx+=(sin(dir)*speed-p.vx)*k;p.vz+=(-cos(dir)*speed-p.vz)*k
-    p.speed=hypot(p.vx,p.vz)
-    if(c.jump&&p.grounded&&!p.jumpLock){
+    p.vx=stride.vx;p.vz=stride.vz;p.speed=stride.speed
+    if(jumping){
       p.grounded=false;p.jumpLock=WALK.jumpLock;p.vy=moon?10.1:WALK.jumpImpulse;liftOff=true
     }
     if(p.action==='dance'&&input>.1){p.action='none';p.motion=0}
@@ -173,10 +178,14 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     }
     if(p.y<=floor&&(p.vy<=0||soil>p.y+.12)){
       land=p.air;p.grounded=true;p.vy=0;p.gliding=false;p.air=0
+      if(ordinary&&land>.3)p.jumpLock=max(p.jumpLock,WALK.settle)
       if(land>.3)send({type:'sfx',name:inShallows({x:p.x,y:floor,z:p.z})?'splash':'land',vol:min(1,.28+land*.3)})
     }
   }
   if(p.grounded)p.y=floor
+  // Reflect the resolved velocity in the same tick as the contact. The
+  // speedometer and delivery thresholds should not see pre-impact speed.
+  if(!p.gliding&&(impact||edge))p.speed=ride?forwardSpeed(p):speedOf(p)
   if(!p.gliding)p.tilt=ease(p.tilt,p.grounded?tilt:clamp(p.vy*.027,-.29,.36),12,dt)
   if(p.ride){
     p.ride.x=p.x;p.ride.z=p.z;p.ride.yaw=p.yaw

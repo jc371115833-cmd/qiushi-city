@@ -44,7 +44,7 @@ export interface Profile {
   skip():SaveStatus
   stage(patch:Partial<Preferences>):void
   onChange(listener:()=>void):()=>void
-  update(patch:Partial<Preferences>):SaveStatus
+  update(patch:Partial<Preferences>,opened?:Readonly<Preferences>):SaveStatus
   save():SaveStatus
   refresh():SaveStatus
   visit():SaveStatus
@@ -148,6 +148,20 @@ function restore(raw:string|null|undefined,legacy:()=>Portrait|null):PlayerState
   }
 }
 
+type SettingsEdit={opened:Readonly<Preferences>;patch:Partial<Preferences>}
+function settingsConflict({opened,patch}:SettingsEdit,current:Preferences,next:Preferences){
+  // Time and its running mode form one choice. Automatic ticks are not edits.
+  if(patch.clock!==undefined||patch.autoTime!==undefined){
+    const matches=(p:Preferences)=>p.autoTime===current.autoTime&&(current.autoTime||p.clock===current.clock)
+    if(!matches(opened)&&!matches(next))return true
+  }
+  return preferenceKeys.some(key=>{
+    if(key==='clock'||key==='autoTime')return false
+    const seasonal=key==='season'&&(patch.weather==='spring'||patch.weather==='fall')
+    return (patch[key]!==undefined||seasonal)&&current[key]!==opened[key]&&current[key]!==next[key]
+  })
+}
+
 const sameOutfit=(a:PlayerState,b:PlayerState)=>a.choice===b.choice&&a.look===b.look&&a.face===b.face&&
   (a.portrait===b.portrait||JSON.stringify(a.portrait)===JSON.stringify(b.portrait))
 function reconcile(base:PlayerState,local:PlayerState,remote:PlayerState,drifting:boolean):PlayerState|undefined{
@@ -227,8 +241,12 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
   const currentFace=()=>state.choice!=='shared'&&state.portrait&&!state.portrait.original?state.portrait.base:
     faces.findIndex(f=>f.id===current().face)
 
-  function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'='save'):SaveStatus{
+  function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'|SettingsEdit='save'):SaveStatus{
     const write=operation!=='refresh'
+    // The open controls may predate a background save, or a storage event
+    // may still be pending. Check both the merged state and unseen revisions.
+    const edit=typeof operation==='object'?operation:undefined
+    if(edit&&settingsConflict(edit,state,candidate))return 'changed'
     const raw=get(PROFILE_KEY)
     const remote=raw===undefined?undefined:snapshot(raw)
     if(raw===undefined||incomplete){
@@ -236,6 +254,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       return 'blocked'
     }
     if(!remote||(previous!=null&&raw===null)||remote.revision<base.revision)return 'changed'
+    if(edit&&raw!==previous&&settingsConflict(edit,remote,candidate))return 'changed'
     if(operation==='choose'&&!sameOutfit(remote,base)&&!sameOutfit(remote,candidate))return 'changed'
     const next=reconcile(base,candidate,remote,drifting)
     if(!next)return 'changed'
@@ -331,9 +350,14 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       listeners.add(listener)
       return ()=>{listeners.delete(listener)}
     },
-    update(patch){
+    update(patch,opened){
+      const candidate={...state,...preferences(patch,state)}
+      if(opened&&patch.autoTime===false&&patch.clock===undefined)candidate.clock=opened.clock
+      const ticking=drifting
       if(patch.clock!==undefined||patch.autoTime!==undefined)drifting=false
-      return commit({...state,...preferences(patch,state)})
+      const status=commit(candidate,opened?{opened,patch}:'save')
+      if(status==='changed'&&state!==candidate)drifting=ticking
+      return status
     },
     save:()=>commit(collect()),
     refresh:()=>commit(collect(),'refresh'),

@@ -1,3 +1,4 @@
+import { phaseAt, phaseIcon } from '../../engine/daylight'
 import { icon } from '../icons'
 import './shell.css'
 import './touch.css'
@@ -26,6 +27,7 @@ export function hudShell(slots: HudSlots) {
     <div class="top-left">
       <div class="hud-objectives">${slots.task}</div>
       ${slots.alerts ?? ''}
+      <button type="button" id="heat" data-patrol title="查看巡逻提示" hidden></button>
     </div>
     <header class="hud-tools">
       <div class="top-readout">
@@ -39,6 +41,7 @@ export function hudShell(slots: HudSlots) {
       </div>
       <nav id="touch-bar" class="tools" aria-label="快捷操作">${slots.shortcuts}</nav>
     </header>
+    <div id="approach" aria-hidden="true" hidden></div>
     ${slots.scene}
     <div id="lower-left">
       <button class="hud-radar" ${map.button} title="校园地图 M" aria-label="校园地图 M">
@@ -71,7 +74,7 @@ export function updateClock(clock: HTMLElement, hour: number, showSky = false) {
   if (Number(clock.dataset.minute) === minute) return
   clock.dataset.minute = String(minute)
   const label = String(Math.floor(minute / 60) % 24).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
-  const sky = hour < 5.5 || hour >= 19.5 ? 'moon' : hour < 7 || hour >= 17 ? 'sunset' : 'sun'
+  const sky = phaseIcon[phaseAt(hour)]
   clock.innerHTML = (showSky ? icon(sky, 16) : '') + label
   clock.setAttribute('aria-label', clock.title + ' · ' + label)
 }

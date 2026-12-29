@@ -66,10 +66,7 @@ export function createPassport(campus, slot) {
   }
   return {
     route, state, story,
-    checkpoint() {
-      const status = slot.status()
-      return status === 'blocked' ? slot.save(state) : status
-    },
+    checkpoint: () => slot.checkpoint(state),
     get goal() {
       return route[state.next] ?? null
     },

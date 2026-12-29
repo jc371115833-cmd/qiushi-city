@@ -9,10 +9,6 @@
   #tips{gap:3px}
   #tips div,#tips button{font-size:11px;padding:4px 7px}
   #tips kbd{font-size:10px;height:17px}
-  #heat{margin-top:6px}
-  #heat>div{gap:5px;font-size:11px;padding:4px 8px}
-  #heat>div svg{width:16px}
-  #heat .progress-line{margin-top:4px;height:3px}
   #messages{top:calc(var(--safe-t) + 87px)}
   #messages>div{font-size:12px;padding:6px 10px;max-width:30cqw}
   #messages>div span{font-size:11px}
@@ -39,8 +35,6 @@
   #locality{top:33%;max-width:64cqw}
   #locality b{font-size:22px}
   #locality small{font-size:11px}
-  #heat>div{font-size:11px;gap:6px;padding:6px 8px}
-  #heat>div svg{width:16px;height:16px}
   .touch #hud.chasing #lower-left{top:calc(var(--safe-t) + 131px)}
   #combo b{font-size:30px}
   #combo span{font-size:12px}

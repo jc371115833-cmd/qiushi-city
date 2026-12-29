@@ -28,6 +28,10 @@ try{
     await page.locator('#begin').click()
   }
 
+  await page.goto(url+'?start=stone',{waitUntil:'domcontentloaded'})
+  await place('大学精神石')
+  await mode(1)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).camera),0)
   await page.goto(url+'?start=south',{waitUntil:'domcontentloaded'})
   const action=name=>page.locator('#action').filter({hasText:name}).waitFor()
   await action('和小潮聊聊')

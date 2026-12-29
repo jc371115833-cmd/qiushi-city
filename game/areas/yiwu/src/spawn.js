@@ -7,8 +7,8 @@ import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from '../../../engine/avatar/appearance.js'
 import { faces, updatePortrait } from '../../../engine/avatar/faces.js'
-import { $, icon, notify } from '../../../ui/roaming/widgets.js'
-import { localOutfit, openExplorer } from '../../../gameplay/explorer.js'
+import { $, icon, notify, notifyStart } from '../../../ui/roaming/widgets.js'
+import { localOutfit, openExplorer, outfitDraft } from '../../../gameplay/explorer.js'
 
 function portrait(walker, panel) {
   const canvas = $('#preview')
@@ -120,10 +120,11 @@ function portrait(walker, panel) {
 
 export function createSpawn(walker, map, handlers) {
   const { area, profile, stops } = handlers
-  const { profile: pref, save, status } = openExplorer(area)
+  const { profile: pref, save, checkpoint } = openExplorer(area)
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
+  let fitting = outfitDraft(profile)
   let draft,
     choice,
     draftFace,
@@ -212,7 +213,7 @@ export function createSpawn(walker, map, handlers) {
       btn.setAttribute('aria-pressed', choice === j)
     })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
-    viewer.show(choice, draftFace, near, profile.state.portrait)
+    viewer.show(choice, draftFace, near, fitting.portrait)
   }
   function pick(key) {
     draft = key
@@ -232,6 +233,7 @@ export function createSpawn(walker, map, handlers) {
     marker.hidden = !custom
     if (custom) marker.title = custom.name
     profile.refresh()
+    fitting = outfitDraft(profile)
     panel.toggleAttribute('data-playing', begun)
     selected = profile.look
     face = profile.face
@@ -268,13 +270,9 @@ export function createSpawn(walker, map, handlers) {
   }
   $('#prevLook').onclick = () => changeLook(-1)
   $('#nextLook').onclick = () => changeLook(1)
-  let pendingSave = false
-  function writeAnchor() {
-    return save({ ...legacy, anchor, custom })
-  }
+  const anchorData = () => ({ ...legacy, anchor, custom })
   function persist() {
-    const result = writeAnchor()
-    pendingSave = result !== 'ok'
+    const result = save(anchorData())
     if (result === 'ok') return true
     notify(result === 'changed' ? tr('其他页面更新了存档。请刷新后再保存', 'Save updated in another tab. Refresh before saving.') : tr('浏览器未允许保存，本次漫游中仍可使用', 'Storage is unavailable. Changes last for this visit only.'))
     return false
@@ -292,17 +290,27 @@ export function createSpawn(walker, map, handlers) {
     face = profile.face
     dress(walker.root, selected, { face, portrait })
     portraitKey = signature
-    if (panel.open) {
+    if (panel.open && !fitting.edited(choice, draftFace)) {
+      fitting = outfitDraft(profile)
       show(selected, face, true)
       revealLook()
     }
   }
-  function wear() {
-    if (choice !== selected || draftFace !== face) {
-      const result = profile.choose(choice, draftFace)
-      if (result === 'changed') notify(tr('另一页已更改角色，请刷新后再换装', 'Your character changed in another tab. Refresh before changing outfits.'))
-      else legacy = localOutfit(legacy, choice, draftFace, true)
+  function wear(move = false) {
+    if (fitting.edited(choice, draftFace)) {
+      const result = fitting.submit(choice, draftFace)
+      if (result === 'changed') {
+        const refreshed = profile.refresh() === 'ok'
+        fitting = outfitDraft(profile)
+        apply()
+        show(selected, face, true)
+        revealLook()
+        notifyStart(panel, refreshed ? tr('另一页已换装，已显示最新形象。请重新选择。', 'Your outfit changed in another tab. Review the new look and try again.') : tr('档案已变化，请刷新后再换装。', 'Save changed. Refresh before changing your outfit.'))
+        return false
+      }
+      legacy = localOutfit(legacy, choice, draftFace, true)
     }
+    if (move) anchor = draft
     apply()
     // When a distant loading link used to hold focus, closing can leave
     // #begin focused for one frame. Release it before the first jump.
@@ -310,6 +318,7 @@ export function createSpawn(walker, map, handlers) {
     panel.close()
     begun = true
     handlers.beginPlay()
+    return true
   }
   function pin() {
     const here = handlers.capture()
@@ -317,7 +326,7 @@ export function createSpawn(walker, map, handlers) {
       notify(tr('请在步行状态下设置锚点', 'Stand on the ground to save your spot.'))
       return
     }
-    if (panel.open) wear()
+    if (panel.open && !wear()) return
     custom = here
     anchor = 'saved'
     if (persist()) notify(tr('已设为出生锚点 · ', 'Saved as your start · ') + custom.name)
@@ -326,14 +335,13 @@ export function createSpawn(walker, map, handlers) {
   $('#begin').onclick = () => {
     const reason = handlers.blocked()
     if (reason) { panel.close(); notify(reason); return }
-    anchor = draft
-    wear()
+    if (!wear(true)) return
     respawn()
     handlers.arrived()
     persist()
   }
   $('#outfit').onclick = () => {
-    wear()
+    if (!wear()) return
     if (persist()) notify(tr('已应用 · ', 'Updated · ') + wardrobeName(faces[face]) + ' · ' + wardrobeName(looks[selected]))
   }
   $('#saveHere').onclick = pin
@@ -361,13 +369,20 @@ export function createSpawn(walker, map, handlers) {
     apply()
     begun = true
     // Travel tickets and direct links choose this arrival, not the saved start.
-    handlers.jump(index)
+    // Match the picker: refresh preferences, frame the stop, then honour
+    // explicit camera choices without erasing a landmark's default view.
     handlers.beginPlay()
+    handlers.jump(index)
+    handlers.arrived()
   }
   function reopen() {
     begun = false
     panel.close()
     open()
   }
-  return { open, reopen, pin, respawn, startAt, apply, checkpoint: () => pendingSave ? writeAnchor() : status(), draw: dt => viewer?.draw(dt) }
+  return {
+    open, reopen, pin, respawn, startAt, apply,
+    checkpoint: () => checkpoint(anchorData()),
+    draw: dt => viewer?.draw(dt),
+  }
 }

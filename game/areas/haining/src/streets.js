@@ -57,5 +57,5 @@ export function streets(scene, walker, kit, ground) {
     paths, host: [309.2 * metres, 540 * metres, -0.4], permitted: (x, z) => ground.can(x / metres, z / metres),
   })
   social.volunteer.name = '灯影社志愿者'
-  return { cycles, social }
+  return { cycles, social, floor }
 }

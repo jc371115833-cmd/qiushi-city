@@ -106,3 +106,16 @@ test('就近复位不跨楼层，不回到传送前的落脚点', () => {
   track.clear()
   assert.equal(track.target(next), undefined)
 })
+
+test('方向相反的按键抵消该轴的触控输入，同时保留另一轴与步行镜头', () => {
+  const keys = new Set(['KeyW', 'ArrowDown', 'ShiftLeft'])
+  assert.deepEqual(moveAxes(keys, .5, .8, true), { x: .5 ** 1.52, forward: 0, fast: true })
+  keys.add('KeyA')
+  keys.add('ArrowRight')
+  assert.deepEqual(moveAxes(keys, .5, .8, true), { x: 0, forward: 0, fast: true })
+  assert.deepEqual(moveAxes(keys, .5, .8, false), { x: -1, forward: 1, fast: true })
+  assert.deepEqual(moveAxes(keys, .5, .8, false, true), { x: 0, forward: 0, fast: true })
+  keys.clear()
+  assert.deepEqual(moveAxes(keys, Infinity, NaN, false), { x: 0, forward: 0, fast: false })
+  assert.deepEqual(moveAxes(keys, -2, 3, true), { x: -1, forward: 1, fast: false })
+})

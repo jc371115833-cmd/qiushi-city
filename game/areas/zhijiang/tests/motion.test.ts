@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
+import {WALK,walkStep} from '../../../engine/physics/walking'
+import {BICYCLE,driveWheels} from '../../../engine/physics/wheels'
+import {Game} from '../src/game'
+import {restore} from '../src/journal'
+import {mountainLight} from '../src/lighting'
+
+const play=()=>new Game(restore(null))
+const walk={forward:1,right:0,run:false}
+const dash={...walk,run:true}
+const idle={...walk,forward:0}
+const close=(value:number,target:number)=>assert.ok(Math.abs(value-target)<1e-7,value+' ≠ '+target)
+
+test('钟楼平台斜向步行、起跑与松手使用统一加速曲线，转屏清空残余速度',()=>{
+  const g=play()
+  let {x,z}=g,vx=0,vz=0
+  for(const input of [walk,{...walk,right:.7},dash,idle]){
+    for(let i=0;i<12;i++){
+      const next=walkStep(vx,vz,input.right,input.forward,g.yaw,input.run,false,dt)
+      vx=next.vx;vz=next.vz
+      x+=vx*dt;z+=vz*dt
+      g.step(dt,input)
+      close(g.speed,next.speed);close(g.x,x);close(g.z,z)
+    }
+  }
+  g.clearStride()
+  g.step(dt,idle)
+  close(g.x,x);close(g.z,z)
+  assert.equal(g.speed,0)
+})
+
+test('月轮山阶梯上坡减速、下坡提速，室内仍限速且负一层不采到山坡',()=>{
+  const g=play()
+  for(const yaw of [0,Math.PI]){
+    g.travel('clock')
+    Object.assign(g,{x:82,z:162,yaw})
+    for(let i=0;i<72;i++)g.step(dt,walk)
+    assert.ok(yaw?g.speed>WALK.speed:g.speed<WALK.speed)
+  }
+  g.travel('market',true)
+  assert.ok(g.enter()&&g.changeFloor())
+  const floor=g.height
+  assert.equal(g.jump(),false)
+  for(let i=0;i<23;i++){
+    g.step(dt,dash)
+    assert.ok(g.speed<=3)
+    assert.equal(g.height,floor)
+  }
+  assert.ok(g.speed>2.5)
+})
+
+test('共享起跳、落地恢复、进门与上车互斥，切换场景不残留腾空高度',()=>{
+  const g=play()
+  assert.ok(g.jump())
+  assert.ok(g.leap.airborne)
+  assert.equal(g.ride(),false)
+  assert.equal(g.mark(),false)
+  let peak=0
+  for(let i=0;i<60&&g.leap.airborne;i++){
+    g.step(dt,idle)
+    peak=Math.max(peak,g.lift)
+  }
+  assert.ok(peak>1.1&&peak<1.13)
+  assert.equal(g.jump(),false)
+  for(let i=0;i<WALK.settle/dt;i++)g.step(dt,idle)
+  assert.ok(g.jump())
+  g.step(dt,dash)
+  g.travel('library',true)
+  assert.ok(g.enter()&&g.leap.ready)
+  assert.equal(g.lift,0)
+  assert.equal(g.speed,0)
+})
+
+test('相同输入下单车跟随统一转向与雨天抓地，按住刹车优先于冲刺，帧率不影响轨迹',()=>{
+  for(const wet of [false,true]){
+    for(const fps of [10,30,60,144]){
+      const g=play(),clock=new FixedClock()
+      assert.equal(g.ride(),'bike')
+      const state={...g.cycle,yaw:g.yaw}
+      let {x,z}=g
+      let count=0
+      for(let i=0;i<fps;i++)clock.advance(1/fps,step=>{
+        const brake=count++>=36
+        driveWheels(state,{x:.22,forward:1,fast:true,brake},dt,BICYCLE,'bike',true,()=>0,1,wet)
+        x+=state.vx*step;z+=state.vz*step
+        g.step(step,{...dash,brake,right:.22},wet)
+        close(g.x,x);close(g.z,z);close(g.yaw,state.yaw);close(g.speed,state.speed)
+        assert.equal(g.cycle.boosting,!brake)
+        assert.equal(g.cycle.braking,brake)
+      })
+      assert.equal(count,60)
+      assert.ok(g.cycle.boost<100&&g.steer<0)
+      assert.equal(g.ride(),'foot')
+      assert.equal(g.speed,0)
+      assert.ok(!g.cycle.braking&&!g.cycle.sliding&&!g.cycle.vx&&!g.cycle.vz&&!g.steer)
+    }
+  }
+})
+
+test('碰撞不穿过山路边界，重新开赛复位冲刺与车速，观光车接管后可以按住刹车',()=>{
+  const g=play()
+  g.startRace()
+  for(let i=0;i<180;i++)g.step(dt,dash)
+  assert.equal(g.speed,0)
+  assert.ok(g.z>191&&g.z<193&&g.cycle.boost<100)
+  g.startRace()
+  assert.equal(g.cycle.boost,100)
+  assert.equal(g.elapsed,0)
+  g.startTour()
+  for(let i=0;i<30;i++)g.step(dt,idle)
+  assert.ok(g.tour?.automatic&&g.speed>0)
+  for(let i=0;i<45;i++)g.step(dt,{...dash,brake:true})
+  assert.equal(g.tour?.automatic,false)
+  assert.equal(g.speed,0)
+})
+
+test('钟楼沿同一太阳轨迹逐渐入夜，写生和室内光照结束后还原之江星空',()=>{
+  const scene=new T.Scene()
+  const maps={skies:[new T.Texture(),new T.Texture(),new T.Texture()]}
+  const art={maps,glass:new T.MeshLambertMaterial(),lit:new T.MeshLambertMaterial(),lantern:new T.MeshLambertMaterial()}
+  const lighting=mountainLight(scene,art,true,true,1536)
+  assert.equal(scene.fog,lighting.fog)
+  const sun=scene.getObjectByProperty('type','DirectionalLight') as T.DirectionalLight
+  assert.equal(sun.shadow.mapSize.x,1536)
+  const focus={x:82,z:93}
+  const hour=(h:number,inside=false)=>lighting.update(h,inside,'sun',focus)
+  hour(10)
+  assert.equal(scene.background,maps.skies[0])
+  const morning=sun.position.clone()
+  hour(15)
+  assert.ok(sun.position.x<morning.x)
+  const daylight=sun.intensity
+  lighting.update(15,false,'rain',focus)
+  assert.ok(sun.intensity<daylight)
+  const dusk=hour(18)
+  assert.ok(dusk.night>0&&dusk.dusk>0)
+  const lantern=art.lantern.emissive.clone()
+  hour(21)
+  assert.equal(scene.background,maps.skies[2])
+  assert.ok(art.lantern.emissive.g>lantern.g)
+  const evening=sun.position.clone()
+  hour(21,true)
+  assert.equal(sun.intensity,0)
+  hour(10)
+  assert.equal(scene.background,maps.skies[0])
+  hour(21)
+  assert.equal(scene.background,maps.skies[2])
+  assert.ok(sun.position.equals(evening))
+  close(sun.position.distanceTo(sun.target.position),104)
+})

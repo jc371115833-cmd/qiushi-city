@@ -3,7 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from '../../engine/avatar/appearance.js'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
 import { clearPath } from './encounters.js'
-import { advancePursuit, clearAlert, ESCAPE_TIME, raiseAlert } from '../pursuit.ts'
+import { advancePursuit, clearAlert, raiseAlert } from '../pursuit.ts'
 
 const impactSpeed = 8
 const stopSeconds = 2
@@ -39,34 +39,18 @@ function makeGuard(scene, walker) {
   }
 }
 
-function makeIndicator(hud, notify, tr) {
-  const button = hud.ownerDocument.createElement('button')
-  button.type = 'button'
-  button.className = 'glass'
-  button.dataset.patrol = ''
-  button.title = tr('查看巡逻提示', 'Patrol tips')
-  Object.assign(button.style, {
-    position: 'absolute', left: '50%', top: 'clamp(86px, 24%, 166px)', transform: 'translateX(-50%)',
-    zIndex: '2', padding: '8px 12px', background: '#163247ed', color: '#fff',
-    borderBottom: '3px solid #ffbd47', borderRadius: '10px', fontVariantNumeric: 'tabular-nums',
-  })
-  button.onclick = () => notify(tr('停车等巡逻员上前劝导，或转弯避开视线。追逐结束后可继续旅行。', 'Stop for the patrol or turn out of sight. You can travel again once the pursuit ends.'))
-  hud.append(button)
-  return button
-}
-
 // A foot patrol is dispatched only for separate, high-speed impacts in free play.
 // Advance after the player vehicle and position have been updated, never while a dialog is open.
 export function createPatrol({
-  scene, walker, hud, pos, people, colliders, surfaceHeight, permitted, notify, clear, english = () => false,
+  scene, walker, alert, pos, people, colliders, surfaceHeight, permitted, notify, clear, english = () => false,
 }) {
-  const tr = (zh, en) => english?.() ? en : zh
+  const tr = (zh, en) => english() ? en : zh
   const state = { heat: 0, cooling: 0, capture: 0, seen: false }
   const target = new Vector3(), step = new Vector3(), lastPosition = new Vector3()
   const reported = new WeakSet()
   const bikes = colliders.filter(body => body.bike)
   const fallen = new Set(bikes.filter(body => body.fallen))
-  let guard, indicator, previousCar, previousSpeed = 0
+  let guard, previousCar, previousSpeed = 0
   let sinceImpact = Infinity, stop = 0, stalled = 0
 
   function sight(from, vehicle) {
@@ -111,10 +95,6 @@ export function createPatrol({
     if (!guard?.root.visible) dispatch(previousCar)
     if (!state.heat) {
       lastPosition.copy(pos)
-      indicator ??= makeIndicator(hud, notify, tr)
-      indicator.hidden = false
-      if (!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-        indicator.animate?.([{ opacity: 0 }, { opacity: 1 }], 240)
       notify(tr('连续高速碰撞 · 巡逻员出动', 'Repeated impacts · Campus patrol alerted'))
     }
     raiseAlert(state, 24)
@@ -175,7 +155,7 @@ export function createPatrol({
     sinceImpact = Infinity
     clearAlert(state)
     if (guard) guard.root.visible = false
-    if (indicator) indicator.hidden = true
+    alert()
     previousCar = undefined
     previousSpeed = 0
   }
@@ -194,6 +174,7 @@ export function createPatrol({
 
   function tick(dt, vehicle, speed, eligible = true) {
     if (!Number.isFinite(dt) || dt <= 0) return
+    const previousCapture = state.capture
     sinceImpact += dt
     if (stop > 0) {
       halt(vehicle)
@@ -219,11 +200,14 @@ export function createPatrol({
         notify(tr('巡逻员已拦停 · 请注意行人', 'Stopped by patrol · Watch for pedestrians'))
       }
     }
-    const text = stop ? tr('停车劝导 · ', 'Stopped · ') + Math.ceil(stop) + tr(' 秒', ' s')
-      : state.capture > 0 ? tr('即将拦停 · ', 'Closing in · ') + Math.round(state.capture * 100) + '%'
-        : state.seen ? tr('巡逻追逐 · ', 'Patrol · ') + Math.round(guard.root.position.distanceTo(pos)) + tr(' 米', ' m')
-          : tr('脱离视线 · ', 'Out of sight · ') + Math.floor(state.cooling / ESCAPE_TIME * 100) + '%'
-    if (indicator.textContent !== text) indicator.textContent = text
+    const p = state.seen && guard?.root.visible ? guard.root.position : null
+    alert({
+      heat: state.heat, cooling: state.cooling, capture: state.capture,
+      distance: p ? p.distanceTo(pos) : Infinity,
+      closing: !!p && state.capture > .025 && state.capture > previousCapture,
+      bearing: p ? Math.atan2(p.x - pos.x, pos.z - p.z) : undefined,
+      stopped: stop,
+    })
   }
 
   return {

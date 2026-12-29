@@ -78,3 +78,19 @@ test('钟楼、观光车、校园偏好共用同一天，设置定格和跨日�
     assert.equal(profile.state.autoTime,false)
   }
 })
+
+test('黄昏链接只预览光照，不污染手记与跨校时间，主动切换后取消预览',()=>{
+  const data=new Map<string,string>()
+  const profile=openProfile('zhijiang',k=>data.get(k)??null,(k,v)=>{data.set(k,v);return true})
+  profile.update({clock:10,autoTime:true})
+  const g=new Game(restore(null)),day=mountainTime(g,profile,'dusk')
+  day.tick(72)
+  day.stage();day.apply()
+  assert.equal(day.hour,18)
+  assert.equal(g.journal.time,0)
+  assert.equal(profile.state.clock,11)
+  day.cycle()
+  assert.equal(day.hour,21)
+  assert.equal(g.journal.time,2)
+  assert.equal(profile.state.clock,21)
+})

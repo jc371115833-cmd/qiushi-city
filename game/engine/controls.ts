@@ -101,12 +101,19 @@ export function skipShortcut(event: KeyboardEvent) {
 }
 
 export function moveAxes(keys: ReadonlySet<string>, x: number, forward: number, driving: boolean, arrows = driving) {
-  const held = (key: string, arrow: string) => Number(keys.has(key) || (arrows && keys.has(arrow)))
-  const lateral = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
-  const vertical = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
+  const held = (key: string, arrow: string) => keys.has(key) || (arrows && keys.has(arrow))
+  const right = held('KeyD', 'ArrowRight'), left = held('KeyA', 'ArrowLeft')
+  const up = held('KeyW', 'ArrowUp'), down = held('KeyS', 'ArrowDown')
+  // Opposite keys explicitly cancel that axis, even if a finger is still on
+  // the stick. The other axis stays independent for mixed input devices.
+  const side = axis(x), advance = axis(forward)
   return {
-    x: lateral || (driving ? Math.sign(x) * Math.abs(x) ** 1.52 : x),
-    forward: vertical || (driving ? Math.max(-1, Math.min(1, forward * 1.28)) : forward),
+    x: right || left ? Number(right) - Number(left) : driving ? Math.sign(side) * Math.abs(side) ** 1.52 : side,
+    forward: up || down ? Number(up) - Number(down) : driving ? axis(advance * 1.28) : advance,
     fast: keys.has('ShiftLeft') || keys.has('ShiftRight'),
   }
+}
+
+function axis(value: number) {
+  return Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0
 }

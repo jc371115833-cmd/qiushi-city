@@ -1,4 +1,6 @@
-// Shared menu copy only. Campus stories and language preferences stay local.
+import type {Phase, Weather} from '../engine/daylight'
+
+// Shared UI copy only. Campus stories and language preferences stay local.
 const labels:Record<string,string>={
   '求是之城':'Qiushi City','求是之城 · 校园手册':'Qiushi City · Campus guide',
   '手册栏目':'Guide tabs','关闭手册':'Close guide','地图':'Map',
@@ -88,6 +90,7 @@ const labels:Record<string,string>={
   '老和山长板':'Longboard','串门小白车':'Cart','落日 GT':'Sunset GT','最后一公里':'Delivery van','巡游体验车':'Patrol car','玉泉小铲':'Forklift',
   '按键方案':'Controls','统一键位':'Standard','原分校键位':'Classic','校园时钟':'Campus time','自动流逝':'Auto',
   '晴昼':'Day','黄昏':'Dusk','夜晚':'Night','天气和季节':'Weather & season','晴空':'Clear','阵雨':'Rain',
+  '薄雾':'Mist','春日':'Spring','夜间':'Night',
   '山雾':'Mist','春樱':'Blossoms','金秋':'Autumn','默认镜头':'Default view','跟随':'Follow','第一人称':'First person','远景':'Wide',
   '声音':'Audio','背景音乐':'Music','指定时刻':'Time','镜头灵敏度':'Sensitivity','音量':'Volume','静音':'Muted',
   '本校设置':'Local settings','更换键位':'Switch layout','本校操作':'Local controls','移动':'Move','空格':'Space','互动':'Interact',
@@ -103,4 +106,14 @@ const labels:Record<string,string>={
 }
 export function worldEnglish(text:string){
   return Object.hasOwn(labels,text)?labels[text]:text
+}
+
+// Daytime displays the selected weather. Dusk and night name the phase instead.
+type Climate = Weather | Exclude<Phase,'day'>
+const daytimeLabels: Record<Climate,string> = {
+  sun:'晴昼', rain:'阵雨', mist:'薄雾', spring:'春日', fall:'金秋', dusk:'黄昏', night:'夜间',
+}
+export function daytimeName(climate:Climate, tr?:(zh:string,en:string)=>string) {
+  const name = daytimeLabels[climate] ?? daytimeLabels.sun
+  return tr ? tr(name,worldEnglish(name)) : name
 }

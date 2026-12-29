@@ -9,6 +9,8 @@ try{
     const {page,key,snap,tap,finish,enter}=await live(browser,{width,height,touch,url})
     const tag='patrol'+width
     await enter()
+    assert.equal(await page.locator('#heat').count(),1)
+    assert.equal(await page.locator('button#heat[data-patrol]').count(),1)
     await page.evaluate(()=>{
       const {g,events}=client
       g.hour=21;g.options.weather='rain'

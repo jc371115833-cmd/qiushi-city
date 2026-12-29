@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Vector3 } from 'three'
+import { createDriver } from '../engine/physics/driver.js'
+
+// Only the control surface is faked. Pointer sequences use the production
+// transport, bicycle controller, gear and stamina readouts.
+function controls(t) {
+  const nodes = new Map()
+  function node(key) {
+    if (!nodes.has(key)) {
+      const classes = new Set(), fingers = new Set()
+      nodes.set(key, {
+        hidden: true,
+        classList: {
+          add: name => classes.add(name),
+          remove: name => classes.delete(name),
+          toggle: (name, value) => value ? classes.add(name) : classes.delete(name),
+          contains: name => classes.has(name),
+        },
+        querySelector: child => node(key + ' ' + child),
+        querySelectorAll: () => Array.from({ length: 14 }, (_, i) => node('bar' + i)),
+        setAttribute(name, value) { this[name] = value },
+        removeAttribute(name) { delete this[name] },
+        setPointerCapture: id => fingers.add(id),
+        hasPointerCapture: id => fingers.has(id),
+        releasePointerCapture: id => fingers.delete(id),
+        append() {},
+      })
+    }
+    return nodes.get(key)
+  }
+  const original = globalThis.document
+  t.after(() => {
+    if (original === undefined) delete globalThis.document
+    else globalThis.document = original
+  })
+  globalThis.document = { querySelector: node, createElement: node, querySelectorAll: () => [] }
+  t.mock.method(globalThis, 'setTimeout', () => 0)
+  return node
+}
+
+test('骑行优先可上车目标，双指按住、失焦、复位和下车不残留加速或刹车', async t => {
+  const node = controls(t)
+  const { transport } = await import('../ui/roaming/ride.js')
+  const bike = {
+    bike: true, name: '单车', en: 'Bicycle', position: new Vector3(0, 0, -4.8),
+    body: { x: 0, y: 0, z: -4.8, rot: Math.PI, d: 1.86, w: .74 },
+    model: { axle: .55, wheel: .345 }, speed: 0, spin: 0, phase: 0,
+  }
+  const bus = { type: 'bus', position: new Vector3(0, 0, -5.5), body: { autonomous: true, d: 8 } }
+  const driver = createDriver({
+    available: [bike], colliders: [], surfaceHeight: () => 0, chassisHeight: () => 0,
+    blocked: () => false, clearPath: () => true, accelerate: assert.fail, steeringLimit: assert.fail,
+  })
+  let english = false, translate
+  const language = {
+    tr: (zh, en) => english ? en : zh,
+    watch(update) { translate = update; update() },
+  }
+  const rides = transport({ cars: [bus] }, { ...driver, bikes: [bike] }, [], undefined, undefined, language)
+  const run = node('#run'), brake = node('#brake')
+  const press = (button, pointerId) => button.onpointerdown({ button: 0, pointerId, preventDefault() {} })
+  const pos = new Vector3()
+  const refresh = () => rides.refresh(pos, 0, null)
+  const step = () => rides.drive(1 / 60, 1, 0, false, [], false, true)
+  let taps = 0
+  rides.bindRun(() => taps++)
+  refresh()
+  assert.equal(rides.label, '接管巴士')
+  pos.set(0, -5.2, -3)
+  refresh()
+  assert.equal(rides.label, '')
+  pos.y = 0
+  refresh()
+  assert.equal(rides.label, '骑单车')
+  assert(rides.board())
+  refresh()
+  assert(node('#hud').classList.contains('riding-bike'))
+  assert.equal(node('#run span').textContent, '加速')
+  press(run, 1)
+  press(run, 2)
+  run.onpointerup({ pointerId: 1 })
+  for (let i = 0; i < 30; i++) step()
+  refresh()
+  assert(bike.sprint && bike.wet && bike.speed > 0)
+  assert.equal(node('#gear').textContent, 'BOOST')
+  assert(node('bar0').classList.contains('on') && !node('bar13').classList.contains('on'))
+  english = true
+  translate()
+  assert.equal(node('#run span').textContent, 'Boost')
+  assert.equal(node('#brake span').textContent, 'Brake')
+  assert.equal(node('#rideStatus .vehicle-name').textContent, 'Bicycle')
+  assert.equal(rides.label, 'Get off')
+  assert.ok(run.hasPointerCapture(2))
+  press(brake, 3)
+  step()
+  assert(bike.brake && !bike.cycle.boosting)
+  run.onlostpointercapture({ pointerId: 2 })
+  brake.onpointercancel({ pointerId: 3 })
+  step()
+  assert(!bike.sprint && !bike.brake)
+  press(run, 4)
+  press(brake, 5)
+  const point = bike.position.clone(), boost = bike.cycle.boost
+  assert(bike.speed > 0 && boost < 100)
+  rides.refresh(pos, 2, null)
+  assert(!run.hasPointerCapture(4) && !brake.hasPointerCapture(5))
+  assert(!bike.speed && !bike.brake && !bike.sprint)
+  assert.equal(bike.cycle.boost, boost)
+  refresh()
+  for (let i = 0; i < 60; i++) rides.drive(1 / 60, 0, 0, false, [])
+  assert.equal(rides.vehicle, bike)
+  assert(bike.position.equals(point))
+  press(run, 6)
+  step()
+  assert(bike.speed > 0)
+  rides.resetMotion()
+  assert(!bike.speed && !bike.sprint)
+  assert(rides.leave(true))
+  refresh()
+  run.onclick({ detail: 1 })
+  assert.equal(taps, 0)
+  assert.equal(run['aria-pressed'], 'false')
+  assert.equal(node('#run span').textContent, 'Run')
+  english = false
+  translate()
+  assert.equal(node('#run span').textContent, '跑')
+  assert(!node('#hud').classList.contains('riding-bike'))
+  press(run, 7)
+  run.onclick({ detail: 1 })
+  assert.equal(taps, 1)
+})
+
+test('航拍停艇保留六门挑战的计时、已过浮标与艇位', async t => {
+  controls(t)
+  const { transport } = await import('../ui/roaming/ride.js')
+  const { createPaddling } = await import('../areas/zhoushan/src/kayak.js')
+  const course = createPaddling(), boat = course.boats[0]
+  const rides = transport({ cars: [] }, { bikes: [] }, [], course)
+  rides.refresh(boat.position, 0, null)
+  assert(rides.board())
+  course.challenge()
+  for (let i = 0; i < 390; i++) rides.drive(1 / 60, 1, 0, false, [])
+  assert(boat.speed > 0 && course.race.next === 1)
+  const point = boat.position.clone(), race = { ...course.race }
+  rides.refresh(boat.position, 2, null)
+  assert.equal(boat.speed, 0)
+  assert.equal(rides.vehicle, boat)
+  assert.deepEqual(course.race, race)
+  rides.refresh(boat.position, 1, null)
+  rides.drive(1 / 60, 0, 0, false, [])
+  assert(boat.position.equals(point))
+  assert(course.race.next === 1 && course.race.elapsed > race.elapsed)
+})

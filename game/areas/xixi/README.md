@@ -8,7 +8,7 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 启动和输入 | [入口页面](index.html) → [校区配置](src/main.js) → [共用主循环](../../ui/notebook/play.js)。[按键](../../engine/controls.ts)由[漫游输入](../../engine/controls/roaming.ts)分发 |
+| 启动和输入 | [入口页面](index.html) → [校区配置](src/main.js) → [手记适配](../../ui/notebook/play.js) → [漫游入口](../../ui/roaming/play.js)。[按键](../../engine/controls.ts)由[漫游输入](../../engine/controls/roaming.ts)分发 |
 | 角色、时段和天气 | [选角与出生点](../../ui/roaming/spawn.js)、[时段切换](../../ui/roaming/day.js)、[夜景](../../engine/scene/night.js)和[天气](../../engine/scene/weather.js)。共用素材见[角色](../../assets/character/)与[纹理](../../assets/textures/) |
 | 地标和楼宇 | [平面数据](src/xixi.json)、[特征建筑与锚点](src/xixi.js)、[室内陈设](src/furniture.js)。共用[通行边界](../../engine/scene/campus.js)、[楼体和门厅](../../engine/scene/district.js)、[道路与景观](../../engine/scene/gardens.js) |
 | 车位与环线 | [站点和路线](src/routes.js)、[驾驶](../../gameplay/roaming/traffic.js)、[单车](../../gameplay/roaming/bikes.js) |

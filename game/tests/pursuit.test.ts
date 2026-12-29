@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnimationClip, Group, Scene, Vector3 } from 'three'
 import { advancePursuit, clearAlert, ESCAPE_TIME, raiseAlert } from '../gameplay/pursuit'
+import { createPursuitDisplay, pursuitMessage } from '../ui/hud/pursuit'
 import { createPatrol } from '../gameplay/roaming/patrol.js'
 import { launch } from '../gameplay/roaming/knockback.js'
 
@@ -52,11 +53,13 @@ function fixture(permitted = () => true) {
     action: { kind: 'wave', roll: false, elapsed: 0 },
   }
   const notices: string[] = []
-  const button = { textContent: '', hidden: true, dataset: {}, style: {}, onclick: () => {} }
-  const hud = { ownerDocument: { createElement: () => button }, append: () => {} }
+  const button = { innerHTML: '', hidden: true, onclick: () => {}, replaceChildren() { this.innerHTML = '' } }
+  const arrow = { hidden: true, style: {}, classList: { toggle() {} } }
+  const alert = createPursuitDisplay(button as unknown as HTMLButtonElement, arrow as unknown as HTMLElement,
+    message => notices.push(message))
   let releases = 0
   const patrol = createPatrol({
-    scene, walker, hud, pos, people: [person], colliders: walls, surfaceHeight: () => 0, permitted,
+    scene, walker, alert, pos, people: [person], colliders: walls, surfaceHeight: () => 0, permitted,
     notify: (message: string) => notices.push(message), clear: () => { releases++ },
   })
   const advance = (frames: number, eligible = true) => {
@@ -116,12 +119,29 @@ test('同帧撞倒多人或车棚只记一次，超过六秒的第二次碰撞�
   assert.equal(patrol.active, true)
 })
 
+test('加速拉开距离的首帧立即解除拦停提示，重新减速可以再拦停', () => {
+  const { button, vehicle, pos, begin, advance } = fixture()
+  begin()
+  for (let i = 0; i < 240 && !button.innerHTML.includes('正在拦停'); i++) advance(1)
+  assert.match(button.innerHTML, /正在拦停/)
+  advance(18)
+  vehicle.speed = 12
+  vehicle.brake = false
+  pos.z -= vehicle.speed * dt
+  advance(1)
+  assert.match(button.innerHTML, /被发现/)
+  vehicle.speed = 0
+  advance(1)
+  assert.match(button.innerHTML, /正在拦停/)
+})
+
 test('巡逻员接近后拦停两秒，暂停不计时，劝导结束才放行，重复出动复用骨架', () => {
   const { scene, patrol, button, vehicle, notices, advance, begin, releases } = fixture()
   begin()
   const guard = scene.getObjectByName('校园巡逻员')!
   assert.ok(guard.visible && guard.position.z > 10)
   assert.equal(button.hidden, false)
+  assert.match(button.innerHTML, /被发现/)
   button.onclick()
   assert.match(notices.at(-1)!, /转弯/)
   assert.match(patrol.blocked()!, /追逐/)
@@ -191,4 +211,19 @@ test('确认回标题时结束本局追逐，重开游戏不被旧巡逻状态�
   patrol.reset()
   assert.ok(!patrol.stopped && !patrol.active)
   assert.equal(patrol.blocked(), undefined)
+})
+
+test('四校巡逻提示统一等级、计时优先级和脱离视线百分比', () => {
+  const visible = { heat: 24, cooling: 0, distance: 12, capture: 0, bearing: .3 }
+  assert.equal(pursuitMessage(visible).level, 1)
+  assert.equal(pursuitMessage({ ...visible, heat: 40 }).level, 2)
+  assert.equal(pursuitMessage({ ...visible, heat: 72 }).level, 3)
+  const near = { ...visible, distance: 2, capture: .52, closing: true }
+  assert.equal(pursuitMessage(near).urgent, true)
+  assert.equal(pursuitMessage(near).percent, 52)
+  assert.equal(pursuitMessage({ ...near, stopped: 1.6 }).tally, '2 s')
+  assert.equal(pursuitMessage({ ...near, yielding: 2 }).urgent, false)
+  const escaped = pursuitMessage({ ...visible, bearing: undefined, cooling: 4 })
+  assert.equal(escaped.label, '脱离视线')
+  assert.equal(escaped.tally, '50%')
 })

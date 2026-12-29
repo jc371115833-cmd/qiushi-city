@@ -143,6 +143,17 @@ export async function testRelease({browser,hosted,analytics,data}){
   await page.locator('#challenge').filter({hasText:'计时挑战'}).waitFor()
   await page.setViewportSize({width:844,height:390})
   await snapshot('landscape')
+  if(analytics){
+    // Switch directly from a free timer to the lighthouse, without first
+    // stepping ashore. The regatta above already ended its own attempt.
+    await tap('#challenge')
+    await page.locator('#challenge').filter({hasText:'退出计时'}).waitFor()
+    await tap('#missionHub')
+    await tap('[data-mission=beacon]')
+    await page.locator('#missionHub.tracking').filter({hasText:'点亮灯塔'}).waitFor()
+    await tap('#missionHub')
+    await tap('#missionAbort')
+  }
   await tap('#personal')
   await page.locator('#start[open]').waitFor()
   await snapshot('choice')
@@ -166,10 +177,12 @@ export async function testRelease({browser,hosted,analytics,data}){
   assert.equal(await page.evaluate(()=>localStorage.getItem('yuquan.v1.journal')),null)
   if(analytics){
     assert.ok(events.length>0&&events.every(e=>e.area==='zhoushan'))
-    for(const job of ['kayak','regatta']){
+    for(const job of ['kayak','regatta','beacon']){
       const reports=events.filter(e=>e.job===job)
-      assert.deepEqual(reports.map(e=>e.event),['job_start','job_abort'])
-      assert.equal(reports[0].attempt,reports[1].attempt)
+      const attempts=new Set(reports.map(e=>e.attempt))
+      assert.equal(attempts.size,job==='kayak'?2:1,job)
+      for(const id of attempts)
+        assert.deepEqual(reports.filter(e=>e.attempt===id).map(e=>e.event),['job_start','job_abort'],job)
     }
     // These two destinations share a visit radius. Landing at the second
     // stop must not pre-register the first, even while rotating the screen.

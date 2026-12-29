@@ -7,11 +7,11 @@
 | 路径 | 维护内容 |
 | --- | --- |
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
-| [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
+| [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[浏览器调度](../../game/platform/frames.ts)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
 | [game/assets/](../../game/assets/) | 共用字体、学生模型、面容、贴图、头像及[来源](assets.md)，[目录](../../game/assets/catalog.js)按构建模式选择 |
-| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[场景手势与摇杆](../../game/engine/controls/pointer.ts)、[模拟步长](../../game/engine/timing.ts)、[路网](../../game/engine/navigation/)、[取景](../../game/engine/camera/)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
+| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[场景手势与摇杆](../../game/engine/controls/pointer.ts)、[游戏循环与模拟步长](../../game/engine/timing.ts)、[昼夜计算](../../game/engine/daylight.ts)、[路网](../../game/engine/navigation/)、[取景](../../game/engine/camera/)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
 | [game/gameplay/](../../game/gameplay/) | [档案](../../game/gameplay/profile.ts)、[跨区旅行](../../game/gameplay/travel.ts)、[履历和盖章](../../game/gameplay/journey.ts)、[追逐与脱离](../../game/gameplay/pursuit.ts)、[路线引导](../../game/gameplay/navigation/) |
-| [game/ui/](../../game/ui/) | [标题与起点](../../game/ui/menu/)、[游玩界面](../../game/ui/hud/)、[地图与搜索](../../game/ui/map/)、[任务板](../../game/ui/tasks/)、[取景框与照片](../../game/ui/photo/)、[暂停](../../game/ui/pause.ts)、[世界手册](../../game/ui/world.ts)、[舟山等四区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
+| [game/ui/](../../game/ui/) | [标题与起点](../../game/ui/menu/)、[游玩界面](../../game/ui/hud/)、[地图与搜索](../../game/ui/map/)、[任务板](../../game/ui/tasks/)、[取景框与照片](../../game/ui/photo/)、[暂停](../../game/ui/pause.ts)、[世界手册](../../game/ui/world.ts)、[漫游场景装配](../../game/ui/roaming/play.js)、[漫游循环](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
@@ -33,7 +33,7 @@
 | 要找的内容 | 文件与符号 |
 | --- | --- |
 | 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
-| 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`mode`、`act`、`render`、`events`、`checkpoint` |
+| 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`start`、`mode`、`act`、`loop.start`、`paint`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
 | 玩法配置 | [content.ts](../../game/areas/yuquan/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/areas/yuquan/src/environment.ts) 定义天气、画质及其校验 |
 | 活动规则 | [activities/](../../game/areas/yuquan/src/activities/) 下的 `sports` 运动、`delivery` 快递与叉车、`dining` 食堂、`study` 借书与答辩等、`remote` 遥控车、`concert` 演出、`flight` 教十八航拍 |
@@ -41,7 +41,7 @@
 | 地点和空间规则 | [world/](../../game/areas/yuquan/src/world/) 的 `places.ts` 管到达点、图钉和取景，`campus.ts` 注册碰撞，`shelter.ts` 判室内遮雨，`access.ts` 配置取车提示和复位出口。基础地图与高程在 [data/](../../game/areas/yuquan/src/data/) |
 | 搜索与路线 | [navigation/](../../game/areas/yuquan/src/navigation/) 的 `directory.ts` 管检索与别名，`navigation.ts` 算路径，`directions.ts` 生成转向指引，`roomRoute.ts` 处理图书馆室内，`trailMap.ts` 管山路换乘，`wayfinding.ts` 管导视牌。行人路线另见 `crowd.ts` |
 | 可见场景 | [art/](../../game/areas/yuquan/src/art/) 的 `city.ts` 组装场景，`architecture.ts` 挂建筑，`ground.ts` 铺地，`actors.ts` 管人物与车辆。[core/](../../game/areas/yuquan/src/art/core/) 存放共用网格、材质、光照和天空。启动时[加载纹理和字体](../../game/areas/yuquan/src/art/core/assets.ts)，绘制大贴图时按[画布分配策略](../../game/platform/drawing.ts)选择像素尺寸 |
-| 浏览器设备 | [client/](../../game/areas/yuquan/src/client/) 的 `input.ts`、`camera.ts`、`driverView.ts`、`sound.ts` 依次负责输入、镜头、驾驶视角和音频。视口与[渲染节奏](../../game/platform/renderPace.ts)在公共层 |
+| 浏览器设备 | [client/](../../game/areas/yuquan/src/client/) 的 `input.ts`、`camera.ts`、`driverView.ts`、`sound.ts` 依次负责输入、镜头、驾驶视角和音频。视口、[帧调度](../../game/platform/frames.ts)与[渲染节奏](../../game/platform/renderPace.ts)在公共层 |
 | 玩家界面 | [ui/](../../game/areas/yuquan/src/ui/) 的 `templates.ts`、`hud.ts`、`panels.ts` 分别负责界面模板、屏幕提示、菜单。`map/`、`games/`、`media/`、`styles/` 分别放地图、活动界面、相机与成绩卡、样式 |
 | 共用工具 | [math.ts](../../game/areas/yuquan/src/math.ts) 数学和几何，[format.ts](../../game/areas/yuquan/src/format.ts) 显示格式。[distribution.ts](../../game/areas/yuquan/src/distribution.ts) 为[网页构建](../../game/tools/build.mjs)和[手册下载](../../game/areas/yuquan/src/ui/handbook.ts)生成相同的地图数据。版本和署名由[分发模块](../../game/platform/distribution.ts)读取构建时注入的值 |
 | 验证和离线工具 | [areas/yuquan/tests/](../../game/areas/yuquan/tests/) 模拟测试与测试页面，[areas/yuquan/tools/qa/](../../game/areas/yuquan/tools/qa/) 浏览器专项，[areas/yuquan/tools/views/](../../game/areas/yuquan/tools/views/) 复拍机位，[areas/yuquan/tools/map/](../../game/areas/yuquan/tools/map/) 地图生成脚本 |
@@ -95,7 +95,7 @@
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |
 | `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
-| `yuquan.v1.options` | `Options`、`defaults()` | `openOptions()` 给出 `state` 与 `save()`，保存前读取最新设置并只合并本页修改的字段。时间锚点和自动流转同时写入 |
+| `yuquan.v1.options` | `Options`、`defaults()` | `openOptions()` 给出 `state` 与 `save()`，保留老存档的精简格式和未知字段，默认值只在读取时补足。时间与自动流转一起保存。旧预览首次改方向键或鼠标时同时写入两项。写入前再核对原文，其他页已更新时留待重试 |
 | `qiushi.avatar.v1`、`qiushi.sky.v1` | [旧角色与天气](../../game/platform/identity.ts) | 首次迁移只读。新昵称、捏脸和天气进入共享档案，保留各校预设与旧选择。换装和捏脸在同一版档案中检查并发冲突 |
 | `qiushi.graphics.v1` | [画面偏好](../../game/platform/graphics.ts) | 标准或高画质，玉泉保留原有流畅与均衡选项。天气仍用共享档案的 weather 字段。 |
 

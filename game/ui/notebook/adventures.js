@@ -251,7 +251,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       return passport.goal
     },
     update,
-    checkpoint: () => slot.status() === 'blocked' ? slot.save(state) : slot.status(),
+    checkpoint: () => slot.checkpoint(state),
     reset: refresh,
     welcome: () => open(true),
   }

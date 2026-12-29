@@ -47,7 +47,7 @@ export function activities(game:Game,selected='chime'):Board{
     switch(item.id){
       case 'ascent':return {
         item,category:'骑行计时',byline:timed?'已通过 '+progress(checkpoint-1,race.length-1)+' 个路标':best,
-        instructions:'从正门骑至图书馆，依次穿过山路上的金色路标。骑行期间暂停校时。',
+        instructions:'从正门骑至图书馆，依次穿过山路上的金色路标。按住 Shift 加速，弯前按空格刹车。骑行期间暂停校时。',
         warning:'下车、快旅或离开游戏会结束计时。最佳成绩自动保存。',
         steps:[{label:'正门出发'},{label:'沿金色路标上山'},{label:'抵达图书馆台阶'}],
         current:timed?1:undefined,

@@ -1,6 +1,6 @@
 // Campus vehicle controller by sadlywo. The host supplies road access, levels and body contacts.
 import * as T from 'three'
-import { BICYCLE, driveWheels } from './wheels.ts'
+import { BICYCLE, driveWheels, gradeSpeed, stopWheels } from './wheels.ts'
 import { incline } from './walking.ts'
 
 const PI = Math.PI
@@ -47,6 +47,25 @@ export function boardingRange(v) {
   return v.body.autonomous ? v.body.d * 0.5 + 2.85 : v.type === 'bus' ? 5 : 4.5
 }
 
+/** Stop the actual vehicle, including the bicycle's cached world velocity.
+ * Keep the course, checkpoint, pedal pose and remaining sprint energy. */
+export function resetVehicleMotion(car) {
+  car.speed = car.steer = 0
+  car.brake = false
+  if (car.kayak) {
+    car.effort = 0
+    return
+  }
+  car.signal = 0
+  car.sprint = false
+  car.lift = 0
+  car.bump = null
+  if (car.cycle) {
+    stopWheels(car.cycle)
+    car.cycle.turn = 0
+  }
+}
+
 // Local vehicle meshes face +Z, so their rotation decreases as the player's yaw increases.
 function pedal(car, dt, throttle, steer, brake, height) {
   const b = car.body
@@ -55,10 +74,16 @@ function pedal(car, dt, throttle, steer, brake, height) {
     vx: Math.sin(yaw) * car.speed, vz: -Math.cos(yaw) * car.speed, steer: 0,
     speed: car.speed, yaw, boost: 100, lean: 0, grounded: true,
   }
-  if (car.speed === 0 && state.speed !== 0) state.vx = state.vz = state.steer = 0
+  if (car.speed !== state.speed) {
+    // A collision or external halt can change longitudinal speed between
+    // ticks. Do not reapply old lateral drift or steering on the next one.
+    stopWheels(state)
+    state.vx = Math.sin(yaw) * car.speed
+    state.vz = -Math.cos(yaw) * car.speed
+  }
   state.yaw = yaw
   driveWheels(state, { forward: throttle, x: steer, brake, fast: !!car.sprint },
-    dt, BICYCLE, 'bike', true, angle => incline(b, angle, height, 0.86))
+    dt, BICYCLE, 'bike', true, angle => incline(b, angle, height, 0.86), 1, !!car.wet)
   car.speed = state.speed
   car.brake = state.braking
   car.steer = -state.steer * 0.4
@@ -88,6 +113,9 @@ export function createDriver({
   function enter(car) {
     if (active || !available.includes(car)) return false
     active = car
+    car.brake = false
+    car.sprint = false
+    car.wet = false
     car.body.driven = car.body.moving = true
     return true
   }
@@ -118,11 +146,8 @@ export function createDriver({
     if (!result && !force) return null
     if (active === car) {
       car.body.driven = car.body.moving = false
-      car.speed = car.steer = car.signal = 0
+      resetVehicleMotion(car)
       if (car.bike) car.cycle = null
-      car.lift = 0
-      car.bump = null
-      car.brake = false
       active = null
     }
     return result || car.position.clone()
@@ -133,7 +158,17 @@ export function createDriver({
       m = car.model
     const bike = car.bike
     const cycle = bike ? pedal(car, dt, throttle, steer, brake, surfaceHeight) : null
-    if (!bike) accelerate(car, dt, throttle, brake, restricted(b))
+    if (!bike) {
+      const limited = restricted(b)
+      accelerate(car, dt, throttle, brake, limited)
+      // Retain the area's gearbox, braking curve and garage speed limit.
+      // Only the component of gravity along the travel axis is shared.
+      if (car.speed && !car.brake) {
+        const slope = incline(b, Math.PI - b.rot, surfaceHeight, Math.max(0.86, m.axle))
+        const speed = gradeSpeed(car.speed, throttle, slope, dt)
+        car.speed = limited ? Math.min(speed, 12) : speed
+      }
+    }
     const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
     if (!bike) car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
     car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
@@ -166,9 +201,11 @@ export function createDriver({
         })
       ) {
         if (step.blocker) roadside?.impact(car, probe, step.blocker, false)
-        car.speed = 0
-        if (bike) car.cycle = null
-        if (car.bump) roadside?.rollOver(car, (dt * (n - i)) / n)
+        if (bike) resetVehicleMotion(car)
+        else {
+          car.speed = 0
+          if (car.bump) roadside?.rollOver(car, (dt * (n - i)) / n)
+        }
         car.brake = true
         break
       }

@@ -45,7 +45,7 @@ export function directoryRows(book, racks) {
       : lamp >= 0 ? lamps[lamp].name + (book.best[lamp] ? ' · 已点亮' : ' · 待点亮') : site.note
     return {
       site, section, index: site.index, name: site.name, at: position(site), hint,
-      number: site.bike ? undefined : number(site), terms: site.aliases,
+      number: site.bike ? undefined : number(site), terms: site.aliases, status: site.bike ? '单车' : undefined,
       symbol: site.bike ? 'bike' : entry ? 'gate' : lamp >= 0 ? 'stars' : 'pin',
       seen: book.visited.includes(site.id),
     }

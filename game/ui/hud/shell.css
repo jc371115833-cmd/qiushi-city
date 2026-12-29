@@ -329,3 +329,42 @@
 @container (max-width: 460px) and (orientation: landscape) {
   .hud-objectives .hud-route > i { display: none }
 }
+
+/* Keep patrol information beside the task even when the route is compact. */
+#heat:not([hidden]) {
+  --signal: #79dcc3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 13px;
+  background: #351b25ed;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+#heat[hidden] { display: none }
+#heat svg { color: #ff6f57 }
+#heat .off { opacity: .25 }
+#heat.escape:not([hidden]) { --signal: #71f9c7; background: #0d3934ed }
+#heat.escape svg { color: #71f9c7 }
+#heat.searching:not([hidden]) { --signal: #ffcc51; background: #392b12ed }
+#heat.searching svg { color: #ffd878 }
+#heat.danger:not([hidden]) { --signal: #ff796d }
+#heat .reading { min-width: 7.9em; font-variant-numeric: tabular-nums }
+#heat .reading b { float: right }
+#heat .patrol-progress { display: block; margin-top: 5px; height: 4px; background: #ffffff26 }
+#heat .patrol-progress i { display: block; height: 100%; background: var(--signal) }
+@container (max-height: 596px) or (orientation: portrait) {
+  #heat:not([hidden]) { margin-top: 5px; gap: 5px; padding: 4px 8px; font-size: 11px }
+  #heat svg { width: 16px; height: 16px }
+  #heat .patrol-progress { height: 3px; margin-top: 3px }
+}
+#approach{position:absolute;top:50%;left:50%;pointer-events:none;width:min(41cqh,43cqw);aspect-ratio:1;color:#ff825d}
+#approach:before,#approach:after{content:'';position:absolute;left:36%;top:0;width:28%;height:9%;background:currentColor;clip-path:polygon(0 82%,26% 35%,50% 0,74% 35%,100% 82%,70% 63%,50% 42%,30% 63%)}
+#approach:after{opacity:.46;transform:translateY(22%);background:#3a131a;z-index:-1}
+#approach.urgent{color:#ff473c}
+#approach.urgent:after{opacity:.91;transform:translateY(69%) scale(.72);background:currentColor}

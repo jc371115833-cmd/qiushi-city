@@ -12,6 +12,8 @@ import { directoryRows, journey, waypoint, photoStops, position } from '../src/n
 import { lengthOf } from '../../../gameplay/navigation/guidance.ts'
 import { matches } from '../../../ui/map/directory.ts'
 import { frameCamera } from '../../../engine/camera/roaming.ts'
+import { incline, walkStep } from '../../../engine/physics/walking.ts'
+import { SIM_STEP } from '../../../engine/timing.ts'
 
 const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
 test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均正确', () => {
@@ -189,6 +191,7 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   const rows = directoryRows(book, player.racks())
   assert.equal(rows.landmark.length, 17)
   assert.equal(rows.fleet.length, 10)
+  assert.ok(rows.fleet.every((row) => row.status === '单车'))
   assert.deepEqual(rows['全部'].filter((r) => matches(r, "Qi'er")).map((r) => r.site.id), ['bridge'])
   assert.deepEqual(rows['灯影'].map((r) => r.site.id), ['bridge', 'clock', 'college', 'lakeside'])
   assert.ok(rows.landmark[1].seen)
@@ -239,22 +242,103 @@ test('海宁导航以米显示，预览不覆盖目标，上下车重排路线�
 
 test('共用取景识别海宁 17 处机位，人像转向和推拉镜头不改变步行朝向', () => {
   const actor = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6)
-  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: actor },
-    { ride() {} }, route, () => {}, () => {})
+  const head = new T.Group()
+  head.name = 'head'
+  head.position.y = 1.55
+  actor.add(head)
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: actor, update() {} },
+    { ride() {} }, route, () => {}, assert.fail)
+  // Use the real camera and colliders without loading the crowd's animated models.
+  player.social.update = () => {}
   for (const site of places) {
     player.travel(site)
-    camera.rotation.set(0, -site.yaw, 0, 'YXZ')
+    player.draw(0, camera)
+    assert.ok(camera.position.distanceTo(actor.position) > 2, site.name)
     assert.equal(frameCamera(camera, actor).landmark(photoStops, false), site.short)
   }
+  player.travel(byId('gate'), 0.75)
+  player.draw(0, camera)
+  assert.equal(camera.fov, 68)
   const yaw = player.yaw
   player.selfie()
-  const before = player.portrait.distance
+  player.draw(0, camera)
+  const before = camera.fov
   player.turn(0.4, 0.2)
   player.zoom(-100)
   assert.equal(player.yaw, yaw)
-  assert.ok(player.portrait.distance < before)
-  player.tick(1 / 60, { forward: 1, x: 0, brake: false, fast: false })
+  player.draw(0, camera)
+  assert.ok(camera.fov < before)
+  player.tick(SIM_STEP, { forward: 1, x: 0, brake: false, fast: false })
   assert.equal(player.portrait, null)
+  player.draw(0, camera)
+  assert.equal(camera.fov, 68)
+})
+
+test('桥面坡度按米计算，上坡减速，撞到石栏后能立即反向离开', () => {
+  const root = new T.Group()
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root },
+    { ride() {} }, route, () => {}, assert.fail)
+  const axes = { forward: 1, x: 0, brake: false, fast: false }
+  const height = (x, z) => ground.height(x / metres, z / metres) * metres
+  function step(yaw) {
+    player.travel({ x: 307, z: 280, yaw })
+    const p = root.position.clone()
+    const stride = walkStep(0, 0, 0, 1, yaw, false, false, SIM_STEP, dir => incline(p, dir, height))
+    player.tick(SIM_STEP, axes)
+    const dz = root.position.z - p.z
+    assert.ok(Math.abs(dz - stride.vz * SIM_STEP) < 1e-9)
+    return Math.abs(dz)
+  }
+  assert.ok(step(Math.PI) < step(0))
+  player.travel({ x: 307, z: 322, yaw: Math.PI / 2 })
+  for (let i = 0; i < 120; i++) player.tick(SIM_STEP, axes)
+  const blocked = player.x
+  assert.ok(blocked > 308 && blocked < 309)
+  player.tick(SIM_STEP, { ...axes, forward: -1 })
+  assert.ok(player.x < blocked)
+})
+
+test('雨中双键刹车优先，环视后再回正，航拍和暂停停车且保持体力、导航与骑乘', () => {
+  const root = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6, 0.19, 3500)
+  const profile = { state: { weather: 'rain' }, ride() {} }
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root, update() {} },
+    profile, route, () => {}, () => {})
+  player.social.update = () => {}
+  player.travel(byId('gate'))
+  player.mount()
+  player.guide(byId('bridge'))
+  const bike = player.bike
+  const axes = { forward: 1, x: 0, fast: true, brake: false }
+  player.turn(0.43, 0)
+  const yaw = player.yaw
+  for (let i = 0; i < 18; i++) player.tick(SIM_STEP, axes)
+  assert.equal(player.yaw, yaw)
+  assert.ok(bike.wet && bike.cycle.boosting && bike.speed > 0)
+  const speed = bike.speed
+  player.tick(SIM_STEP, { ...axes, brake: true })
+  assert.ok(bike.brake && !bike.cycle.boosting && bike.speed < speed)
+  profile.state.weather = 'sun'
+  for (let i = 0; i < 90; i++) player.tick(SIM_STEP, axes)
+  assert.ok(!bike.wet && Math.abs(player.yaw - bike.yaw) < 0.04)
+  const parked = bike.position.clone(), remaining = bike.cycle.boost
+  player.view = 2
+  assert.ok(!bike.sprint && !bike.speed && !bike.brake && !bike.cycle.vx && !bike.cycle.vz)
+  for (let i = 0; i < 60; i++) player.tick(SIM_STEP, axes)
+  player.draw(0, camera)
+  assert.ok(player.fly.target.distanceTo(parked) > 100 && camera.near > 1)
+  assert.equal(player.goal.id, 'bridge')
+  assert.equal(player.bike, bike)
+  assert.equal(bike.cycle.boost, remaining)
+  assert.ok(bike.position.equals(parked))
+  player.view = 1
+  player.draw(0, camera)
+  assert.equal(camera.near, 0.19)
+  assert.equal(camera.fov, 69)
+  player.tick(SIM_STEP, axes)
+  player.freeze()
+  const rest = bike.position.clone()
+  player.tick(SIM_STEP, { ...axes, forward: 0, fast: false })
+  assert.ok(bike.position.equals(rest))
 })
 
 test('从南门骑车，按住奔跑会加速，松开后恢复普通骑行', () => {

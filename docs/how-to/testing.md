@@ -21,10 +21,13 @@
 
 ## 多校区变更
 
-修改标题、摇杆、地图、任务板、拍照、暂停或键位时，运行 `npm run test:interface`。[七校界面回归](../../game/tests/interface.mjs)逐校模拟竖持手机默认横屏，检查起点、楼宇和车辆列表、空搜索结果与键盘选点、导航时预览任务、取消导航、拍照、旅行和暂停返回。完整发布测试会在成品上重跑。调试时可限定校区。
+修改标题、摇杆、地图、任务板、拍照、暂停或键位时，运行 `npm run test:interface`。[七校界面回归](../../game/tests/interface.mjs)逐校模拟竖持手机默认横屏，检查起点、楼宇和车辆列表、空搜索结果与键盘选点、导航时预览任务、取消导航、拍照、旅行和暂停返回。骑车时还会模拟同时按住摇杆和刹车再旋转屏幕，确认旧触点不会继续操控车辆。完整发布测试会在成品上重跑。调试时可限定校区。
 
 | 要查的问题 | 在 `game/` 运行 |
 | --- | --- |
+| 切后台、返回缓存中的页面、WebGL 上下文丢失与恢复 | `npx tsx --test tests/gameLoop.test.ts` 验证单次帧调度、清空操作和暂停计时。另用浏览器实际切到后台再返回，检查画面与输入 |
+| 骑行、刹车、追逐和下车后的惯性 | `npx tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`，再用 `npm run test:browser -- cycle pursuit zhoushan:tour` 核对浏览器中的实际操作 |
+| 起点镜头、遮挡、昼夜和天气 | `npx tsx --test tests/arrival.test.ts tests/daylight.test.js tests/graphics.test.ts`，核对黄昏、地面和高空能见度、室内恢复与画质上限。另跑 `npm run test:browser -- light weather zhijiang:cinema` |
 | 山地和双语入口的横屏菜单、任务与导航 | `npm run test:interface -- zhijiang yiwu` |
 | [取景回归](../../game/tests/photo.mjs)中的触屏与键盘、变焦、隐藏人物、重拍、JPG 和 PNG 下载、退出恢复 | `node tests/photo.mjs`。只测义乌可加 `yiwu`，其余校区同理 |
 | [档案](../../game/tests/profile.test.ts)与[形象](../../game/tests/identity.test.ts)迁移、跨页冲突、禁用存储 | `npx tsx --test tests/profile.test.ts tests/identity.test.ts` |
@@ -57,7 +60,7 @@ npm run test:browser -- --all
 多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs)在子路径加载 ZIP，并断网打开玉泉单文件版。重点核对以下场景。
 
 - [跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。
-- [四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。
+- [四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。用玉泉、舟山两个标签页同时修改形象和天气，检查过期选择会提示、刷新并允许重选。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。
 - [跨校往返](../../game/tests/campus-exchange.mjs)从窄屏菜单和空白档出发，取消一次骑行中的旅行，复核捏脸、天气、校时、书签与语言。用[玩家操作](../../game/tests/circuit-stops.mjs)完成义乌护照第一站、之江叶拓、舟山观测、西溪拾遗、华家池寻荷、玉泉正门照和海宁灯影。先在六校上色时接好金线，确认不能提前导出。再通过拼景前往海宁，验收三套纪念画。最后导入两张叶拓和三站放鸢成绩，复核「风与叶」。
 - [舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。[窄屏点按检查](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验收 480、550、551、568、844 像素宽和旋转视图，实际打开帮助。统计版另核对各校区开关、暂停演出、重新同意后的会话及委托与自由计时的独立记录。跨校往返会检查骑行中止与开始使用同一次计时编号、义乌到访点和上报字段，确保语言和信件留在本地。浏览器仿真通过后仍需单独记录真机体验。
 

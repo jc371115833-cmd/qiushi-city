@@ -215,7 +215,7 @@ function water(a:Art,mobile:boolean){
   a.rod([570,96,68],[570,103,68],.65,'#ad8542')
   a.part('rock',570,1,68,190,92,202,'#497353')
   boardwalk(a)
-  return (time:number,period:number)=>{river(time,period);lake(time,period)}
+  return (time:number,dusk:number,night:number)=>{river(time,dusk,night);lake(time,dusk,night)}
 }
 
 function lookout(a:Art){
@@ -356,7 +356,7 @@ export function landscape(a:Art,mobile:boolean){
   const canopy=woods(a),season=heritageTrees(a,canopy)
   details(a);sports(a);bridgeGallery(a)
   const surface=water(a,mobile),traffic=waterfront(a,canopy)
-  return (time:number,period:number,climate:string,boats?:Point[])=>{
-    season(climate);surface(time,period);traffic(time,climate,boats)
+  return (time:number,dusk:number,night:number,climate:string,boats?:Point[])=>{
+    season(climate);surface(time,dusk,night);traffic(time,climate,boats)
   }
 }

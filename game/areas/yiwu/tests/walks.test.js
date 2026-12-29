@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Scene, Vector3 } from 'three'
 import { openSlot } from '../../../platform/storage.ts'
 import { yiwu } from '../src/yiwu.js'
-import { beginWalk, walkJournal, walkRoutes } from '../src/walkRules.js'
+import { beginWalk, walkJournal, walkLens, walkRoutes } from '../src/walkRules.js'
 import { createWalks } from '../src/walks.js'
 import { exhibit } from '../src/cities.js'
 import { createPassport } from '../src/gameRules.js'
@@ -131,6 +131,13 @@ test('真实伙伴跟着地面走，暂停和切换语言不推进，快旅归�
       meet(route,p) { player.set(p.x,height(p.x,p.z),p.z); return true },
     })
     const play = {playing:true}
+    const portraitFov = () => walks.viewFov(76,.48)
+    assert.equal(walks.pace,2.6)
+    assert.equal(portraitFov(),76)
+    assert.match(walks.departure(),/同行/)
+    language.toggle()
+    assert.match(walks.departure(),/walk/)
+    language.toggle()
     walks.start('hall')
     assert.equal(walks.active,false,'有车占道时不能把伙伴放进车里')
     assert.equal(data.read(),null)
@@ -141,6 +148,7 @@ test('真实伙伴跟着地面走，暂停和切换语言不推进，快旅归�
       walks.start(r.id)
       walks.update(dt,play)
       assert.equal(walks.pin(),p)
+      assert.equal(portraitFov(),walkLens(.48))
       assert.match(walks.render(),new RegExp(r.partner.name))
       const first = p.position.clone()
       for (let i=0;i<90;i++) walks.update(dt,i%2 ? {playing:false} : {playing:true,paused:true})
@@ -151,7 +159,7 @@ test('真实伙伴跟着地面走，暂停和切换语言不推进，快旅归�
         let indicated = false
         const landmark = !r.station && !walks.state.stage ? exhibit : yiwu.data.buildings.find(b => b.id === r.building)
         for(let i=0;i<850;i++) {
-          d = Math.min(d+2.6*dt,endpoint)
+          d = Math.min(d+walks.pace*dt,endpoint)
           const next = r.point(d)
           player.set(next.x,height(next.x,next.z),next.z)
           walks.update(dt,play)
@@ -178,6 +186,14 @@ test('真实伙伴跟着地面走，暂停和切换语言不推进，快旅归�
       }
       for (let i=0;i<260;i++) walks.update(dt,play)
       assert.equal(walks.active,false)
+      assert.equal(portraitFov(),walkLens(.48),'留在原地时保留两件作品的取景')
+      const x = player.x
+      player.x = x+3.5
+      assert.ok(portraitFov()>76 && portraitFov()<walkLens(.48))
+      player.x = x+6
+      assert.equal(portraitFov(),76)
+      player.x = x
+      assert.equal(portraitFov(),76,'走开后折返不再抢占玩家镜头')
       assert.equal(p.rejoin.length,1)
       assert.equal(p.companion,null)
       walks.leave(true)

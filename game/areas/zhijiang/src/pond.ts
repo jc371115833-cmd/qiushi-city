@@ -18,7 +18,7 @@ const vertexShader=`
 `
 const fragmentShader=`
   uniform sampler2D tDiffuse;
-  uniform float clock, period, useMirror;
+  uniform float clock, dusk, night, useMirror;
   varying vec4 reflection;
   varying vec3 point;
   void main(){
@@ -33,11 +33,11 @@ const fragmentShader=`
     float edge=smoothstep(.39,1.1,length((p+.45*ripple)/vec2(29.,50.)));
     float clouds=.5+.27*sin(offset.x*.52+offset.y*.42)+.23*cos(offset.y*.7-offset.x*.23);
     float shade=.78+.22*clouds;
-    vec3 sky=period<.5?vec3(.57,.76,.8):period<1.5?vec3(.95,.5,.31):vec3(.048,.081,.15);
+    vec3 sky=vec3(.57,.76,.8)*(1.-dusk-night)+vec3(.95,.5,.31)*dusk+vec3(.048,.081,.15)*night;
     vec3 depths=vec3(.011,.293,.251)*shade*(1.-edge*.61);
-    if(period>.5)depths*=period>1.5?.105:.54;
+    depths*=1.-.46*dusk-.895*night;
     vec3 trees=mix(vec3(.032,.083,.043),sky,clouds*.82);
-    if(period>1.5)trees*=.27;
+    trees*=1.-.73*night;
     if(useMirror>.5){
       vec2 uv=reflection.xy/max(.001,reflection.w);
       vec2 wave=ripple*(.0031+.009*facing);
@@ -59,7 +59,7 @@ export function pond(a:Art,mobile:boolean){
   const geometry=new T.PlaneGeometry(72,116)
   const shader={name:'Grove',vertexShader,fragmentShader,uniforms:{
     color:{value:null},textureMatrix:{value:new T.Matrix4()},tDiffuse:{value:null},
-    clock:{value:0},period:{value:0},useMirror:{value:0}
+    clock:{value:0},dusk:{value:0},night:{value:0},useMirror:{value:0}
   }}
   const pool=new Reflector(geometry,{shader,textureWidth:mobile?320:640,textureHeight:mobile?256:448,
     clipBias:.002,multisample:0})
@@ -75,19 +75,20 @@ export function pond(a:Art,mobile:boolean){
       at.y>12&&Math.hypot(at.x-316,at.z-55)<135
     uniforms.useMirror.value=mirrored?1:0
     if(!mirrored){then=-1;return}
-    const now=uniforms.clock.value,period=uniforms.period.value
+    const now=uniforms.clock.value,period=uniforms.dusk.value+2*uniforms.night.value
     // The projection stays attached to the surface between updates. Avoid a
     // second render pass for every ripple when standing on the bridge.
     const changed=at.distanceToSquared(lastEye)>.025||camera.quaternion.angleTo(lastDir)>.009
-    if(then>=0&&lastPeriod===period&&now-then<(changed?(mobile?.097:.05):.45))return
+    if(then>=0&&now>=then&&Math.abs(lastPeriod-period)<.02&&now-then<(changed?(mobile?.097:.05):.45))return
     then=now;lastPeriod=period
     lastEye.copy(at);lastDir.copy(camera.quaternion)
     render(renderer,scene,camera,...rest)
   }
   a.scene.add(pool)
-  return (time:number,period:number)=>{
+  return (time:number,dusk:number,night:number)=>{
     uniforms.clock.value=time
-    uniforms.period.value=period
+    uniforms.dusk.value=dusk
+    uniforms.night.value=night
   }
 }
 

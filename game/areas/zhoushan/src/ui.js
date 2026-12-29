@@ -3,12 +3,11 @@ import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { trailPath } from './towerTrail.js'
 import { createIslandNetwork, islandFrame, islandPinHeight, southRoads } from './navigation.js'
-import { setupRoamingMap } from '../../../ui/map/roaming.js'
 import { stops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
 
 // These overlays are tied to local scene geometry and kayaking state.
-const island = {
+export const islandMap = {
   name: '舟山校区',
   stops,
   frame: islandFrame,
@@ -90,8 +89,4 @@ const island = {
     if (Math.hypot(x - STONE.x, z - STONE.z) < 10) return innerWidth < 650 ? STONE.name : '竺可桢 · ' + STONE.name
     if (Math.abs(x + 4) < 32 && z > 110 && z < 263) return '校园中轴'
   },
-}
-
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, navigation) {
-  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle, navigation }, island)
 }

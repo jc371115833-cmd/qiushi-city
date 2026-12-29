@@ -19,13 +19,12 @@ export const shell=`
       alerts:`<div class="hud-shortcuts">
         <button id="library-lift" data-act="bookFloors" aria-label="电梯选层" aria-keyshortcuts="I" hidden>${icon('lift',18)}电梯选层<kbd>I</kbd></button>
         <button id="life-tracker" data-act="life" aria-label="校园生活" aria-keyshortcuts="9" title="校园生活 9">${icon('plane',16)}<span>校园生活</span><kbd>9</kbd></button>
-      </div>
-      <div id="heat"></div>`,
+      </div>`,
       scoreLabel:'灵感',
       photo:'data-act="photo"',
       pause:'data-act="pause"',
       map:{button:'id="mini-hit" data-act="map"',canvas:'mini',caption:'id="district" data-act="map"'},
-      scene:`<div id="projected"></div><div id="approach" aria-hidden="true" hidden></div>
+      scene:`<div id="projected"></div>
         <div id="combo"></div><div id="lane-guide"></div><div id="countdown"></div>
         <div id="locality"></div><div id="messages"></div>`,
       interactions:'<div id="context" class="hud-context"></div><div id="prompt"></div>',

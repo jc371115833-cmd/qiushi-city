@@ -103,7 +103,9 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 ## 从哪里改
 
-- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[本区场景](src/main.js)、[选角](src/spawn.js)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
+[义乌入口](src/main.js)调用共用的 [playRoaming](../../ui/roaming/play.js)。场景建成后，`build` 返回的 `map` 提供楼宇、航线和最佳成绩，`companion` 接管同行的步速、回应和镜头，`cameraActivity` 在放飞期间接管视角。校区玩法与双语文案在义乌目录修改，共用的[天气名称](../../ui/worldEnglish.ts)由漫游时钟读取。
+
+- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[选角](src/spawn.js)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
 - [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
 - [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[景观](src/gardens.js)、[室内](src/rooms.js)、[楼牌与四城画廊](src/wayfinding.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
 - [任务规则](src/gameRules.js)、[护照任务卡](src/passportBoard.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
@@ -121,14 +123,14 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 - [伙伴同行](src/walkRules.js) `yiwu.walks.1` 分开保存 `pending` 中途选择和 `finished` 已完成作品。路线键为 `hall`、`library`、`tower`，值为左侧 0 或右侧 1。没有此档时三条路线都可直接开始。存储被禁用、写入失败或其他标签页抢先保存时，当前页仍可完成与重访。
 - [风筝会](src/kiteRules.js) `yiwu.kites.1` 只保存 `bridge`、`shore` 和 `tower` 三条航线的本地最高分。原有护照、回信、出生点和四校接力均不依赖此档。履历只汇总已点亮的展台标识，不跨校保存风筝得分。禁用存储或另一个标签页先保存时，本页成绩仍然可用。
 
-在旅行手册确认出发时，护照、风筝与同行会逐项核对保存结果。失败的独立记录自动重试，仍无法写入或已有其他页面修改时留在本校。未玩过的活动不会创建空档。
+在旅行手册确认出发时，[本地存储模块](../../platform/storage.ts)核对起点与护照，风筝与同行只重试本页写入失败的记录。仍无法保存或发现存档冲突时留在本校。一次读取失败不会创建空档，也不会把未编辑的旧护照重新写入。
 
 ## 复测
 
 在 `game/` 运行 `npm run dev -- --area yiwu`、`npm run check -- --area yiwu` 和 `npm run test:area -- yiwu`。打开 `/yiwu/` 复查。
 
 1. 首次进入和选择起点时切换语言，确认全身与近景按钮、校区切换和出发可用。按 K 换装，在「出生点」、H 指南和 J 护照之间切换中英文，在误选和投递后、邀请遇到时间冲突时、光展接通前后分别切换语言，核对提示、进度、焦点和分数。刷新核对印章数、回信和下一站。
-2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。按 3 航拍、6 人像、P 取景，保存明信片和原图。
+2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。骑行时按住 Shift 或屏幕上的「加速」，中途切换语言并暂停，恢复后检查体力、刹车和时钟。按 3 航拍、6 人像、P 取景，保存明信片和原图。
 3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。在已登记版本运行 `npm run test:interface -- yiwu` 与 `npm run test:browser -- yiwu:adventure`。专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。设置环境变量 `YIWU_CAPTURE=1` 可复拍至本地 `artifacts/yiwu/`，`registered-1366-gallery-` 开头的是三站走廊视角。
 4. `npm run test:browser -- yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `kites-` 开头的照片。
 5. `npm run test:browser -- yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `walks-` 开头的照片。

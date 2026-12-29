@@ -137,9 +137,10 @@ export function createWeather(scene, mobile, high = false) {
     fog = sky = undefined
   }
 
-  function update(dt, camera, weather, isNight, aerial, indoors) {
+  function update(dt, camera, weather, night, aerial, indoors) {
     if (disposed) return
     restore()
+    const darkness = Math.min(1, Math.max(0, Number(night) || 0))
     const raining = weather === 'rain'
     const mist = weather === 'mist'
     if (!indoors && (raining || mist)) {
@@ -171,7 +172,7 @@ export function createWeather(scene, mobile, high = false) {
     const uniforms = active.material.uniforms
     uniforms.observer.value.copy(camera.position)
     uniforms.clock.value += Number.isFinite(dt) ? Math.max(0, Math.min(dt, .1)) : 0
-    uniforms.night.value = isNight ? 1 : 0
+    uniforms.night.value = darkness
     uniforms.autumn.value = weather === 'fall' ? 1 : 0
   }
 

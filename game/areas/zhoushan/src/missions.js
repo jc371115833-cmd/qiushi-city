@@ -163,6 +163,9 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
 
   function startBeacon() {
     if (!journal.start('beacon')) return false
+    // Unlike the other jobs, this one accepts before moving ashore. The
+    // active mission now suppresses the boat's usual exit report.
+    if (kayaking.timing) stats?.job('kayak', 'abort')
     stats?.job('beacon', 'start')
     previousBeacon = setBeacon(false) ?? !!journal.best.beacon
     setNight()

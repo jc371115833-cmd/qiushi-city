@@ -1,3 +1,4 @@
+import {alertLevel} from '../../../../gameplay/pursuit'
 import type {Campus} from '../world/campus'
 import type {Navigator} from '../navigation/navigation'
 import type {Weather} from '../environment'
@@ -14,7 +15,7 @@ const snapshot=(p:Player):Report=>{
   const speed=hypot(p.vx,p.vz)
   return {x:p.x,z:p.z,yaw:speed>1.41?Math.atan2(p.vx,-p.vz):p.yaw,speed}
 }
-export const alertLevel=(heat:number)=>heat>68?3:heat>34?2:heat>0?1:0
+export {alertLevel}
 export const visibility=(heat:number,hour:number,weather:Weather)=>
   (34.42+.052*heat)*(weather==='mist'?.651:weather==='rain'?.808:1)*(hour>18.7||hour<5.8?.853:1)
 function free(w:Campus,q:V2,r=1.283){

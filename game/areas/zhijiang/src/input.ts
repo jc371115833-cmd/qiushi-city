@@ -1,5 +1,5 @@
 import {skipShortcut,moveAxes} from '../../../engine/controls'
-import {scenePointers} from '../../../engine/controls/pointer'
+import {heldButton,scenePointers} from '../../../engine/controls/pointer'
 import {bindPlayKeys,gameKey} from '../../../platform/gameKeys'
 import {shortcut} from './session'
 import {clamp} from './campus'
@@ -15,9 +15,11 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
     active:()=>playing()&&!g.film&&!g.voyage,walk:()=>!g.lens,turn:view.turn,zoom:view.zoom,
     mouse:{enabled:()=>!g.lens&&!g.film&&!view.portrait,notify},
   })
-  let boost:number|undefined
+  const sprint=heldButton(dash,playing)
+  const brake=heldButton(document.getElementById('brake')!,()=>playing()&&g.inVehicle&&!g.tour?.automatic)
   function reset(){
-    keys.clear();pointers.clear();boost=undefined
+    keys.clear();pointers.clear();sprint.clear();brake.clear()
+    g.clearStride()
     dash.setAttribute('aria-pressed','false')
   }
   bindPlayKeys(playing,e=>{
@@ -31,19 +33,6 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
     if(key&&!e.repeat)act(key)
   })
   window.addEventListener('keyup',e=>keys.delete(gameKey(e)),true)
-  window.addEventListener('blur',reset)
-  document.addEventListener('visibilitychange',reset)
-  dash.addEventListener('pointerdown',e=>{
-    if(!playing()||boost!==undefined||e.button!==0)return
-    e.preventDefault();dash.setPointerCapture(e.pointerId)
-    boost=e.pointerId;dash.setAttribute('aria-pressed','true')
-  })
-  for(const type of ['pointerup','pointercancel','lostpointercapture'] as const){
-    dash.addEventListener(type,e=>{
-      if(e.pointerId!==boost)return
-      boost=undefined;dash.setAttribute('aria-pressed','false')
-    })
-  }
   const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
   function sample(dt:number){
     // Archival retakes keep their keyboard framing. Film uses the same
@@ -54,7 +43,9 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
     }
     if(g.inVehicle&&pointers.dragging)g.glance=1.8
     const axes=moveAxes(keys,pointers.x,pointers.forward,g.inVehicle,!g.lens)
-    return {right:axes.x,forward:axes.forward,run:boost!==undefined||axes.fast}
+    if(!g.inVehicle&&dash.getAttribute('aria-pressed')!==String(sprint.pressed))
+      dash.setAttribute('aria-pressed',String(sprint.pressed))
+    return {right:axes.x,forward:axes.forward,run:sprint.pressed||axes.fast,brake:keys.has('Space')||brake.pressed}
   }
   function helm(){
     return {

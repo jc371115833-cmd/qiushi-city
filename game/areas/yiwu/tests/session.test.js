@@ -8,11 +8,11 @@ import { honours, vehicles, relay, seaJobs } from '../../../gameplay/journey.ts'
 import { openProfile, PROFILE_KEY } from '../../../gameplay/profile.ts'
 import { anchorNames, consumeArrival, depart, travelURL, stops as travelStops } from '../../../gameplay/travel.ts'
 import { cuts, measurements, preset, profileKey, shapeGroups } from '../../../platform/identity.ts'
-import { worldEnglish } from '../../../ui/worldEnglish.ts'
+import { daytimeName, worldEnglish } from '../../../ui/worldEnglish.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { createPassport } from '../src/gameRules.js'
 import { gameKey } from '../../../platform/gameKeys.ts'
-import { daytimeName, keyHints, language, wardrobeName } from '../src/language.js'
+import { keyHints, language, wardrobeName } from '../src/language.js'
 import { anchors, campus, stops } from '../src/locations.js'
 
 const journalKey = 'yiwu.adventure.1'
@@ -80,6 +80,27 @@ test('旧义乌形象可迁入共享衣柜，新衣服跨校区可用，切换�
   assert.equal(remote.state.clock,21)
   assert.equal(read(PROFILE_KEY).look,looks[6].id)
   assert.equal(read(PROFILE_KEY).face,faces[1].id)
+})
+
+test('义乌起点只重试本页改动，其他标签页更新后不会把旅行落点存成新起点', () => {
+  const original = { look:2, face:1, anchor:'3' }
+  const { get, save, read } = memory({ [anchorKey]:original })
+  let writable = false
+  const explorer = openExplorer('yiwu',get,(key,value)=>writable && save(key,value))
+  const arrival = { ...original, anchor:'0' }
+  const chosen = { ...original, anchor:'6' }
+  assert.equal(explorer.checkpoint(arrival),'ok')
+  assert.deepEqual(read(anchorKey),original)
+  assert.equal(explorer.save(chosen),'blocked')
+  assert.equal(explorer.checkpoint(chosen),'blocked')
+  writable = true
+  assert.equal(explorer.checkpoint(chosen),'ok')
+  assert.deepEqual(read(anchorKey),chosen)
+  assert.equal(explorer.checkpoint(arrival),'ok')
+  assert.deepEqual(read(anchorKey),chosen)
+  save(anchorKey,JSON.stringify(original))
+  assert.equal(explorer.checkpoint(arrival),'changed')
+  assert.deepEqual(read(anchorKey),original)
 })
 
 test('义乌、之江保留旧穿搭和出发点，跨区同脸微调只写共享档案', () => {
@@ -174,6 +195,22 @@ test('大厅的 36 项捏脸、昵称与天气随访义乌，换装与本地旧�
   assert.deepEqual(read(anchorKey),local)
 })
 
+test('旅行前偶发读取失败不会新建空护照，也不改写未经游玩的旧档', () => {
+  for (const initial of [null,JSON.stringify({language:'en',best:[82],legacy:true})]) {
+    let raw = initial, reads = 0, writes = 0
+    const slot = openSlot(journalKey, () => ++reads === 2 ? undefined : raw, (_,value) => {
+      writes++
+      raw = value
+      return true
+    })
+    const passport = createPassport(campus,slot)
+    assert.equal(passport.checkpoint(),'blocked')
+    assert.equal(passport.checkpoint(),'ok')
+    assert.equal(writes,0)
+    assert.equal(raw,initial)
+  }
+})
+
 test('标题换语言时读取暂时失败，换校前重试原来未写入的选择', () => {
   const { get, save, read } = memory()
   let readable = true
@@ -187,16 +224,25 @@ test('标题换语言时读取暂时失败，换校前重试原来未写入的�
   assert.equal(read(journalKey).language, 'en')
 })
 
+test('漫游时钟按当前语言显示五种天气、黄昏和夜间，切换语言后同步刷新', () => {
+  const { get, save } = memory()
+  language.connect(createPassport(campus,openSlot(journalKey,get,save)))
+  const climates = ['sun','rain','mist','spring','fall','dusk','night']
+  const names = () => climates.map(climate => daytimeName(climate,language.tr))
+  const chinese = ['晴昼','阵雨','薄雾','春日','金秋','黄昏','夜间']
+  assert.deepEqual(climates.map(climate => daytimeName(climate)),chinese)
+  assert.deepEqual(names(),chinese)
+  language.toggle()
+  assert.deepEqual(names(),['Day','Rain','Mist','Spring','Autumn','Dusk','Night'])
+  language.toggle()
+  assert.deepEqual(names(),chinese)
+})
+
 test('两套键位的指南、标题和 HUD 跟随偏好，英文包含四张面孔和十一件衣服', () => {
   const { get, save } = memory()
   const passport = createPassport(campus,openSlot(journalKey,get,save))
   language.connect(passport)
   const html = readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  const weather = ['sun','rain','mist','spring','fall']
-  assert.deepEqual(weather.map(daytimeName),['晴昼','阵雨','薄雾','春日','金秋'])
-  language.toggle()
-  assert.deepEqual(weather.map(daytimeName),['Day','Rain','Mist','Spring','Autumn'])
-  language.toggle()
   assert.match(html,/Alt.*backtick/)
   assert.match(html,/\{mount\} or 0/)
   assert.equal(gameKey({code:'Unidentified',key:'l'}),'KeyL')
