@@ -1,102 +1,22 @@
-/* Touch controls stay over the viewport while the camera canvas receives unclaimed drags. */
-.touch .start kbd,.touch .map-key,.touch #tips{display:none!important}
-.touch .start{justify-content:center;padding:0}
-.touch #touch{display:block}
-#stick{position:absolute;bottom:calc(var(--safe-b) + 10px);left:calc(var(--safe-l) + 16px);width:clamp(108px,18cqmin,154px);aspect-ratio:1;display:grid;place-items:center;pointer-events:auto;touch-action:none;border:2px solid #ffffffa6;box-shadow:0 4px 14px #0b202b2e,inset 0 2px 15px #07172366;background:#0b23334d;border-radius:50%}
-#stick i{display:block;width:42%;aspect-ratio:1;background:#fffcf0db;border-radius:50%;box-shadow:0 3px 7px #162f4241;pointer-events:none}
-#stick.active i{background:var(--sun)}
-#stick.active{border-color:#ffd85e}
-#actions{--t:clamp(50px,8.3cqmin,72px);position:absolute;right:var(--safe-r);bottom:var(--safe-b);width:calc(var(--t)*3.6);height:calc(var(--t)*2.9);pointer-events:none}
-.touch-btn{position:absolute;width:var(--t);height:var(--t);border:1px solid #ffffff96;background:#102533a6;backdrop-filter:blur(6px);box-shadow:0 3px 10px #15303d40;color:white;border-radius:50%;pointer-events:auto;touch-action:none;flex-direction:column;gap:2px;font-size:12px;line-height:1.1}
-.touch-btn span{pointer-events:none}
-.touch-btn[data-key=KeyF]{bottom:3%;left:3%}
-.touch-btn[data-key=Space]{bottom:0;left:39%;width:calc(var(--t)*1.18);height:calc(var(--t)*1.18)}
-.touch-btn[data-key=ShiftLeft]{bottom:36%;right:0;background:#ffdb4af0;color:var(--coal);border:1px solid var(--sun);width:calc(var(--t)*1.28);height:calc(var(--t)*1.28)}
-.touch-btn[data-key=KeyQ]{bottom:47%;left:18%}
-.touch-btn[data-key=KeyG]{bottom:87%;left:42%}
-.touch-btn.held{background:#f5fdf1fa;color:#102736;transform:scale(.93)}
-#touch-bar{position:absolute;top:calc(var(--safe-t) + 56px);right:var(--safe-r);display:flex;align-items:center;gap:9px}
-.touch #messages{top:calc(var(--safe-t) + 112px)}
-.touch #lower-left{bottom:calc(var(--safe-b) + clamp(151px,24cqmin,207px))}
-.touch #mini-hit{width:clamp(102px,18cqmin,153px);border-width:3px}
-.touch #district{font-size:13px}
-.touch #drive{bottom:calc(var(--safe-b) + 4px);right:50%;transform:translateX(50%)}
-.touch .gauge{min-width:0;background:#0a1a25ab;border-radius:10px;padding:8px 15px}
-.touch .gauge::before,.touch .gauge>strong{display:none}
-.touch .gauge>span{justify-content:center;gap:9px}
-.touch .gauge>span b{font-size:35px}
-.touch .gauge>span i{font-size:13px}
-.touch .gauge>p{margin-top:1px}
-.touch .gauge .fuel{width:91px}
-.touch .gauge .fuel i{height:5px}
-.touch #context{bottom:calc(var(--safe-b) + 38px)}
-.touch #context button{background:var(--sun);color:var(--coal);font-size:15px;padding:11px 17px}
-.touch #prompt{bottom:calc(var(--safe-b) + 108px)}
-.touch #prompt .prompt-card{font-size:13px}
-.touch #hud.driving #context{bottom:calc(var(--safe-b) + 89px)}
-.touch #hud.driving #prompt{bottom:calc(var(--safe-b) + 143px)}
 @container (max-width:1080px){
-  .top-left{width:37cqw}
-  #task{padding:11px 14px 11px 9px;gap:8px}
-  #task>i{min-width:30px}
-  #task>i svg{width:24px;height:24px}
-  #task strong{font-size:15px}
-  #task b{font-size:22px}
-  #task small{font-size:12px}
-  #district{font-size:14px}
-  .home-foot,.home-foot button{font-size:12px}
-  .top-readout{font-size:14px;gap:10px}
-  .hud-tools{gap:8px}
   #messages>div{font-size:14px}
   #messages>div span{font-size:12px}
 }
 @container (max-height:596px) and (orientation:landscape){
   #app{--gap:13px}
-  .home-main{top:47%;left:max(5cqw,var(--safe-l));width:min(38cqw,74cqh)}
-  .home-nav{margin-top:clamp(26px,8cqh,47px);width:clamp(201px,27cqw,252px)}
-  .home-nav .start{height:48px}
-  .home-nav .start b{font-size:18px}
-  .home-nav .start svg{width:16px}
-  .home-nav>div{margin-top:11px}
-  .home-nav>div button{padding:4px 2px;font-size:12px;gap:5px}
-  .home-nav>div svg{width:16px;height:16px}
-  .home-foot,.home-foot button{font-size:11px}
-  .home-tools,.hud-tools{gap:7px}
-  #hud .tool,.tool{width:34px;height:34px}
+  .tool{width:34px;height:34px}
   .tool svg{width:17px;height:17px}
-  #task{padding:7px 11px;gap:6px}
-  #task>i{min-width:20px}
-  #task>i svg{width:18px}
-  #task strong{font-size:14px}
-  #task small{font-size:11px;margin-top:2px}
-  #task b{font-size:18px}
-  .top-readout{height:32px;font-size:12px;padding:0 12px}
-  #lower-left{gap:6px}
-  #mini-hit{width:102px;border-width:3px}
-  #district{font-size:12px}
   #tips{gap:3px}
   #tips div,#tips button{font-size:11px;padding:4px 7px}
   #tips kbd{font-size:10px;height:17px}
-  #touch-bar{top:calc(var(--safe-t) + 42px);gap:7px}
-  .touch #lower-left{bottom:calc(var(--safe-b) + 134px)}
-  .touch #mini-hit{width:clamp(77px,21.6cqh,112px);border-width:2px}
-  .touch #district{display:none}
   #heat{margin-top:6px}
   #heat>div{gap:5px;font-size:11px;padding:4px 8px}
   #heat>div svg{width:16px}
   #heat .progress-line{margin-top:4px;height:3px}
-  #stick{width:clamp(91px,26cqh,120px)}
-  .touch #messages{top:calc(var(--safe-t) + 87px)}
+  #messages{top:calc(var(--safe-t) + 87px)}
   #messages>div{font-size:12px;padding:6px 10px;max-width:30cqw}
   #messages>div span{font-size:11px}
   #messages>div:nth-last-child(n+2){display:none}
-  #context,.touch #context{bottom:calc(var(--safe-b) + 8px)}
-  #prompt,.touch #prompt{bottom:calc(var(--safe-b) + 55px);max-width:46cqw}
-  #context button,.touch #context button,#prompt .prompt-card,.touch #prompt .prompt-card{padding:7px 10px;font-size:12px}
-  .touch #hud.driving #context{bottom:calc(var(--safe-b) + 71px)}
-  .touch #hud.driving #prompt{bottom:calc(var(--safe-b) + 77px)}
-  .touch #hud.driving #context:not(:empty)+#prompt{display:none}
-  #context kbd{font-size:12px;min-width:19px;height:19px}
   #locality b{font-size:20px}
   #locality small{font-size:11px}
   #locality{top:7%}
@@ -105,88 +25,41 @@
   .tag b{font-size:11px}
   .tag i,.tag.target i{width:24px;height:24px}
   .tag svg{width:15px;height:15px}
-  .gauge>span b{font-size:52px}
-  .gauge>strong{font-size:12px}
-  .gauge .fuel{width:104px}
   #combo{top:29%}
   #combo b{font-size:29px}
   #combo span{font-size:13px}
 }
 @container (orientation:portrait){
   #app{--gap:17px}
-  .title-wash{background:linear-gradient(#08223594,transparent 40%,transparent 53%,#071a2880 77%,#0d1d26ca)}
-  .home-main{inset:0;transform:none;width:100%;pointer-events:none}
-  .mark{position:absolute;left:50%;transform:translateX(-50%) rotate(-6deg);top:max(12.9cqh,88px);width:min(80cqw,54cqh)}
-  .game-logo{font-size:min(20cqw,13.5cqh)}
-  .seal,.roman{font-size:min(3.57cqw,2.24cqh)}
-  .home-nav{position:absolute;width:clamp(250px,65cqw,329px);bottom:max(10.5cqh,68px);left:50%;margin:0;transform:translateX(-50%);pointer-events:auto}
-  .home-nav .start{height:clamp(54px,7.6cqh,74px)}
-  .home-nav>div{margin-top:16px}
-  .home-nav>div button{font-size:14px}
-  .home-tools{z-index:2}
-  .home-tools .tool{width:37px;height:37px}
-  .home-foot{justify-content:center}
-  .home-foot>div{display:none}
-  .home-foot button{font-size:11px}
   #tips{display:none}
-  #hud{background:linear-gradient(0deg,#09162452,transparent 22%,transparent 78%,#11273625)}
-  .top-left{width:min(57cqw,340px)}
-  #task{max-width:100%;padding:10px 12px;gap:5px}
-  #task>i{display:none}
-  #task strong{font-size:14px;gap:6px}
-  #task b{font-size:18px}
-  #task small{font-size:11px}
-  .hud-tools{flex-wrap:wrap;justify-content:flex-end;max-width:36cqw;gap:8px}
-  .top-readout{height:31px;width:100%;min-width:115px;padding:0 9px;gap:7px;font-size:12px;justify-content:center}
-  .top-readout span svg{width:14px;height:14px}
-  .top-readout>span{gap:4px}
-  #hud .tool{width:36px;height:36px}
-  #touch-bar{top:calc(var(--safe-t) + 83px);gap:8px}
-  #messages,.touch #messages{top:calc(var(--safe-t) + 131px)}
+  #messages{top:calc(var(--safe-t) + 131px)}
   #messages>div{max-width:55cqw;font-size:13px;padding:7px 11px}
   #messages>div span{font-size:11px}
   #messages>div:nth-last-child(n+3){display:none}
-  #locality{top:19%;max-width:64cqw}
+  #locality{top:33%;max-width:64cqw}
   #locality b{font-size:22px}
   #locality small{font-size:11px}
   #heat>div{font-size:11px;gap:6px;padding:6px 8px}
   #heat>div svg{width:16px;height:16px}
-  #lower-left,.touch #lower-left{bottom:auto;top:calc(var(--safe-t) + 102px);gap:7px}
-  #mini-hit,.touch #mini-hit{width:clamp(85px,21cqw,123px);border-width:2px}
-  #district,.touch #district{font-size:11px;padding:4px 8px}
   .touch #hud.chasing #lower-left{top:calc(var(--safe-t) + 131px)}
-  #stick{left:var(--safe-l);width:clamp(101px,29cqw,149px)}
-  #actions{--t:clamp(44px,12.1cqw,64px)}
-  .touch-btn{font-size:11px}
-  .touch-btn svg{width:17px;height:17px}
-  #context,.touch #context,.touch #hud.driving #context{bottom:calc(var(--safe-b) + 157px)}
-  #context button,.touch #context button{font-size:14px;padding:9px 16px}
-  #prompt,.touch #prompt,.touch #hud.driving #prompt{bottom:calc(var(--safe-b) + 211px);max-width:84cqw;width:max-content}
-  #prompt .prompt-card,.touch #prompt .prompt-card{padding:8px 11px;font-size:12px}
-  .touch #hud.driving #context:empty+#prompt{bottom:calc(var(--safe-b) + 188px)}
-  .touch #drive{right:50%;bottom:calc(var(--safe-b) + 114px)}
-  .touch .gauge{padding:4px 10px}
-  .touch .gauge>span b{font-size:24px}
-  .touch .gauge>span i{font-size:10px}
-  .touch .gauge p{display:none}
   #combo b{font-size:30px}
   #combo span{font-size:12px}
   .tag b{font-size:11px}
-  #locality{top:33%}
   #countdown b{font-size:80px}
   #countdown small{font-size:17px}
 }
 @container (max-width:360px) and (orientation:portrait){
   #app{--gap:10px}
-  .top-readout svg{display:none}
-  #task strong{font-size:13px}
-  #task small{font-size:10px}
-  .touch #drive{bottom:calc(var(--safe-b) + 109px)}
-  .touch #context{bottom:calc(var(--safe-b) + 162px)}
 }
 
 @container (min-width:980px) and (min-height:535px){
-  #hud.driver-view #mini-hit{width:clamp(132px,18cqh,175px)}
+  #hud.driver-view{--radar:clamp(132px,18cqh,175px)}
 }
 #hud.driver-view #drive{display:none}
 #hud.first-person #touch-bar [data-act=perspective]{background:var(--sun);color:#132733;border-color:var(--sun)}
+
+@container (max-width:610px) and (orientation:landscape){
+  #locality{left:calc(50% - 34px);top:var(--safe-t);max-width:19cqw;overflow:hidden}
+  #locality b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+  #locality small{font-size:10px;letter-spacing:0}
+}

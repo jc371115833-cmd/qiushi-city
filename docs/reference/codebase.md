@@ -8,10 +8,10 @@
 | --- | --- |
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
 | [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
-| [game/assets/](../../game/assets/) | 公用学生模型、面容、贴图、头像及[来源](assets.md)，[目录](../../game/assets/catalog.js)按构建模式选择 |
-| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[模拟步长](../../game/engine/timing.ts)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
+| [game/assets/](../../game/assets/) | 共用字体、学生模型、面容、贴图、头像及[来源](assets.md)，[目录](../../game/assets/catalog.js)按构建模式选择 |
+| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[场景手势与摇杆](../../game/engine/controls/pointer.ts)、[模拟步长](../../game/engine/timing.ts)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
 | [game/gameplay/](../../game/gameplay/) | [档案](../../game/gameplay/profile.ts)、[跨区旅行](../../game/gameplay/travel.ts)、[履历和盖章](../../game/gameplay/journey.ts)、[追逐与脱离](../../game/gameplay/pursuit.ts) |
-| [game/ui/](../../game/ui/) | [世界手册](../../game/ui/world.ts)、[舟山等三区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
+| [game/ui/](../../game/ui/) | [标题与起点](../../game/ui/menu/)、[游玩界面](../../game/ui/hud/)、[地图与搜索](../../game/ui/map/)、[暂停](../../game/ui/pause.ts)、[世界手册](../../game/ui/world.ts)、[舟山等三区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
@@ -63,11 +63,13 @@
 
 [档案测试](../../game/tests/profile.test.ts)覆盖多窗口、旧档和不可写状态。[旅行测试](../../game/tests/world-trip.mjs)检查换区、取消、写入失败、照片与手记。回退到 v1.6.0 时保留所有键。旧版看不到新印章，仍可读取各区旧键。
 
+标题菜单单独存储 `qiushi.last-area.1`，值为最后实际进入的校区标识。未登记的标识、当前校区与单文件版都不显示跨区续玩入口。删除这一个偏好不会删除游戏进度。
+
 ### 各校区原有键
 
 舟山共有四个本区存档键。[选角页](../../game/ui/roaming/spawn.js)通过[锚点存储](../../game/gameplay/explorer.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
 
-[地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。回退到 v1.4.0 时，旧版不识别这三个新锚点，会在选角页默认选中南门。只打开页面再回到新版，新锚点仍在。若用旧版从南门出发并成功保存，下一次启动就以南门为准。新增地点时同步[统计名称表](#可选的游玩统计)。
+[地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选择起点页的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。回退到 v1.4.0 时，旧版不识别这三个新锚点，会在选角页默认选中南门。只打开页面再回到新版，新锚点仍在。若用旧版从南门出发并成功保存，下一次启动就以南门为准。新增地点时同步[统计名称表](#可选的游玩统计)。
 
 [委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 J 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。「点亮灯塔」保留任务 ID `beacon` 和启真塔下标 2（菜单 03）。v1.6.0 起用独立的 `zhoushan.tower.1` 保存最佳秒数。首次读取或结算时与开发版委托键内的 `beacon` 取较小的有效值，防止 v1.5.0 结算旧委托覆盖新纪录。旧版已覆盖且没有备份的纪录无法恢复。
 

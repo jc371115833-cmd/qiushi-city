@@ -55,7 +55,21 @@ export const icons:Record<string,string>={
   bag:'<path d="M8 6V4q0-2 4-2t4 2v2M8 5h8a5 5 0 0 1 5 5v11H3V10a5 5 0 0 1 5-5ZM7 21v-8h10v8M9 9h5"/>',
   menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
   route:'<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M9 5h7.5a3.5 3.5 0 0 1 0 7h-9a3.5 3.5 0 0 0 0 7h7.8"/>',
-  navigation:'<path fill="currentColor" stroke="none" d="M12 1 2 22l10-5 10 5z"/>'
+  navigation:'<path fill="currentColor" stroke="none" d="M12 1 2 22l10-5 10 5z"/>',
+  beacon:'<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
+  kayak:'<path d="M2 15q10 4 20-1l-3 5H5Zm7-3 2-4h3l3 3M6 7l13 9M3 3l4 1 1 3-3-1Z"/><circle cx="14" cy="4" r="2"/>',
+  kick:'<circle cx="15" cy="4.5" r="2"/><path d="m19 10-4-3-6 5-6 1m8-3 2 4 9-6m-9 6-5 6-6 0M8 4h-6m3 4H2"/>',
+  profile:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/>',
+  wave:'<path d="M5 13 3 9a1.4 1.4 0 0 1 2.5-1.2L8 12 5.2 5a1.4 1.4 0 0 1 2.6-1l2.9 6-2-6.5a1.4 1.4 0 0 1 2.7-.8L14 10l-.9-4.6A1.4 1.4 0 0 1 16 5l1.5 8 1.2-2a1.55 1.55 0 0 1 2.8 1.3c-1.2 4-1.7 8.9-7 9.5C9 22 7 18 5 13ZM2 16q1 4 4 5M19 3l2 3"/>',
+  fist:'<path d="m5 20-2-8V7c0-2 3-2.5 4-.5V5c0-2.5 4-2.5 4 0v-.5c0-2.3 4-2.3 4 0v1c0-2.3 4-2 4 .5v4l2 2v4l-3 4ZM7 6v4m4-5v5m4-5v4m4 1h-7c-2 0-2 3 0 3h3l-2 3M6 20v2m11-2v2"/>',
+  arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  rotate:'<path d="M20 10c-4-4-18-3-18 2s16 6 20 1M16 6l4 4-5 1M11 4v16"/>',
+  door:'<path d="M3 21h18M5 21V4L16 2v19M16 5h3v16M12 12v1"/>',
+  walk:'<circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-2 3 5 4 1M12 8l-2 7 5 3 1 4m-6-7-2 4-4 2"/>',
+  bird:'<path d="m2 10 10-6 10 6-10 6ZM3 15l9 5 9-5"/>',
+  sunset:'<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 2v5m-3-3 3 3 3-3M2 10l2 1m18-1-2 1"/>',
+  expand:'<path d="M14 4h6v6M4 14v6h6M20 4l-6 6m-4 4-6 6"/>',
+  mouse:'<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>'
 }
 export function icon(name:string,size=20){
   return `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${icons[name]||icons.stars}</svg>`

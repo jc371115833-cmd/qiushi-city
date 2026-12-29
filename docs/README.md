@@ -4,7 +4,7 @@
 
 [项目首页](../README.md) · [游玩指南](player/guide.md) · [地图校核](map/README.md) · [版本记录](../CHANGELOG.md)
 
-游戏在浏览器里单人运行。网页版按 Y 可在玉泉、舟山、西溪和华家池间旅行。人物、偏好和履历共享，本地任务、照片与锚点按区保存。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
+游戏在浏览器里单人运行。网页版按 Y 可在玉泉、舟山、西溪和华家池间旅行。人物、偏好和履历共享，本地任务、摄影收录与锚点按区保存。想保留照片原图，请在相册下载。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
 
 ## 从这里开始
 
@@ -32,7 +32,8 @@
 | 载入失败、字体或地面纹理缺失 | [公共启动](../game/platform/boot.js) · [入口页面](../game/areas/yuquan/index.html) · [启动逻辑](../game/areas/yuquan/src/main.ts) · [场景组装](../game/areas/yuquan/src/art/city.ts) · [排障](how-to/testing.md#启动与显示排障) | `smoke`，成品异常另跑 `npm run release` |
 | 手机内存不足或掉帧 | [画布分配](../game/platform/drawing.ts) · [绘制节奏](../game/platform/renderPace.ts) | `touch landscape light`，对照同一机位与真机 |
 | 退出后仍在飞、坐着或蓄力 | [游戏状态](../game/areas/yuquan/src/game.ts) · [会话测试](../game/areas/yuquan/tests/session.test.ts) | `session.test.ts` |
-| 横屏或地图点选错位 | [输入](../game/areas/yuquan/src/client/input.ts) · [视口](../game/platform/viewport.ts) · [手势](../game/areas/yuquan/src/ui/map/gesture.ts) | `touch landscape finder court` |
+| 四校标题、地图面板或暂停体验不同 | [首页](../game/ui/menu/) · [游玩界面](../game/ui/hud/) · [地图](../game/ui/map/) · [暂停](../game/ui/pause.ts) · [操作指南](../game/ui/guide.ts) | `npm run test:interface` |
+| 横屏或地图点选错位 | [场景手势](../game/engine/controls/pointer.ts) · [玉泉输入](../game/areas/yuquan/src/client/input.ts) · [视口](../game/platform/viewport.ts) · [手势](../game/ui/map/gesture.ts) | `touch landscape finder court` |
 | 搜不到地名、导航绕路、行人卡住 | [搜索框](../game/areas/yuquan/src/ui/finder.ts) · [搜索词](../game/areas/yuquan/src/navigation/directory.ts) · [导航](../game/areas/yuquan/src/navigation/) · [行人](../game/areas/yuquan/src/simulation/crowd.ts) | `finder`、`directory.test.ts`、`survey.test.ts`、`npm run test:routes` |
 | 建筑、坡地、碰撞或取景偏差 | [找到实景依据](map/README.md#玉泉分册) → [修改地图](how-to/modify-map.md) | [到达、复拍和实走](how-to/testing.md#地图和建模) |
 | 舟山地图、跳跃、出生点或委托异常 | [场景入口](../game/areas/zhoushan/src/main.js) · [地点坐标](../game/areas/zhoushan/src/locations.js) · [委托](../game/areas/zhoushan/src/missionJournal.js) | `npm run test:area -- zhoushan` · [往返验收](how-to/deploy.md#3-访问和验收) |

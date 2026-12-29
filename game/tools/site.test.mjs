@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {readAreas,notices,linksFor} from './areas.mjs'
 import {checksums,collectOutput,sums,verifySite} from './site.mjs'
 
@@ -53,4 +53,15 @@ test('entry closures include lazy dependencies but never sibling or unregistered
   assert.throws(()=>collectOutput(output.with(2,other),two),/跨区域/)
   assert.throws(()=>collectOutput(output.filter((_,i)=>i!==2),one),/引用缺失/)
   assert.throws(()=>collectOutput([...output,chunk('assets/unused-12345678.js','east')],one),/未从入口/)
+})
+
+test('both portable and web distributions retain each shared font license exactly once',()=>{
+  for(const profile of [catalog,readAreas({offline:true})]){
+    const notice=notices(profile)
+    for(const file of ['brush-lic.txt','race-lic.txt']){
+      const license=readFileSync('assets/fonts/'+file,'utf8').trim().replaceAll('\r\n','\n')
+      assert.equal(notice.replaceAll('\r\n','\n').split(license).length,2,file)
+    }
+    assert.match(notice,/sadlywo/)
+  }
 })

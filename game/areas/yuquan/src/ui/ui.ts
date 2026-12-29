@@ -1,5 +1,5 @@
 import {clamp} from '../math'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export const bar=(p:number,color?:string)=>`<span class="progress-line"><i style="width:${Math.round(clamp(p)*100)}%;${color?'background:'+color:''}"></i></span>`

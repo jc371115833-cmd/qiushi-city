@@ -13,7 +13,10 @@ try{
    await tap('pickJob.'+id)
    await snap('cycleBrief'+width,240)
    await tap('startJob.'+id)
-   await page.waitForFunction(()=>client.g.active?.countdown===0)
+   // Use the start countdown to position the fingers and toggle sprint.
+   // Charging CDP setup to the rider can cost a gold medal on slow GPUs.
+   await page.waitForFunction(()=>!!client.g.active?.climb)
+   await page.locator('#hud').waitFor()
    const {flags,gold}=await page.evaluate(()=>client.g.active.climb.course)
    const kb=page.keyboard
    const session=await page.context().newCDPSession(page)
@@ -49,6 +52,7 @@ try{
    let rung=0
    for(const [i,f] of flags.entries()){
      await turn(f.side)
+     if(i===0)await page.waitForFunction(()=>client.g.active?.countdown===0)
      if(i===0||i===4||i===flags.length-1){
        await page.waitForFunction(i=>client.g.active?.index===i&&client.g.active.climb.distance<17,i)
        await snap((!i?'cycleLaunch':i===4?'cycleSlope':'cycleSprint')+width,0)

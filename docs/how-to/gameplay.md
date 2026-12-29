@@ -79,6 +79,6 @@ npm run test:browser -- storage weather
 4. 分别用键鼠、原生横屏、竖持自动旋转和主动竖屏操作。按住移动时切换面板，返回后应停下。投篮时取消触点应撤销蓄力，地图双指缩放结束后不应误选地点。
 
 ```sh
-npx tsx --test tests/viewport.test.ts areas/yuquan/tests/mapGesture.test.ts
+npx tsx --test tests/viewport.test.ts tests/mapGesture.test.ts
 npm run test:browser -- touch landscape finder court
 ```

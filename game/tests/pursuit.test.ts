@@ -176,3 +176,19 @@ test('驶出可见范围或无安全出动位置时自然脱离，不会永久�
     assert.equal(patrol.blocked(), undefined)
   }
 })
+
+test('确认回标题时结束本局追逐，重开游戏不被旧巡逻状态锁住', () => {
+  const { scene, patrol, button, begin, advance } = fixture()
+  patrol.reset()
+  begin()
+  assert.ok(patrol.active)
+  patrol.reset()
+  assert.equal(patrol.blocked(), undefined)
+  assert.ok(button.hidden && !scene.getObjectByName('校园巡逻员')!.visible)
+  begin()
+  advance(220)
+  assert.ok(patrol.stopped)
+  patrol.reset()
+  assert.ok(!patrol.stopped && !patrol.active)
+  assert.equal(patrol.blocked(), undefined)
+})

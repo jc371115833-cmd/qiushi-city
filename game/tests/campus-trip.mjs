@@ -34,7 +34,7 @@ async function enterWhileLoading(page,errors,{hosted,holdModels}){
   }
   await page.locator('#start[open]').waitFor({timeout:90000})
   assert.equal(page.url(),hosted+'zhoushan/index.html')
-  console.log('Delayed models: shortcuts ignored, return link available, character picker opened')
+  console.log('Delayed models: shortcuts ignored, return link available, campus title opened')
 }
 
 // Create genuine progress, then visit both pages twice through their menus.
@@ -58,6 +58,8 @@ export async function testTrip(session){
   const explorer=()=>page.evaluate(()=>localStorage.getItem('zhoushan.explorer.3'))
   const before=await journal()
   await enterWhileLoading(page,errors,session)
+  assert.match(await page.locator('[data-home-resume]').innerText(),/玉泉/)
+  await page.locator('[data-home-setup]').click()
   await page.locator('#faces [data-face="3"]').click()
   await page.locator('#looks [data-look="1"]').click()
   await page.locator('#choices [data-point="3"]').click()
@@ -93,6 +95,7 @@ export async function testTrip(session){
   const after=await journal()
   await chooseArea(page,'zhoushan')
   await page.locator('#start[open]').waitFor({timeout:90000})
+  await page.locator('[data-home-setup]').click()
   for(const selector of ['#faces [data-face="3"]','#looks [data-look="1"]','#choices [data-point="3"]']){
     assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',selector)
   }
@@ -147,6 +150,8 @@ export async function testHangzhouTrip(session){
     await chooseArea(page,id,true)
     await page.locator('html[data-area="'+id+'"] #start[open]').waitFor({timeout:90000})
     assert.equal(page.url(),hosted+id+'/index.html')
+    assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
+    await page.locator('[data-home-setup]').tap()
   }
   const profiles=[
     ['xixi','世纪之光',{face:1,look:1,anchor:'1',custom:null}],
@@ -211,7 +216,16 @@ export async function testHangzhouTrip(session){
   for(const [id,,profile] of profiles)assert.deepEqual(await explorer(id),profile)
   assert.equal(await explorer('zhoushan'),null)
   assert.equal(await stored('yuquan.v1.journal'),journal)
+  // Looking at other campuses (or a draft outfit) must not change the last actual visit.
+  assert.equal(await stored('qiushi.last-area.1'),'huajiachi')
+  const resume=page.locator('[data-home-resume]')
+  assert.match(await resume.textContent(),/华家池/)
+  await resume.tap()
+  await page.locator('html[data-area=huajiachi] #place').filter({hasText:'紫藤长廊'}).waitFor({timeout:90000})
+  assert.equal(page.url(),hosted+'huajiachi/index.html')
+  assert.equal(await page.locator('#start[open]').count(),0)
+  for(const [id,,profile] of profiles)assert.deepEqual(await explorer(id),profile)
   assert.ok(requests.every(r=>r.startsWith(hosted)||(analytics&&r===origin+'/_qiushi')))
   await finish()
-  console.log('Touch trip: restored Xixi and Huajiachi anchors and one outfit, cancelled picker and returned via Zhoushan')
+  console.log('Touch trip: restored Xixi and Huajiachi anchors and one outfit, cancelled picker and resumed the last played campus')
 }

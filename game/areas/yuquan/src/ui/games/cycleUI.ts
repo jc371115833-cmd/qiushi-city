@@ -1,6 +1,6 @@
 import {type Climb,centre,ribbon,climbs,isClimb,type ClimbScore} from '../../activities/sports/cycling'
 import {clamp,max} from '../../math'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 export function pacePanel(r:Climb,touch:boolean){
   if(r.missed)return `<div class="pace-card lost"><b>漏过旗门</b><strong>${touch?'点右上角重置':'按 R 返回上一道'}</strong></div>`
   const flag=r.next,dir=flag.side<0?'左':flag.side>0?'右':''

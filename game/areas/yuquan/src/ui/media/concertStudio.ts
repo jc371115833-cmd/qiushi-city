@@ -1,7 +1,7 @@
 import {viewport} from '../../../../../platform/viewport'
 import type {Game} from '../../game'
 import type {City} from '../../art/city'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {el,update} from '../ui'
 import {pad} from '../../format'
 import {beatLane,verdict} from '../games/beatLane'

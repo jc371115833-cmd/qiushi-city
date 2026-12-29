@@ -1,10 +1,11 @@
+import {pauseAction} from '../../../../ui/pause'
 import {getControlScheme,keyAction,moveAxes,onControlChange,skipShortcut} from '../../../../engine/controls'
-import {viewport} from '../../../../platform/viewport'
+import {scenePointers} from '../../../../engine/controls/pointer'
 import {directionKeys} from '../activities/study/eagle'
 import {neutral,type Controls} from '../state'
 import type {Game} from '../game'
 import type {CameraRig} from './camera'
-import {abs,hypot,clamp,max} from '../math'
+import {clamp} from '../math'
 import {el} from '../ui/ui'
 type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const localKeys:Record<string,string>={
@@ -17,15 +18,11 @@ const axis=(p:number,n:number)=>clamp(p-n,-1,1)
 export class Input{
   private down=new Set<string>()
   private keyboard=new Set<string>()
-  private fingers=new Map<number,{x:number,y:number}>()
+  private pointers:ReturnType<typeof scenePointers>
   private pointerKeys=new Map<number,string>()
-  private stick=el('stick')
-  private thumb=this.stick.querySelector('i')!
-  private joy={id:-1,x:0,y:0,u:0,v:0,r:0}
   private jump=false
   private release=false
   private touchMode=false
-  private lastDist=0
   get touch(){return this.touchMode||this.g.options.touch}
   constructor(private g:Game,private rig:CameraRig,private mode:()=>Mode,private act:(s:string)=>void,private unlock:()=>void){
     this.touchMode=matchMedia('(pointer:coarse)').matches
@@ -101,7 +98,7 @@ export class Input{
         return
       }
       if(tab==='map'&&k==='Slash')return
-      const command=this.command(k)
+      const command=(tab==='pause'&&pauseAction(k))||this.command(k)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
       if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&['Enter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
@@ -125,43 +122,12 @@ export class Input{
       const command=node.dataset.act
       if(command){this.dispatch(command);node.blur()}
     })
-    const canvas=el('game')
-    canvas.addEventListener('contextmenu',e=>e.preventDefault())
-    canvas.addEventListener('pointerdown',e=>{
-      if(!['game','camera','drone'].includes(this.mode()))return
-      e.preventDefault();canvas.setPointerCapture(e.pointerId)
-      const point=viewport.point(e)
-      if(e.pointerType==='touch'&&this.mode()!=='camera'&&point.x<viewport.width*.43&&point.y>viewport.height*.33&&this.joy.id<0){
-        this.stickDown(e,true);return
-      }
-      this.fingers.set(e.pointerId,point)
-      this.lastDist=0
+    this.pointers=scenePointers({
+      canvas:el('game'),stick:el('stick'),
+      active:()=>!document.querySelector('dialog[open]')&&['game','camera','drone'].includes(this.mode()),
+      walk:()=>this.mode()!=='camera',
+      turn:(x,y)=>this.rotate(x,y),zoom:delta=>this.scroll(delta)
     })
-    canvas.addEventListener('pointermove',e=>{
-      if(this.stickMove(e))return
-      const v=this.fingers.get(e.pointerId)
-      if(!v)return
-      const next=viewport.point(e),dx=next.x-v.x,dy=next.y-v.y
-      v.x=next.x;v.y=next.y
-      if(this.fingers.size===2){
-        const [a,b]=this.fingers.values(),d=hypot(a.x-b.x,a.y-b.y)
-        if(!this.lastDist||abs(d-this.lastDist)>12){
-          if(this.lastDist)this.scroll(this.lastDist-d)
-          this.lastDist=d
-        }
-      }else if(this.fingers.size===1){
-        const k=e.pointerType==='touch'?1.35:1
-        this.rotate(dx*k,dy*k)
-      }
-    })
-    canvas.addEventListener('wheel',e=>{
-      if(['game','camera','drone'].includes(this.mode())){e.preventDefault();this.scroll(e.deltaY)}
-    },{passive:false})
-    this.stick.addEventListener('pointerdown',e=>{
-      if(this.joy.id>=0)return
-      e.preventDefault();this.stick.setPointerCapture(e.pointerId);this.stickDown(e,false)
-    })
-    this.stick.addEventListener('pointermove',e=>this.stickMove(e))
     for(const b of document.querySelectorAll<HTMLButtonElement>('#actions button,#shoot-hoop,#swim-stroke,#swim-free button[data-key],#cast-plane,#rc-buttons button[data-key],#air-hands button[data-key]')){
       b.addEventListener('pointerdown',e=>{
         e.preventDefault();b.setPointerCapture(e.pointerId)
@@ -182,38 +148,10 @@ export class Input{
     window.addEventListener('blur',()=>this.clear())
   }
   refresh(){this.g.touch=this.touch;el('app').classList.toggle('touch',this.touch)}
-  private stickDown(e:PointerEvent,floating:boolean){
-    const rect=viewport.box(this.stick),point=viewport.point(e)
-    const x=floating?clamp(point.x,rect.width/2+4,viewport.width*.45):rect.left+rect.width/2
-    const y=floating?clamp(point.y,rect.height/2+4,viewport.height-rect.height/2-6):rect.top+rect.height/2
-    if(floating){
-      this.stick.style.left=x-rect.width/2+'px'
-      this.stick.style.top=y-rect.height/2+'px'
-    }
-    this.joy={x,y,id:e.pointerId,u:0,v:0,r:max(28,rect.width*.344)}
-    this.stick.classList.add('active')
-    this.stickMove(e)
-  }
-  private stickMove(e:PointerEvent){
-    if(this.joy.id!==e.pointerId)return false
-    const {x,y,r}=this.joy,point=viewport.point(e),dx=point.x-x,dy=point.y-y,d=hypot(dx,dy)
-    const force=clamp((d/r-.079)/.921)
-    const u=dx/max(.02,d)*force,v=-dy/max(.02,d)*force
-    this.joy.u=u;this.joy.v=v
-    this.thumb.style.transform=`translate(${r*u}px,${-r*v}px)`
-    return true
-  }
-  private clearStick(){
-    this.joy.id=-1;this.joy.u=this.joy.v=0
-    this.thumb.style.transform=''
-    this.stick.style.left=this.stick.style.top='';this.stick.classList.remove('active')
-  }
   private pointerHeld(code:string){
     return [...this.pointerKeys.values()].includes(code)
   }
   private endPointer(e:PointerEvent){
-    if(this.fingers.delete(e.pointerId))this.lastDist=0
-    if(this.joy.id===e.pointerId)this.clearStick()
     const code=this.pointerKeys.get(e.pointerId)
     if(code){
       this.pointerKeys.delete(e.pointerId)
@@ -276,9 +214,8 @@ export class Input{
     if(k==='KeyQ'&&this.mode()==='game'&&!this.g.p.ride)this.release=true
   }
   clear(){
-    this.down.clear();this.keyboard.clear();this.fingers.clear();this.pointerKeys.clear()
-    this.jump=this.release=false;this.lastDist=0
-    this.clearStick()
+    this.down.clear();this.keyboard.clear();this.pointers.clear();this.pointerKeys.clear()
+    this.jump=this.release=false
     this.g.hoops?.cancelCharge()
     for(const b of document.querySelectorAll('#touch .held,#shoot-hoop.held,#swim-stroke.held,#swim-free .held,#cast-plane.held,#rc-buttons .held,#air-hands .held'))b.classList.remove('held')
   }
@@ -296,8 +233,8 @@ export class Input{
   pilot(){
     const on=(s:string)=>Number(this.down.has(s))
     return {
-      x:axis(on('KeyD'),on('KeyA'))||this.joy.u,
-      forward:axis(on('KeyW'),on('KeyS'))||this.joy.v,
+      x:axis(on('KeyD'),on('KeyA'))||this.pointers.x,
+      forward:axis(on('KeyW'),on('KeyS'))||this.pointers.forward,
       lift:axis(on('KeyE'),on('KeyQ')),
       fast:!!(on('ShiftLeft')||on('ShiftRight'))
     }
@@ -312,7 +249,7 @@ export class Input{
   sample():Controls{
     const input=neutral(this.rig.yaw)
     const vehicle=this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open||this.g.swim?.free
-    Object.assign(input,moveAxes(this.down,this.joy.u,this.joy.v,!!vehicle))
+    Object.assign(input,moveAxes(this.down,this.pointers.x,this.pointers.forward,!!vehicle))
     input.brake=!this.g.hoops&&this.down.has('Space')
     input.jump=this.jump
     input.aim=this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')

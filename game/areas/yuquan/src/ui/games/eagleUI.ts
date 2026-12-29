@@ -1,5 +1,5 @@
 import {EagleRound,EAGLE_TARGET,EAGLE_TIME} from '../../activities/study/eagle'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {el,update} from '../ui'
 import type {Game} from '../../game'
 

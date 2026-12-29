@@ -1,5 +1,5 @@
 import {windows,specials,SPECIAL_SECONDS} from '../../activities/dining/seasons'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {duration} from '../../format'
 
 function bowl(index:number){

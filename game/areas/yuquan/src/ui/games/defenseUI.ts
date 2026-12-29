@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {viewport} from '../../../../../platform/viewport'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {btn,el,update} from '../ui'
 import {pad} from '../../format'
 import {clamp} from '../../math'

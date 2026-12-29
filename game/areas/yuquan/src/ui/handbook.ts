@@ -3,7 +3,7 @@ import {mapDatabase} from '../distribution'
 import {version,notice} from '../../../../platform/distribution'
 import levels from '../data/levels.json'
 import roadbook from '../data/yuquan.json'
-import {icon} from './icons'
+import {guideIntro,guideTable,guideControls} from '../../../../ui/guide'
 import {downloadFile,btn} from './ui'
 function bindings(){
   const legacy=getControlScheme()==='legacy'
@@ -11,14 +11,14 @@ function bindings(){
  ['步行',['W A S D','向镜头前后左右移动'],['Shift','按住奔跑'],['空格','跳跃'],['E','交谈、摸猫、接委托或坐下'],[keyLabel('mount'),'骑上身边的车，附近没车就拿出长板'],['Q','按住蓄力，松开投纸飞机或踢球'],[legacy?'Z':'V','来一段即兴舞蹈']],
  ['驾驶',['W / S','加速、刹车和倒车'],['A / D','左右转向'],['Shift','消耗能量冲刺'],['空格','手刹漂移回能，长板则是起跳'],[keyLabel('mount'),'下车或收起长板'],['Q','鸣笛，连续鸣笛会招来巡逻车'],['R','脱困并回到附近的道路']],
  ['空中',['G','腾空后展开纸翼，再按收起'],['A / D','向两侧转向'],['W / S','俯冲加速或抬头减速'],['Shift','消耗能量爬升'],['R','穿环挑战中从当前风环前重新起飞']],
- ['视角',['拖动','移动镜头，也可以用方向键转视角'],['滚轮','调节跟随距离'],[keyLabel('perspective'),'在标准、第一人称和远景间切换。驾驶时可看车内仪表'],['X','按住回头看'],['P','打开玉泉相机，＋ / − 变焦，空格拍摄，Esc 返回'],[legacy?'O':'N','切换背景音乐'],['T','设置时间与天气'],[keyLabel('hideHud'),'显示或隐藏界面']],
- ['校园手册',[keyLabel('character'),'角色与换装'],['Y','跨校区旅行'],['M','地图、定位、寻路和快速旅行'],['/','在大地图中搜索地标或店名'],[keyLabel('missions'),'委托详情，可直接开始或重试'],[keyLabel('garage'),'随时叫车、换装和挑选同行猫'],[keyLabel('how'),'查看操作指南'],['Esc','暂停游戏或关闭页面']]
+ ['视角',['拖动','移动镜头，也可以用方向键转视角'],['滚轮','调节跟随距离'],[keyLabel('perspective'),'在标准、第一人称和远景间切换。驾驶时可看车内仪表'],['X','按住回头看'],['P','打开玉泉相机，＋ / − 变焦，空格拍摄，Esc 返回'],[legacy?'O':'N','切换背景音乐'],[keyLabel('hideHud'),'显示或隐藏界面']],
+ guideControls('随时叫车、换装和挑选同行猫')
 ] as [string,...[string,string][]][]
 }
 export function manual(touch:boolean){
-  const table=bindings().map(([name,...lines])=>`<article class="key-card"><h3>${name}</h3>${lines.map(([key,desc])=>`<div><kbd>${key}</kbd><span>${desc}</span></div>`).join('')}</article>`).join('')
-  return `<div class="welcome"><i>${icon('plane',36)}</i><div><h2>毕业展，差五个签名</h2><p>完成任意五项不同的委托，接上同学去永谦看烟花。也可以把作业先放一边，骑车逛校园，收集纪念章，或在「装备」里打开「特技场地」，骑车飞跃大草坪。</p></div></div>
-  <div class="guide">${touch?'':table}<article class="key-card"><h3>触屏操作</h3><p>左侧摇杆移动，右手拖动空白处转动镜头。驾驶时向上推加油，向下拉刹车或倒车，左右倾斜转向。点右上角眼睛换镜头。点地图设置导航，点左上角打开委托或查看导航全程，点暂停进入手册。靠近别人时，点屏幕中的交互按钮。</p><p>滑翔时向下拉摇杆抬头。相机内可以捏合缩放，点圆形快门拍照。手机默认横屏。竖着进入时将手机向左横放，想竖着玩可回标题页选「竖屏玩」。</p></article>
+  const table=guideTable(bindings())
+  return guideIntro('毕业展，差五个签名','完成任意五项不同的委托，接上同学去永谦看烟花。也可以把作业先放一边，骑车逛校园，收集纪念章，或在「装备」里打开「特技场地」，骑车飞跃大草坪。')+`
+  <div class="guide">${touch?'':table}<article class="key-card"><h3>触屏操作</h3><p>左侧摇杆移动，右手拖动空白处转动镜头。驾驶时向上推加油，向下拉刹车或倒车，左右倾斜转向。点右上角眼睛换镜头。点地图设置导航，点左上角打开委托或查看导航全程，点暂停后可选旅行履历或跨校旅行。靠近别人时，点屏幕中的交互按钮。</p><p>滑翔时向下拉摇杆抬头。相机内可以捏合缩放，点圆形快门拍照。手机默认横屏。竖着进入时将手机向左横放，想竖着玩可回标题页选「竖屏玩」。</p></article>
   <article class="key-card"><h3>放学小贴士</h3><p>黄色菱形是委托，金色「求」字是纪念章。把地图放大，找粉色的猫和白色的车。踩上薄荷色弹跳盘后展开纸翼，可以飞过屋顶。</p><p>撞翻路锥、猛撞或连续鸣笛都会引来校卫队。小地图上红色扇形表示你被看见了，黄色表示搜寻，虚线圈是最后的目击点。绕到楼后，或利用直道甩开它们。高速贴身错车能补充冲刺能量。被拦下也会保留全部收藏。</p></article>
   <article class="key-card"><h3>出校门，逛小店</h3><p>打开地图点「查找地点」，在搜索框输入「大U」「教三」或「奶茶」。停在木纹路牌旁按 E 或点「看路牌」，预览四个方向的路线。左右换方向、上下选地点、回车导航。在校门分类里可以找七个出入口。沿地面出入校园要经过校门，大车要走宽门。</p><p>一舍和二舍之间有古茗。新桥门和智泉路各有一家瑞幸。下车进店到柜台点饮料，选一个持续 90 秒的效果，试试平地起飞。</p></article>
   <article class="key-card"><h3>坐进驾驶座</h3><p>上车后，从标准视角按一次 ${keyLabel('perspective')} 或点一次眼睛，换到第一人称。路口前，仪表会显示方向和距离。仪表底部的灯条表示加速余量，刹车时变红。拖动镜头可以看车窗外，松手后视线会回正。</p><p>打开地图搜「秦亭山」，导航到山脚后下车，就能接上步行路线。选「落日 GT」试试夜里的阵雨，留意后视镜里的车和前方的行人。</p></article>

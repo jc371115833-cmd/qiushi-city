@@ -5,7 +5,7 @@ import {radiusOf} from '../simulation/motion'
 import {roadProfile} from '../navigation/gradient'
 import {btn} from './ui'
 import {meters,pad} from '../format'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 import type {Game} from '../game'
 
 const groups=(p:Guidepost)=>[p.along,p.across].flatMap(f=>[

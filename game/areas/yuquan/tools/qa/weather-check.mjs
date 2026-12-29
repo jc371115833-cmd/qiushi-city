@@ -23,9 +23,16 @@ try{
  await weather('山雾');await snap('mistLive',480)
  await weather('金秋');await snap('autumnLive',680)
  await key('Escape')
- // Gameplay keys must not accidentally close the pause menu or erase weather.
- await key('t');await key('g')
+ // Only displayed shortcuts leave pause. T opens shared settings without changing the current weather.
+ await key('g')
  assert.deepEqual(await page.evaluate(()=>[client.panel.current,client.g.options.weather]),['pause','fall'])
+ await key('t')
+ const shared=page.locator('[data-world-menu][open]')
+ await shared.locator('[data-world-tab=settings][aria-pressed=true]').waitFor()
+ assert.equal(await page.evaluate(()=>client.g.options.weather),'fall')
+ await key('Escape')
+ await shared.waitFor({state:'hidden'})
+ await key('Escape')
  await tap('settings');await snap('weatherMenu')
  await key('t')
  assert.deepEqual(await page.evaluate(()=>[

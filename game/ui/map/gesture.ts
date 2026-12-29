@@ -7,8 +7,11 @@ export class MapGesture{
   private points=new Map<number,Point>()
   private drag=0
   private canPick=false
+  // For each individual pointer event the other finger should stay over the same place.
+  anchor:Point|undefined
   start(id:number,point:Point){
     this.points.set(id,point)
+    this.anchor=undefined
     this.drag=0
     this.canPick=this.points.size===1
   }
@@ -22,6 +25,7 @@ export class MapGesture{
     }
     if(this.points.size===2){
       const [[first,a],[,b]]=this.points,other=first===id?b:a
+      this.anchor=other
       const before=Math.hypot(previous.x-other.x,previous.y-other.y)
       const after=Math.hypot(point.x-other.x,point.y-other.y)
       if(before>0&&after>0)return {zoom:after/before}
@@ -34,5 +38,5 @@ export class MapGesture{
     return !!previous&&this.canPick&&this.drag+travel(previous,point)<8
   }
   cancel(id:number){this.points.delete(id)}
-  clear(){this.points.clear()}
+  clear(){this.points.clear();this.anchor=undefined}
 }

@@ -1,3 +1,4 @@
+import { updateClock } from '../hud/shell'
 import { FogExp2 } from 'three'
 import { createNight } from '../../engine/scene/night.js'
 import { createWeather } from '../../engine/scene/weather.js'
@@ -12,7 +13,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
   const preview = params.get('time')
   let hour = profile.state.clock, scripted = false
   let phase = '', override = preview === 'night' ? 21 : preview === 'dusk' ? 18 : null
-  const time = $('#time')
+  const time = $('#time'), clock = $('#clock')
   function lighting(next) {
     phase = next
     const evening = phase === 'dusk', dark = phase === 'night'
@@ -38,6 +39,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     scripted = !!scriptedNight
     if (profile.state.autoTime) hour = advanceHour(hour, dt)
     const t = scriptedNight ? 21 : override ?? hour
+    updateClock(clock, t)
     const next = t < 5.5 || t >= 19.5 ? 'night' : t >= 17 || t < 7 ? 'dusk' : 'day'
     if (next !== phase) lighting(next)
   }
