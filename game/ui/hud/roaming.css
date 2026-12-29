@@ -54,7 +54,7 @@
 #time i svg { width: 16px; height: 16px }
 #time:hover { color: var(--qs-yellow) }
 #modes { display: flex; gap: var(--tool-gap) }
-#osm {
+#osm, [data-map-credit] {
   position: absolute;
   bottom: -14px;
   font: 10px/1.2 Arial, sans-serif;
@@ -63,7 +63,7 @@
   text-decoration: none;
   text-shadow: 0 1px 3px #000, 0 0 2px #000;
 }
-#osm:hover { text-decoration: underline }
+#osm:hover, [data-map-credit]:hover { text-decoration: underline }
 #hud.off ~ #toast { visibility: hidden }
 .tip { transition: opacity .2s }
 .tip.fade, #indoor:not([hidden]) + .tip { opacity: 0 }

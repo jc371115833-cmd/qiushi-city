@@ -1,6 +1,6 @@
 import { player } from './render'
 
-export function floorPlan(canvas, { e, x, z }, heading, deck, programs) {
+export function floorPlan(canvas, { e, x, z }, heading, deck, programs, exit = '出口') {
   const g = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height
@@ -57,7 +57,7 @@ export function floorPlan(canvas, { e, x, z }, heading, deck, programs) {
     g.fillText(roomPrograms[deck ? 1 : 0], 0, -depth + 0.94)
   }
   g.fillStyle = '#fff'
-  g.fillText('出口', 0, 21 / scale)
+  g.fillText(exit, 0, 21 / scale)
   g.translate(x, z)
   g.scale(2 / scale, 2 / scale)
   player(g, 0, 0, heading + e.rot)

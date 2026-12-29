@@ -1,5 +1,5 @@
 import { bindPlayKeys, gameKey } from '../../platform/gameKeys'
-import { keyAction, keyLabel, onControlChange, skipShortcut, type GameAction } from '../controls'
+import { keyAction, keyLabel, mountShortcut, onControlChange, skipShortcut, type GameAction } from '../controls'
 
 type Command = GameAction | 'boost' | 'challenge' | 'wave' | 'kick' | 'leftRoom' | 'rightRoom' | 'selfie'
 type Handlers = Partial<Record<Command, () => unknown>>
@@ -55,7 +55,7 @@ export function roamingControls(input: RoamingInput) {
       return
     }
     if (event.composedPath().some(node => node instanceof HTMLDialogElement)) return
-    if (code === 'Digit0' || code === 'Numpad0') command = 'mount'
+    if (mountShortcut(code)) command = 'mount'
     if (code === 'Space' || code.startsWith('Arrow')) event.preventDefault()
     if (event.repeat || input.intercept?.(command)) return
     if (command === 'interact') command = keyAction(code, input.mountTarget())

@@ -768,7 +768,7 @@ function seatedDriver(b, m) {
   return driver
 }
 
-function signage(root) {
+function signage(root, { campusLabel = 'ZHOUSHAN', plateLabel = '郭 少 · M 4' }) {
   if (typeof document === 'undefined') return () => {}
   function card(map, x, y, z, w, h, rot) {
     const face = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false }))
@@ -786,7 +786,7 @@ function signage(root) {
     ctx.font = 'bold 106px Microsoft YaHei, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('郭 少 · M 4', 320, 87)
+    ctx.fillText(plateLabel, 320, 87, 592)
   })
   card(plate, 0, 0.363, 2.461, 0.433, 0.116, 0)
   card(plate, 0, 0.465, -2.414, 0.45, 0.124, PI)
@@ -837,7 +837,7 @@ function signage(root) {
     c.fillText('M4', 796, 110)
     c.fillStyle = '#31bbff'
     c.font = 'bold 23px Arial'
-    c.fillText('ZJU   /   ZHOUSHAN', 792, 153)
+    c.fillText('ZJU   /   ' + campusLabel, 792, 153, 382)
     for (const [i, cx] of ['#2ed5fe', '#2672d9', '#ed2449'].entries()) {
       c.strokeStyle = cx
       c.lineWidth = 13
@@ -890,7 +890,7 @@ export function createM4(scene, kit, car, grade = () => 0) {
   // Cabin shell and wheel are separate to keep the seats fixed while steering.
   const driver = seatedDriver(b, m)
   root.add(wheel, driver)
-  const updateScreen = signage(root)
+  const updateScreen = signage(root, car)
   return (time, camera) => {
     const cockpit = car.body.driven && camera?.position?.distanceToSquared(car.position) < 2.25
     driver.visible = !!car.body.driven && !cockpit

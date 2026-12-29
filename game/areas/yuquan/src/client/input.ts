@@ -1,6 +1,6 @@
 import {libraryKey} from '../ui/games/libraryUI'
 import {pauseAction} from '../../../../ui/pause'
-import {getControlScheme,keyAction,moveAxes,onControlChange,skipShortcut} from '../../../../engine/controls'
+import {getControlScheme,keyAction,mountShortcut,moveAxes,onControlChange,skipShortcut} from '../../../../engine/controls'
 import {scenePointers} from '../../../../engine/controls/pointer'
 import {gameKey,bindPlayKeys} from '../../../../platform/gameKeys'
 import {bindGameMouse,exitGameFullscreen} from '../../../../platform/gameScreen'
@@ -192,7 +192,7 @@ export class Input{
     const g=this.g,m=this.mode()
     // Activity-specific keys and semantic touch buttons retain their original meaning.
     const activity=m==='drone'||m==='airAlbum'||m==='camera'||m==='wave'||g.rc.open||g.swim||g.seminar.round||g.hoops
-    if(!activity&&m==='game'&&(k==='Digit0'||k==='Numpad0'))return 'mount'
+    if(!activity&&m==='game'&&mountShortcut(k))return 'mount'
     const scheme=touch||activity?'unified':getControlScheme()
     const custom=scheme==='legacy'?legacyKeys:freeKeys
     if(custom[k])return custom[k]

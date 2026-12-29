@@ -597,8 +597,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       if (playing && !vehicle && !room && !leap.airborne && mode !== 2) recovery.record(pos)
       const hideJump = !canJump()
       if (jumpButton.hidden !== hideJump) jumpButton.hidden = hideJump
-      const jumpDisabled = !leap.ready()
-      if (jumpButton.disabled !== jumpDisabled) jumpButton.disabled = jumpDisabled
+      if (jumpButton.disabled === leap.ready) jumpButton.disabled = !leap.ready
       social.resolve()
       basketball.track(pos, !room && !vehicle && mode !== 2 && !leap.airborne)
       if (basketball.playing) {

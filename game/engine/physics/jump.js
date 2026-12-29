@@ -47,7 +47,9 @@ export function createJump() {
     launch,
     step,
     reset,
-    ready,
+    get ready() {
+      return ready()
+    },
     get airborne() {
       return y !== null
     },

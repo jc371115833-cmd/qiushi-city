@@ -8,12 +8,14 @@ import {destinations,type Link} from './directory'
 import {icon} from './symbols'
 import {studio} from '../../../../ui/avatar/studio'
 import {enterGameFullscreen,exitGameFullscreen} from '../../../../platform/gameScreen'
+import zhijiang from '../../../../assets/gallery/zhijiang.jpg'
+import yiwu from '../../../../assets/gallery/yiwu.jpg'
 import yuquan from './yuquan.webp'
 import xixi from './xixi.webp'
 import huajiachi from './huajiachi.webp'
 import zhoushan from './zhoushan.webp'
 
-const photos:Record<string,string>={yuquan,xixi,huajiachi,zhoushan}
+const photos:Record<string,string>={yuquan,xixi,huajiachi,zhoushan,zhijiang,yiwu}
 const activities=[
   ['free','自由探索','从正大门出发，骑上门口的小电驴。'],
   ['letter','一封来信','和同学约好碰面，决定信的去向。'],
@@ -106,7 +108,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     root.innerHTML=header(previous('#home','首页'))+`<section class="q-directory">
       <div class="q-overline">CAMPUS GUIDE <i></i> ${String(open.length).padStart(2,'0')} / ${String(cards.length).padStart(2,'0')}</div>
       <h1 tabindex="-1">选择校区</h1>
-      <div class="q-open">${open.map((c,i)=>`<a data-campus="${c.id}" href="${c.id==='yuquan'?'#campuses/yuquan':esc(c.href!)}">
+      <div class="q-open" data-grid="${open.length>=5?'wide':'normal'}">${open.map((c,i)=>`<a data-campus="${c.id}" href="${c.id==='yuquan'?'#campuses/yuquan':esc(c.href!)}">
         ${photos[c.id]?`<img alt="" src="${photos[c.id]}">`:''}
         <b>0${i+1}</b><div><small>${c.en}</small><h2>${esc(c.name)}</h2><span>${esc(c.intro)}</span></div>${icon('arrow')}</a>`).join('')}</div>
       <div class="q-future">${pending.map(c=>`<a data-campus="${c.id}" href="#campuses/${c.id}">

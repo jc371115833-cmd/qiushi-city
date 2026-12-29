@@ -45,9 +45,10 @@ function nearest(editor:NonNullable<Editor>,point:Landmark,base:number){
   return index
 }
 
-type Hooks={edit:(key:Measure,value:number)=>void,finish:()=>void}
+type Hooks={edit:(key:Measure,value:number)=>void,finish:()=>void,label?:(key:Measure)=>string}
 export function portraitPins(parent:HTMLElement,hooks:Hooks,current:()=>Profile,turning:()=>boolean){
   const local=new Vector3()
+  const label=(key:Measure)=>hooks.label?.(key)??measurements[key]
   let enabled=false,group=-1,editor:Editor
   let active:{id:number,button:HTMLButtonElement,initial:Profile,x:number,y:number}|undefined
   function release(){
@@ -64,7 +65,7 @@ export function portraitPins(parent:HTMLElement,hooks:Hooks,current:()=>Profile,
     b.dataset.key=x??y
     if(x&&y)b.dataset.y=y
     b.dataset.axis=x&&y?'xy':x?'x':'y'
-    b.setAttribute('aria-label',[x&&measurements[x]+' ↔',y&&measurements[y]+' ↕'].filter(Boolean).join('　'))
+    b.setAttribute('aria-label',[x&&label(x)+' ↔',y&&label(y)+' ↕'].filter(Boolean).join('　'))
     b.style.touchAction='none'
     const sx=()=>x==='tipDepth'||x==='lipDepth'?yaw<0?-1:1:Math.sign(side)||1
     const sy=y==='chin'?1:-1

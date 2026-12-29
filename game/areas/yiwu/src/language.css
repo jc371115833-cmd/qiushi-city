@@ -1,0 +1,94 @@
+/* The language button shares the preview's footprint, keeping the area
+   picker, spawn choices and start button in the same position. */
+.changeLanguage {
+  padding: 7px 12px;
+  min-height: 34px;
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 20px;
+  color: #fff;
+  background: #123c54;
+  border: 1px solid #fff7;
+  cursor: pointer;
+}
+.changeLanguage:hover, .changeLanguage:focus-visible {
+  background: #087064;
+}
+#chooseLanguage {
+  grid-area: 2 / 1;
+  position: relative;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 12px 12px;
+}
+#guideLanguage {
+  margin-left: auto;
+  margin-right: 10px;
+}
+html[lang=en] .studioTitle {
+  right: 104px;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+html[lang=en] .studioTitle small { letter-spacing: .5px }
+html[lang=en] #choices button,
+html[lang=en] #special button,
+html[lang=en] #indoor button,
+html[lang=en] #entryList button {
+  white-space: normal;
+  line-height: 1.18;
+}
+html[lang=en] #choices button { text-align: left }
+html[lang=en] #choices b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+html[lang=en] #indoor { width: max-content; max-width: calc(100% - 12px) }
+html[lang=en] #indoor button { min-width: 0 }
+html[lang=en] #jump, html[lang=en] #run { font-size: 13px }
+html[lang=en] #choices button { overflow-wrap: anywhere }
+html[lang=en] .spawn-heading h2 { letter-spacing: 0 }
+@container picker (max-width: 960px) {
+  html[lang=en] .studioTitle { font-size: 12px; right: 86px }
+  html[lang=en] #choices button { font-size: 11px }
+  html[lang=en] .spawn-heading h2 { font-size: 17px }
+}
+@container picker (max-width: 650px) and (orientation: portrait) {
+  #chooseLanguage { grid-area: 1 / 1; margin: 0 0 8px 8px; padding: 6px 9px }
+  html[lang=en] #choices button { text-align: center }
+  html[lang=en] .spawn-heading h2 { font-size: 15px }
+  html[lang=en] .spawn-heading small { letter-spacing: .8px; font-size: 9px }
+  html[lang=en] #begin { white-space: normal; line-height: 1.2 }
+}
+@container picker (max-height: 520px) and (orientation: landscape) {
+  #chooseLanguage { margin: 0 0 7px 7px; padding: 5px 9px }
+  html[lang=en] .studioTitle { top: 8px; left: 10px; font-size: 11px }
+}
+@container picker (max-width: 359px) and (orientation: portrait) {
+  .rotateHint { display: none }
+}
+
+#guide dl { display: grid; grid-template-columns: minmax(95px, 1fr) 3fr; gap: 14px; line-height: 1.6; font-size: 14px }
+#guide dt { color: var(--qs-mint); font-weight: 700 }
+#guide.panel p { color: var(--qs-muted); margin-top: 18px }
+#guide .bar { gap: 10px }
+@container stage (max-width: 650px) {
+  html[lang=en] #indoor button { font-size: 12px; padding: 6px 7px }
+}
+@container atlas (max-width: 960px) {
+  #atlas .atlas-head strong { display: none }
+  html[lang=en] #atlas .tabs button { padding-inline: 5px; font-size: 12px }
+}
+@container atlas (max-width: 620px) {
+  html[lang=en] #atlas .tabs button svg { display: none }
+}
+@container atlas (max-width: 450px) {
+  html[lang=en] #atlas .tabs { gap: 2px }
+  html[lang=en] #atlas .tabs button { font-size: 11px; padding-inline: 2px }
+}
+@container atlas (max-width: 370px) {
+  html[lang=en] #atlas .tabs { min-width: 0; overflow-x: auto }
+}

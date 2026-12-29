@@ -1,0 +1,306 @@
+import {readingObstacles} from './reading-plan'
+import {collection,entryYaw,roomPoint,roomDepth,byId,clamp,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
+  type Building,type Destination,type Point,type Rect} from './campus'
+import {goalIds,type Journal,type View} from './journal'
+import type {Subject} from './photography'
+import {Tour} from './tour'
+import {clear} from './route'
+import {desk} from './screening'
+import type {Cinema} from './cinema'
+
+export type Input={forward:number,right:number,run:boolean}
+export function parcelPosts(b:Building){
+  return [-1,1].flatMap(s=>[
+    {x:b.x+s*5.47,z:b.z+1,w:.19,d:.33,h:3.11},
+    ...[1,2.96].map(v=>({x:b.x+s*1.64,z:b.z+v,w:.12,d:.16,h:2.96}))
+  ])
+}
+export function furniture(b:Building,lower=false){
+  if(b.room==='science'||b.room==='seminar')return readingObstacles(b)
+  const tables:Rect[]=[]
+  if(b.room&&serviceFloors[b.room]){
+    const kiosk=b.room==='visitor'
+    for(const s of [-1,1]){
+      if(kiosk)tables.push({x:b.x+s*4.22,z:b.z-.12,w:2.6,d:1.55})
+      else for(const u of [3.9,9.1])tables.push({x:b.x+s*u,z:b.z,w:1.57,d:lower?6:5.3})
+    }
+    return tables
+  }
+  for(let z=b.z-b.d/2+4;z<=b.z+b.d/2-4;z+=3.5){
+    for(let x=4;x<b.w/2-2;x+=6)for(const s of [-1,1])
+      tables.push({x:b.x+s*x,z,w:b.room==='chapel'?4:3,d:b.room==='chapel'?1:1.85})
+  }
+  return tables
+}
+
+export class Game{
+  x=0
+  z=0
+  yaw=0
+  facing=0
+  pitch=.11
+  speed=0
+  lift=0
+  vertical=0
+  riding=-1
+  rolled=0
+  steer=0
+  bikes=rentals.map(p=>({...p,yaw:0}))
+  room?:Building
+  lower=false
+  private tables:Rect[]=[]
+  private exit?:Point
+  private lastVisit?:string
+  goal?:Destination
+  checkpoint=-1
+  elapsed=0
+  view:View=1
+  glance=0
+  get firstPerson(){return this.view===2}
+  set firstPerson(on:boolean){this.view=on?2:1}
+  lens?:Subject
+  film?:Cinema
+  tour?:Tour
+  constructor(readonly journal:Journal){this.travel(journal.anchor)}
+  get height(){return this.room?ground(this.room.x,this.room.z)+.12-(this.lower?lowerStorey:0):ground(this.x,this.z)}
+  get floors(){return this.room?.room?serviceFloors[this.room.room]:undefined}
+  get interior(){
+    if(this.room?.room==='library')return this.room.name
+    return this.floors?.[this.lower?1:0]??collection[this.room?.room??'']??this.room?.name
+  }
+  get counter(){return this.room&&desk(this.room,this.lower)}
+  get atCounter(){
+    const p=this.counter
+    return p&&dist(this,p)<2.03?p.event:undefined
+  }
+  approach(){
+    const p=this.counter
+    if(!p||!this.canMove(p.x,p.z))return false
+    this.x=p.x;this.z=p.z;this.yaw=this.facing=entryYaw(this.room!);this.pitch=-.08
+    this.resetMotion()
+    return true
+  }
+  get target():Destination|undefined{
+    return race[this.checkpoint]??(this.onBike&&this.goal?.cycleEnd||this.goal)
+  }
+  get station(){const id=goalIds[this.journal.next];return id?byId(id):undefined}
+  get onBike(){return this.riding>=0}
+  get inVehicle(){return this.onBike||!!this.tour}
+  get near(){return this.room?undefined:places.find(p=>dist(this,p)<6)}
+  get nearDoor(){
+    return rooms.find(b=>{
+      const p=door(b)
+      return dist(this,p)<5&&(b.room==='science'?this.x<p.x:this.z>p.z)
+    })
+  }
+  get nearBike(){return this.bikes.findIndex(b=>dist(this,b)<3.8)}
+  get nearBasket(){
+    if(this.inVehicle||this.room||this.lift>0)return
+    return hoops.find(p=>{
+      const dx=this.x-p.rim.x,dz=this.z-p.rim.z
+      const ux=(p.rim.x-p.x)/1.3,uz=(p.rim.z-p.z)/1.3
+      const along=dx*ux+dz*uz
+      return along>1&&along<11.2&&Math.abs(dx*uz-dz*ux)<5.8
+    })
+  }
+  // A marker across a bench or a wall can be close in plan view but several
+  // turns away. Only finish on the same walkable or rideable surface.
+  private reached(point:Point,radius:number){
+    return !this.room&&!this.lift&&dist(this,point)<radius&&clear(this,point,this.onBike)
+  }
+  get atStation(){
+    const station=this.station
+    return !this.inVehicle&&!!station&&this.reached(station,5)
+  }
+  resetMotion(){
+    this.speed=this.lift=this.vertical=this.steer=0
+    if(this.tour)this.tour.speed=0
+  }
+  mark(){
+    if(this.room||this.inVehicle||this.lift||!passable(this.x,this.z))return false
+    const {x,z,yaw,pitch,view}=this
+    this.journal.bookmark={x,z,yaw,pitch,view}
+    return true
+  }
+  recall(){
+    const p=this.journal.bookmark
+    if(!p||this.checkpoint>=0||!passable(p.x,p.z))return false
+    this.travel(this.journal.anchor)
+    this.x=p.x;this.z=p.z;this.yaw=this.facing=p.yaw
+    this.pitch=p.pitch;this.view=p.view
+    return true
+  }
+  travel(id:string,toDoor=false){
+    const p=byId(id)
+    this.lastVisit=undefined
+    this.glance=0
+    this.checkpoint=-1
+    this.riding=-1
+    this.room=this.exit=this.goal=this.lens=this.tour=this.film=undefined
+    this.lower=false
+    this.x=p.x;this.z=p.z;this.yaw=this.facing=p.view
+    const pitch:Record<string,number>={clock:-.256,library:-.38,chapel:-.22,main:-.085,villa:-.22,
+      dorm:-.255,west:-.135,science:-.237,seminar:-.18,zeng:-.258,green:-.176,grey:-.167,white:-.288,lower:-.23,gym:-.116,market:-.18,visitor:-.095,
+      east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04}
+    this.pitch=pitch[id]??.02;this.firstPerson=false
+    if(toDoor){
+      const target=entrance(id)
+      this.x=target.x;this.z=target.z;this.yaw=this.facing=entryYaw(rooms.find(b=>b.room===id)!);this.pitch=-.1
+    }
+    this.resetMotion()
+  }
+  // Report a race exit only when a free landing was found. Callers must
+  // never cancel a timed run while the player is still pinned on the bike.
+  ride():false|'bike'|'foot'|'aborted'{
+    if(this.room||this.lift>0)return false
+    if(this.tour){
+      // The cabin is returned when leaving the ride, so there is always
+      // a clear landing inside its collision envelope.
+      this.tour=undefined
+      this.firstPerson=false
+      this.pitch=.08
+      this.resetMotion()
+      return 'foot'
+    }
+    if(this.onBike){
+      const angles=[Math.PI/2,-Math.PI/2,Math.PI,0]
+      for(const a of angles){
+        const x=this.x+1.12*Math.sin(this.facing+a),z=this.z-1.12*Math.cos(this.facing+a)
+        if(!passable(x,z)||!passable((x+this.x)/2,(z+this.z)/2))continue
+        const timed=this.checkpoint>=0
+        this.x=x;this.z=z;this.riding=this.checkpoint=-1;this.resetMotion()
+        return timed?'aborted':'foot'
+      }
+      return false
+    }
+    const i=this.nearBike
+    if(i<0)return false
+    const bike=this.bikes[i]
+    for(let j=1;j<=12;j++)if(!passable(this.x+(bike.x-this.x)*j/12,this.z+(bike.z-this.z)*j/12))return false
+    this.riding=i;this.x=bike.x;this.z=bike.z;this.facing=bike.yaw=this.yaw
+    this.resetMotion()
+    return 'bike'
+  }
+  enter(){
+    if(this.room&&this.exit){
+      this.lower=false
+      this.x=this.exit.x;this.z=this.exit.z
+      this.yaw=this.facing=entryYaw(this.room)+Math.PI
+      this.room=this.exit=undefined;this.firstPerson=false
+    }else{
+      const b=this.nearDoor
+      if(!b||this.inVehicle||this.lift>0)return false
+      this.exit={x:this.x,z:this.z}
+      this.room=b;this.tables=furniture(b);this.pitch=.05
+      const start=roomPoint(b,0,roomDepth(b)/2-1.6)
+      this.x=start.x;this.z=start.z;this.yaw=this.facing=entryYaw(b);this.firstPerson=true
+    }
+    this.resetMotion()
+    return true
+  }
+  changeFloor(){
+    const b=this.room
+    if(!b||!this.floors)return false
+    this.lower=!this.lower;this.tables=furniture(b,this.lower)
+    if(this.lower&&b.room==='market')this.tables.push(...parcelPosts(b))
+    this.x=b.x;this.z=door(b).z-1.74
+    this.yaw=this.facing=0;this.pitch=.05
+    this.resetMotion()
+    return true
+  }
+  jump(){
+    if(!this.lift&&!this.inVehicle&&!this.room)this.vertical=4.8
+  }
+  startTour(){
+    this.travel('gate')
+    const tour=this.tour=new Tour()
+    this.x=tour.x;this.z=tour.z;this.yaw=this.facing=tour.yaw;this.pitch=.18
+  }
+  startRace(){
+    this.travel('gate')
+    this.riding=0;this.checkpoint=1;this.elapsed=0;this.yaw=this.facing=0
+    this.x=race[0].x;this.z=race[0].z
+    Object.assign(this.bikes[0],race[0],{yaw:0})
+  }
+  canMove(x:number,z:number){
+    if(this.room){
+      const offset=this.room.room==='science'?this.room.x-x:z-this.room.z
+      return inBox(this.room,x,z,-1.35)&&offset+roomDepth(this.room)/2>(this.room.room==='library'?1.5:2.5)&&
+        !this.tables.some(t=>inBox(t,x,z,.37))
+    }
+    return passable(x,z,this.onBike?.57:.37,this.onBike)
+  }
+  step(dt:number,input:Input){
+    const {forward,right,run}=input
+    this.glance=Math.max(0,this.glance-dt)
+    if(this.tour){
+      const ride=this.tour
+      ride.step(dt,forward,right,run)
+      this.x=ride.x;this.z=ride.z;this.speed=ride.speed
+      this.facing=ride.yaw
+      const offset=this.facing-this.yaw
+      const follow=this.glance?0:ride.automatic?3.4:Math.min(6,Math.abs(ride.speed))
+      this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*(1-Math.exp(-dt*follow))
+      return this.arrival()
+    }
+    // Heading is clockwise from -Z. Walk relative to the camera. On the bike
+    // steering is independent of the camera so it can turn in a narrow bend.
+    let dx=0,dz=0
+    if(this.onBike){
+      const target=forward*(run?15:10)
+      const accel=forward?9:14
+      this.speed+=clamp(target-this.speed,-dt*accel,dt*accel)
+      const delta=right*dt*(2.6-Math.min(1,Math.abs(this.speed)*.07))
+      const angle=-right*Math.atan(2.38/Math.max(5.1,Math.abs(this.speed)))
+      this.steer+=(angle-this.steer)*(1-Math.exp(-12*dt))
+      this.facing+=delta
+      this.yaw+=delta
+      const offset=this.facing-this.yaw
+      if(!this.glance)this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*Math.abs(this.speed))
+      dx=Math.sin(this.facing)*this.speed*dt
+      dz=-Math.cos(this.facing)*this.speed*dt
+    }else{
+      const scale=(this.room?3:run?7:3.5)*dt/Math.max(1,Math.hypot(forward,right))
+      dx=(forward*Math.sin(this.yaw)+right*Math.cos(this.yaw))*scale
+      dz=(right*Math.sin(this.yaw)-forward*Math.cos(this.yaw))*scale
+      if(dx||dz)this.facing=Math.atan2(dx,-dz)
+      this.vertical-=dt*12
+      this.lift=Math.max(0,this.lift+this.vertical*dt)
+      if(!this.lift)this.vertical=0
+    }
+    const start={x:this.x,z:this.z}
+    const steps=Math.ceil(Math.hypot(dx,dz)/.18)
+    for(let i=0;i<steps;i++){
+      if(this.canMove(this.x+dx/steps,this.z))this.x+=dx/steps
+      if(this.canMove(this.x,this.z+dz/steps))this.z+=dz/steps
+    }
+    const speed=dist(start,this)/dt
+    if(this.onBike){
+      this.rolled+=dist(start,this)*Math.sign(this.speed)
+      Object.assign(this.bikes[this.riding],{x:this.x,z:this.z,yaw:this.facing})
+      if(speed<.05)this.speed=0
+    }else this.speed=speed
+    if(this.checkpoint>=0){
+      this.elapsed+=dt
+      if(dist(this,race[this.checkpoint])<4.3&&++this.checkpoint===race.length){
+        this.checkpoint=-1
+        this.journal.best=Math.min(this.elapsed,this.journal.best||Infinity)
+        this.resetMotion()
+        return 'win'
+      }
+    }
+    if(this.goal&&this.target===this.goal&&this.reached(this.goal,2.05))this.goal=undefined
+    return this.arrival()
+  }
+  private arrival(){
+    const building=this.room??this.nearDoor
+    const p=building?.room?byId(building.room):this.near
+    if(!p)this.lastVisit=undefined
+    else if(p.id!==this.lastVisit){
+      this.lastVisit=p.id
+      if(!this.journal.visited.includes(p.id))this.journal.visited.push(p.id)
+      return p
+    }
+    return undefined
+  }
+}

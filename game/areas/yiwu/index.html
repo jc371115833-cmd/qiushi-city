@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#142a34" />
+    <title data-en="Yiwu · International School of Medicine · Qiushi City">一带一路国际医学院 · 义乌 · 求是之城</title>
+    <meta name="description" content="漫游浙江大学“一带一路”国际医学院义乌校园，结识国际伙伴，完成三站交流护照。" />
+    <link rel="icon" href="./assets/globe.svg" />
+    <link rel="stylesheet" href="/ui/roaming/base.css" />
+    <link rel="stylesheet" href="/ui/roaming/explore.css" />
+    <link rel="stylesheet" href="/ui/roaming/playing.css" />
+    <link rel="stylesheet" href="./src/language.css" />
+  </head>
+  <body data-branch="yiwu">
+    <div id="stage">
+    <canvas id="world" inert aria-label="浙江大学“一带一路”国际医学院三维场景" data-en-label="Yiwu campus of the International School of Medicine, Zhejiang University"></canvas>
+    <div id="hud" data-qs-ui data-roaming data-place="国际迎新广场" inert>
+      <a id="mapSource" data-map-credit target="_blank" rel="noopener noreferrer" href="https://gjyxy.zju.edu.cn/89489/list.htm" data-en-href="https://ism.zju.edu.cn/88855/list.htm"
+        data-en="School map">学院地图参考</a
+      >
+    </div>
+    <div id="toast" role="status"></div>
+    </div>
+    <dialog id="start" aria-label="角色与出生点" data-en-label="Character and starting point">
+      <div class="startGrid">
+        <section id="studio">
+          <div class="studioTitle">
+            <img src="./assets/globe.svg" width="37" alt="" />
+            <div><b data-en="ZJU International School of Medicine">浙江大学“一带一路”国际医学院</b><small data-en="ZHEJIANG UNIVERSITY · YIWU">INTERNATIONAL SCHOOL OF MEDICINE · YIWU</small></div>
+          </div>
+          <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景" data-en-label="Character preview. Drag or use the arrow keys to turn. Double click to zoom."></canvas>
+          <button id="chooseLanguage" type="button" class="changeLanguage" lang="en" data-language>English</button>
+          <button id="inspect" title="切换全身与近景" data-en-title="Zoom in or out">全身</button>
+          <span class="rotateHint"><i data-icon="rotate"></i><span data-en="Drag to turn">拖动旋转</span></span>
+          <div class="wardrobe">
+            <span id="faceLabel" data-en="Face">脸型</span>
+            <div id="faces" role="group" aria-labelledby="faceLabel"></div>
+            <span id="lookLabel" data-en="Style">造型</span>
+            <div class="lookStrip">
+              <button type="button" id="prevLook" aria-controls="looks" aria-label="上一套造型" data-en-label="Previous outfit">‹</button>
+              <div id="looks" role="group" aria-labelledby="lookLabel"></div>
+              <button type="button" id="nextLook" aria-controls="looks" aria-label="下一套造型" data-en-label="Next outfit">›</button>
+            </div>
+          </div>
+        </section>
+        <section id="choose">
+          <div class="spawn-heading">
+            <div>
+              <small>YIWU   /   GLOBAL WELCOME WEEK</small>
+              <h2 data-en="Choose a starting point">国际迎新周 · 选择起点</h2>
+            </div>
+            <button type="button" data-switch-area hidden></button>
+            <button id="back" aria-label="关闭" data-en-label="Close">×</button>
+          </div>
+          <div class="pointGrid">
+            <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
+            <div id="choices"></div>
+          </div>
+          <div id="special"></div>
+          <div id="again" hidden>
+            <button id="saveHere"><i data-icon="pin"></i><span data-en="Save this spot">将当前位置设为锚点</span></button>
+            <button id="outfit" title="应用脸型和造型，保留当前位置" data-en-title="Update your look without changing your location" data-en="Change look only">仅应用外观</button>
+          </div>
+          <button id="begin" autofocus><span>从国际迎新广场出发</span><i data-icon="arrow"></i></button>
+          <div id="preferences">
+            <label><input type="checkbox" id="wide" checked /><span data-en="Landscape">横屏游玩</span></label>
+          </div>
+          <p>
+            <span data-en="In game · {missions} Passport · {character} Avatar · Y Travel">漫游时 · {missions} 交流护照 · {character} 角色 · Y 旅行</span><span> · </span
+            ><a href="https://gjyxy.zju.edu.cn/89489/list.htm" data-en-href="https://ism.zju.edu.cn/88855/list.htm" target="_blank" rel="noopener"
+              data-en="School map">学院地图参考</a
+            >
+          </p>
+        </section>
+      </div>
+    </dialog>
+    <dialog data-dismiss-action="map buildings garage" id="atlas" aria-label="校园地图" data-en-label="Campus map"></dialog>
+    <dialog data-dismiss-action="how" id="guide" class="panel">
+      <div class="bar">
+        <h2 data-en="Controls">操作指南</h2>
+        <button id="guideLanguage" type="button" class="changeLanguage" lang="en" data-language>English</button>
+        <button class="close" aria-label="关闭" data-en-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <dl>
+        <dt data-en="Walk and run">行走 / 奔跑</dt>
+        <dd data-en="Use WASD or the arrow keys to move. Hold Shift to run.">W A S D 或方向键 / 按住 Shift</dd>
+        <dt data-en="Jump">跳跃</dt>
+        <dd data-en="Press Space or tap Jump on foot. Space shoots when holding a ball and brakes while driving.">步行或奔跑时按空格，触屏点「跳」。持球时空格投篮，驾驶时空格制动。</dd>
+        <dt data-en="Meet your guide">迎新向导</dt>
+        <dd data-en="Look for Xiaoyi in red at Welcome Plaza. Press E nearby to open your exchange passport.">在国际迎新广场靠近红衣志愿者小义，按 E 打开交流护照。</dd>
+        <dt data-en="Global Passport">国际交流护照</dt>
+        <dd data-en="Press {missions} to collect your passport. Follow the arrow and stop inside the gold ring. Match messages, find a time for a call and build a light show. Earn three stamps for a postcard. Open City letters here or press E by the globe to read and reply.">按 {missions} 领取护照，跟随箭头到金圈内停稳。读懂伙伴的留言，安排连线，再协作点亮光展。集齐三枚章可保存纪念卡。从护照打开四城来信，或走到地球旁按 E 读信、盖章。</dd>
+        <dt data-en="Speed boosts">加速包</dt>
+        <dd data-en="Outdoors on foot, press X or tap Boost to sprint for eight seconds. The timer pauses when you stop. Collect lightning tokens or wait 20 seconds for a refill. Carry up to three boosts.">室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
+        <dt data-en="Look around">调整视角</dt>
+        <dd data-en="Drag to turn the camera. Scroll to zoom.">拖动画面环视，滚轮拉近或拉远</dd>
+        <dt data-en="Camera">视角模式</dt>
+        <dd data-en="{perspective} cycles views · 1 Follow · 2 First person · 3 Aerial · 6 Portrait">{perspective} 切换 · 1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
+        <dt data-en="Places">校园导览</dt>
+        <dd data-en="M opens Places. Press {garage} for Vehicles or Y for campus travel.">M 打开地图选择地标，{garage} 找车，Y 跨校区旅行</dd>
+        <dt data-en="Buildings">楼宇入口</dt>
+        <dd data-en="Press {buildings} to choose a building. Enter directly or go to the front door.">按 {buildings} 选择楼宇，前往门口或直接进楼</dd>
+        <dt data-en="Finding rooms">室内导航</dt>
+        <dd data-en="Follow the lobby signs or press 4 or 5 to jump to a room.">沿门厅指示牌步行，或按 4 / 5 直达两侧房间</dd>
+        <dt data-en="Doors">进出建筑</dt>
+        <dd data-en="Walk through the doorway or press E to enter or leave.">从门口步行进出，或按 E 进入、离开。</dd>
+        <dt data-en="Light and photos">光照 / 拍照</dt>
+        <dd data-en="T opens time and weather settings. Tap the sun or moon to cycle through day, dusk and night. P saves a photo.">T 调整时间与天气，点日月图标切换晴昼、黄昏与夜间。P 保存照片。</dd>
+        <dt data-en="Display">界面 / 全屏</dt>
+        <dd data-en="{how} opens Controls. {hideHud} toggles the interface. Use the full-screen button in the top right. Esc to go back or pause.">{how} 打开指南，{hideHud} 隐藏或显示界面。右上角可切换全屏，Esc 返回或暂停。</dd>
+        <dt data-en="Character and start">角色与出生点</dt>
+        <dd data-en="Press {character} for your avatar. Use Pause to change starting points. {pin} saves your location. R resets you nearby.">{character} 换装，暂停后可选本校起点 · {pin} 存锚点 · R 就近复位</dd>
+        <dt data-en="People">与行人互动</dt>
+        <dd data-en="Face someone and press G to wave. Up close, press {punch} to punch or L to kick. People get back up and return to their route.">面向行人按 G 打招呼，近身按 {punch} 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
+        <dt data-en="Basketball">篮球练习</dt>
+        <dd data-en="At the court, press E to take or drop the ball. Tap Space for a short shot. For a long shot, hold Space and release in the green zone.">前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
+        <dt data-en="Cars and traffic">主车与车流</dt>
+        <dd data-en="Press M and choose Vehicles to find the blue M4 or five supercars. Press {mount} to board and 2 for cockpit view. Press {mount} near traffic to take over. At speed you can knock down trees and lamps.">按 M 打开「找车」，选择迎新蓝 M4 或五款超跑。按 {mount} 上车，按 2 看驾驶舱。靠近车流按 {mount} 接管。车速够快时可以撞倒树木和路灯。</dd>
+        <dt data-en="Driving and cycling">驾驶 / 骑车</dt>
+        <dd data-en="{mount} to get on or off, W to accelerate, S to reverse, A and D to turn, Space to brake. Cars can topple bikes at about 6 km/h. Press {mount} to lift a rideable bike. Cars and bikes can knock people down at about 12 km/h.">{mount} 上下车，W 加速，S 倒车，A / D 转向，空格刹车。开车约 6 km/h 可撞倒单车，靠近可骑单车按 {mount} 扶起。驾车或骑行约 12 km/h 可撞倒行人。</dd>
+      </dl>
+      <p data-en="Use the left stick to move, drag on the right to look around and pinch to zoom. Fly freely in aerial view. Switch back to return to your character.">手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
+      <footer>
+        <span data-en="An unofficial tour with fictionalized buildings, interiors, events and characters.">非官方校园漫游，建筑、室内、迎新活动与角色均为游戏化演绎。</span><br />
+        <span data-en="Based on">沿用</span> <a href="https://github.com/sadlywo/zju-zhoushan-walk" target="_blank" rel="noopener">sadlywo</a> <span data-en="(MIT). Characters and textures from tevy.dev, MakeHuman and Poly Haven (CC0).">的 MIT 漫游框架。角色与纹理来自 tevy.dev、MakeHuman 和 Poly Haven（CC0）。</span><br />
+        <span data-en="Layout based on the">校内布局参考</span> <a href="https://gjyxy.zju.edu.cn/89489/list.htm" data-en-href="https://ism.zju.edu.cn/88855/list.htm" target="_blank" rel="noopener" data-en="school map">学院校园地图</a><span data-en=". For game use only.">，请勿用作实地导航。</span>
+      </footer>
+    </dialog>
+    <div id="loading" data-boot>
+      <img src="./assets/globe.svg" alt="" />
+      <h2 data-en="ZJU International School of Medicine">浙江大学“一带一路”国际医学院</h2>
+      <small>YIWU · GLOBAL WELCOME WEEK</small>
+      <div data-progress><b></b></div>
+      <p data-boot-status role="status">正在载入三维校园…</p>
+      <button type="button" id="reload" data-boot-retry hidden data-en="Retry">重新载入</button>
+      <!-- area-links -->
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

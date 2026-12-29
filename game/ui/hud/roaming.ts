@@ -14,7 +14,8 @@ const social = (id: string, name: string, label: string, key: string, attributes
 function roamingHud(hud: HTMLElement) {
   // Existing area markup contains only local activities and optional room actions.
   const room = hud.querySelector('template[data-room]') as HTMLTemplateElement | null
-  const activities = [...hud.children].filter(el => el !== room)
+  const credit = hud.querySelector('a[data-map-credit]')
+  const activities = [...hud.children].filter(el => el !== room && el !== credit)
   hud.parentElement!.classList.toggle('touch', matchMedia('(pointer:coarse)').matches)
   hud.innerHTML = hudShell({
     task: `<button id="missionHub" class="hud-task" data-binding="missions" aria-haspopup="dialog">
@@ -28,7 +29,7 @@ function roamingHud(hud: HTMLElement) {
       button: 'id="map"',
       canvas: 'locator',
       caption: 'id="openMap"',
-      credit: '<a id="osm" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright" aria-label="© OpenStreetMap contributors">© OpenStreetMap<span> contributors</span></a>',
+      credit: credit?.outerHTML ?? '<a id="osm" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright" aria-label="© OpenStreetMap contributors">© OpenStreetMap<span> contributors</span></a>',
     },
     scene: `
       <div id="callout" hidden></div>

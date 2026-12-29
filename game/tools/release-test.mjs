@@ -106,6 +106,10 @@ try{
     const {testWorldTrip,testLegacyTrip}=await import('../tests/world-trip.mjs')
     await testWorldTrip(session)
     await testLegacyTrip(session)
+    if(['zhijiang','yiwu'].every(id=>catalog.areas.some(a=>a.id===id))){
+      const {testExchangeTrip}=await import('../tests/campus-exchange.mjs')
+      await testExchangeTrip(session)
+    }
   }
   if(!analytics)assert.deepEqual(server.collected,[])
 }finally{

@@ -48,7 +48,7 @@ export function mountRoamingHome(area:string){
         <label><input type="checkbox" id="wide" checked />横屏游玩</label>
       </div>
       <p>
-        按 <span data-binding="character">K</span> 选择角色，按 R 就近复位 ·
+        漫游时按 <span data-binding="character">K</span> 选择角色，按 R 就近复位 ·
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
       </p>
     </section>

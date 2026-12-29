@@ -9,6 +9,8 @@ export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>={
   zhoushan:{gate:'南门广场',dock:'皮划艇码头',tower:'启真塔'},
   xixi:{gate:'天目山路南门',light:'世纪之光',library:'图书馆北楼'},
   huajiachi:{gate:'凯旋路西门',garden:'植物园',island:'和平岛'},
+  zhijiang:{gate:'之江正门',clock:'钟楼',library:'之江图书馆',bridge:'情人桥'},
+  yiwu:{gate:'国际迎新广场',hall:'国际馆',library:'图书馆',tower:'科研楼 C'},
 }
 
 export const anchorNames=(area:string)=>Object.hasOwn(stops,area)?stops[area]:{gate:'校门'}

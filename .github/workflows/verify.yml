@@ -18,7 +18,8 @@ jobs:
     name: 提交说明、游戏测试和离线打包
     # Playwright 1.57 ships Chromium for Ubuntu 24.04. Recheck the OS when updating it.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Four entries plus the online/offline lobby took over 17 minutes on software WebGL.
+    timeout-minutes: 30
     steps:
       - name: 检出变更历史
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

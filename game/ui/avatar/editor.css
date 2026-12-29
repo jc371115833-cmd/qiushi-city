@@ -168,3 +168,22 @@
   #q-studio #q-feedback{display:none}
   #q-studio .q-switch button{padding-inline:4px}
 }
+/* Leave room for longer English feature names without squeezing the sliders. */
+#q-avatar:lang(en) .q-slide{grid-template-columns:8.7em minmax(0,1fr) 3.3em}
+#q-avatar:lang(en) .q-field>span{min-width:4.6em}
+#q-avatar:lang(en) .q-field>div{min-width:0;flex-wrap:wrap;gap:6px;padding-block:3px}
+#q-avatar:lang(en) .q-field button:not(.q-swatch){min-width:max-content;padding-inline:3px}
+#q-avatar:lang(en) .q-preview :is(.q-preview-tools,.q-preview-top){flex-wrap:wrap}
+#q-avatar:lang(en) #q-feedback{letter-spacing:0}
+@container studio (max-width:920px) or (max-height:570px){
+  #q-avatar:lang(en) .q-studio-head h1{font-size:17px;letter-spacing:0}
+  #q-avatar:lang(en) .q-group-tools{font-size:12px;gap:5px}
+  #q-avatar:lang(en) .q-slide{gap:6px}
+  #q-avatar:lang(en) .q-field button:not(.q-swatch){font-size:12px}
+  #q-avatar:lang(en) .q-switch button{padding-inline:6px}
+  #q-avatar:lang(en) .q-preview svg{display:none}
+}
+@container studio (max-width:720px) and (orientation:landscape){
+  #q-avatar:lang(en) .q-switch button{padding-inline:4px}
+  #q-avatar:lang(en) :is(#q-compare,#q-pins){padding-inline:5px}
+}

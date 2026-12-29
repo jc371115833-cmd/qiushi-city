@@ -172,14 +172,18 @@ export async function testHangzhouTrip(session){
     await picker.waitFor()
     // The in-game view toolbar also uses a nav element. On a phone, its
     // fixed positioning must not push any destination out of the dialog.
-    const contained=await picker.evaluate(dialog=>{
-      const box=dialog.getBoundingClientRect()
-      return [...dialog.querySelectorAll('a,button')].every(el=>{
-        const r=el.getBoundingClientRect()
-        return r.width>0&&r.height>0&&r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom
+    const size=page.viewportSize()
+    for(const [width,height] of [[568,320],[390,844],[size.width,size.height]]){
+      await page.setViewportSize({width,height})
+      const clipped=await picker.evaluate(dialog=>{
+        const box=dialog.getBoundingClientRect()
+        return [...dialog.querySelectorAll('a,button')].filter(el=>{
+          const r=el.getBoundingClientRect()
+          return !r.width||!r.height||r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom
+        }).map(el=>el.textContent)
       })
-    })
-    assert.ok(contained,id+' 横屏切换菜单超出对话框')
+      assert.deepEqual(clipped,[],id+' 切换菜单超出对话框 '+width+'×'+height)
+    }
     await page.keyboard.press('Escape')
     await page.locator('[data-area-picker][open]').waitFor({state:'detached'})
     assert.ok(await page.locator('#start[open]').isVisible())

@@ -12,6 +12,12 @@
 | 校园大厅与校园生活 | `entrance` | 大厅入校全屏与 Esc 退出、分校造型同步、首次创建角色、36 项调整、拖动、撤销重做、对比、局内与返回大厅编辑、画质和天气、预留校区、玉泉分支剧情与断点恢复、课堂测验、摄影社、宿舍和骑行挑战。另测桌面鼠标环视、菜单停转、方向键、WASD、上下车及文档快捷键冲突。打包测试另外验证离线竖屏 |
 | 西溪校区 | `xixi:adventure` | [拾遗手记](../../game/areas/xixi/tools/qa/adventure-check.mjs)、三站连字成诗、刷新读档和明信片下载 |
 | 华家池校区 | `huajiachi:adventure` | [寻荷手记](../../game/areas/huajiachi/tools/qa/adventure-check.mjs)、三站慢速抓拍、刷新读档和明信片下载 |
+| 之江校区 | `zhijiang:smoke` | [桌面与触屏](../../game/areas/zhijiang/tools/qa/smoke-check.mjs)、单车、楼内漫游、观光车与接管、视角、存点、导航与双指缩放、退赛、投篮、外观与地图下载 |
+| 之江校区 | `zhijiang:adventure` | [之江校时](../../game/areas/zhijiang/tools/qa/adventure-check.mjs)、三站校对、敲钟、读档、明信片与存储保护 |
+| 之江校区 | `zhijiang:photos` | [古建复拍](../../game/areas/zhijiang/tools/qa/photos-check.mjs)、偏移拒拍、六处对焦、五幅山居速写、快速换题的背景画面、照片与两幅插画导出，读档重建插画 |
+| 之江校区 | `zhijiang:cinema` | [月轮放映会](../../game/areas/zhijiang/tools/qa/cinema-check.mjs)、六栋楼与换层、五项筹备、印票、暂停与继续时的活跃计时、切镜头与保存剧照 |
+| 之江校区 | `zhijiang:prints` | [月轮藏书票](../../game/areas/zhijiang/tools/qa/prints-check.mjs)、四号楼和五号楼、书脊配对、刷新续印、触屏拖动、方向键、横竖屏与三款成品导出 |
+| 义乌国际医学院 | `yiwu:adventure` | [国际交流护照](../../game/areas/yiwu/tools/qa/adventure-check.mjs)、双语选角、英文校园手册、地图与搜索、统计开关、三站合作、四城来信、跨日、读档与两种纪念卡、横竖屏触控 |
 | 舟山校区 | `zhoushan:smoke` | [触屏直达](../../game/areas/zhoushan/tools/qa/smoke-check.mjs)、上艇与返岸、选角与返回入口 |
 | 舟山校区 | `zhoushan:tour` | [南门迎新](../../game/areas/zhoushan/tools/qa/tour-check.mjs)、委托中止、图书馆与智海楼、北区传送、精神石视角和锚点重载、五款跑车试驾 |
 | 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 检查空闲标题页、刷新及两页并发存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |
