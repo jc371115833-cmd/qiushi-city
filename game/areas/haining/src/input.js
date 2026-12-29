@@ -1,5 +1,5 @@
 import { gameKey, focusGame } from '../../../platform/gameKeys.ts'
-import { scenePointers } from '../../../engine/controls/pointer.ts'
+import { heldButton, scenePointers } from '../../../engine/controls/pointer.ts'
 import { roamingControls } from '../../../engine/controls/roaming.ts'
 import { skipShortcut, moveAxes } from '../../../engine/controls.ts'
 import { clearOnTurn } from '../../../ui/rotation'
@@ -7,9 +7,10 @@ import { $, notify } from './hud.js'
 
 export function controls(player, active, title, act, sensitivity, prompt) {
   const keys = new Set(), canvas = $('#world')
-  const held = new Map()
+  const sprint = heldButton($('#run'), active)
+  const brake = heldButton($('#brake'), () => active() && !!player.bike && player.view !== 2)
   const turn = (dx, dy) => {
-    const scale = 0.0035 * sensitivity()
+    const scale = 0.0043 * sensitivity()
     player.turn(dx * scale, dy * scale)
   }
   const pointers = scenePointers({
@@ -20,8 +21,8 @@ export function controls(player, active, title, act, sensitivity, prompt) {
   function clear() {
     keys.clear()
     pointers.clear()
-    for (const button of held.keys()) button.classList.remove('held')
-    held.clear()
+    sprint.clear()
+    brake.clear()
   }
   const commands = {}
   for (const id of ['interact', 'mount', 'jump', 'missions', 'perspective', 'character', 'map', 'travel',
@@ -42,24 +43,7 @@ export function controls(player, active, title, act, sensitivity, prompt) {
     act('start')
   })
   clearOnTurn(clear)
-  document.addEventListener('visibilitychange', clear)
-  const jump = $('#jump'), run = $('#run')
-  for (const button of [jump, run]) {
-    button.onpointerdown = (e) => {
-      if (!active() || held.has(button)) return
-      e.preventDefault()
-      if (!document.pointerLockElement) button.setPointerCapture(e.pointerId)
-      held.set(button, e.pointerId)
-      button.classList.add('held')
-      if (button === jump) act('jump')
-    }
-    const release = (e) => {
-      if (held.get(button) !== e.pointerId) return
-      held.delete(button)
-      button.classList.remove('held')
-    }
-    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(event, release)
-  }
+  $('#jump').onclick = () => { if (active() && !player.bike) act('jump') }
   for (const root of [$('#hud'), $('#home')]) root.addEventListener('click', (e) => {
     const command = e.target.closest('button[data-act]')?.dataset.act
     if (!command || document.querySelector('dialog[open]')) return
@@ -71,9 +55,10 @@ export function controls(player, active, title, act, sensitivity, prompt) {
     read(dt) {
       const down = (k) => Number(keys.has(k))
       turn(550 * dt * (down('ArrowRight') - down('ArrowLeft')), 350 * dt * (down('ArrowDown') - down('ArrowUp')))
-      const axes = moveAxes(keys, pointers.x, pointers.forward, !!player.bike, false)
-      axes.fast ||= held.has(run)
-      axes.brake = held.has(jump) || keys.has('Space')
+      const axes = moveAxes(keys, pointers.x, pointers.forward, !!player.bike && player.view !== 2, false)
+      axes.fast ||= sprint.pressed
+      axes.brake = brake.pressed || keys.has('Space')
+      axes.dragging = pointers.dragging
       return axes
     },
   }

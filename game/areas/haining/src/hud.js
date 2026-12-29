@@ -1,4 +1,5 @@
-import { hudShell } from '../../../ui/hud/shell'
+import { cycleGauge, cycleGear } from '../../../ui/hud/cycle'
+import { gauge, hudShell } from '../../../ui/hud/shell'
 import { bindTouchHud } from '../../../ui/hud/roaming'
 import { createTracker, taskContent } from '../../../ui/hud/directions'
 import { interactionMarkup } from '../../../ui/hud/interaction'
@@ -34,9 +35,12 @@ export function shell() {
     scoreLabel: '书院灯影 · 最佳分数之和', photo: 'id="shot" data-act="photo"', pause: 'id="hudPause" data-act="escape"',
     map: { button: 'id="map" data-act="map"', canvas: 'locator', caption: 'id="openMap" data-act="map"' },
     scene: '<div id="tips"></div>',
-    interactions: '<div id="context" class="hud-context" hidden></div>',
-    drive: '<output id="speed" hidden></output>',
-    stick: '<div class="hud-stick" id="joystick" aria-label="移动摇杆"><span></span></div>',
+    interactions: '<div id="indoor" class="hud-context" hidden></div>',
+    drive: `<div id="rideStatus" hidden>
+      <div id="drive">${gauge(0, '', '<b id="gear" hidden></b>')}</div>
+      <button id="brake" class="touch-btn">${icon('brake')}<span>刹车</span><kbd>空格</kbd></button>
+    </div>`,
+    stick: '<div class="hud-stick" id="joystick" aria-label="移动摇杆"><div></div></div>',
     actions: `<button class="touch-btn jump" id="jump">${icon('jump')}<span>跳跃</span></button>
       <button class="touch-btn sprint" id="run">${icon('bolt')}<span>奔跑</span></button>`,
     shortcuts: '<div id="modes" role="group" aria-label="视角">' + modes.join('') + '</div>' +
@@ -49,7 +53,11 @@ export function shell() {
 
 export function hud(book, player, nextAction) {
   const track = createTracker($('#missionHub')), score = $('#score')
-  const jump = $('#jump'), speed = $('#speed'), context = $('#context'), selfie = $('#selfie')
+  const jump = $('#jump'), context = $('#indoor'), selfie = $('#selfie'), status = $('#rideStatus')
+  const hud = $('#hud'), run = $('#run'), brake = $('#brake'), gear = $('#gear')
+  const speed = status.querySelector('.speed strong'), name = status.querySelector('.vehicle-name')
+  speed.id = 'speed'
+  const gauge = cycleGauge(hud, run, status, { holdToRun: true })
   const modes = document.querySelectorAll('#modes [data-mode]')
   let previous = ''
   return () => {
@@ -72,12 +80,21 @@ export function hud(book, player, nextAction) {
     for (const button of modes) button.setAttribute('aria-pressed', String(Number(button.dataset.mode) === player.view))
     selfie.setAttribute('aria-pressed', String(!!player.portrait))
     selfie.disabled = !!player.bike || player.leap.airborne
-    jump.disabled = !player.bike && !player.leap.ready
-    text(jump.querySelector('span'), player.bike ? '刹车' : '跳跃')
-    text($('#run span'), player.bike ? '加速' : '奔跑')
-    text($('#tips'), player.bike ? 'W S　加减速　·　A D　转向　·　空格　刹车' : player.portrait
+    const aerial = player.view === 2
+    const bike = aerial ? null : player.bike
+    jump.hidden = !!bike || aerial
+    jump.disabled = !player.leap.ready
+    status.hidden = !bike
+    hud.classList.toggle('driving', !!bike)
+    gauge.show(bike)
+    if (bike) {
+      text(name, bike.name)
+      text(speed, Math.round(Math.abs(bike.speed) * 3.6).toString())
+      text(gear, cycleGear(bike))
+      gear.hidden = !gear.textContent
+      brake.classList.toggle('applied', !!bike.brake)
+    }
+    text($('#tips'), aerial ? 'WASD　航拍移动　·　1 / 2　返回' : player.portrait
       ? '拖动调整角度　·　P 拍照　·　6 返回' : 'WASD　移动　·　Shift　奔跑　·　空格　跳跃')
-    speed.hidden = !player.bike
-    if (player.bike) text(speed, Math.round(Math.abs(player.bike.speed) * 3.6) + ' km/h')
   }
 }

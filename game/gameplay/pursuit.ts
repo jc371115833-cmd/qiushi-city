@@ -1,5 +1,6 @@
 // Shared time and distance rules. The host decides what a patrol can actually see.
 export const ESCAPE_TIME = 8
+export const alertLevel = (heat: number) => heat > 68 ? 3 : heat > 34 ? 2 : heat > 0 ? 1 : 0
 
 export interface PursuitState {
   heat: number

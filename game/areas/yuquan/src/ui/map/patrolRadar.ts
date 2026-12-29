@@ -1,8 +1,8 @@
-import {type Game,ESCAPE_TIME} from '../../game'
+import type {Game} from '../../game'
 import type {Patrol} from '../../state'
-import {clamp,dist,heading,max,PI,type V2,type Point} from '../../math'
-import {bar,el,update} from '../ui'
-import {icon} from '../../../../../ui/icons'
+import {dist,heading,max,PI,type V2,type Point} from '../../math'
+import {el,hint} from '../ui'
+import {createPursuitDisplay} from '../../../../../ui/hud/pursuit'
 
 type Screen=(v:V2)=>Point
 const tint=(v:Patrol)=>v.visible?'#ff5943':v.mode==='search'?'#ffcc51':'#ff924b'
@@ -49,28 +49,20 @@ export function cartMarkers(c:CanvasRenderingContext2D,g:Game,pt:Screen){
   }
 }
 
-const lights=[1,2,3].map(level=>[1,2,3].map(i=>`<span class="${i>level?'off':''}">${icon('siren',20)}</span>`).join(''))
+let show:ReturnType<typeof createPursuitDisplay>|undefined
+
 export function patrolDisplay(g:Game,yaw:number){
-  const heat=g.heatLevel,edge=el('approach'),card=el('heat')
-  if(!heat){edge.hidden=true;update(card,'');return}
+  if(!g.heatLevel){show?.();return}
+  show??=createPursuitDisplay(el<HTMLButtonElement>('heat'),el('approach'),hint)
   let nearest:Patrol|undefined,gap=Infinity
   for(const car of g.crowd.police){
     const d=dist(g.p,car)
     if(car.visible&&d<gap){gap=d;nearest=car}
   }
-  const yielding=!!nearest?.brakeTime
-  const catching=!yielding&&g.capture>.025&&gap<5.1&&g.currentSpeed<6.77
-  const clear=!nearest&&g.crowd.patrol.unseen>.493
-  const opening=gap>17&&!yielding
-  const label=yielding?'巡逻车让行':catching?'正在拦停':clear?'脱离视线':!nearest?'搜寻中':opening?'拉开距离':nearest.mode==='intercept'?'前方拦截':'被发现'
-  const tally=yielding?nearest!.brakeTime.toFixed(1)+'s':catching?Math.round(g.capture*100)+'%':!nearest?Math.floor(g.cooling*100/ESCAPE_TIME)+'%':Math.round(gap)+' m'
-  const shade=yielding?'#ffe58e':catching?'#ff796d':clear?'#71f9c7':opening?'#ffcc51':'#79dcc3'
-  update(card,`<div class="${clear||yielding?'escape':!catching&&opening?'searching':''}">${lights[heat-1]}<span class="reading">${label} <b>${tally}</b>${bar(catching?g.capture:g.cooling/ESCAPE_TIME,shade)}</span></div>`)
-  edge.hidden=!nearest||gap>23||yielding
-  if(!edge.hidden&&nearest){
-    const side=heading(g.p,nearest)-yaw
-    edge.style.transform=`translate(-50%,-50%) rotate(${side}rad)`
-    edge.style.opacity=String(clamp((24-gap)*.071,.1,.964))
-    edge.classList.toggle('urgent',catching)
-  }
+  show({
+    heat:g.heat,capture:g.capture,cooling:g.cooling,distance:gap,
+    bearing:nearest?heading(g.p,nearest)-yaw:undefined,yielding:nearest?.brakeTime,
+    closing:g.capture>.025&&gap<5.1&&g.currentSpeed<6.77,
+    searching:g.crowd.patrol.unseen<=.493,intercept:nearest?.mode==='intercept',
+  })
 }

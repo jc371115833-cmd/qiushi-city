@@ -43,14 +43,13 @@ button:active:not(:disabled) { transform:scale(.97) }
 @container stage (min-width:800px) {
   #toast { top:21%; left:28%; max-width:38% }
 }
-#tips,#speed { position:absolute; right:var(--safe-r); bottom:var(--safe-b); padding:7px 14px; border-radius:8px; font-size:13px;
+#tips { position:absolute; right:var(--safe-r); bottom:var(--safe-b); padding:7px 14px; border-radius:8px; font-size:13px;
   background:var(--hud-surface); color:var(--qs-paper) }
-#speed { bottom:calc(48px + var(--safe-b)); font-size:18px; color:var(--hn-gold) }
+.driving #tips { display:none }
 #selfie[aria-pressed=true] { background:var(--qs-mint); color:var(--qs-ink) }
 .hn-journal { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
 .hn-journal button { color:var(--qs-mint); padding:7px 12px; border:1px solid var(--qs-line); border-radius:9px }
 #missionBoard::backdrop { background:#041722ba; backdrop-filter:blur(8px) }
-.touch #speed { right:50%; transform:translateX(50%); bottom:calc(var(--safe-b) + 100px); padding:3px 8px; font-size:13px }
 @container stage (orientation:landscape) and (max-height:500px) {
   #toast { font-size:12px; padding:5px 9px; max-width:45% }
   #tips { display:none }

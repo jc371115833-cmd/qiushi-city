@@ -1,4 +1,4 @@
-import {advanceHour} from '../../../engine/daylight'
+import {advanceHour,displayHour,phaseAt as worldPhase,phaseHour} from '../../../engine/daylight'
 import {keyAction,mountShortcut,type ControlScheme,type GameAction} from '../../../engine/controls'
 import {mountainLooks,type Profile} from '../../../gameplay/profile'
 import {looks} from '../../../engine/avatar/wardrobe.js'
@@ -18,24 +18,35 @@ export function arrivalPoint(){
   const id=consumeArrival('zhijiang')
   return id?byId(id)??byId('gate'):null
 }
-export const phaseAt=(hour:number)=>hour<5.5||hour>=19.5?2:hour>=17||hour<7?1:0
+const phases={day:0,dusk:1,night:2} as const
+export const phaseAt=(hour:number)=>phases[worldPhase(hour)]
+export const hours=[phaseHour.day,phaseHour.dusk,phaseHour.night] as const
 
-export function mountainTime(game:Game,profile:Profile){
-  let hour=profile.state.clock
+export function mountainTime(game:Game,profile:Profile,preview:string|null=null){
+  let hour=profile.state.clock,automatic=profile.state.autoTime
   function set(next:number){
     hour=next
+    // Only the real time goes into the local journal and travelling profile.
     game.journal.time=phaseAt(hour)
   }
   set(hour)
   return {
-    get hour(){return hour},
-    tick(dt:number){if(profile.state.autoTime)set(advanceHour(hour,dt))},
+    get hour(){return displayHour(hour,preview,false)},
+    tick(dt:number){if(automatic)set(advanceHour(hour,dt))},
     stage(){profile.stage({clock:hour})},
-    apply(){set(profile.state.clock)},
+    apply(){
+      if(profile.state.clock!==hour||automatic!==profile.state.autoTime)preview=null
+      automatic=profile.state.autoTime
+      set(profile.state.clock)
+    },
     cycle(){
-      const next=[18,21,10][phaseAt(hour)]
+      const next=hours[(phaseAt(displayHour(hour,preview,false))+1)%hours.length]
       const status=profile.update({clock:next,autoTime:false})
-      if(status!=='changed')set(next)
+      if(status!=='changed'){
+        preview=null
+        automatic=false
+        set(next)
+      }
       return status
     },
   }

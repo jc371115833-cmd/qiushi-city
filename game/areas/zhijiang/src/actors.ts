@@ -4,6 +4,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {makeBicycle} from './bicycle'
 import {rider} from './cycling.js'
 import {asset} from '../../../assets/catalog.js'
+import {WALK} from '../../../engine/physics/walking'
+import {createJumpPose} from '../../../engine/physics/jump.js'
 import {dress} from '../../../engine/avatar/appearance.js'
 import {loadPortraits,updatePortrait} from '../../../engine/avatar/faces.js'
 import type {Profile} from '../../../gameplay/profile'
@@ -70,7 +72,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   const mixer=new T.AnimationMixer(model)
   const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
   const walk=motion('walk'),idle=motion('idle'),run=motion('run')
-  const rig=rider(model)
+  const rig=rider(model),leap=createJumpPose(model)
   scene.add(model)
   let phase=0,signature=''
   // A sculpt may change without changing the outfit or base face. Resolve
@@ -79,7 +81,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     const {look,face,portrait}=profile
     const next=JSON.stringify([look,face,portrait])
     if(signature===next)return
-    rig.reset()
+    leap.reset();rig.reset()
     dress(model,look,{face,portrait})
     signature=next
   }
@@ -91,7 +93,8 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     o.rotation.set(-Math.atan2(dy,1.1),Math.PI-yaw,0,'YXZ')
   }
   function animate(dt:number,time:number,hide:boolean,cart?:T.Group){
-    if(!g.inVehicle)phase+=dt*Math.abs(g.speed)*(g.speed>4?1.83:3.64)
+    const running=g.speed>WALK.speed*1.12
+    if(!g.inVehicle)phase+=dt*Math.abs(g.speed)*(running?1.83:3.64)
     cycles.forEach((cycle,i)=>{
       cycle.visible=g.riding!==i
       if(cycle.visible)orient(cycle,g.bikes[i],g.bikes[i].yaw)
@@ -100,7 +103,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     bicycle.root.visible=g.onBike
     if(g.onBike){
       orient(bicycle.root,g,g.facing)
-      bicycle.root.rotation.z=-g.steer*Math.min(.44,Math.abs(g.speed)*.04)
+      bicycle.root.rotation.z=g.cycle.lean
       crank=bicycle.pose(g.rolled,g.steer)
     }
     let n=0
@@ -138,11 +141,11 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     for(;n<crowd.length;n++)crowd[n].root.visible=false
     model.visible=!hide
     if(hide)return
-    rig.reset()
+    leap.reset();rig.reset()
     const moving=!g.inVehicle&&Math.abs(g.speed)>.12
     idle.setEffectiveWeight(moving?0:1)
-    walk.setEffectiveWeight(moving&&g.speed<=4?1:0)
-    run.setEffectiveWeight(moving&&g.speed>4?1:0)
+    walk.setEffectiveWeight(moving&&!running?1:0)
+    run.setEffectiveWeight(moving&&running?1:0)
     for(const clip of [walk,run]){
       clip.paused=true
       clip.time=(phase/(Math.PI*2)%1)*clip.getClip().duration
@@ -156,7 +159,8 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       rig.apply(crank,g.steer)
       model.position.copy(bicycle.root.position);model.quaternion.copy(bicycle.root.quaternion)
     }else{
-      model.position.set(g.x,g.height+g.lift+.02,g.z)
+      leap.apply(g.lift,g.leap.tuck,g.leap.compression)
+      model.position.set(g.x,g.height+.02,g.z)
       model.rotation.set(0,Math.PI-g.facing,0,'YXZ')
     }
   }

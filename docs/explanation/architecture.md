@@ -40,11 +40,24 @@
 
 ## 七个入口如何复用代码
 
-[玉泉](../../game/areas/yuquan/src/main.ts) 的活动由 `Game.tick` 驱动，保留原有校园地形、楼层、委托和影像工具。舟山、西溪、华家池和义乌的 [runScene](../../game/ui/roaming/loop.js) 调度相同的固定步长、渲染及弹窗暂停。[舟山](../../game/areas/zhoushan/src/main.js) 注入车库楼层、专用交通、水域、划桨和观景台。[西溪](../../game/areas/xixi/src/main.js)与[华家池](../../game/areas/huajiachi/src/main.js)把各自的地图、陈设、路线、站点和小游戏传给 [playCampus](../../game/ui/notebook/play.js)。[义乌](../../game/areas/yiwu/src/main.js)复用漫游调度与共享车库，按本地语言切换[手册文案](../../game/ui/worldEnglish.ts)，场景内保留双语导视。[之江](../../game/areas/zhijiang/src/session.ts)把时间和键位接入山地模拟，任务、书票、放映和镜头由本区管理。海宁维护湖桥可达面和灯影镜阵。[七校拼景](../../game/ui/postcards.ts)只读共享履历中的有效记录，不加载其他场景。每页只创建一套场景，浏览器换页是场景生命周期的边界。
+每个游戏页面由一套 [GameLoop](../../game/engine/timing.ts) 驱动。[BrowserFrames](../../game/platform/frames.ts) 只安排一个待执行的动画帧。页面隐藏或进入往返缓存时取消这一帧、清空输入并暂停计时。恢复后先重新采样时间，避免将后台时间算进移动或活动。WebGL 上下文丢失会停机，浏览器恢复上下文后重新加载页面。
 
+海宁维护湖桥可达面和灯影镜阵。[七校拼景](../../game/ui/postcards.ts)只读共享履历中的有效记录，不加载其他场景。每页只创建一套场景，浏览器换页是场景生命周期的边界。
+
+| 入口 | 校区负责的部分 |
+| --- | --- |
+| [玉泉](../../game/areas/yuquan/src/main.ts) | `Game.tick` 驱动移动、楼层与委托。配餐、鹰眼和演出等活动可在主场景暂停时单独更新。动态画质与渲染间隔由本区决定 |
+| [舟山](../../game/areas/zhoushan/src/main.js) | 向 [playRoaming](../../game/ui/roaming/play.js) 提供车库楼层、岛岸交通、水域、划艇、[地标视角](../../game/areas/zhoushan/src/arrivals.js)和[观景台](../../game/areas/zhoushan/src/lookout.js) |
+| [西溪](../../game/areas/xixi/src/main.js)和[华家池](../../game/areas/huajiachi/src/main.js) | 通过 [playCampus](../../game/ui/notebook/play.js) 接入 `playRoaming`，保留各自的地标、陈设、路线与手记小游戏 |
+| [义乌](../../game/areas/yiwu/src/main.js) | 复用 `playRoaming`，保留双语选角、[手册文案](../../game/ui/worldEnglish.ts)、交流护照、迎新伙伴和地球互动 |
+| [之江](../../game/areas/zhijiang/src/main.ts) | [山地模拟](../../game/areas/zhijiang/src/game.ts)调用共用步行与骑行计算，[本区适配](../../game/areas/zhijiang/src/session.ts)处理时钟和按键。观光车、古建复拍、书票和放映仍由本区管理 |
+
+[漫游循环](../../game/ui/roaming/loop.js)服务舟山、西溪、华家池和义乌。[到站视角](../../game/engine/scene/arrival.ts)定义普通起点、房间和锚点的构图，校区可按地标覆盖。[跟随镜头](../../game/engine/camera/chase.js)与角色移动共用分层碰撞。修改落点时也要复测原起点编号、链接直达、第一人称和墙边遮挡。
+
+- **计时**　`playing()` 决定是否推进模拟，`active()` 决定是否累计游玩时长。取景和菜单可以继续绘制，限时小游戏也可以单独计时。当前模拟步打开对话框时，放弃这一帧剩下的步数。例如之江放映时山路与骑行计时暂停，播放影片仍算游玩，暂停影片后才停止累计时长。
 - **角色**　[外观表](../../game/engine/avatar/wardrobe.js)将稳定 ID 映射到衣服、面容和头像。[学生模型](../../game/engine/avatar/student.ts)与[步行驱动](../../game/engine/avatar/walker.js)各自接入玉泉动作与其他校区的骑行、划艇与投篮等动作。玉泉在离线、低画质或加载失败时使用原骨架。角色尺寸和碰撞由模拟决定。
-- **运动**　[FixedClock](../../game/engine/timing.ts) 每步 1/60 秒，每帧最多接收 0.1 秒。基础[步行](../../game/engine/physics/walking.ts)、[单车](../../game/engine/physics/wheels.ts)和[追逐](../../game/gameplay/pursuit.ts)共用规则。楼层由地图提供，舟山地下车库用[分层碰撞](../../game/engine/physics/levels.js)隔离同一平面位置的两层障碍。
-- **光照**　[世界时钟](../../game/engine/daylight.ts)只在模拟推进时流逝。玉泉使用连续光照，舟山、西溪、华家池和义乌按时段切换[晴昼、黄昏与夜景](../../game/ui/roaming/day.js)，使用[共享天气](../../game/engine/scene/weather.js)。之江将同一时钟换算为三个光照时段，校时完成后钟楼显示校园时间。舟山点灯与之江放映只覆盖当前场景的显示时间。
+- **运动**　[步行](../../game/engine/physics/walking.ts)和[车轮](../../game/engine/physics/wheels.ts)提供步幅、坡度、转向与制动计算。各区给出可通行范围、地面和碰撞。舟山的[分层碰撞](../../game/engine/physics/levels.js)区分车库和地面，之江按山路和台阶限制骑行。玉泉的巡逻车与漫游四区的步行巡逻员共用[追逐规则](../../game/gameplay/pursuit.ts)和[提示](../../game/ui/hud/pursuit.ts)。
+- **光照**　[世界时钟](../../game/engine/daylight.ts)按模拟时间推进，提供太阳高度与昼夜混合比例。各区按场景设置太阳方向、雾和灯光。[漫游光照](../../game/ui/roaming/day.js)还要适配全景天空与[天气](../../game/engine/scene/weather.js)。雨滴和花瓣随昼夜调亮度，雾密度按镜头高度调整。[之江场景](../../game/areas/zhijiang/src/view.ts)保留山地夜空与室内灯光。舟山点灯与之江放映只覆盖当前场景的显示时间。
 
 ## 从登记到成品
 
@@ -70,7 +83,7 @@
 ## 一次互动如何变成画面
 
 1. [Input](../../game/areas/yuquan/src/client/input.ts) 把键盘和触控的单次指令交给 `main.ts` 的 `act()`。例如按 E 时，当前模式决定它交给普通互动还是专用活动。在普通探索中，`Game.action()` 选择附近的操作，`Game.interact()` 执行它。
-2. 移动和刹车等持续输入由 `Input.sample()` 生成 [Controls](../../game/areas/yuquan/src/state.ts)。普通游戏模式下，`render()` 每帧最多累积 0.1 秒，每满 1/60 秒调用一次 `Game.tick()`。因此一帧可以运行零个或多个模拟步。跳跃和松手信号采样一次就清除，补跑多个模拟步也只触发一次。
+2. 移动和刹车等持续输入由 `Input.sample()` 生成 [Controls](../../game/areas/yuquan/src/state.ts)。普通游戏模式下，`GameLoop` 使用 `FixedClock` 每帧最多累积 0.1 秒，每满 1/60 秒执行一次 `update(step)`，由它调用 `Game.tick()`。渲染回调把当前帧交给 `paint`。因此一帧可以运行零个或多个模拟步。跳跃和松手信号采样一次就清除，补跑多个模拟步也只触发一次。
 3. 游戏把声音、镜头、提示、结算和保存请求放入事件队列。`events()` 在指令处理后或模拟步之间消费一批事件。若结算打开面板，循环会清掉剩余时间并停止推进普通模拟，避免结算画面出现后角色还在移动。
 4. 客户端更新镜头、天气、人物、特效、声音、屏幕提示和反射，再调用 `city.draw()`。普通拍照与航拍在绘制后读取当前画布，使导出内容对应刚刚取景的这一帧。
 

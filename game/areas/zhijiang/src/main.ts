@@ -6,7 +6,7 @@ import {GameDisplay,viewport} from '../../../platform/viewport'
 import {openSlot,type SaveStatus} from '../../../platform/storage'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
 import {keyLabel,setControlScheme} from '../../../engine/controls'
-import {FixedClock} from '../../../engine/timing'
+import {GameLoop} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
 import {byId,dist,nearConsole,places,type Place} from './campus'
 import {arrivalPoint,mountainTime} from './session'
@@ -48,14 +48,15 @@ async function launch(){
   const slot=openSlot(saveKey)
   const journal=restore(slot.initial),game=new Game(journal)
   const profile=openProfile('zhijiang')
-  const day=mountainTime(game,profile),simulation=new FixedClock()
+  const day=mountainTime(game,profile,new URLSearchParams(location.search).get('time'))
   setControlScheme(profile.state.keys)
   const display=new GameDisplay(get('stage'))
   const canvas=get<HTMLCanvasElement>('world')
+  const loop=new GameLoop(canvas,failed)
   const hud=mountainHud(game,display.mobile,act)
   const map=campusMap(game,get('locator'))
   const view=await createView(canvas,game,display.mobile,map.guide,profile,day)
-  if(document.documentElement.classList.contains('failed'))return
+  if(loop.stopped||document.documentElement.classList.contains('failed'))return
   const home=hillsideHome(game,profile,{
     portrait:()=>display.portraitMenu,open:world,full:fullscreen,
     start:(wide,point)=>begin(wide,undefined,point),resume:point=>begin(true,point),
@@ -73,6 +74,7 @@ async function launch(){
     refresh()
     if(profile.state.volume)chime()
   }
+  let sceneTime=0
   let shot:Shot|undefined
   let previousView=game.view,previousPitch=0
   let centering=false,hideHud=false
@@ -81,16 +83,17 @@ async function launch(){
   const photo=createRoamingPhoto({
     area:'zhijiang',campus:'之江',canvas,camera:view.camera,hud:get('hud'),actor:view.actor,
     mode:()=>game.view-1,portrait:()=>view.portrait,stops:places.map(p=>[p.name,p.x,p.z,p.view]),
-    profile,clear(){input.reset();simulation.reset()},notify,
+    profile,clear(){input.reset();loop.reset()},notify,
   })
   function resize(){
-    display.resize();helm.reset();redraw=true
+    if(display.resize()){helm.reset();loop.reset()}
+    redraw=true
     view.resize(viewport.width,viewport.height)
     if(!get('shade').hidden&&get('panel').classList.contains('drawing'))observe()
     refresh()
   }
   function observe(){
-    if(game.near)view.draw(0,performance.now()/1000,'walk',undefined,true,game.near)
+    if(game.near)view.draw(0,sceneTime,'walk',undefined,true,game.near)
   }
   function showStatus(status:SaveStatus){
     get('warning').hidden=status==='ok'
@@ -154,23 +157,23 @@ async function launch(){
   const helm=helmPanel(game,{
     reset:input.reset,read:input.helm,photo:()=>view.postcard('钱塘巡桥','walk'),
     leave(log){
-      simulation.reset()
+      loop.reset()
       get('hud').hidden=hideHud
       if(!log)return
       const record=recordVoyage(journal.voyage,log)
       if(journal.voyage!==record){journal.voyage=record;save()}
-      view.draw(0,performance.now()/1000,'walk')
+      view.draw(0,sceneTime,'walk')
       ui.voyage(log)
     }
   })
   const ui=panels(game,map,{
     speak:view.speak,expose:view.expose,
     sail(span){
-      game.resetMotion();simulation.reset()
+      game.resetMotion();loop.reset()
       get('hud').hidden=get('toast').hidden=true
       helm.start(span)
     },
-    pause(){input.reset();game.resetMotion();get('toast').hidden=true},
+    pause(){input.reset();loop.pause();get('toast').hidden=true},
     notify,save,travel,observe,openTravel:()=>world('travel'),openJournal:()=>world('journal'),
     watch(){
       input.reset()
@@ -252,8 +255,8 @@ async function launch(){
     area:'zhijiang',profile,apply:applyProfile,applyPortrait:view.applyPortrait,playing:()=>!title,
     recallKey:scheme=>keyLabel('reset',scheme),
     pause(open){
-      input.reset();simulation.reset()
-      if(open){get('toast').hidden=true;stats?.update(performance.now(),false)}
+      input.reset();loop.reset()
+      if(open){get('toast').hidden=true;loop.pause()}
     },
     abandon:()=>game.checkpoint>=0?'出发会中止本次骑行计时，原有最佳成绩仍会保留。':undefined,
     save:checkpoint,
@@ -270,7 +273,7 @@ async function launch(){
     menu.open(tab)
   }
   function suspend(){
-    helm.pause();input.reset();simulation.reset()
+    helm.pause();input.reset();loop.reset()
     if(title||menu.active)return
     day.stage()
     profile.save()
@@ -317,7 +320,7 @@ async function launch(){
     get('home').hidden=true;get('hud').hidden=false
     focusGame(canvas)
     stopRace()
-    title=false;display.enter(wide);resize()
+    title=false;input.reset();loop.reset();display.enter(wide);resize()
     if(!arrival)journal.anchor=point.id
     game.travel(arrival?.id??point.id)
     rememberArea('zhijiang')
@@ -384,8 +387,9 @@ async function launch(){
       case 'h':ui.guide();break
       case 'escape':
         if(hideHud){hideHud=false;break}
-        input.reset();simulation.reset();get('toast').hidden=true
-        stats?.update(performance.now(),false);pause.open();break
+        input.reset();loop.pause();get('toast').hidden=true
+        pause.open()
+        break
       case 'c':world('character');break
       case 'garage':ui.garage();break
       case 'travel':case 'settings':world(key);break
@@ -416,12 +420,13 @@ async function launch(){
         break
       case 'r':
         if(game.checkpoint>=0){notify('请先结束骑行计时');break}
-        notify(game.recall()?'已返回个人存点':'还没有可用的存点 · 步行时按 '+keyLabel('pin')+' 保存')
+        if(game.recall()){input.reset();loop.reset();notify('已返回个人存点')}
+        else notify('还没有可用的存点 · 步行时按 '+keyLabel('pin')+' 保存')
         break
-      case ' ':if(game.tour)game.tour.pause();else game.jump();break
+      case ' ':if(game.tour)game.tour.pause();else if(!game.onBike)game.jump();break
       case 'p':
         updateHud();get('toast').hidden=true
-        view.preparePhoto();photo.open();stats?.update(performance.now(),false)
+        view.preparePhoto();photo.open();loop.pause()
         break
       case 'l':
         if(game.changeFloor()){
@@ -440,10 +445,11 @@ async function launch(){
       }
       case 'b':
         if(!game.enter())ui.locationMenu(undefined,true)
-        else{get('toast').hidden=true;applyCamera()}
+        else{input.reset();get('toast').hidden=true;applyCamera()}
         break
       case 'f':{
         const change=game.ride()
+        if(change){input.reset();loop.reset();updateHud()}
         if(!change)notify(game.onBike?'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
         else if(change==='aborted')reportRaceExit()
         else if(change==='bike')profile.ride('bike')
@@ -481,50 +487,44 @@ async function launch(){
   for(const b of cinema.querySelectorAll<HTMLButtonElement>('[data-key]'))b.onclick=()=>act(b.dataset.key!)
   window.addEventListener('resize',resize)
   window.addEventListener('storage',()=>showStatus(slot.status()))
-  window.addEventListener('pageshow',event=>{
-    if(event.persisted){
-      pause.close();profile.refresh();menu.restore();applyProfile()
-      input.reset();simulation.reset()
-    }
-    showStatus(slot.status())
-  })
-  window.addEventListener('pagehide',suspend)
-  canvas.addEventListener('webglcontextlost',()=>{
-    window.dispatchEvent(new CustomEvent('campus-load-error',{detail:'图形设备已断开，请重新载入校园。'}))
-  })
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){suspend();stats?.update(performance.now(),false)}
-  })
   titlePage()
   applyProfile()
   const arrival=arrivalPoint()
   const resume=consumeResume('zhijiang')
   if(arrival||resume)begin(true,arrival??undefined)
-  let last=0,update=0
-  function render(now:number){
-    if(document.documentElement.classList.contains('failed'))return
-    requestAnimationFrame(render)
-    if(document.hidden)return
-    view.sample(now,(now-last)/1000,!title&&!ui.open&&!menu.active&&!pause.active&&!photo.active&&!celebrate&&!game.lens&&!game.film&&!game.voyage?.paused)
-    if(now-last<(title?42:low?32:0))return
-    const dt=Math.min(.1,Math.max(.0001,(now-last)/1000))
-    last=now
+  let ready=false,update=0
+  function simulate(step:number){
+    // The model boat shares the fixed step, but the campus and clock
+    // remain still until the player returns to the terrace.
+    if(game.voyage){helm.step(step);return}
+    day.tick(step)
+    const result=game.step(step,input.sample(step),profile.state.weather==='rain')
+    if(result==='win'){
+      stats?.job('ascent','win')
+      if(game.station)stats?.job('chime','start')
+      notify('抵达图书馆！用时 '+game.elapsed.toFixed(2)+' 秒')
+      save()
+      loop.reset()
+    }else if(result){stats?.place(places.indexOf(result));save()}
+  }
+  function draw(now:number,dt:number){
     if(now>toastUntil)get('toast').hidden=true
-    if(!title)stats?.update(now,!ui.open&&!menu.active&&!pause.active&&!photo.active&&!game.film?.paused&&!game.voyage?.paused)
     if(menu.active||pause.active)return
     if(photo.active){photo.frame(view.renderPhoto,redraw,dt);redraw=false;return}
     if(ui.open){ui.update(dt);return}
     if(game.voyage){
-      helm.step(dt)
-      if(game.voyage)view.draw(game.voyage.paused?0:dt,now/1000,'walk')
+      // The pause overlay still accepts orbit controls for a river photo.
+      if(game.voyage.paused)helm.step(dt)
+      view.draw(game.voyage.paused?0:dt,sceneTime,'walk')
       return
     }
+    if(!game.film?.paused)sceneTime+=dt
     if(game.film){
       const movie=game.film
       movie.step(dt)
       if(movie.finished){leaveCinema();notify('放映结束 · 在放映机前可以重看')}
       else updateCinema(movie)
-      view.draw(movie.paused?0:dt,now/1000,'walk')
+      view.draw(movie.paused?0:dt,sceneTime,'walk')
       return
     }
     if(!title){
@@ -541,33 +541,43 @@ async function launch(){
           notify(shot.success?'空心入网！累计命中 '+journal.baskets+' 球':'擦筐而过，再来一次')
           shot=undefined;game.pitch=previousPitch;game.view=previousView
         }
-      }else{
-        simulation.advance(dt,step=>{
-          day.tick(step)
-          const result=game.step(step,input.sample(step))
-          if(result==='win'){
-            stats?.job('ascent','win')
-            if(game.station)stats?.job('chime','start')
-            notify('抵达图书馆！用时 '+game.elapsed.toFixed(2)+' 秒')
-            save()
-            return false
-          }
-          if(result){stats?.place(places.indexOf(result));save()}
-          return true
-        })
       }
       if(!game.lens&&now-update>=70){updateHud();update=now}
       get('hud').hidden=hideHud||!!celebrate||!!game.lens
     }
-    view.draw(dt,now/1000,title?'title':celebrate?'postcard':'walk',shot)
+    view.draw(dt,sceneTime,title?'title':celebrate?'postcard':'walk',shot)
   }
-  render(performance.now())
-  const boot=document.querySelector<HTMLElement>('[data-boot]')!
-  boot.classList.add('done')
-  boot.hidden=true
-  window.dispatchEvent(new Event('campus-ready'))
+  // A screening, retake or free throw can advance its own controls while
+  // the mountain, clock, race and other world state remain frozen.
+  const exploring=()=>!title&&!ui.open&&!menu.active&&!pause.active&&!photo.active
+  loop.start({
+    stats:stats??undefined,
+    clear:input.reset,
+    playing:()=>exploring()&&!game.lens&&!game.film&&!game.voyage?.paused&&!celebrate&&!shot,
+    active:()=>exploring()&&!game.film?.paused&&!game.voyage?.paused,
+    interval:()=>title?42:low?32:0,
+    before:({stamp,delta,playing})=>view.sample(stamp,delta,playing),
+    update:simulate,
+    render({stamp,dt}){
+      draw(stamp,dt)
+      if(ready)return
+      ready=true
+      const boot=document.querySelector<HTMLElement>('[data-boot]')!
+      boot.classList.add('done')
+      boot.hidden=true
+      window.dispatchEvent(new Event('campus-ready'))
+    },
+    suspend,
+    restore(){
+      pause.close();profile.refresh();menu.restore();applyProfile()
+      showStatus(slot.status())
+    },
+    resume:resize,
+    failure(){photo.close();suspend()},
+  })
 }
-launch().catch(error=>{
+function failed(error:unknown){
   console.error(error)
   window.dispatchEvent(new CustomEvent('campus-load-error',{detail:'未能加载之江校区。请检查网络和浏览器 WebGL 2 支持后重试。'}))
-})
+}
+launch().catch(failed)

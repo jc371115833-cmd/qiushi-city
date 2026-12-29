@@ -135,8 +135,16 @@ async function checkModes(page){
     await selected.waitFor({state:'attached'})
     assert.equal(await page.locator('#hud').evaluate(hud=>hud.inert),false)
     if(!mode){
-      assert.equal(await page.locator('#selfie').getAttribute('aria-pressed'),'true')
+      const selfie=page.locator('#selfie')
+      assert.equal(await selfie.getAttribute('aria-pressed'),'true')
+      // Two taps between HUD frames must expose each change, even if the
+      // next P shortcut freezes the HUD before it can poll the player.
+      assert.deepEqual(await selfie.evaluate(button=>{
+        const toggle=()=>{ button.click();return button.getAttribute('aria-pressed') }
+        return [toggle(),toggle()]
+      }),['false','true'])
       await page.keyboard.press('6')
+      assert.equal(await selfie.getAttribute('aria-pressed'),'false')
     }
   }
 }

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {looks,faces} from '../engine/avatar/wardrobe.js'
 import {hasWardrobe,openProfile,portraitDraft,PROFILE_KEY} from '../gameplay/profile'
+import {outfitDraft} from '../gameplay/explorer.js'
 import {preset,profileKey} from '../platform/identity'
 
 function memory(slots:Record<string,unknown>={}){
@@ -326,6 +327,69 @@ test('freezing at the displayed hour wins over a tick, even if it matches the pr
   assert.equal(store.open().state.clock,18)
 })
 
+test('设置页暂挂保存后，旧时钟滑杆不能覆盖另一校区刚锁定的时间',()=>{
+  const store=memory()
+  const page=store.open('yiwu'),peer=store.open('zhijiang')
+  const opened=page.state
+  assert.equal(opened.clock,9.3)
+  assert.equal(peer.update({clock:22,autoTime:false}),'ok')
+  // The settings tab defers the storage event. Hiding the page checkpoints
+  // its running clock and merges the remote freeze behind the open controls.
+  page.stage({clock:9.4})
+  assert.equal(page.save(),'ok')
+  assert.deepEqual([page.state.clock,page.state.autoTime],[22,false])
+  const writes=store.writes.length
+  assert.equal(page.update({clock:13,autoTime:false},opened),'changed')
+  assert.equal(page.update({autoTime:false},opened),'changed')
+  assert.equal(store.writes.length,writes)
+  assert.equal(store.open().state.clock,22)
+  assert.equal(page.update({clock:13,autoTime:false},page.state),'ok')
+  assert.equal(page.update({clock:13.5,autoTime:false},page.state),'ok')
+  assert.equal(store.open().state.clock,13.5)
+})
+
+test('设置页只拦截同项冲突，允许相同选择、独立修改和连续滑杆输入',()=>{
+  for(const suspended of [false,true]){
+    const store=memory()
+    const page=store.open('yuquan'),peer=store.open('xixi')
+    const opened=page.state
+    assert.equal(peer.update({keys:'legacy',camera:2,volume:.25,weather:'rain',music:false,sensitivity:1.5}),'ok')
+    if(suspended)assert.equal(page.save(),'ok')
+    for(const patch of [{keys:'unified'},{camera:1},{volume:.6},{weather:'mist'},{music:true},{sensitivity:.95}] as const){
+      assert.equal(page.update(patch,opened),'changed')
+    }
+    assert.equal(store.writes.length,1)
+    assert.equal(page.update({keys:'legacy',music:false},opened),'ok')
+    assert.equal(store.writes.length,1)
+    assert.equal(page.update({clock:18,autoTime:false},opened),'ok')
+    for(const volume of [.26,.27,.28])assert.equal(page.update({volume},page.state),'ok')
+    const p=store.open('huajiachi').state
+    assert.deepEqual([p.keys,p.camera,p.volume,p.weather,p.music,p.sensitivity,p.clock],['legacy',2,.28,'rain',false,1.5,18])
+  }
+})
+
+test('自动流逝不产生编辑冲突，暂停时保留面板显示的时间，手动设置时钟和开关视作一项',()=>{
+  for(const suspended of [false,true]){
+    const store=memory()
+    const page=store.open('zhoushan'),peer=store.open('yuquan')
+    page.stage({clock:11})
+    const opened=page.state
+    peer.stage({clock:12})
+    assert.equal(peer.save(),'ok')
+    if(suspended)assert.equal(page.save(),'ok')
+    assert.equal(page.update({autoTime:false},opened),'ok')
+    assert.deepEqual([page.state.autoTime,page.state.clock],[false,11])
+    const frozen=page.state
+    assert.equal(peer.refresh(),'ok')
+    assert.equal(peer.update({autoTime:false,clock:20}),'ok')
+    if(suspended)assert.equal(page.save(),'ok')
+    assert.equal(page.update({autoTime:true},frozen),'changed')
+    assert.equal(page.update({autoTime:false,clock:20},frozen),'ok')
+    assert.equal(page.update({autoTime:true},page.state),'ok')
+    assert.deepEqual([page.state.autoTime,page.state.clock],[true,20])
+  }
+})
+
 test('shared UI can apply remote wardrobe and setting changes immediately without echoing writes',()=>{
   const store=memory()
   const a=store.open('yuquan'),b=store.open('xixi')
@@ -573,4 +637,29 @@ test('首次迁移读旧大厅的有效天气，已有共用设置时不重复�
     assert.equal(store.open('yuquan').state.weather,'spring')
     assert.deepEqual(store.writes,[PROFILE_KEY])
   }
+})
+
+test('起点试穿不串用其他窗口刚换的脸，重选后可保存',()=>{
+  const store=memory()
+  const one=store.open('yiwu'),two=store.open('zhijiang')
+  const draft=outfitDraft(one)
+  assert.equal(draft.edited(one.look,one.face),false)
+  assert.equal(draft.edited(4,one.face),true)
+  assert.equal(two.choose(5,2),'ok')
+  assert.equal(one.refresh(),'ok')
+  assert.equal(draft.submit(4,0),'changed')
+  assert.deepEqual([store.open().look,store.open().face],[5,2])
+  assert.equal(outfitDraft(one).submit(4,one.face),'ok')
+  assert.deepEqual([store.open().look,store.open().face],[4,2])
+})
+
+test('其他标签页只改天气时，已打开的试穿仍能保存',()=>{
+  const store=memory()
+  const one=store.open('zhoushan'),two=store.open('yuquan')
+  const draft=outfitDraft(one)
+  assert.equal(two.update({weather:'rain'}),'ok')
+  assert.equal(one.refresh(),'ok')
+  assert.equal(draft.submit(1,2),'ok')
+  const next=store.open()
+  assert.deepEqual([next.look,next.face,next.state.weather],[1,2,'rain'])
 })

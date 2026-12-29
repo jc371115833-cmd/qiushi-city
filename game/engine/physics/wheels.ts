@@ -12,19 +12,38 @@ export interface WheelState {
 }
 interface Controls { forward: number, x: number, fast: boolean, brake: boolean }
 
+export function stopWheels(p: WheelState) {
+  p.vx = p.vz = p.speed = p.steer = p.lean = 0
+  p.braking = p.boosting = p.sliding = false
+}
+
+export function forwardSpeed(p: WheelState) {
+  return p.vx * sin(p.yaw) - p.vz * cos(p.yaw)
+}
+
+/** Resist gravity at a standstill and stop coasting at the top of a hill.
+ * The rider must request reverse before the wheels can change direction. */
+export function gradeSpeed(speed: number, gas: number, hill: number, dt: number) {
+  if (!hill || !speed || (abs(speed) <= .16 && abs(gas) <= .04)) return speed
+  const next = speed - 9.81 * hill * dt
+  return speed * next < 0 ? 0 : next
+}
+
 export function driveWheels(
   p: WheelState, c: Controls, dt: number, model: Model,
   kind: string, slim: boolean, slope: (yaw: number) => number, material = 1, wet = false,
 ) {
   const board=kind==='board',fork=kind==='fork'
-  let v=p.vx*sin(p.yaw)-p.vz*cos(p.yaw)
-  const backwards=v<-.52
-  const gas=c.forward
+  let v=forwardSpeed(p)
+  // Brake wins over an unreleased throttle. On a longboard the same
+  // button launches a jump, so keep the board's separate response.
+  const gas=c.brake&&!board?0:clamp(c.forward,-1,1)
+  const backwards=v<0||v===0&&gas<0
   p.braking=(!board&&c.brake)||v*gas<-.5
   p.boosting=c.fast&&p.boost>.4&&gas>.15&&!p.braking
   const drift=!board&&c.brake&&abs(v)>4.3&&p.grounded
   p.sliding=drift
-  p.steer=ease(p.steer,c.x,abs(c.x)>.02?8.7:11,dt)
+  p.steer=ease(p.steer,clamp(c.x,-1,1),abs(c.x)>.02?8.7:11,dt)
   const steerStrength=model.turn*clamp(abs(v)*.28+(abs(gas)>.01?.24:0),0,1)*clamp(1.26-abs(v)*.022,.55,1)
   // A rear-steered chassis pivots near its fixed front axle. At a
   // crawl the yaw rate follows wheelbase and steering angle. Limit
@@ -60,17 +79,14 @@ export function driveWheels(
         :fork?1.266*abs(v)+2.384:(slim?.659:.61)*abs(v)+(slim?.35:.58)
       v-=Math.sign(v)*min(abs(v),resistance*(wet?1.12:1)*dt)
     }
-    if(!c.brake&&(abs(v)>.16||abs(gas)>.04)){
-      const gravity=9.81*hill*dt
-      v=abs(gas)<.04&&v*(v-gravity)<0?0:v-gravity
-    }
+    if(!c.brake)v=gradeSpeed(v,gas,hill,dt)
     if(v>limit)v=ease(v,limit,1.62,dt)
     if(v<-model.reverse)v=kind==='bike'?-model.reverse:ease(v,-model.reverse,3,dt)
     if(c.brake){
       v=ease(v,0,board?5.62:drift?1.04:4.8,dt)
       if(abs(v)<.18&&abs(gas)<.04)v=0
     }
-    if(!drift)v-=abs(lateral)*.074*dt*Math.sign(v)
+    if(!drift)v-=min(abs(v),abs(lateral)*.074*dt)*Math.sign(v)
     lateral=fork?-.129*yawRate:lateral*Math.exp(-dt*grip*material)
     p.vx=fx*v+rx*lateral;p.vz=fz*v+rz*lateral
   }

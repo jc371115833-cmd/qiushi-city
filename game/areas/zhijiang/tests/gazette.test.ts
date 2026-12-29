@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {SIM_STEP} from '../../../engine/timing'
 import {byId,dist,ground,obstructsCamera,passable,places} from '../src/campus'
 import {findPlaces,themes} from '../src/directory'
 import {Game} from '../src/game'
@@ -33,8 +34,16 @@ test('报摊与采访点排在旧 29 站之后，三站只在接近桌前时才�
     assert.equal(g.nearDoor,undefined)
     assert.ok(Math.cos(g.yaw)*s.face>.99)
     g.riding=0;assert.equal(g.pressDesk,undefined)
-    g.riding=-1;g.lift=.2;assert.equal(g.pressDesk,undefined)
-    g.lift=0;g.z=s.z-s.face*(s.d/2+.6)
+    g.riding=-1
+    assert.ok(g.jump())
+    assert.equal(g.pressDesk,undefined)
+    const idle={forward:0,right:0,run:false}
+    g.step(SIM_STEP,idle)
+    assert.ok(g.lift>0)
+    assert.equal(g.pressDesk,undefined)
+    for(let tick=0;tick<60&&g.leap.airborne;tick++)g.step(SIM_STEP,idle)
+    assert.equal(g.pressDesk,s)
+    g.z=s.z-s.face*(s.d/2+.6)
     assert.equal(g.pressDesk,undefined)
     assert.equal(clear(g,p,false),false)
   }

@@ -78,10 +78,10 @@ export class Tour{
   get arrived(){return this.metres>=tourLength}
   get caption(){return this.automatic?sights[this.sight].text:'自由驾驶　·　遇到台阶和木桥请下车'}
   pause(){if(this.automatic)this.stopped=!this.stopped}
-  step(dt:number,forward:number,right:number,run:boolean){
+  step(dt:number,forward:number,right:number,run:boolean,brake=false){
     if(Math.abs(forward)>.14||Math.abs(right)>.14)this.automatic=false
     if(!this.automatic){
-      const desired=clamp(forward,-.42,1)*(run?12:8)
+      const desired=brake?0:clamp(forward,-.42,1)*(run?12:8)
       const accel=desired*this.speed<0||Math.abs(desired)<.01?11:5
       this.speed+=clamp(desired-this.speed,-accel*dt,accel*dt)
       this.steering+=(right*.58-this.steering)*(1-Math.exp(-9*dt))

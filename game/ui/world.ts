@@ -511,7 +511,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const p=profile.state
     function update(patch:Partial<Preferences>){
       const index=Array.from(body.querySelectorAll('button,input')).findIndex(n=>n===document.activeElement)
-      const status=profile.update(patch)
+      const status=profile.update(patch,p)
+      const refreshed=status==='changed'&&profile.refresh()==='ok'
       if(status!=='changed'){
         setControlScheme(profile.state.keys)
         hooks.apply?.()
@@ -520,7 +521,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       render()
       body.scrollTop=scroll
       body.querySelectorAll<HTMLElement>('button,input')[index]?.focus({preventScroll:true})
-      feedback(status)
+      if(refreshed)notify(tr('另一页面更新了设置。已显示最新值，请重新选择。','Settings changed in another tab. Review the updated values and try again.'),true)
+      else feedback(status)
     }
     function slider(label:string,value:number,min:number,max:number,step:number,format:(n:number)=>string,patch:(n:number)=>Partial<Preferences>){
       const block=element('label','qw-slider')

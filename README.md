@@ -1,12 +1,12 @@
 # GTA：求是之城
 
-[![单人试玩版 v2.2.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v2.3.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · v2.2.0 源码支持在玉泉、舟山、西溪、华家池、之江、义乌和海宁之间旅行
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · v2.3.0 源码支持在玉泉、舟山、西溪、华家池、之江、义乌和海宁之间旅行
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -73,7 +73,9 @@
 
 ## 快速开始
 
-**[v2.2.0 · 沿路探索](CHANGELOG.md#220--沿路探索)**　七校漫游时按 `M` 选地点，预览路线后再决定跟着导航走，还是快速前往。按 `J` 看本校任务，按 `P` 取景，拍完可下载明信片和原图。
+**[v2.3.0 · 同一节奏](CHANGELOG.md#230--同一节奏)**　七校共用移动和计时规则。骑车上坡会减速，刹车优先于加速。切到后台再回来，角色和挑战计时都从暂停处继续。
+
+漫游时按 `M` 选地点，预览路线后再决定跟着导航走，还是快速前往。按 `J` 看本校任务，按 `P` 取景，拍完可下载明信片和原图。
 
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。线上版本以游戏内下载的 `YUQUAN.txt` 为准。单文件版 `求是之城-双击游玩.html` 仅含玉泉，可在电脑上断网游玩。
 
@@ -94,7 +96,7 @@ npm run dev
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `WASD` 或方向键 | `E` | `F` 或 `0` | `M` | `J` | `P` | `H` |
+| `WASD` | `E` | `F` 或 `0` | `M` | `J` | `P` | `H` |
 
 **电脑操作**　WASD 走动。进入校园后默认锁定鼠标，移动鼠标环视。按住 Alt 可点击界面，按反引号键切换锁定。按 Y 在已开放的校区间旅行。
 

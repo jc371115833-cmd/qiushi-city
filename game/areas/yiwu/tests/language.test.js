@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { passportDestination, englishInstruction, radius } from '../src/navigator.js'
 import { nextStation, passportBoard } from '../src/passportBoard.js'
 import { taskBoard } from '../../../ui/tasks/board.ts'
+import { createPursuitDisplay } from '../../../ui/hud/pursuit.ts'
 import { photoFilename } from '../../../ui/photo/card.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { createLanguage, language, compactStation, objectName, stationName } from '../src/language.js'
@@ -216,6 +217,34 @@ test('护照卡板的双语预览不接取、不改站，保留三枚印章、�
   assert.ok(p.toggleLanguage())
   assert.match(board(), /重游三站/)
   assert.match(board(), /四城来信 · 3\/3/)
+})
+
+test('追逐中切换护照语言，同一条警情保留方位、距离和旅行限制说明', () => {
+  const locale = createLanguage()
+  locale.connect(start({}))
+  const notes = []
+  const card = { hidden: true, replaceChildren() { this.innerHTML = '' } }
+  const arrow = { style: {}, classList: { toggle() {} } }
+  const show = createPursuitDisplay(card, arrow, text => notes.push(text), () => locale.english)
+  const report = { heat: 21, distance: 11, bearing: .25, capture: 0, cooling: 0 }
+  show(report)
+  assert.match(card.innerHTML, /被发现 <b>11 m/)
+  const bearing = arrow.style.transform
+  locale.toggle()
+  show(report)
+  assert.equal(card.title, 'Patrol tips')
+  assert.match(card.innerHTML, /Spotted <b>11 m/)
+  assert.equal(arrow.style.transform, bearing)
+  card.onclick()
+  assert.match(notes[0], /Travel is available/)
+  show({ ...report, closing: true, capture: .83 })
+  assert.match(card.innerHTML, /Closing in <b>83%/)
+  locale.toggle()
+  show({ ...report, stopped: 1.5 })
+  assert.match(card.innerHTML, /停车劝导 <b>2 s/)
+  assert.ok(arrow.hidden)
+  show()
+  assert.ok(card.hidden)
 })
 
 test('共享地图区分 17 站和校图 22 楼，切换语言后保留入口索引与外观定位',()=>{

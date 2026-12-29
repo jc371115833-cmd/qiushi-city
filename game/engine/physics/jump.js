@@ -3,9 +3,8 @@ import { WALK, jumpRise } from './walking.ts'
 
 // Yuquan's on-foot impulse and gravity (metres, seconds). The walker root
 // stays on the walkable surface for wall, ramp and basement collision tests.
-const { gravity, jumpImpulse: impulse } = WALK
+const { gravity, jumpImpulse: impulse, settle } = WALK
 const clearance = 0.63
-const settle = 0.2
 
 export function createJump() {
   let y, vy, air, recovery, lift

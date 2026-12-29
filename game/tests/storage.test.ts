@@ -79,3 +79,37 @@ test('a denied comparison keeps the pending save blocked after reads recover',()
   assert.equal(slot.save({n:3}),'changed')
   assert.equal(raw,'{"n":4}')
 })
+
+test('检查未编辑的记录时，暂时读失败不能创建空档或清掉旧字段',()=>{
+  for(const previous of [null,'{"legacy":123}']){
+    let readable=true,writes=0
+    const slot=openSlot('a',()=>readable?previous:undefined,()=>{writes++;return true})
+    readable=false
+    assert.equal(slot.checkpoint({}),'blocked')
+    readable=true
+    assert.equal(slot.checkpoint({}),'ok')
+    assert.equal(writes,0)
+  }
+})
+
+test('回读暂时失败后核对原写入，恢复时只补存未落盘的更改',()=>{
+  let raw='{"n":0}',writes=0,readable=true
+  const slot=openSlot('a',()=>readable?raw:undefined,(_,next)=>{
+    raw=next
+    readable=false
+    writes++
+    return true
+  })
+  assert.equal(slot.save({n:1}),'blocked')
+  readable=true
+  assert.equal(slot.checkpoint({n:1}),'ok')
+  assert.equal(writes,1)
+  assert.equal(slot.checkpoint({n:2}),'ok')
+  assert.equal(writes,1,'检查不另存没有提交的草稿')
+  assert.equal(slot.save({n:2}),'blocked')
+  readable=true
+  raw='{"n":9}'
+  assert.equal(slot.checkpoint({n:2}),'changed')
+  assert.equal(raw,'{"n":9}')
+  assert.equal(writes,2)
+})

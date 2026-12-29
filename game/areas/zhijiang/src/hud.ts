@@ -1,3 +1,5 @@
+import {phaseAt,phaseIcon} from '../../../engine/daylight'
+import {phaseAt as phaseIndex} from './session'
 import {keyLabel,type GameAction} from '../../../engine/controls'
 import {createTracker,showDirections} from '../../../ui/hud/directions'
 import {interactionButtons} from '../../../ui/hud/interaction'
@@ -59,7 +61,8 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       ${icon('profile')}<span>人像</span><kbd>6</kbd>
     </button></div>`,
     drive:`<div id="rideStatus" hidden>
-      <div id="drive">${gauge(0,'','<b id="gear"></b>')}</div>
+      <div id="drive">${gauge(0,'','<b id="gear"></b>','',
+        `<p hidden>${icon('bolt',17)}<span class="fuel">${'<i></i>'.repeat(14)}</span></p>`)}</div>
       <button id="brake" class="touch-btn">${icon('brake')}<span>停车</span><kbd>空格</kbd></button>
     </div>`,
   })
@@ -71,6 +74,9 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
   const choices=interactionButtons(get('action') as HTMLButtonElement,()=>act('e'),()=>act('f'))
   const cameras=Array.from(get('modes').querySelectorAll('button'))
   const period=get('time'),clock=get('clock'),speed=get('drive').querySelector('strong')!
+  const fuel=get('drive').querySelector('p')!,bars=fuel.querySelectorAll('i')
+  const dash=get('run'),brake=get('brake'),jump=get('jump') as HTMLButtonElement
+  let segments=-1
   const buttons:Record<string,string>={
     missionHub:'n',map:'m',openMap:'m',time:'t',clock:'settings',hudPause:'escape',shot:'p',
     buildings:'b',personal:'c',full:'full',help:'h',selfie:'6',jump:' ',brake:' ',
@@ -97,14 +103,14 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       door?door.name+'入口':near?.name??nearby(game))
     write(get('score'),String(journal.visited.length))
     updateClock(clock,hour)
-    const labelTime=times[journal.time]+' · 点击切换时段，T 打开设置'
+    const labelTime=times[phaseIndex(hour)]+' · 点击切换时段，T 打开设置'
     if(period.title!==labelTime){
       period.title=labelTime;period.setAttribute('aria-label',labelTime)
-      write(period.querySelector('span')!,times[journal.time])
-      period.querySelector('i')!.innerHTML=icon(['sun','sunset','moon'][journal.time],16)
+      write(period.querySelector('span')!,times[phaseIndex(hour)])
+      period.querySelector('i')!.innerHTML=icon(phaseIcon[phaseAt(hour)],16)
     }
     const dialogue=interaction(game)
-    const ride=inVehicle?'下车':!room&&game.nearBike>=0?'骑上单车':''
+    const ride=inVehicle?'下车':!room&&game.nearBike>=0?'骑单车':''
     if(previous!==dialogue+'|'+ride){
       previous=dialogue+'|'+ride
       choices(dialogue,ride)
@@ -126,15 +132,33 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     hud.classList.toggle('driving',inVehicle)
     get('rideStatus').hidden=!inVehicle
     get('prompt').hidden=!!room||inVehicle
-    get('jump').hidden=!!room||inVehicle
-    get('run').hidden=!!room
-    write(get('run').querySelector('span')!,inVehicle?'加速':'跑')
+    jump.hidden=!!room||inVehicle
+    jump.disabled=!game.leap.ready
+    dash.hidden=!!room
+    write(dash.querySelector('span')!,inVehicle?'加速':'跑')
+    const title=inVehicle?'按住加速（Shift）':'按住奔跑（Shift）'
+    if(dash.title!==title)dash.title=title
+    if(fuel.hidden===game.onBike){
+      fuel.hidden=!game.onBike
+      hud.classList.toggle('riding-bike',game.onBike)
+      if(game.onBike)dash.removeAttribute('aria-pressed')
+      else dash.setAttribute('aria-pressed','false')
+    }
     if(inVehicle){
+      const cycle=game.cycle
       write(speed,String(Math.round(Math.abs(game.speed)*3.6)))
-      write(get('gear'),game.speed<-.05?'R':'')
+      write(get('gear'),game.speed<-.44?'R':cycle.sliding?'DRIFT':cycle.boosting?'BOOST':'')
       write(hud.querySelector('.vehicle-name')!,tour?'山路观光车':'单车')
-      get('brake').hidden=!tour?.automatic||tour.arrived
-      write(get('brake').querySelector('span')!,tour?.stopped?'继续':'停车')
+      brake.hidden=!!tour?.automatic&&tour.arrived
+      brake.classList.toggle('applied',cycle.braking)
+      write(brake.querySelector('span')!,tour?.automatic?(tour.stopped?'继续':'停车'):'刹车')
+      if(game.onBike){
+        const amount=Math.ceil(cycle.boost*bars.length/100)
+        if(segments!==amount){
+          segments=amount
+          bars.forEach((bar,i)=>bar.classList.toggle('on',i<amount))
+        }
+      }
     }
     const timed=checkpoint>=0
     const mission=!!station&&!game.goal

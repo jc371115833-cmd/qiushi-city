@@ -5,6 +5,8 @@ import {Art,loadMaps,painted,pi} from './art'
 import {architecture} from './buildings'
 import {roomFloor} from './room-floor'
 import {landscape} from './landscape'
+import {mountainLight} from './lighting'
+import {phaseAt,hours} from './session'
 import {modelBoat} from './boatyard'
 import {horizon} from './river-surface'
 import {actors} from './actors'
@@ -112,24 +114,16 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   const displayIssues=newsstand(art)
   art.flush()
   const marker=makeMarker(scene),leaves=drifting(scene),path=waymarks(scene)
-  const light=new T.HemisphereLight(0xc5e7ff,0xffd3a5,1.8)
-  const sun=new T.DirectionalLight(0xffefcf,2.36)
+  const lighting=mountainLight(scene,art,mobile,high,renderer.capabilities.maxTextureSize)
+  const haze=horizon(scene,lighting.fog)
   // Only one interior can be visited at a time. Reuse a single ceiling
   // bounce and keep its falloff out of unrelated buildings and the street.
   const bounce=new T.PointLight(0xffe3b9,0,16,1.6)
   const weather=createWeather(scene,mobile)
   const floor=roomFloor(scene)
-  scene.add(light,sun,sun.target,bounce)
+  scene.add(bounce)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
-  sun.castShadow=true
-  const size=Math.min(renderer.capabilities.maxTextureSize,(mobile?1024:2048)*(high?2:1))
-  sun.shadow.mapSize.set(size,size)
-  Object.assign(sun.shadow.camera,{near:1,far:218,left:-57,right:57,top:57,bottom:-57})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias=.042;sun.shadow.bias=-.00016
-  const fog=scene.fog=new T.FogExp2(0xe9eee0,.0033)
-  const haze=horizon(scene,fog)
   const ball=new T.Mesh(new T.SphereGeometry(.123,20,16),new T.MeshLambertMaterial({color:'#d75d19'}))
   const projection=new T.Mesh(new T.PlaneGeometry(7.56,3.1),new T.MeshBasicMaterial())
   projection.position.set(125,ground(125,-44)+3.54,-56.31)
@@ -138,7 +132,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   await phase('正在校准光影与取景…')
   const forward=new T.Vector3(),eye=new T.Vector3()
   const fidelity=new Fidelity()
-  let period=-1,lightMode=false,preferred=1,w=1,h=1,steadyY=0,clockAge=0
+  let sceneTime=0,lightMode=false,preferred=1,w=1,h=1,steadyY=0,clockAge=0
   function resize(width:number,height:number){
     w=width;h=height
     preferred=pixelBudget(w,h,devicePixelRatio,mobile,high)
@@ -149,32 +143,6 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   }
   function sample(stamp:number,interval:number,playing:boolean){
     if(!lightMode&&fidelity.tick(stamp,interval,playing))renderer.setPixelRatio(preferred*fidelity.scale)
-  }
-  let indoors=false
-  function time(i:number,inside:boolean){
-    if(period===i&&indoors===inside)return
-    period=i;indoors=inside
-    const night=i===2,dusk=i===1
-    light.color.set(night?'#7799de':dusk?'#b1c3fc':'#d2ecff')
-    light.groundColor.set(night?'#655475':dusk?'#ffa571':'#ffe1bb')
-    light.intensity=night?1.17:dusk?1.58:1.82
-    sun.color.set(night?'#91baff':dusk?'#ff9942':'#ffe7be')
-    sun.intensity=night?.94:dusk?2.13:2.31
-    if(inside){
-      light.intensity=night?1.47:2.12
-      light.color.set(night?'#ffe2c5':'#fff4e0')
-      light.groundColor.set('#d8b292')
-      sun.intensity=0
-    }
-    art.glass.emissive.set(night?'#0b1524':'#18222a')
-    art.lit.emissive.set(night?'#ffbd5b':dusk?'#8d5026':'#19252c')
-    art.lantern.emissive.set(night?'#ffd775':dusk?'#ffbf68':'#705938')
-    fog.color.set(night?'#233954':dusk?'#efaf90':'#d3e7ed')
-    fog.density=night?.005:dusk?.0038:.0029
-    const sky=maps.skies[i]
-    sky.mapping=T.EquirectangularReflectionMapping
-    scene.background=sky
-    scene.backgroundIntensity=dusk?1.23:1
   }
   let distance=1
   let portrait:{orbit:number,tilt:number}|undefined
@@ -197,7 +165,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     if(!g.lens&&!g.room&&!g.film&&g.view!==2)distance=T.MathUtils.clamp(distance+delta*.00125,.62,1.52)
   }
   function follow(){
-    if(g.room||g.inVehicle||g.view!==1||g.lens||g.lift||g.speed>.1)pose(false)
+    if(g.room||g.inVehicle||g.view!==1||g.lens||g.leap.airborne||g.speed>.1)pose(false)
     const {x,z}=g
     const yaw=portrait?.orbit??g.yaw,pitch=portrait?.tilt??g.pitch
     const fp=g.firstPerson||!!g.room||!!g.lens
@@ -247,6 +215,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     return amount<1
   }
   function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place,press?:PressView){
+    sceneTime=t
     const frame=g.film?.frame(),boat=g.voyage
     if(boat)t=boat.elapsed
     if(g.film){
@@ -256,7 +225,6 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     const meeting=press&&'desk' in press?press.desk:undefined
     const scenic=mode!=='walk'||!!frame||!!study||!!press
     const inside=!!frame?g.film?.index===0:!scenic&&!!g.room
-    time(study||(press&&!meeting)?0:frame?.hours??g.journal.time,inside)
     floor(g,inside)
     if(inside&&g.room){
       const tall=g.room.room==='chapel'
@@ -313,19 +281,19 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       if(portrait)camera.fov=47
     }
     camera.updateProjectionMatrix()
-    const targetX=Math.round(focus.x),targetZ=Math.round(focus.z)
-    sun.target.position.set(targetX,boat?0:ground(targetX,targetZ),targetZ)
-    sun.position.copy(sun.target.position).add(new T.Vector3(period===1?-77:-42,period===1?27:84,period===1?-19:54))
+    const climate=scenic?'sun':profile.state.weather
+    const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
+    const sky=lighting.update(hour,inside,climate,focus,boat?0:undefined)
     person.animate(dt,t,hide,drive(scenic?undefined:g.tour,dt))
     person.staffAt(dt,meeting,scenic||!!g.lens)
     displayIssues(g.journal.paper?.issues??[])
     marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)
     path(boat||scenic||g.room||g.lens||g.inVehicle&&!g.onBike||clean||g.checkpoint>=0?undefined:guide.line)
-    const climate=scenic?'sun':profile.state.weather
-    leaves(t,focus,!!boat||inside||period===2||climate!=='sun')
-    weather.update(dt,camera,climate,period===2,!boat&&!scenic&&g.view===3&&!g.lens,inside)
+    leaves(t,focus,!!boat||inside||sky.night>.8||climate!=='sun')
+    weather.update(dt,camera,climate,sky.night,!boat&&!scenic&&g.view===3&&!g.lens,inside)
     haze.position.copy(camera.position)
-    water(t,period,climate,boat?.traffic)
+    lighting.expose()
+    water(t,sky.dusk,sky.night,climate,boat?.traffic)
     ball.visible=!!shot
     if(shot){
       const u=shot.age/1.38
@@ -340,7 +308,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     if(study||meeting)camera.clearViewOffset()
   }
   function capture(title:string,mode:'walk'|'postcard'){
-    draw(0,performance.now()/1000,mode,undefined,true)
+    draw(0,sceneTime,mode,undefined,true)
     const c=document.createElement('canvas')
     c.width=canvas.width+64;c.height=canvas.height+146
     const ctx=c.getContext('2d')!
@@ -349,7 +317,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     ctx.fillStyle='#163e39';ctx.font='bold 31px serif'
     ctx.fillText('之江  /  '+title,32,c.height-62,c.width-70)
     ctx.fillStyle='#717968';ctx.font='16px system-ui'
-    ctx.fillText('求是之城    ·    ZHIJIANG    /    '+times[g.film?.cut.hours??g.journal.time],33,c.height-27,c.width-64)
+    ctx.fillText('求是之城    ·    ZHIJIANG    /    '+times[g.film?.cut.hours??phaseAt(day.hour)],33,c.height-27,c.width-64)
     return c
   }
   function postcard(title:string,mode:'walk'|'postcard'){
@@ -359,14 +327,14 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function nearest(){
     return g.room?.name??[...buildings,{...clock,name:'钟楼'}].sort((a,b)=>dist(a,g)-dist(b,g))[0].name
   }
-  const expose=pressCamera(renderer,camera,shot=>draw(0,0,'walk',undefined,true,undefined,shot))
+  const expose=pressCamera(renderer,camera,shot=>draw(0,sceneTime,'walk',undefined,true,undefined,shot))
   function speak(framing:Framing,dt:number){
-    draw(dt,performance.now()/1000,'walk',undefined,true,undefined,framing)
+    draw(dt,sceneTime,'walk',undefined,true,undefined,framing)
   }
   function preparePhoto(){
     // Freeze a clean frame with the correct mode even if P followed 1/2/3
     // within one animation frame. First person hides the rig before animating.
-    draw(0,performance.now()/1000,'walk',undefined,true)
+    draw(0,sceneTime,'walk',undefined,true)
     if(!person.model.visible)person.model.position.set(g.x,g.height,g.z)
   }
   return {draw,resize,sample,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,

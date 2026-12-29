@@ -5,6 +5,42 @@ import {notices,readAreas} from '../tools/areas.mjs'
 import {startSession} from '../tools/live.mjs'
 import {checkPhoto} from './photo.mjs'
 
+// Some engines keep the original contacts when the OS takes over from CSS
+// rotation. A stale move cannot steer again until the player touches down.
+async function checkHeldRotation(page){
+  const cdp=await page.context().newCDPSession(page)
+  const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const point=async(selector,id)=>{
+    const r=await page.locator(selector).boundingBox()
+    return {id,x:r.x+r.width/2,y:r.y+r.height/2}
+  }
+  const released=async()=>{
+    assert.equal(await page.locator('#joystick.active,#brake.held').count(),0)
+    assert.equal(await page.locator('#joystick > div').evaluate(el=>el.style.transform),'')
+  }
+  try{
+    const stick=await point('#joystick',1),brake=await point('#brake',2)
+    await touch('touchStart',[stick,brake])
+    await touch('touchMove',[{...stick,x:stick.x+34},brake])
+    await page.locator('#joystick.active').waitFor()
+    await page.locator('#brake.held').waitFor()
+    await page.setViewportSize({width:844,height:390})
+    await page.locator('#stage:not(.rotated)').waitFor()
+    await released()
+    await touch('touchMove',[await point('#joystick',1),await point('#brake',2)])
+    await released()
+    await touch('touchEnd',[])
+    await touch('touchStart',[await point('#joystick',3)])
+    await page.locator('#joystick.active').waitFor()
+    await touch('touchEnd',[])
+    await released()
+  }finally{
+    await cdp.detach()
+  }
+  await page.setViewportSize({width:390,height:844})
+  await page.locator('#stage.rotated').waitFor()
+}
+
 // Exercise the same public controls in Vite and in both production packages.
 // A rotated portrait phone also catches native dialogs that escape the stage.
 export async function testInterface({browser,hosted,catalog,analytics,waitForEvents,collected},only=[]){
@@ -223,6 +259,34 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await visible(board)
       await key('Escape')
       await closed(board)
+      if(area.id!=='yuquan'){
+        // A rotated phone must leave all riding actions reachable. A held
+        // boost or brake must be released before the next walk starts.
+        await key('b')
+        await visible('#fleetTab[aria-pressed=true]')
+        await at('#fleet button[data-status=单车]').first().tap()
+        await tap('#map-box [data-act=travel]')
+        await closed(atlas)
+        // The mountain shuttle menu boards a bike as part of the transfer.
+        if(!mountain)await at('#indoor .hud-interaction').filter({hasText:'骑单车'}).tap()
+        await visible('#hud.riding-bike')
+        const buttons=['#run','#brake','#action']
+        for(const id of buttons)await visible(id)
+        await hit(buttons.join(','))
+        assert.equal(await at('#rideStatus .fuel i').count(),14)
+        for(const id of buttons.slice(0,2)){
+          const box=await at(id).boundingBox()
+          await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+          await page.mouse.down()
+          await visible(id+'.held')
+          await page.mouse.up()
+          await closed(id+'.held')
+        }
+        await checkHeldRotation(page)
+        await tap('#action')
+        await closed('#hud.riding-bike')
+        assert.equal(await at('#run').getAttribute('aria-pressed'),'false')
+      }
       await page.setViewportSize({width:1024,height:600})
       await closed('.rotated')
       await key('h')

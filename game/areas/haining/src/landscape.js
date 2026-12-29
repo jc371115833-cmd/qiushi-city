@@ -55,7 +55,7 @@ function lakeSurface(lake, mobile) {
   const points = []
   for (let i = 0; i + 3 < lake.length; i += 2) points.push(new T.Vector2(lake[i], -lake[i + 1]))
   const geometry = new T.ShapeGeometry(new T.Shape(points))
-  const normal = waves()
+  const normal = waves(), darkWater = new T.Color(0x203953)
   let water
   // Only the central lake needs a mirror pass. Small canals all share
   // the normal-mapped material, keeping touch devices to one scene pass.
@@ -75,15 +75,17 @@ function lakeSurface(lake, mobile) {
   water.rotation.x = -Math.PI / 2
   return {
     water,
-    update(time, sky, night, sun) {
+    update(time, sky, light, sun) {
       if (water.isWater) {
         const { uniforms } = water.material
         uniforms.time.value = time * 0.52
         uniforms.sunDirection.value.subVectors(sun.position, sun.target.position).normalize()
-        uniforms.waterColor.value.set(night ? 0x203953 : 0x428d93)
+        uniforms.waterColor.value.set(0x428d93).lerp(darkWater, light.night)
+        uniforms.sunColor.value.set(0xffedb9).multiplyScalar(light.direct)
       } else {
         if (!water.material.envMap) water.material.needsUpdate = true
         water.material.envMap = sky
+        water.material.color.set(0x408989).lerp(darkWater, light.night)
         normal.offset.set(time * 0.006, time * 0.0028)
       }
     },
@@ -248,10 +250,17 @@ export async function landscape(scene, model, mobile) {
     x: x * metres, y: h * metres, z: z * metres, base: 0.28, size: 3.8, diameter: 8,
   }))
   const kit = { glass, colliders: [], trailLights }
-  const local = new T.Vector3()
+  const local = new T.Vector3(), moonlight = new T.Color()
+  // The same continuously changing sky weights drive local reflections,
+  // façades and bridge lamps. The lantern puzzle keeps its unlit arches.
+  function lightSurface(material, twilight, dark, light) {
+    material.emissive.set(twilight).multiplyScalar(light.dusk)
+      .add(moonlight.set(dark).multiplyScalar(light.night))
+  }
   return {
     district, kit, sky, dusk, water: lake.water,
-    update(camera, sun, time, night, evening, screening) {
+    update(camera, sun, time, day, screening) {
+      const { light } = day
       updateTrees(time, camera)
       local.copy(camera.position).divideScalar(metres)
       updateLotus(local)
@@ -259,19 +268,20 @@ export async function landscape(scene, model, mobile) {
         const bounds = mesh.geometry.boundingSphere
         mesh.visible = local.distanceTo(bounds.center) - bounds.radius < (mobile ? 22 : 37)
       }
-      glass.emissive.set(night ? 0xc58744 : evening ? 0x624020 : 0x000000)
-      glass.envMap = evening || night ? dusk : sky
-      glass.reflectivity = night ? 0.1 : 0.54
-      surfaces.bulb.emissive.set(night || evening ? 0xffbd5d : 0x000000)
-      // Keep the unlit arches distinguishable during the three clues.
-      // Ordinary night walks retain the warm lighting of the actual bridge.
-      surfaces.trim.emissive.set(screening ? 0x342d42 : night ? 0xc57532 : evening ? 0x82461d : 0x000000)
-      surfaces.vault.emissive.set(screening ? 0x50496a : night ? 0xffffff : evening ? 0xd3ccc3 : 0x000000)
-      surfaces.tower.emissive.set(night ? 0x936335 : evening ? 0x4a341d : 0x000000)
-      surfaces.dial.emissive.set(night ? 0xfff8de : 0x000000)
-      surfaces.indices.color.set(night ? 0x1e2d39 : 0xede0c7)
-      surfaces.lantern.visible = night || evening
-      lake.update(time, scene.background, night, sun)
+      lightSurface(glass, 0x624020, 0xc58744, light)
+      lightSurface(surfaces.bulb, 0xffbd5d, 0xffbd5d, light)
+      lightSurface(surfaces.tower, 0x4a341d, 0x936335, light)
+      if (screening) {
+        surfaces.trim.emissive.set(0x342d42)
+        surfaces.vault.emissive.set(0x50496a)
+      } else {
+        lightSurface(surfaces.trim, 0x82461d, 0xc57532, light)
+        lightSurface(surfaces.vault, 0xd3ccc3, 0xffffff, light)
+      }
+      surfaces.dial.emissive.set(day.isNight ? 0xfff8de : 0x000000)
+      surfaces.indices.color.set(day.isNight ? 0x1e2d39 : 0xede0c7)
+      surfaces.lantern.visible = day.isNight || day.evening
+      lake.update(time, scene.background, light, sun)
       road.roughness = surfaces.deck.roughness = kit.roadWet?.value ? 0.42 : 1
     },
   }

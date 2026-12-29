@@ -153,3 +153,32 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
     },
   }
 }
+
+// Keep independent fingers alive until their own release. Lost capture,
+// browser cancellation and modal/blur resets are all safe to repeat.
+export function heldButton(button:HTMLElement, available:()=>boolean) {
+  const held = new Set<number>()
+  let startedAsHold = false
+  button.onpointerdown = event => {
+    if (event.button !== 0) return
+    startedAsHold = available()
+    if (!startedAsHold) return
+    event.preventDefault()
+    button.setPointerCapture(event.pointerId)
+    held.add(event.pointerId)
+    button.classList.add('held')
+  }
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
+    if (held.delete(event.pointerId) && !held.size) button.classList.remove('held')
+  }
+  return {
+    get pressed() { return held.size > 0 },
+    get startedAsHold() { return startedAsHold },
+    clear() {
+      if (!held.size) return
+      for (const id of held) if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
+      held.clear()
+      button.classList.remove('held')
+    },
+  }
+}

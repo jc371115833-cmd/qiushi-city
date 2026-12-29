@@ -26,10 +26,9 @@ button:disabled{opacity:.5;cursor:auto}
 }
 #world,#hud{touch-action:none}
 #world:focus{outline:none}
-/* Both the single-speed bicycle and the tour cart can accelerate. Keep
-   the throttle by the brake, below the shared dismount button. */
-.touch #hud.driving #run{bottom:0;width:var(--t);height:var(--t)}
-.touch #hud.driving #brake{right:calc(var(--safe-r) + var(--t) * 1.1)}
+/* The sightseeing cart has its own stop / resume button in automatic mode. */
+.touch #hud.driving:not(.riding-bike) #run{bottom:0;width:var(--t);height:var(--t)}
+.touch #hud.driving:not(.riding-bike) #brake{right:calc(var(--safe-r) + var(--t) * 1.1)}
 #hud #social{grid-template-columns:1fr}
 #hud #indoor span{white-space:normal}
 @container stage (max-width:610px) and (orientation:landscape){

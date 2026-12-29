@@ -285,9 +285,49 @@ export async function testLegacyTrip(session){
     await home.key('Escape')
     await home.key('k')
     await home.selected(1,3)
+
+    // Keep a local spawn preview while the other tab updates preferences.
+    // A conflicting outfit must leave the picker open, without moving us.
+    await away.page.bringToFront()
+    await away.key('Escape')
+    await away.key('Escape')
+    await away.page.locator('.qs-pause [data-act="anchor"]').tap()
+    const picker=away.page.locator('#start[open]')
+    const trial=picker.locator('#looks [data-look="3"]')
+    await trial.tap()
+    await home.page.bringToFront()
+    await home.tab('settings').tap()
+    await home.button('阵雨').tap()
+    await home.button('春樱').tap()
+    await home.tab('character').tap()
     await home.menu.locator('[data-world-look="10"]').tap()
     await home.menu.locator('[data-world-face="2"]').tap()
     await home.menu.locator('[data-world-wear]').tap()
+    await away.page.bringToFront()
+    assert.equal(await trial.getAttribute('aria-pressed'),'true')
+    await picker.locator('#outfit').tap()
+    await picker.getByRole('alert').filter({hasText:'另一页'}).waitFor()
+    assert.equal((await away.profile()).look,'graduation')
+    await picker.locator('#looks [data-look="10"][aria-pressed="true"]').waitFor()
+    await picker.locator('#back').tap()
+    await away.page.locator('#place').filter({hasText:'皮划艇码头'}).waitFor()
+    await away.key('t')
+    await home.page.bringToFront()
+
+    // Keep both settings pages open. A storage event or a background save
+    // must not turn the old choice on screen into a silent overwrite.
+    await home.tab('settings').tap()
+    await home.button('山雾').waitFor()
+    await away.page.bringToFront()
+    await away.button('阵雨').tap()
+    assert.equal((await away.profile()).weather,'rain')
+    await home.page.bringToFront()
+    await home.button('山雾').tap()
+    await home.menu.locator('.qw-message.qw-warning').filter({hasText:'另一页面'}).waitFor()
+    assert.equal(await home.button('阵雨').getAttribute('aria-pressed'),'true')
+    assert.equal((await home.profile()).weather,'rain')
+    await home.button('春樱').tap()
+    assert.equal((await away.profile()).weather,'spring')
     await home.key('j')
     await home.button('盖章').tap()
     await home.button('前往舟山').waitFor()
@@ -322,6 +362,6 @@ export async function testLegacyTrip(session){
       }else assert.deepEqual(current,value,name)
     }
     trip.verify()
-    console.log('Legacy trip: old presets, skip, two-tab conflict, graduation jacket and four stamps verified.')
+    console.log('Legacy trip: old presets, skip, two-tab outfit and weather conflicts, graduation jacket and four stamps verified.')
   }finally{await trip.close()}
 }

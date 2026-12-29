@@ -214,6 +214,12 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
         const row=rows[Number(b.dataset.row)]
         if(section==='fleet'){
           if(row.index>=0)b.dataset.bike=String(row.index)
+          const quick=b.parentElement?.querySelector<HTMLButtonElement>('[data-map-transfer]')
+          if(quick){
+            const verb=row.model==='bus'?'乘坐':'骑上'
+            quick.textContent=verb
+            quick.setAttribute('aria-label',verb+' · '+row.name)
+          }
         }else{
           b.dataset.id=places[row.index].id
           if(row.objective)b.setAttribute('aria-current','step')

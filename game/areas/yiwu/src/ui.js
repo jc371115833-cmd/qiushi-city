@@ -1,4 +1,3 @@
-import { setupRoamingMap } from '../../../ui/map/roaming.js'
 import { $ } from '../../../ui/roaming/widgets.js'
 import { englishInstruction } from './navigator.js'
 import { doorNumbers, entryAliases, matchesEntry, programs, programsEn, roomName } from './rooms.js'
@@ -64,14 +63,14 @@ function bindLabels(atlas, update) {
   })
 }
 
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, navigation, kiteBest) {
+export function campusMap(campus, entries, kiteBest) {
   const guide = $('#guide')
   $('#help').onclick = () => guide.showModal()
   guide.querySelector('.close').onclick = () => guide.close()
   guide.onclick = e => { if (e.target === guide && !guide.matches(':hover')) guide.close() }
 
   const compact = matchMedia('(max-width: 840px), (pointer: coarse), (max-height: 520px) and (max-width: 1030px)')
-  const { stops } = campus
+  const { data, stops } = campus
   // The floor plan has only 22 CSS pixels per room on a portrait phone.
   // Use the same door codes as the physical signs, and keep full names in
   // the room controls and two-line English location caption.
@@ -84,7 +83,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else delete caption.dataset.building
   }
   const buildings = new Map(data.buildings.map(b => [b.name, b]))
-  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle, navigation }, {
+  return {
     name: campus.name, stops, frame: campus.frame,
     get programs() { return language.english ? programsEn : programs },
     translate, bindLabels, compact: () => compact.matches,
@@ -125,5 +124,5 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
         path([[x,z+7],[x+3,z+9],[x+1,z+12]],'#fcd189',1.15)
       }
     },
-  })
+  }
 }

@@ -38,13 +38,6 @@ export const objectName = entry => tr(entry.name,entry.en ?? entry.name)
 export const wardrobeName = entry => tr(entry.name, worldEnglish(entry.name))
 export const stationName = stop => tr(stop[0],stop[7])
 
-// Cycling from night to day keeps the weather from the shared settings.
-const weather = {
-  sun: ['晴昼','Day'], rain: ['阵雨','Rain'], mist: ['薄雾','Mist'],
-  spring: ['春日','Spring'], fall: ['金秋','Autumn'],
-}
-export const daytimeName = climate => tr(...(weather[climate] ?? weather.sun))
-
 // The narrow selector has space for a short caption. The whole name stays
 // on its title and accessible name, and is used for the destination map.
 const shortStops = {
@@ -108,7 +101,6 @@ export function bindLanguage(root) {
   field(root.querySelector('#scoreboard small'), 'textContent', 'Basketball')
   field(root.querySelector('#scoreboard strong').lastChild, 'textContent', ' pts')
   field(root.querySelector('#jump span'), 'textContent', 'Jump')
-  field(root.querySelector('#run span'), 'textContent', 'Run')
   field(root.querySelector('#shoot kbd').previousSibling, 'textContent', 'Shoot')
   field(root.querySelector('#putBall').firstChild, 'textContent', 'Drop')
   field(root.querySelector('#prompt .prompt-card').lastChild, 'textContent', ' Move · Mouse to look')

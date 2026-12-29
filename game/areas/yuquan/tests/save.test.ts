@@ -221,3 +221,52 @@ test('two tabs patch independent settings and save the clock together with auto 
   assert.ok(second.save())
   assert.equal(openOptions().state.clock,14)
 }))
+
+test('切换天气再恢复时保留旧设置原有的字段和其他版本的选项',()=>storage(items=>{
+  const old={clock:14,autoTime:false,weather:'spring',music:false,units:true}
+  items.set(OPTIONS,JSON.stringify(old))
+  const tab=openOptions()
+  tab.state.weather='rain'
+  assert.ok(tab.save())
+  assert.deepEqual(JSON.parse(items.get(OPTIONS)!),{...old,weather:'rain'})
+  tab.state.weather='spring'
+  assert.ok(tab.save())
+  assert.deepEqual(JSON.parse(items.get(OPTIONS)!),old)
+  assert.deepEqual(openOptions().state,{...defaults(),clock:14,autoTime:false,weather:'spring',music:false})
+}))
+
+test('旧预览首次修改方向键或鼠标时补上识别字段，之后两页可独立修改',()=>storage(items=>{
+  for(const changed of ['arrowWalk','mouseLook'] as const){
+    items.set(OPTIONS,JSON.stringify({arrowWalk:false}))
+    const tab=openOptions()
+    tab.state[changed]=false
+    assert.ok(tab.save())
+    assert.deepEqual(openOptions().state,{...defaults(),[changed]:false})
+  }
+  const a=openOptions(),b=openOptions()
+  a.state.arrowWalk=false
+  b.state.mouseLook=true
+  assert.ok(a.save())
+  assert.ok(b.save())
+  assert.deepEqual(openOptions().state,{...defaults(),arrowWalk:false,mouseLook:true})
+}))
+
+test('设置即将写回时发现别页已更新则不中断其变更，重试可合并',()=>storage(items=>{
+  const tab=openOptions()
+  tab.state.volume=.18
+  const latest=JSON.stringify({quality:'light'})
+  const read=localStorage.getItem,write=localStorage.setItem
+  let reads=0,writes=0
+  localStorage.setItem=(key,value)=>{writes++;write(key,value)}
+  localStorage.getItem=key=>{
+    if(key===OPTIONS&&++reads===2)items.set(OPTIONS,latest)
+    return read(key)
+  }
+  assert.equal(tab.save(),false)
+  assert.equal(items.get(OPTIONS),latest)
+  assert.equal(writes,0)
+  localStorage.setItem=write
+  localStorage.getItem=read
+  assert.ok(tab.save())
+  assert.deepEqual(JSON.parse(items.get(OPTIONS)!),{quality:'light',volume:.18})
+}))

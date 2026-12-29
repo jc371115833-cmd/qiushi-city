@@ -3,7 +3,7 @@ import { canvasMap, local, PI, random } from './kit.js'
 
 // The sky, reflections and directional shadows share the same moon position.
 const bearing = -0.205, elevation = 0.25
-const moon = new T.Vector3().setFromSphericalCoords(1, PI / 2 - elevation, PI - bearing)
+export const moon = new T.Vector3().setFromSphericalCoords(1, PI / 2 - elevation, PI - bearing)
 
 function starrySky() {
   const rand = random(813)
@@ -76,7 +76,7 @@ function wireWindows(glass, night) {
 
 // Two draws for the whole campus. Billboard the glow in view space so it
 // also faces the lake's reflection camera. The road wash stays horizontal.
-function streetLights(scene, kit) {
+function streetLights(scene, kit, level) {
   const posts = kit.colliders.filter((b) => b.roadside?.kind === 'lamp')
   const trail = kit.trailLights ?? []
   const count = posts.length + trail.length
@@ -86,6 +86,7 @@ function streetLights(scene, kit) {
   const blend = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }
   const glow = new T.InstancedMesh(plane, new T.ShaderMaterial({
     ...blend,
+    uniforms: { level },
     vertexShader: `
       varying vec2 offset;
       varying float power;
@@ -99,13 +100,14 @@ function streetLights(scene, kit) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
+      uniform float level;
       varying vec2 offset;
       varying float power;
       void main() {
         float r = length(offset);
         vec3 light = vec3(1.,.72,.36) * pow(max(1.-r,0.), 4.) * .56;
         light += vec3(1.,.9,.67) * (1. - smoothstep(.035,.12,r));
-        gl_FragColor = vec4(light, power);
+        gl_FragColor = vec4(light, power * level);
       }`,
   }), count)
   const map = canvasMap(128, 128, (g) => {
@@ -141,54 +143,122 @@ function streetLights(scene, kit) {
       }
     }
   }
-  return { group, update }
+  function fade(value) {
+    group.visible = value > 0
+    pools.material.opacity = .24 * value
+  }
+  return { fade, update }
 }
 
-// Called after the usual daylight/dusk preset. No resources or extra draws
-// until the first night visit, then reuse the same maps and instances.
-export function createNight(scene, kit, sun, ambient) {
-  let sky, lamps
+// Night textures and meshes remain lazy. Only the first visit prepares the
+// windows. Rebinding car reflections requires one traversal at the midpoint,
+// never one traversal per tick of the clock.
+export function createNight(scene, kit) {
+  let stars, lamps, previous
   const enabled = { value: 0 }
   const reflections = new Map()
-  function set(on) {
-    enabled.value = on ? 1 : 0
-    if (kit.waterNight) kit.waterNight.value = enabled.value
-    if (kit.trailNight) kit.trailNight.value = enabled.value
-    if (!on) {
-      if (lamps) lamps.group.visible = false
+  function set(level) {
+    const amount = Math.min(1, Math.max(0, Number(level) || 0))
+    if (amount > 0 && !stars) {
+      stars = starrySky()
+      wireWindows(kit.glass, enabled)
+      lamps = streetLights(scene, kit, enabled)
+    }
+    enabled.value = amount
+    if (kit.waterNight) kit.waterNight.value = amount
+    if (kit.trailNight) kit.trailNight.value = amount
+    lamps?.fade(amount)
+    const dark = amount >= .5
+    if (dark && !previous) {
+      previous = { sky: scene.background, angle: scene.backgroundRotation.y, glass: kit.glass.envMap }
+      scene.traverse(({ material }) => {
+        if (material !== kit.glass && material?.envMap?.mapping === T.EquirectangularReflectionMapping && material.envMap !== stars) {
+          reflections.set(material, material.envMap)
+          material.envMap = stars
+        }
+      })
+    }
+    if (dark) {
+      scene.background = kit.glass.envMap = stars
+      scene.backgroundRotation.y = 0
+    } else if (previous) {
+      // The time controller can already have selected the next panorama.
+      if (scene.background === stars) {
+        scene.background = previous.sky
+        scene.backgroundRotation.y = previous.angle
+      }
+      if (kit.glass.envMap === stars) kit.glass.envMap = previous.glass
       for (const [material, env] of reflections) material.envMap = env
       reflections.clear()
-      return
+      previous = null
     }
-    if (!sky) {
-      sky = starrySky()
-      wireWindows(kit.glass, enabled)
-      lamps = streetLights(scene, kit)
-    }
-    lamps.group.visible = true
-    scene.traverse(({ material }) => {
-      if (material !== kit.glass && material?.envMap?.mapping === T.EquirectangularReflectionMapping && material.envMap !== sky) {
-        reflections.set(material, material.envMap)
-        material.envMap = sky
-      }
-    })
-    scene.background = kit.glass.envMap = sky
-    scene.backgroundIntensity = 1.1
-    scene.backgroundRotation.y = 0
-    kit.glass.emissive.set(0)
-    sun.color.set(0xadcaff)
-    sun.intensity = 0.78
-    ambient.color.set(0xabcaff)
-    ambient.groundColor.set(0x9985b4)
-    ambient.intensity = 1.02
-    scene.fog.color.set(0x425b82)
+    return stars
   }
-  function update(camera) {
-    if (!enabled.value) return
-    lamps.update()
-    const distance = sun.position.distanceTo(sun.target.position)
-    sun.position.copy(moon).multiplyScalar(distance).add(sun.target.position)
-    scene.fog.density = 0.0021 * T.MathUtils.clamp(300 / Math.max(1, camera.position.y), 0.36, 1)
+  function update() {
+    if (enabled.value) lamps.update()
   }
   return { set, update }
+}
+
+
+// A single depth-tested sky box blends existing panoramas at twilight.
+// Use the rotation of each original equirectangular map. Computing direction
+// from viewMatrix also works in the mirrored camera on the lake.
+export const skyBearing = { day: 2.78, dusk: 1.75 }
+export function skyBlend(scene, sky, dusk) {
+  let box
+  const uniforms = {
+    daylight: { value: sky }, sunset: { value: dusk }, stars: { value: dusk },
+    bearing: { value: new T.Vector2(skyBearing.day, skyBearing.dusk).divideScalar(2 * PI) },
+    weights: { value: new T.Vector3() }, intensity: { value: 1 }, cloud: { value: 0 },
+  }
+  function build() {
+    const geometry = new T.BoxGeometry()
+    const material = new T.ShaderMaterial({
+      uniforms, side: T.BackSide, depthWrite: false, toneMapped: false,
+      vertexShader: `
+        varying vec3 ray;
+        void main() {
+          ray = position;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
+          gl_Position.z = gl_Position.w;
+        }`,
+      fragmentShader: `
+        #include <common>
+        uniform sampler2D daylight;
+        uniform sampler2D sunset;
+        uniform sampler2D stars;
+        uniform vec2 bearing;
+        uniform vec3 weights;
+        uniform float intensity;
+        uniform float cloud;
+        varying vec3 ray;
+        void main() {
+          vec2 uv = equirectUv(normalize(ray));
+          vec2 dayUV = vec2(fract(uv.x + bearing.x), uv.y);
+          vec2 duskUV = vec2(fract(uv.x + bearing.y), uv.y);
+          vec3 sky = texture2D(daylight, dayUV).rgb * weights.x
+            + texture2D(sunset, duskUV).rgb * weights.y
+            + texture2D(stars, uv).rgb * weights.z;
+          vec3 grey = mix(vec3(.44,.52,.61), vec3(.03,.045,.08), weights.z);
+          gl_FragColor = vec4(mix(sky, grey, cloud * .67) * intensity, 1.);
+          #include <colorspace_fragment>
+        }`,
+    })
+    box = new T.Mesh(geometry, material)
+    box.frustumCulled = false
+    box.renderOrder = 2000
+    box.name = 'sky/twilight'
+    scene.add(box)
+  }
+  function blend({ day, dusk, night, cover }, stars) {
+    const visible = Math.max(day, dusk, night) < .999 || cover > 0
+    if (visible && !box) build()
+    if (!box) return
+    box.visible = visible
+    uniforms.stars.value = stars ?? uniforms.sunset.value
+    uniforms.weights.value.set(day, dusk, night)
+    uniforms.cloud.value = cover
+  }
+  return { blend, expose(value) { uniforms.intensity.value = value } }
 }

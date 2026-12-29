@@ -25,6 +25,21 @@
   place-items: center;
   padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l);
 }
+.start-notice {
+  position: absolute;
+  z-index: 5;
+  top: max(var(--inset-t), 8px);
+  max-width: 92%;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: #0c283e;
+  color: white;
+  box-shadow: 0 4px 14px #0003;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
 #start::backdrop {
   background: #061c30a8;
   backdrop-filter: blur(9px);

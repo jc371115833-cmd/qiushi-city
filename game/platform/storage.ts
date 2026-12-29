@@ -15,6 +15,7 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
   let previous=get(key)
   const initial=previous
   let failed=false
+  let unconfirmed:string|undefined
   function check():SaveStatus{
     const current=get(key)
     if(current===undefined)return 'blocked'
@@ -23,6 +24,12 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
     if(previous===undefined){
       if(current!==null)return 'changed'
       previous=null
+    }
+    // A write may have succeeded just before reads became unavailable.
+    // Reconcile that exact value only. A different tab's edits still win.
+    if(unconfirmed!==undefined){
+      if(current===unconfirmed)previous=current
+      unconfirmed=undefined
     }
     return previous===current?'ok':'changed'
   }
@@ -41,6 +48,7 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
       if(raw!==previous){
         const checked=get(key)
         if(checked!==raw){
+          if(checked===undefined)unconfirmed=raw
           failed=true
           return checked===undefined||checked===previous?'blocked':'changed'
         }
@@ -52,5 +60,10 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
   function retry(value:unknown):SaveStatus{
     return failed?save(value):'ok'
   }
-  return {initial,status,save,retry}
+  // Required records need a conflict check even if this page never
+  // edited them. A failed read alone must not create a default record.
+  function checkpoint(value:unknown):SaveStatus{
+    return failed?save(value):check()
+  }
+  return {initial,status,save,retry,checkpoint}
 }

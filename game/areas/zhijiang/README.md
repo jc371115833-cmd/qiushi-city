@@ -7,7 +7,7 @@
 | 目标 | 文件 |
 | --- | --- |
 | 页面、手记和控制 | [入口](index.html) → [主循环](src/main.ts)、[起点](src/home.ts)、[游玩界面](src/hud.ts)、[旅行、时段与键位](src/session.ts)、[指针和按键](src/input.ts)、[面板](src/panels.ts)、[活动进度](src/activities.ts)、[样式](src/style.css) |
-| 平面、地形和移动 | [底图](src/zhijiang.json)、[校园数据与碰撞](src/campus.ts)、[游戏模拟](src/game.ts)、[步行与骑行寻路](src/route.ts)、[大小地图与等高线](src/map.ts)、[楼宇、主题与路线预览](src/atlas.ts)、[地图标注避让](src/callouts.ts)、[旧称与活动地点查找](src/directory.ts) |
+| 平面、地形和移动 | [底图](src/zhijiang.json)、[校园数据与碰撞](src/campus.ts)、[游戏模拟](src/game.ts)、[统一步进](../../engine/timing.ts)、[山地光照](src/lighting.ts)、[步行与骑行寻路](src/route.ts)、[大小地图与等高线](src/map.ts)、[楼宇、主题与路线预览](src/atlas.ts)、[地图标注避让](src/callouts.ts)、[旧称与活动地点查找](src/directory.ts) |
 | 建筑、景观和机位 | [材质与实例批次](src/art.ts)、[建筑与室内](src/buildings.ts)、[分馆铺地和投影](src/room-floor.ts)、[山林](src/landscape.ts)、[球场](src/courts.ts)、[桥面和倒影](src/pond.ts)、[江岸](src/waterfront.ts)、[双层桥和航道](src/river-route.ts)、[跑道轨迹](src/track.ts)、[漫游角色](src/actors.ts)、[视角和出图](src/view.ts)、[分辨率预算](src/fidelity.ts) |
 | 路线与导览 | [引导线、沿路距离与爬升](src/navigation.ts)、[观光车路线和转向](src/tour.ts)、[观光车模型](src/shuttle.ts)、[单车传动](src/bicycle.ts) |
 | 校时、骑行和复拍 | [手记与存档](src/journal.ts)、[复拍目标](src/photography.ts)、[六景插画](src/folio.ts)、[统计名](tools/labels.ts)、[ODbL 数据导出](tools/database.ts) |
@@ -24,9 +24,11 @@
 
 [路线复测](tools/route-audit.ts)从每一站分别前往 32 个地点与 8 个楼门。步行和骑行各 1,280 条。固定网格只缓存静态障碍的通行判断，两种移动方式独立，玩家和目标到网格之间的短距离接驳每次重新计算。若引入会开闭的障碍，须同步更新通行判断。
 
-角色、脸型、天气与时钟由[共享档案](../../gameplay/profile.ts)管理。原来的松青、朱砂与靛蓝分别接入松风、枫叶红与求是蓝，保留本地三色编号。选择起点时可选 11 套穿搭与四张基础面孔，毕业外套沿用玉泉解锁条件。K → 角色可进入精细捏脸。用 WASD 或方向键移动，移动鼠标环视，按住 Alt 临时操作界面。反引号切换鼠标锁定，滚轮或双指缩放。数字 0 或小键盘 0 也能上下车。跨区可从之江正门、钟楼、图书馆和情人桥到站，不会改写个人存点和原出生点。
+角色、脸型、天气与时钟由[共享档案](../../gameplay/profile.ts)管理。原来的松青、朱砂与靛蓝分别接入松风、枫叶红与求是蓝，保留本地三色编号。选择起点时可选 11 套穿搭与四张基础面孔，毕业外套沿用玉泉解锁条件。K → 角色可进入精细捏脸。用 WASD 或方向键移动，移动鼠标环视，按住 Alt 临时操作界面。反引号切换鼠标锁定，滚轮或双指缩放。数字 0 或小键盘 0 也能上下车。骑行按住 Shift 冲刺，按住空格刹车。跨区可从之江正门、钟楼、图书馆和情人桥到站，不会改写个人存点和原出生点。
 
-[导览](src/atlas.ts)复用[地图目录](../../ui/map/directory.ts)。点地点预览路线，点「快旅」才移动。楼宇可选「进楼」或「门口」，地点列表保留室外摄影机位。骑行导航到图书馆入口会先引导到台阶，下车后继续步行到门口。
+[导览](src/atlas.ts)复用[地图目录](../../ui/map/directory.ts)。点地点预览路线，点「快旅」才移动。楼宇可选「进楼」或「门口」，地点列表保留室外摄影机位。「找车」可预览单车路线，点「骑上」直接上车。骑行导航到图书馆入口会先引导到台阶，下车后继续步行到门口。
+
+日照、夜景和水面跟随共享时钟渐变。用 `?time=dusk` 或 `?time=night` 预览时，存档和跨校旅行仍使用真实游戏时钟。
 
 [统一任务板](../../ui/tasks/dialog.ts)展示九项活动，预览不会接取或中止任务。校时和骑行沿用 `chime`、`ascent` 统计。普通摄影使用[共享取景器](../../ui/photo/roaming.ts)，古建复拍保留对焦和机位判定，放映期间可导出剧照。
 

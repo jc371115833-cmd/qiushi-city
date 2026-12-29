@@ -44,8 +44,8 @@ export function campusSession({
     area, profile, playing, english, explore, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
-      clock.reset()
-      if (open) stats?.update(performance.now(), false)
+      if (open) clock.pause()
+      else clock.reset()
     },
     abandon: () => missions.active ? (english()
       ? 'Leaving ends this attempt. Your completed tasks will be saved.'
@@ -87,8 +87,7 @@ export function campusSession({
   function pause() {
     if (!playing() || document.querySelector('dialog[open]')) return
     clear()
-    clock.reset()
-    stats?.update(performance.now(), false)
+    clock.pause()
     paused.open()
   }
   if ($('#guide .guide')) bindGuide()
@@ -136,25 +135,24 @@ export function campusSession({
     day.stage()
     profile.save()
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend() })
-  window.addEventListener('pagehide', suspend)
-  window.addEventListener('pageshow', event => {
-    if (!event.persisted) return
+  function restore() {
     paused.close()
     photo.close()
     profile.refresh()
     menu.restore()
     // Discard a local picker draft, never the live ride, race or play ID.
     if (!playing()) home()
-    else if ($('#start').open) $('#start').close()
+    else {
+      if ($('#start').open) $('#start').close()
+      resize()
+    }
     appearance()
-  })
+  }
   return {
-    menu, playing,
+    menu, playing, suspend, restore,
     enter() {
-      // Reopening a local outfit picker resumes the same walk. Keep the
-      // simulated hour before applying the latest shared settings.
       if (entered) day.stage()
+      clock.reset()
       if (display.mobile) {
         if ($('#wide').checked) display.enter(true)
         else display.leave()

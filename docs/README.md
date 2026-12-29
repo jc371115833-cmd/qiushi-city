@@ -32,6 +32,9 @@
 | --- | --- | --- |
 | 选点后没有路线、指向错误或穿楼 | [路网与转向](../game/engine/navigation/) · [地形和引导](../game/gameplay/navigation/) · [地图](../game/ui/map/) | `npm run test:routes`、`npm run test:interface` |
 | 任务板错位、导航挡住交互、拍照后无法返回 | [任务板](../game/ui/tasks/) · [方向卡](../game/ui/hud/directions.ts) · [取景与保存](../game/ui/photo/) | `npm run test:interface`、`node tests/photo.mjs` |
+| 切回页面后跳帧、误计时或按键粘住 | [帧调度](../game/platform/frames.ts) · [游戏循环](../game/engine/timing.ts) · [漫游入口](../game/ui/roaming/play.js) | `npx tsx --test tests/gameLoop.test.ts`、`npm run test:interface` |
+| 车停不住、骑行碰撞、追逐提示不符 | [物理](../game/engine/physics/) · [车辆操作](../game/ui/roaming/ride.js) · [巡逻提示](../game/ui/hud/pursuit.ts) | `npx tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`、`npm run test:browser -- cycle pursuit zhoushan:tour` |
+| 落点视角异常、穿墙或昼夜变化突兀 | [到站视角](../game/engine/scene/arrival.ts) · [跟随镜头](../game/engine/camera/chase.js) · [昼夜计算](../game/engine/daylight.ts) | `npx tsx --test tests/arrival.test.ts tests/daylight.test.js`、`npm run test:browser -- weather light` |
 | 大厅、捏脸、角色同步或旧档迁移异常 | [首页与剧情](../game/areas/yuquan/src/entrance/) · [形象工作室](../game/ui/avatar/studio.ts) · [单档合并规则](reference/codebase.md#存档兼容) | `npx tsx --test tests/profile.test.ts tests/identity.test.ts`、`npm run test:browser -- entrance` |
 | 跨校换装、按键或相机不一致 | [角色驱动](../game/engine/avatar/) · [统一动作](../game/engine/controls.ts) · [世界手册](../game/ui/world.ts) | `npm test`、`npm run test:browser -- cockpit touch zhoushan:tour` |
 | 旅行落点、旧角色冲突、盖章或成绩异常 | [档案](../game/gameplay/profile.ts) · [旅行](../game/gameplay/travel.ts) · [履历](../game/gameplay/journey.ts) · [分校接线](../game/ui/roaming/session.js) | `npm run release` 内的[四校往返](../game/tests/world-trip.mjs)和[七校旅行](../game/tests/campus-exchange.mjs) |

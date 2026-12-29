@@ -8,11 +8,11 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 启动、控制和渲染 | [index.html](index.html) → [主循环](src/main.js)。[漫游输入](../../engine/controls/roaming.ts)、[场景循环](../../ui/roaming/loop.js)、[角色](../../assets/character/)和[纹理](../../assets/textures/)由多校区共用 |
-| 出生点、地标和楼层 | [locations.js](src/locations.js) 定义 `stops` 与码头，按数组下标保存。检查[选角](../../ui/roaming/spawn.js)、[地库](src/garage.js)、[实验馆](src/halls.js)和[建筑立面](src/facades.js) |
+| 启动、控制和渲染 | [index.html](index.html) → [场景配置](src/main.js) → [漫游入口](../../ui/roaming/play.js)。[漫游输入](../../engine/controls/roaming.ts)、[场景循环](../../ui/roaming/loop.js)、[角色](../../assets/character/)和[纹理](../../assets/textures/)由多校区共用 |
+| 出生点、地标和楼层 | [locations.js](src/locations.js) 定义 `stops` 与码头，按数组下标保存。旧链接与构图见[落点](src/arrivals.js)。检查[选角](../../ui/roaming/spawn.js)、[地库](src/garage.js)、[实验馆](src/halls.js)和[建筑立面](src/facades.js) |
 | 南门小潮和试驾 | [行人互动](src/pedestrians.js)与[委托册](src/missions.js)，[车型参数](../../engine/vehicles/drivetrain.js)、[交通](src/traffic.js)、[驾驶舱](../../engine/vehicles/exoticCockpit.js)、[路边碰撞](../../engine/vehicles/roadside.js) |
 | 委托和计时 | [委托记录](src/missionJournal.js)、[皮划艇计时](src/kayakHud.js)和[进度读写](src/progress.js)。六门委托和自由计时分别记成绩 |
-| 启真塔与夜景 | [灯塔模型与光束](src/lighthouse.js)、[步道与黄圈](src/towerTrail.js)、[夜空和灯光](../../engine/scene/night.js)及[时段和天气](../../ui/roaming/day.js)，[地形和水面](src/grounds.js)负责步道碰撞与水色 |
+| 启真塔与夜景 | [灯塔模型与光束](src/lighthouse.js)、[观景台](src/lookout.js)、[步道与黄圈](src/towerTrail.js)、[夜空和灯光](../../engine/scene/night.js)及[时段和天气](../../ui/roaming/day.js)，[地形和水面](src/grounds.js)负责步道碰撞与水色 |
 | 发布 | [数据库导出](tools/database.ts)、[统计名称](tools/labels.ts)、[成品验收](tools/release.mjs) |
 
 [地图](../../../docs/map/zhoushan.md)以图书馆中心为原点，投影旋转 26.7°，单位为米，向南为 +Z。码头是下标 3（菜单 04）的 `(234.6, 229.82)`。图书馆下标 1 的落点移至 `(0, 74)`，核对[高台与智海楼入口](src/libraryBase.js)和[台阶](src/librarySteps.js)。下标 15～17 依次为遵义北楼、校医院、大学精神石，新增地点放在末尾。车库与地面可能共用平面位置。楼高和室内分隔有估算，码头与浮标是玩法设施。

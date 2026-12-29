@@ -42,11 +42,11 @@ export function riverSurface(a:Art,mobile:boolean){
   projector.dispose()
   const water=new T.MeshPhongMaterial({color:'#287779',specular:'#91c1bf',shininess:40})
   mesh.material=water
-  const clock={value:0},phase={value:0},useMirror={value:0}
+  const clock={value:0},dusk={value:0},night={value:0},useMirror={value:0}
   const axis=new T.Vector2(south.x-north.x,south.z-north.z).normalize()
   const line=new T.Vector4(north.x,north.z,axis.x,axis.y)
   water.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{textureMatrix,tDiffuse,clock,phase,useMirror,bridgeAxis:{value:line},
+    Object.assign(shader.uniforms,{textureMatrix,tDiffuse,clock,dusk,night,useMirror,bridgeAxis:{value:line},
       span:{value:spanLength},lengthAlong:{value:bridgeLength}})
     const varying='varying vec3 river; varying vec4 projected;\n'
     shader.vertexShader=varying+'uniform mat4 textureMatrix;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -56,7 +56,7 @@ export function riverSurface(a:Art,mobile:boolean){
     `)
     shader.fragmentShader=varying+`
       uniform sampler2D tDiffuse;
-      uniform float clock,phase,useMirror,span,lengthAlong;
+      uniform float clock,dusk,night,useMirror,span,lengthAlong;
       uniform vec4 bridgeAxis;
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=river.xz;
@@ -69,7 +69,7 @@ export function riverSurface(a:Art,mobile:boolean){
         sin(dot(swell,vec2(.75,1.29))-t)+.57*cos(dot(swell,vec2(2.36,-3.1))+1.71*t),
         cos(dot(swell,vec2(1.23,-.83))+.94*t)+.51*sin(dot(swell,vec2(4.5,.96))+1.35*t));
       float clouds=.57+.23*sin(swell.y*.39+swell.x*.16)+.18*cos(swell.y*.21-swell.x*.42);
-      vec3 sky=phase<.5?vec3(.44,.65,.73):phase<1.5?vec3(.96,.46,.24):vec3(.033,.066,.15);
+      vec3 sky=vec3(.44,.65,.73)*(1.-dusk-night)+vec3(.96,.46,.24)*dusk+vec3(.033,.066,.15)*night;
       vec3 mirrored=sky*(.68+clouds*.3);
       if(useMirror>.5){
         vec2 uv=projected.xy/max(.001,projected.w);
@@ -96,7 +96,7 @@ export function riverSurface(a:Art,mobile:boolean){
   }
   const reflect=mesh.onBeforeRender.bind(mesh)
   const eye=new T.Vector3(),rotation=new T.Quaternion()
-  let last=-1,period=-1,aspect=0,frame=-1
+  let last=-1,lastDusk=-1,lastNight=-1,aspect=0,frame=-1
   mesh.onBeforeRender=(renderer,scene,camera,...rest)=>{
     const at=camera.position
     const enabled=at.z>north.z-4&&at.y>waterY&&at.y<7&&renderer.shadowMap.enabled&&
@@ -109,13 +109,16 @@ export function riverSurface(a:Art,mobile:boolean){
     // Use a real-time interval here: the photo camera can move while the
     // simulation is paused. Always refresh on a large turn or a resize.
     const stamp=performance.now()
-    if(last>=0&&period===phase.value&&aspect===scale&&delta<.15&&
+    const similar=Math.abs(lastDusk-dusk.value)<.02&&Math.abs(lastNight-night.value)<.02
+    if(last>=0&&similar&&aspect===scale&&delta<.15&&
       stamp-last<(turned||moved?(mobile?88:52):235))return
-    if(last>=0&&period===phase.value&&aspect===scale&&!turned&&!moved&&frame===now)return
-    frame=now;last=stamp;period=phase.value;aspect=scale
+    if(last>=0&&similar&&aspect===scale&&!turned&&!moved&&frame===now)return
+    frame=now;last=stamp;lastDusk=dusk.value;lastNight=night.value;aspect=scale
     eye.copy(at);rotation.copy(camera.quaternion)
     reflect(renderer,scene,camera,...rest)
   }
   a.scene.add(mesh)
-  return (time:number,period:number)=>{clock.value=time;phase.value=period}
+  return (time:number,evening:number,dark:number)=>{
+    clock.value=time;dusk.value=evening;night.value=dark
+  }
 }

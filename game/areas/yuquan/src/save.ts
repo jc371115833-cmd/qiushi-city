@@ -177,7 +177,7 @@ export function openJournal(){
   const state=data?journal(data,fresh()):fresh()
   return {state,hasLife:object(data?.life),status:slot.status,save:()=>slot.save(state)}
 }
-export function persistOptions(options:Options){
+export function persistOptions(options:Partial<Options>){
   try{
     const raw=JSON.stringify(options)
     return writeLocal(OPTIONS,raw)&&readLocal(OPTIONS)===raw
@@ -194,11 +194,16 @@ export function openOptions(){
     if(!changed.length)return true
     const raw=readLocal(OPTIONS)
     if(raw===undefined)return false
-    const data=decode(raw)
-    const latest=data?settings(data,defaults()):defaults()
+    // Read defaults into the game, not back into a sparse legacy record.
+    // Keep unknown options intact when patching fields owned by this tab.
+    const latest:Partial<Options>=decode(raw)??defaults()
     if(changed.includes('autoTime')||changed.includes('clock'))changed.push('autoTime','clock')
+    // Old previews used arrowWalk=false before mouseLook marked an explicit choice.
+    if(typeof latest.mouseLook!=='boolean'&&(changed.includes('arrowWalk')||changed.includes('mouseLook'))){
+      changed.push('arrowWalk','mouseLook')
+    }
     for(const key of changed)Object.assign(latest,{[key]:state[key]})
-    if(!persistOptions(latest))return false
+    if(readLocal(OPTIONS)!==raw||!persistOptions(latest))return false
     previous={...state}
     return true
   }

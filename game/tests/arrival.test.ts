@@ -1,0 +1,49 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { anchorView, aerialView, roomView, stopView } from '../engine/scene/arrival'
+import { createChaseCamera } from '../engine/camera/chase.js'
+import { registerLevels } from '../engine/physics/levels.js'
+
+test('普通起点、楼内侧室、锚点及航拍使用同一视角约定', () => {
+  const stops = [['门', 1, 2, 3], ['车库', 6, 7, 8, -5, 0]] as const
+  const mobile = stopView(stops, 0, .62)
+  assert.equal(mobile.fov, 68)
+  assert.equal(mobile.distance, 5.3)
+  assert.equal(stopView(stops, 0, 1.5).fov, undefined)
+  assert.equal(stopView(stops, 1, .5).pitch, 0)
+  assert.equal(stopView(stops, 1, .5).y, -5)
+  const room = { base: 12, rot: 1 }
+  assert.equal(roomView(room, 'left', 1).u, -6.4)
+  assert.equal(roomView(room, 'right', 1).mode, 1)
+  assert.equal(roomView(room, 'outside', 1).mode, 0)
+  assert.equal(roomView(room, 'inside', 2).yaw, -1)
+  assert.equal(anchorView({yaw: 2, deck: true}).mode, 1)
+  assert.equal(aerialView({ x: 0, z: 0, left: -1, right: 1, top: 2, bottom: 3, size: 2000 }).max, 1600)
+})
+
+test('跟随相机只受同层障碍约束，切换人像、骑行和航拍时重建构图', () => {
+  const camera = new PerspectiveCamera(52, 1.6)
+  const walls = [{x: 0, z: 2, w: 6, d: 1, h: 8, low: true}]
+  registerLevels(walls, (_x: number, _z: number, y: number) => y < -1,
+    (wall: {low: boolean}, lower: boolean) => wall.low === lower)
+  const view = createChaseCamera(camera, walls, () => -5, {})
+  const frame = {
+    pos: new Vector3(), yaw: 0, pitch: 0, bodyAngle: 0, mode: 0, room: null, deck: false,
+    basement: false, tight: 0, vehicle: null, cramped: false, distance: 5.5,
+    fly: new Vector3(13, 0, 25), drone: 500, selfie: null, kick: null, leap: {lift: 0}, s: 0, c: 1,
+  }
+  assert.ok(view.aim(frame))
+  assert.equal(camera.position.z, 5.5)
+  walls[0].low = false
+  view.aim(frame)
+  assert.ok(camera.position.z < 1)
+  view.aim({ ...frame, vehicle: { bike: true }, mode: 1 })
+  assert.deepEqual(camera.position.toArray(), [0, 1.61, -.1])
+  view.aim({ ...frame, mode: 2, pitch: -Math.PI / 2 })
+  assert.ok(camera.position.distanceTo(new Vector3(13, 500, 25)) < .0001)
+  const portrait = { ...frame, selfie: {orbit: 0, tilt: 0, height: .5} }
+  assert.equal(view.aim(portrait), true)
+  walls[0].z = -.9
+  assert.equal(view.aim(portrait), false)
+})

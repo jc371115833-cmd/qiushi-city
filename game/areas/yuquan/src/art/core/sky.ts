@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {groundY} from '../../world/relief'
 import {type Surfaces} from './surfaces'
-import {clamp,smooth,lerp,max,cos,PI} from '../../math'
+import {clamp,lerp} from '../../math'
+import {daylight,placeSun} from '../../../../../engine/daylight'
 import {horizon} from '../landscape/horizon'
 import type {Weather,Quality} from '../../environment'
 import {setHallNight} from '../teaching/halls'
@@ -119,11 +120,10 @@ export class Sky {
     if(Math.abs(hour-this.oldHour)>.018||weather!==this.oldWeather){
       this.oldWeather=weather
       this.oldHour=hour
-      const alt=Math.sin((hour-6.05)*Math.PI/12)
-      const night=this.night=1-smooth((alt+.24)/.41)
-      const dusk=this.dusk=(1-smooth((alt-.04)/.53))*(1-night)
-      const angle=(hour-6)*PI/12
-      this.bright.set(-.89+.38*cos(angle),max(.18,alt*.95+.05),cos(angle)).normalize()
+      const {night,dusk,east,elevation,cover,direct,diffuse,haze,autumn}=daylight(hour,weather)
+      this.night=night
+      this.dusk=dusk
+      this.bright.set(-.89+.38*east,elevation,east).normalize()
       u.sun.value.copy(this.bright)
       u.night.value=night;u.sunset.value=dusk
       this.sun.color.set('#fff4e2').lerp(color('#ffac66'),dusk).lerp(color('#92bdff'),night)
@@ -133,7 +133,6 @@ export class Sky {
       this.hemi.groundColor.set('#cdc5b9').lerp(color('#d9a084'),dusk).lerp(color('#7c79a3'),night)
       this.fog.color.set('#bdddf1').lerp(color('#ffcb9b'),dusk).lerp(color('#203454'),night)
       this.s.windowLight.color.set('#8c9da8').lerp(color('#ffdb88'),night)
-      const cover=weather==='rain'?.98:weather==='mist'?.623:0
       if(this.oldQuality==='high'){
         const day=(1-night)*(1-cover)
         this.sun.intensity*=1+.092*day
@@ -143,30 +142,20 @@ export class Sky {
       }
       u.cloudsCover.value=cover
       if(cover){
-        this.fog.color.lerp(color(weather==='rain'?'#a8becb':'#e8eee8'),cover*(1-.96*night))
-        this.sun.intensity*=1-.76*cover
-        this.hemi.intensity*=1+.24*cover
+        this.fog.color.lerp(color(weather==='rain'?'#a8becb':'#e8eee8'),haze)
+        this.sun.intensity*=direct
+        this.hemi.intensity*=diffuse
         this.hemi.groundColor.lerp(color('#9eb6c1'),cover*(1-night))
       }
       if(weather==='fall'){
-        this.sun.color.lerp(color('#ffc88c'),.37*(1-night))
-        this.fog.color.lerp(color('#f8deba'),.36*(1-night))
+        this.sun.color.lerp(color('#ffc88c'),.37*autumn)
+        this.fog.color.lerp(color('#f8deba'),.36*autumn)
       }
       this.s.lawn.color.setRGB(weather==='fall'?.972:.475,weather==='fall'?.85:.949,weather==='fall'?.375:.59)
       setHallNight(night);this.hills(night,dusk,cover)
     }
-    const t=this.sun.target.position,shadow=this.sun.shadow
     const base=groundY(camera.x,camera.z)
-    t.set(camera.x,base+clamp((camera.y-base)*.63,0,20),camera.z)
-    // Snap the light's two image axes, not the axes of the street grid.
-    // Walking, climbing and crossing cambered roads then translate a fixed
-    // shadow edge by whole texels even when the sun is oblique.
-    const pitch=shadow.camera.right*2/shadow.mapSize.x
-    const across=this.horizontal.set(this.bright.z,0,-this.bright.x).normalize()
-    const up=this.vertical.crossVectors(this.bright,across)
-    const snap=(v:number)=>Math.round(v/pitch)*pitch-v
-    t.addScaledVector(across,snap(t.dot(across)))
-    t.addScaledVector(up,snap(t.dot(up)))
-    this.sun.position.copy(this.bright).multiplyScalar(117).add(t)
+    placeSun(this.sun,this.bright,this.horizontal,this.vertical,
+      camera.x,base+clamp((camera.y-base)*.63,0,20),camera.z,117)
   }
 }

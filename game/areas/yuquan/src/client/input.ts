@@ -17,7 +17,6 @@ const localKeys:Record<string,string>={
 const freeKeys:Record<string,string>={KeyN:'music',KeyV:'dance'}
 const legacyKeys:Record<string,string>={KeyO:'music',KeyZ:'dance'}
 const controlKeys=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyX','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']
-const axis=(p:number,n:number)=>clamp(p-n,-1,1)
 export class Input{
   private down=new Set<string>()
   private keyboard=new Set<string>()
@@ -260,12 +259,9 @@ export class Input{
     f.turn(x*sensitivity,y*sensitivity)
   }
   pilot(){
-    const on=(s:string)=>Number(this.down.has(s))
     return {
-      x:axis(on('KeyD'),on('KeyA'))||this.pointers.x,
-      forward:axis(on('KeyW'),on('KeyS'))||this.pointers.forward,
-      lift:axis(on('KeyE'),on('KeyQ')),
-      fast:!!(on('ShiftLeft')||on('ShiftRight'))
+      ...moveAxes(this.down,this.pointers.x,this.pointers.forward,false),
+      lift:Number(this.down.has('KeyE'))-Number(this.down.has('KeyQ'))
     }
   }
   look(dt:number){

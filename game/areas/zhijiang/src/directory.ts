@@ -79,11 +79,11 @@ export function mountainDirectory(game:Game){
   function list(section:Section,theme?:Theme):MapRow[]{
     if(section==='fleet'){
       const nearby:MapRow[]=game.bikes.map((at,index)=>({
-        section,index,at,name:'单车 '+label(index),symbol:'bike',model:'bike',
-        hint:game.riding===index?'骑行中':'可在车旁上车',terms:'自行车 找车',
+        section,index,at,name:'单车 '+label(index),symbol:'bike',model:'bike',status:'单车',
+        hint:game.riding===index?'骑行中':'可导航到车旁或直接骑上',terms:'自行车 找车',
       }))
       nearby.sort((a,b)=>dist(a.at,game)-dist(b.at,game))
-      if(!game.onBike)nearby[0].hint='距离最近 · 导航到车旁'
+      if(!game.onBike)nearby[0].hint='距离最近 · 可直接骑上'
       const shuttle:MapRow={section,index:-1,at:byId('gate'),name:'山路观光车',symbol:'car',model:'bus',
         hint:game.tour?'从正门重新乘坐':'从正门出发 · 自动游览',terms:'巴士 校车 情人桥'}
       nearby.splice(1,0,shuttle)

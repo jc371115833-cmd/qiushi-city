@@ -1,15 +1,16 @@
 import * as T from 'three'
+import { heldButton } from '../../engine/controls/pointer.ts'
 import { keyLabel } from '../../engine/controls.ts'
 import { clearPath } from '../../gameplay/roaming/encounters.js'
-import { boardingRange } from '../../engine/physics/driver.js'
+import { boardingRange, resetVehicleMotion } from '../../engine/physics/driver.js'
 import { gearFor, grandTourers } from '../../engine/vehicles/drivetrain.js'
+import { cycleGauge, cycleGear } from '../hud/cycle.ts'
 import { $, notify } from './widgets.js'
 
 export function transport(traffic, cycles, walls, paddling, gateHint, language) {
   const tr = language?.tr ?? ((zh) => zh)
   let mount = null,
     nearby = null,
-    brake = false,
     preferred = null
   const hud = $('#hud'),
     social = $('#social'),
@@ -20,11 +21,11 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     gear = $('#gear'),
     stop = $('#brake')
   function updateLabels() {
+    gauge.labels()
     if (!mount) return
     vehicleName.textContent = tr(mount.name, mount.en ?? mount.name)
     stop.querySelector('span').textContent = mount.kayak ? tr('停艇', 'Stop') : tr('刹车', 'Brake')
   }
-  language?.watch(updateLabels)
   const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
   const range = (v) => (v.kayak ? 5.34 : boardingRange(v))
   // Keep the original parking and cycle numbers stable. A takeover changes
@@ -35,50 +36,70 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     ...traffic.cars.filter((v) => v.body.autonomous),
   ]
   const boardable = [...vehicles, ...(paddling?.boats ?? [])]
-  stop.onpointerdown = (e) => {
-    stop.setPointerCapture(e.pointerId)
-    brake = true
-  }
+  const brake = heldButton(stop, () => !!mount)
+  const sprint = heldButton(run, () => !!mount?.bike)
+  const gauge = cycleGauge(hud, run, status, { tr })
+  language?.watch(updateLabels)
   function releaseBrake() {
-    brake = false
+    brake.clear()
+    sprint.clear()
+    if (mount?.bike) mount.sprint = false
   }
-  stop.onlostpointercapture = releaseBrake
+  function resetMotion() {
+    releaseBrake()
+    if (mount) resetVehicleMotion(mount)
+    stop.classList.remove('applied')
+  }
+  let aerial = false
   function refresh(pos, mode, indoor) {
-    const driving = !!mount && mode !== 2
+    // Vehicle physics pauses while the camera flies. Park once on entry,
+    // keeping the rider, sprint energy and any kayak course in place.
+    if (mode === 2 && !aerial && mount) resetMotion()
+    aerial = mode === 2
+    const driving = !!mount && !aerial
     if (status.hidden === driving) {
       status.hidden = !driving
       hud.classList.toggle('driving', driving)
     }
     const hideSocial = !!mount || mode === 2
     if (social.hidden !== hideSocial) social.hidden = hideSocial
-    if (run.hidden !== !!mount) run.hidden = !!mount
+    const cycling = driving && !!mount?.bike
+    gauge.show(cycling ? mount : null)
+    const hideRun = !!mount && !cycling
+    if (run.hidden !== hideRun) run.hidden = hideRun
     nearby = null
     if (mount) {
-      const hideGear = !!(mount.bike || mount.kayak)
-      if (gear.hidden !== hideGear) gear.hidden = hideGear
-      const text = ((gear.hidden ? mount.speed : Math.abs(mount.speed)) * 3.6).toFixed(mount.kayak ? 1 : 0)
-      if (!gear.hidden && gear.textContent !== gearFor(mount)) gear.textContent = gearFor(mount)
+      const cycle = mount.cycle
+      const modeLabel = mount.kayak ? '' : !mount.bike ? gearFor(mount)
+        : cycleGear(mount)
+      if (gear.hidden === !!modeLabel) gear.hidden = !modeLabel
+      if (gear.textContent !== modeLabel) gear.textContent = modeLabel
+      const text = ((mount.kayak ? mount.speed : Math.abs(mount.speed)) * 3.6).toFixed(mount.kayak ? 1 : 0)
       if (speed.textContent !== text) speed.textContent = text
       stop.classList.toggle('applied', mount.brake === true)
     } else if (!indoor && mode !== 2) {
       if (
         preferred &&
-        pos.distanceTo(preferred.position) <= boardingRange(preferred) &&
+        Math.abs(preferred.position.y - pos.y) < 1.7 &&
+        pos.distanceTo(preferred.position) <= range(preferred) &&
         clearPath(pos, preferred.position, walls, preferred.body)
       ) {
         nearby = preferred
         return
       }
       preferred = null
+      // A stopped bus has a larger boarding radius than a parked bike.
+      // A closer out-of-reach target must not hide an available action.
+      let best = 12, reachable = false
       for (const v of boardable) {
         const d = pos.distanceTo(v.position)
-        if (
-          d < 12 &&
-          Math.abs(v.position.y - pos.y) < 1.7 &&
-          (!nearby || d < pos.distanceTo(nearby.position)) &&
-          clearPath(pos, v.position, walls, v.body)
-        )
-          nearby = v
+        if (d >= 12 || Math.abs(v.position.y - pos.y) >= 1.7) continue
+        const within = d <= range(v)
+        if (within === reachable ? d >= best : !within) continue
+        if (!clearPath(pos, v.position, walls, v.body)) continue
+        nearby = v
+        best = d
+        reachable = within
       }
     }
   }
@@ -89,6 +110,13 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
   return {
     vehicles,
     releaseBrake,
+    bindRun(toggle) {
+      run.onclick = event => {
+        // A finger released after dismounting must not start running on foot.
+        if (!mount && (!event.detail || !sprint.startedAsHold)) toggle()
+      }
+    },
+    resetMotion,
     get vehicle() {
       return mount
     },
@@ -154,8 +182,13 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       mount = null
       return p
     },
-    drive(dt, v, u, space, people) {
-      controls(mount).drive(mount, dt, v, u, space || brake, people)
+    drive(dt, v, u, space, people, fast = false, wet = false) {
+      if (!mount) return
+      if (mount.bike) {
+        mount.sprint = fast || sprint.pressed
+        mount.wet = wet
+      }
+      controls(mount).drive(mount, dt, v, u, space || brake.pressed, people)
     },
   }
 }

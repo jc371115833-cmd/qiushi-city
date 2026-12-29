@@ -5,10 +5,10 @@ import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from '../../engine/avatar/appearance.js'
 import { faces, updatePortrait } from '../../engine/avatar/faces.js'
-import { $, icon, notify } from './widgets.js'
+import { $, icon, notify, notifyStart } from './widgets.js'
 import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
-import { localOutfit, openExplorer } from '../../gameplay/explorer.js'
+import { localOutfit, openExplorer, outfitDraft } from '../../gameplay/explorer.js'
 
 function portrait(walker, panel) {
   const canvas = $('#preview')
@@ -119,10 +119,11 @@ function portrait(walker, panel) {
 
 export function createSpawn(walker, map, handlers) {
   const { area, profile, stops, extra = [] } = handlers
-  const { profile: pref, save, status } = openExplorer(area)
+  const { profile: pref, save, checkpoint } = openExplorer(area)
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
+  let fitting = outfitDraft(profile)
   let draft,
     choice,
     draftFace,
@@ -200,7 +201,7 @@ export function createSpawn(walker, map, handlers) {
       btn.setAttribute('aria-pressed', choice === j)
     })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
-    viewer.show(choice, draftFace, near, profile.state.portrait)
+    viewer.show(choice, draftFace, near, fitting.portrait)
   }
   function pick(key) {
     draft = key
@@ -211,6 +212,7 @@ export function createSpawn(walker, map, handlers) {
   function open() {
     if (begun || panel.open) return setup()
     profile.refresh()
+    fitting = outfitDraft(profile)
     selected = choice = profile.look
     face = draftFace = profile.face
     draft = anchor
@@ -234,6 +236,7 @@ export function createSpawn(walker, map, handlers) {
     marker.hidden = !custom
     if (custom) marker.title = custom.name
     profile.refresh()
+    fitting = outfitDraft(profile)
     selected = profile.look
     face = profile.face
     viewer.reset()
@@ -249,13 +252,9 @@ export function createSpawn(walker, map, handlers) {
     const strip = $('#looks'), item = swatches[choice]
     strip.scrollLeft = item.offsetLeft - swatches[0].offsetLeft - (strip.clientWidth - item.offsetWidth) / 2
   }
-  let pendingSave = false
-  function writeAnchor() {
-    return save({ ...legacy, anchor, custom })
-  }
+  const snapshot = () => ({ ...legacy, anchor, custom })
   function persist() {
-    const result = writeAnchor()
-    pendingSave = result !== 'ok'
+    const result = save(snapshot())
     if (result === 'ok') return true
     notify(result === 'changed' ? '其他页面更新了存档。请刷新后再保存' : '浏览器未允许保存，本次漫游中仍可使用')
     return false
@@ -274,20 +273,31 @@ export function createSpawn(walker, map, handlers) {
     dress(walker.root, selected, { face, portrait })
     portraitKey = signature
     if (panel.open && onCover()) {
+      fitting = outfitDraft(profile)
       choice = selected
       draftFace = face
       home.refresh()
-    } else if (panel.open) {
+    } else if (panel.open && !fitting.edited(choice, draftFace)) {
+      fitting = outfitDraft(profile)
       show(selected, face, true)
       revealLook()
     }
   }
-  function wear() {
-    if (choice !== selected || draftFace !== face) {
-      const result = profile.choose(choice, draftFace)
-      if (result === 'changed') notify('另一页已更改角色，请刷新后再换装')
-      else legacy = localOutfit(legacy, choice, draftFace, true)
+  function wear(move = false) {
+    if (fitting.edited(choice, draftFace)) {
+      const result = fitting.submit(choice, draftFace)
+      if (result === 'changed') {
+        const refreshed = profile.refresh() === 'ok'
+        fitting = outfitDraft(profile)
+        apply()
+        show(selected, face, true)
+        revealLook()
+        notifyStart(panel, refreshed ? '另一页已换装，已显示最新形象。请重新选择。' : '档案已变化，请刷新后再换装。')
+        return false
+      }
+      legacy = localOutfit(legacy, choice, draftFace, true)
     }
+    if (move) anchor = draft
     apply()
     // When a distant loading link used to hold focus, closing can leave
     // #begin focused for one frame. Release it before the first jump.
@@ -295,6 +305,7 @@ export function createSpawn(walker, map, handlers) {
     panel.close()
     begun = true
     handlers.beginPlay()
+    return true
   }
   function pin() {
     const here = handlers.capture()
@@ -302,7 +313,7 @@ export function createSpawn(walker, map, handlers) {
       notify('请在步行状态下设置锚点')
       return
     }
-    if (panel.open) wear()
+    if (panel.open && !wear()) return
     custom = here
     anchor = 'saved'
     if (persist()) notify('已设为出生锚点 · ' + custom.name)
@@ -311,14 +322,13 @@ export function createSpawn(walker, map, handlers) {
   $('#begin').onclick = () => {
     const reason = handlers.blocked()
     if (reason) { panel.close(); notify(reason); return }
-    anchor = draft
-    wear()
+    if (!wear(true)) return
     respawn()
     handlers.arrived()
     persist()
   }
   $('#outfit').onclick = () => {
-    wear()
+    if (!wear()) return
     if (persist()) notify('已应用 · ' + faces[face].name + ' · ' + looks[selected].name)
   }
   $('#saveHere').onclick = pin
@@ -351,8 +361,11 @@ export function createSpawn(walker, map, handlers) {
     apply()
     begun = true
     // Travel tickets and direct links choose this arrival, not the saved start.
-    handlers.jump(index)
+    // Match the picker: refresh preferences, frame the stop, then honour
+    // explicit camera choices without erasing a landmark's default view.
     handlers.beginPlay()
+    handlers.jump(index)
+    handlers.arrived()
   }
   function reopen() {
     begun = false
@@ -361,7 +374,7 @@ export function createSpawn(walker, map, handlers) {
   }
   return {
     bindHome, open, reopen, pin, respawn, startAt, apply,
-    checkpoint: () => pendingSave ? writeAnchor() : status(),
+    checkpoint: () => checkpoint(snapshot()),
     draw(dt) { viewer?.draw(dt) },
   }
 }

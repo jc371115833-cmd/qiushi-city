@@ -1,6 +1,6 @@
 export const WALK = {
   speed: 4.84, sprint: 8.24, turn: 14.2, slopeSpan: 1.24,
-  jumpImpulse: 5.96, gravity: 15.8, jumpLock: 0.23,
+  jumpImpulse: 5.96, gravity: 15.8, jumpLock: 0.23, settle: 0.2,
 } as const
 
 interface Point { x: number, y: number, z: number }
@@ -24,4 +24,36 @@ export function strideBlend(input: number, airborne: boolean, dt: number) {
 
 export function jumpRise(velocity: number, dt: number) {
   return (velocity - 0.5 * WALK.gravity * dt) * dt
+}
+
+/** Resolve a ground-relative stride from the camera yaw. Campuses still own
+ * surfaces, indoor speed limits, animation and collision geometry. */
+export function walkStep(
+  vx: number, vz: number, x: number, forward: number, yaw: number,
+  fast: boolean, airborne: boolean, dt: number,
+  slope?: (dir: number) => number, scale = 1,
+) {
+  const input = Math.min(1, Math.hypot(x, forward))
+  const dir = yaw + Math.atan2(x, forward)
+  const hill = slope && !airborne && input > .01 ? slope(dir) : 0
+  const maxSpeed = walkSpeed(fast, hill) * scale
+  const speed = input * maxSpeed
+  const blend = strideBlend(input, airborne, dt)
+  vx += (Math.sin(dir) * speed - vx) * blend
+  vz += (-Math.cos(dir) * speed - vz) * blend
+  if (vx * vx + vz * vz < .04 ** 2) vx = vz = 0
+  return { vx, vz, dir, speed: Math.hypot(vx, vz), maxSpeed }
+}
+
+/** A wall removes the blocked component. Separation from other bodies must
+ * not accelerate the walker or pull them backwards after releasing input. */
+export function clipStride(vx: number, vz: number, dx: number, dz: number, dt: number) {
+  if (dt <= 0) return { vx, vz }
+  return { vx: clip(vx, dx / dt), vz: clip(vz, dz / dt) }
+}
+
+function clip(speed: number, actual: number) {
+  if (Math.abs(speed - actual) < 1e-8) return speed
+  if (speed * actual <= 0) return 0
+  return Math.abs(actual) < Math.abs(speed) ? actual : speed
 }
