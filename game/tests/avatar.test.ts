@@ -4,7 +4,8 @@ import test, { type TestContext } from 'node:test'
 import { Group, Mesh, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
-import { complexions, preset } from '../platform/identity'
+import { complexions, preset, sculptPoint } from '../platform/identity'
+import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
 import type { PersonMode } from '../areas/yuquan/src/art/people/people'
 import { trayItem } from '../areas/yuquan/src/art/dining/mealTray'
@@ -157,6 +158,61 @@ test('捏脸跟随真实学生模型和轻量角色，换装不重置头部，�
   assert.equal((reset.root.getObjectByName('Skin') as Mesh).geometry, original.geometry)
   assert.equal(reset.clothing.profile, undefined)
   for (const actor of [plain, custom, jacket, lightweight, reset]) actor.dispose()
+})
+
+test('四套真实头面原位微调，眼睑、法线和手动复原均以原始网格为准', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  for (const index of faces.keys()) {
+    const profile = { ...preset(index), eyeOpen: 70, smile: -25, nose: 55, mouth: 30 }
+    avatar.select(3, index)
+    const source = avatar.create()
+    const original = source.root.getObjectByName('Skin')
+    assert.ok(original instanceof Mesh)
+    avatar.select(3, index, profile)
+    const actor = avatar.create(), cast = avatar.create()
+    const other = cast.root.getObjectByName('Skin')
+    assert.ok(other instanceof Mesh && other.material.normalMap)
+    const editor = editPortrait(actor.root)
+    assert.ok(editor)
+    const { skin, rest } = editor
+    const live = skin.geometry, saved = other.geometry
+    assert.equal(original.geometry.attributes.position, rest)
+    assert.notEqual(live, saved)
+    assert.equal(skin.material.normalMap, original.material.normalMap)
+    assert.equal(skin.material.onBeforeCompile, original.material.onBeforeCompile)
+    editor.update({ ...profile, eyeOpen: -75, nose: -95 })
+    assert.notDeepEqual(live.attributes.normal.array, saved.attributes.normal.array)
+    editor.update(profile)
+    assert.equal(live, skin.geometry)
+    assert.deepEqual(live.attributes.position.array, saved.attributes.position.array)
+    assert.deepEqual(live.attributes.normal.array, saved.attributes.normal.array)
+    assert.ok(live.attributes.normal.array.every(Number.isFinite))
+    const position = live.attributes.position
+    for (const [k, name] of ['blink', 'smile'].entries()) {
+      const delta = live.morphAttributes.position![k]
+      const raw = original.geometry.morphAttributes.position![k]
+      assert.equal(delta.name, name)
+      assert.notDeepEqual(delta.array, raw.array)
+      const i = raw.array.findIndex((v: number) => Math.abs(v) > 0.5)
+      assert.ok(i >= 0)
+      const vertex = Math.floor(i / 3)
+      const start = new Vector3().fromBufferAttribute(rest, vertex).add(new Vector3().fromBufferAttribute(raw, vertex))
+      const expected = sculptPoint(start.x, start.y - 47, start.z, profile)
+      const actual = new Vector3().fromBufferAttribute(position, vertex).add(new Vector3().fromBufferAttribute(delta, vertex))
+      assert.ok(actual.distanceTo(new Vector3(expected[0], expected[1] + 47, expected[2])) < 1e-4)
+    }
+    let freed = 0
+    saved.addEventListener('dispose', () => { freed++ })
+    editor.dispose()
+    assert.equal(skin.geometry, saved)
+    actor.dispose()
+    assert.equal(freed, 0)
+    cast.dispose()
+    assert.equal(freed, 1)
+    source.dispose()
+  }
 })
 
 test('全部姿态沿用动作挂点，骑车、托盘、纸飞机和雨伞不受角色朝向影响', async t => {

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { asset } from '../../assets/catalog.js'
 import { dress } from './appearance.js'
-import { loadPortraits, updatePortrait } from './faces.js'
+import { loadPortraits, releasePortrait, updatePortrait } from './faces.js'
 import { bindStudentPose, type PoseControls } from './pose'
 import type { Profile } from '../../platform/identity'
 
@@ -37,8 +37,9 @@ export async function loadStudent() {
       },
       dispose() {
         model.removeFromParent()
+        releasePortrait(model)
         body.skeleton.dispose()
-        // dress() allocates the colour attribute per body. The decal, head,
+        // dress() allocates the colour attribute per body. The decal, atlas,
         // hair, backpack, materials and textures stay in the shared caches.
         body.geometry.dispose()
       },

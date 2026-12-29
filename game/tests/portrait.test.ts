@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,FogExp2} from 'three'
-import {preset,displayName,decodeProfile,sculptPoint,measurements,type Measure} from '../platform/identity'
+import {preset,displayName,decodeProfile,sculptPoint,measurements,shapeGroups,heads,type Measure} from '../platform/identity'
 import {fitPart} from '../platform/faceFit'
 import {pixelBudget} from '../platform/graphics'
 import {weatherFog} from '../engine/scene/weather.js'
@@ -15,19 +15,89 @@ test('角色档案校验类型、索引与极限值，不把姓名作为页面�
   assert.equal(displayName('新'.repeat(30)),'新'.repeat(12))
 })
 
-test('每个滑块都能改变对应面部位置，后脑与衣领保持不动',()=>{
+test('旧版的八个参数和四组预设保持原值，新参数默认中性，存档往返不丢失',()=>{
+  const keys=shapeGroups.flatMap(g=>g.keys)
+  assert.deepEqual(shapeGroups.map(g=>g.name),['脸型','眉眼','鼻子','唇部'])
+  assert.deepEqual(keys,Object.keys(measurements))
+  assert.equal(new Set(keys).size,36)
+  const legacy=['cheek','jaw','chin','eyes','spacing','brow','nose','mouth'] as const
+  const original=[[0,0,0,0,0,0,0,0],[10,38,18,-12,-8,12,23,14],[-16,-18,8,20,-6,8,4,-12],[19,6,-18,28,8,-10,-12,0]]
+  for(const [base,values] of original.entries()){
+    assert.deepEqual(legacy.map(k=>preset(base)[k]),values)
+    const old={base,name:'阿禾',...Object.fromEntries(legacy.map((k,i)=>[k,12-i*9]))}
+    const loaded=decodeProfile(JSON.stringify(old))!
+    assert.deepEqual(loaded,{...preset(base),...old})
+    for(const k of keys)if(!(k in old))assert.equal(loaded[k],0)
+    const edited={...loaded,...Object.fromEntries(keys.map((k,i)=>[k,i*5-93]))}
+    assert.deepEqual(decodeProfile(JSON.stringify(edited)),edited)
+    assert.deepEqual(decodeProfile(JSON.stringify({...edited,eyeTilt:1000,lipPeak:-900,alarHeight:'x'})),
+      {...edited,eyeTilt:100,lipPeak:-100,alarHeight:0})
+  }
+})
+
+test('每个滑块能双向调整对应部位，左右对称，后脑、发际与衣领保持不动',()=>{
   const probes:Record<Measure,[number,number,number]>={
     eyes:[37,4,88],spacing:[32,0,88],brow:[32,18,85],cheek:[56,-21,70],
     nose:[0,-31,105],mouth:[18,-66,89],chin:[0,-113,72],jaw:[46,-74,53],
+    temple:[66,9,48],cheekbone:[50,-23,77],cheekDepth:[41,-34,87],jawAngle:[53,-61,55],
+    chinWidth:[20,-97,79],chinDepth:[0,-99,86],eyeHeight:[30,0,91],eyeWidth:[44,1,90],
+    eyeOpen:[30,5,89],eyeTilt:[44,2,89],eyeDepth:[30,0,87],browArch:[38,13,92],
+    browSpacing:[18,12,97],browTilt:[47,11,89],bridgeWidth:[8,-19,103],noseRoot:[0,0,100],
+    tipDepth:[0,-34,115],tipHeight:[0,-34,115],tipWidth:[7,-34,111],alarWidth:[13,-38,103],
+    alarHeight:[14,-38,101],mouthHeight:[0,-65,99],lipDepth:[4,-63,101],
+    upperLip:[3,-59,105],lowerLip:[3,-71,102],lipPeak:[6,-58,106],
+    smile:[23,-65,91],cornerDepth:[22,-64,90],
   }
   for(const k of Object.keys(measurements) as Measure[]){
     const p=preset()
     const probe=probes[k]
     assert.deepEqual(sculptPoint(...probe,p),probe)
     p[k]=100
-    assert.notDeepEqual(sculptPoint(...probe,p),probe)
+    const [x,y,z]=sculptPoint(...probe,p)
+    assert.ok(Math.hypot(x-probe[0],y-probe[1],z-probe[2])>.5,k)
+    const [left,up,depth]=sculptPoint(-probe[0],probe[1],probe[2],p)
+    assert.ok(left===-x&&up===y&&depth===z,k)
+    p[k]=-100
+    const [u,v,w]=sculptPoint(...probe,p)
+    assert.ok((x-probe[0])*(u-probe[0])+(y-probe[1])*(v-probe[1])+(z-probe[2])*(w-probe[2])<0,k)
     assert.deepEqual(sculptPoint(0,18,-60,p),[0,18,-60])
+    assert.deepEqual(sculptPoint(30,53,90,p),[30,53,90])
     assert.deepEqual(sculptPoint(17,-187,22,p),[17,-187,22])
+  }
+})
+
+test('四套头型的眼睑与眼球同向移动，单侧唇厚不拉开唇线',()=>{
+  for(const [base,h] of heads.entries()){
+    const draft={...preset(),base,spacing:100,eyeHeight:-100,eyeDepth:100}
+    const out:[number,number,number]=[0,0,0]
+    assert.equal(sculptPoint(h.eye,0,86,draft,out),out)
+    assert.ok(out[0]>h.eye&&out[1]<0&&out[2]>86)
+    assert.deepEqual(sculptPoint(h.eye,5,90,draft),[out[0],out[1]+5,out[2]+4])
+    for(const direction of [-1,1]){
+      const shape={...preset(),base,[direction>0?'upperLip':'lowerLip']:100}
+      const opposite=h.seam-5*direction
+      assert.deepEqual(sculptPoint(3,h.seam,100,shape),[3,h.seam,100])
+      assert.deepEqual(sculptPoint(3,opposite,100,shape),[3,opposite,100])
+      assert.ok(Math.abs(sculptPoint(3,h.seam+5*direction,100,shape)[1]-h.seam)>5)
+    }
+  }
+})
+
+test('反向叠加极限参数后，眼角、鼻翼和嘴角处的相邻顶点保持朝向',()=>{
+  // Tiny triangles at transition zones with overlapping falloffs.
+  const probes:[number,number,Measure[]][]=[
+    [50,9,['temple','brow','browTilt','browSpacing','browArch']],
+    [7.5,-42.5,['tipHeight','alarHeight','alarWidth','tipWidth']],
+    [17.5,-67.5,['jaw','chin','jawAngle','mouthHeight','smile','mouth']],
+  ]
+  for(const [x,y,invert] of probes){
+    for(let base=0;base<=4;base++){
+      const s=preset(base%4)
+      for(const k of Object.keys(measurements) as Measure[])s[k]=invert.includes(k)?-100:100
+      const point=(a:number,b:number)=>sculptPoint(a,b,90,s,undefined,base===4)
+      const [u,v]=point(x,y),[ux,vx]=point(x+.1,y),[uy,vy]=point(x,y+.1)
+      assert.ok((ux-u)*(vy-v)>(uy-u)*(vx-v))
+    }
   }
 })
 

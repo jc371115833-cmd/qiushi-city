@@ -23,6 +23,7 @@
 ## 存档与旅行
 
 - [本区存档](src/save.ts)继续读写 `yuquan.v1.journal` 和 `yuquan.v1.options`，保留委托、收集、活动成绩和本区设置。[已保存的编号](../../../docs/reference/codebase.md#存档兼容)只在末尾追加。
+- [角色工坊](src/entrance/studio.ts)在首次进入和大厅昵称入口打开。镜头和拖动点使用[人物预览](src/entrance/portrait.ts)，精细头模与游戏共用[脸部形变](../../platform/faceFit.ts)，轻量模型使用同一份[造型参数](../../platform/identity.ts)。
 - [共享档案](../../gameplay/profile.ts)用 `qiushi.profile.2` 保存形象和偏好。首次读取旧档时，玉泉服装编号 0～7 对应[共用衣柜](../../engine/avatar/wardrobe.js)的 3～10。毕业限定仍需完成巡游。旧档有不同穿搭时可暂时跳过选择。
 - [履历](../../gameplay/journey.ts)汇总已完成的成绩。离校时先保存本校进度和共享档案，追逐期间无法出发。抵达时由本区用[地点表](src/world/places.ts)解析站名。
 

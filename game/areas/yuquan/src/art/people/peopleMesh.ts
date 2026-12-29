@@ -28,11 +28,12 @@ const cache = new Map<string, T.BufferGeometry>()
 type NeutralFace = { start: number, points: number[] }
 const neutralFaces = new WeakMap<T.BufferGeometry, NeutralFace>()
 function placeFace({start, points}: NeutralFace, out: number[] | T.TypedArray, shape: Shape) {
+  const point: V = [0, 0, 0]
   for (let i = 0; i < points.length; i += 3) {
-    const [x, y, z] = sculptPoint(points[i] * 1000, points[i+1] * 1000 - 1672, points[i+2] * 1000, shape)
-    out[start+i] = x * .001
-    out[start+i+1] = 1.672 + y * .001
-    out[start+i+2] = z * .001
+    sculptPoint(points[i] * 1000, points[i+1] * 1000 - 1672, points[i+2] * 1000, shape, point, true)
+    out[start+i] = point[0] * .001
+    out[start+i+1] = 1.672 + point[1] * .001
+    out[start+i+2] = point[2] * .001
   }
 }
 export function editFace(g: T.BufferGeometry, shape: Shape) {

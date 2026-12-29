@@ -158,7 +158,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     const which=cards.find(c=>'campuses/'+c.id===page)
     if(page==='studio'){
       root.className='q-edit'
-      root.innerHTML=header(previous(returning()?'#campuses':'#home','返回'))+'<div id="q-studio-slot"></div>'
+      root.innerHTML=header(previous(returning()?'#campuses':'#home','返回')+'<span class="q-studio-label">求是之城</span><span id="q-model" role="status"></span>')+'<div id="q-studio-slot"></div>'
       find('#q-profile').hidden=true
       find('#q-settings').hidden=true
       destroy=studio(find('#q-studio-slot'),shared.state.portrait??preset(shared.face),p=>{

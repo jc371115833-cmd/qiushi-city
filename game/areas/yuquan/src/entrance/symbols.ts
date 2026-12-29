@@ -1,4 +1,10 @@
 const paths={
+  undo:'M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2',
+  redo:'m15 4 6 6-6 6m6-6H10a7 7 0 0 0-7 7v2',
+  compare:'M12 2v20M8 5H4v14h4M16 5h4v14h-4',
+  target:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  shade:'M4 19 19 5M5 18C1 8 8 5 21 3 19 16 16 23 5 18Z',
+  sunset:'M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 4v3M3 8l2 2M21 8l-2 2',
   arrow:'M4 12h16m-7-7 7 7-7 7',
   back:'M20 12H4m7 7-7-7 7-7',
   settings:'M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3M11 4h4v4h-4zM7 10h4v4H7zM13 16h4v4h-4z',

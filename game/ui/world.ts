@@ -73,6 +73,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const links=destinations()
   const home=area==='yuquan'?location.href:links.find(link=>link.area==='yuquan')?.href
   const lobby=home?{area:'yuquan',name:'校园大厅',href:home.split(/[?#]/)[0]+'#campuses'}:null
+  const studio=lobby?{...lobby,name:'角色工坊',href:lobby.href.replace('#campuses','#studio')}:null
   const shared=links.length>0
   const panel=element('dialog','qs-world')
   panel.dataset.worldMenu=''
@@ -171,14 +172,15 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const {destination,anchor,abandon}=pending
     const stops=anchorNames(destination.area)
     const ticket=element('div','qw-ticket')
-    ticket.append(element('small','',destination===lobby?'返回校园大厅':'跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
-      heading(destination===lobby?'编辑角色或选择校区':'到达 · '+stops[anchor]),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
+    const entrance=destination===lobby||destination===studio
+    ticket.append(element('small','',entrance?'返回校园大厅':'跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
+      heading(destination===studio?'重新捏脸后选择校区':entrance?'编辑角色或选择校区':'到达 · '+stops[anchor]),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
     if(abandon)ticket.append(element('p','qw-warning',abandon))
     const actions=row()
     const cancel=button('取消',backOrClose)
     const go=button(abandon?'放弃并出发':'保存并出发',()=>{
       let href:string
-      try{href=destination===lobby?destination.href:travelURL(destination,anchor,location.href)}catch{return notify(notes.unavailable,true)}
+      try{href=entrance?destination.href:travelURL(destination,anchor,location.href)}catch{return notify(notes.unavailable,true)}
       go.disabled=true
       const outcome=depart(hooks,profile.save,abandon,()=>location.assign(href))
       if(outcome==='ok')return
@@ -238,6 +240,11 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     },'qw-primary')
     wear.dataset.worldWear=''
     bar.append(wear)
+    if(studio&&!prompt){
+      const edit=button('重新捏脸',()=>plan(studio,'gate'),'qw-link')
+      edit.dataset.worldStudio=''
+      bar.append(edit)
+    }
     if(prompt)bar.append(button('暂时跳过',close))
     else if(hooks.anchor)bar.append(local('出生点',hooks.anchor))
     body.append(bar)
