@@ -1,0 +1,155 @@
+#hud.off ~ #toast {
+  visibility: hidden;
+}
+body[data-branch] .where strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[lang=en] #hud #place {
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+body[data-branch] #chart [data-point],
+body[data-branch] #dots button,
+body[data-branch] #entryDots button {
+  margin: 0;
+}
+body[data-branch] #choices button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  gap: 7px;
+  padding-inline: 7px;
+}
+body[data-branch] #choices {
+  min-width: 0;
+}
+body[data-branch] #chart {
+  width: 59%;
+}
+body[data-branch] #places button {
+  gap: 6px;
+}
+body[data-branch] #places small {
+  letter-spacing: 0;
+}
+#dots button.objective,
+#chart button.objective {
+  background: #c26418;
+  outline: 3px solid #ffbd61;
+  z-index: 3;
+}
+#places button.objective {
+  color: #a95312;
+  background: #f9e8cf;
+}
+
+@media(max-width: 650px), (max-height: 520px) {
+  body[data-branch] #choices button { font-size: 11px; padding-inline: 2px; gap: 2px }
+  body[data-branch] #choices b { font-size: 9px }
+}
+@media(max-width:650px) and (orientation:portrait) {
+  body[data-branch] #choose #chart { width: min(40%, 98cqh) }
+  body[data-branch] #choices { grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  body[data-branch] #choose #chart { width: min(41%, 98cqh) }
+}
+@media(max-width: 1030px) {
+  .studioTitle b { font-size: 12px; letter-spacing: 0 }
+  .studioTitle small { letter-spacing: 0.3px }
+}
+@media(min-width: 1031px) {
+  .studioTitle b { font-size: 14px; letter-spacing: 0.5px }
+}
+@container stage (max-width: 580px) {
+  #hud .brand small { display: none }
+  #hud .brand h1 { font-size: 12px; max-width: 130px; line-height: 1.35; letter-spacing: 0 }
+  #hud .brand img { width: 26px }
+}
+@container stage (min-width: 580px) and (max-width: 920px) {
+  #hud .brand small { display: none }
+  #hud .brand h1 { font-size: 13px; letter-spacing: 0 }
+}
+
+#mapSource {
+  pointer-events: auto;
+  position: absolute;
+  bottom: calc(var(--edge) - 6px);
+  left: calc(var(--edge) + 7px);
+  font: 10px Arial;
+  text-shadow: 0 0 4px #000, 1px 1px 3px #000;
+  text-decoration: none;
+}
+#stage.rotated #mapSource { top: 166px }
+@media (max-width: 840px), (pointer: coarse) {
+  #mapSource { top: 195px; bottom: auto; font-size: 9px }
+}
+@media (max-height: 520px) and (max-width: 1030px) {
+  #mapSource { top: 166px; bottom: auto }
+}
+.wardrobe, .lookStrip, #looks { min-width: 0 }
+.lookStrip {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 3px;
+}
+.lookStrip > button {
+  min-height: 32px;
+  padding: 0;
+  color: #e2f9fc;
+  background: #45718880;
+  border: 1px solid #a0e4f648;
+  border-radius: 12px;
+  font: 22px/1 Arial, sans-serif;
+}
+.lookStrip > button:hover, .lookStrip > button:focus-visible { background: #0c7e83 }
+/* A centred strip must show an odd number of items to keep neighbours whole. */
+@media (max-width: 1030px) {
+  .lookStrip { grid-template-columns: 25px minmax(0, 1fr) 25px }
+  #looks button { flex-basis: 100% }
+}
+@media (max-width: 840px), (pointer: coarse), (max-height: 520px) and (max-width: 1030px) {
+  html[lang=en] #hud #place { white-space: normal; font-size: 11px; line-height: 1; letter-spacing: 0 }
+  html[lang=en] #hud .where { padding-block: 4px }
+}
+#looks button { font-size: 12px; gap: 4px }
+html[lang=en] #looks button { font-size: 11px; white-space: normal; line-height: 1.1 }
+@media (max-width: 960px) {
+  html[lang=en] #looks i { width: 7px; height: 7px; flex-shrink: 0 }
+  html[lang=en] #looks button { gap: 2px; font-size: 10px }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  #looks {
+    flex-direction: row;
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    height: 88px;
+    padding: 3px;
+  }
+  .lookStrip { grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 2px }
+  .lookStrip > button { min-height: 46px }
+  #looks button, html[lang=en] #looks button { font-size: 11px; padding: 3px 0; min-height: 24px }
+  html[lang=en] #looks button { font-size: 10px }
+  html[lang=en] #looks i { display: none }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 735px) {
+  html[lang=en] #looks i { display: none }
+  html[lang=en] #faces button { font-size: 10px }
+}
+@media (max-width: 570px) {
+  #atlas .tabs { gap: 9px }
+  #atlas .tabs button { font-size: 13px; letter-spacing: 0 }
+  html[lang=en] #atlas .tabs button { font-size: 12px }
+}
+@media (max-width: 355px) {
+  #looks i { display: none }
+  html[lang=en] #looks button { font-size: 10px; overflow-wrap: anywhere }
+  #atlas .tabs { gap: 6px }
+  #atlas .tabs button, html[lang=en] #atlas .tabs button { font-size: 11px }
+}

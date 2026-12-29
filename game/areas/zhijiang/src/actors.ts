@@ -1,0 +1,119 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {makeBicycle} from './bicycle'
+import {rider} from './cycling.js'
+import {asset} from '../../../assets/catalog.js'
+import {dress} from '../../../engine/avatar/appearance.js'
+import {loadPortraits,updatePortrait} from '../../../engine/avatar/faces.js'
+import type {Profile} from '../../../gameplay/profile'
+import {ground,dist,track,walkers,type Point} from './campus'
+import {pi} from './art'
+import {runnerAt,runners} from './track'
+import type {Game} from './game'
+
+export async function actors(scene:T.Scene,g:Game,profile:Profile){
+  const [{scene:model,animations}]=await Promise.all([
+    new GLTFLoader().loadAsync(asset('character/student.glb')),loadPortraits()
+  ])
+  const bicycle=makeBicycle()
+  const cycles=g.bikes.map(()=>bicycle.parked.clone())
+  scene.add(...cycles,bicycle.root)
+  // Animations and contiguous clothing pieces are from the bundled Casual Walker rig.
+  model.scale.setScalar(.98)
+  model.traverse(o=>{
+    if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true
+    if(o instanceof T.SkinnedMesh)o.frustumCulled=false
+  })
+  const crowd=Array.from({length:4},(_,i)=>{
+    const root=clone(model)
+    dress(root,[1,6,3,2][i],{npc:true,face:i,gear:i===1?'cap':'bag'})
+    const bag=root.getObjectByName('Daypack')!
+    const hat=root.getObjectByName('Baseball_cap')!
+    root.scale.setScalar(.9+i*.035)
+    scene.add(root)
+    const mixer=new T.AnimationMixer(root)
+    const walk=mixer.clipAction(T.AnimationClip.findByName(animations,'walk')!).play()
+    const run=mixer.clipAction(T.AnimationClip.findByName(animations,'run')!).play()
+    run.paused=true
+    return {root,mixer,walk,run,hat,bag}
+  })
+  const mixer=new T.AnimationMixer(model)
+  const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
+  const walk=motion('walk'),idle=motion('idle'),run=motion('run')
+  const rig=rider(model)
+  scene.add(model)
+  let phase=0,appearance=-1,face=-1
+  const orient=(o:T.Object3D,p:Point,yaw:number)=>{
+    const {x,z}=p
+    const dy=ground(x+Math.sin(yaw)*.55,z-Math.cos(yaw)*.55)-ground(x-Math.sin(yaw)*.55,z+Math.cos(yaw)*.55)
+    o.position.set(x,ground(x,z)+.01,z)
+    o.rotation.set(-Math.atan2(dy,1.1),pi-yaw,0,'YXZ')
+  }
+  return (dt:number,time:number,hide:boolean,cart?:T.Group)=>{
+    if(appearance!==profile.look||face!==profile.face){
+      rig.reset()
+      appearance=profile.look;face=profile.face;dress(model,appearance,{face})
+    }
+    if(!g.inVehicle)phase+=dt*Math.abs(g.speed)*(g.speed>4?1.83:3.64)
+    cycles.forEach((cycle,i)=>{
+      cycle.visible=g.riding!==i
+      if(cycle.visible)orient(cycle,g.bikes[i],g.bikes[i].yaw)
+    })
+    let crank=0
+    bicycle.root.visible=g.onBike
+    if(g.onBike){
+      orient(bicycle.root,g,g.facing)
+      bicycle.root.rotation.z=-g.steer*Math.min(.44,Math.abs(g.speed)*.04)
+      crank=bicycle.pose(g.rolled,g.steer)
+    }
+    let n=0
+    // Reuse the walking rig pool. The western sports field and the busy
+    // paths around the clock tower are never simultaneously in view.
+    if(!g.room&&dist(g,track)<116)for(const r of runners){
+      const {x,z,yaw,distance}=runnerAt(r,time)
+      const {root,mixer,walk,run,bag,hat}=crowd[n++]
+      root.visible=true;bag.visible=false;hat.visible=n===2
+      root.position.set(x,ground(x,z)+.035,z);root.rotation.y=yaw
+      walk.setEffectiveWeight(0);run.setEffectiveWeight(1)
+      run.time=run.getClip().duration*((distance/3.12+r.phase)%1)
+      mixer.update(dt)
+    }
+    for(const {a,b} of walkers){
+      const t=(time*1.32/dist(a,b)+Math.abs(a.x)*.214)%2
+      const x=a.x+(b.x-a.x)*(1-Math.abs(t-1)),z=a.z+(b.z-a.z)*(1-Math.abs(t-1))
+      if(Math.hypot(x-g.x,z-g.z)>60||g.room)continue
+      const {root,mixer,walk,run,bag,hat}=crowd[n++]
+      walk.setEffectiveWeight(1);run.setEffectiveWeight(0)
+      bag.visible=n%2===1;hat.visible=n!==2
+      root.visible=true;root.position.set(x,ground(x,z),z)
+      root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(t>=1?pi:0)
+      mixer.update(dt)
+      if(n===crowd.length)break
+    }
+    for(;n<crowd.length;n++)crowd[n].root.visible=false
+    model.visible=!hide
+    if(hide)return
+    rig.reset()
+    const moving=!g.inVehicle&&Math.abs(g.speed)>.12
+    idle.setEffectiveWeight(moving?0:1)
+    walk.setEffectiveWeight(moving&&g.speed<=4?1:0)
+    run.setEffectiveWeight(moving&&g.speed>4?1:0)
+    for(const clip of [walk,run]){
+      clip.paused=true
+      clip.time=(phase/(pi*2)%1)*clip.getClip().duration
+    }
+    mixer.update(dt)
+    updatePortrait(model,dt)
+    if(cart&&g.tour){
+      rig.drive(g.tour.steering)
+      model.position.copy(cart.position);model.quaternion.copy(cart.quaternion)
+    }else if(g.onBike){
+      rig.apply(crank,g.steer)
+      model.position.copy(bicycle.root.position);model.quaternion.copy(bicycle.root.quaternion)
+    }else{
+      model.position.set(g.x,g.height+g.lift+.02,g.z)
+      model.rotation.set(0,pi-g.facing,0,'YXZ')
+    }
+  }
+}

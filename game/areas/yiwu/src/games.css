@@ -1,0 +1,329 @@
+.passport {
+  --teal: #11675f;
+  --deep: #133a4a;
+  --paper: #fffdf6;
+  width: min(625px, 94vw);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: contain;
+}
+.passport .bar { margin-bottom: 14px; gap: 10px }
+.passport .bar > div { min-width: 0; flex: 1 }
+.passport .bar button { flex-shrink: 0 }
+.passport [data-act="language"] {
+  background: #eff6f1;
+  color: #154c4b;
+  padding: 7px 12px;
+  border: 1px solid #95b6a2;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.passport [data-act="language"]:hover { background: #cdebdc }
+.passport[lang="en"] h2 { letter-spacing: 0 }
+.passport[lang="en"] .stamps li { text-align: center }
+.passport[lang="en"] [data-site] { line-height: 1.23; white-space: normal }
+.passport[lang="en"] .stamps strong { text-wrap: balance }
+.passport[lang="en"] .lightTools { min-width: 0 }
+.passport[lang="en"] .lightTools button { white-space: normal }
+@media(max-width: 400px) {
+  .passport[lang="en"] .stamps li { overflow-wrap: anywhere }
+  .passport[lang="en"] .cityClock span { line-height: 1.2; text-align: center }
+  .passport[lang="en"] .storyCover h3 { font-size: 16px }
+  .passport .bar { gap: 6px }
+}
+.passport .bar small {
+  font-weight: 700;
+  color: var(--teal);
+  letter-spacing: 1.75px;
+  font-size: 10.5px;
+}
+.passport h2 { margin-top: 2px }
+.passport section:focus { outline: none }
+.passport section button {
+  min-height: 41px;
+  padding: 8px 14px;
+  color: #185558;
+  background: #e3efea;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.passport section button.primary {
+  background: #11685f;
+  color: white;
+  box-shadow: 0 3px 6px #133a4a15;
+}
+.passport section button:disabled { opacity: 0.55; cursor: default }
+.passport section button:hover:enabled { color: white; background: #214d5f }
+.passport section button:focus-visible { outline: 3px solid #ed9d55; outline-offset: 1px }
+.passport p { color: #2b4c55; line-height: 1.6 }
+.passport small { font-size: 11px }
+.storyCover {
+  color: white;
+  position: relative;
+  padding: 20px 35% 19px 23px;
+  min-height: 135px;
+  background: linear-gradient(111deg, #143549, #145c67 67%, #16776c);
+  border-radius: 14px;
+}
+.storyCover h3 { font-size: 22px; margin: 0; letter-spacing: 1px }
+.storyCover small { color: #f9cf8d; letter-spacing: 2px; font-size: 10px }
+.storyCover p { color: #f2fff9; margin-top: 10px }
+.globeArt { position: absolute; width: 36%; top: 50%; right: 0; transform: translateY(-50%) }
+.stamps, .addressCards, .cities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 10px;
+  margin: 14px 0 8px;
+  list-style: none;
+  padding: 0;
+}
+.sender0 { --tone: #107969 }
+.sender1 { --tone: #b64c2c }
+.sender2 { --tone: #2a5889 }
+.stamps li, .cityClock {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  border-radius: 12px;
+  border: 1px solid #d5dfd8;
+  background: #f7f6ee;
+  padding: 13px 4px 9px;
+  font-size: 13px;
+  color: #305059;
+}
+.stamps li[aria-current] { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone) inset }
+.stamps li.collected { background: color-mix(in srgb, var(--tone) 7%, white) }
+.stamps b, .stamps strong { font-size: 14px; color: var(--tone) }
+.stamps strong { margin: 8px 0 2px }
+.stamps small { color: #586f72 }
+.stamps em, .cityClock em {
+  color: #46656e;
+  font-style: normal;
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 15px;
+  background: #e7ebe6;
+  margin-top: 9px;
+}
+.stamps [aria-current] em, .stamps .collected em { background: var(--tone); color: white }
+.seal, .miniSeal {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 53px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  border: 2px dashed #b0bcb5;
+  color: #83948e;
+}
+.seal svg, .miniSeal svg { width: 64% }
+.collected .seal {
+  color: var(--tone);
+  border: 4px double currentColor;
+  transform: rotate(-12deg);
+}
+.journalActions, .trial, .submitLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.trial { border-top: 1px dashed #d0c6ae; margin-top: 17px; padding-top: 12px }
+.trial strong { font-size: 12px; color: #47656a; margin-right: auto }
+.passport .trial button { padding: 5px 9px; min-height: 35px; font-size: 12px; background: #f5ebd5; color: #734327 }
+.partnerNote, .sender { display: flex; align-items: center; gap: 12px }
+.partnerNote {
+  background: #143c4c;
+  padding: 14px;
+  color: white;
+  border-radius: 11px;
+  margin-bottom: 14px;
+}
+.partnerNote p { color: #f4fcf9; margin-top: 4px }
+.partnerNote small, .sender small, .addressCards small { display: block }
+.partnerNote small { color: #c6e6df; margin-top: 2px; font-size: 12px }
+.miniSeal { flex-shrink: 0; border: 4px double; color: #ffce81; margin: 0 }
+.messageCard {
+  padding: 20px;
+  border: 1px solid #d4dacb;
+  border-radius: 13px;
+  background: white;
+}
+.messageCard > small {
+  float: right;
+  font-weight: 700;
+  font-size: 10px;
+  color: #467372;
+  letter-spacing: 1px;
+}
+.sender { color: var(--tone); margin-bottom: 14px }
+.sender > div {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--tone);
+  font-size: 21px;
+  font-weight: bold;
+  color: white;
+  border-radius: 50%;
+}
+.sender strong { font-size: 18px }
+.messageCard p[lang] { font-size: 17px; font-weight: 600; margin-bottom: 5px }
+.passport section [data-site] { flex-direction: column; gap: 0; min-height: 62px; padding: 8px }
+.passport .feedback { font-size: 12px; color: #315964 }
+.clockDesk { padding: 6px }
+.clockDesk > div:first-child, .ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--teal);
+}
+.ticks { font-size: 11px }
+.clockDesk input { display: block; width: 100%; height: 35px; margin: 5px 0; accent-color: var(--teal) }
+.clockDesk output, .cityClock strong { font-size: 24px; color: var(--deep); font-weight: 700 }
+.cityClock strong { margin: 10px 0 }
+.cityClock span { font-size: 12px }
+.cityClock.ready { border-color: var(--teal); background: #e2f3e8 }
+.cityClock.ready em { background: var(--teal); color: #fff }
+.submitLine { justify-content: space-between }
+.lightDesk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.installation {
+  display: grid;
+  grid-template-columns: 8% 1fr 8%;
+  align-items: center;
+  background: #123441;
+  color: #ffd47c;
+  padding: 15px 0;
+  border-radius: 16px;
+}
+.inPort, .outPort { text-align: center; font-weight: bold; font-size: 18px; grid-row: 1 }
+.inPort { grid-column: 1; align-self: start; position: relative; top: 37.5%; transform: translateY(-50%) }
+.outPort { grid-column: 3; align-self: start; position: relative; top: 62.5%; transform: translateY(-50%) }
+.outPort.lit { filter: drop-shadow(0 0 6px #f5b94c) }
+.lightGrid {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+}
+.passport section [data-tile] {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: #204c59;
+  color: #a2c6cd;
+  touch-action: manipulation;
+}
+.passport section [data-tile]:enabled:hover { background: #386d78; color: #d2ecee }
+.passport section .lit[data-tile], .passport section .lit[data-tile]:enabled:hover {
+  color: #ffcd62;
+  background: #3a615d;
+}
+.lightGrid i, .lightGrid b { position: absolute; background: currentColor; display: block }
+.lightGrid .port1, .lightGrid .port4 { height: 52%; width: 12%; left: 44% }
+.lightGrid .port2, .lightGrid .port8 { height: 12%; width: 52%; top: 44% }
+.lightGrid .port1 { top: 0 }
+.lightGrid .port2 { right: 0 }
+.lightGrid .port4 { bottom: 0 }
+.lightGrid .port8 { left: 0 }
+.lightGrid b { width: 24%; height: 24%; border-radius: 50%; top: 38%; left: 38% }
+.lightGrid .lit b { background: #fffce3; box-shadow: 0 0 12px 1px #fdbe42 }
+.lightTools { display: grid; gap: 10px; font-size: 14px }
+.lightTools output { color: #855323; font-size: 12px }
+#places b { text-align: left }
+#places em { display: block; font-size: 10px; font-style: normal; font-weight: 500; color: #416f77 }
+#places span { white-space: nowrap }
+@media(max-width: 575px), (max-height: 520px) {
+  .passport { padding: 13px 15px; border-radius: 15px }
+  .passport .bar { margin-bottom: 8px }
+  .passport h2 { font-size: 18px }
+  .passport section button { padding: 7px 9px; font-size: 12px; min-height: 37px }
+  .passport p { font-size: 12px }
+  .passport small { font-size: 10px }
+  .passport .trial button { padding: 4px; font-size: 11px }
+  .trial, .journalActions, .submitLine { gap: 5px; margin-top: 8px }
+  .stamps, .cities, .addressCards { gap: 5px; margin-top: 9px }
+  .stamps li, .cityClock { padding: 10px 1px 7px; font-size: 11px }
+  .stamps b, .stamps strong { font-size: 12px }
+  .storyCover { padding: 11px 30% 13px 13px; min-height: 0 }
+  .storyCover h3 { font-size: 18px }
+  .storyCover small { font-size: 9px; letter-spacing: 1.3px }
+  .storyCover p { margin-top: 5px }
+  .globeArt { width: 31% }
+  .seal, .miniSeal { width: 40px; height: 40px }
+  .partnerNote { padding: 12px; gap: 8px; margin-bottom: 9px }
+  .sender { gap: 7px }
+  .sender strong { font-size: 14px }
+  .sender > div { width: 30px; height: 30px }
+  .messageCard { padding: 13px }
+  .messageCard > small { float: none; display: block; margin-bottom: 5px }
+  .messageCard p[lang] { font-size: 15px }
+  .cityClock span { font-size: 10px }
+  .clockDesk { padding: 0 }
+  .clockDesk output, .cityClock strong { font-size: 18px }
+  .cityClock b small { display: block }
+}
+@media(max-width: 520px) {
+  .lightDesk { grid-template-columns: 1fr; gap: 8px; justify-items: center }
+  .installation { width: min(100%, 41vh) }
+  .lightTools { width: 100%; grid-template-columns: 1fr 1fr; gap: 7px }
+  .lightTools p { display: none }
+  .lightTools output { text-align: right }
+  .partnerNote .miniSeal { display: none }
+}
+@media(max-height: 520px) and (orientation: landscape) {
+  .passport { width: min(680px, 97vw); max-height: 96dvh }
+  .partnerNote { padding: 8px }
+  .passport .partnerNote small { display: inline; margin-left: 8px }
+  .passport .storyCover { padding: 12px 27% 11px 14px }
+  .storyCover small, .lightTools p { display: none }
+  .storyCover .globeArt { width: 24% }
+  .lightDesk { grid-template-columns: 1.15fr 1fr }
+  .installation { width: min(100%, 68vh); justify-self: center; padding: 6px 0 }
+  .messageCard { padding: 8px 11px }
+  .messageCard > small { float: right }
+  .messageCard .sender { margin-bottom: 3px }
+  .passport .bar small { display: none }
+  .passport section button { min-height: 32px }
+  .stamps li { grid-template-columns: auto 1fr; padding: 7px }
+  .stamps li .seal { grid-row: 1 / 3 }
+  .stamps li strong { grid-column: 1 / 3; margin-top: 2px }
+  .stamps li em { margin-top: 0; padding: 2px 5px }
+  .passport section [data-site] { min-height: 46px; padding: 5px }
+  .cities { margin: 3px 0 6px }
+  .cityClock { padding: 3px 0 4px }
+  .cityClock strong { margin: 2px 0 }
+  .cityClock em { margin-top: 2px; padding: 2px 7px }
+  .cityClock b small { display: inline }
+  .clockDesk input { height: 26px; margin: 0 }
+  .clockDesk output { font-size: 16px }
+  .lightDesk { grid-template-columns: minmax(0,1fr) 180px }
+  .installation { width: min(100%, 58vh) }
+  .lightTools { gap: 7px }
+  .passport .journalActions { margin-top: 6px }
+  .passport .lightDesk + .journalActions { margin-top: 2px }
+}
+@container stage (max-width: 570px) and (orientation: portrait) {
+  #stage #toast {
+    top: max(281px, 34%);
+    max-width: 90%;
+    width: max-content;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+}

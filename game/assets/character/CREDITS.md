@@ -1,6 +1,6 @@
 # 漫游角色
 
-四校区共用的角色模型、贴图和预览头像由 [sadlywo](https://github.com/sadlywo) 在[浙江大学舟山校区三维漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)中制作和改编。本目录合并了舟山、西溪、华家池原有的同一套文件。原始素材的作者与许可列在下方，项目代码及配套文档采用 [MIT 许可](../../../LICENSE)。
+网页各校区共用的角色模型、贴图和预览头像由 [sadlywo](https://github.com/sadlywo) 在[浙江大学舟山校区三维漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)中制作和改编。本目录合并了舟山、西溪、华家池原有的同一套文件。原始素材的作者与许可列在下方，项目代码及配套文档采用 [MIT 许可](../../../LICENSE)。
 
 ## 身体与动作
 

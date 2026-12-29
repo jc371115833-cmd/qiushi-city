@@ -1,0 +1,56 @@
+#panel .journal-links{gap:6px}
+#panel .journal-links button{flex-basis:117px}
+#panel.prints-index,#panel.bookshelf{width:min(552px,100%)}
+#panel.prints-index,#panel.bookshelf,#panel.press-panel{container-type:inline-size}
+.prints{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+#panel .prints button{position:relative;margin:0;display:grid;justify-items:center;gap:3px;padding:9px;min-width:0}
+.prints canvas{width:100%;max-width:136px;opacity:.6;filter:grayscale(.85);margin-bottom:5px}
+.prints button.printed canvas,.prints button:hover canvas{opacity:1;filter:none}
+.prints button span{position:absolute;background:#174840;padding:2px 7px;left:3px;top:3px;font:bold 13px Georgia}
+.prints button.printed span{background:var(--gold);color:var(--ink)}
+.prints button small{color:#d6d4bd}
+.work-stops{display:grid;grid-template-columns:1fr auto}
+#panel .work-stops button{padding:9px 5px;font-size:14px}
+.spines{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:16px 6px 0;border-block:6px solid #916039;background:#1d211c;gap:3px;margin:24px 0 12px}
+#panel .spines button{margin:0;display:flex;align-items:center;flex-direction:column;justify-content:space-between;gap:12px;padding:12px 2px 10px;background:linear-gradient(90deg,#0004,transparent 11%,#fff1 22%,transparent 35%,transparent 78%,#0005),var(--cloth);color:#fff4d2;border:1px solid #b5834f;border-radius:5px 5px 1px 1px;transition:transform .16s}
+.spines button b{border-block:3px double #ffd795;padding:3px;font-size:14px}
+.spines button span{writing-mode:vertical-rl;font:600 18px/1.2 Georgia,serif;letter-spacing:1px}
+.spines button small{background:#f8e7c1;color:#281e16;padding:2px 6px;line-height:1.4;font-weight:bold}
+#panel .spines button:is([aria-pressed=true],:hover){transform:translateY(-12px);outline:2px solid var(--gold)}
+#panel .spines button[aria-pressed=true] b:before{content:'✓ '}
+#panel #pairGuide,#panel #register{color:#ffdd96}
+#panel.press-panel{width:min(660px,100%)}
+.press-layout{display:grid;align-items:center;grid-template-columns:minmax(140px,1fr) minmax(205px,1.08fr);gap:18px;outline:none}
+#platen{display:grid;place-items:center}
+#platen canvas{width:min(100%,max(145px,50vmin),265px);height:auto;box-shadow:1px 4px 16px #0005}
+#platen canvas[tabindex]{touch-action:none;cursor:grab}
+#platen canvas:active{cursor:grabbing}
+.press-layout p{margin:9px 0}
+#panel .press-layout button{padding:8px 11px}
+.nudge{display:flex;gap:5px}
+#panel .nudge button{font:700 21px system-ui;padding:0;width:45px;height:42px;margin:0}
+@container (width<430px){
+  .press-layout{grid-template-columns:1fr;gap:12px;text-align:center}
+  #platen canvas{width:min(53cqw,212px)}
+  .nudge{justify-content:center}
+  .spines{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:15px}
+  #panel .spines button{gap:7px;padding:7px 0 5px}
+  .spines button span{font-size:13px;writing-mode:horizontal-tb;letter-spacing:0}
+  .spines button small{font-size:12px}
+  #panel .prints button{padding:7px 3px}
+}
+@media (max-height:410px),(max-width:410px){
+  #panel.press-panel,#panel.bookshelf{padding:12px 16px}
+  #panel.press-panel h2,#panel.bookshelf h2{font-size:20px;margin:0 0 8px}
+  .press-layout{font-size:14px;gap:9px}
+  #panel .press-layout button{font-size:14px}
+  #panel .nudge button{font-size:19px}
+  #panel .spines button{padding:5px 0;gap:5px}
+  .spines{margin:8px 0 3px;padding-top:9px}
+  .spines button span{font-size:14px;letter-spacing:0}
+  .spines button b{border-width:1px;padding:1px}
+  #panel #pairGuide{font-size:14px;margin:7px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  #panel .spines button{transition:none}
+}

@@ -1,0 +1,98 @@
+/* The language button shares the preview's footprint, keeping the area
+   picker, spawn choices and start button in the same position. */
+.changeLanguage {
+  padding: 7px 12px;
+  min-height: 34px;
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 20px;
+  color: #fff;
+  background: #123c54;
+  border: 1px solid #fff7;
+  cursor: pointer;
+}
+.changeLanguage:hover, .changeLanguage:focus-visible {
+  background: #087064;
+}
+#chooseLanguage {
+  grid-area: 2 / 1;
+  position: relative;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 12px 12px;
+}
+#guideLanguage {
+  margin-left: auto;
+  margin-right: 10px;
+}
+html[lang=en] .studioTitle {
+  right: 104px;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+html[lang=en] .studioTitle small { letter-spacing: .5px }
+html[lang=en] #choices button,
+html[lang=en] #special button,
+html[lang=en] #indoor button,
+html[lang=en] #places button,
+html[lang=en] #entryList button {
+  white-space: normal;
+  line-height: 1.18;
+}
+html[lang=en] #choices button { text-align: left }
+html[lang=en] #choices b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+html[lang=en] #places b, html[lang=en] #entryList .enter { min-width: 0 }
+html[lang=en] #entryList.empty:after { content: 'No matches. Try another building or room.' }
+html[lang=en] #indoor { width: max-content; max-width: calc(100% - 12px) }
+html[lang=en] #indoor button { min-width: 0 }
+html[lang=en] #jump, html[lang=en] #run { font-size: 13px }
+html[lang=en] #fleet button { white-space: normal; text-align: left; line-height: 1.24 }
+html[lang=en] #fleet b { text-align: right }
+html[lang=en] #guide dl { grid-template-columns: 1fr 2fr; column-gap: 12px }
+html[lang=en] .welcome h2,
+html[lang=en] #hud .brand h1 { letter-spacing: 0 }
+html[lang=en] #hud .brand h1 { white-space: normal; line-height: 1.18 }
+html[lang=en] #hud .brand small { letter-spacing: 1px }
+html[lang=en] #choices button { overflow-wrap: anywhere }
+html[lang=en] #entryList .enter b { text-align: left }
+html[lang=en] .tabs button { letter-spacing: 0 }
+@container stage (max-width: 920px) {
+  html[lang=en] #hud .brand h1 { max-width: 158px }
+}
+@container stage (max-width: 420px) {
+  html[lang=en] #hud .brand h1 { max-width: 119px; font-size: 11px }
+}
+@container stage (max-width: 365px) {
+  html[lang=en] #hud .brand h1 { font-size: 10px; max-width: 98px }
+  html[lang=en] #hud #modes button { font-size: 11px; gap: 4px; padding-inline: 8px }
+}
+@media (max-width: 960px) {
+  html[lang=en] .studioTitle { font-size: 12px; right: 86px }
+  html[lang=en] #choices button { font-size: 11px }
+  html[lang=en] .welcome h2 { font-size: 17px }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  #chooseLanguage { grid-area: 1 / 1; margin: 0 0 8px 8px; padding: 6px 9px }
+  html[lang=en] #choices button { text-align: center }
+  html[lang=en] .welcome h2 { font-size: 15px }
+  html[lang=en] .welcome small { letter-spacing: .8px; font-size: 9px }
+  html[lang=en] .tabs { gap: 9px }
+  html[lang=en] .tabs button { font-size: 14px }
+  html[lang=en] #places { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  html[lang=en] #places b { overflow-wrap: anywhere }
+  html[lang=en] #begin { white-space: normal; line-height: 1.2 }
+  html[lang=en] #indoor button { font-size: 12px; padding: 6px 7px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #chooseLanguage { margin: 0 0 7px 7px; padding: 5px 9px }
+  html[lang=en] .studioTitle { top: 8px; left: 10px; font-size: 11px }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  .rotateHint { display: none }
+}

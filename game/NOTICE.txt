@@ -20,4 +20,8 @@ CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 网页版使用上述模型。单文件版保留由这些角色渲染的 JPEG 头像，场景中采用程序化轻量人物。
 https://github.com/jc371115833-cmd/qiushi-city/blob/main/game/assets/character/CREDITS.md
 
+地表与树干 · Ground and bark
+玉泉与之江共用的树皮、花岗岩、草坪和铺装贴图来自 Poly Haven，经项目处理后使用。
+Bark, granite, grass and paving textures adapted from Poly Haven (CC0) https://polyhaven.com/license
+
 Three.js (MIT)

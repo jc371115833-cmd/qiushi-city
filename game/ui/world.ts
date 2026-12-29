@@ -6,12 +6,14 @@ import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
 import type {SaveStatus} from '../platform/storage'
 import {campusMark,vehicleMark} from './worldArt'
+import {worldEnglish} from './worldEnglish'
 import './world.css'
 
 export type WorldTab='travel'|'character'|'journal'|'settings'|'garage'|'help'
 export interface WorldHooks extends TravelHooks {
   area:string
   profile:Profile
+  english?:()=>boolean
   root?:HTMLElement
   pause?:(open:boolean)=>void
   apply?:()=>void
@@ -32,8 +34,7 @@ export interface WorldMenu {
   destroy():void
 }
 
-const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池'}
-const areaName=(area:string)=>Object.hasOwn(names,area)?names[area]:area
+const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池',zhijiang:'之江',yiwu:'义乌'}
 const tabs:Record<WorldTab,string>={travel:'旅行',character:'角色',journal:'履历',garage:'车库',settings:'设置',help:'帮助'}
 const commands:Record<WorldTab,GameAction>={
   travel:'travel',character:'character',journal:'missions',garage:'garage',settings:'weather',help:'how',
@@ -43,21 +44,24 @@ const notes:Record<Departure,string>={
   ok:'已保存',changed:'另一页面更新了档案。请刷新后再试。',blocked:'存档未能写入，请检查浏览器存储权限或空间后重试。',
   restricted:'暂时不能离开这里。',cancelled:'当前活动有变化，请重新确认。',unavailable:'未能打开目标校区，请重试。',
 }
-const element=<T extends keyof HTMLElementTagNameMap>(tag:T,className='',text='')=>{
-  const node=document.createElement(tag)
-  if(className)node.className=className
-  node.textContent=text
-  return node
+function menuElements(tr:(text:string)=>string){
+  const element=<T extends keyof HTMLElementTagNameMap>(tag:T,className='',text='')=>{
+    const node=document.createElement(tag)
+    if(className)node.className=className
+    node.textContent=tr(text)
+    return node
+  }
+  const button=(label:string,run:()=>void,className='')=>{
+    const node=element('button',className,label)
+    node.type='button'
+    node.onclick=run
+    return node
+  }
+  const row=()=>element('div','qw-row')
+  const heading=(text:string)=>element('h3','',text)
+  const note=(text:string)=>element('p','qw-note',text)
+  return {element,button,row,heading,note}
 }
-const button=(label:string,run:()=>void,className='')=>{
-  const node=element('button',className,label)
-  node.type='button'
-  node.onclick=run
-  return node
-}
-const row=()=>element('div','qw-row')
-const heading=(text:string)=>element('h3','',text)
-const note=(text:string)=>element('p','qw-note',text)
 const select=(node:HTMLButtonElement,on:boolean)=>node.setAttribute('aria-pressed',String(on))
 const twoDigits=(n:number)=>String(n).padStart(2,'0')
 
@@ -69,19 +73,22 @@ function destinations(){
 
 export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const {profile,area}=hooks
+  const english=()=>!!hooks.english?.()
+  const tr=(text:string,en?:string)=>english()?en??worldEnglish(text):text
+  const {element,button,row,heading,note}=menuElements(tr)
+  const areaName=(id:string)=>tr(Object.hasOwn(names,id)?names[id]:id)
+  const destinationName=(d:Destination)=>d.area==='yiwu'?tr('义乌 · 国际医学院','Yiwu · ISM'):tr(d.name)
   const root=hooks.root??document.querySelector<HTMLElement>('#viewport,#stage')??document.body
   const links=destinations()
   const shared=links.length>0
   const panel=element('dialog','qs-world')
   panel.dataset.worldMenu=''
-  panel.setAttribute('aria-label','求是之城 · 校园手册')
   const sheet=element('div','qw-sheet'),top=element('div','qw-top'),nav=element('nav','qw-tabs')
   const body=element('div','qw-body'),message=element('div','qw-message')
-  nav.setAttribute('aria-label','手册栏目')
   message.setAttribute('role','status')
   const back=button('×',()=>backOrClose(),'qw-close')
-  back.setAttribute('aria-label','关闭手册')
-  top.append(element('b','','求是之城'),element('span','',areaName(area)+'校区'),back)
+  const brand=element('b'),locationLabel=element('span')
+  top.append(brand,locationLabel,back)
   sheet.append(top,nav,body,message)
   panel.append(sheet)
   root.append(panel)
@@ -89,7 +96,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   let prompt=false,pending:{destination:Destination;anchor:string;abandon?:string}|undefined
   let last:HTMLElement|null=null,deferredSync=false
   const notify=(text:string,error=false)=>{
-    message.textContent=text
+    message.textContent=tr(text)
     message.classList.toggle('qw-warning',error)
   }
   const sync=profile.onChange(()=>{
@@ -169,8 +176,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const {destination,anchor,abandon}=pending
     const stops=anchorNames(destination.area)
     const ticket=element('div','qw-ticket')
-    ticket.append(element('small','','跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
-      heading('到达 · '+stops[anchor]),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
+    ticket.append(element('small','','跨校区旅行'),element('h2','',areaName(area)+'  →  '+destinationName(destination)),
+      heading(tr('到达 · ','Arrive at ')+tr(stops[anchor])),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
     if(abandon)ticket.append(element('p','qw-warning',abandon))
     const actions=row()
     const cancel=button('取消',backOrClose)
@@ -205,7 +212,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       const entry=element('div','qw-campus')
       entry.dataset.worldArea=target.area
       const title=element('div','qw-campus-name')
-      title.append(element('strong','',target.name),element('small','',profile.state.journey.visited.includes(target.area)?'已到访':'初次到访'))
+      title.append(element('strong','',destinationName(target)),element('small','',profile.state.journey.visited.includes(target.area)?'已到访':'初次到访'))
       const anchors=row()
       for(const [key,title] of Object.entries(anchorNames(target.area))){
         const b=button(title,()=>plan(target,key))
@@ -227,7 +234,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       const status=profile.choose(look,face)
       if(status!=='changed')hooks.apply?.()
       if(status==='ok'&&prompt){prompt=false;close();return}
-      feedback(status,'已换上「'+looks[profile.look].name+'」'+(shared?'，四校通用':''))
+      feedback(status,tr('已换上「'+looks[profile.look].name+'」'+(shared?'，各校通用':''),
+        'Wearing '+tr(looks[profile.look].name)+(shared?' on all campuses.':'.')))
     },'qw-primary')
     wear.dataset.worldWear=''
     bar.append(wear)
@@ -254,11 +262,11 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         const preset=[...presets.values()][i]
         select(node as HTMLButtonElement,preset.face===face&&preset.look===look)
       }
-      notify(faces[face].name+' · '+looks[look].name+'　选好后点「'+wear.textContent+'」')
+      notify(tr(faces[face].name)+' · '+tr(looks[look].name)+tr('　选好后点「'+wear.textContent+'」',' · Select “'+wear.textContent+'” to confirm.'))
     }
     if(presets.size){
       for(const preset of presets.values()){
-        old.append(button(preset.areas.join('、')+' · '+faces[preset.face].name+' / '+looks[preset.look].name,()=>{
+        old.append(button(preset.areas.join(tr('、',', '))+' · '+tr(faces[preset.face].name)+' / '+tr(looks[preset.look].name),()=>{
           look=preset.look;face=preset.face;preview()
         }))
       }
@@ -295,7 +303,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     if(links.length){
       const n=relayProgress(j),next=relay[n]
       const ticket=element('div','qw-relay')
-      ticket.append(heading('四校接力　'+n+' / '+relay.length))
+      ticket.append(heading(tr('四校接力　','Four-campus relay ')+n+' / '+relay.length))
       const steps=element('div','qw-steps')
       relay.forEach((stage,i)=>{
         const label=element('span',i<n?'qw-done':i===n?'qw-now':'',(i<n?'✓ ':twoDigits(i+1)+' ')+areaName(stage.area))
@@ -305,13 +313,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       if(next){
         const target=links.find(l=>l.area===next.area)
         const actions=row()
-        actions.append(note(next.title+' · '+next.goal))
+        actions.append(note(tr(next.title)+' · '+tr(next.goal)))
         if(next.area===area&&next.earned(j))actions.append(button('盖章',()=>{
           const status=profile.checkIn()
           render()
-          feedback(status,'盖章成功 · '+next.title)
+          feedback(status,tr('盖章成功 · ','Stamped · ')+tr(next.title))
         },'qw-primary'))
-        else if(target)actions.append(button('前往'+target.name,()=>plan(target,next.anchor),'qw-primary'))
+        else if(target)actions.append(button(tr('前往','Go to ')+destinationName(target),()=>plan(target,next.anchor),'qw-primary'))
         else if(hooks.tasks)actions.append(local('查看任务',hooks.tasks))
         ticket.append(actions,note('每站完成后，在当地打开履历盖章。已有成绩也有效，集齐四章获得「四校信使」。'))
       }else ticket.append(note('四站集齐！你的明信片已经送达。'))
@@ -324,19 +332,32 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       card.append(heading(areaName(id)),note(detail))
       list.append(card)
     }
-    const count=(id:string)=>j.collections.filter(label=>label.startsWith('yuquan.'+id+'.')).length
-    display('yuquan',yuquanCount(j)+' 项委托 · '+(j.scores['yuquan.score']??0)+' 灵感 · '+count('seals')+' 枚纪念章 · '+count('photos')+' 张照片 · '+count('cats')+' 只猫')
+    const count=(id:string)=>j.collections.filter(label=>label.startsWith(id+'.')).length
+    display('yuquan',[
+      yuquanCount(j)+tr(' 项委托',' missions'),(j.scores['yuquan.score']??0)+tr(' 灵感',' inspiration'),
+      count('yuquan.seals')+tr(' 枚纪念章',' stamps'),count('yuquan.photos')+tr(' 张照片',' photos'),count('yuquan.cats')+tr(' 只猫',' cats'),
+    ].join(' · '))
     const races=[...seaJobs,{id:'paddle',name:'自由计时'}].flatMap(({id,name})=>{
       const t=j.times['zhoushan.'+id]
-      return t?[name+' '+t.toFixed(2)+' 秒']:[]
+      return t?[tr(name)+' '+t.toFixed(2)+tr(' 秒',' s')]:[]
     })
-    display('zhoushan',[seaScore(j)+' 积分',...races].join(' · '))
+    display('zhoushan',[seaScore(j)+tr(' 积分',' points'),...races].join(' · '))
+    const best=j.times['zhijiang.ascent']
+    const mountain=[
+      j.collections.includes('zhijiang.chime')?tr('已敲钟','Bell rung'):tr('待校时','Clocks to set'),
+      tr('复拍 ','Photos ')+count('zhijiang.photos')+'/6',tr('速写 ','Sketches ')+count('zhijiang.sketches')+'/5',
+      tr('藏书票 ','Bookplates ')+count('zhijiang.prints')+'/3',tr('放映筹备 ','Film tasks ')+count('zhijiang.clips')+'/5',
+    ]
+    if(best)mountain.push(tr('骑行 ','Ride ')+best.toFixed(2)+tr(' 秒',' s'))
+    const titles:Record<string,string>={xixi:tr('拾遗','Poetry'),huajiachi:tr('寻荷','Lotus'),yiwu:tr('交流护照','Passport')}
+    display('zhijiang',mountain.join(' · '))
     for(const [id,stations] of Object.entries(notebooks)){
       const results=stations.map(s=>j.scores[id+'.'+s]??0)
-      display(id,(id==='xixi'?'拾遗':'寻荷')+' '+results.filter(Boolean).length+' / 3 站 · 各站最高 '+results.join(' / ')+' 分')
+      const letters=id==='yiwu'?' · '+tr('回信 ','Replies ')+count('yiwu.reply')+'/3':''
+      display(id,titles[id]+' '+results.filter(Boolean).length+' / 3'+tr(' 站 · 各站最高 ',' stops · Best ')+results.join(' / ')+tr(' 分','')+letters)
     }
     const awards=honours(j)
-    body.append(list,heading('旅途成就'),note(awards.join(' · ')||'继续漫游，收集你的第一枚成就。'))
+    body.append(list,heading('旅途成就'),note(awards.map(id=>tr(id)).join(' · ')||'继续漫游，收集你的第一枚成就。'))
   }
   function garage(){
     const bar=row()
@@ -345,6 +366,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     body.append(bar,note('车辆在本地借还，试驾记录随你旅行。'))
     const j=profile.state.journey
     const accessible=availableVehicles(area,j)
+    const vehicleName=(id:string)=>area==='zhijiang'&&id==='bus'?'山路观光车':
+      area==='yiwu'&&id==='m4'?tr('迎新蓝 · M4','Blue · M4'):tr(vehicles[id])
     if(accessible.length){
       const fleet=element('div','qw-fleet')
       for(const id of accessible){
@@ -352,13 +375,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         const seen=j.rides.includes(id)
         const detail=element('div')
         const where=id==='kayak'?'码头上艇':area==='yuquan'?'可叫车':'可借用'
-        detail.append(element('strong','',vehicles[id]),element('small','',seen?'✓ 已试驾':where))
+        detail.append(element('strong','',vehicleName(id)),element('small','',seen?'✓ 已试驾':where))
         entry.append(vehicleMark(id),detail)
         fleet.append(entry)
       }
-      body.append(heading(areaName(area)+' · 可用载具'),fleet)
+      body.append(heading(areaName(area)+tr(' · 可用载具',' · Available vehicles')),fleet)
     }
-    body.append(heading('试驾记录 · '+j.rides.length),note(j.rides.map(id=>vehicles[id]).join(' · ')||'骑上单车，开始你的第一次试驾。'))
+    body.append(heading(tr('试驾记录 · ','Tried · ')+j.rides.length),note(j.rides.map(vehicleName).join(' · ')||'骑上单车，开始你的第一次试驾。'))
   }
   function settings(){
     const p=profile.state
@@ -385,10 +408,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       input.value=String(value)
       input.setAttribute('aria-label',label)
       input.oninput=()=>{
-        output.textContent=format(input.valueAsNumber)
+        output.textContent=tr(format(input.valueAsNumber))
         input.setAttribute('aria-valuetext',output.textContent)
       }
-      input.setAttribute('aria-valuetext',format(value))
+      input.setAttribute('aria-valuetext',tr(format(value)))
       input.onchange=()=>update(patch(input.valueAsNumber))
       block.append(element('b','',label),input,output)
       return block
@@ -400,7 +423,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     }
     const scheme=row()
     scheme.append(heading('按键方案'),option('统一键位',p.keys==='unified',{keys:'unified'}),option('原分校键位',p.keys==='legacy',{keys:'legacy'}))
-    body.append(scheme,note('上下车 '+keyLabel('mount',p.keys)+'　任务 '+keyLabel('missions',p.keys)+'　镜头 '+keyLabel('perspective',p.keys)+'　角色 '+keyLabel('character',p.keys)))
+    body.append(scheme,note(tr('上下车 ','Ride ')+keyLabel('mount',p.keys)+tr('　任务 ','　Tasks ')+keyLabel('missions',p.keys)+
+      tr('　镜头 ','　View ')+keyLabel('perspective',p.keys)+tr('　角色 ','　Avatar ')+keyLabel('character',p.keys)))
     const time=row()
     time.append(heading('校园时钟'),option('自动流逝',p.autoTime,{autoTime:!p.autoTime}))
     for(const [label,clock] of [['晴昼',10],['黄昏',18],['夜晚',21]] as const)
@@ -448,6 +472,14 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     return b
   })
   function render(){
+    // A language switch at the title applies to the next opening, including
+    // the persistent tab buttons and the text read by screen readers.
+    panel.lang=english()?'en':'zh-CN'
+    panel.setAttribute('aria-label',tr('求是之城 · 校园手册'))
+    nav.setAttribute('aria-label',tr('手册栏目'))
+    back.setAttribute('aria-label',tr('关闭手册'))
+    brand.textContent=tr('求是之城')
+    locationLabel.textContent=areaName(area)+tr('校区',' campus')
     body.replaceChildren()
     body.scrollTop=0
     notify('')
@@ -456,7 +488,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       select(b,id===tab)
       const key=keyLabel(commands[id],profile.state.keys)
       b.querySelector('kbd')!.textContent=key
-      b.title=tabs[id]+' ('+key+')'
+      const caption=tr(id==='travel'&&!shared?'地图':tabs[id])
+      b.firstChild!.textContent=caption
+      b.title=caption+' ('+key+')'
     }
     nav.hidden=prompt||!!pending
     if(pending)confirmTravel()

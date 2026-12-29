@@ -6,7 +6,7 @@
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · v2.0.0 源码支持在玉泉、舟山、西溪、华家池之间旅行
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 当前源码支持在玉泉、舟山、西溪、华家池、之江和义乌之间旅行
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -51,6 +51,16 @@
 
 想骑车或开车逛校园，按 `M` 选「找车」，到车旁按 `F`。按 `I` 查楼宇入口，按 `T` 调整时间、天气和按键方案。地图依据和估算范围见[西溪分册](docs/map/xixi.md)和[华家池分册](docs/map/huajiachi.md)。
 
+## 去之江敲钟，给义乌的朋友回信
+
+| ![之江中心草坪与钟楼](docs/images/screenshots/zhijiang.jpg) | ![义乌国际迎新广场](docs/images/screenshots/yiwu.jpg) |
+| :---: | :---: |
+| **[之江校区](docs/player/guide.md#之江校区)** · 沿着三只旧表找回月轮钟声 | **[一带一路国际医学院](docs/player/guide.md#一带一路国际医学院)** · 在义乌点亮四城连线 |
+
+在之江按 `J` 接手记，先去慎思堂拨表。去四号楼借一块图版，到五号楼把两层颜色对准，压出自己的藏书票。还可以跟着旧照片找山墙、画五座山居，或在小礼堂看一场自己筹备的电影。
+
+在义乌的选角页可切换中文和 English。和小义一起走过国际馆、图书馆、科研楼 C，集齐三枚护照章。回到迎新广场，在地球仪旁查看四城时差，学一句当地的「谢谢」寄给伙伴。两地的手记分别保存，走遍六校可在履历中获得「六校足迹」。
+
 ## 快速开始
 
 **[v2.0.0](CHANGELOG.md#200--四校信使) 支持带着同一角色跨校旅行。** [sadlywo 的第三次贡献](https://github.com/jc371115833-cmd/qiushi-city/pull/4)带来了西溪、华家池和舟山灯塔。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
@@ -70,7 +80,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址进入玉泉。在地址后加 `zhoushan/`、`xixi/` 或 `huajiachi/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出四区通用按键，`C` 切换镜头，`T` 可切到原分校键位。
+打开终端显示的本机地址进入玉泉。在地址后加 `zhoushan/`、`xixi/`、`huajiachi/`、`zhijiang/` 或 `yiwu/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出六区通用按键，`C` 切换镜头，`T` 可切到原分校键位。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -85,8 +95,8 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run verify` | 文档、工具与统计服务测试、类型检查、生产构建、模拟测试与导航检查 |
-| `npm run test:area -- zhoushan` | 只测舟山。可替换为 `yuquan`、`xixi` 或 `huajiachi` |
-| `npm run test:browser` | 实测玉泉键鼠、触控、横屏、委托和毕业合影，以及舟山划艇 |
+| `npm run test:area -- zhoushan` | 只测舟山。可替换为 `yuquan`、`xixi`、`huajiachi`、`zhijiang` 或 `yiwu` |
+| `npm run test:browser` | 实测玉泉键鼠、触控、横屏、委托和毕业合影，以及舟山划艇和之江导览 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
 源码默认关闭统计。打包命令会在仓库根目录的 `release/` 生成网页版 ZIP、离线 HTML 和 SHA-256 清单。将 `release/求是之城-网页包.zip` 解压到静态站点即可。GitHub 的 Download ZIP 提供源码。固定版本和上线检查见[部署指南](docs/how-to/deploy.md)，也可使用 [Docker Compose 部署与回退](docs/how-to/deploy.md#docker-发布与回退)。
@@ -97,7 +107,7 @@ npm run dev
 
 欢迎 Fork 后提交 Pull Request。初次接手请看[从启动到第一次测试](docs/tutorials/getting-started.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
-[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [西溪开发](game/areas/xixi/README.md) · [华家池开发](game/areas/huajiachi/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
+[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [西溪开发](game/areas/xixi/README.md) · [华家池开发](game/areas/huajiachi/README.md) · [之江开发](game/areas/zhijiang/README.md) · [义乌开发](game/areas/yiwu/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
 
 ## 许可与署名
 

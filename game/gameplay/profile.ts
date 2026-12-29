@@ -4,6 +4,7 @@ import type {ControlScheme} from '../engine/controls'
 import {decode,fields,homeReceipts,localReceipts,mergeJourney,readJourney,stamp,vehicles,type Journey,type Fields} from './journey'
 
 export const PROFILE_KEY='qiushi.profile.2'
+export const mountainLooks=['songfeng','maple-red','qiushi-blue'] as const
 
 export interface Preferences {
   keys:ControlScheme
@@ -83,9 +84,15 @@ function readOutfit(raw:unknown,j:Journey):Outfit|undefined{
 function migrate(get:typeof readLocal,home:Fields,journey:Journey):PlayerState{
   const presets:PlayerState['presets']={}
   if(index(home.outfit,7)&&wearable(journey,home.outfit+3))presets.yuquan=outfit(home.outfit+3)
-  for(const area of ['zhoushan','xixi','huajiachi']){
+  for(const area of ['zhoushan','xixi','huajiachi','yiwu']){
     const {look,face}=decode(get(area+'.explorer.3'))
     if(index(look,2))presets[area]=outfit(look,index(face,3)?face:defaultFace(look))
+  }
+  // Three local colours in the Zhijiang preview, before the shared wardrobe.
+  const {look}=decode(get('zhijiang.journal.1'))
+  if(index(look,2)){
+    const target=mountainLooks[look]
+    presets.zhijiang=outfit(looks.findIndex(l=>l.id===target))
   }
   const choices=Object.values(presets)
   const distinct=new Set(choices.map(p=>p.look+'/'+p.face))

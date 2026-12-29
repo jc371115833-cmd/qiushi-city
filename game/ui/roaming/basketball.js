@@ -103,7 +103,8 @@ function flightGuide(scene) {
   }
 }
 
-export function createBasketball(scene, sports, player) {
+export function createBasketball(scene, sports, player, language) {
+  const tr = language?.tr ?? ((zh) => zh)
   const template = basketball(),
     guide = flightGuide(scene)
   const shadowMap = canvasMap(64, 64, (g) => {
@@ -161,8 +162,9 @@ export function createBasketball(scene, sports, player) {
     nearDistance = 0
   function stats() {
     score.textContent = points
-    record.textContent = made + ' / ' + shots + ' 命中  ·  连中 ' + streak
+    record.textContent = made + ' / ' + shots + tr(' 命中  ·  连中 ', ' made · Streak ') + streak
   }
+  language?.watch?.(stats)
   function drop(reset = true) {
     if (!current) return
     if (!reset && !attempt) {
@@ -234,7 +236,7 @@ export function createBasketball(scene, sports, player) {
     }
     if (current && !current.contains(pos, 1.55)) {
       drop()
-      notify('已离开球场，篮球已归位')
+      notify(tr('已离开球场，篮球已归位', 'You left the court. The ball is back in place.'))
     }
     if (current) return
     nearDistance = 14
@@ -276,7 +278,7 @@ export function createBasketball(scene, sports, player) {
       made++
       streak++
       afterHit = 0.51
-      status.textContent = '命中  +' + s.scored + ' 分'
+      status.textContent = tr('命中  +', 'Score +') + s.scored + tr(' 分', ' pts')
       stats()
     }
     if (afterHit > 0) {
@@ -287,7 +289,8 @@ export function createBasketball(scene, sports, player) {
     if ((firstBounce >= 0 && s.age - firstBounce > 0.27) || !current.contains(s.p, 1.6) || s.age > 4.25) {
       if (!s.scored) {
         streak = 0
-        status.textContent = s.error > 0 ? '力量偏大' : s.error < 0 ? '力量偏小' : '换个角度再试试'
+        status.textContent = s.error > 0 ? tr('力量偏大', 'Too strong')
+          : s.error < 0 ? tr('力量偏小', 'Too soft') : tr('换个角度再试试', 'Try a new angle')
         stats()
       }
       goal.net.scale.y = 1
@@ -312,13 +315,14 @@ export function createBasketball(scene, sports, player) {
         charge += dt
         meter.value = 1 - Math.abs(((charge / 1.08) % 2) - 1)
         pose.raise = smoothstep(charge, 0, 0.31)
-        status.textContent = '在绿色区松开'
+        status.textContent = tr('在绿色区松开', 'Release in green')
         gripPoint(origin, { bounce: 1, raise: 1, extend: 1 }, player, heading)
         guide(origin, goal)
       } else if (throwTime === null) {
         pose.raise = 0
         meter.value = 0
-        status.textContent = range < 6.15 ? '轻按投篮  ·  长按蓄力' : '按住蓄力  ·  绿区松开'
+        status.textContent = range < 6.15 ? tr('轻按投篮  ·  长按蓄力', 'Tap or hold to shoot')
+          : tr('按住蓄力  ·  绿区松开', 'Hold, release in green')
       } else {
         throwTime += dt
         pose.raise = startRaise + (1 - startRaise) * smoothstep(throwTime, 0, 0.113)
@@ -330,7 +334,7 @@ export function createBasketball(scene, sports, player) {
           attempt = launch(ball.position, current, goal, releasePower, player)
           shots++
           stats()
-          status.textContent = '投篮中…'
+          status.textContent = tr('投篮中…', 'Shooting…')
         }
       }
       if (attempt) attemptStep(dt, heading)
@@ -359,11 +363,11 @@ export function createBasketball(scene, sports, player) {
       screen.copy(goal.rim)
       screen.y += 1.22
       cue.textContent =
-        current.value(player, goal) + ' 分球  ·  ' + horizontal(player, goal.rim).toFixed(1) + ' m'
+        current.value(player, goal) + tr(' 分球  ·  ', ' pts · ') + horizontal(player, goal.rim).toFixed(1) + ' m'
     } else if (nearby) {
       screen.copy(nearby.ball.position)
       screen.y += 0.53
-      cue.textContent = '篮球  ·  ' + nearDistance.toFixed(1) + ' m'
+      cue.textContent = tr('篮球  ·  ', 'Ball · ') + nearDistance.toFixed(1) + ' m'
     } else return
     camera.updateMatrixWorld()
     screen.project(camera)
@@ -385,7 +389,7 @@ export function createBasketball(scene, sports, player) {
       return !!current
     },
     get label() {
-      return !current && nearby && nearDistance <= 2.6 ? '捡篮球' : ''
+      return !current && nearby && nearDistance <= 2.6 ? tr('捡篮球', 'Pick up ball') : ''
     },
     get pose() {
       return current && pose.weight > 0 ? pose : null

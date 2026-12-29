@@ -65,7 +65,8 @@ export function createDisplay(canvas, pace, size, far = 3500) {
 
 // Geometry is built in batches. Keep the loading manager open between batches
 // even if all previously requested textures have already hit the disk cache.
-export function loadCampus(panel, models, name) {
+export function loadCampus(panel, models, name, language, englishName = name) {
+  const tr = language?.tr ?? ((zh) => zh)
   const manager = T.DefaultLoadingManager
   const bar = panel.querySelector('b')
   const label = panel.querySelector('p')
@@ -76,7 +77,7 @@ export function loadCampus(panel, models, name) {
       progress = Math.max(progress, 12 + (done / total) * 79)
       bar.style.width = progress + '%'
     }
-    manager.onError = (url) => reject(new Error('资源加载失败 ' + url))
+    manager.onError = (url) => reject(new Error(tr('资源加载失败 ', 'Failed to load ') + url))
   })
   manager.itemStart('campus')
   // Observe early failures while yielding to the browser for paint and input.
@@ -86,12 +87,13 @@ export function loadCampus(panel, models, name) {
     return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
   }
   async function finish() {
-    if (!document.documentElement.classList.contains('failed')) label.textContent = '正在载入三维校园与角色…'
+    if (!document.documentElement.classList.contains('failed'))
+      label.textContent = tr('正在载入三维校园与角色…', 'Loading the campus and characters…')
     manager.itemEnd('campus')
     const error = await pending
     if (error) throw error
     bar.style.width = '96%'
-    await phase('正在绘制' + name + '…')
+    await phase(tr('正在绘制' + name + '…', 'Rendering ' + englishName + '…'))
   }
   return { phase, finish }
 }

@@ -1,0 +1,18 @@
+@media (max-width: 570px) and (orientation: portrait) {
+  #boost {
+    top: 165px;
+    right: var(--edge);
+    bottom: auto;
+    font-size: 11px;
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 350px) and (orientation: portrait) {
+  #boost {
+    left: auto;
+    right: var(--edge);
+    bottom: auto;
+    padding: 6px;
+    font-size: 10px;
+  }
+}

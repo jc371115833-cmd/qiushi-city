@@ -1,0 +1,321 @@
+import * as T from 'three'
+import {createWeather} from '../../../engine/scene/weather.js'
+import type {Profile} from '../../../gameplay/profile'
+import {Art,loadMaps,painted,pi} from './art'
+import {architecture} from './buildings'
+import {roomFloor} from './room-floor'
+import {landscape} from './landscape'
+import {actors} from './actors'
+import {shuttle} from './shuttle'
+import {buildings,obstructsCamera,clock,dist,ground,inBox,random,times,type Point,type Place} from './campus'
+import type {Game} from './game'
+import {Fidelity,pixelBudget} from './fidelity'
+import {arrows,type Navigation} from './navigation'
+import {ticket} from './folio'
+
+function makeMarker(scene:T.Scene){
+  const marker=new T.Group()
+  const color=new T.MeshBasicMaterial({color:'#ffce4b'})
+  const ring=new T.Mesh(new T.TorusGeometry(2.46,.069,7,48),color)
+  ring.rotation.x=pi/2
+  marker.add(ring)
+  const gem=new T.Mesh(new T.OctahedronGeometry(.46),color)
+  gem.scale.y=1.43;marker.add(gem)
+  const beam=new T.Mesh(new T.CylinderGeometry(2.45,2.45,.94,40,1,true),
+    new T.MeshBasicMaterial({color:'#ffad23',transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}))
+  beam.position.y=.43;marker.add(beam)
+  scene.add(marker)
+  return (p:Point|undefined,t:number)=>{
+    marker.visible=!!p
+    if(!p)return
+    marker.position.set(p.x,ground(p.x,p.z)+.16,p.z)
+    gem.position.y=2.65+.25*Math.sin(t*3);gem.rotation.y=t
+  }
+}
+
+function waymarks(scene:T.Scene){
+  const shape=new T.Shape()
+  shape.moveTo(0,.54)
+  for(const [x,y] of [[.56,-.12],[.56,-.44],[0,.05],[-.56,-.44],[-.56,-.12]])shape.lineTo(x,y)
+  shape.closePath()
+  const marks=new T.InstancedMesh(new T.ShapeGeometry(shape).rotateX(-pi/2),
+    new T.MeshBasicMaterial({color:'#ffda53',transparent:true,opacity:.86,side:T.DoubleSide,depthWrite:false}),18)
+  marks.frustumCulled=false
+  scene.add(marks)
+  const rig=new T.Object3D()
+  let last:Point[]|undefined
+  return (line?:Point[])=>{
+    marks.visible=!!line&&line.length>1
+    if(!line||last===line)return
+    last=line;marks.count=0
+    for(const {x,y,z,tilt,yaw} of arrows(line)){
+      if(dist({x,z},line.at(-1)!)<3)continue
+      rig.position.set(x,y,z)
+      rig.rotation.set(tilt,yaw,0,'YXZ')
+      rig.updateMatrix()
+      marks.setMatrixAt(marks.count++,rig.matrix)
+    }
+    marks.instanceMatrix.needsUpdate=true
+  }
+}
+
+function drifting(scene:T.Scene){
+  const rand=random(148),geo=new T.BufferGeometry()
+  const pos=new T.BufferAttribute(new Float32Array(3*145),3)
+  geo.setAttribute('position',pos)
+  const leaf=painted(64,64,c=>{
+    c.fillStyle='#f9b942';c.beginPath();c.ellipse(32,32,11,25,.83,0,pi*2);c.fill()
+  })
+  const leaves=new T.Points(geo,new T.PointsMaterial({map:leaf,size:.127,transparent:true,depthWrite:false}))
+  leaves.frustumCulled=false
+  scene.add(leaves)
+  const starts=Array.from({length:pos.count},()=>[rand()*42,rand()*16,rand()*42])
+  return (t:number,p:Point,hide:boolean)=>{
+    leaves.visible=!hide
+    if(hide)return
+    const wrap=(n:number,center:number)=>n-42*Math.floor((n-center+21)/42)
+    starts.forEach(([u,h,v],i)=>{
+      const x=wrap(u+t*.53+Math.sin(i+2*t)*.41,p.x),z=wrap(v+t*.56,p.z)
+      pos.setXYZ(i,x,ground(x,z)+(h-t*.74)%16+((h-t*.74)<0?16:0),z)
+    })
+    pos.needsUpdate=true
+  }
+}
+
+export type Shot={start:Point,target:Point,success:boolean,age:number}
+export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,guide:Navigation,profile:Profile,day:{readonly hour:number}){
+  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'})
+  const scene=new T.Scene()
+  const camera=new T.PerspectiveCamera(57,1,.055,1100)
+  async function phase(message:string){
+    const text=document.querySelector('[data-boot-status]')
+    if(text&&!document.documentElement.classList.contains('failed'))text.textContent=message
+    await new Promise<void>(resolve=>setTimeout(resolve,0))
+  }
+  await phase('正在准备人物与材质…')
+  const [maps,person]=await Promise.all([loadMaps(),actors(scene,g,profile)])
+  const art=new Art(scene,maps)
+  await phase('正在铺设山路、球场与林荫…')
+  const water=landscape(art,mobile)
+  await phase('正在搭建同怀堂与红砖楼群…')
+  const drive=shuttle(scene,maps)
+  const clockTime=architecture(art)
+  art.flush()
+  const marker=makeMarker(scene),leaves=drifting(scene),path=waymarks(scene)
+  const light=new T.HemisphereLight(0xc5e7ff,0xffd3a5,1.8)
+  const sun=new T.DirectionalLight(0xffefcf,2.36)
+  // Only one interior can be visited at a time. Reuse a single ceiling
+  // bounce and keep its falloff out of unrelated buildings and the street.
+  const bounce=new T.PointLight(0xffe3b9,0,16,1.6)
+  const weather=createWeather(scene,mobile)
+  const floor=roomFloor(scene)
+  scene.add(light,sun,sun.target,bounce)
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  sun.castShadow=true
+  const size=mobile?1024:2048
+  sun.shadow.mapSize.set(size,size)
+  Object.assign(sun.shadow.camera,{near:1,far:218,left:-57,right:57,top:57,bottom:-57})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias=.042;sun.shadow.bias=-.00016
+  const fog=scene.fog=new T.FogExp2(0xe9eee0,.0033)
+  const ball=new T.Mesh(new T.SphereGeometry(.123,20,16),new T.MeshLambertMaterial({color:'#d75d19'}))
+  const projection=new T.Mesh(new T.PlaneGeometry(7.56,3.1),new T.MeshBasicMaterial())
+  projection.position.set(125,ground(125,-44)+3.54,-56.31)
+  scene.add(ball,projection)
+  let lastCover:string|undefined
+  await phase('正在校准光影与取景…')
+  const forward=new T.Vector3(),eye=new T.Vector3()
+  const fidelity=new Fidelity()
+  let period=-1,lightMode=false,preferred=1,w=1,h=1,steadyY=0,clockAge=0
+  function resize(width:number,height:number){
+    w=width;h=height
+    preferred=pixelBudget(w,h,devicePixelRatio,mobile)
+    fidelity.reset()
+    renderer.setPixelRatio(lightMode?Math.min(.73,preferred):preferred)
+    renderer.setSize(w,h,false)
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+  }
+  function sample(stamp:number,interval:number,playing:boolean){
+    if(!lightMode&&fidelity.tick(stamp,interval,playing))renderer.setPixelRatio(preferred*fidelity.scale)
+  }
+  let indoors=false
+  function time(i:number,inside:boolean){
+    if(period===i&&indoors===inside)return
+    period=i;indoors=inside
+    const night=i===2,dusk=i===1
+    light.color.set(night?'#7799de':dusk?'#b1c3fc':'#d2ecff')
+    light.groundColor.set(night?'#655475':dusk?'#ffa571':'#ffe1bb')
+    light.intensity=night?1.17:dusk?1.58:1.82
+    sun.color.set(night?'#91baff':dusk?'#ff9942':'#ffe7be')
+    sun.intensity=night?.94:dusk?2.13:2.31
+    if(inside){
+      light.intensity=night?1.47:2.12
+      light.color.set(night?'#ffe2c5':'#fff4e0')
+      light.groundColor.set('#d8b292')
+      sun.intensity=0
+    }
+    art.glass.emissive.set(night?'#0b1524':'#18222a')
+    art.lit.emissive.set(night?'#ffbd5b':dusk?'#8d5026':'#19252c')
+    art.lantern.emissive.set(night?'#ffd775':dusk?'#ffbf68':'#705938')
+    fog.color.set(night?'#233954':dusk?'#efaf90':'#d3e7ed')
+    fog.density=night?.005:dusk?.0038:.0029
+    const sky=maps.skies[i]
+    sky.mapping=T.EquirectangularReflectionMapping
+    scene.background=sky
+    scene.backgroundIntensity=dusk?1.23:1
+  }
+  function follow(){
+    const {x,z,yaw,pitch}=g
+    const fp=g.firstPerson||!!g.room||!!g.lens
+    const y=g.height
+    if(Math.abs(steadyY-y)>.5||!inBox({x:82,z:155,w:11,d:37},x,z))steadyY=y
+    steadyY+=(y-steadyY)*.28
+    eye.set(x,steadyY+(fp?1.61:1.5)+g.lift,z)
+    if(g.tour){
+      eye.y+=fp?.094:.25
+      if(fp){
+        const s=Math.sin(g.facing),c=Math.cos(g.facing)
+        eye.x+=.29*s-.32*c;eye.z-=.29*c+.32*s
+        eye.y+=ground(eye.x,eye.z)-g.height
+      }
+    }
+    forward.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+    if(!fp&&g.view===3){
+      // Keep the player in the lower half and look along the same heading.
+      const radius=(camera.aspect<.95?81:63)+pitch*26
+      camera.position.set(x-Math.sin(yaw)*radius*.52,y+radius,z+Math.cos(yaw)*radius*.52)
+      camera.lookAt(x+Math.sin(yaw)*radius*.25,y,z-Math.cos(yaw)*radius*.25)
+      return false
+    }
+    let amount=0
+    if(!fp){
+      const length=g.tour?7.2:g.onBike?5.95:4.5
+      // Sample the segment to avoid pulling the camera through a wall.
+      for(let d=.15;d<=length;d+=.15){
+        const u=x-d*forward.x,v=z-d*forward.z
+        if(obstructsCamera(u,v))break
+        amount=d
+      }
+    }
+    camera.position.copy(eye).addScaledVector(forward,-amount)
+    if(!fp){
+      camera.position.y+=amount*.214
+      camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.52)
+      if(inBox(clock,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(x,z)+3.12)
+    }
+    camera.lookAt(eye.addScaledVector(forward,10))
+    return amount<1
+  }
+  function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place){
+    const frame=g.film?.frame()
+    if(g.film){
+      t=g.film.sceneTime
+      if(g.film.paused||g.film.still)dt=0
+    }
+    const scenic=mode!=='walk'||!!frame||!!study
+    const inside=!!frame?g.film?.index===0:!scenic&&!!g.room
+    time(study?0:frame?.hours??g.journal.time,inside)
+    floor(g,inside)
+    if(inside&&g.room){
+      const tall=g.room.room==='chapel'
+      bounce.position.set(g.room.x,g.height+(tall?5.4:2.7),g.room.z)
+      bounce.intensity=tall?45:13
+    }else bounce.intensity=0
+    const focus=study??frame??(scenic?{x:82,z:107}:g)
+    const running=g.journal.complete&&g.journal.next<0
+    if(!frame)clockAge=running?clockAge+dt:0
+    const wind=1-(1-Math.min(1,clockAge/3.5))**3
+    const minutes=day.hour*60
+    clockTime(610+wind*((minutes-610+1080)%720-360))
+    let hide=scenic
+    projection.visible=g.film?.index===0
+    if(projection.visible&&(!projection.material.map||lastCover!==g.journal.cover)){
+      lastCover=g.journal.cover
+      projection.material.map?.dispose()
+      const picture=new T.CanvasTexture(ticket(lastCover))
+      picture.colorSpace=T.SRGBColorSpace
+      projection.material.map=picture
+      projection.material.needsUpdate=true
+    }
+    if(study){
+      // A fixed close-up keeps the detail and colour visible even after a
+      // player walks in at night, facing away, or from the overhead camera.
+      const b=buildings.find(b=>b.name===study.name)!
+      const distance=dist(study,{x:b.x,z:b.z+b.d/2})
+      const reserve=h<525&&w>600
+      const height=Math.max(b.w/(camera.aspect*.87),reserve?18:Math.min(32,15.5/(.94-207/h)))
+      camera.fov=2*Math.atan(height/(2*distance))*180/pi
+      camera.position.set(study.x,ground(study.x,study.z)+2.41,study.z)
+      camera.lookAt(b.x,ground(b.x,b.z)+5.73,b.z+b.d/2)
+      camera.setViewOffset(w,h,reserve?w*.082:0,reserve?h*.049:Math.min(104,h*.178),w,h)
+    }else if(frame){
+      camera.position.set(frame.x,frame.y,frame.z)
+      camera.fov=frame.angle
+      if(camera.aspect<1)camera.fov=2*Math.atan(Math.tan(frame.angle*pi/360)/camera.aspect)*180/pi
+      camera.lookAt(...frame.focus)
+    }else if(scenic){
+      const narrow=camera.aspect<.91
+      const opening=mode==='title'
+      const offset=opening&&!narrow?Math.min(12,5.6*camera.aspect):0
+      const zoom=mode==='postcard'&&!clean?1-wind:0
+      const y=narrow&&opening?18.1:27.6+zoom*8.6
+      camera.fov=narrow?64:47
+      camera.position.set(85+offset*.47-zoom*2,18.42+zoom*16,(narrow?78:83)+zoom*31)
+      camera.lookAt(82+offset,y,127)
+    }else{
+      camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):camera.aspect<.91?77:62
+      hide=follow()
+    }
+    camera.updateProjectionMatrix()
+    const targetX=Math.round(focus.x),targetZ=Math.round(focus.z)
+    sun.target.position.set(targetX,ground(targetX,targetZ),targetZ)
+    sun.position.copy(sun.target.position).add(new T.Vector3(period===1?-77:-42,period===1?27:84,period===1?-19:54))
+    person(dt,t,hide,drive(scenic?undefined:g.tour,dt))
+    marker(scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)
+    path(scenic||g.room||g.lens||g.inVehicle&&!g.onBike||clean||g.checkpoint>=0?undefined:guide.line)
+    const climate=scenic?'sun':profile.state.weather
+    leaves(t,focus,inside||period===2||climate!=='sun')
+    weather.update(dt,camera,climate,period===2,!scenic&&g.view===3&&!g.lens,inside)
+    water(t,period)
+    ball.visible=!!shot
+    if(shot){
+      const u=shot.age/1.38
+      const {start,target}=shot
+      const dx=target.x-start.x,dz=target.z-start.z
+      const miss=shot.success?0:.57/dist(target,start)
+      ball.position.set(start.x+(dx-dz*miss)*u,
+        ground(target.x,target.z)+1.68+u*1.37+u*(1-u)*7.8,
+        start.z+(dz+dx*miss)*u)
+    }
+    renderer.render(scene,camera)
+    if(study)camera.clearViewOffset()
+  }
+  function capture(title:string,mode:'walk'|'postcard'){
+    draw(0,performance.now()/1000,mode,undefined,true)
+    const c=document.createElement('canvas')
+    c.width=canvas.width+64;c.height=canvas.height+146
+    const ctx=c.getContext('2d')!
+    ctx.fillStyle='#faf5e5';ctx.fillRect(0,0,c.width,c.height)
+    ctx.drawImage(canvas,32,32)
+    ctx.fillStyle='#163e39';ctx.font='bold 31px serif'
+    ctx.fillText('之江  /  '+title,32,c.height-62,c.width-70)
+    ctx.fillStyle='#717968';ctx.font='16px system-ui'
+    ctx.fillText('求是之城    ·    ZHIJIANG    /    '+times[g.film?.cut.hours??g.journal.time],33,c.height-27,c.width-64)
+    return c
+  }
+  function postcard(title:string,mode:'walk'|'postcard'){
+    const link=document.createElement('a')
+    link.download='之江校区-'+title+'.png';link.href=capture(title,mode).toDataURL();link.click()
+  }
+  function nearest(){
+    return g.room?.name??[...buildings,{...clock,name:'钟楼'}].sort((a,b)=>dist(a,g)-dist(b,g))[0].name
+  }
+  return {draw,resize,sample,postcard,capture,nearest,
+    setLight(low:boolean){
+      lightMode=low;renderer.shadowMap.enabled=!low
+      // A material compiled with the shadow sampler must also be valid
+      // when the shadow map is disabled and enabled again.
+      resize(w,h)
+    }}
+}

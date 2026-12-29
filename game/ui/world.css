@@ -174,6 +174,29 @@ dialog.qs-world {
 .qs-world [data-world-area=yuquan] .qw-campus-art{color:#ffda7c}
 .qs-world [data-world-area=zhoushan] .qw-campus-art{color:#94dcff}
 .qs-world [data-world-area=huajiachi] .qw-campus-art{color:#ffbdcf}
+.qs-world [data-world-area=zhijiang] .qw-campus-art{color:#ffbb92}
+.qs-world [data-world-area=yiwu] .qw-campus-art{color:#8de4ef}
+.qs-world [data-world-area=yiwu] .qw-campus-name strong{font-size:1.1em}
+.qs-world:lang(en) .qw-tabs button{letter-spacing:0}
+.qs-world:lang(en) .qw-looks button{font-size:.94em}
+.qs-world:lang(en) .qw-steps{font-size:.92em}
+/* All five destinations fit beside the current campus at desktop size.
+   Keep the scrollable list and larger tap targets on narrow displays. */
+@container world (width >= 880px) and (height >= 670px){
+  .qs-world .qw-body:has(.qw-campus:nth-child(5)){padding-block:14px}
+  .qs-world .qw-trips:has(.qw-campus:nth-child(5)){gap:8px;margin-top:10px}
+  .qs-world .qw-trips:has(.qw-campus:nth-child(5)) .qw-campus{padding:8px 14px;gap:12px}
+  .qs-world .qw-trips:has(.qw-campus:nth-child(5)) .qw-campus-art{height:48px}
+  .qs-world .qw-trips:has(.qw-campus:nth-child(5)) .qw-row{gap:7px}
+  .qs-world .qw-trips:has(.qw-campus:nth-child(5)) button{padding-inline:12px}
+  .qs-world:lang(en) .qw-trips .qw-row button{padding-inline:9px;font-size:14px}
+  .qs-world .qw-trips+.qw-note{margin-top:10px}
+}
+@container world (width < 675px){
+  .qs-world:lang(en) .qw-tabs{gap:2px}
+  .qs-world:lang(en) .qw-tabs button{padding-inline:3px;font-size:clamp(11px,2.45cqw,14px)}
+  .qs-world:lang(en) .qw-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .qs-world .qw-fleet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .qs-world .qw-vehicle{display:flex;gap:14px;align-items:center;padding:14px;background:#92d5dc0d;border:1px solid var(--qw-line);border-radius:12px}
 .qs-world .qw-vehicle-art{width:40px;flex:none;color:#9bd7ef}

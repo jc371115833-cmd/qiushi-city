@@ -4,7 +4,7 @@ import { $, notify } from './widgets.js'
 // challenges or analytics behind a native dialog or on a suspended page.
 export function runScene({
   name, clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
-  update, drawMap, nearbyStop, stopped, entered, cinematic, shutter, ready,
+  update, drawMap, nearbyStop, stopped, entered, cinematic, shutter, ready, english = () => false,
 }) {
   const clamp = (dt, min, max) => Math.min(max, Math.max(min, dt))
   let previous = performance.now(),
@@ -51,10 +51,10 @@ export function runScene({
     render()
     if (photo) {
       const a = document.createElement('a')
-      a.download = '浙大' + name + '-' + $('#place').textContent + '.png'
+      a.download = (english?.() ? 'ZJU-' : '浙大' + name + '-') + $('#place').textContent + '.png'
       a.href = canvas.toDataURL('image/png')
       a.click()
-      notify('已保存校园照片')
+      notify(english?.() ? 'Campus photo saved' : '已保存校园照片')
     }
     if (++tick === 2) {
       if (document.documentElement.classList.contains('failed')) return

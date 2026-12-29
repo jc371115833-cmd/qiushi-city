@@ -39,18 +39,18 @@ function makeGuard(scene, walker) {
   }
 }
 
-function makeIndicator(hud, notify) {
+function makeIndicator(hud, notify, tr) {
   const button = hud.ownerDocument.createElement('button')
   button.type = 'button'
   button.className = 'glass'
   button.dataset.patrol = ''
-  button.title = '查看巡逻提示'
+  button.title = tr('查看巡逻提示', 'Patrol tips')
   Object.assign(button.style, {
     position: 'absolute', left: '50%', top: 'clamp(86px, 24%, 166px)', transform: 'translateX(-50%)',
     zIndex: '2', padding: '8px 12px', background: '#163247ed', color: '#fff',
     borderBottom: '3px solid #ffbd47', borderRadius: '10px', fontVariantNumeric: 'tabular-nums',
   })
-  button.onclick = () => notify('停车等巡逻员上前劝导，或转弯避开视线。追逐结束后可继续旅行。')
+  button.onclick = () => notify(tr('停车等巡逻员上前劝导，或转弯避开视线。追逐结束后可继续旅行。', 'Stop for the patrol or turn out of sight. You can travel again once the pursuit ends.'))
   hud.append(button)
   return button
 }
@@ -58,8 +58,9 @@ function makeIndicator(hud, notify) {
 // A foot patrol is dispatched only for separate, high-speed impacts in free play.
 // Advance after the player vehicle and position have been updated, never while a dialog is open.
 export function createPatrol({
-  scene, walker, hud, pos, people, colliders, surfaceHeight, permitted, notify, clear,
+  scene, walker, hud, pos, people, colliders, surfaceHeight, permitted, notify, clear, english = () => false,
 }) {
+  const tr = (zh, en) => english?.() ? en : zh
   const state = { heat: 0, cooling: 0, capture: 0, seen: false }
   const target = new Vector3(), step = new Vector3(), lastPosition = new Vector3()
   const reported = new WeakSet()
@@ -110,11 +111,11 @@ export function createPatrol({
     if (!guard?.root.visible) dispatch(previousCar)
     if (!state.heat) {
       lastPosition.copy(pos)
-      indicator ??= makeIndicator(hud, notify)
+      indicator ??= makeIndicator(hud, notify, tr)
       indicator.hidden = false
       if (!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
         indicator.animate?.([{ opacity: 0 }, { opacity: 1 }], 240)
-      notify('连续高速碰撞 · 巡逻员出动')
+      notify(tr('连续高速碰撞 · 巡逻员出动', 'Repeated impacts · Campus patrol alerted'))
     }
     raiseAlert(state, 24)
   }
@@ -193,7 +194,7 @@ export function createPatrol({
       stop = stop - dt < 1e-9 ? 0 : stop - dt
       if (!stop) {
         clear()
-        finish('劝导结束 · 请减速礼让')
+        finish(tr('劝导结束 · 请减速礼让', 'You can continue. Slow down and yield.'))
         return
       }
     } else {
@@ -204,18 +205,18 @@ export function createPatrol({
       const pace = Math.min(Math.abs(vehicle?.speed ?? speed), lastPosition.distanceTo(pos) / dt)
       lastPosition.copy(pos)
       const outcome = advancePursuit(state, observation, pace, dt)
-      if (outcome === 'escaped') return finish('已脱离追逐 · 可以继续旅行')
+      if (outcome === 'escaped') return finish(tr('已脱离追逐 · 可以继续旅行', 'Pursuit over · Travel available'))
       if (outcome === 'stopped') {
         stop = stopSeconds
         clear()
         halt(vehicle)
-        notify('巡逻员已拦停 · 请注意行人')
+        notify(tr('巡逻员已拦停 · 请注意行人', 'Stopped by patrol · Watch for pedestrians'))
       }
     }
-    const text = stop ? '停车劝导 · ' + Math.ceil(stop) + ' 秒'
-      : state.capture > 0 ? '即将拦停 · ' + Math.round(state.capture * 100) + '%'
-        : state.seen ? '巡逻追逐 · ' + Math.round(guard.root.position.distanceTo(pos)) + ' 米'
-          : '脱离视线 · ' + Math.floor(state.cooling / ESCAPE_TIME * 100) + '%'
+    const text = stop ? tr('停车劝导 · ', 'Stopped · ') + Math.ceil(stop) + tr(' 秒', ' s')
+      : state.capture > 0 ? tr('即将拦停 · ', 'Closing in · ') + Math.round(state.capture * 100) + '%'
+        : state.seen ? tr('巡逻追逐 · ', 'Patrol · ') + Math.round(guard.root.position.distanceTo(pos)) + tr(' 米', ' m')
+          : tr('脱离视线 · ', 'Out of sight · ') + Math.floor(state.cooling / ESCAPE_TIME * 100) + '%'
     if (indicator.textContent !== text) indicator.textContent = text
   }
 
@@ -223,6 +224,6 @@ export function createPatrol({
     tick, report,
     get active() { return state.heat > 0 },
     get stopped() { return stop > 0 },
-    blocked: () => stop ? '请等待停车劝导结束。' : state.heat ? '请先摆脱追逐，再旅行。' : undefined,
+    blocked: () => stop ? tr('请等待停车劝导结束。', 'Wait for the patrol stop to finish.') : state.heat ? tr('请先摆脱追逐，再旅行。', 'Travel is unavailable during a pursuit.') : undefined,
   }
 }

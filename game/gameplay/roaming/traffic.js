@@ -202,6 +202,10 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     const car = add(type, color, x, z, rot, false)
     available.push(car)
     car.name = name
+    if (type === 'm4' && routes.featured) {
+      car.campusLabel = routes.featured.campusLabel
+      car.plateLabel = routes.featured.plateLabel
+    }
     if (surfaceHeight(x, z) < 0)
       kit.box(x, -0.014, z, m.w + 0.59, 0.032, m.d + 0.52, 0x969b99, rot, 0xffffff, false)
   }

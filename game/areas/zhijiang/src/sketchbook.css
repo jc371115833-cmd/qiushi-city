@@ -1,0 +1,47 @@
+#panel .journal-links .summary{width:100%}
+#panel .journal-links button{flex:1;padding:9px 3px;font-size:14px}
+#panel.sketchbook{width:min(560px,100%)}
+.houses{display:grid;gap:6px;margin:12px 0 18px}
+.houses>div{display:flex;gap:5px}
+#panel .houses button{margin:0;min-height:46px}
+#panel .houses [data-house]{display:flex;align-items:center;gap:13px;flex:1;text-align:left;padding:9px 12px}
+.houses [data-house] span{min-width:27px;font:bold 17px Georgia,serif;color:white;text-align:center;background:var(--swatch);box-shadow:inset 0 0 0 1px #fffffe4d;border-radius:50%;line-height:27px}
+.houses small{margin-right:auto;color:#cfe4d6}
+.house-study{display:grid;grid-template-columns:39% 1fr;gap:16px;align-items:center;margin-bottom:17px}
+.house-study p{margin:5px 0 0}
+.house-study canvas,#hillside,.swatches canvas{display:block;width:100%;border-radius:6px}
+#panel.hill-print{width:min(806px,100%)}
+#hillside{margin-bottom:15px}
+#shade:has(.drawing){align-items:end;background:linear-gradient(0deg,#081e2394,transparent 39%);backdrop-filter:none}
+#stage:has(#panel.drawing:not(:empty)) #hud{visibility:hidden}
+#panel.drawing{width:min(502px,100%);padding:13px 16px 9px;text-align:center}
+#panel.drawing h2{margin:0 22px 11px 0;font:700 17px/1.4 "Microsoft Yahei",sans-serif}
+#panel.drawing .close{top:4px;right:3px;min-width:41px;min-height:41px}
+.swatches{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#panel .swatches button{margin:0;padding:4px;line-height:1.8;font-size:14px}
+#feedback{color:#ffe1a2;font-size:13px;margin-top:6px}
+@container stage (width < 455px){
+  .houses small{display:none}
+  .houses strong{margin-right:auto}
+  #panel .houses [data-house]{padding:7px;gap:8px}
+  #panel .houses [data-route]{padding:8px 10px}
+  #panel.drawing{padding:12px 8px}
+  #panel.drawing h2{font-size:15px}
+  #panel.sketchbook button{font-size:14px;padding:8px 7px}
+  #panel.sketchbook p{font-size:14px}
+  .house-study{gap:11px}
+}
+@container stage (height < 525px) and (width > 600px){
+  #shade:has(.drawing){justify-items:end;padding:7px}
+  #panel.drawing{width:min(37cqw,320px);padding:9px 7px 7px}
+  #panel.drawing h2{font-size:14px;margin-right:28px}
+  #panel .swatches button{font-size:12px;padding:2px}
+  .swatches{gap:4px}
+  #feedback{margin-top:4px;font-size:12px}
+  #panel.sketchbook h2,#panel.hill-print h2{font-size:20px;margin-bottom:4px}
+  .sketchbook p{font-size:13px}
+  #panel .houses button{min-height:39px;padding:4px 9px;font-size:14px}
+  .houses{margin:6px 0;gap:3px}
+  #panel.hill-print{max-width:490px;padding:10px 17px}
+  #hillside{margin-bottom:3px;max-height:calc(100cqh - 126px);object-fit:contain}
+}

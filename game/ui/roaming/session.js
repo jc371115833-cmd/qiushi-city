@@ -6,7 +6,7 @@ import { $, notify } from './widgets.js'
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, anchors, profile, spawn, missions, clock, clear, leave, day, blocked, activity,
-  shortcuts, apply, setMode, mode, playing, stats,
+  shortcuts, apply, setMode, mode, playing, stats, english = () => false,
 }) {
   function appearance() {
     setControlScheme(profile.state.keys)
@@ -20,13 +20,15 @@ export function campusSession({
     return missions.checkpoint?.() ?? 'ok'
   }
   const menu = createWorldMenu({
-    area, profile, apply: appearance, blocked, save: checkpoint, leave,
+    area, profile, english, apply: appearance, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
       clock.reset()
       if (open) stats?.update(performance.now(), false)
     },
-    abandon: () => missions.active ? '出发将放弃本次委托，已完成的纪录仍会保留。' : activity(),
+    abandon: () => missions.active ? (english?.()
+      ? 'Leaving ends this attempt. Your completed tasks will be saved.'
+      : '出发将放弃本次委托，已完成的纪录仍会保留。') : activity(),
     map: () => apply('map'), garage: () => apply('garage'), help: () => apply('how'),
     tasks: () => apply('missions'), anchor: () => spawn.open(),
   })
@@ -61,7 +63,9 @@ export function campusSession({
     }, true)
   }
   const travel = document.createElement('button')
-  travel.textContent = '旅行'
+  const travelLabel = () => { travel.textContent = english?.() ? 'Travel' : '旅行' }
+  travelLabel()
+  $('#atlas').addEventListener('beforetoggle', travelLabel)
   travel.id = 'worldTravel'
   travel.onclick = () => {
     $('#atlas').close()
@@ -92,7 +96,7 @@ export function campusSession({
     menu,
     enter() {
       const status = profile.visit()
-      if (status === 'blocked') notify('此浏览器未允许存档，本次仍可游玩')
+      if (status === 'blocked') notify(english?.() ? 'Saving is unavailable. You can still play.' : '此浏览器未允许存档，本次仍可游玩')
       profile.refresh()
       appearance()
       // Direct links finish mounting the vehicle synchronously. An open
