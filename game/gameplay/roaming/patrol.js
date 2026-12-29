@@ -169,12 +169,18 @@ export function createPatrol({
     return { seen, near: seen && closest < reach, closest }
   }
 
-  function finish(message) {
+  function reset() {
     stop = stalled = 0
     sinceImpact = Infinity
     clearAlert(state)
     if (guard) guard.root.visible = false
-    indicator.hidden = true
+    if (indicator) indicator.hidden = true
+    previousCar = undefined
+    previousSpeed = 0
+  }
+
+  function finish(message) {
+    reset()
     notify(message)
   }
 
@@ -220,7 +226,7 @@ export function createPatrol({
   }
 
   return {
-    tick, report,
+    tick, report, reset,
     get active() { return state.heat > 0 },
     get stopped() { return stop > 0 },
     blocked: () => stop ? '请等待停车劝导结束。' : state.heat ? '请先摆脱追逐，再旅行。' : undefined,

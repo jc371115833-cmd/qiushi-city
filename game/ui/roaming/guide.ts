@@ -1,0 +1,52 @@
+import {keyLabel,onControlChange} from '../../engine/controls'
+import {guideIntro,guideTable,guideControls} from '../guide'
+import {icon} from '../icons'
+
+function keys(){
+  return guideTable([
+    ['步行与互动',['WASD','或用方向键移动'],['Shift','按住奔跑'],['空格','跳跃，持球时蓄力投篮'],
+      ['E','交谈、进门或捡球'],['X','使用加速包'],['G','和路人打招呼'],[keyLabel('punch'),'挥拳'],['L','飞踢']],
+    ['驾驶与骑行',[keyLabel('mount'),'上下车船、接管车流或扶起单车'],['W / S','加速、倒车或倒划'],['A / D','转向'],['空格','制动'],['R','就近复位']],
+    ['镜头与起点',['鼠标','移动环视，滚轮调整距离'],['反引号','按数字 1 左侧的键锁定或释放鼠标'],
+      [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 航拍'],
+      ['6','人像近景，拖动构图'],['P','拍照'],[keyLabel('hideHud'),'显示或隐藏界面'],[keyLabel('pin'),'将步行位置设为本校起点'],
+      ['Esc','先退出全屏，再按可返回或暂停']],
+    guideControls('打开地图找车'),
+  ])
+}
+
+export function bindGuide(){
+  const panel=document.querySelector<HTMLDialogElement>('#guide')!
+  const tips=panel.querySelector<HTMLElement>('.guide')!
+  const heading=panel.querySelector<HTMLElement>('.bar')!
+  heading.innerHTML='<h2>操作指南</h2><button class="close" aria-label="关闭">'+icon('close')+'</button>'
+  panel.setAttribute('data-qs-ui','')
+  heading.insertAdjacentHTML('afterend',guideIntro(tips.dataset.title!,tips.dataset.description!))
+  const group=document.createElement('div')
+  group.style.display='contents'
+  const refresh=()=>{group.innerHTML=keys()}
+  refresh()
+  onControlChange(refresh)
+  const mobile=matchMedia('(pointer:coarse)').matches
+  if(!mobile)tips.prepend(group)
+  tips.insertAdjacentHTML('beforeend',`
+    <article class="key-card"><h3>触屏操作</h3>
+      <p>左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可以自由移动，切回步行后回到人物所在位置。</p>
+      <p>点小地图找地点、楼宇、车辆或跨校旅行。点右上角暂停可查看任务、换装、调整设置或回标题。</p>
+    </article>
+    <article class="key-card"><h3>赶路与探索</h3>
+      <p>室外用加速包可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充一包，最多三包。</p>
+      <p>从楼宇门口步行进出，或按 E 进入、离开。沿门厅指示牌走，按 4 / 5 可去两侧房间。</p>
+      <p>地图「找车」可选郭少的 M4 和五款超跑。按 2 看驾驶舱。车速够快时能撞倒单车、树木、路灯和电线杆。</p>
+    </article>
+    <article class="key-card"><h3>课间篮球</h3>
+      <p>前往球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</p>
+    </article>`)
+  if(mobile)tips.append(group)
+  document.getElementById('help')!.onclick=()=>{
+    panel.showModal()
+    panel.scrollTop=0
+  }
+  panel.querySelector<HTMLButtonElement>('.close')!.onclick=()=>panel.close()
+  panel.onclick=e=>{if(e.target===panel&&!panel.matches(':hover'))panel.close()}
+}

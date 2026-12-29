@@ -2,6 +2,8 @@ import './welcome.css'
 import './studio.css'
 import {preset} from '../../../../platform/identity'
 import {openProfile,type Profile} from '../../../../gameplay/profile'
+import {lastArea} from '../../../../gameplay/travel'
+import {readLocal} from '../../../../platform/storage'
 import {graphics,qualityLabels,setGraphics,type Graphics,skies,type Climate} from '../../../../platform/graphics'
 import {destinations,type Link} from './directory'
 import {icon} from './symbols'
@@ -87,11 +89,16 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   }
   function home(){
     root.className='q-home q-landscape'
+    const last=offline?null:readLocal(lastArea)
+    const recent=cards.find(c=>c.id===last&&c.state==='open')
+    const resume=recent?.href?new URL(recent.href,location.href):null
+    if(resume&&recent)resume.searchParams.set('resume',recent.id)
     root.innerHTML=header(mark)+`<div class="q-home-copy">
       <div class="q-overline">GTA <i></i> AFTER CLASS</div>
       <h1 tabindex="-1">求是之城</h1>
       <div class="q-caption">浙江大学校园漫游</div>
       <a id="q-enter" class="q-primary" href="${returning()?'#campuses':'#studio'}">进入校园 ${icon('arrow')}</a>
+      ${resume&&recent?`<a id="q-resume" class="q-shortcut" href="${esc(resume.href)}">${icon('rotate')}继续上次 · ${esc(recent.name)}</a>`:''}
     </div><footer class="q-footer"><span>非官方校园游戏 <i></i> 单人探索</span>${point('杭州 · 紫金港校区南大门')}</footer>`
   }
   function select(){
@@ -118,6 +125,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       ${open?`<nav aria-label="选择玩法" class="q-activities">${activities.map((a,i)=>`<button data-plan="${i}">${a[1]}</button>`).join('')}</nav>
         <p id="q-explain"></p>
         <a class="q-primary" id="q-play">进入玉泉 ${icon('arrow')}</a>
+        <a class="q-shortcut" id="q-campus-menu" href="?campus=yuquan">${icon('pin')}校区主菜单</a>
         <label class="q-portrait-setting"><input type="checkbox" id="q-portrait" ${portraitMode?'checked':''}> 竖屏游玩</label>`:
         `<b class="q-closed">${icon('lock')} ${c.state==='web'?'网页版开放':'暂未开放'}</b>
         <p>${info}</p><a class="q-primary" href="#campuses">返回选择校区 ${icon('arrow')}</a>`}

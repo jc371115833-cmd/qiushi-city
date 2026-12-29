@@ -63,6 +63,8 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog},offline=f
         await page.locator('#start[open]').waitFor()
         assert.equal(await page.locator('html').getAttribute('data-graphics'),'high')
         assert.equal(await page.locator('html').getAttribute('data-sky'),'rain')
+        await click('#title [data-home-setup]')
+        await page.locator('#faces [data-face="2"]').waitFor()
         assert.equal(await page.locator('[data-face="2"]').getAttribute('aria-pressed'),'true')
         await click('#begin')
         await page.waitForFunction(()=>!!document.fullscreenElement)

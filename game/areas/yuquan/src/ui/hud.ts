@@ -1,3 +1,4 @@
+import {gauge,updateClock} from '../../../../ui/hud/shell'
 import {keyLabel,getControlScheme} from '../../../../engine/controls'
 import {viewport} from '../../../../platform/viewport'
 import {theatrePlan} from './map/theatreMap'
@@ -24,7 +25,7 @@ import {Cartography} from './map/map'
 import {type V2,dist,clamp,heading,wrap,sin,cos,max,min,abs} from '../math'
 import {forkGuide,forkHint} from './games/forkHud'
 import {JOBS,JOB_TARGET,rides} from '../content'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 import {eyeBoard,entryU,medical,inClinic,inWard} from '../world/buildings/clinic'
 import {MAIN_COURT,COURTS,nearCourt} from '../activities/sports/hoops'
 import {groundY} from '../world/relief'
@@ -41,7 +42,7 @@ import {insideYishan,yBase,yDeck,yLocal,front as yFront} from '../world/dining/y
 import {serving,coffee,inDiner,interior as dineLocal} from '../world/dining/dining'
 import type {Event} from '../state'
 import {el,bar,update,wipe} from './ui'
-import {timeOfDay,duration,meters} from '../format'
+import {duration,meters} from '../format'
 
 const key=(k:string)=>`<kbd>${k}</kbd>`
 const bind=(k:string,t:string)=>`<div>${key(k)}${t}</div>`
@@ -147,7 +148,7 @@ export class Hud{
     el('hud').classList.toggle('driver-view',seated&&abs(wrap(this.rig.yaw-p.yaw))<.31&&this.rig.pitch>-.03&&this.rig.pitch<.75)
     el('hud').classList.toggle('first-person',g.cameraMode===2)
     const sceneHour=g.overrideHour??g.hour
-    update(el('clock'),icon(sceneHour<6||sceneHour>=19?'moon':'sun',16)+timeOfDay(sceneHour))
+    updateClock(el('clock'),sceneHour,true)
     el('hud').classList.toggle('downhill',!!a?.descent)
     el('hud').classList.toggle('ollie',!!a?.descent?.cue&&p.grounded)
     el('hud').classList.toggle('cycling',!!a?.climb)
@@ -381,7 +382,9 @@ export class Hud{
     if(isDriving){
       const km=Math.round(g.currentSpeed*3.6),slope=r?slopeReading(p):0
       const hill=abs(slope)>=2?`<em class="grade-meter ${slope>0?'up':'down'}">${slope>0?'↗':'↘'} ${abs(slope)}%</em>`:''
-      update(el('drive'),`<div class="gauge">${hill}<strong>${r?rides[r].name:'纸翼滑翔'}</strong><span><b>${km}</b><i>${p.speed<-.44?'R':p.sliding?'DRIFT':p.boosting?'BOOST':''} KM/H</i></span><p>${icon(a?.descent?'book':'bolt',17)}<span class="fuel">${Array.from({length:a?.descent?totalPages:14},(_,i)=>`<i class="${(a?.descent?i<a.descent.count:p.boost>i*100/14)?'on':''}"></i>`).join('')}</span></p></div>`)
+      const mode=p.speed<-.44?'R':p.sliding?'DRIFT':p.boosting?'BOOST':''
+      const meter=`<p>${icon(a?.descent?'book':'bolt',17)}<span class="fuel">${Array.from({length:a?.descent?totalPages:14},(_,i)=>`<i class="${(a?.descent?i<a.descent.count:p.boost>i*100/14)?'on':''}"></i>`).join('')}</span></p>`
+      update(el('drive'),gauge(km,r?rides[r].name:'纸翼滑翔',mode,hill,meter))
     }else update(el('drive'),'')
     update(el('tips'),isDriving||touch||a?'':(g.introTime>25?
       bind('Shift','奔跑')+bind('空格','跳跃')+bind('Q','纸飞机')+bind(keyLabel('garage'),'叫车'):

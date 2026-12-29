@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>海宁国际校区 · 道路预览</title>
+    <style>
+      body {
+        margin: 0;
+        background: #ccdeef;
+        color: #fff;
+        font: 15px system-ui;
+      }
+      canvas {
+        display: block;
+      }
+      #camera-nav {
+        position: fixed;
+        bottom: 4%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 92%;
+        background: #132e32ed;
+        padding: 12px;
+        border-radius: 14px;
+        text-align: center;
+      }
+      #camera-nav button {
+        font: inherit;
+        padding: 10px;
+        border: 0;
+        border-radius: 8px;
+        margin: 2px;
+        cursor: pointer;
+      }
+      #camera-nav button[aria-pressed='true'] {
+        background: #ffdb93;
+      }
+      p {
+        margin: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-boot>
+      <p data-boot-status role="status">正在载入海宁校区</p>
+      <button hidden data-boot-retry>重新载入</button>
+      <!-- area-links -->
+    </div>
+    <nav id="camera-nav" aria-label="校园视角">
+      <p>海宁国际校区 · 道路预览</p>
+      <div id="views"></div>
+      <p>拖动旋转 · 双指或右键平移 · 滚轮或捏合缩放</p>
+      <button hidden data-switch-area></button>
+    </nav>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

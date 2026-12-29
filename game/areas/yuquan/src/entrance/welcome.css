@@ -1,5 +1,5 @@
-@font-face{font-family:QBrush;src:url('../fonts/brush.woff2') format('woff2');font-display:swap}
-@font-face{font-family:QRace;src:url('../fonts/race.ttf') format('truetype');font-weight:800;font-display:swap}
+@font-face{font-family:QBrush;src:url('../../../../assets/fonts/brush.woff2') format('woff2');font-display:swap}
+@font-face{font-family:QRace;src:url('../../../../assets/fonts/race.ttf') format('truetype');font-weight:800;font-display:swap}
 html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!important}
 .q-landing body{touch-action:auto}
 #welcome{--ink:#102f35;--jade:#125e58;--gold:#ffdc63;--paper:#f7f7f1;--edge:clamp(22px,5.2vw,108px);position:fixed;inset:0;overflow:auto;color:var(--ink);background-color:var(--paper);font:16px/1.45 'Microsoft YaHei UI','PingFang SC',system-ui,sans-serif;color-scheme:light;display:flex;flex-direction:column;isolation:isolate;overscroll-behavior:contain}
@@ -49,6 +49,12 @@ html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!importan
 #welcome .q-activities button[aria-pressed=true]{color:var(--gold);background:#113831bf;border-color:var(--gold)}
 #welcome .q-portrait-setting{margin-left:1em;font-size:13px;display:none}
 #welcome .q-portrait-setting input{accent-color:var(--gold)}
+#welcome .q-shortcut{color:#fff;background:#102727b8;border:1px solid #ffffff7d;border-radius:24px;font-size:14px;padding:10px 16px;margin-left:12px;white-space:nowrap}
+#welcome .q-shortcut:hover{background:#18413e}
+@media(max-width:650px){
+  #welcome #q-resume{display:flex;width:max-content;margin:10px 0 0}
+  #welcome #q-campus-menu{padding:8px 10px;margin-left:5px;font-size:12px}
+}
 #welcome.q-zhijiang{--image:url('./zhijiang.webp')}
 #welcome.q-haining{--image:url('./haining.webp')}
 #welcome.q-preview-area:is(.q-zhoushan,.q-xixi,.q-huajiachi){background:#102931}

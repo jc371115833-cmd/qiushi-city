@@ -48,6 +48,6 @@ npx tsx --test areas/yuquan/tests/directory.test.ts
 npm run test:browser -- finder
 ```
 
-[搜索测试](../../game/areas/yuquan/tests/directory.test.ts) 在原点附近断言「古茗」优先命中地点 69。匹配分相同时按距离排序，站在北门店旁再搜时，78 会排在前面。[浏览器专项](../../game/areas/yuquan/tools/qa/finder-check.mjs) 成功时会看到 `PASS finder`。若缺浏览器，按[浏览器实测](../how-to/testing.md#浏览器实测)准备环境。停止开发服务可回到第一个终端按 Ctrl+C。
+[搜索测试](../../game/areas/yuquan/tests/directory.test.ts) 在原点附近断言「古茗」优先命中地点 69。匹配分相同时按距离排序，站在北门店旁再搜时，78 会排在前面。[浏览器专项](../../game/areas/yuquan/tools/qa/finder-check.mjs) 成功时会看到 `PASS yuquan:finder`。若缺浏览器，按[浏览器实测](../how-to/testing.md#浏览器实测)准备环境。停止开发服务可回到第一个终端按 Ctrl+C。
 
 **下一步**　若结果错误，从[地名与别名](../../game/areas/yuquan/src/navigation/directory.ts)查搜索排序，从[地点数据](../../game/areas/yuquan/src/world/places.ts)查实际落点。结果正确但按键或列表异常时查[搜索界面](../../game/areas/yuquan/src/ui/finder.ts)。先补一条能复现问题的断言，再按[修改地图](../how-to/modify-map.md)和[贡献流程](../../CONTRIBUTING.md#验证与提交)完成验证。

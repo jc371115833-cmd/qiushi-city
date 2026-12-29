@@ -1,0 +1,286 @@
+/* Layout is in the logical stage. The same breakpoints apply when a phone
+   is rotated by CSS instead of the operating system. */
+#hud {
+  --gap: clamp(17px, 2.16cqw, 42px);
+  --safe-l: max(var(--gap), var(--inset-l));
+  --safe-t: max(var(--gap), var(--inset-t));
+  --safe-r: max(var(--gap), var(--inset-r));
+  --safe-b: max(var(--gap), var(--inset-b));
+  --hud-surface: #102431e6;
+  --tool-size: 40px;
+  --tool-gap: 9px;
+  --radar: clamp(148px, 14cqw, 225px);
+  --radar-stroke: 4px;
+  --sheet: 36cqw;
+  --t: clamp(50px, 8.3cqmin, 72px);
+  pointer-events: none;
+  color: var(--qs-paper);
+  font: 16px/1.45 var(--qs-font);
+  background: linear-gradient(0deg, #06192352, transparent 22%, transparent 77%, #0619231a);
+}
+#hud button, #hud a { pointer-events: auto }
+#hud svg { flex-shrink: 0; vertical-align: middle; pointer-events: none }
+:where(#hud) kbd {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font: 700 13px/1 Arial, 'Microsoft YaHei', sans-serif;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 5px;
+  background: #eff5f3;
+  color: var(--qs-ink);
+  border: 0;
+  border-radius: 4px;
+  border-bottom: 2px solid #a6b8b9;
+  flex-shrink: 0;
+}
+#hud[inert], #hud.off, body:has(#start[open]) #hud[data-roaming] { visibility: hidden }
+
+/* A mission, route or challenge owns this card. Contents update independently
+   of the map and maintain the original action and keyboard binding. */
+.top-left {
+  position: absolute;
+  left: var(--safe-l);
+  top: var(--safe-t);
+  width: min(370px, var(--sheet));
+  z-index: 3;
+}
+.hud-task {
+  display: flex;
+  text-align: left;
+  white-space: normal;
+  background: linear-gradient(105deg, #0e202cf2 40%, #122936db);
+  box-shadow: 0 4px 19px #091d2d20;
+  border-left: 4px solid var(--qs-yellow);
+  border-radius: 3px 11px 11px 3px;
+  gap: 13px;
+  padding: 13px 18px 13px 12px;
+  justify-content: flex-start;
+  max-width: 100%;
+  color: var(--qs-paper);
+}
+.hud-task:hover { background: var(--qs-ink) }
+.hud-task > i { color: var(--qs-yellow); display: grid; place-items: center; flex-shrink: 0; min-width: 36px }
+#hud .hud-task > i svg { width: 28px; height: 28px }
+.hud-task div { min-width: 0 }
+.hud-task strong { font-size: 17px; display: flex; align-items: center; gap: 9px; line-height: 1.35; font-weight: 850 }
+.hud-task strong span { font-size: 13px; color: var(--qs-yellow); white-space: nowrap }
+.hud-task small {
+  font: 500 13px/1.45 var(--qs-font);
+  display: block;
+  color: #d4e5eb;
+  margin-top: 4px;
+  letter-spacing: normal;
+}
+#task b { font: 800 25px/.94 Race,sans-serif; letter-spacing: .02em; color: var(--qs-yellow); margin-left: auto }
+#task .urgent { color: #ff816b }
+#hud .hud-task kbd { font-size: 11px; height: 18px; min-width: 19px; background: #ffffff29; color: white; border-color: #ffffff25 }
+
+/* Keep camera and pause fixed. Extra actions take a separate row. */
+.hud-tools, .hud-tools .tools, .top-readout, .top-readout > span {
+  display: flex;
+  align-items: center;
+  gap: var(--tool-gap);
+}
+.hud-tools {
+  position: absolute;
+  right: var(--safe-r);
+  top: var(--safe-t);
+  z-index: 4;
+}
+#touch-bar { position: absolute; top: calc(100% + var(--tool-gap)); right: 0 }
+#hud .tool {
+  display: grid;
+  place-items: center;
+  width: var(--tool-size);
+  height: var(--tool-size);
+  background: #10202dd9;
+  border: 1px solid #ffffff4d;
+  border-radius: 50%;
+  color: var(--qs-paper);
+  box-shadow: 0 3px 12px #0c12142b;
+}
+#hud .tool:is(:active, [aria-pressed=true]) { color: var(--qs-ink); background: var(--qs-yellow); border-color: transparent }
+@media (hover: hover) {
+  #hud .tool:hover { color: var(--qs-ink); background: var(--qs-yellow); border-color: transparent }
+}
+.top-readout {
+  gap: 13px;
+  background: var(--hud-surface);
+  border-radius: 26px;
+  height: var(--tool-size);
+  padding: 0 17px;
+  border: 1px solid #ffffff33;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.top-readout > i { height: 14px; border-left: 1px solid #ffffff4d }
+.top-readout > span { gap: 7px }
+#clock {
+  height: 100%;
+  font: inherit;
+  color: inherit;
+  gap: 7px;
+  border-radius: 6px;
+}
+#clock:hover { color: var(--qs-yellow) }
+.top-readout .points { color: var(--qs-yellow) }
+#score { font-weight: 750 }
+
+/* The canvas is always square. Its backing resolution stays independent of
+   CSS scale and of the WebGL renderer's adaptive drawing budget. */
+#lower-left {
+  position: absolute;
+  left: var(--safe-l);
+  bottom: max(var(--safe-b), 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: var(--radar);
+  z-index: 2;
+}
+.hud-radar {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--qs-ink);
+  border-radius: 50%;
+  position: relative;
+  border: var(--radar-stroke) solid var(--qs-paper);
+  box-shadow: 0 4px 18px #07151a70, 0 0 0 2.5px #081923e0;
+}
+.hud-radar:hover { border-color: var(--qs-yellow) }
+.hud-radar canvas { position: absolute; width: 100%; height: 100%; border-radius: 50%; top: 0; left: 0 }
+.map-key {
+  font: bold 12px Arial;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  background: var(--qs-ink);
+  border: 1px solid #fff9;
+  color: white;
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+.hud-place {
+  display: block;
+  max-width: calc(100% + 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--qs-paper);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 2px 5px #0008;
+  padding: 5px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: #11242ce0;
+  letter-spacing: .045em;
+}
+
+/* Shared interaction targets and secondary hints. */
+.hud-context, #prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 28px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: min(82cqw, 100cqw - var(--safe-l) * 2 - var(--radar) * 2 - 28px);
+  text-align: center;
+}
+.hud-context { width: max-content; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; z-index: 2 }
+.hud-context button, #prompt .prompt-card {
+  background: var(--hud-surface);
+  border: 1px solid #ffffff30;
+  color: var(--qs-paper);
+  padding: 9px 16px 9px 11px;
+  border-radius: 8px;
+  box-shadow: 0 3px 8px #1426324a;
+  gap: 9px;
+  white-space: normal;
+  line-height: 1.4;
+  font-size: 16px;
+  font-weight: 700;
+}
+.hud-context button:hover { background: #203545 }
+#hud .hud-context kbd { background: var(--qs-yellow); border-color: #d8ae33; font-size: 15px; height: 26px; min-width: 27px }
+#prompt { bottom: calc(var(--safe-b) + 85px); max-width: min(57cqw, 510px) }
+#prompt .prompt-card { font-size: 14px; font-weight: 500; padding: 9px 16px; display: flex; align-items: center; justify-content: center }
+#prompt b { color: var(--qs-yellow) }
+
+#drive {
+  position: absolute;
+  right: var(--safe-r);
+  bottom: var(--safe-b);
+  text-align: right;
+  font-size: 14px;
+}
+.gauge { text-shadow: 0 2px 8px #051d29a6; min-width: 195px; position: relative; padding: 12px 8px 9px 0 }
+.gauge::before { content: ""; position: absolute; inset: -2px -58px -12px -10px; background: linear-gradient(-90deg, #051522a1 26%, #122d3900); z-index: -1 }
+.gauge .vehicle-name { font-size: 14px; font-weight: 700; letter-spacing: .08em }
+.gauge .speed { display: flex; align-items: flex-end; justify-content: flex-end; gap: 12px; line-height: 1 }
+.gauge .speed strong { font: 800 69px/.94 Race,Impact,sans-serif; color: white; letter-spacing: -.025em }
+.gauge .speed i { display: flex; flex-direction: column; align-items: end; gap: 4px; margin-bottom: 3px; font: 800 17px/1 Race,sans-serif; white-space: nowrap }
+.gauge > p { margin-top: 9px; display: flex; gap: 5px; align-items: center; justify-content: flex-end; color: var(--qs-yellow) }
+.gauge .fuel { width: 144px; display: flex; gap: 3px; transform: skew(-20deg) }
+.fuel i { display: block; flex: 1; height: 10px; background: #ffffff58 }
+.fuel .on { background: var(--qs-yellow); box-shadow: 0 0 4px #e69e0030 }
+
+@container (max-width: 1080px) {
+  #hud { --tool-gap: 8px; --sheet: 37cqw }
+  .hud-task { padding: 11px 14px 11px 9px; gap: 8px }
+  .hud-task > i { min-width: 30px }
+  #hud .hud-task > i svg { width: 24px; height: 24px }
+  .hud-task strong { font-size: 15px }
+  #task b { font-size: 22px }
+  .hud-task small { font-size: 12px }
+  .hud-place { font-size: 14px }
+  .top-readout { font-size: 14px; gap: 10px }
+}
+@container (max-height: 596px) and (orientation: landscape) {
+  #hud { --gap: 13px; --radar: 102px; --radar-stroke: 3px; --tool-size: 36px; --tool-gap: 6px }
+  #hud .tool svg { width: 17px; height: 17px }
+  .hud-task { padding: 7px 11px; gap: 6px }
+  .hud-task > i { min-width: 20px }
+  #hud .hud-task > i svg { width: 18px; height: 18px }
+  .hud-task strong { font-size: 14px }
+  .hud-task small { font-size: 11px; margin-top: 2px }
+  #task b { font-size: 18px }
+  .top-readout { font-size: 12px; padding: 0 12px }
+  #lower-left { gap: 6px }
+  .hud-place { font-size: 12px; padding: 3px 7px }
+  .hud-context { bottom: calc(var(--safe-b) + 8px) }
+  #prompt { bottom: calc(var(--safe-b) + 55px); max-width: 46cqw }
+  .hud-context button, #prompt .prompt-card { padding: 7px 10px; font-size: 12px }
+  #hud .hud-context kbd { font-size: 12px; min-width: 19px; height: 19px }
+  .gauge .speed strong { font-size: 52px }
+  .gauge .vehicle-name { font-size: 12px }
+  .gauge .fuel { width: 104px }
+}
+@container (orientation: portrait) {
+  #hud { --gap: 14px; --sheet: min(52cqw, 340px); --tool-size: 36px; --radar: clamp(86px, 21cqw, 123px); --radar-stroke: 2px }
+  .hud-task { padding: 10px 12px; gap: 5px }
+  .hud-task > i { min-width: 20px }
+  #hud .hud-task > i svg { width: 19px; height: 19px }
+  .hud-task strong { font-size: 14px; gap: 6px }
+  #task b { font-size: 18px }
+  .hud-task small { font-size: 11px }
+  .hud-tools { flex-direction: column; align-items: flex-end }
+  .top-readout { height: 31px; padding: 0 9px; gap: 7px; font-size: 12px; justify-content: center }
+  .top-readout span svg { width: 14px; height: 14px }
+  .top-readout > span, #clock { gap: 4px }
+  #lower-left { bottom: auto; top: calc(var(--safe-t) + 102px); gap: 7px }
+  .hud-place { font-size: 11px; padding: 4px 7px }
+  .hud-context { max-width: 88cqw }
+  .hud-context button { font-size: 14px; padding: 9px 16px }
+  #prompt { max-width: 84cqw; width: max-content }
+  #prompt .prompt-card { padding: 8px 11px; font-size: 12px }
+}
+@container (max-width: 360px) and (orientation: portrait) {
+  #hud { --gap: 10px; --tool-gap: 6px }
+  .hud-task strong { font-size: 13px }
+  .hud-task small { font-size: 10px }
+  .top-readout .points svg { display: none }
+}

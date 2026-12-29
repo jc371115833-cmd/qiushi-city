@@ -1,5 +1,7 @@
 import type {SaveStatus} from '../platform/storage'
 
+export const lastArea='qiushi.last-area.1'
+
 // These are public stop names, never world coordinates or deployment URLs.
 // Each destination resolves the ID against its own checked walkable points.
 export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>={

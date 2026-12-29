@@ -5,7 +5,7 @@ import type {Game} from '../game'
 import {PLACES} from '../world/places'
 import {dist} from '../math'
 import {el,update} from './ui'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 import './styles/life.css'
 
 const choice=(action:string,text:string,primary=false,caption='')=>

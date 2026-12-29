@@ -6,6 +6,10 @@
 
 本项目独立制作，人物、剧情和驾驶规则均为虚构。实景照片、街景、视频与商业地图影像用于观察和比对，不随游戏分发。请勿将其加入可下载的素材或源码。
 
+## 海宁开发预览
+
+[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路预览](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁预览加载。不进入游戏发布包。
+
 ## 随游戏使用的资源
 
 [校园大厅](../../game/areas/yuquan/src/entrance/) 的四张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)，海宁参考[国际校区湖畔](https://www.intl.zju.edu.cn/index.php/en/news/11818)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。四个已开放校区的选区卡片使用本游戏实机截图。参考网页的照片不随包分发。
@@ -29,7 +33,7 @@
 | [场景模型](../../game/areas/yuquan/src/art/)和[题字数据](../../game/areas/yuquan/src/data/inscription.json) | 项目以代码构建楼体、树木、标牌、轻量人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
 | [纹理](../../game/areas/yuquan/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。`faces.webp`、`kittens.webp`、`garage.webp` 和 `outfits.webp` 分别由项目中的人物、猫、载具和服装模型渲染 |
 | [音频](../../game/areas/yuquan/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/areas/yuquan/src/client/sound.ts) 实时合成 |
-| [字体](../../game/areas/yuquan/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/areas/yuquan/licenses/brush-lic.txt)和 [Barlow 许可](../../game/areas/yuquan/licenses/race-lic.txt)，均为 SIL OFL 1.1 |
+| [字体](../../game/assets/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/assets/fonts/brush-lic.txt)和 [Barlow 许可](../../game/assets/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
 
 ### 渲染依赖与文档图片
 

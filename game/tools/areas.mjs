@@ -101,10 +101,14 @@ export function linksFor(area,catalog){
   })
 }
 
+// Included by the packer in both modes, outside the browser import graph.
+export const sharedLicenses=['assets/fonts/brush-lic.txt','assets/fonts/race-lic.txt']
+
 // Generate a single notice from the same ordered inputs for the site and download.
 export function notices(catalog,root=gameDir){
   const {version}=JSON.parse(read(join(root,'package.json')))
   const parts=[read(join(root,'NOTICE.txt')),read(join(root,'../LICENSE')),read(new URL('../LICENSE',import.meta.resolve('three')))]
+  for(const file of sharedLicenses)parts.push(read(localPath(root,file)))
   for(const {dir} of catalog.areas){
     parts.push(read(localPath(root,dir+'/NOTICE.txt')))
     const folder=dir+'/licenses'

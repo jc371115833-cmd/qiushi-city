@@ -1,7 +1,7 @@
 import type {StackRun} from '../../activities/delivery/loader'
 import type {Player} from '../../state'
 import {clamp,abs} from '../../math'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 export function forkGuide(r:StackRun,p:Player,touch:boolean){
   const gap=r.gap(p),angle=r.direction(p),docked=r.ready(p)

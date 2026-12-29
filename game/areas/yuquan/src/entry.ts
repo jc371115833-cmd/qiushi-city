@@ -1,6 +1,6 @@
 // Keep the full 3D world out of the welcome and campus selection screens.
 const params=new URLSearchParams(location.protocol==='file:'&&location.hash.startsWith('#play?')?location.hash.slice(6):location.search)
-const game=params.get('campus')==='yuquan'||params.get('travel')==='yuquan'||(import.meta.env.DEV&&params.has('inspect'))
+const game=params.get('campus')==='yuquan'||params.get('travel')==='yuquan'||params.get('resume')==='yuquan'||(import.meta.env.DEV&&params.has('inspect'))
 async function play(options:URLSearchParams,fromLobby=false,profile?:import('../../../gameplay/profile').Profile){
   const address=location.href
   // Returning to the lobby via browser history also tears down the renderer.

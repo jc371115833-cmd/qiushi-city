@@ -2,7 +2,7 @@ import {type Game,ESCAPE_TIME} from '../../game'
 import type {Patrol} from '../../state'
 import {clamp,dist,heading,max,PI,type V2,type Point} from '../../math'
 import {bar,el,update} from '../ui'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 type Screen=(v:V2)=>Point
 const tint=(v:Patrol)=>v.visible?'#ff5943':v.mode==='search'?'#ffcc51':'#ff924b'

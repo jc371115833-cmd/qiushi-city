@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {photographDragonfly} from '../pond.mjs'
 import {startSession} from '../../../../tools/live.mjs'
 
 const {browser,url,close}=await startSession('huajiachi')
@@ -19,8 +20,7 @@ try{
     await page.locator('.lilyPond').waitFor()
     await page.locator('.gameTools .clue').click()
     for(let shot=0;shot<=stage;shot++){
-      await page.waitForFunction(()=>document.querySelector('.aim')?.getAttribute('fill')==='#ffdf698a')
-      await page.keyboard.press('Space')
+      await photographDragonfly(page)
       // A shot has a short cooldown in game time. The next target is distinct.
       await page.waitForTimeout(750)
     }

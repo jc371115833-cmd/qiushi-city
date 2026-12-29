@@ -1,3 +1,4 @@
+import { stickAxes } from '../engine/controls/pointer'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -59,6 +60,19 @@ test('驾驶方向键与摇杆不会叠加，步行时可保留方向键看镜�
   keys.clear()
   const reverse = moveAxes(keys, -0.5, -0.95, true)
   assert(reverse.x < 0 && reverse.x > -0.5 && reverse.forward === -1)
+})
+
+test('四校摇杆共享圆形死区，斜向推到底仍是单位速度，前进与屏幕上方一致', () => {
+  for (const radius of [28, 50, 68]) {
+    const input = (dx: number, dy: number) => stickAxes(radius * dx, radius * dy, radius)
+    assert.deepEqual(input(0, 0), { x: 0, forward: 0 })
+    assert.deepEqual(input(-0.05, 0.05), { x: 0, forward: 0 })
+    assert.deepEqual(input(0, -1), { x: 0, forward: 1 })
+    const diagonal = input(-3, 4)
+    assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.forward) - 1) < 1e-10)
+    assert.ok(diagonal.x < 0 && diagonal.forward < 0)
+    assert.ok(input(0, -0.1).forward > 0 && input(0, -0.1).forward < input(0, -0.6).forward)
+  }
 })
 
 test('固定步长在 30、60、120 和 144 帧下等速，暂停不补跑，界面切换截停当前帧', () => {

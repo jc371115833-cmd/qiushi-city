@@ -1,13 +1,34 @@
+import { bindGuide } from './guide'
+import { enterDisplay } from './display.js'
 import { setControlScheme } from '../../engine/controls.ts'
 import { consumeArrival } from '../../gameplay/travel.ts'
+import { rememberArea } from '../menu/home'
+import { createPauseDialog } from '../pause'
 import { createWorldMenu } from '../world'
 import { $, notify } from './widgets.js'
 
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
-  area, anchors, profile, spawn, missions, clock, clear, leave, day, blocked, activity,
-  shortcuts, apply, setMode, mode, playing, stats,
+  area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity,
+  shortcuts, apply, setMode, mode, stats, display, canvas, resize, clearTraveller, map,
 }) {
+  let entered = false
+  const playing = () => entered
+  const blocked = () => patrol.blocked()
+  function leave() {
+    clearTraveller()
+    patrol.reset()
+    missions.reset()
+    map.clearPin()
+    stats?.exit(performance.now())
+    entered = false
+    $('#hud').classList.remove('off')
+  }
+  function home() {
+    display.leave()
+    resize()
+    spawn.reopen()
+  }
   function appearance() {
     setControlScheme(profile.state.keys)
     day.apply()
@@ -20,7 +41,7 @@ export function campusSession({
     return missions.checkpoint?.() ?? 'ok'
   }
   const menu = createWorldMenu({
-    area, profile, apply: appearance, blocked, save: checkpoint, leave,
+    area, profile, playing, apply: appearance, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
       clock.reset()
@@ -31,18 +52,51 @@ export function campusSession({
     tasks: () => apply('missions'), anchor: () => spawn.open(),
   })
   function open(tab) {
-    day.stage()
+    if (playing()) day.stage()
     menu.open(tab)
   }
+  spawn.bindHome(open)
   function camera(value) {
     setMode(value)
     if (mode() === value) profile.update({ camera: value })
   }
+  const paused = createPauseDialog($('#stage'), () => ({
+    place: $('#place').textContent + ' · ' + $('#clock').textContent,
+    task: missions.active || missions.goal ? {
+      name: $('#missionHub b').textContent, detail: $('#missionHub em').textContent,
+    } : undefined,
+    extras: [['anchor', '本校起点', 'pin']],
+  }), id => {
+    if (id === 'exit') { leave(); home() }
+    else if (id === 'anchor') spawn.open()
+    else if (id.startsWith('world.')) open(id.slice(6))
+    else apply(id)
+  }, () => {
+    // A transient session can still return to its own title. Unlike a campus
+    // transfer, this does not unload the page or discard in-memory records.
+    day.stage()
+    const local = checkpoint()
+    const shared = profile.save()
+    if (local === 'changed' || shared === 'changed') return '另一页面更新了档案，请刷新后再试。'
+    if ((local !== 'ok' && local !== true) || shared !== 'ok') {
+      notify('浏览器无法保存，本次成绩仅在当前页面保留')
+    }
+  })
+  function pause() {
+    if (!playing() || document.querySelector('dialog[open]')) return
+    clear()
+    clock.reset()
+    stats?.update(performance.now(), false)
+    paused.open()
+  }
+  bindGuide()
+  $('#clock').onclick = () => open('settings')
+  $('#hudPause').onclick = pause
   Object.assign(shortcuts, {
     character: () => open('character'),
     travel: () => open('travel'),
     weather: () => open('settings'),
-    escape: () => open('journal'),
+    escape: pause,
     perspective: () => camera((mode() + 1) % 3),
     view0: () => camera(0), view1: () => camera(1), view2: () => camera(2),
   })
@@ -54,20 +108,20 @@ export function campusSession({
   for (const root of [$('#atlas'), $('#missionHub')]) {
     root?.addEventListener('click', event => {
       if (!blocked() || !(event.target instanceof Element)) return
-      if (root.id === 'atlas' && !event.target.closest('#places, #dots, #entryList, #entryDots, #fleet, #fleetPins')) return
+      if (root.id === 'atlas' && !event.target.closest('[data-map-transfer]')) return
       event.stopImmediatePropagation()
       if (root.open) root.close()
       notify(blocked())
     }, true)
   }
-  const travel = document.createElement('button')
-  travel.textContent = '旅行'
-  travel.id = 'worldTravel'
-  travel.onclick = () => {
+  $('#atlas').addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return
+    const panel = event.target.closest('[data-map-panel],[data-map-travel]')
+    if (!panel) return
     $('#atlas').close()
-    open('travel')
-  }
-  $('#atlas .tabs').append(travel)
+    if (panel.dataset.mapPanel === 'missions') apply('missions')
+    else open(panel.dataset.mapPanel || 'travel')
+  })
   const switcher = $('[data-switch-area]')
   const fromTitle = switcher.onclick
   switcher.onclick = event => {
@@ -84,13 +138,24 @@ export function campusSession({
   window.addEventListener('pagehide', suspend)
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return
-    menu.close()
+    paused.close()
     profile.refresh()
+    menu.restore()
+    // Discard a local picker draft, never the live ride, race or play ID.
+    if (!playing()) home()
+    else if ($('#start').open) $('#start').close()
     appearance()
   })
   return {
-    menu,
+    menu, playing,
     enter() {
+      // Reopening a local outfit picker resumes the same walk. Keep the
+      // simulated hour before applying the latest shared settings.
+      if (entered) day.stage()
+      enterDisplay(display, canvas, resize, !entered)
+      stats?.enter(performance.now())
+      entered = true
+      rememberArea(area)
       const status = profile.visit()
       if (status === 'blocked') notify('此浏览器未允许存档，本次仍可游玩')
       profile.refresh()

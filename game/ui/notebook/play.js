@@ -1,3 +1,4 @@
+import '../hud/roaming'
 import * as roomModel from '../../engine/scene/rooms.js'
 import { WALK, incline, strideBlend, walkSpeed } from '../../engine/physics/walking.ts'
 import { getControlScheme, moveAxes } from '../../engine/controls.ts'
@@ -14,12 +15,10 @@ import { runScene } from '../../ui/roaming/loop.js'
 import { buildDistrict } from '../../engine/scene/district.js'
 import { branchGrounds } from '../../engine/scene/gardens.js'
 import './selection.css'
-import { createDisplay, enterDisplay, loadCampus } from '../roaming/display.js'
+import { createDisplay, loadCampus } from '../roaming/display.js'
 import { RenderPace } from '../../platform/renderPace.ts'
-import { bindSwitcher } from '../../platform/switcher.ts'
-import '../roaming/boost.css'
+import { mountRoamingHome } from '../menu/roaming'
 import { createJump } from '../../engine/physics/jump.js'
-import '../roaming/jump.css'
 import * as T from 'three'
 import { dress } from '../../engine/avatar/appearance.js'
 import { loadPortraits } from '../../engine/avatar/faces.js'
@@ -31,7 +30,6 @@ import { transport } from '../roaming/ride.js'
 import { grandTourers } from '../../engine/vehicles/drivetrain.js'
 import { sceneryReady, sceneryTexture } from '../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../platform/viewport.ts'
-import { enableStats } from '../../platform/analytics.ts'
 import { createPedestrians } from '../../gameplay/roaming/pedestrians.js'
 import { makeKit } from '../../engine/scene/kit.js'
 import { createInteriors } from '../../engine/scene/interiors.js'
@@ -48,8 +46,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
   const canvas = $('#world')
   const hud = $('#hud')
   const loading = $('#loading')
-  bindSwitcher($('[data-switch-area]'))
-  const stats = enableStats($('#preferences label'))
+  const stats = mountRoamingHome(campus.id)
   $('#mapData').href = mapData
   function failed(message) {
     canvas.inert = hud.inert = true
@@ -125,8 +122,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     const pos = walker.root.position,
       fly = new T.Vector3(),
       focus = new T.Vector3()
-    const keys = new Set(),
-      joy = new T.Vector2()
+    const keys = new Set()
     let yaw = 0,
       pitch = 0,
       distance = 5.65,
@@ -395,14 +391,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     }
     // Window shortcuts bypass inert elements. Keep them locked with the HUD.
     const active = () => !hud.inert && !document.querySelector('dialog[open]')
-    const jumpButton = document.createElement('button')
-    jumpButton.id = 'jump'
-    jumpButton.className = 'glass'
-    jumpButton.textContent = '跳'
-    jumpButton.setAttribute('aria-label', '跳跃')
-    jumpButton.title = '跳跃（空格）'
-    jumpButton.hidden = true
-    hud.append(jumpButton)
+    const jumpButton = $('#jump')
     const canJump = () => !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
     function takeOff() {
       if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
@@ -411,45 +400,13 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       endPortrait()
     }
     jumpButton.onclick = takeOff
-    const stick = $('#joystick')
-    function handleStick(e) {
-      const rect = viewport.box(stick)
-      const point = viewport.point(e)
-      joy
-        .set((point.x - rect.left - rect.width / 2) / 39, (point.y - rect.top - rect.height / 2) / 39)
-        .clampLength(0, 1)
-      stick.firstElementChild.style.transform = 'translate(' + joy.x * 32 + 'px,' + joy.y * 32 + 'px)'
-    }
-    let stickPointer = null
-    stick.onpointerdown = (e) => {
-      if (!active() || stickPointer !== null) return
-      stickPointer = e.pointerId
-      stick.setPointerCapture(e.pointerId)
-      handleStick(e)
-    }
-    stick.onpointermove = (e) => {
-      if (e.pointerId === stickPointer && stick.hasPointerCapture(e.pointerId)) handleStick(e)
-    }
-    function centerStick() {
-      stickPointer = null
-      joy.set(0, 0)
-      const knob = stick.firstElementChild
-      if (knob.style.transform) knob.style.transform = ''
-    }
-    stick.onlostpointercapture = (e) => {
-      if (e.pointerId === stickPointer) centerStick()
-    }
-    const touches = roamingView(canvas, {
-      active, selfie: () => selfie, zoom, notify,
+    const pointers = roamingView(canvas, {
+      stick: $('#joystick'), active, selfie: () => selfie, zoom, notify,
       turn(dx, dy) {
         lastDrag = performance.now()
-        const sensitivity = profile.state.sensitivity
-        yaw += dx * (mobile ? 0.0065 : 0.0042) * sensitivity
-        pitch = clamp(
-          pitch - dy * 0.0039 * sensitivity,
-          mode === 2 ? -1.54 : -1.21,
-          mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31,
-        )
+        const scale = 0.0043 * profile.state.sensitivity
+        yaw += dx * scale
+        pitch = clamp(pitch - dy * scale, mode === 2 ? -1.54 : -1.21, mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31)
       },
     })
     // A tab change or a modal can swallow the final pointer-up event.
@@ -457,8 +414,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
-      touches.clear()
-      centerStick()
+      pointers.clear()
       rides.releaseBrake()
     }
     function recover() {
@@ -535,7 +491,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     function update(dt, time, playing) {
       day.tick(playing ? dt : 0, false)
       const { evening } = day
-      const axes = moveAxes(keys, joy.x, -joy.y, !!rides.vehicle && mode !== 2, true)
+      const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
       let u = axes.x, v = axes.forward
       if (!playing || patrol.stopped) {
         clearInput()
@@ -553,7 +509,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
         rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people)
         pos.copy(vehicle.position)
         bodyAngle = vehicle.yaw
-        if (performance.now() - lastDrag > 1200 && !touches.size) {
+        if (performance.now() - lastDrag > 1200 && !pointers.dragging) {
           const turn = bodyAngle - yaw
           yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8))
         }
@@ -803,13 +759,6 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     }
     await Promise.all([loader.finish(), sceneryReady()])
     if (stopped || document.documentElement.classList.contains('failed')) return
-    let entered = false
-    function beginPlay() {
-      enterDisplay(display, canvas, resize, !entered)
-      stats?.enter(performance.now())
-      entered = true
-      session.enter()
-    }
     const head = walker.root.getObjectByName('head')
     dress(walker.root, 0)
     const pedestrians = createPedestrians(
@@ -827,7 +776,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       area, profile, stops,
       blocked: () => patrol.blocked(),
       arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
-      beginPlay,
+      beginPlay: () => session.enter(),
       jump: travelTo,
       restore: setPosition,
       capture: () =>
@@ -890,32 +839,16 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     })
     $('#shot').onclick = () => apply('photo')
     const session = campusSession({
-      area, anchors: anchors, profile, spawn, missions, shortcuts, apply, day, stats,
-      clock, clear: clearInput, setMode, mode: () => mode, playing: () => entered,
-      blocked: () => patrol.blocked(),
+      area, anchors, profile, spawn, missions, shortcuts, apply, day, stats,
+      clock, clear: clearInput, setMode, mode: () => mode, display, canvas, resize, patrol, clearTraveller, map,
       activity: () => basketball.playing ? '篮球将归还球场。' : undefined,
-      leave() {
-        clearTraveller()
-        missions.reset()
-        stats?.exit(performance.now())
-        entered = false
-      },
     })
     if (import.meta.env.DEV && location.search.includes('inspect')) {
       Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
     }
-    window.addEventListener('pageshow', (event) => {
-      if (!event.persisted || (entered && !$('#start').open)) return
-      clearTraveller()
-      missions.reset()
-      stats?.exit(performance.now())
-      entered = false
-      hud.classList.remove('off')
-      spawn.reopen()
-    })
     runScene({
       name: campus.name, clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
-      update, drawMap, nearbyStop, stopped: () => stopped, entered: () => entered,
+      update, drawMap, nearbyStop, stopped: () => stopped, entered: session.playing,
       cinematic: () => false,
       shutter() { const shot = photo; photo = false; return shot },
       ready() {

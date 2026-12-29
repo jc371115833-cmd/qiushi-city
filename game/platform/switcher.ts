@@ -48,6 +48,7 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   const label=links.length===1?links[0].textContent:'切换校区'
   const slot=button.querySelector('span')??button
   slot.textContent=label
+  button.setAttribute('aria-label',label||'切换校区')
   button.hidden=false
   button.title='角色和偏好随行，地图进度在各校区分别保存'
   if(links.length===1){
@@ -75,4 +76,5 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   document.body.append(picker)
   button.setAttribute('aria-haspopup','dialog')
   button.onclick=()=>picker.showModal()
+  return picker
 }

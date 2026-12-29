@@ -1,0 +1,77 @@
+import { icon } from '../icons'
+import './shell.css'
+import './touch.css'
+
+/** Areas supply trusted template fragments. Game logic keeps its references
+ * to the same elements across viewport rotations and vehicle changes. */
+interface HudSlots {
+  task: string
+  alerts?: string
+  timeControl?: string
+  scoreLabel: string
+  photo: string
+  pause: string
+  map: { button: string; canvas: string; caption: string; credit?: string }
+  scene: string
+  interactions: string
+  drive: string
+  stick: string
+  actions: string
+  shortcuts: string
+}
+
+export function hudShell(slots: HudSlots) {
+  const { map } = slots
+  return `
+    <div class="top-left">
+      ${slots.task}
+      ${slots.alerts ?? ''}
+    </div>
+    <header class="hud-tools">
+      <div class="top-readout">
+        ${slots.timeControl ?? ''}
+        <button id="clock" data-act="world.settings" title="时间与天气" aria-haspopup="dialog"></button><i></i>
+        <span class="points" title="${slots.scoreLabel}">${icon('stars',16)}<b id="score">0</b></span>
+      </div>
+      <div class="tools">
+        <button class="tool" ${slots.photo} title="拍照 P" aria-label="拍照 P">${icon('camera')}</button>
+        <button class="tool" ${slots.pause} title="暂停 Esc" aria-label="暂停 Esc">${icon('pause')}</button>
+      </div>
+      <nav id="touch-bar" class="tools" aria-label="快捷操作">${slots.shortcuts}</nav>
+    </header>
+    ${slots.scene}
+    <div id="lower-left">
+      <button class="hud-radar" ${map.button} title="校园地图 M" aria-label="校园地图 M">
+        <canvas id="${map.canvas}" width="430" height="430"></canvas>
+        <span class="map-key">M</span>
+      </button>
+      <button class="hud-place" ${map.caption} title="打开校园地图"></button>
+      ${map.credit ?? ''}
+    </div>
+    ${slots.interactions}
+    ${slots.drive}
+    <div id="touch">
+      ${slots.stick}
+      <div id="actions">${slots.actions}</div>
+    </div>`
+}
+
+/** Keep the speed value and gear as individual nodes for live updates. */
+export function gauge(speed: number, label: string, mode: string, extra = '', meter = '') {
+  return `<div class="gauge">
+    ${extra}<span class="vehicle-name">${label}</span>
+    <span class="speed"><strong>${speed}</strong><i>${mode} KM/H</i></span>
+    ${meter}
+  </div>`
+}
+
+// Render only when a minute changes. A separate sky switch can own the icon.
+export function updateClock(clock: HTMLElement, hour: number, showSky = false) {
+  const minute = Math.floor(hour * 60)
+  if (Number(clock.dataset.minute) === minute) return
+  clock.dataset.minute = String(minute)
+  const label = String(Math.floor(minute / 60) % 24).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+  const sky = hour < 5.5 || hour >= 19.5 ? 'moon' : hour < 7 || hour >= 17 ? 'sunset' : 'sun'
+  clock.innerHTML = (showSky ? icon(sky, 16) : '') + label
+  clock.setAttribute('aria-label', '时间与天气 · ' + label)
+}

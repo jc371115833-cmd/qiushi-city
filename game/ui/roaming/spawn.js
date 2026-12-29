@@ -1,12 +1,15 @@
 import { keyCode, skipShortcut } from '../../engine/controls.ts'
+import { viewport } from '../../platform/viewport.ts'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from '../../engine/avatar/appearance.js'
 import { faces, updatePortrait } from '../../engine/avatar/faces.js'
 import { $, icon, notify } from './widgets.js'
+import { consumeResume } from '../menu/home'
+import { connectRoamingHome } from '../menu/roaming'
 import { localOutfit, openExplorer } from '../../gameplay/explorer.js'
 
-function portrait(walker) {
+function portrait(walker, panel) {
   const canvas = $('#preview')
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
@@ -41,16 +44,23 @@ function portrait(walker) {
     drag,
     close = true,
     zoom = 1
+  const horizontal = e => panel.hasAttribute('data-playing') ? viewport.point(e).x : e.clientX
   canvas.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return
     canvas.setPointerCapture(e.pointerId)
-    drag = e.clientX
+    drag = { id: e.pointerId, x: horizontal(e), rotated: viewport.rotated }
   }
   canvas.onpointermove = (e) => {
-    if (drag == null) return
-    angle += (e.clientX - drag) * 0.014
-    drag = e.clientX
+    if (drag?.id !== e.pointerId) return
+    const x = horizontal(e)
+    // Start a fresh delta when the phone changes orientation mid-gesture.
+    if (drag.rotated === viewport.rotated) angle += (x - drag.x) * 0.014
+    drag.x = x
+    drag.rotated = viewport.rotated
   }
-  canvas.onlostpointercapture = () => (drag = null)
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (drag?.id === e.pointerId) drag = null
+  }
   function frameFace(enabled) {
     close = enabled
     $('#inspect').textContent = close ? '全身' : '近景'
@@ -66,6 +76,7 @@ function portrait(walker) {
     height = 0
   return {
     reset() {
+      drag = null
       person.rotation.y = angle = straight
       zoom = 1
     },
@@ -116,8 +127,13 @@ export function createSpawn(walker, map, handlers) {
     choice,
     draftFace,
     begun = false
-  const panel = $('#start'),
-    viewer = portrait(walker)
+  const panel = $('#start')
+  let home, viewer, previewLook
+  let resume = consumeResume(area)
+  const onCover = () => panel.hasAttribute('data-cover')
+  function bindHome(openTab) {
+    home = connectRoamingHome(area, profile, setup, openTab)
+  }
   const targets = new Map()
   const rows = []
   function add(key, label, container, html, pt) {
@@ -153,8 +169,6 @@ export function createSpawn(walker, map, handlers) {
   const swatches = looks.map((look, i) => {
     const btn = document.createElement('button')
     btn.dataset.look = i
-    btn.disabled = !profile.unlocked(i)
-    if (btn.disabled) btn.title = '完成玉泉毕业巡游后解锁'
     btn.innerHTML = '<i style="background:' + look.color + '"></i>' + look.name
     btn.onclick = () => show(i, draftFace, false)
     $('#looks').append(btn)
@@ -172,12 +186,19 @@ export function createSpawn(walker, map, handlers) {
     return btn
   })
   function show(lookIndex, faceIndex, near) {
-    if (choice !== lookIndex) {
+    if (previewLook !== lookIndex) {
+      previewLook = lookIndex
       portraits.forEach((btn, j) => (btn.querySelector('img').src = faces[j].thumb(lookIndex)))
     }
     choice = lookIndex
     draftFace = faceIndex
-    swatches.forEach((btn, j) => btn.setAttribute('aria-pressed', choice === j))
+    // A second tab may have completed the Yuquan finale since this page loaded.
+    swatches.forEach((btn, j) => {
+      btn.disabled = !profile.unlocked(j)
+      if (btn.disabled) btn.title = '完成玉泉毕业巡游后解锁'
+      else btn.removeAttribute('title')
+      btn.setAttribute('aria-pressed', choice === j)
+    })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
     viewer.show(choice, draftFace, near, profile.state.portrait)
   }
@@ -188,8 +209,26 @@ export function createSpawn(walker, map, handlers) {
     $('#begin span').textContent = '从' + label + '出发'
   }
   function open() {
-    if (panel.open) return
-    $('#back').hidden = !begun
+    if (begun || panel.open) return setup()
+    profile.refresh()
+    selected = choice = profile.look
+    face = draftFace = profile.face
+    draft = anchor
+    panel.removeAttribute('data-playing')
+    home.display(true)
+    if (resume) {
+      resume = false
+      return $('#begin').click()
+    }
+    panel.showModal()
+    $('#begin').focus({ preventScroll: true })
+  }
+  function setup() {
+    if (panel.open && !onCover()) return
+    panel.toggleAttribute('data-playing', begun)
+    home.display(false)
+    // Only allocate the second WebGL context when a player wants a live preview.
+    viewer ??= portrait(walker, panel)
     $('#again').hidden = !begun
     $('#saveHere').disabled = !handlers.capture()
     marker.hidden = !custom
@@ -200,8 +239,8 @@ export function createSpawn(walker, map, handlers) {
     viewer.reset()
     show(selected, face, true)
     pick(anchor)
-    panel.showModal()
-    panel.scrollTop = 0
+    if (!panel.open) panel.showModal()
+    panel.querySelector('.startGrid').scrollTop = 0
     $('#choices [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
     $('#begin').focus({ preventScroll: true })
     revealLook()
@@ -234,7 +273,11 @@ export function createSpawn(walker, map, handlers) {
     face = profile.face
     dress(walker.root, selected, { face, portrait })
     appliedPortrait = signature
-    if (panel.open) {
+    if (panel.open && onCover()) {
+      choice = selected
+      draftFace = face
+      home.refresh()
+    } else if (panel.open) {
       show(selected, face, true)
       revealLook()
     }
@@ -279,26 +322,32 @@ export function createSpawn(walker, map, handlers) {
     if (persist()) notify('已应用 · ' + faces[face].name + ' · ' + looks[selected].name)
   }
   $('#saveHere').onclick = pin
-  $('#back').onclick = () => panel.close()
-  panel.oncancel = (e) => {
-    if (!begun) {
-      e.preventDefault()
-      $('#begin').click()
+  function back() {
+    if (begun) panel.close()
+    else if (!onCover()) {
+      panel.close()
+      open()
     }
+  }
+  $('#back').onclick = back
+  panel.oncancel = (e) => {
+    e.preventDefault()
+    back()
   }
   panel.onkeydown = (e) => {
     // Focus can linger on the start button until the next layout after close.
     if (!panel.open) return
-    if (e.code === keyCode('character') && begun && !e.repeat && !skipShortcut(e)) {
+    if (e.code === keyCode('character') && !onCover() && !e.repeat && !skipShortcut(e)) {
       e.stopPropagation()
-      panel.close()
+      back()
     }
-    if (e.code === 'Enter' && e.target === $('#begin')) {
+    if (e.code === 'Enter' && e.target === $('#begin') && !skipShortcut(e)) {
       e.preventDefault()
-      $('#begin').click()
+      if (!e.repeat) $('#begin').click()
     }
   }
   function startAt(index) {
+    resume = false
     anchor = String(index)
     apply()
     begun = true
@@ -310,5 +359,9 @@ export function createSpawn(walker, map, handlers) {
     panel.close()
     open()
   }
-  return { open, reopen, pin, respawn, startAt, apply, checkpoint: () => pendingSave ? writeAnchor() : status(), draw: viewer.draw }
+  return {
+    bindHome, open, reopen, pin, respawn, startAt, apply,
+    checkpoint: () => pendingSave ? writeAnchor() : status(),
+    draw(dt) { viewer?.draw(dt) },
+  }
 }

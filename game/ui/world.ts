@@ -6,6 +6,7 @@ import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
 import type {SaveStatus} from '../platform/storage'
 import {campusMark,vehicleMark} from './worldArt'
+import './theme.css'
 import './world.css'
 
 export type WorldTab='travel'|'character'|'journal'|'settings'|'garage'|'help'
@@ -13,6 +14,7 @@ export interface WorldHooks extends TravelHooks {
   area:string
   profile:Profile
   root?:HTMLElement
+  playing?:()=>boolean
   pause?:(open:boolean)=>void
   apply?:()=>void
   map?:()=>void
@@ -27,7 +29,7 @@ export interface WorldHooks extends TravelHooks {
 export interface WorldMenu {
   readonly active:boolean
   open(tab?:WorldTab):void
-  close():void
+  restore():void
   prompt():void
   destroy():void
 }
@@ -111,20 +113,27 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     if(panel.open&&!pending)render()
     if(panel.open&&status!=='ok')feedback(status)
   }
-  function restored(event:PageTransitionEvent){
-    if(!event.persisted)return
-    const status=profile.refresh()
-    if(!panel.open)return
-    show(tab)
-    if(status!=='ok')feedback(status)
-  }
   window.addEventListener('storage',changed)
-  window.addEventListener('pageshow',restored)
+  // After refreshing storage, abandon a stale travel confirmation without
+  // treating a pending choice of legacy outfit as a deliberate skip.
+  function restore(){
+    if(prompt&&profile.needsChoice){
+      show('character')
+      return
+    }
+    prompt=false
+    close()
+  }
   function close(){
     if(!panel.open)return
     if(prompt&&profile.needsChoice)profile.skip()
     prompt=false
     pending=undefined
+    // If the opener was in a pause panel that is now hidden, Chrome can
+    // leave focus on a closed dialog until the next paint. Release it now
+    // so the very next shortcut reaches the game, even at a low frame rate.
+    const active=document.activeElement
+    if(active instanceof HTMLElement&&panel.contains(active))active.blur()
     panel.close()
     if(deferredSync){
       deferredSync=false
@@ -138,6 +147,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     pending=undefined
     render()
   }
+  const playing=()=>hooks.playing?.()??true
   function local(label:string,run:()=>void){
     return button(label,()=>{close();run()},'qw-link')
   }
@@ -197,7 +207,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   function travel(){
     const intro=row()
     intro.append(heading(links.length?'选择到达地点':'本校地图'))
-    if(hooks.map)intro.append(local('查看本校地图',hooks.map))
+    if(playing()&&hooks.map)intro.append(local('查看本校地图',hooks.map))
     if(hooks.anchor)intro.append(local('本校起点',hooks.anchor))
     if(lobby){
       const edit=button('返回大厅 · 编辑角色',()=>plan(lobby,'gate'),'qw-link')
@@ -305,7 +315,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const j=profile.state.journey
     const header=row()
     header.append(heading('校园履历'))
-    if(hooks.tasks)header.append(local('本校任务',hooks.tasks))
+    if(playing()&&hooks.tasks)header.append(local('本校任务',hooks.tasks))
     body.append(header)
     if(links.length){
       const n=relayProgress(j),next=relay[n]
@@ -327,7 +337,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
           feedback(status,'盖章成功 · '+next.title)
         },'qw-primary'))
         else if(target)actions.append(button('前往'+target.name,()=>plan(target,next.anchor),'qw-primary'))
-        else if(hooks.tasks)actions.append(local('查看任务',hooks.tasks))
+        else if(playing()&&hooks.tasks)actions.append(local('查看任务',hooks.tasks))
         ticket.append(actions,note('每站完成后，在当地打开履历盖章。已有成绩也有效，集齐四章获得「四校信使」。'))
       }else ticket.append(note('四站集齐！你的明信片已经送达。'))
       body.append(ticket)
@@ -356,7 +366,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   function garage(){
     const bar=row()
     bar.append(heading('我的车库'))
-    if(hooks.garage)bar.append(local('本校用车',hooks.garage))
+    if(playing()&&hooks.garage)bar.append(local('本校用车',hooks.garage))
     body.append(bar,note('车辆在本地借还，试驾记录随你旅行。'))
     const j=profile.state.journey
     const accessible=availableVehicles(area,j)
@@ -426,7 +436,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       weather.append(option(label,p.weather===value,{weather:value}))
     const camera=row()
     camera.append(heading('默认镜头'))
-    ;['跟随','第一人称','远景'].forEach((label,i)=>camera.append(option(label,p.camera===i,{camera:i})))
+    ;['跟随','第一人称',area==='yuquan'?'远景':'航拍'].forEach((label,i)=>camera.append(option(label,p.camera===i,{camera:i})))
     const audio=row()
     audio.append(heading('声音'),option('背景音乐',p.music,{music:!p.music}))
     const minutes=Math.min(1439,Math.round(p.clock*60))
@@ -498,13 +508,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.addEventListener('keyup',e=>e.stopPropagation())
   panel.addEventListener('click',e=>{if(e.target===panel)backOrClose()})
   return {
-    open,close,get active(){return panel.open},
+    open,restore,get active(){return panel.open},
     prompt(){if(profile.needsChoice&&!panel.open){prompt=true;open('character')}},
     destroy(){
+      prompt=false
       close()
       sync()
       window.removeEventListener('storage',changed)
-      window.removeEventListener('pageshow',restored)
       panel.remove()
     },
   }

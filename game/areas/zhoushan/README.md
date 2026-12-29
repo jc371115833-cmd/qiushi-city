@@ -2,7 +2,7 @@
 
 [sadlywo](https://github.com/sadlywo) 通过 [PR #1](https://github.com/jc371115833-cmd/qiushi-city/pull/1) 和 [PR #2](https://github.com/jc371115833-cmd/qiushi-city/pull/2) 贡献，源自[浙江大学舟山校区三维漫游 v3.7.0](https://github.com/sadlywo/zju-zhoushan-walk/tree/8afe848a0d3235fe37ef14f7cead3d87a05a4db5)。保留[区域署名](NOTICE.txt)、[角色制作记录](../../assets/character/CREDITS.md)和[素材来源](../../../docs/reference/assets.md#舟山校区)。
 
-网页版从 `/zhoushan/` 进入选角页。南门有迎新志愿者小潮，临湖码头可划艇计时，入夜可沿山径到启真塔点灯。按 K 选角色及出生点，按 Y 跨校旅行。下文用[统一键位](../../engine/controls.ts)，按 T 可选「原分校键位」。操作见[玩家指南](../../../docs/player/guide.md#舟山校区)。单文件版仅含玉泉。
+网页版从 `/zhoushan/` 进入标题页，点「选择起点」可预览角色并选择码头等起点。南门有迎新志愿者小潮，临湖码头可划艇计时，入夜可沿山径到启真塔点灯。按 K 选角色及出生点，按 Y 跨校旅行。下文用[统一键位](../../engine/controls.ts)，按 T 可选「原分校键位」。操作见[玩家指南](../../../docs/player/guide.md#舟山校区)。单文件版仅含玉泉。
 
 ## 从哪里改
 

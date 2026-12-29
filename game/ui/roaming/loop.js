@@ -16,6 +16,11 @@ export function runScene({
     if (document.hidden) stats?.update(previous, false)
     clearInput()
   })
+  // Resizing clears a WebGL canvas. Repaint the scene under a paused menu
+  // without advancing the player, tasks, world clock or playtime.
+  const start = $('#start')
+  let redraw = false, covering = false
+  window.addEventListener('resize', () => { redraw = true })
   function frame(now) {
     if (stopped()) return
     const delta = (now - previous) / 1000
@@ -32,11 +37,18 @@ export function runScene({
     if (paused) {
       clock.reset()
       clearInput()
-      if (!document.hidden && $('#start').open) spawn.draw(dt)
+      const title = start.open && start.hasAttribute('data-cover')
+      if (!document.hidden && start.open && (redraw || title && !covering)) {
+        render()
+        redraw = false
+      }
+      covering = title
+      if (!document.hidden && start.open && !title) spawn.draw(dt)
       if (!document.hidden && $('#atlas').open) drawMap()
       requestAnimationFrame(frame)
       return
     }
+    covering = false
     if (!hud.inert) sample(now, delta)
     const steps = clock.advance(delta, (step) => {
       elapsed += step
@@ -49,6 +61,7 @@ export function runScene({
       return
     }
     render()
+    redraw = false
     if (photo) {
       const a = document.createElement('a')
       a.download = '浙大' + name + '-' + $('#place').textContent + '.png'

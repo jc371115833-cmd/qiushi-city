@@ -10,10 +10,10 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 以下示例在空目录复现 v2.0.0 四校区网页包。v1.4.0 首次包含舟山，v1.3.0 及以前仅含玉泉，按[版本记录](../../CHANGELOG.md)选择标签。
+**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 以下示例在空目录复现 v2.1.0 四校区网页包。v1.4.0 首次包含舟山，v1.3.0 及以前仅含玉泉，按[版本记录](../../CHANGELOG.md)选择标签。
 
 ```sh
-git clone --branch v2.0.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
+git clone --branch v2.1.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
 cd qiushi-deploy
 git describe --tags --exact-match
 git rev-parse HEAD
@@ -79,7 +79,7 @@ SITE-SHA256.txt
 
 ## 3. 访问和验收
 
-1. 在无痕窗口打开分享地址。标题应为「GTA：求是之城」，设置中的「制作与来源」和 `YUQUAN.txt` 应显示相同版本。
+1. 在无痕窗口打开分享地址。标题应为「GTA：求是之城」，标题页的「制作与来源」和 `YUQUAN.txt` 应显示相同版本。
 2. 骑车进校，地图搜「校庆」拍一张照片并下载。开启一项委托，中途离开，回到标题再进校，确认仍可骑车。用普通窗口换一次衣服，刷新检查保留情况。
 3. 去永谦尝试听一段演出并退出，检查声音停止。手机竖着打开，点默认入口确认游戏横向显示。试摇杆、相机、手册和暂停，回标题后点「竖屏玩」再走一次。
 4. 从标题页右上角点「切换校区」，选择舟山，确认同一标签页打开 `zhoushan/index.html`。按[舟山指南](../player/guide.md#舟山校区)从码头上艇并返岸，步行时跳跃，在南门通过小潮接取再放弃一次委托。切到图书馆检查台阶，按 M 选「找车」试驾跑车，按 2 切到驾驶舱。按 J 接「点亮灯塔」，检查入夜、六个黄圈、登塔和点灯。

@@ -20,4 +20,6 @@ CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 网页版使用上述模型。单文件版保留由这些角色渲染的 JPEG 头像，场景中采用程序化轻量人物。
 https://github.com/jc371115833-cmd/qiushi-city/blob/main/game/assets/character/CREDITS.md
 
+共用字体 · Ma Shan Zheng, Barlow Condensed (SIL OFL 1.1)
+
 Three.js (MIT)

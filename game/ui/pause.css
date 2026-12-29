@@ -1,0 +1,113 @@
+dialog.qs-pause-layer {
+  position:fixed;
+  inset:0;
+  border:0;
+  padding:0;
+  margin:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  max-height:none;
+  background:transparent;
+  overflow:hidden;
+  container-type:size;
+}
+dialog.qs-pause-layer[open] {display:grid;place-items:center}
+dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
+.rotated dialog.qs-pause-layer {
+  transform-origin:top left;
+  transform:rotate(90deg) translateY(-100%);
+  width:100dvh;
+  height:100dvw;
+}
+.qs-pause-panel, #panel-root.dialog:is(.pause,.leave) {
+  color:var(--qs-paper);
+  background:linear-gradient(135deg,#1c3947,#0d202c 80%);
+  border-radius:20px;
+  outline:1px solid #ffffff33;
+  box-shadow:0 18px 85px #04121b61;
+  overflow:auto;
+  width:min(470px,94cqw);
+  max-height:92cqh;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#6e888d61 transparent;
+  touch-action:pan-y;
+}
+.qs-pause {
+  --button-h:46px;
+  padding:clamp(16px,3cqh,28px);
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:13px;
+  font:500 15px/1.45 var(--qs-font);
+  text-align:left;
+  letter-spacing:normal;
+}
+.qs-pause h2 {font:850 24px/1.25 var(--qs-font);margin:0}
+.qs-pause p {line-height:1.55;color:var(--qs-muted);font-size:14px;margin:0}
+.qs-pause p[role=status] {color:#ffc192}
+.qs-pause p:empty {display:none}
+.qp-head {display:flex;align-items:center;gap:14px;min-width:0}
+.qp-head i {width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--qs-line);border-radius:13px;color:var(--qs-yellow);background:#ffffff09}
+.qp-head>div {min-width:0}
+.qp-head span {color:var(--qs-mint);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+.qp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.qp-foot,.qp-activity {display:flex;gap:8px;flex-wrap:wrap}
+.qp-activity>button {flex:1}
+.qp-task {background:#05172188;border-left:3px solid var(--qs-yellow);padding:8px 12px;border-radius:0 9px 9px 0}
+.qp-task p {margin-top:3px}
+.qs-pause button {
+  color:var(--qs-paper);
+  background:#ffffff0b;
+  border:1px solid var(--qs-line);
+  border-radius:9px;
+  padding:0 13px;
+  min-height:var(--button-h);
+  font:650 15px/1.2 var(--qs-font);
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  column-gap:9px;
+  text-align:left;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+.qs-pause button>svg {color:var(--qs-mint);flex:none}
+.qs-pause kbd {display:inline-grid;place-items:center;min-width:20px;height:21px;margin-left:auto;border-radius:5px;border:1px solid var(--qs-line);background:#08192544;font:600 12px/1 system-ui,sans-serif;padding:3px;color:var(--qs-muted)}
+.qs-pause button:is(.qp-resume,[data-act="exit"]) {background:var(--qs-yellow);color:var(--qs-ink);border:0;font-weight:850;font-size:16px}
+.qs-pause button:is(.qp-resume,[data-act="exit"])>svg {color:inherit}
+.qs-pause button.qp-resume kbd {background:#ffffff4d;border-color:#10243135;color:inherit}
+.qp-foot {border-top:1px solid var(--qs-line);padding-top:7px;gap:4px}
+.qp-foot button {color:var(--qs-muted);border:0;background:none;font-size:13px;min-height:34px;padding:0 5px;gap:5px}
+.qp-foot button:last-child {margin-left:auto}
+.qp-foot button svg {width:15px}
+.qp-activity button {justify-content:center}
+@media(hover:hover) {
+  .qs-pause button:hover {background:#ffffff1c;color:white}
+  .qs-pause button:is(.qp-resume,[data-act="exit"]):hover {background:#ffe584;color:var(--qs-ink)}
+}
+@media(pointer:coarse) { .qs-pause kbd {display:none} }
+@container (max-width:410px) {
+  .qs-pause {padding:15px;gap:10px}
+  .qs-pause button {font-size:14px;gap:6px;padding-inline:9px}
+  .qs-pause kbd {display:none}
+  .qp-foot button {padding-inline:4px;font-size:12px}
+  .qp-foot button svg {display:none}
+}
+@container (max-height:550px) and (orientation:landscape) {
+  .qs-pause-panel, #panel-root.dialog:is(.pause,.leave) {width:min(650px,92cqw);max-height:95cqh;border-radius:16px}
+  .qs-pause:not(.qp-leave) {grid-template-columns:1fr 1fr;gap:9px;padding:14px 18px;--button-h:39px}
+  .qs-pause h2 {font-size:18px}
+  .qp-head i {height:36px;width:36px}
+  .qp-head span {font-size:12px}
+  .qp-task,.qp-activity,.qp-grid,.qp-foot {grid-column:1/-1}
+  .qp-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .qp-grid button {font-size:14px;justify-content:center;gap:6px;padding:0 4px}
+  .qp-grid kbd {display:none}
+  .qp-foot {padding-top:4px}
+}
+@container (max-width:535px) and (orientation:landscape) {
+  .qp-grid button {font-size:13px}
+  .qp-grid button svg {display:none}
+}

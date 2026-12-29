@@ -1,7 +1,7 @@
 import type {RadioClub} from '../../activities/remote/remote'
 import type {RCRun} from '../../activities/remote/rcRun'
 import {courses,lapTime,medals,rcGrade,type Circuit,type RCCourse} from '../../activities/remote/rcCourse'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {btn,el,update} from '../ui'
 import {pad} from '../../format'
 import {dist,heading,wrap,type V2} from '../../math'

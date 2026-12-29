@@ -1,7 +1,7 @@
 import { editableTarget, keyAction, keyLabel, onControlChange, type GameAction } from '../controls'
-import { focusGame, gameKey } from '../../platform/gameKeys'
+import { gameKey } from '../../platform/gameKeys'
 import { bindGameMouse, exitGameFullscreen } from '../../platform/gameScreen'
-import { viewport } from '../../platform/viewport'
+import { scenePointers } from './pointer'
 
 type Command = GameAction | 'boost' | 'challenge' | 'wave' | 'kick' | 'leftRoom' | 'rightRoom' | 'selfie'
 type Handlers = Partial<Record<Command, () => unknown>>
@@ -92,6 +92,7 @@ export function roamingControls(input: RoamingInput) {
 }
 
 interface RoamingView {
+  stick: HTMLElement
   active: () => boolean
   selfie: () => { orbit: number, tilt: number } | null
   turn: (dx: number, dy: number) => void
@@ -101,39 +102,19 @@ interface RoamingView {
 
 /** Desktop hover and pointer lock share the same camera sensitivity as drag.
  * Only captured gestures can reframe a portrait or pinch to zoom. */
-export function roamingView(canvas: HTMLCanvasElement, { active, selfie, turn, zoom, notify }: RoamingView) {
-  const touches = new Map<number, { x: number, y: number }>()
-  bindGameMouse(canvas, () => active() && !selfie(), turn, notify, () => touches.size === 0)
-  canvas.addEventListener('wheel', event => {
-    if (!active()) return
-    event.preventDefault()
-    zoom(event.deltaY * .00125)
-  }, { passive: false })
-  canvas.onpointerdown = event => {
-    if (!active() || document.pointerLockElement === canvas) return
-    if (event.pointerType === 'mouse') focusGame(canvas)
-    canvas.setPointerCapture(event.pointerId)
-    touches.set(event.pointerId, viewport.point(event))
-  }
-  canvas.onlostpointercapture = event => touches.delete(event.pointerId)
-  canvas.onpointermove = event => {
-    const point = touches.get(event.pointerId)
-    if (!point || !active()) return
-    const { x, y } = viewport.point(event)
-    const dx = x - point.x, dy = y - point.y
-    const portrait = selfie()
-    if (touches.size > 1) {
-      const other = Array.from(touches.values()).find(item => item !== point)!
-      const previous = Math.hypot(other.x - point.x, other.y - point.y)
-      zoom((previous - Math.hypot(other.x - x, other.y - y)) * .006)
-    } else if (portrait) {
+export function roamingView(canvas: HTMLCanvasElement, { stick, active, selfie, turn, zoom, notify }: RoamingView) {
+  const pointers = scenePointers({
+    canvas, stick, active, walk: () => true,
+    zoom: delta => zoom(delta * .00125),
+    turn(dx, dy) {
+      const portrait = selfie()
+      if (!portrait) return turn(dx, dy)
       portrait.orbit += dx * .007
       portrait.tilt = Math.max(-.65, Math.min(.36, portrait.tilt - dy * .004))
-    } else turn(dx, dy)
-    point.x = x
-    point.y = y
-  }
-  return touches
+    },
+  })
+  bindGameMouse(canvas, () => active() && !selfie(), turn, notify, () => !pointers.dragging)
+  return pointers
 }
 
 /** Keep the existing primary button for one target, and show both when parked beside an NPC. */

@@ -3,7 +3,7 @@ import type {City} from '../../art/city'
 import {maths,foyer,mathDatum,waveBase} from '../../world/buildings/mathCentre'
 import {patterns,WaveRun,passScore} from '../../activities/study/pendulum'
 import {takePlate,trace,wavePoster} from './wavePrint'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {el,flash,update} from '../ui'
 import {pad} from '../../format'
 

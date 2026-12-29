@@ -48,14 +48,9 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
   const mark = createMarker(scene, surfaceHeight)
   let previousBeacon
   setBeacon(!!journal.best.beacon)
-  const hub = document.createElement('button')
-  hub.id = 'missionHub'
-  hub.className = 'glass'
-  hub.dataset.binding = 'missions'
+  const hub = hud.querySelector('#missionHub')
+  const score = hud.querySelector('#score')
   hub.dataset.bindingTitle = '舟山委托'
-  hub.setAttribute('aria-haspopup', 'dialog')
-  hub.innerHTML = '<i></i><span><b></b><em></em></span><kbd data-binding="missions">J</kbd>'
-  hud.append(hub)
   const arrow = hub.querySelector('i')
   const title = hub.querySelector('b')
   const hint = hub.querySelector('em')
@@ -70,9 +65,10 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     const run = journal.run
     hub.classList.toggle('tracking', !!run)
     arrow.style.transform = ''
-    arrow.innerHTML = icon(run ? 'arrow' : 'map')
+    arrow.innerHTML = icon(run ? 'arrow' : 'book', 28)
     title.textContent = run ? run.job.title : '舟山委托'
-    hint.textContent = ''
+    hint.textContent = run ? '' : `已完成 ${Object.keys(journal.best).length} / ${missions.length} 项委托`
+    score.textContent = journal.score.toLocaleString('zh-CN')
     mark(null)
   }
   showHub()

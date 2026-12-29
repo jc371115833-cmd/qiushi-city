@@ -1,7 +1,7 @@
 {
   "name": "yuquan-after-class",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "GTA：求是之城 · 以浙江大学为背景的单人 3D 校园游戏",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node tools/test-areas.mjs",
     "test:area": "node tools/test-areas.mjs --area",
+    "test:interface": "node tests/interface.mjs",
     "test:browser": "node tools/browser-tests.mjs",
     "test:routes": "tsx tools/test-routes.mjs",
     "test:tools": "node --test tools/*.test.mjs",

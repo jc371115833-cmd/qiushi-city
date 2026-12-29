@@ -1,0 +1,54 @@
+#guide.panel {
+  width:min(960px,94dvw);
+  max-height:92dvh;
+  background:var(--qs-panel);
+  color:var(--qs-paper);
+  border:1px solid var(--qs-line);
+  overscroll-behavior:contain;
+  container-type:inline-size;
+  scrollbar-width:thin;
+  scrollbar-color:#74939765 transparent;
+}
+#stage.rotated ~ #guide[open] {
+  position:fixed;
+  inset:50% auto auto 50%;
+  margin:0;
+  width:min(960px,94dvh);
+  max-width:none;
+  max-height:92dvw;
+  transform:translate(-50%,-50%) rotate(90deg);
+}
+#guide .bar {position:sticky;top:-1px;background:#102431f5;padding:5px 0;z-index:1}
+#guide .close {background:#ffffff12;color:var(--qs-paper)}
+#guide .close:hover {background:#ffffff24}
+#guide footer {font-size:13px;color:var(--qs-muted)}
+#guide footer a {color:var(--qs-mint)}
+:is(#panel,#guide) .welcome {
+  border-radius:13px;
+  padding:23px 28px;
+  background:linear-gradient(115deg,#ffc64c,#ffe758);
+  color:var(--qs-ink);
+  display:flex;
+  align-items:center;
+  gap:25px;
+}
+.welcome>i {width:65px;height:65px;display:grid;place-items:center;background:#192e37;border-radius:16px;transform:rotate(-8deg);color:var(--qs-yellow);flex-shrink:0}
+:is(#panel,#guide) .welcome p {font-size:15px;line-height:1.72;margin-top:6px;color:inherit}
+.guide {margin-top:18px;columns:2;column-gap:16px}
+.key-card {break-inside:avoid;border:1px solid var(--qs-line);padding:19px 21px;border-radius:14px;background:#ffffff05;margin-bottom:16px}
+.key-card h3 {color:var(--qs-mint);margin:0 0 14px}
+.key-card>div {display:grid;grid-template-columns:78px 1fr;gap:14px;font-size:14px;margin:11px 0}
+.key-card kbd {min-height:24px;border:1px solid #ffffff33;color:#ffdc67;background:#0e1b22}
+:is(#panel,#guide) .key-card p {font-size:14px;color:#d9e4e8;margin-bottom:8px;line-height:1.8}
+@container (max-width:900px) {
+  .key-card {padding:14px}
+  .key-card>div {grid-template-columns:61px 1fr;gap:12px}
+  :is(#panel,#guide) .key-card p,.key-card>div,.key-card kbd {font-size:13px}
+}
+@container (max-width:650px) {
+  .guide {columns:1}
+  :is(#panel,#guide) .welcome {padding:16px;gap:9px}
+  .welcome>i {display:none}
+  .welcome h2 {font-size:19px!important}
+  :is(#panel,#guide) .welcome p {font-size:14px}
+}

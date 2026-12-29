@@ -1,5 +1,6 @@
 import { Color, FogExp2 } from 'three'
 import { graphics } from '../../platform/graphics.ts'
+import { updateClock } from '../hud/shell'
 import { createNight } from '../../engine/scene/night.js'
 import { createWeather } from '../../engine/scene/weather.js'
 import { advanceHour } from '../../engine/daylight.ts'
@@ -15,7 +16,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
   const preview = params.get('time')
   let hour = profile.state.clock, scripted = false
   let phase = '', climate, override = preview === 'night' ? 21 : preview === 'dusk' ? 18 : null
-  const time = $('#time')
+  const time = $('#time'), clock = $('#clock')
   function lighting(next) {
     phase = next
     climate = profile.state.weather
@@ -57,6 +58,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     scripted = !!scriptedNight
     if (profile.state.autoTime) hour = advanceHour(hour, dt)
     const t = scriptedNight ? 21 : override ?? hour
+    updateClock(clock, t)
     const next = t < 5.5 || t >= 19.5 ? 'night' : t >= 17 || t < 7 ? 'dusk' : 'day'
     if (next !== phase || climate !== profile.state.weather) lighting(next)
   }

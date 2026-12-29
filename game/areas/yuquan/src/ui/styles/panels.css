@@ -43,17 +43,8 @@
 #panel-root.dialog.keepsake{width:min(94cqw,calc(126cqh - 102px),1118px);max-height:97cqh;border-radius:10px}
 .keepsake img{display:block;width:100%;height:auto;-webkit-touch-callout:default;user-select:auto}
 .keepsake .button-row{justify-content:center;padding:10px 4px;gap:8px}
-#panel-root.pause{width:min(385px,88cqw)}
-.pause-body{padding:clamp(19px,3cqh,37px);display:grid;gap:11px}
-.pause-heading,.finish{display:flex;gap:16px;align-items:center}
-.pause-heading{padding-bottom:10px}
-.pause-heading i{display:grid;place-items:center;width:50px;height:50px;background:#ffffff19;border:1px solid var(--line);color:var(--sun);border-radius:14px}
-.pause-heading h2,.finish h2{margin-top:4px}
-.current-task{background:#081c25a8;border-radius:9px;padding:10px 15px}
-.current-task small{line-height:1.68;margin-top:4px}
-.pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.return-title{color:var(--soft);font-size:14px;padding:8px 0 1px}
-.return-title:hover{color:var(--sun)}
+.finish{display:flex;gap:16px;align-items:center}
+.finish h2{margin-top:4px}
 .conversation{padding:32px}
 .conversation h3{color:var(--sun);display:flex;align-items:center;gap:10px}
 .conversation p{margin:14px 0 24px}
@@ -69,20 +60,6 @@
 .result-body p+.muted,.result-body p+.unlock{margin:12px 0 0}
 .result-body .job-values{background:#0002;border-radius:10px;padding:13px 18px;justify-content:space-between}
 /* 地图和任务 */
-#atlas{width:var(--book-w);height:calc(var(--book-h) - var(--head));position:absolute;top:calc((100% - var(--book-h))/2 + var(--head));border-radius:0 0 var(--radius) var(--radius);overflow:hidden;touch-action:pan-y}
-#big-map{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#big-map:active{cursor:grabbing}
-#map-tools{position:absolute;top:17px;right:15px;display:grid;gap:7px}
-#map-tools button{border-radius:11px;background:#0e202cde}
-#map-tools button:hover{background:var(--sun)}
-#map-box{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#0a1c28f0;display:flex;align-items:center;justify-content:space-between;padding:15px 20px;gap:24px;white-space:nowrap;border-radius:13px;border:1px solid #fbffff25;box-shadow:0 4px 12px #07172452}
-#map-box strong{display:flex;align-items:center;gap:6px;font-weight:850;color:var(--sun)}
-#map-box small{padding-top:4px}
-.map-note{position:absolute;right:15px;bottom:5px;font:11px Arial,sans-serif;text-shadow:0 1px 2px #071820}
-.map-note a{color:#f3fcfe}
-#legend{position:absolute;top:calc((100% - var(--book-h))/2 + var(--head) + 16px);z-index:1;display:flex;align-items:center;gap:13px;font-size:12px;padding:8px 12px;border-radius:8px;background:#0b1f29c9;pointer-events:none}
-#legend>span{display:flex;align-items:center;gap:6px}
-#legend i{width:8px;height:8px;border-radius:50%;background:var(--dot)}
 .jobs{display:grid;grid-template-columns:minmax(285px,.89fr) 1.57fr;gap:var(--pad);height:100%;min-height:0}
 .job-column,.job-detail{display:flex;flex-direction:column;min-height:0;min-width:0}
 .job-heading{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:12px}

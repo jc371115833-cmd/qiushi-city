@@ -4,7 +4,7 @@
 
 ## 天目山路南门至文三路北园（2026-12-29）
 
-本次核对公开图件、[导入脚本](https://github.com/sadlywo/zju-zhoushan-walk/blob/8628db8bd4002e988b30f795a5efdb1c1105745e/tools/xixi_osm.py)和[分区数据](../../game/areas/xixi/src/xixi.json)，未作现场测量。原点为 WGS84 经度 120.13575°、纬度 30.2775°。+X 向东，+Z 向南，平面单位为米，无额外旋转。下表编号按玩家地图从 01 起算。
+本次核对公开图件、[导入脚本](https://github.com/sadlywo/zju-zhoushan-walk/blob/8628db8bd4002e988b30f795a5efdb1c1105745e/tools/xixi_osm.py)和[分区数据](../../game/areas/xixi/src/xixi.json)，未作现场测量。原点为 WGS84 经度 120.13575°、纬度 30.2775°。+X 向东，+Z 向南，平面单位为米，无额外旋转。下表编号按选择起点页从 01 起算。
 
 **实景依据**　[OpenStreetMap 关系 9346819](https://www.openstreetmap.org/relation/9346819)保留南园、北园两块校界。对照[浙大 2025 年版外籍教师手册第 147 页](https://hr.zju.edu.cn/_upload/article/files/f3/61/d95aa7944cc99f47b9bf9bd3a583/a5fcc98d-1d91-4dfe-af97-83c641061e39.pdf#page=147)的手绘图和[西澳大学学习中心 2021 年资料第 20 页](https://www.uwa.edu.au/study/-/media/UWAFS/Docs/UWA-Learning-Centres/Semester-2---2021/UWA-Study-Centre-ZJU.pdf#page=20)的三维示意图，核对楼群、道路和运动场相对位置。图件年代不同，树冠和透视遮挡处的进深、现用楼名和入口方向仍需实地确认。
 
@@ -21,4 +21,4 @@
 
 **复查结果**　从 `game/` 运行 `npm run test:area -- xixi`，8 项测试通过，覆盖起点与碰撞、开放建筑进出、行人和加速带、停车与驾驶骑行、手记续玩和诗句路径。
 
-**手动复查**　分别从南门、西二教学楼和北园出发，检查门房净空、楼宇碰撞和球场鞋底高度。按 N 从世纪之光出发收集三张诗笺，最后到图书馆北楼。沿文三路检查两园间的转向、步行和骑行接驳。尚未实测现实中的门禁、路宽或无障碍通道。
+**手动复查**　分别从南门、西二教学楼和北园出发，检查门房净空、楼宇碰撞和球场鞋底高度。按 J 打开手记（原分校键位为 N），从世纪之光出发收集三张诗笺，最后到图书馆北楼。沿文三路检查两园间的转向、步行和骑行接驳。尚未实测现实中的门禁、路宽或无障碍通道。

@@ -1,0 +1,196 @@
+#hostPin {
+  position: absolute;
+  max-width: 96cqw;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px 5px 6px;
+  color: #fff;
+  background: #123849f5;
+  border: 1px solid var(--qs-yellow);
+  border-radius: 16px;
+  box-shadow: 0 2px 10px #0c253242;
+}
+#hostPin b {
+  display: inline-block;
+  text-align: center;
+  color: #153645;
+  background: var(--qs-yellow);
+  border-radius: 50%;
+  width: 17px;
+  line-height: 17px;
+  margin-right: 6px;
+}
+#hostPin::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top-color: var(--qs-yellow);
+}
+
+#missionHub.tracking { border-left-color: var(--qs-mint) }
+#missionHub.tracking > i { color: var(--qs-mint) }
+#missionHub em { font-style: normal }
+#missionHub.tracking kbd { display: none }
+#missionHub :is(b, em) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#time {
+  position: relative;
+  color: var(--qs-paper);
+  height: 100%;
+  width: 31px;
+  margin-left: -8px;
+  border-radius: 19px 3px 3px 19px;
+}
+#time span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#time + #clock { margin-left: -11px }
+#time i svg { width: 16px; height: 16px }
+#time:hover { color: var(--qs-yellow) }
+#modes { display: flex; gap: var(--tool-gap) }
+#osm {
+  position: absolute;
+  bottom: -14px;
+  font: 10px/1.2 Arial, sans-serif;
+  color: white;
+  white-space: nowrap;
+  text-decoration: none;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+#osm:hover { text-decoration: underline }
+#hud.off ~ #toast { visibility: hidden }
+.tip { transition: opacity .2s }
+.tip.fade, #indoor:not([hidden]) + .tip { opacity: 0 }
+#indoor button:is(.hostAction, [aria-pressed=true]) { color: var(--qs-ink); background: var(--qs-yellow) }
+#indoor button:is(.hostAction, [aria-pressed=true]) kbd { background: var(--qs-ink); color: var(--qs-paper); border-color: transparent }
+
+/* Sprint and jump use the same thumb arc on every campus. Other actions
+   yield the lower-right corner to the brake as soon as a rider boards. */
+#social, #boost, #brake {
+  position: absolute;
+  bottom: var(--safe-b);
+  right: var(--safe-r);
+}
+#social { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+#social button, #boost, #brake {
+  background: var(--hud-surface);
+  border-radius: 9px;
+  border: 1px solid var(--qs-line);
+  padding: 8px 12px;
+  font-size: 13px;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--qs-paper);
+  touch-action: none;
+}
+#social svg, #boost svg, #brake svg { width: 17px; height: 17px }
+#hud :is(#social, #boost, #brake) kbd {
+  min-width: 19px;
+  font-size: 11px;
+  height: 19px;
+  background: #ffffff1a;
+  border: 1px solid #ffffff80;
+  color: inherit;
+}
+#boost { bottom: calc(var(--safe-b) + 86px); font-variant-numeric: tabular-nums; touch-action: manipulation }
+#boost svg { color: var(--qs-yellow) }
+#boost:disabled { cursor: default }
+#boost:disabled kbd { display: none }
+#brake {
+  width: auto;
+  height: auto;
+  bottom: calc(var(--safe-b) + 110px);
+  flex-direction: row;
+}
+#rideStatus { position: absolute; inset: 0; pointer-events: none }
+#gear { color: var(--qs-yellow) }
+#social button:is(:active, [aria-pressed=true]), #brake.applied, #boost.charged { background: var(--qs-mint); color: var(--qs-ink) }
+#boost.charged svg { color: inherit }
+@media (hover: hover) {
+  #social button:hover, #boost:enabled:hover, #brake:hover { background: var(--qs-ink) }
+}
+.touch #osm span { display: none }
+@container (max-height: 596px) or (orientation: portrait) {
+  #osm span { display: none }
+}
+@container (max-width: 850px) {
+  #social { grid-template-columns: 1fr }
+  #boost { bottom: calc(var(--safe-b) + 172px) }
+}
+.touch #social {
+  display: flex;
+  gap: 6px;
+  bottom: calc(var(--safe-b) + var(--t) * 2.76);
+}
+.touch #social button {
+  width: var(--tool-size);
+  height: var(--tool-size);
+  border-radius: 50%;
+  padding: 0;
+}
+.touch #social button span { display: none }
+.touch #boost {
+  bottom: calc(var(--safe-b) + var(--t) * 1.45);
+  right: calc(var(--safe-r) + var(--t) * 1.44);
+  padding: 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  gap: 4px;
+}
+.touch #brake {
+  bottom: var(--safe-b);
+  right: calc(var(--safe-r) + var(--t));
+  width: calc(var(--t) * 1.18);
+  height: calc(var(--t) * 1.18);
+  border-radius: 50%;
+  border: 1px solid #ffffff96;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+.touch #brake svg { width: 20px; height: 20px }
+#prompt .gesture, .touch #prompt.tip .prompt-card:not(.gesture) { display: none }
+.touch #prompt.tip .gesture { display: flex }
+@container (max-width: 860px) {
+  /* On compact screens show the next view, cycling in keyboard order.
+     All three real buttons still use the shared view action handlers. */
+  #modes:has([data-mode="0"][aria-pressed="true"]) button:not([data-mode="1"]),
+  #modes:has([data-mode="1"][aria-pressed="true"]) button:not([data-mode="2"]),
+  #modes:has([data-mode="2"][aria-pressed="true"]) button:not([data-mode="0"]) { display: none }
+}
+@container (max-height: 596px) and (orientation: landscape) {
+  #hostPin { font-size: 11px }
+  .touch #social { bottom: calc(var(--safe-b) + var(--t) * 2.56) }
+  #toast { top: 30%; font-size: 12px; padding: 7px 12px }
+}
+@container (orientation: portrait) {
+  #toast { top: 32%; font-size: 12px }
+  #hostPin { font-size: 11px }
+  .touch #social { bottom: calc(var(--safe-b) + var(--t) * 2.68) }
+  .touch #boost { font-size: 11px; padding: 9px 7px }
+}
+@container (max-width: 360px) {
+  #hostPin { padding-right: 6px; font-size: 10px }
+  #hud[data-roaming] { --tool-size: 34px; --tool-gap: 5px }
+}
+@container (max-width: 610px) and (orientation: landscape) {
+  .touch #hostPin { font-size: 0; padding: 4px; border-radius: 50%; gap: 0 }
+  .touch #hostPin b { font-size: 11px; margin: 0 }
+  .touch #social { bottom: calc(var(--safe-b) + var(--t) * 2.4) }
+  .touch #prompt.tip { display: none }
+}
+
+/* With a vehicle mounted there is only one action. Keep the exit button
+   by the brake so the player can see the road ahead of the vehicle. */
+.touch #hud.driving #indoor {
+  left: auto;
+  right: var(--safe-r);
+  bottom: calc(var(--safe-b) + var(--t) * 1.43);
+  transform: none;
+}
