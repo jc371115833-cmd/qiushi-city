@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {fresh,defaults,SAVE,OPTIONS,restore,persistOptions,openJournal} from '../src/save'
+import {fresh,defaults,SAVE,OPTIONS,restore,persistOptions,openJournal,openOptions} from '../src/save'
 import {PLACES,PHOTOS,CATS} from '../src/world/places'
 
 function storage(run:(items:Map<string,string>)=>void,blocked=false){
@@ -150,3 +150,22 @@ test('disabled storage does not stop the session',()=>storage(()=>{
   assert.equal(persistOptions(defaults()),false)
   assert.equal(openJournal().save(),'blocked')
 },true))
+
+test('two tabs patch independent settings and save the clock together with auto time',()=>storage(items=>{
+  const first=openOptions(),second=openOptions()
+  assert.equal(items.has(OPTIONS),false)
+  first.state.quality='light'
+  first.state.autoTime=false
+  first.state.clock=15.5
+  assert.ok(first.save())
+  second.state.weather='rain'
+  assert.ok(second.save())
+  assert.deepEqual(openOptions().state,{...first.state,weather:'rain'})
+  first.state.volume=.5
+  assert.ok(first.save())
+  assert.deepEqual(openOptions().state,{...first.state,weather:'rain'})
+  second.state.clock=14
+  second.state.autoTime=false
+  assert.ok(second.save())
+  assert.equal(openOptions().state.clock,14)
+}))

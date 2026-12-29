@@ -1,3 +1,4 @@
+import {checkToolbar} from '../../../tests/compact-toolbar.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chooseArea} from '../../../tools/live.mjs'
@@ -134,6 +135,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   await layout(false)
   await page.locator('#challenge').tap({trial:true})
   await snapshot('compact')
+  await checkToolbar(page)
   await tap('#missionHub')
   await tap('#missionAbort')
   await page.locator('#challenge').filter({hasText:'计时挑战'}).waitFor()
@@ -180,6 +182,15 @@ export async function testRelease({browser,hosted,analytics,data}){
     await tap('#preferences [data-stats]')
     await page.locator('#preferences [data-stats]').filter({hasText:'关'}).waitFor()
     assert.equal(await page.evaluate(()=>localStorage.getItem('qiushi.stats.off')),'1')
+    const first=events.find(e=>e.event==='enter')
+    await tap('#preferences [data-stats]')
+    const renewed=page.waitForRequest(r=>r.url().endsWith('/_qiushi')&&r.postDataJSON().event==='enter')
+    await tap('#begin')
+    const next=(await renewed).postDataJSON()
+    for(const id of ['play','visitor','page'])assert.notEqual(next[id],first[id])
+    await tap('#personal')
+    await tap('#preferences [data-stats]')
+    await page.locator('#preferences [data-stats]').filter({hasText:'关'}).waitFor()
   }else assert.deepEqual(events,[])
   const before=events.length
   await page.setViewportSize(options.viewport)

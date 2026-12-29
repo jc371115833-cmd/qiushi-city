@@ -46,11 +46,11 @@
 
 ## 存档兼容
 
-舟山共有三个存档键，其中两个由 [progress.js](../../game/areas/zhoushan/src/progress.js) 管理。[选角页](../../game/areas/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
+舟山共有四个存档键，其中两个由 [progress.js](../../game/areas/zhoushan/src/progress.js) 管理。[选角页](../../game/areas/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
 
 [地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。回退到 v1.4.0 时，旧版不识别这三个新锚点，会在选角页默认选中南门。只打开页面再回到新版，新锚点仍在。若用旧版从南门出发并成功保存，下一次启动就以南门为准。新增地点时同步[统计名称表](#可选的游玩统计)。
 
-[委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。「点亮灯塔」新增任务 ID `beacon`，沿用原有委托存档和启真塔下标 2（菜单 03）。
+[委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。「点亮灯塔」保留任务 ID `beacon` 和启真塔下标 2（菜单 03）。v1.6.0 起用独立的 `zhoushan.tower.1` 保存最佳秒数。首次读取或结算时与开发版委托键内的 `beacon` 取较小的有效值，防止 v1.5.0 结算旧委托覆盖新纪录。旧版已覆盖且没有备份的纪录无法恢复。
 
 西溪与华家池的选角和锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
 
@@ -59,7 +59,7 @@
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |
 | `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
-| `yuquan.v1.options` | `Options`、`defaults()` | `restore(OPTIONS, defaults())` 读取，`persistOptions()` 返回写入是否成功 |
+| `yuquan.v1.options` | `Options`、`defaults()` | `openOptions()` 给出 `state` 与 `save()`，保存前读取最新设置并只合并本页修改的字段。时间锚点和自动流转同时写入 |
 
 进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。存储空间不足时，后续写入可重试。设置单独写入，不使用进度的原文比对。
 

@@ -173,3 +173,21 @@ export function openJournal(){
 export function persistOptions(options:Options){
   try{return writeLocal(OPTIONS,JSON.stringify(options))}catch{return false}
 }
+
+// A tab may stay open while another changes unrelated preferences. Merge
+// only this tab's edits. Treat automatic time and its anchor as one setting.
+export function openOptions(){
+  const state=restore(OPTIONS,defaults())
+  let previous={...state}
+  function save(){
+    const latest=restore(OPTIONS,defaults())
+    const changed=(Object.keys(state) as (keyof Options)[]).filter(k=>state[k]!==previous[k])
+    if(!changed.length)return true
+    if(changed.includes('autoTime')||changed.includes('clock'))changed.push('autoTime','clock')
+    for(const key of changed)Object.assign(latest,{[key]:state[key]})
+    if(!persistOptions(latest))return false
+    previous={...state}
+    return true
+  }
+  return {state,save}
+}

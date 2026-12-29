@@ -12,6 +12,8 @@ export class PlayStats {
   private places=new Set<number>()
   constructor(private send:Send,private id=()=>crypto.randomUUID() as string){}
   enter(now:number){
+    // Changing outfits or spawns resumes a play. Opt-out discards it.
+    if(this.play)return
     this.play=this.id();this.places.clear();this.elapsed=0;this.seq=0
     this.attempt=undefined;this.stamp=now;this.active=true
     this.publish('enter')

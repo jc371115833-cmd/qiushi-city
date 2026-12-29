@@ -307,6 +307,8 @@ async function start() {
   $('#punch').onclick = () => perform('punch')
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
+    // A teleport and the next key press can share the same rendered frame.
+    rides.refresh(pos, mode, room)
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
       endPortrait()
@@ -902,7 +904,7 @@ async function start() {
       else display.leave()
       resize()
     }
-    if (!entered) stats?.enter(performance.now())
+    stats?.enter(performance.now())
     entered = true
   }
   const head = walker.root.getObjectByName('head')

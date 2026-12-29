@@ -402,6 +402,8 @@ async function start() {
   }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
+    // A teleport and the next key press can share the same rendered frame.
+    rides.refresh(pos, mode, room)
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
       endPortrait()
@@ -869,7 +871,7 @@ async function start() {
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
-    kayaking.update(dt, time, mode)
+    kayaking.update(dt, time, mode, missions.regattaActive)
     if (vehicle) pos.copy(vehicle.position)
     const basement = below(pos.x, pos.z, pos.y)
     if (playing) leap.step(dt, pos.y, room || near)
@@ -1082,7 +1084,7 @@ async function start() {
       else display.leave()
       resize()
     }
-    if (!entered) stats?.enter(performance.now())
+    stats?.enter(performance.now())
     entered = true
   }
   const head = walker.root.getObjectByName('head')

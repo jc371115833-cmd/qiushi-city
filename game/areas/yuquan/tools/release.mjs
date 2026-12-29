@@ -64,7 +64,10 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await page.waitForFunction(()=>loops.length===4&&loops[3].currentTime>.45&&!loops[3].paused)
     const dur=await page.evaluate(()=>loops[3].duration)
     assert.ok(Math.abs(dur-58.4)<.2)
-    await key('Escape');await tap('concertLeave')
+    const heartbeat=event=>!offline&&analytics?page.waitForRequest(r=>
+      r.url().endsWith('/_qiushi')&&r.postDataJSON().event===event):undefined
+    await Promise.all([heartbeat('pause'),key('Escape')])
+    await Promise.all([heartbeat('beat'),tap('concertLeave')])
     await page.waitForFunction(()=>loops[3].paused&&document.querySelector('#gig').hidden)
     console.log('Theatre audio',dur.toFixed(2),'seconds, paused and left at the plaza')
     await page.reload({waitUntil:'domcontentloaded'})

@@ -19,7 +19,15 @@ try{
 
   await page.goto(url+'?start=south',{waitUntil:'domcontentloaded'})
   await page.locator('#action').filter({hasText:'和小潮聊聊'}).waitFor()
-  await key('e')
+  await key('m')
+  await page.locator('#places button').nth(3).click()
+  await page.locator('#action').filter({hasText:'上艇'}).waitFor()
+  await page.evaluate(()=>{
+    for(const key of ['R','E']){
+      for(const type of ['keydown','keyup'])
+        window.dispatchEvent(new KeyboardEvent(type,{code:'Key'+key,key:key.toLowerCase(),bubbles:true}))
+    }
+  })
   await page.locator('#missionBoard[open] #welcome').filter({hasText:'小潮'}).waitFor()
   await page.locator('[data-mission=survey]').click()
   await page.locator('#missionHub.tracking').waitFor()

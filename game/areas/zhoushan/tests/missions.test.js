@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
-import { createJournal, missions } from '../src/missionJournal.js'
+import { Group, Vector3 } from 'three'
+import { createJournal, missions, openMissionJournal, missionKey } from '../src/missionJournal.js'
 import { createPaddling, gates } from '../src/kayak.js'
 import { stops } from '../src/locations.js'
 import { architecture } from '../src/architecture.js'
@@ -269,4 +269,92 @@ test('另一窗口先完成点灯和骑行，本次结算保留更好成绩且�
   assert.equal(result.record, false)
   assert.deepEqual(JSON.parse(raw), { survey: 30, courier: 80, beacon: 20 })
   assert.equal(journal.score, survey.reward + courier.reward + 120)
+})
+
+test('开发版点灯迁移后，v1.5 再结算旧委托不会清掉灯塔或重复给分', () => {
+  const data = new Map([[missionKey, '{"survey":32,"beacon":48}']])
+  const open = (set = (key, value) => !!data.set(key, value)) =>
+    openMissionJournal(key => data.get(key) ?? null, set)
+  assert.equal(open().score, 180)
+  // The old client reconstructs the three fields it knows on every finish.
+  data.set(missionKey, '{"survey":32,"regatta":54}')
+  const first = open()
+  assert.deepEqual(first.best, { survey: 32, regatta: 54, beacon: 48 })
+  assert.equal(first.score, 280)
+  climb(first)
+  assert.equal(first.ignite().reward, 0)
+  assert.equal(open().best.beacon, Math.min(48, first.best.beacon))
+  data.set(missionKey, '{"beacon":19,"survey":32,"regatta":54}')
+  assert.equal(open().best.beacon, 19)
+  data.set(missionKey, '{')
+  assert.equal(open().best.beacon, 19)
+  data.set(missionKey, '{"beacon":18,"courier":76}')
+  const full = open((key, raw) => key === missionKey && !!data.set(key, raw))
+  full.start('regatta')
+  full.step(dt, { ...active, vehicle: { kayak: true }, race: { started: true, next: gates.length, elapsed: 60 } })
+  assert.equal(JSON.parse(data.get(missionKey)).beacon, 18)
+  data.clear()
+  const blocked = open(() => false)
+  climb(blocked)
+  assert.equal(blocked.ignite().saved, false)
+  assert.equal(blocked.score, 120)
+  assert.equal(open().score, 0)
+})
+
+test('两个点灯窗口选择较快的成绩，旧委托仍写入原键', () => {
+  const data = new Map()
+  const open = () => openMissionJournal(k => data.get(k) ?? null, (k, v) => !!data.set(k, v))
+  const a = open(), b = open()
+  climb(a)
+  climb(b)
+  assert.equal(a.ignite().reward, 120)
+  assert.equal(b.ignite().reward, 0)
+  assert.equal(data.has(missionKey), false)
+  const c = open()
+  c.start('regatta')
+  c.step(dt, { ...active, vehicle: { kayak: true }, race: { started: true, next: gates.length, elapsed: 43 } })
+  assert.deepEqual(JSON.parse(data.get(missionKey)), { regatta: 43 })
+  assert.equal(open().score, 220)
+})
+
+test('同一艘船完成委托时只记委托成绩，随后自由挑战才更新自由纪录', async t => {
+  const data = new Map(), elements = new Map()
+  function find(selector) {
+    if (!elements.has(selector)) elements.set(selector, {
+      querySelector: find, classList: { add() {}, remove() {} },
+    })
+    return elements.get(selector)
+  }
+  const globals = {
+    document: { querySelector: find, querySelectorAll: () => [] },
+    matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, configurable: true })
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : Reflect.deleteProperty(globalThis, key))
+  }
+  const { createKayaking } = await import('../src/kayakHud.js')
+  const water = createKayaking(new Group())
+  const boat = water.boats[0]
+  const journal = openMissionJournal()
+  journal.start('regatta')
+  assert(water.enter(boat))
+  for (const assigned of [true, false]) {
+    water.challenge()
+    water.update(dt, 1, 0, assigned)
+    for (let i = 0; i < 1800 && water.race.next < gates.length; i++) {
+      const g = gates[water.race.next]
+      const error = Math.atan2(g.x - boat.position.x, boat.position.z - g.z) - boat.yaw
+      const turn = Math.atan2(Math.sin(error), Math.cos(error))
+      water.drive(boat, dt, Math.abs(turn) > 0.7 ? 0.5 : 1, Math.max(-1, Math.min(1, 2 * turn)), false)
+    }
+    assert.equal(water.race.next, gates.length)
+    water.update(dt, 2, 0, assigned)
+    journal.step(dt, { ...active, vehicle: boat, race: water.race })
+    assert.equal(openMissionJournal().score, 100)
+    assert.equal(data.get('zhoushan.paddle.six.1'), assigned ? undefined : String(water.race.elapsed))
+    assert.match(find('#waterHint').textContent, assigned ? /委托成绩/ : /自由计时最佳/)
+  }
 })

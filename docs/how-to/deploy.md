@@ -10,10 +10,10 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 以下示例在空目录复现 [v1.5.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0) 双校区网页包。v1.4.0 首次包含舟山，v1.3.0 及以前仅含玉泉，按[版本记录](../../CHANGELOG.md)选择标签。
+**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 以下示例在空目录复现 v1.6.0 四校区网页包。v1.4.0 首次包含舟山，v1.3.0 及以前仅含玉泉，按[版本记录](../../CHANGELOG.md)选择标签。
 
 ```sh
-git clone --branch v1.5.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
+git clone --branch v1.6.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
 cd qiushi-deploy
 git describe --tags --exact-match
 git rev-parse HEAD
@@ -187,8 +187,10 @@ docker build -t qiushi-metrics:local .
 
 ### 指标与隐私
 
+校区报表的「完成活动次数」含自由划艇。以本地报表为准。发往 Umami 的请求最多同时 40 个，另有 400 个内存等待位。请求超时、进程重启或持续拥堵可能导致 Umami 少计。队列满时日志记录首条及每累计 100 条跳过总数，不记录玩家标识。此限制只影响转发，游戏与本地记账独立。
+
 从本机执行 `ssh -N -L 127.0.0.1:18745:127.0.0.1:12004 <SSH主机别名>`，再访问 `http://127.0.0.1:18745/campus`。Umami 在同一地址的根路径。保持管理员名 `owner`，禁用公开分享。未登录访问 `/campus/data?days=1` 应返回 401，公网访问该路径应返回 404。测试环境还要核对[统计开关与中断](testing.md#统计与隐私)。
 
 - [游戏客户端](../../game/platform/analytics.ts)用独立的随机浏览器标识，90 天到期。关闭统计会移除此标识。浏览器启用 DNT 或 GPC 时跳过上报。请求不携带存档、照片、学号、精确坐标或页面参数。
-- [接收服务](../../deploy/analytics/server.mjs)只接受固定事件和已知委托、地标。按登记校区向内部 Umami 发送固定路径（玉泉 `/`、舟山 `/zhoushan/`、西溪 `/xixi/`、华家池 `/huajiachi/`）及浏览器类型信息，不转发玩家 IP、Cookie 或登录头。Umami 数据独立管理，统计服务的清理任务不删除 PostgreSQL 数据。
+- [接收服务](../../deploy/analytics/server.mjs)只接受固定事件和已知活动、地标。按登记校区向内部 Umami 发送固定路径（玉泉 `/`、舟山 `/zhoushan/`、西溪 `/xixi/`、华家池 `/huajiachi/`）及浏览器类型信息，不转发玩家 IP、Cookie 或登录头。Umami 数据独立管理，统计服务的清理任务不删除 PostgreSQL 数据。
 - [游戏报表](../../deploy/analytics/activity.mjs)按北京时间统计，保留最近 90 天的活动记录。浏览量、开局人数和仍在游玩的人数分开计算。报表按校区区分任务与地点，同一浏览器访问多个校区时全站访客只计一次。地标每局计一次。前台约每 15 秒发一次心跳，50 秒无更新即离线。意外断网可能少计时长。次日留存按首次开局的第二个自然日再次开局计算，跨午夜的心跳不算新开局。跨设备或清除站点数据会影响去重。

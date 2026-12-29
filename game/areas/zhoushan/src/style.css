@@ -131,6 +131,7 @@ i svg {
 }
 @container stage (max-width: 550px) and (orientation: landscape) {
   #stage #hud .brand { display: none }
+  #stage #hud header .tools { margin-inline-start: auto }
   #stage #hud #missionHub { left: var(--edge); transform: none; max-width: 46% }
   #stage #hud #modes button { padding-inline: 8px }
 }

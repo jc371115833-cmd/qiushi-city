@@ -606,7 +606,9 @@ export class Panels{
           g[k]=!g[k];if(g.friendly)g.clearHeat()
         }else{
           const k=param as 'autoTime'|'shake'|'music'|'assist'|'touch'|'stunts'
-          g.options[k]=!g.options[k];this.hook.configure()
+          g.options[k]=!g.options[k]
+          if(k==='autoTime'&&!g.options.autoTime)g.options.clock=g.hour
+          this.hook.configure()
         }
         break
       }

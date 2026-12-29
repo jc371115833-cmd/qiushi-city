@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry } from 'three'
-import { createJournal, missions, missionKey } from './missionJournal.js'
+import { openMissionJournal, missions } from './missionJournal.js'
 import { trailStart } from './towerTrail.js'
 import { icon } from './ui.js'
 import { faces } from './faces.js'
@@ -43,10 +43,7 @@ function createMarker(scene, surfaceHeight) {
 }
 
 export function createMissions({ stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
-  const journal = createJournal(
-    () => localStorage.getItem(missionKey),
-    (value) => localStorage.setItem(missionKey, value),
-  )
+  const journal = openMissionJournal()
   const mark = createMarker(scene, surfaceHeight)
   let previousBeacon
   setBeacon(!!journal.best.beacon)
@@ -216,6 +213,7 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
   return {
     update, reset, welcome: () => open(true), startBeacon, ignite,
     get active() { return !!journal.run },
+    get regattaActive() { return journal.run?.job.id === 'regatta' },
     get beaconActive() { return journal.run?.job.id === 'beacon' },
     get beaconReady() { return journal.beaconReady },
   }

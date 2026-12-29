@@ -16,6 +16,10 @@ try{
   const note=page.locator('#storage-note')
   assert.match(await note.innerText(),/保存在此浏览器/)
 
+  await page.evaluate(()=>{client.g.hour=15.25})
+  await tap('toggle.autoTime')
+  assert.equal(JSON.parse((await savedKeys())[1]).clock,15.25)
+
   // Both pages must share a storage origin. Let a real garage action write
   // while the older title screen is still open, then reload the older tab.
   const other=await page.context().newPage()
