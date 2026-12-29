@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
-import { createImpactFX } from '../src/impactFX.js'
+import { createImpactFX } from '../../../engine/vehicles/impactFX.js'
 
 function setup() {
   const scene = new Scene()

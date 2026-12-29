@@ -1,4 +1,5 @@
 import {elevationChart} from '../navigation/gradient'
+import {keyLabel,type GameAction} from '../../../../engine/controls'
 import type {Game} from '../game'
 import {LibraryPanel} from './games/libraryUI'
 import type {Page} from '../activities/study/reading'
@@ -38,11 +39,13 @@ import {LUNCH_TARGET} from '../activities/dining/lunch'
 export type Tab='pause'|'map'|'missions'|'garage'|'progress'|'how'|'settings'|'credits'|'offer'|'result'|'keepsake'|'talk'|'leave'|'print'|'eagle'|'lunch'|'season'|'shop'|'latte'|'street'|'library'
 type Talk=Extract<Event,{type:'talk'}>
 type PanelHooks={
+  currentOutfit?:()=>number
+  outfit?:(index:number)=>void
   meetupCard:(result:Result)=>string
   home:()=>boolean;resume:()=>void;exit:()=>void;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
 }
-const tabs:[Tab,string,string,string][]=[
-  ['map','地图','map','M'],['missions','委托','book','J'],['garage','装备','bag','B'],['progress','足迹','medal',''],['how','操作','gamepad','H'],['settings','设置','gear','']
+const tabs:[Tab,string,string,GameAction?][]=[
+  ['map','地图','map','map'],['missions','委托','book','missions'],['garage','装备','bag','garage'],['progress','足迹','medal'],['how','操作','gamepad','how'],['settings','设置','gear']
 ]
 const sheet=(name:string,index:number,length:number)=>`<i class="sprite ${name}" style="background-position:${100*index/(length-1)}% center"></i>`
 const stars=(n:number)=>`<span class="rank">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`
@@ -278,7 +281,8 @@ export class Panels{
       <div class="button-row">${required?btn('offer.'+required,'完成「'+jobFor(required).title+'」解锁','lock'):btn('summon',g.lockedIn?'本次委托指定载具':!g.p.grounded?'落地后可使用':'现在上车','bolt','primary',g.lockedIn||!g.p.grounded)}
       ${g.p.ride&&!g.lockedIn?btn('dismount','下车'):''}</div></div></div>`
     }else if(section==='kit'){
-      area=`<div class="locker">${outfits.map((name,i)=>`<button class="outfit ${i===j.outfit?'selected':''}" data-act="outfit.${i}">${sheet('outfit-view',i,8)}<b>${i===7&&!j.jobs.finale?icon('lock',16):i===j.outfit?icon('check',16):''} ${name}</b></button>`).join('')}</div>
+      const worn=this.hook.currentOutfit?.()??j.outfit
+      area=`<div class="button-row">${btn('world.character','查看全部造型与面容','person')}</div><div class="locker">${outfits.map((name,i)=>`<button class="outfit ${i===worn?'selected':''}" data-act="outfit.${i}">${sheet('outfit-view',i,8)}<b>${i===7&&!j.jobs.finale?icon('lock',16):i===worn?icon('check',16):''} ${name}</b></button>`).join('')}</div>
       <p class="muted">${j.jobs.finale?'全套服装已解锁。':'完成毕业巡游，解锁最后一件纪念外套。'}</p>`
     }else if(section==='buddy'){
       area=`<div class="locker pets">${CATS.map((v,i)=>`<button class="outfit ${i===j.buddy?'selected':''}" data-act="buddy.${i}">${sheet('kitten',i,8)}<b>${j.cats.includes(i)?icon('paw',16):''} ${v.name} ${j.buddy===i?'· 同行':''}</b></button>`).join('')}</div>
@@ -398,7 +402,7 @@ export class Panels{
     ${btn('back','继续游戏','play','primary')}
     ${a?btn('startJob.'+a.job.id,'重新挑战','retry')+btn('abort','离开委托','close'):''}
     ${g.parcels?btn('stopParcels','结束取件','close'):''}
-    <div class="pause-grid">${tabs.map(([k,label,sym])=>btn(k,label,sym)).join('')}</div>
+    <div class="pause-grid">${btn('world.character','角色','person')}${btn('world.journal','旅途手记','book')}${import.meta.env.MODE==='portable'?'':btn('world.travel','跨校旅行','plane')}${btn('world.settings','通用设置','gear')}${tabs.map(([k,label,sym])=>btn(k,label,sym)).join('')}</div>
     <button data-act="leave" class="return-title">返回标题画面</button></div>`
   }
   private draw(){
@@ -431,7 +435,7 @@ export class Panels{
     }
     const modal=['offer','result','keepsake','talk','leave','pause','print','eagle','lunch','season','shop','latte','street','library'].includes(tab)
     const header=home||tab==='credits'?`<strong>${tab==='credits'?'制作与来源':tab==='settings'?'游戏设置':'操作指南'}</strong>`:
-      `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${key}</kbd>`:''}</button>`).join('')}</nav>`
+      `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${keyLabel(key)}</kbd>`:''}</button>`).join('')}</nav>`
     this.root.className=modal?'dialog '+tab:'book'
     this.root.innerHTML=modal?contents():`<header>${header}<button class="close-book" data-act="back" aria-label="返回">${icon('close',21)}</button></header>
        <div class="pages tab-${tab}">${contents()}</div>`
@@ -577,7 +581,7 @@ export class Panels{
       case 'vehicle':this.selectedRide=+param;break
       case 'outfit':
         if(+param===7&&!j.jobs.finale){hint('完成毕业巡游即可穿上');return}
-        j.outfit=+param;this.hook.save();break
+        j.outfit=+param;this.hook.outfit?.(j.outfit);this.hook.save();break
       case 'buddy':{
         const n=+param
         if(!j.jobs.cats&&n>=0){
@@ -612,7 +616,9 @@ export class Panels{
           g[k]=!g[k];if(g.friendly)g.clearHeat()
         }else{
           const k=param as 'autoTime'|'shake'|'music'|'assist'|'touch'|'stunts'|'arrowWalk'|'mouseLook'
-          g.options[k]=!g.options[k];this.hook.configure()
+          g.options[k]=!g.options[k]
+          if(k==='autoTime'&&!g.options.autoTime)g.options.clock=g.hour
+          this.hook.configure()
         }
         break
       }

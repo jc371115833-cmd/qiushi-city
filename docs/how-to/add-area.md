@@ -84,7 +84,14 @@ npm run test:area -- zijingang
 
 ## 3. 交付可玩内容
 
-- **场景**　用真实可走的出生点、路线、边界和返回入口替换示例。源码只引用本区的 `src/`、`assets/`、[公共模块](../../game/platform/)和已批准的依赖。资源用相对导入、字面量 `import.meta.glob` 或 `new URL('./model.glb',import.meta.url)`。大文件会独立生成带哈希的资源。新增文件格式要同步核对[构建规则](../../game/tools/site.mjs)、[容器白名单](../../deploy/.dockerignore)及[媒体类型](../../deploy/nginx.conf)。
+上面的示例只检查入口。接入完整游戏时先决定是否沿用[西溪的装配方式](../../game/areas/xixi/src/main.js)。符合手记场景的区域可以直接向 [playCampus](../../game/ui/notebook/play.js) 提供地图、站点、陈设、步行和车行路线、手记小游戏与地图下载地址。专用水面或多层车库可以参照[舟山](../../game/areas/zhoushan/src/main.js)注入地图能力。
+
+1. 用本区 ID 调用 [openProfile](../../game/gameplay/profile.ts)，在真正出场时调用 `visit()`。使用[动作表](../../game/engine/controls.ts)、[固定步长](../../game/engine/timing.ts)和[同一份衣柜](../../game/engine/avatar/wardrobe.js)。已有场景流程会完成这些接线。
+2. 在[旅行站点](../../game/gameplay/travel.ts)登记可公开的地点名，区域入口把文字 ID 映射到本区实测的站点下标。保留 `gate` 安全落点。检查步行平面、朝向、墙体和进出路径。确认未知站点能回校门，刷新不会再次传送。
+3. 接入[世界手册](../../game/ui/world.ts)时提供暂停、追逐限制、放弃提示、保存和退出回调。已有原生对话框的场景可复用 [campusSession](../../game/ui/roaming/session.js)。保留旧入口直达与返回，验证在存储拒绝时仍可游玩且不会丢弃当前活动。
+4. 在本区测试验证生成点与结算。为新记录补[履历](../../game/gameplay/journey.ts)校验、旧档迁移及往返测试。正式登记前按下方清单验证分发。
+
+- **场景**　用真实可走的出生点、路线、边界和返回入口替换示例。源码只引用本区的 `src/`、`assets/`、[共享层](../explanation/architecture.md#区域与平台)和已批准的依赖。资源用相对导入、字面量 `import.meta.glob` 或 `new URL('./model.glb',import.meta.url)`。大文件会独立生成带哈希的资源。新增文件格式要同步核对[构建规则](../../game/tools/site.mjs)、[容器白名单](../../deploy/.dockerignore)及[媒体类型](../../deploy/nginx.conf)。
 - **故障**　遇到不可恢复的启动异常时派发 `new CustomEvent('campus-load-error',{detail:'可执行的恢复提示'})`。保留加载期间的返回入口。若超时后页面已有 `html.failed`，停止推进，避免迟到的成功回调覆盖错误。
 - **存档**　使用区域 ID 前缀和稳定编号。[存储模块](../../game/platform/storage.ts)区分缺失、不可读和已变更。由本区验证字段，处理丢失焦点、退出活动和跨页恢复。不要在标题页自动覆盖旧档。
 - **地图与署名**　把证据、日期和推断写进[地图分册](../map/README.md#校核记录模板)，从地图索引链接。同步[素材清单](../reference/assets.md)。若分发改编的 OSM 数据，参照[舟山导出](../../game/areas/zhoushan/tools/database.ts)提供 `database()` 返回 JSON 字符串，并核对游戏内的下载入口。

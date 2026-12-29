@@ -5,8 +5,13 @@ import ts from 'typescript'
 
 const areaOf=file=>/^game\/areas\/([^/]+)\//.exec(file)?.[1]
 
+// Application composition lives in the area entries. Every shared layer
+// can use its own code and the lower layers, never a map or its assets.
+export const layers=['assets','platform','engine','gameplay','ui']
+const rank=file=>layers.indexOf(file.split('/')[1])
 export function checkBoundary(file,target){
-  if(target.startsWith('game/platform/'))return
+  const level=rank(target)
+  if(level>=0&&target.startsWith('game/')&&(areaOf(file)||level<=rank(file)))return
   const id=areaOf(file)
   assert.ok(id&&areaOf(target)===id&&/^game\/areas\/[^/]+\/(?:src|assets)\//.test(target),
     '禁止跨区域或引入非运行文件 '+file+' → '+target)

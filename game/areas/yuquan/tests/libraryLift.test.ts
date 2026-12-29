@@ -10,13 +10,14 @@ import {LibraryPanel} from '../src/ui/games/libraryUI'
 import {neutral} from '../src/state'
 import {libraryKey} from '../src/client/input'
 import {gameKey} from '../../../platform/gameKeys'
+import {getControlScheme,setControlScheme} from '../../../engine/controls'
 
 const world=new Campus()
 function place(g:Game,{u,d}:{u:number,d:number},floor:Floor){
   const p=libPoint(u,d)
   Object.assign(g.p,p,{y:padY(p.x,p.z)+levels[floor],grounded:true})
 }
-test('I stays local to the library and digit shortcuts only reach its panel',()=>{
+test('the building key is local to the library and digit shortcuts only reach its panel',()=>{
   const g=new Game(world)
   assert.equal(libraryKey('KeyI','game',undefined,g),undefined)
   assert.equal(libraryKey('KeyI','panel','library',g),undefined)
@@ -33,6 +34,13 @@ test('I stays local to the library and digit shortcuts only reach its panel',()=
   }
   assert.equal(libraryKey('Digit5','panel','library',g),'bookKey.5')
   assert.equal(libraryKey('Numpad2','panel','library',g),'bookKey.2')
+  const previous=getControlScheme()
+  try{
+    setControlScheme('legacy')
+    assert.equal(libraryKey('KeyI','game',undefined,g),undefined)
+    assert.equal(libraryKey('KeyB','game',undefined,g),'bookFloors')
+    assert.equal(libraryKey('KeyB','panel','library',g),'bookFloors')
+  }finally{setControlScheme(previous)}
   const panel=new LibraryPanel(g,'guide')
   assert.equal(panel.action('bookFloors',''),'draw')
   assert.equal(panel.action('bookFloors',''),'close')

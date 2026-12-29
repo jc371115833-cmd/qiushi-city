@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { PI } from './kit.js'
+import { PI } from '../../../engine/scene/kit.js'
 
 // Compact interpretation of the headquarters south of Haitian Avenue.
 // The three pavilions, circulation and public exhibits are illustrative.

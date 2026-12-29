@@ -46,6 +46,7 @@ export function openUmbrella(mesh:T.SkinnedMesh,hand:T.Bone,seed:number){
   const master=stock.get(ix)||make(ix)
   stock.set(ix,master)
   const brolly=master.clone()
+  brolly.name='雨伞'
   mesh.add(brolly)
   const grip=new T.Vector3()
   let opened=-1

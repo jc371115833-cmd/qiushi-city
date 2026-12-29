@@ -128,3 +128,32 @@ test('admin checks host, origin, role, password state and fresh authorization on
   }
   assert.equal(checks,6)
 })
+
+test('short bursts queue behind at most 40 Umami requests without blocking local recording',async t=>{
+  const db=activity(':memory:',labels)
+  t.after(()=>db.close())
+  const pending=[]
+  let waiting=0,peak=0,received=0
+  const upstream=createServer((req,res)=>{
+    req.resume()
+    received++;peak=Math.max(peak,++waiting)
+    const finish=()=>{waiting--;res.end('{}')}
+    if(received<=40)pending.push(finish)
+    else finish()
+    if(received===40)upstream.emit('full')
+    if(received===45)upstream.emit('drained')
+  })
+  const api=await listen(t,upstream)
+  const url=await listen(t,collector({db,labels,api,origin,siteId:randomUUID()}))
+  const full=once(upstream,'full',{signal:AbortSignal.timeout(4000)})
+  await Promise.all(Array.from({length:45},async()=>{
+    const body=JSON.stringify({event:'view',visitor:randomUUID(),page:randomUUID()})
+    assert.equal((await fetch(url+'/collect',{method:'POST',headers,body})).status,204)
+  }))
+  await full
+  assert.equal(db.stats(1,Math.floor(Date.now()/1000)).pv,45)
+  const drained=once(upstream,'drained',{signal:AbortSignal.timeout(4000)})
+  pending.forEach(finish=>finish())
+  await drained
+  assert.equal(peak,40)
+})

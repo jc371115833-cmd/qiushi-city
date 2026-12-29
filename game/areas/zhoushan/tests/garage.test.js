@@ -5,7 +5,7 @@ import campus from '../src/osm.json' with { type: 'json' }
 import { buildGarage, garageBays, B1, grade, below } from '../src/garage.js'
 import { ground } from '../src/grounds.js'
 import { createTraffic } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 function setup() {
   const empty = () => {}

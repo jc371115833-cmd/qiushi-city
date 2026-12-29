@@ -1,0 +1,80 @@
+// Dynamics extracted from Yuquan. All velocities are in m/s and headings use +X, −Z.
+const {abs, min, sin, cos} = Math
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
+const ease = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt))
+
+export const BICYCLE = { top: 10.7, power: 6.8, reverse: 3, turn: 2.74, grip: 11, mass: 0.72 } as const
+
+interface Model { top: number, power: number, reverse: number, turn: number, grip: number }
+export interface WheelState {
+  vx: number, vz: number, speed: number, yaw: number, steer: number, lean: number, boost: number,
+  grounded: boolean, braking: boolean, boosting: boolean, sliding: boolean
+}
+interface Controls { forward: number, x: number, fast: boolean, brake: boolean }
+
+export function driveWheels(
+  p: WheelState, c: Controls, dt: number, model: Model,
+  kind: string, slim: boolean, slope: (yaw: number) => number, material = 1, wet = false,
+) {
+  const board=kind==='board',fork=kind==='fork'
+  let v=p.vx*sin(p.yaw)-p.vz*cos(p.yaw)
+  const backwards=v<-.52
+  const gas=c.forward
+  p.braking=(!board&&c.brake)||v*gas<-.5
+  p.boosting=c.fast&&p.boost>.4&&gas>.15&&!p.braking
+  const drift=!board&&c.brake&&abs(v)>4.3&&p.grounded
+  p.sliding=drift
+  p.steer=ease(p.steer,c.x,abs(c.x)>.02?8.7:11,dt)
+  const steerStrength=model.turn*clamp(abs(v)*.28+(abs(gas)>.01?.24:0),0,1)*clamp(1.26-abs(v)*.022,.55,1)
+  // A rear-steered chassis pivots near its fixed front axle. At a
+  // crawl the yaw rate follows wheelbase and steering angle. Limit
+  // the high-speed rate so the truck cannot spin in place on boost.
+  const yawRate=fork?clamp(v*Math.tan(p.steer*.978/(1+abs(v)*.059))/1.352,-2.06,2.06)
+    :p.steer*steerStrength*(backwards?-1:1)*(drift?1.41:1)
+  p.yaw+=dt*yawRate*(p.grounded?1:.52)
+  const fx=sin(p.yaw),fz=-cos(p.yaw),rx=-fz,rz=fx
+  v=p.vx*fx+p.vz*fz
+  let lateral=p.vx*rx+p.vz*rz
+  const grip=(drift?2.1:model.grip)*(wet?drift?.76:.82:1)
+  // The drive model is longitudinal in metres and seconds. Resolve
+  // gravity along the wheelbase and leave enough rolling resistance to
+  // stop without a brake on a level path. A stopped vehicle stays parked.
+  const hill=p.grounded?slope(p.yaw):0
+  const traction=board?2.96:kind==='bike'?2.62:slim?1.71:1.23
+  const limit=model.top*(p.boosting?1.48:1)*material*clamp(1-hill*traction,.49,1.32)
+  if(p.grounded){
+    if(abs(gas)>.04){
+      if(v*gas<-.42)v+=Math.sign(gas)*min(abs(v),dt*model.power*2.27)
+      else if((gas>0&&v<limit)||(gas<0&&v>-model.reverse)){
+        const factor=gas<0?.73:p.boosting?1.64:1
+        v+=gas*model.power*factor*dt*clamp(1.21-.72*abs(v)/limit,.45,1)
+      }
+    }else{
+      // Freewheels roll under gravity on a real descent. Use rolling
+      // resistance plus air drag, with a gentle foot stop at a crawl.
+      // Powered vehicles keep their stronger engine braking.
+      const free=board||kind==='bike'
+      const idle=clamp((1.74-abs(v))/1.38)
+      const resistance=free
+        ?(board?.104:.13)+(board?.00392:.00472)*v*v+idle*idle*.96+(material<1?.67:0)
+        :fork?1.266*abs(v)+2.384:(slim?.659:.61)*abs(v)+(slim?.35:.58)
+      v-=Math.sign(v)*min(abs(v),resistance*(wet?1.12:1)*dt)
+    }
+    if(!c.brake&&(abs(v)>.16||abs(gas)>.04)){
+      const gravity=9.81*hill*dt
+      v=abs(gas)<.04&&v*(v-gravity)<0?0:v-gravity
+    }
+    if(v>limit)v=ease(v,limit,1.62,dt)
+    if(v<-model.reverse)v=kind==='bike'?-model.reverse:ease(v,-model.reverse,3,dt)
+    if(c.brake){
+      v=ease(v,0,board?5.62:drift?1.04:4.8,dt)
+      if(abs(v)<.18&&abs(gas)<.04)v=0
+    }
+    if(!drift)v-=abs(lateral)*.074*dt*Math.sign(v)
+    lateral=fork?-.129*yawRate:lateral*Math.exp(-dt*grip*material)
+    p.vx=fx*v+rx*lateral;p.vz=fz*v+rz*lateral
+  }
+  p.speed=v
+  p.lean=ease(p.lean,p.steer*clamp(v*.071,-.6,1)*(slim?.31:board?.23:-.049),9,dt)
+  p.boost=clamp(p.boost+(p.boosting?-22.5:drift?26:9.4)*dt,0,100)
+}

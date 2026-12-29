@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 export const gameDir=fileURLToPath(new URL('../',import.meta.url))
 /** @typedef {{id:string,name:string,dir:string,source:string,entry:string,path:string,main:string}} Area */
 /** @typedef {{home:string,offline:string,areas:Area[]}} Catalog */
-const reserved=/^(?:index|assets|areas|api|admin|healthz|campus|analytics|artifacts|tools|platform|tests|dist|release|aux|nul|con|prn|com\d|lpt\d)$/
+const reserved=/^(?:index|assets|areas|api|admin|healthz|campus|analytics|artifacts|tools|platform|engine|gameplay|ui|tests|dist|release|aux|nul|con|prn|com\d|lpt\d)$/
 const kind=path=>lstatSync(path,{throwIfNoEntry:false})
 const read=path=>readFileSync(path,'utf8')
 function keys(obj,names){

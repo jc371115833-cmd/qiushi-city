@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { asset } from './assets.js'
-import { canvasMap } from './kit.js'
+import { canvasMap } from '../../../engine/scene/kit.js'
+
+const towerModel = new URL('../assets/models/qizhen.glb', import.meta.url)
 
 export const towerSite = { x: 128.27, z: 144.76 }
 const lensHeight = 29.2
@@ -10,7 +11,7 @@ const lensHeight = 29.2
 // Keep failures off the shared manager used for required campus assets.
 export async function loadLighthouse() {
   try {
-    const response = await fetch(asset('models/qizhen.glb'), { signal: AbortSignal.timeout(15000) })
+    const response = await fetch(towerModel, { signal: AbortSignal.timeout(15000) })
     if (!response.ok) throw Error(response.statusText)
     const loader = new GLTFLoader(new T.LoadingManager())
     const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')

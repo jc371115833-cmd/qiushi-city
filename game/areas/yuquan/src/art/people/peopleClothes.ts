@@ -1,3 +1,4 @@
+import { faces, headStyle, travelKits, uniforms } from '../../../../../engine/avatar/wardrobe.js'
 import type { Look } from './peopleFaces'
 import { type Sculpt, type Bind, type Loop, type Path, sin, cos, abs, max, clamp, tone, blend } from './peopleMesh'
 
@@ -22,25 +23,27 @@ const web = 0x263140
 const metal = 0xbfcad0
 const ink = 0x131d29
 
-const kits = [
-  // shell, yoke, joggers, bag, trim
-  [0x1d61bf, 0xf1f5f4, 0x2d3542, 0xf58725, 0xff962c],
-  [0x212631, 0x3b4552, 0x272e3b, 0xe7b044, 0xffda69],
-  [0x1c897f, 0xe2f5ec, 0x344145, 0xdc7643, 0xffad60],
-  [0xb73339, 0xf3e7d2, 0x30354a, 0x20304c, 0xffbf67],
-  [0x464797, 0x81c1ea, 0x293049, 0xb2ce40, 0xdff747],
-  [0x713651, 0xffeaca, 0x3d3541, 0xd99b65, 0xefa56a],
-  [0xfaf6eb, 0x2d4f7a, 0x2b3852, 0x497bbe, 0xe65739],
-  [0xe97c26, 0x2d3940, 0x32363a, 0x1f373f, 0xe1efbc],
-]
+const kits = uniforms.map(({ kit }) => kit)
+export type Appearance = { look: number, face: number, portrait?: Look['profile'] | null }
 
 /** Keep the set of skinned geometries finite even for crowds with arbitrary seeds. */
-export function clothes(seed: number, hero: boolean, outfit: number) {
+export function clothes(seed: number, hero: boolean, outfit: number, appearance?: Appearance) {
   const variant = Math.abs(Math.floor(hero ? outfit : seed)) % (hero ? kits.length : 24)
   const [outer, panel, pants, pack, accent] = kits[variant % kits.length]
   const person: Clothes = {
     hero, outer, panel, pants, pack, accent, variant, jacket: true, shorts: false, female: false,
     hair: 0x222632, skin: 0xedb18f, style: 2, glasses: false, cap: 0,
+  }
+  if (hero && appearance) {
+    const { look, face } = appearance
+    const cut = headStyle(look, face)
+    const [outer, panel, pants, pack, accent] = travelKits[look] ?? kits[look - 3]
+    Object.assign(person, { outer, panel, pants, pack, accent })
+    person.skin = Number.parseInt(faces[face].tone.slice(1), 16)
+    person.hair = [0x23212a, 0x372722, 0x482e2a][cut]
+    person.glasses = cut === 1
+    person.style = face === 3 ? 1 : cut === 2 ? 2 : 0
+    return { person, key: 'Student • ' + look + '/' + face }
   }
   if (!hero) {
     person.female = variant % 2 === 1

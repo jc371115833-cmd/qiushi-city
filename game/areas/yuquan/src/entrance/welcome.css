@@ -95,6 +95,6 @@ html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!importan
 #welcome #q-options [aria-pressed=false] svg:last-child{opacity:0}
 #welcome #q-options button[aria-pressed=true]{background:#e6f2ea;border-color:var(--jade);color:var(--jade)}
 #welcome #q-options .q-primary{width:100%}
-#welcome #q-options .q-sky{display:flex;gap:9px}
-#welcome #q-options .q-sky button{flex:1;border:1px solid #17383026;padding:10px;border-radius:9px;font-size:14px}
+#welcome #q-options .q-sky{display:flex;gap:6px;flex-wrap:wrap}
+#welcome #q-options .q-sky button{flex:1 0 46px;border:1px solid #17383026;padding:10px 5px;border-radius:9px;font-size:14px}
 #welcome #q-options .q-sky [aria-pressed=true]{background:#19584e;color:white}

@@ -15,9 +15,16 @@ function device(ua){
 }
 
 function sender(api,hostname,siteId,labels){
-  let inFlight=0
-  return async function forward(body,ua){
-    if(inFlight>=40)return
+  const pending=[]
+  let inFlight=0,dropped=0
+  // Never make a player's response wait for Umami. Local totals are
+  // authoritative even during a sustained upstream outage.
+  return function forward(body,ua){
+    if(inFlight<40)void send(body,ua)
+    else if(pending.length<400)pending.push({body,ua})
+    else if(++dropped===1||dropped%100===0)console.warn('Umami queue full, skipped events:',dropped)
+  }
+  async function send(body,ua){
     const {visitor,event,job,place,seconds}=body
     const area=areaLabels(labels,body.area)
     const payload={website:siteId,hostname,url:area.path,title:'GTA：求是之城',id:visitor}
@@ -33,7 +40,11 @@ function sender(api,hostname,siteId,labels){
       await r.arrayBuffer()
       if(!r.ok)console.warn('Umami rejected an event',r.status)
     }catch{console.warn('Umami unavailable')}
-    finally{inFlight--}
+    finally{
+      inFlight--
+      const next=pending.shift()
+      if(next)void send(next.body,next.ua)
+    }
   }
 }
 

@@ -1,7 +1,8 @@
 import './welcome.css'
 import './studio.css'
-import {editProfile,preset,type Profile} from '../../../../platform/identity'
-import {graphics,qualityLabels,setGraphics,type Graphics,readSky,setSky,skies,type Climate} from '../../../../platform/graphics'
+import {preset} from '../../../../platform/identity'
+import {openProfile,type Profile} from '../../../../gameplay/profile'
+import {graphics,qualityLabels,setGraphics,type Graphics,skies,type Climate} from '../../../../platform/graphics'
 import {destinations,type Link} from './directory'
 import {icon} from './symbols'
 import {studio} from './studio'
@@ -24,7 +25,7 @@ const mark=`<span class="q-brand">${icon('plane')} QIUSHI CITY</span>`
 const point=(name:string)=>`<span>${icon('pin')} ${name}</span>`
 const previous=(href:string,name:string)=>`<a class="q-back" href="${href}">${icon('back')} ${name}</a>`
 
-export function welcome(play:(options:URLSearchParams)=>void){
+export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   const offline=import.meta.env.MODE==='portable'
   const listeners=new AbortController()
   const {signal}=listeners
@@ -38,15 +39,15 @@ export function welcome(play:(options:URLSearchParams)=>void){
   const root=document.createElement('main')
   root.id='welcome'
   document.body.append(root)
-  const slot=editProfile()
-  let current:Profile|null=slot.initial
+  const shared=openProfile('yuquan')
+  const returning=()=>!!shared.state.portrait||shared.state.journey.visited.length>0||Object.keys(shared.state.presets).length>0
   let status='',destroy:(()=>void)|undefined
   let mode=graphics(),selected=0
   let portraitMode=false
   const find=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!
   function header(left:string){
     return `<header class="q-header">${left}<div class="q-tools">
-      <a href="#studio" id="q-profile" aria-label="编辑角色">${icon('person')}<span>${esc(current?.name||'创建角色')}</span></a>
+      <a href="#studio" id="q-profile" aria-label="编辑角色">${icon('person')}<span>${esc(shared.state.portrait?.name||(returning()?'编辑角色':'创建角色'))}</span></a>
       <button id="q-settings" aria-label="画质设置">${icon('settings')}<span>${qualityLabels[mode]}</span></button>
     </div></header>`
   }
@@ -63,11 +64,13 @@ export function welcome(play:(options:URLSearchParams)=>void){
     const items=d.querySelectorAll<HTMLButtonElement>('[data-graphics]')
     const weather=d.querySelectorAll<HTMLButtonElement>('[data-sky]')
     const markSky=(k:Climate)=>weather.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sky===k)))
-    markSky(readSky()??'sun')
+    markSky(shared.state.weather)
     for(const b of weather)b.onclick=()=>{
       const k=b.dataset.sky as Climate
-      if(!setSky(k))d.querySelector('[role=status]')!.textContent='浏览器禁止保存天气设置。'
-      markSky(k)
+      const result=shared.update({weather:k})
+      d.querySelector('[role=status]')!.textContent=result==='blocked'?'浏览器禁止保存天气设置。':
+        result==='changed'?'其他页面已更新设置，请刷新后重试。':''
+      markSky(shared.state.weather)
     }
     const update=()=>items.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.graphics===mode)))
     for(const b of items)b.onclick=()=>{
@@ -88,7 +91,7 @@ export function welcome(play:(options:URLSearchParams)=>void){
       <div class="q-overline">GTA <i></i> AFTER CLASS</div>
       <h1 tabindex="-1">求是之城</h1>
       <div class="q-caption">浙江大学校园漫游</div>
-      <a id="q-enter" class="q-primary" href="${current?'#campuses':'#studio'}">进入校园 ${icon('arrow')}</a>
+      <a id="q-enter" class="q-primary" href="${returning()?'#campuses':'#studio'}">进入校园 ${icon('arrow')}</a>
     </div><footer class="q-footer"><span>非官方校园游戏 <i></i> 单人探索</span>${point('杭州 · 紫金港校区南大门')}</footer>`
   }
   function select(){
@@ -146,7 +149,7 @@ export function welcome(play:(options:URLSearchParams)=>void){
       root.remove()
       document.documentElement.classList.remove('q-landing')
       window.dispatchEvent(new Event('campus-loading'))
-      play(url.searchParams)
+      play(url.searchParams,shared)
     }
   }
   function route(){
@@ -155,16 +158,17 @@ export function welcome(play:(options:URLSearchParams)=>void){
     const which=cards.find(c=>'campuses/'+c.id===page)
     if(page==='studio'){
       root.className='q-edit'
-      root.innerHTML=header(previous(current?'#campuses':'#home','返回'))+'<div id="q-studio-slot"></div>'
+      root.innerHTML=header(previous(returning()?'#campuses':'#home','返回'))+'<div id="q-studio-slot"></div>'
       find('#q-profile').hidden=true
-      destroy=studio(find('#q-studio-slot'),current??preset(),p=>{
-        const result=slot.save(p)
+      find('#q-settings').hidden=true
+      destroy=studio(find('#q-studio-slot'),shared.state.portrait??preset(shared.face),p=>{
+        const result=shared.sculpt(p)
         if(result==='changed')return result
-        current=p
         status=result==='blocked'?'浏览器禁止保存设置，进入地图后可能使用默认角色。':''
         location.hash='campuses'
         return result
-      })
+      },shared.look)
+      if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
     }else if(page==='campuses')select()
     else if(which&&(which.id==='yuquan'||!which.href))preview(which)
     else if(which)select()
@@ -177,7 +181,7 @@ export function welcome(play:(options:URLSearchParams)=>void){
     if((e.target as Element).closest('#q-enter')&&primary(e)&&desktop())enterGameFullscreen()
   })
   window.addEventListener('hashchange',route,{signal})
-  window.addEventListener('pageshow',e=>{if(e.persisted){mode=graphics();route()}},{signal})
+  window.addEventListener('pageshow',e=>{if(e.persisted){shared.refresh();mode=graphics();route()}},{signal})
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&exitGameFullscreen()){e.preventDefault();return}
     if(root.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing||e.repeat)return

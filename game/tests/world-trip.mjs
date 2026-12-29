@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict'
+
+// A clean mobile-capable context lets the same player switch between keyboard,
+// mouse and touch. Observe public controls and persisted records only. Nothing
+// here depends on dev-only scene access or a hard-coded deployment prefix.
+async function openTrip({browser,hosted,origin,analytics},seed){
+  const storageState=seed&&{cookies:[],origins:[{
+    origin,localStorage:Object.entries(seed).map(([name,value])=>({name,value:JSON.stringify(value)})),
+  }]}
+  const context=await browser.newContext({
+    hasTouch:true,isMobile:true,viewport:{width:844,height:390},deviceScaleFactor:1,
+    storageState,
+  })
+  const errors=[],requests=[]
+  async function player(){
+    const page=await context.newPage()
+    page.setDefaultTimeout(process.env.CI?60000:20000)
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
+    page.on('response',res=>{if(res.status()>=400)errors.push(res.status()+' '+res.url())})
+    await page.addInitScript(()=>{
+      Element.prototype.requestFullscreen=undefined
+      window.addEventListener('pageshow',e=>{window.returnedFromCache=e.persisted})
+    })
+    const key=name=>page.keyboard.press(name)
+    const stored=k=>page.evaluate(name=>JSON.parse(localStorage.getItem(name)),k)
+    const profile=()=>stored('qiushi.profile.2')
+    const menu=page.locator('dialog[data-world-menu][open]')
+    const tab=id=>menu.locator('[data-world-tab="'+id+'"]')
+    const ready=async area=>{
+      await page.locator('html[data-area="'+area+'"] [data-boot].done').waitFor({state:'attached',timeout:90000})
+      assert.deepEqual(errors,[])
+    }
+    const target=area=>page.locator('[data-boot] [data-destination="'+area+'"]').evaluate(link=>link.href)
+    const button=name=>menu.getByRole('button',{name,exact:true})
+    const selected=async (look,face)=>{
+      await menu.locator('[data-world-look="'+look+'"][aria-pressed="true"]').waitFor()
+      await menu.locator('[data-world-face="'+face+'"][aria-pressed="true"]').waitFor()
+    }
+    return {page,key,stored,profile,menu,tab,ready,target,button,selected}
+  }
+  function verify(){
+    assert.ok(requests.every(url=>url.startsWith(hosted)||(analytics&&url===origin+'/_qiushi')))
+    assert.deepEqual(errors,[])
+  }
+  return {player,verify,close:()=>context.close()}
+}
+
+export async function testWorldTrip(session){
+  const trip=await openTrip(session)
+  try{
+    const {page,key,stored,profile,menu,tab,ready,target,selected}=await trip.player()
+    const show=async (shortcut,id)=>{
+      await key(shortcut)
+      await tab(id).waitFor()
+      assert.equal(await tab(id).getAttribute('aria-pressed'),'true',id+' did not open')
+    }
+    const dismiss=async()=>{
+      await key('Escape')
+      await menu.waitFor({state:'detached'})
+    }
+    const pick=async (area,anchor)=>{
+      await show('y','travel')
+      await menu.locator('[data-world-area="'+area+'"] [data-world-anchor="'+anchor+'"]').tap()
+      await menu.locator('[data-world-depart]').waitFor()
+    }
+    const go=async (area,anchor,place)=>{
+      const href=await target(area)
+      const expected=new URL(href)
+      expected.searchParams.set('travel',area)
+      expected.searchParams.set('anchor',anchor)
+      await Promise.all([
+        page.waitForRequest(req=>req.isNavigationRequest()&&req.url()===expected.href),
+        menu.locator('[data-world-depart]').tap(),
+      ])
+      await ready(area)
+      await page.waitForURL(href,{waitUntil:'commit'})
+      assert.equal(await page.locator('#start[open],dialog[data-world-menu][open]').count(),0,'unexpected picker on arrival')
+      if(area==='yuquan')await page.locator('#hud').waitFor()
+      else await page.locator('#place').filter({hasText:place}).waitFor()
+      const p=await profile()
+      assert.deepEqual([p.face,p.look,p.keys,p.clock,p.autoTime],['zhixia','qiushi-blue','unified',18,false])
+      assert.ok(p.journey.visited.includes(area))
+    }
+    const firstStation=async area=>{
+      const board=page.locator('#adventureBoard[open]')
+      await page.locator('#missionHub').tap()
+      await board.locator('[data-act="start"]').tap()
+      // Arrival is already inside the first ring. The game opens the activity
+      // after stopping, without a second teleport or a timing assumption.
+      await board.locator('.gameTools .clue').tap()
+      if(area==='xixi'){
+        const letters=await board.locator('.verse span').allInnerTexts()
+        assert.ok(letters.length)
+        for(const letter of letters)await board.locator('[data-tile]').filter({hasText:letter}).tap()
+      }else{
+        await board.locator('.aim[fill="#ffdf698a"]').waitFor()
+        await key('Space')
+      }
+      await board.locator('[data-act="journal"]').waitFor()
+      await board.locator('[data-act="close"]').tap()
+      const record=await stored(area+'.adventure.1')
+      assert.equal(record.next,1)
+      assert.ok(record.best[0]>0)
+      return record
+    }
+
+    await page.goto(session.hosted+'?campus=yuquan',{waitUntil:'domcontentloaded'})
+    await ready('yuquan')
+    await page.locator('[data-act="start"]:visible').first().tap()
+    await page.locator('#hud').waitFor()
+    await key('p')
+    await page.locator('#photo.recognized').waitFor()
+    await key('Space')
+    await page.locator('#album img').waitFor()
+    await page.locator('#album [data-act="photoBack"]').tap()
+    await show('k','character')
+    await menu.locator('[data-world-face="2"]').click()
+    await menu.locator('[data-world-look="3"]').tap()
+    await menu.locator('[data-world-wear]').tap()
+    await dismiss()
+    await show('t','settings')
+    await menu.getByRole('button',{name:'黄昏',exact:true}).click()
+    await dismiss()
+    await key('f')
+    await page.locator('#drive').filter({hasText:'小电驴'}).waitFor()
+
+    await pick('zhoushan','dock')
+    const before=page.url()
+    // Deny storage only in this isolated document. Retry the same ticket
+    // after restoring access. The rider must not be dropped on failure.
+    await page.evaluate(()=>{
+      const original=Storage.prototype.getItem
+      window.allowTravelSave=()=>{Storage.prototype.getItem=original}
+      Storage.prototype.getItem=function(name){
+        if(name==='qiushi.profile.2')throw new DOMException('storage disabled','SecurityError')
+        return original.call(this,name)
+      }
+    })
+    try{
+      await menu.locator('[data-world-depart]').tap()
+      await menu.locator('.qw-message.qw-warning').waitFor()
+      assert.equal(page.url(),before)
+      assert.ok(await page.locator('#drive').filter({hasText:'小电驴'}).isVisible())
+    }finally{await page.evaluate(()=>window.allowTravelSave())}
+    await go('zhoushan','dock','皮划艇码头')
+    await page.locator('#action').filter({hasText:'上艇'}).waitFor()
+    await show('k','character')
+    await selected(3,2)
+    await dismiss()
+    await key('j')
+    await page.locator('#missionBoard[open] [data-mission="regatta"]').tap()
+    await page.locator('#missionHub.tracking').waitFor()
+    await key('f')
+    await page.locator('#boatCard').waitFor()
+    await pick('xixi','light')
+    await menu.locator('.qw-ticket .qw-warning').waitFor()
+    await menu.getByRole('button',{name:'取消',exact:true}).tap()
+    await dismiss()
+    assert.ok(await page.locator('#boatCard').isVisible())
+    assert.ok(await page.locator('#missionHub.tracking').isVisible())
+    await pick('xixi','light')
+    await go('xixi','light','世纪之光')
+    const xixi=await firstStation('xixi')
+    await pick('huajiachi','garden')
+    await go('huajiachi','garden','植物园')
+    const huajiachi=await firstStation('huajiachi')
+    await pick('yuquan','gate')
+    await go('yuquan','gate')
+    await show('y','travel')
+    await tab('journal').tap()
+    await menu.locator('.qw-book').filter({hasText:'拾遗 1 / 3'}).waitFor()
+    assert.match(await menu.locator('.qw-book').innerText(),/寻荷 1 \/ 3/)
+    assert.equal(await menu.locator('.qw-book').getByText('玉泉',{exact:true}).count(),1)
+    await dismiss()
+
+    // Some browsers restore a frozen document, others perform a new load.
+    // Neither path may replay a consumed ticket or lose a finished station.
+    const cached=[]
+    for(const [method,area] of [['goBack','huajiachi'],['goForward','yuquan']]){
+      await page[method]({waitUntil:'commit',timeout:90000})
+      await ready(area)
+      cached.push(await page.evaluate(()=>window.returnedFromCache===true))
+      assert.equal(new URL(page.url()).searchParams.has('travel'),false)
+      assert.equal(await page.locator('dialog[data-world-menu][open] [data-world-depart]').count(),0)
+      assert.deepEqual(await stored('xixi.adventure.1'),xixi)
+      assert.deepEqual(await stored('huajiachi.adventure.1'),huajiachi)
+      assert.ok((await stored('yuquan.v1.journal')).photos.includes(0))
+      const result=await profile()
+      assert.deepEqual([result.look,result.face],['qiushi-blue','zhixia'])
+      assert.deepEqual(result.journey.visited,['yuquan','zhoushan','xixi','huajiachi'])
+      assert.ok(result.journey.rides.includes('scooter')&&result.journey.rides.includes('kayak'))
+      assert.ok(result.journey.collections.includes('yuquan.photos.0'))
+      assert.equal(result.journey.scores['xixi.light'],xixi.best[0])
+      assert.equal(result.journey.scores['huajiachi.garden'],huajiachi.best[0])
+    }
+    trip.verify()
+    console.log('World trip: shared outfit, clock, failed save, cancellation, kayak, poem, lotus and photo restored. BFCache:',cached)
+  }finally{await trip.close()}
+}
+
+// Seed only an isolated browser context. Two actual game tabs edit the same
+// profile, then hand the passport to one another to finish the four stages.
+export async function testLegacyTrip(session){
+  const old={
+    'yuquan.v1.journal':{outfit:7,jobs:{finale:{time:200,best:194,medal:1,count:1}},photos:[1]},
+    'yuquan.v1.options':{clock:14,autoTime:false,weather:'spring',music:false},
+    'zhoushan.explorer.3':{look:1,face:3,anchor:'2',custom:null},
+    'xixi.explorer.3':{look:1,face:3,anchor:'1',custom:null},
+    'huajiachi.explorer.3':{look:2,face:2,anchor:'1',custom:null},
+    'zhoushan.missions.1':{regatta:48.93,beacon:35},
+    'zhoushan.tower.1':35,
+    'xixi.adventure.1':{best:[91,0,0],next:1,practice:70},
+    'huajiachi.adventure.1':{best:[85,0,0],next:1,practice:82},
+  }
+  const trip=await openTrip(session,old)
+  try{
+    const home=await trip.player()
+    await home.page.goto(session.hosted+'?travel=yuquan&anchor=gate&retain=1#demo',{waitUntil:'domcontentloaded'})
+    await home.ready('yuquan')
+    await home.selected(10,0)
+    assert.equal(home.page.url(),session.hosted+'?retain=1#demo')
+    const first=await home.profile()
+    assert.equal(first.choice,'pending')
+    assert.ok(await home.menu.locator('[data-world-look="10"]').isEnabled())
+    await home.menu.getByRole('button',{name:/舟山、西溪/}).tap()
+    await home.selected(1,3)
+    for(const [name,value] of Object.entries(old))assert.deepEqual(await home.stored(name),value,name)
+    await home.button('暂时跳过').tap()
+    assert.equal((await home.profile()).choice,'skipped')
+    await home.key('k')
+    await home.selected(10,0)
+    await home.menu.locator('[data-world-face="2"]').tap()
+
+    const away=await trip.player()
+    await away.page.goto(await home.target('zhoushan')+'?travel=zhoushan&anchor=dock',{waitUntil:'domcontentloaded'})
+    await away.ready('zhoushan')
+    await away.key('k')
+    await away.selected(1,3)
+    await away.menu.locator('[data-world-wear]').tap()
+    assert.equal((await home.profile()).choice,'shared')
+    await home.page.bringToFront()
+    await home.menu.locator('[data-world-wear]').tap()
+    await home.menu.locator('.qw-message.qw-warning').filter({hasText:'另一页面'}).waitFor()
+    assert.equal((await home.profile()).look,'songfeng')
+    await home.key('Escape')
+    await home.key('k')
+    await home.selected(1,3)
+    await home.menu.locator('[data-world-look="10"]').tap()
+    await home.menu.locator('[data-world-face="2"]').tap()
+    await home.menu.locator('[data-world-wear]').tap()
+    await home.key('j')
+    await home.button('盖章').tap()
+    await home.button('前往舟山').waitFor()
+    await home.page.close()
+
+    await away.page.bringToFront()
+    await away.key('Escape')
+    for(const [area,name,place] of [['zhoushan','舟山','皮划艇码头'],['xixi','西溪','世纪之光'],['huajiachi','华家池','植物园']]){
+      if(area!=='zhoushan'){
+        await away.button('前往'+name).tap()
+        await away.menu.locator('[data-world-depart]').tap()
+        await away.ready(area)
+      }
+      await away.page.locator('#place').filter({hasText:place}).waitFor()
+      await away.key('k')
+      await away.selected(10,2)
+      await away.key('j')
+      await away.button('盖章').tap()
+    }
+    assert.match(await away.menu.innerText(),/四校信使/)
+    const p=await away.profile()
+    assert.deepEqual([p.look,p.face,p.clock,p.autoTime,p.weather,p.music],['graduation','zhixia',14,false,'spring',false])
+    assert.deepEqual(p.presets,first.presets)
+    assert.deepEqual(p.journey.stamps,['campus-letter','six-gates','first-poem','first-lotus'])
+    assert.equal(p.journey.times['zhoushan.beacon'],35)
+    assert.equal(p.journey.scores['xixi.practice'],70)
+    // A real Yuquan play session can add hours, badges and default fields.
+    for(const [name,value] of Object.entries(old)){
+      const current=await away.stored(name)
+      if(name==='yuquan.v1.journal'){
+        for(const [key,v] of Object.entries(value))assert.deepEqual(current[key],v,key)
+      }else assert.deepEqual(current,value,name)
+    }
+    trip.verify()
+    console.log('Legacy trip: old presets, skip, two-tab conflict, graduation jacket and four stamps verified.')
+  }finally{await trip.close()}
+}

@@ -1,4 +1,5 @@
 import {hydraulics} from './teaching/hydraulics'
+import {PlayerVisual} from './people/playerVisual'
 import {theatreHall} from './theatre/theatreHall'
 import {pingHall} from './sports/pingHall'
 import {base as pingBase,pingAt,pingLocal,insidePing,hallEnd,entryWidth,passWidth} from '../world/sports/pingHall'
@@ -74,7 +75,8 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   outside.add(exhibition.root)
   const blossom=blossomWalk(s)
   outside.add(blossom.root)
-  const theatre=theatreHall(),ping=pingHall(s)
+  const avatar=new PlayerVisual()
+  const theatre=theatreHall(avatar),ping=pingHall(s)
   const study=studyInteriors()
   scene.add(study.root)
   scene.add(outside,blocks.library,blocks.gateFoyer,blocks.shaw.root,theatre.root,ping.root)
@@ -187,14 +189,14 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     current=q;sky.configure(q)
     s.finish(q==='high',renderer.capabilities.getMaxAnisotropy(),entry.facing)
   }
-  function update(hour:number,time:number,dt:number,menu=false,mode:Weather='sun',spray=false,trafficClock=time,budget:Quality=current,visitor?:import('./core/doorStrips').Visitor,lecture=false,concert?:import('../activities/concert/encore').Encore|null,outfit=0){
+  function update(hour:number,time:number,dt:number,menu=false,mode:Weather='sun',spray=false,trafficClock=time,budget:Quality=current,visitor?:import('./core/doorStrips').Visitor,lecture=false,concert?:import('../activities/concert/encore').Encore|null){
     weather=mode
     const {x,z}=camera.position
     sky.update(camera.position,hour,time,mode)
     lamps.update(sky.night,mode==='rain')
     outside.visible=!lecture&&!concert&&showCampus()
     const local=hallLocal(camera.position)
-    theatre.update(local.u,local.d,camera.position.y-theatreBase,sky.night,concert,outfit)
+    theatre.update(local.u,local.d,camera.position.y-theatreBase,sky.night,concert)
     ping.update(camera.position,sky.night)
     exhibition.update(x,z,camera.position.y,time)
     blossom.update(camera.position,time,budget,mode,sky.night,dt,visitor)
@@ -224,5 +226,5 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     street:props.root,blossom:blossom.root,trees:forest.root,grass:groundCover.root,library:blocks.library,gateFoyer:blocks.gateFoyer,
     lecture:blocks.shaw.root,theatre:theatre.root,ping:ping.root,exhibition:exhibition.root
   }:undefined
-  return {scene,renderer,camera,world,s,theatre,petals:blossom.petals,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
+  return {scene,renderer,camera,world,s,avatar,theatre,petals:blossom.petals,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
 }

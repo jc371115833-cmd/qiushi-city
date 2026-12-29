@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pixelRatio, resolutionScale } from '../src/display.js'
+import { pixelRatio, resolutionScale } from '../../../ui/roaming/display.js'
 
 test('舟山跟随玉泉的自动画质像素上限，旋转屏幕后保持预算', () => {
   for (const [w, h, mobile, limit] of [

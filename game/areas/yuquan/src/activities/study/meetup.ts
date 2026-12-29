@@ -24,7 +24,7 @@ export const meetupJob:Job={
   spot:'智泉路 · 土木科技楼',icon:'phone',color:'#77e5cc',time:0,prize:360,
   starts:[start.x,start.z,heading(start,civilTech.spot(0,14.37))],ride:'scooter',
   intro:'约好在科工楼拍毕业照。麦芽发来一句「我就在楼下」。我也在啊！我这儿有圆雨棚，她说她看见了拱顶厂房。借你车，快去找找她。',
-  task:'沿崇德路找老光仪厂。按 E 拨号，共享 10 秒位置。到充电棚旁按 F 下车，从红楼外梯上楼。碰面时按 E 击掌。',
+  task:'沿崇德路找老光仪厂。按 E 拨号，共享 10 秒位置。到充电棚旁下车，从红楼外梯上楼。碰面时按 E 击掌。',
   outro:'照片拍上了。麦芽把群名改成了「下次请发定位」。',goals
 }
 

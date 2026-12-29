@@ -15,6 +15,7 @@ export function gameKey(e:KeyData):string{
   if(key===' '||key==='Spacebar')return 'Space'
   if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space)$/.test(key))return key
   if(key==='/')return 'Slash'
+  if(key==='`'||key==='~')return 'Backquote'
   // 229 is the IME Process key. It does not identify a letter.
   const n=e.keyCode||e.which||0
   if(n>=65&&n<=90)return 'Key'+String.fromCharCode(n)
@@ -22,6 +23,7 @@ export function gameKey(e:KeyData):string{
   if(n>=96&&n<=105)return 'Numpad'+(n-96)
   if(n>=37&&n<=40)return ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'][n-37]
   if(n===32)return 'Space'
+  if(n===192)return 'Backquote'
   if(n===16)return e.location===2?'ShiftRight':'ShiftLeft'
   return ''
 }

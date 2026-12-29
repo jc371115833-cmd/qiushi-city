@@ -8,7 +8,7 @@ const colors=(id:string,values:string[],label:string)=>values.map((c,i)=>
 const options=(key:string,values:string[])=>values.map((label,i)=>`<button data-${key}="${i}">${label}</button>`).join('')
 const slider=(k:Measure)=>`<label class="q-slide">${measurements[k]}<output></output><input aria-label="${measurements[k]}" type="range" min="-100" max="100" step="1" data-shape="${k}"></label>`
 
-export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string){
+export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string,look:number){
   let actor:ReturnType<typeof import('./portrait').portrait>|undefined,closed=false
   const q=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!
   let draft={...profile}
@@ -91,7 +91,7 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
   showTab(0);sync()
   void import('./portrait').then(({portrait})=>{
     if(closed)return
-    actor=portrait(q<HTMLCanvasElement>('#q-figure'),draft)
+    actor=portrait(q<HTMLCanvasElement>('#q-figure'),draft,look)
     status.hidden=true
   }).catch(()=>{status.textContent='3D 预览未能启动。请检查 WebGL 2 或刷新重试。'})
   return ()=>{closed=true;actor?.destroy()}

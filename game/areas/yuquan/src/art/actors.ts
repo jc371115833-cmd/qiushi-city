@@ -1,4 +1,5 @@
 import {freightYard} from './retail/freightYard'
+import type {Profile} from '../../../../platform/identity'
 import {onCourse} from '../activities/sports/downhill'
 import {cafes} from '../world/streets/highStreet'
 import {indoors} from '../world/shelter'
@@ -156,7 +157,7 @@ function roofGlow(){
 export class Actors {
   root=new T.Group()
   hero:Person
-  private outfit:number
+  private avatarRevision:number
   private flower?:ReturnType<typeof catchFlower>
   private heroShade=shadow(1.26,1.02)
   private glider=aircraft()
@@ -190,8 +191,9 @@ export class Actors {
   private planes:T.Group[]=[]
   private activeRide:Ride|null=null
   constructor(private city:City,private game:Game){
-    this.outfit=game.journal.outfit
-    this.hero=createPerson(0,true,this.outfit)
+    city.avatar.select(3+game.journal.outfit,0)
+    this.avatarRevision=city.avatar.revision
+    this.hero=city.avatar.create()
     this.root.add(this.hero.root,this.glider,this.goldGlider,this.heroShade,this.shapes,this.lights,this.lights.target)
     this.root.add(this.dining,this.meals.root,this.ball.root,this.library.root,this.classRoom.root,this.paper.root)
     this.dining.visible=false
@@ -306,6 +308,9 @@ export class Actors {
     this.city.lamps.attach(this.root)
     this.city.scene.add(this.root)
   }
+  setAppearance(look:number,face:number,portrait:Profile|null){
+    this.city.avatar.select(look,face,portrait)
+  }
   private body(r:Ride){
     let body=this.bodies.get(r)
     if(!body){
@@ -321,10 +326,13 @@ export class Actors {
   update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null){
     const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
-    if(this.outfit!==game.journal.outfit){
+    city.avatar.prepare(!light&&location.protocol!=='file:')
+    if(this.avatarRevision!==city.avatar.revision){
+      this.cab?.leave()
       this.hero.root.removeFromParent()
       this.hero.dispose()
-      this.outfit=game.journal.outfit;this.hero=createPerson(0,true,this.outfit)
+      this.avatarRevision=city.avatar.revision
+      this.hero=city.avatar.create()
       this.city.lamps.attach(this.hero.root)
     }
     const rain=!menu&&!portrait&&(game.aerial?.weather??game.options.weather)==='rain'
@@ -403,7 +411,7 @@ export class Actors {
         v.update(time,p.speed,p.steer,p.braking,night,rain,active?.cargo?.lift??game.fork.lift)
         if(inside){
           this.cab??=new Cockpit()
-          this.cab.update(v,h,game,time)
+          this.cab.update(v,hero,game,time)
         }
         sit(hero,v,r.kind,time,p.speed,p.grounded?0:clamp((p.y-floor)*.764))
       }else if(this.activeRide===r)v.update(time,0,0,false,false)
@@ -520,7 +528,7 @@ export class Actors {
       const delta=dist({x,z},p)
       if(delta>1.49&&delta<72&&dist(cam,{x,z})>1.91){
         if(!this.echo){
-          const v=createVehicle('bike'),actor=createPerson(0,true,game.journal.outfit)
+          const v=createVehicle('bike'),actor=city.avatar.create(true)
           v.root.add(actor.root)
           const paint=new T.MeshBasicMaterial({color:0x5fffea,opacity:.39,depthWrite:false,transparent:true})
           v.root.traverse(m=>{if(m instanceof T.Mesh){m.material=paint;m.castShadow=m.receiveShadow=false}})

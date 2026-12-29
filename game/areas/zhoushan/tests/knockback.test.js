@@ -5,11 +5,11 @@ import { AnimationMixer, Group, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import campus from '../src/osm.json' with { type: 'json' }
 import { driving } from '../src/traffic.js'
-import { m4Dimensions } from '../src/m4.js'
+import { m4Dimensions } from '../../../engine/vehicles/m4.js'
 import { makeSurfaceIndex } from '../src/grounds.js'
 import { createPedestrians } from '../src/pedestrians.js'
 import { createFallPose } from '../src/knockback.js'
-import { targetFor, separatePeople } from '../src/encounters.js'
+import { targetFor, separatePeople } from '../../../gameplay/roaming/encounters.js'
 
 const dt = 1 / 30
 function scene(surface = makeSurfaceIndex().height, walls = []) {
@@ -273,7 +273,7 @@ test('跑者被踢后返回原分道恢复跑步，下沉场地脚下高度不�
 test('实际角色骨架空翻、落地、起身后骨骼完全复原，复用角色不残留姿态', async () => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   const { scene: model, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const mixer = new AnimationMixer(model)
   mixer.clipAction(animations.find((a) => a.name === 'idle')).play()

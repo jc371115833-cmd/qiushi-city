@@ -5,7 +5,7 @@ import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
 import { hallViews } from '../src/halls.js'
 import { fitRoom, furnishedRoom, insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const colliders = []

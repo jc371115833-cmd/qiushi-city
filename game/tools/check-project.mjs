@@ -6,7 +6,7 @@ import {posix as path} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkDocs} from './check-docs.mjs'
 import {readAreas} from './areas.mjs'
-import {checkGraph,references} from './runtime-graph.mjs'
+import {checkGraph,references,layers} from './runtime-graph.mjs'
 import {suites} from './browser-suites.mjs'
 
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)))
@@ -47,13 +47,13 @@ const current=read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) /m)
 assert.equal(current?.[1],pkg.version,'请在版本记录开头写本次更新')
 const catalog=readAreas()
 const docFiles=files('docs')
-const runtime=files('game/platform')
+const runtime=layers.flatMap(dir=>files('game/'+dir))
 const areaFiles=catalog.areas.flatMap(area=>files('game/'+area.dir))
 const sources=areaFiles.filter(f=>/^game\/areas\/[^/]+\/(?:src\/|assets\/|index\.html$)/.test(f))
 const entries=['game/platform/boot.js','game/platform/boot.css',...catalog.areas.map(a=>'game/'+a.source)]
 const seen=checkGraph([...runtime,...sources],entries,Object.keys(pkg.dependencies),checkPath)
 const docs=[...readdirSync('.'),...docFiles,...files('.github'),...files('.cursor/rules'),
-  ...readdirSync('game').map(f=>'game/'+f),...areaFiles].filter(f=>/\.mdc?$/i.test(f))
+  ...readdirSync('game').map(f=>'game/'+f),...runtime,...areaFiles].filter(f=>/\.mdc?$/i.test(f))
 const assets=docFiles.filter(f=>f.startsWith('docs/images/'))
 const links=checkDocs(docs,assets,pkg,checkPath,catalog)
 for(const script of suites.values())checkPath('game/package.json',script)

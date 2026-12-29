@@ -59,7 +59,10 @@ try{
       throw error
     }finally{await release()}
     await picture('Wave')
-    if(width===844){await tap('perspective');await tap('perspective')}
+    if(width===844){
+      await tap('perspective')
+      assert.equal(await page.evaluate(()=>client.g.cameraMode),2)
+    }
     await interact()
     await page.waitForFunction(()=>client.g.active?.meetup?.greeting?.time>=.79)
     await snap('meet'+width+'Clap',0)

@@ -3,7 +3,7 @@ import type {Profile} from '../../../../platform/identity'
 import {createPerson,updateFace,type Person} from '../art/people/people'
 
 // Render the playable rig. Animation and blink timing are the same as on foot.
-export function portrait(canvas:HTMLCanvasElement,initial:Profile){
+export function portrait(canvas:HTMLCanvasElement,initial:Profile,look=3){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.85))
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -22,7 +22,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile){
     if(pending){
       if(!figure||!updateFace(figure,pending)){
         if(figure){figure.root.removeFromParent();figure.dispose()}
-        figure=createPerson(0,true,0,pending)
+        figure=createPerson(0,true,0,{look,face:pending.base,portrait:pending})
         scene.add(figure.root)
       }
       pending=null

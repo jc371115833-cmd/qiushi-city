@@ -1,3 +1,4 @@
+import { registerLevels } from '../../../engine/physics/levels.js'
 import * as T from 'three'
 
 // The two levels share the same XZ footprint. Only the open ramp changes
@@ -38,6 +39,7 @@ export function grade(x, z) {
 }
 
 export function buildGarage(kit) {
+  registerLevels(kit.colliders, below, sameLevel)
   const { box, sign } = kit
   const concrete = 0xbfc9cc,
     navy = 0x173c52,

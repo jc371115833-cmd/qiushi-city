@@ -104,6 +104,7 @@ export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
       if(id<0)return
       if(!cache.has(id))cache.set(id,accessory(id))
       mesh=cache.get(id)!.clone()
+      mesh.name=id>=trayItem?'餐盘':'手持物'
       actor.add(mesh)
     }
     if(!mesh)return

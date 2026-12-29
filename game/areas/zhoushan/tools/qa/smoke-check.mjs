@@ -19,12 +19,16 @@ try{
   await page.locator('#start[open]').waitFor()
   assert.equal(await page.locator('#start [data-switch-area]').isVisible(),true)
   assert.equal(await page.locator('#loading [data-destination=yuquan]').evaluate(a=>a.href),base+'index.html?campus=yuquan')
+  // The lobby shares the main entry with Yuquan. Check island isolation before leaving.
+  assert.ok(!requests.some(r=>r.includes('/areas/yuquan/')))
   if(await page.locator('#loading [data-destination]').count()>1){
     await page.locator('#start [data-switch-area]').tap()
-    assert.equal(await page.locator('[data-area-picker][open] [data-lobby]').evaluate(a=>a.href),base+'index.html#campuses')
-    await page.locator('[data-area-picker][open] button').tap()
+    const travel=page.locator('[data-world-menu][open]')
+    await travel.locator('[data-lobby]').tap()
+    await travel.locator('[data-world-depart]').tap()
+    await page.locator('.q-directory').waitFor()
+    assert.equal(page.url(),base+'index.html#campuses')
   }
-  assert.ok(!requests.some(r=>r.includes('/areas/yuquan/')))
   assert.deepEqual(errors,[])
   console.log('舟山直达、横屏、计时、返岸、选角与切换入口通过')
 }finally{await close()}

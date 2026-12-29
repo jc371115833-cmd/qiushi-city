@@ -30,6 +30,13 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
     try{
       const raw=JSON.stringify(value)
       if(typeof raw!=='string'||(raw!==previous&&!set(key,raw)))throw new Error('write failed')
+      if(raw!==previous){
+        const checked=get(key)
+        if(checked!==raw){
+          failed=true
+          return checked===undefined||checked===previous?'blocked':'changed'
+        }
+      }
       previous=raw;failed=false
       return 'ok'
     }catch{failed=true;return 'blocked'}

@@ -1,5 +1,4 @@
-import {openSlot,readLocal} from './storage'
-
+/** Read-only import from the original character editor. New edits go through openProfile. */
 export const profileKey='qiushi.avatar.v1'
 export const complexions=['#f5cfb6','#e9b495','#d69775','#b77555','#855339']
 export const dyes=['#211f24','#483026','#764431','#9a7861','#4c4f65']
@@ -28,27 +27,25 @@ export function displayName(value:string){
 }
 export function decodeProfile(raw:string|null|undefined):Profile|null{
   if(!raw)return null
-  try{
-    const p=JSON.parse(raw)
-    if(!p||typeof p!=='object'||!Number.isInteger(p.base)||!faces[p.base])return null
-    const result=preset(p.base)
-    for(const k of Object.keys(measurements) as Measure[]){
-      if(Number.isFinite(p[k]))result[k]=Math.round(Math.min(100,Math.max(-100,p[k])))
-    }
-    for(const [key,n] of [['skin',complexions.length],['dye',dyes.length],['hair',cuts.length]] as const){
-      if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<n)result[key]=p[key]
-    }
-    result.glasses=p.glasses===true
-    result.name=typeof p.name==='string'?displayName(p.name):''
-    return result
-  }catch{return null}
+  try{return readPortrait(JSON.parse(raw))}catch{return null}
 }
-export const readProfile=()=>decodeProfile(readLocal(profileKey))
-export function editProfile(){
-  const slot=openSlot(profileKey)
-  return {initial:decodeProfile(slot.initial),save:(profile:Profile)=>slot.save(profile)}
+export function readPortrait(value:unknown):Profile|null{
+  if(!value||typeof value!=='object'||Array.isArray(value))return null
+  const p=value as Record<string,unknown>
+  if(typeof p.base!=='number'||!Number.isInteger(p.base)||!faces[p.base])return null
+  const result=preset(p.base)
+  for(const k of Object.keys(measurements) as Measure[]){
+    const v=p[k]
+    if(typeof v==='number'&&Number.isFinite(v))result[k]=Math.round(Math.min(100,Math.max(-100,v)))
+  }
+  for(const [key,n] of [['skin',complexions.length],['dye',dyes.length],['hair',cuts.length]] as const){
+    const v=p[key]
+    if(typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<n)result[key]=v
+  }
+  result.glasses=p.glasses===true
+  result.name=typeof p.name==='string'?displayName(p.name):''
+  return result
 }
-
 // Millimetres, origin at eye level. All surfaces (including lashes and lids)
 // must move together. The falloff vanishes before the hairline and collar.
 export function sculptPoint(x:number,y:number,z:number,s:Shape){

@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cycleShelters } from './campusDetails.js'
-import { local } from './kit.js'
+import { local } from '../../../engine/scene/kit.js'
 import { driving } from './traffic.js'
-import { createBikeImpacts } from './bikeImpact.js'
+import { createBikeImpacts } from '../../../engine/vehicles/bikeImpact.js'
 
 const PI = Math.PI
 const alloy = 0xb9c7cb,

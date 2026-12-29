@@ -1,0 +1,41 @@
+// Shared time and distance rules. The host decides what a patrol can actually see.
+export const ESCAPE_TIME = 8
+
+export interface PursuitState {
+  heat: number
+  cooling: number
+  capture: number
+  seen: boolean
+}
+export interface Observation {
+  seen: boolean
+  near: boolean
+  closest: number
+}
+
+export function raiseAlert(state: PursuitState, delta: number) {
+  state.heat = Math.min(100, Math.max(0, state.heat + delta))
+  state.cooling = 0
+}
+
+export function clearAlert(state: PursuitState) {
+  state.heat = state.cooling = state.capture = 0
+  state.seen = false
+}
+
+/** Advance once per simulation step. Keep the alert alive until its host awards or stops the player. */
+export function advancePursuit(
+  state: PursuitState, { seen, near, closest }: Observation, speed: number, dt: number,
+) {
+  if (state.heat <= 0) return 'idle'
+  state.seen = seen
+  if (!seen || closest > 27) state.cooling += dt * (closest > 55 ? 1.8 : 1)
+  else if (closest > 17) state.cooling += dt * 0.31
+  else state.cooling = Math.max(0, state.cooling - dt * 0.88)
+  // A lead buys time, but the last part of the escape requires breaking line of sight.
+  if (seen) state.cooling = Math.min(state.cooling, ESCAPE_TIME * 0.91)
+  const change = near && speed < 6.77 ? dt * 0.49 : -dt * 0.72
+  state.capture = Math.min(1, Math.max(0, state.capture + change))
+  if (state.capture >= 0.999) return 'stopped'
+  return state.cooling >= ESCAPE_TIME ? 'escaped' : 'chasing'
+}

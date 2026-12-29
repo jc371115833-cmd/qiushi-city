@@ -1,5 +1,5 @@
 import { huajiachi } from './huajiachi.js'
-import { prepareCampus } from './campus.js'
+import { prepareCampus } from '../../../engine/scene/campus.js'
 
 export const campus = prepareCampus(huajiachi)
 export const { stops } = campus

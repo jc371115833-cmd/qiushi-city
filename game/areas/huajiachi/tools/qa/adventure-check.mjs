@@ -10,10 +10,11 @@ try{
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.locator('#begin').click()
   const action=name=>page.locator('#adventureBoard [data-act="'+name+'"]')
+  assert.equal(await page.locator('#missionHub kbd').textContent(),'J')
   await page.locator('#missionHub').click()
   await action('start').click()
   for(let stage=0;stage<3;stage++){
-    await page.keyboard.press('n')
+    await page.keyboard.press('j')
     await action('jump').click()
     await page.locator('.lilyPond').waitFor()
     await page.locator('.gameTools .clue').click()

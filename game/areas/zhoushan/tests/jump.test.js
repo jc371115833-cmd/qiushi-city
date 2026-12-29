@@ -3,15 +3,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { createJump } from '../src/jump.js'
-import { createWalker, moveWithCollisions } from '../src/walker.js'
+import { createJump } from '../../../engine/physics/jump.js'
+import { createWalker, moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { fieldPoint, stadiumHeight } from '../src/stadium.js'
 import { B1 } from '../src/garage.js'
 
 test('跳跃高度与刷新率无关，空中和落地缓冲期不能连跳，重生清除腾空状态', () => {
   for (const fps of [10, 30, 60, 144]) {
     const leap = createJump()
+    assert(leap.ready())
     assert(leap.launch(12))
+    assert(!leap.ready())
     assert(!leap.launch(12))
     let top = 0
     for (let frame = 1; frame <= fps * 0.8; frame++) {
@@ -22,11 +24,14 @@ test('跳跃高度与刷新率无关，空中和落地缓冲期不能连跳，�
       assert(!leap.launch(12))
     }
     assert(!leap.airborne && top > 1.11 && top < 1.13)
+    assert(!leap.ready())
     leap.step(0.2, 12)
+    assert(leap.ready())
     assert(leap.launch(12))
     leap.step(0.16, 12)
     leap.reset()
     assert(!leap.airborne && leap.lift === 0 && leap.compression === 0)
+    assert(leap.ready())
     assert(leap.launch(0))
   }
 })
@@ -79,7 +84,7 @@ test('室内起跳和由室外跳进门厅都受限高，地下室冲刺跳不�
 test('实装学生起跳时提膝摆臂，落地屈膝缓冲后恢复，鞋底不穿地', async (t) => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   t.mock.method(GLTFLoader.prototype, 'loadAsync', function () {
     return this.parseAsync(Uint8Array.from(bytes).buffer, '')
   })

@@ -5,6 +5,7 @@ Adapted database under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
 Web: yuquan-osm-odbl.json. Standalone: 制作与来源 → 导出地图数据.
 Mapzen Terrain Tiles https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 SRTM terrain data courtesy of the U.S. Geological Survey.
+玉泉玩家和选角头像使用共用角色素材。原作及改编者见「共用角色与头像」。
 Selected textures from Poly Haven (CC0) https://polyhaven.com/license
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 《放学路上》《最后一圈》《散场前再来一首》及校园环境声由 Sound 为本游戏生成。

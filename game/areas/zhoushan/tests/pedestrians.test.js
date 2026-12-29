@@ -4,7 +4,7 @@ import { Group, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { createPedestrians } from '../src/pedestrians.js'
 import { makeSurfaceIndex } from '../src/grounds.js'
 import { INNER, LANE, STRAIGHT, TRACK_Y } from '../src/stadium.js'
-import { local } from '../src/kit.js'
+import { local } from '../../../engine/scene/kit.js'
 import campus from '../src/osm.json' with { type: 'json' }
 
 // Keep the camera far away to exercise the simulation without allocating a

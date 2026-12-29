@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
-import { boostStock, createBoost } from '../src/boost.js'
+import { boostStock, createBoost } from '../../../ui/roaming/boost.js'
 
 test('加速包只消耗一次，暂停时保留时长，自动补给最多三包', () => {
   const stock = boostStock()

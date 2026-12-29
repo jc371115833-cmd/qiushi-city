@@ -31,3 +31,14 @@ test('returning to the title closes an unfinished attempt once; opting out sends
   stats.update(25000,true);stats.place(5);stats.exit(26000)
   assert.equal(events.length,5)
 })
+
+test('changing the spawn does not duplicate a play, consent after discard starts a new play',()=>{
+  const events:Record<string,number|string>[]=[]
+  const stats=new PlayStats(e=>events.push(e))
+  stats.enter(0);stats.enter(100);stats.place(2)
+  stats.discard()
+  stats.update(15000,true)
+  stats.enter(16000);stats.place(2);stats.job('survey','start')
+  assert.deepEqual(events.map(e=>e.event),['enter','place','enter','place','job_start'])
+  assert.notEqual(events[0].play,events[2].play)
+})

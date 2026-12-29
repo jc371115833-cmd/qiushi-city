@@ -1,8 +1,8 @@
 // WGS84 metric plan from tools/huajiachi.py. Architectural details follow the
 // university's photo gallery (sources in meta) with estimated heights and bays.
 import * as T from 'three'
-import { canvasMap, local, random, PI } from './kit.js'
-import { courtFor } from './court.js'
+import { canvasMap, local, random, PI } from '../../../engine/scene/kit.js'
+import { courtFor } from '../../../gameplay/roaming/court.js'
 import data from './huajiachi.json' with { type: 'json' }
 
 const court = courtFor(data.sports.find((s) => s.kind === 'basketball'))

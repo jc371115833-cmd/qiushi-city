@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
+import {readdir,readFile} from 'node:fs/promises'
 import {live} from './live.mjs'
 
 export async function testRelease({browser,catalog,hosted,offlineUrl,origin,analytics,collected,data,offlineNotice,webNotice}){
@@ -74,7 +74,10 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
       await page.getByText(/音频不可用/).waitFor()
       assert.equal(await page.evaluate(()=>loops.length),3)
     }
-    await key('Escape');await tap('concertLeave')
+    const heartbeat=event=>!offline&&analytics?page.waitForRequest(r=>
+      r.url().endsWith('/_qiushi')&&r.postDataJSON().event===event):undefined
+    await Promise.all([heartbeat('pause'),key('Escape')])
+    await Promise.all([heartbeat('beat'),tap('concertLeave')])
     await page.waitForFunction(()=>loops.every(t=>!t.src||t!==loops[3]||t.paused)&&document.querySelector('#gig').hidden)
     await page.reload({waitUntil:'domcontentloaded'})
     await page.locator('#load.done').waitFor({state:'hidden',timeout:60000})
@@ -86,8 +89,18 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
       assert.ok(assets.length>=16)
       assert.ok(requests.every(r=>r.startsWith(url)||(analytics&&r===origin+'/_qiushi')))
       assert.equal(collected.length>0,analytics)
-      // Only load Zhoushan on demand, even when both entries share a host.
-      assert.ok(!requests.some(r=>/\/zhoushan|\.(glb|jpg|png)$/.test(r)))
+      // Shared character assets may load here. Other campuses and scenery stay lazy.
+      const character=new URL('../../../assets/character/',import.meta.url)
+      const files=new Set(await readdir(character))
+      const others=catalog.areas.filter(a=>a.id!=='yuquan')
+      for(const request of new Set(assets)){
+        const path=decodeURIComponent(new URL(request).pathname.slice(new URL(url).pathname.length))
+        assert.ok(!others.some(a=>path.startsWith(a.path.slice(1))||path.startsWith('assets/'+a.id+'-')),path)
+        if(!/\.(glb|jpg|png)$/.test(path))continue
+        const file=path.replace(/^assets\//,'').replace(/-[\w-]{8}(?=\.)/,'')
+        assert.ok(files.has(file),path)
+        assert.ok((await readFile(new URL(file,character))).equals(data[path]),path)
+      }
     }
     console.log('Photo export',buf.length,'bytes, local save restored, HTTP requests',requests.length)
     await finish()

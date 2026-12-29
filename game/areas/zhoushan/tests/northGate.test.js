@@ -6,7 +6,7 @@ import { architecture } from '../src/architecture.js'
 import { ground, makeSurfaceIndex } from '../src/grounds.js'
 import { inNorthPlaza, northPoint, northSquare } from '../src/northGate.js'
 import { driving } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const colliders = []

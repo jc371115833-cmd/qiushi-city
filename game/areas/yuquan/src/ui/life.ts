@@ -6,7 +6,6 @@ import {PLACES} from '../world/places'
 import {dist} from '../math'
 import {el,update} from './ui'
 import {icon} from './icons'
-import {readProfile} from '../../../../platform/identity'
 import './styles/life.css'
 
 const choice=(action:string,text:string,primary=false,caption='')=>
@@ -22,10 +21,9 @@ export class LifePanel{
   private readonly g:Game
   private readonly clear:()=>void
   private readonly photo:()=>void
-  private readonly student=readProfile()?.name||'新同学'
   private get l(){return this.g.journal.life}
   private get busy(){return !!this.g.active||this.g.lockedIn||!!this.g.heatLevel}
-  constructor(g:Game,city:City,clear:()=>void,photo:()=>void){
+  constructor(g:Game,city:City,clear:()=>void,photo:()=>void,private student:()=>string){
     this.g=g
     this.clear=clear;this.photo=photo
     this.marker=new LifeMarker(g)
@@ -71,7 +69,7 @@ export class LifePanel{
       this.g.showMapTarget(x,z,PLACES[s.place].name+' · '+s.name,true)
     }
     const help=running(this.l)?'徒步或跑步累计 80 米':this.action||PLACES[s.place].name+' · '+s.name
-    this.g.toast(label(this.l),help+'　'+(this.g.touch?'点左上方生活按钮':'按 Y 查看'),'ok')
+    this.g.toast(label(this.l),help+'　'+(this.g.touch?'点左上方生活按钮':'按 9 查看'),'ok')
   }
   update(time:number,visible:boolean){
     const l=this.l
@@ -129,7 +127,7 @@ export class LifePanel{
     const clubs=l.badges.map(id=>`<span>${societies[id]}</span>`).join('')
     const day=`<p>随堂测验最高成绩　${l.best} / ${quiz.length}</p>`+
       `<div class="life-tags">${clubs}</div>`
-    this.page('玉泉校区　/　校园日记',this.student+'的校园日记',
+    this.page('玉泉校区　/　校园日记',this.student()+'的校园日记',
       day+`<div class="life-stories">${stories}</div>`,choice('list','返回校园生活',true))
   }
   private driving(){

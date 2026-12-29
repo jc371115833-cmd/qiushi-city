@@ -8,16 +8,22 @@
 | --- | --- |
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
 | [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[按键识别](../../game/platform/gameKeys.ts)、[全屏与环视](../../game/platform/gameScreen.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
+| [game/assets/](../../game/assets/) | 公用学生模型、面容、贴图、头像及[来源](assets.md)，[目录](../../game/assets/catalog.js)按构建模式选择 |
+| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[模拟步长](../../game/engine/timing.ts)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
+| [game/gameplay/](../../game/gameplay/) | [档案](../../game/gameplay/profile.ts)、[跨区旅行](../../game/gameplay/travel.ts)、[履历和盖章](../../game/gameplay/journey.ts)、[追逐与脱离](../../game/gameplay/pursuit.ts) |
+| [game/ui/](../../game/ui/) | [世界手册](../../game/ui/world.ts)、[舟山等三区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
-| [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、独立 JavaScript 模拟与场景、角色模型和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
-| [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/areas/xixi/src/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
-| [game/areas/huajiachi/](../../game/areas/huajiachi/) | [华家池入口](../../game/areas/huajiachi/src/main.js)、[沿湖地标](../../game/areas/huajiachi/src/huajiachi.js)、[寻荷手记](../../game/areas/huajiachi/src/adventures.js)与[蜻蜓点水](../../game/areas/huajiachi/src/games.js)。见[华家池校核](../map/huajiachi.md) |
+| [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
+| [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
+| [game/areas/huajiachi/](../../game/areas/huajiachi/) | [华家池入口](../../game/areas/huajiachi/src/main.js)、[沿湖地标](../../game/areas/huajiachi/src/huajiachi.js)、[寻荷手记](../../game/ui/notebook/adventures.js)与[蜻蜓点水](../../game/areas/huajiachi/src/games.js)。见[华家池校核](../map/huajiachi.md) |
 | [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 公共测试、[跨区往返](../../game/tests/campus-trip.mjs)、构建、打包与文档校验。区域内的 `tests/` 与 `tools/` 存放各自的模拟测试、浏览器用例和专用工具。命令见[测试指南](../how-to/testing.md) |
 | [deploy/](../../deploy/) | 静态站点的容器模板、代理示例和发布工具。[analytics/](../../deploy/analytics/) 是独立的可选统计服务 |
 | [docs/](../README.md) 与 [.github/](../../.github/) | 文档索引、地图依据和项目图片，以及协作模板和 CI 工作流 |
 | 本地目录 | `game/node_modules/` 是依赖，`game/reference/` 是研究资料，`game/artifacts/` 是诊断输出，`game/dist/` 和根目录 `release/` 是构建产物。这些目录无需提交 |
 
 ## 源码入口
+
+定位一次跨区操作时，先看 [controls.ts](../../game/engine/controls.ts) 的语义动作。玉泉由 [Input](../../game/areas/yuquan/src/client/input.ts) 交给 [act](../../game/areas/yuquan/src/main.ts)，另三区由 [roamingControls](../../game/engine/controls/roaming.ts) 交给 [campusSession](../../game/ui/roaming/session.js)。两边都调用 [createWorldMenu](../../game/ui/world.ts)。各区开发地址加 `?inspect` 可在 `window.client` 查 `profile`，舟山、西溪与华家池还提供 `session`、`rides`、`missions`、`pos` 和 `patrol`。生产构建关闭调试入口。
 
 玉泉源码路径相对 [game/areas/yuquan/src/](../../game/areas/yuquan/src/)。在开发地址后加 `?inspect`，载入后可在浏览器控制台读取 `window.client.g`（游戏）、`rig`（镜头）、`city`（场景）、`mode()`（当前模式）及 `frameRate()`（帧率、像素比、帧率上限、三角面数与绘制调用数）。这些成员都在 `window.client` 下，生产包关闭该入口。
 
@@ -46,22 +52,35 @@
 
 ## 存档兼容
 
-舟山共有三个存档键，其中两个由 [progress.js](../../game/areas/zhoushan/src/progress.js) 管理。[选角页](../../game/areas/zhoushan/src/spawn.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
+**先分清共享档案和本校进度。** [openProfile](../../game/gameplay/profile.ts) 读取 `qiushi.profile.2`，首次使用时从下列旧键收集穿搭、偏好与成绩。没有明确操作前只读。多套穿搭冲突时保留原组合，玩家可选定或跳过。仅在同一浏览器、同一来源共享，离线文件与网站各自保存。
+
+| 字段 | 兼容要求 |
+| --- | --- |
+| `version`、`revision` | 格式为 2，每次变更后读回核对。发现未知格式或旧页发生冲突时保留原文，提示刷新 |
+| `look`、`face`、`choice`、`presets` | [衣柜](../../game/engine/avatar/wardrobe.js)使用稳定文本 ID。旧三区造型索引 0–2 不变，玉泉旧档 0–7 对应共享索引 3–10。毕业外套需有毕业巡游成绩 |
+| `keys`、`camera`、`clock`、`autoTime`、`weather`、`season`、`sensitivity`、`volume`、`music` | 镜头在世界档为跟随 0、第一人称 1、远景 2。玉泉在入口换算原来的 0、2、1。自动时钟在保存点采样，点灯临时入夜不写入 |
+| `journey` | [mergeJourney](../../game/gameplay/journey.ts) 合并到访、试驾、收藏及印章。时间取最快，分数取最高。下坡赛先比讲义页数，再比对应局用时。只汇总成绩与索引，照片和回放留在本区 |
+
+[档案测试](../../game/tests/profile.test.ts)覆盖多窗口、旧档和不可写状态。[旅行测试](../../game/tests/world-trip.mjs)检查换区、取消、写入失败、照片与手记。回退到 v1.6.0 时保留所有键。旧版看不到新印章，仍可读取各区旧键。
+
+### 各校区原有键
+
+舟山共有四个本区存档键。[选角页](../../game/ui/roaming/spawn.js)通过[锚点存储](../../game/gameplay/explorer.js) 用 `zhoushan.explorer.3` 保存脸型、造型、锚点及自定坐标。[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) 用 `zhoushan.paddle.six.1` 保存正数秒数。保留已有锚点编号与存档键。其他窗口更新后，旧选角页会提示刷新，划艇结算时重新比较本机最佳。站点级偏好 `qiushi.stats.off` 与游戏进度分开。
 
 [地标数组](../../game/areas/zhoushan/src/locations.js)的下标从 0 起，选角和地图上显示的编号从 1 起。图书馆仍用下标 1，落点移到新台阶前。遵义北楼、校医院、大学精神石使用追加的下标 15、16、17，原有地标无需改号。回退到 v1.4.0 时，旧版不识别这三个新锚点，会在选角页默认选中南门。只打开页面再回到新版，新锚点仍在。若用旧版从南门出发并成功保存，下一次启动就以南门为准。新增地点时同步[统计名称表](#可选的游玩统计)。
 
-[委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 N 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。「点亮灯塔」新增任务 ID `beacon`，沿用原有委托存档和启真塔下标 2（菜单 03）。
+[委托记录](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按任务 ID 保存最佳秒数，读档时只接受已知任务的正有限数值。小潮的对话与按 J 打开的[委托册](../../game/areas/zhoushan/src/missions.js)共用同一份记录。积分由已完成的任务计算。重玩和跨校区切换不会重复加分，进行中的任务只保留在内存。「点亮灯塔」保留任务 ID `beacon` 和启真塔下标 2（菜单 03）。v1.6.0 起用独立的 `zhoushan.tower.1` 保存最佳秒数。首次读取或结算时与开发版委托键内的 `beacon` 取较小的有效值，防止 v1.5.0 结算旧委托覆盖新纪录。旧版已覆盖且没有备份的纪录无法恢复。
 
-西溪与华家池的选角和锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
+西溪与华家池保留兼容旧版的造型编号，出生锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
 
 玉泉的 [save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
 
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |
 | `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
-| `yuquan.v1.options` | `Options`、`defaults()` | `restore(OPTIONS, defaults())` 读取，`persistOptions()` 返回写入是否成功 |
-| `qiushi.avatar.v1` | [角色参数](../../game/platform/identity.ts) | 保存昵称和造型，不存人脸图片。通过 `openSlot` 检查并发修改，坏数据回到预设 |
-| `qiushi.graphics.v1`、`qiushi.sky.v1` | [画面偏好](../../game/platform/graphics.ts) | 两档画质和入校天气。标准档可自动调节渲染预算。玉泉特有的金秋和春樱仍在本区设置中 |
+| `yuquan.v1.options` | `Options`、`defaults()` | `openOptions()` 给出 `state` 与 `save()`，保存前读取最新设置并只合并本页修改的字段。时间锚点和自动流转同时写入 |
+| `qiushi.avatar.v1`、`qiushi.sky.v1` | [旧版角色参数](../../game/platform/identity.ts)和天气 | 兼容读入，捏脸数据和天气随 `qiushi.profile.2` 保存，保留旧键。只存造型参数和昵称，不存人脸图片 |
+| `qiushi.graphics.v1` | [画面偏好](../../game/platform/graphics.ts) | 两档画质，标准档可自动调节渲染预算 |
 
 玉泉的 [校园生活](../../game/areas/yuquan/src/activities/campusLife.ts) 保存在 `yuquan.v1.journal.life`。旧存档缺少该字段时从自由探索开始。故事和校园一日有独立进度，结局与社团用固定字符串记录。原有地点、委托、照片和成就的编号不变。
 

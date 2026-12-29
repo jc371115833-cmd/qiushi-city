@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { AnimationMixer, Group, Line3, Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createPaddler, paddleTip } from '../src/paddling.js'
-import { createCyclist } from '../src/cycling.js'
+import { createCyclist } from '../../../engine/avatar/cycling.js'
 
 test('划桨左右交替入水，桨长保持不变，收桨后双叶离水', () => {
   const a = new Vector3(),
@@ -33,7 +33,7 @@ test('划桨左右交替入水，桨长保持不变，收桨后双叶离水', ()
 test('实装学生骨架保持坐姿，双手紧握桨，切换视角和离艇后恢复装备与关节', async () => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   const { scene: model, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const root = new Group(),
     world = new Scene()

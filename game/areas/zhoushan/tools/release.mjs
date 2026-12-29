@@ -1,7 +1,8 @@
+import {checkToolbar} from '../../../tests/compact-toolbar.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chooseArea} from '../../../tools/live.mjs'
-import {grandTourers} from '../src/drivetrain.js'
+import {grandTourers} from '../../../engine/vehicles/drivetrain.js'
 
 export async function checkJump(page,touch=false){
   const button=page.locator('#jump')
@@ -30,7 +31,8 @@ export async function testSupercar(page,key,model='brezza'){
   assert.ok(models.includes(model))
   await page.locator('#fleet [data-model='+model+']').click()
   await page.locator('#action').filter({hasText:'驾驶 '+grandTourers[model].label}).waitFor()
-  await key('e')
+  assert.equal(await page.locator('#action kbd').textContent(),'F')
+  await key('f')
   await page.locator('#gear').filter({hasText:'D1'}).waitFor()
   await key('2')
   assert.equal(await page.locator('[data-mode="1"]').getAttribute('aria-pressed'),'true')
@@ -46,7 +48,7 @@ export async function testSupercar(page,key,model='brezza'){
   }
   await key('1')
   assert.equal(await page.locator('[data-mode="0"]').getAttribute('aria-pressed'),'true')
-  await key('e')
+  await key('f')
   await page.locator('#rideStatus').waitFor({state:'hidden'})
   console.log('Zhoushan fleet, cockpit, acceleration, braking and dismount passed',model)
 }
@@ -134,6 +136,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   await layout(false)
   await page.locator('#challenge').tap({trial:true})
   await snapshot('compact')
+  await checkToolbar(page)
   await tap('#missionHub')
   await tap('#missionAbort')
   await page.locator('#challenge').filter({hasText:'计时挑战'}).waitFor()
@@ -180,6 +183,15 @@ export async function testRelease({browser,hosted,analytics,data}){
     await tap('#preferences [data-stats]')
     await page.locator('#preferences [data-stats]').filter({hasText:'关'}).waitFor()
     assert.equal(await page.evaluate(()=>localStorage.getItem('qiushi.stats.off')),'1')
+    const first=events.find(e=>e.event==='enter')
+    await tap('#preferences [data-stats]')
+    const renewed=page.waitForRequest(r=>r.url().endsWith('/_qiushi')&&r.postDataJSON().event==='enter')
+    await tap('#begin')
+    const next=(await renewed).postDataJSON()
+    for(const id of ['play','visitor','page'])assert.notEqual(next[id],first[id])
+    await tap('#personal')
+    await tap('#preferences [data-stats]')
+    await page.locator('#preferences [data-stats]').filter({hasText:'关'}).waitFor()
   }else assert.deepEqual(events,[])
   const before=events.length
   await page.setViewportSize(options.viewport)
@@ -196,6 +208,14 @@ export async function testRelease({browser,hosted,analytics,data}){
   await page.locator('#toast').filter({hasText:'其他页面更新了存档'}).waitFor()
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3')).face),1)
   await tap('#personal')
+  await tap('[data-switch-area]')
+  await tap('[data-world-area=yuquan] [data-world-anchor=gate]')
+  await tap('[data-world-depart]')
+  await page.locator('[data-world-menu] .qw-message').filter({hasText:'另一页面'}).waitFor()
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3')).face),1)
+  // Reloading ?start=kayak would put us straight back on the water.
+  await page.goto(url,{waitUntil:'domcontentloaded'})
+  await page.locator('#start[open]').waitFor({timeout:90000})
   await chooseArea(page,'yuquan',true)
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
   if(analytics)assert.match(await page.locator('[data-stats]').textContent(),/关/)

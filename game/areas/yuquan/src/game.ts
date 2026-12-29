@@ -1,8 +1,10 @@
 import {oldFoyer} from './world/buildings/gateHalls'
+import {keyLabel} from '../../../engine/controls'
 import {spectator} from './world/sports/stadium'
 import {northGoal,fieldAt,shootingU} from './world/sports/athletics'
 import {Reading,pages} from './activities/study/reading'
 import {alertLevel} from './simulation/pursuit'
+import {advancePursuit,clearAlert,raiseAlert} from '../../../gameplay/pursuit'
 import {WaveRun} from './activities/study/pendulum'
 import {inMathHall,waveSpot,liftStops,terraceLift,mathDatum,decks,foyer,onMathTerrace,maths} from './world/buildings/mathCentre'
 import {pedestrianArea} from './world/access'
@@ -50,6 +52,7 @@ import {Playground} from './simulation/playground'
 import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './simulation/motion'
 import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
 import {underCherries} from './world/scenery/cherryBank'
+import {advanceHour} from '../../../engine/daylight'
 import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} from './world/places'
 import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,defaults} from './save'
@@ -68,7 +71,7 @@ import {poolSeat,works as poolSculptures} from './world/buildings/libraryPools'
 import {inShallows,landing} from './world/scenery/jadePond'
 import {Canteen} from './activities/dining/canteen'
 import {LUNCH_TARGET} from './activities/dining/lunch'
-export const ESCAPE_TIME=8
+export {ESCAPE_TIME} from '../../../gameplay/pursuit'
 export const RIVAL_TIME=48
 export class Game{
   concert:Encore|null=null
@@ -313,7 +316,8 @@ export class Game{
     this.sfx('start',.69)
     if(announce){
       this.introTime=0
-      this.toast(rides[r.kind].name,r.kind==='fork'?(this.touch?'货叉对准纸箱 · 点叉起和抛出':'空格升降货叉 · Q 抛出纸箱 · F 下车'):this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · F 收板':'W 加速 · S 刹车或倒车 · F 下车','ok')
+      const key=keyLabel('mount')
+      this.toast(rides[r.kind].name,r.kind==='fork'?(this.touch?'货叉对准纸箱 · 点叉起和抛出':'空格升降货叉 · Q 抛出纸箱 · '+key+' 下车'):this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · '+key+' 收板':'W 加速 · S 刹车或倒车 · '+key+' 下车','ok')
     }
     if(this.active?.job.id==='cats')this.toast('到猫附近先下车',this.touch?'靠近后点摸猫按钮':'步行靠近后按 E 摸猫')
   }
@@ -1283,7 +1287,7 @@ export class Game{
   private trouble(delta:number){
     if(this.active?this.active.job.id!=='escape':this.friendly)return
     const old=this.heatLevel
-    this.heat=clamp(this.heat+delta,0,100);this.cooling=0
+    raiseAlert(this,delta)
     this.crowd.patrol.report(this.p)
     if(this.heatLevel>old){
       this.sfx('alarm',.54)
@@ -1291,13 +1295,13 @@ export class Game{
     }
   }
   clearHeat(){
-    this.heat=this.cooling=this.capture=0;this.seen=false;this.crowd.patrol.reset()
+    clearAlert(this);this.crowd.patrol.reset()
   }
   private chase(dt:number){
     if(this.heat<=0)return
     const p=this.p
-    const {near,seen,closest,bump,passes}=this.crowd.pursuit(p,this.heat,dt,this.overrideHour??this.hour,this.options.weather)
-    this.seen=seen
+    const observation=this.crowd.pursuit(p,this.heat,dt,this.overrideHour??this.hour,this.options.weather)
+    const {bump,passes}=observation
     if(passes){
       p.boost=min(100,p.boost+22*passes)
       this.sfx('whoosh',.92);this.fx('air',p,p.y+.717,1.35)
@@ -1308,21 +1312,15 @@ export class Game{
       this.send({type:'shake',power:clamp(bump*.009,.051,.217)})
       this.fx('spark',p,p.y+.353,.62)
     }
-    if(!seen||closest>27)this.cooling+=dt*(closest>55?1.8:1)
-    else if(closest>17)this.cooling+=dt*.31
-    else this.cooling=max(0,this.cooling-dt*.88)
-    // Distance banks part of the escape. Leave every line of sight
-    // to finish, even if the last cart was 30 metres behind.
-    if(seen)this.cooling=min(this.cooling,ESCAPE_TIME*.91)
-    this.capture=clamp(this.capture+(near&&this.currentSpeed<6.77?dt*.49:-dt*.72))
-    if(this.capture>=.999){
+    const result=advancePursuit(this,observation,this.currentSpeed,dt)
+    if(result==='stopped'){
       this.clearHeat();this.comboTTL=0;this.chain=this.combo=0
       if(this.active?.job.id==='escape')this.end(false,'被巡逻车拦下了。多拐几个弯，别停在树下。')
       else{
         this.toast('被拉去听了两分钟安全讲座','下次记得给路锥留个位置。','bad')
         this.sfx('whistle');this.travel({x:-5,z:-16},0,true)
       }
-    }else if(this.cooling>=ESCAPE_TIME){
+    }else if(result==='escaped'){
       this.journal.escaped++
       this.journal.score+=75*this.heatLevel
       this.toast('成功溜走','+'+75*this.heatLevel+' 灵感 · 校园恢复宁静','ok')
@@ -1411,7 +1409,7 @@ export class Game{
     this.echo=max(0,this.echo-dt)
     this.spray=max(0,this.spray-dt)
     this.introTime=max(0,this.introTime-dt)
-    if(this.options.autoTime)this.hour=(this.hour+dt/72)%24
+    if(this.options.autoTime)this.hour=advanceHour(this.hour,dt)
     if(this.fireworks>0){
       this.fireworks-=dt
       if(this.fireworks<=0)this.overrideHour=null

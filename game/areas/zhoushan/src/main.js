@@ -1,50 +1,58 @@
+import * as roomModel from './rooms.js'
+import { createPaddler } from './paddling.js'
+import { TRACK_Y } from './stadium.js'
+import { WALK, incline, strideBlend, walkSpeed } from '../../../engine/physics/walking.ts'
+import { getControlScheme, moveAxes } from '../../../engine/controls.ts'
+import { interactionButtons, roamingControls, roamingView } from '../../../engine/controls/roaming.ts'
+import { RecoveryTrail } from '../../../engine/physics/recovery.ts'
+import { FixedClock } from '../../../engine/timing.ts'
 import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
-import { createBoost } from './boost.js'
+import { createBoost } from '../../../ui/roaming/boost.js'
 import { createMissions } from './missions.js'
-import { createDisplay, loadCampus } from './display.js'
+import { createDisplay, enterDisplay, loadCampus } from '../../../ui/roaming/display.js'
 import { RenderPace } from '../../../platform/renderPace.ts'
-import { graphics, readSky } from '../../../platform/graphics.ts'
-import { precipitation, skyLight, weatherFog } from '../../../platform/atmosphere.ts'
-import { gameKey, typingIn, focusGame } from '../../../platform/gameKeys.ts'
-import { bindGameMouse, enterGameFullscreen, exitGameFullscreen } from '../../../platform/gameScreen.ts'
 import { bindSwitcher } from '../../../platform/switcher.ts'
-import './boost.css'
-import { createJump } from './jump.js'
-import './jump.css'
+import '../../../ui/roaming/boost.css'
+import { createJump } from '../../../engine/physics/jump.js'
+import '../../../ui/roaming/jump.css'
 import * as T from 'three'
-import { dress } from './appearance.js'
-import { loadPortraits } from './faces.js'
-import { encounters, separatePeople } from './encounters.js'
-import { createSpawn } from './spawn.js'
+import { dress } from '../../../engine/avatar/appearance.js'
+import { loadPortraits } from '../../../engine/avatar/faces.js'
+import { encounters, separatePeople } from '../../../gameplay/roaming/encounters.js'
+import { createSpawn } from '../../../ui/roaming/spawn.js'
 import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
 import { createKayaking } from './kayakHud.js'
-import { transport } from './ride.js'
-import { grandTourers } from './drivetrain.js'
+import { transport } from '../../../ui/roaming/ride.js'
+import { grandTourers } from '../../../engine/vehicles/drivetrain.js'
 import { hallViews } from './halls.js'
-import { sceneryReady, sceneryTexture } from './scenery.js'
+import { sceneryReady, sceneryTexture } from '../../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
 import { enableStats } from '../../../platform/analytics.ts'
 import { createPedestrians } from './pedestrians.js'
 import osm from './osm.json' with { type: 'json' }
 import { buildSpiritStone } from './spiritStone.js'
-import { makeKit } from './kit.js'
+import { makeKit } from '../../../engine/scene/kit.js'
 import { architecture } from './architecture.js'
 import { loadLighthouse, createLighthouse } from './lighthouse.js'
-import { createNight } from './night.js'
+import { openProfile } from '../../../gameplay/profile.ts'
+import { createPatrol } from '../../../gameplay/roaming/patrol.js'
+import { campusSession } from '../../../ui/roaming/session.js'
+import { campusDay } from '../../../ui/roaming/day.js'
+import { runScene } from '../../../ui/roaming/loop.js'
 import { trailStart } from './towerTrail.js'
 import { addCampusDetails } from './campusDetails.js'
-import { createInteriors } from './interiors.js'
-import { pointAt, programs, relative, roomName } from './rooms.js'
+import { createInteriors } from '../../../engine/scene/interiors.js'
 import { grounds, ground, inside, northCampusRoutes } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
-import { createBasketball } from './basketball.js'
-import { createSports } from './sports.js'
-import { createWalker, moveWithCollisions } from './walker.js'
+import { createBasketball } from '../../../ui/roaming/basketball.js'
+import { createSports } from '../../../engine/scene/sports.js'
+import { createWalker, moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { nearbyStop, starts, stops, STONE } from './locations.js'
-import { setupMap, $, icon, notify } from './ui.js'
+import { setupMap } from './ui.js'
+import { $, icon, notify } from '../../../ui/roaming/widgets.js'
 
 const data = northCampusRoutes(osm)
 const clamp = T.MathUtils.clamp
@@ -60,11 +68,12 @@ function failed(message) {
   window.dispatchEvent(new CustomEvent('campus-load-error', { detail: message }))
 }
 async function start() {
+  const { pointAt, programs, relative, roomName } = roomModel
   const display = new GameDisplay($('#stage'))
-  const { scene, camera, mobile, sample, render, resize, maxTextureSize } = createDisplay(canvas, new RenderPace(), () => {
+  const { scene, camera, mobile, sample, render, resize, shadowSize } = createDisplay(canvas, new RenderPace(), () => {
     display.resize()
     return viewport
-  })
+  }, 2700)
   let stopped = false
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
@@ -72,9 +81,9 @@ async function start() {
     failed('图形设备已断开，恢复后将重新载入。也可以刷新页面重试。')
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
-  const walker = createWalker(scene)
+  const walker = createWalker(scene, createPaddler)
   const model = loadLighthouse()
-  const loader = loadCampus(loading, [walker.ready, loadPortraits()])
+  const loader = loadCampus(loading, [walker.ready, loadPortraits()], '舟山校区')
   const sky = sceneryTexture('sky')
   sky.mapping = T.EquirectangularReflectionMapping
   const dusk = sceneryTexture('dusk')
@@ -83,62 +92,20 @@ async function start() {
   const sun = new T.DirectionalLight(),
     ambient = new T.HemisphereLight()
   sun.castShadow = true
-  const high = graphics() === 'high'
-  document.documentElement.dataset.graphics = graphics()
-  const climate = readSky() ?? 'sun'
-  document.documentElement.dataset.sky = climate
-  const resolution = Math.min(maxTextureSize, high ? (mobile ? 2048 : 4096) : (mobile ? 1536 : 3072))
-  const drizzle = precipitation(scene, camera)
-  sun.shadow.mapSize.set(resolution, resolution)
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
   sun.shadow.normalBias = 0.032
   sun.shadow.bias = -0.000075
   const fill = new T.PointLight(0xfff4e9, 0, 2.8)
   scene.add(ambient, sun, sun.target, fill)
-  const night = createNight(scene, kit, sun, ambient)
-  let lighthouse
-  let evening = false,
-    isNight = false,
-    mode = 0
-  function light() {
-    sun.color.set(evening ? 0xffad6a : 0xfff0da)
-    sun.intensity = evening ? 2.5 : 2.84
-    ambient.color.set(evening ? 0xffdfd5 : 0xe1efff)
-    ambient.groundColor.set(evening ? 0x967970 : 0xaca199)
-    ambient.intensity = evening ? 1.28 : 1.49
-    scene.fog = new T.FogExp2(evening ? 0xe9b594 : 0xc3d8e5, evening ? 0.00185 : 0.00146)
-    scene.background = evening ? dusk : sky
-    kit.glass.envMap = scene.background
-    kit.glass.emissive.set(evening ? 0x623411 : 0x000000)
-    scene.backgroundRotation.y = evening ? 1.75 : 2.78
-    scene.backgroundIntensity = evening ? 1.12 : 1.13
-    night.set(isNight)
-    skyLight(scene, sun, ambient, isNight)
-    kit.glass.reflectivity = high ? (isNight ? 0.32 : 0.41) : 0.28
-    lighthouse?.setNight(isNight)
-    const day = climate === 'rain' ? '阵雨' : climate === 'mist' ? '薄雾' : '晴昼'
-    const current = isNight ? '夜间' : evening ? '黄昏' : day
-    const next = isNight ? day : evening ? '夜间' : '黄昏'
-    $('#time').innerHTML = '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : climate) + '</i><span>' + current + '</span>'
-    $('#time').title = '切换至' + next + '（T）'
-    $('#time').setAttribute('aria-label', current + '，' + $('#time').title)
-  }
-  function setNight() {
-    evening = false
-    isNight = true
-    light()
-  }
-  $('#time').onclick = () => {
-    if (evening) return setNight()
-    evening = !isNight
-    isNight = false
-    light()
-  }
-  light()
+  const area = 'zhoushan'
+  const profile = openProfile(area)
+  let mode = 0, lighthouse
+  const day = campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile, onNight: value => lighthouse?.setNight(value) })
   await loader.phase('正在搭建南门和图书馆…')
   const towerModel = await model
   const entries = architecture(kit, data, ground, towerModel)
   lighthouse = createLighthouse(scene, towerModel, ground)
-  createSports(scene, data.sports, kit.colliders)
+  createSports(scene, data.sports, kit.colliders, TRACK_Y)
   await loader.phase('正在铺设道路与湖岸…')
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
@@ -156,12 +123,13 @@ async function start() {
     if (!missions?.active) stats?.job('kayak', status)
   })
   const boost = createBoost(scene, surfaceHeight)
-  const rides = transport(traffic, cycles, kit.colliders, kayaking)
-  let social,
+  const rides = transport(traffic, cycles, kit.colliders, kayaking,
+    car => car.type === 'm4' && car.position.distanceToSquared({ x: -9.2, y: 0, z: 316.2 }) < 4)
+  let patrol, social,
     spawn,
     lastDrag = 0
   kit.finish()
-  const interiors = createInteriors(scene, kit, entries)
+  const interiors = createInteriors(scene, kit, entries, roomModel)
   const tower = entries.find((e) => e.kind === 'tower')
   const velocity = new T.Vector2(),
     desired = new T.Vector2()
@@ -173,6 +141,9 @@ async function start() {
     normalFov = 52,
     actionKey = ''
   const action = $('#action')
+  const shortcuts = {}
+  const clock = new FixedClock()
+  const recovery = new RecoveryTrail()
   const pos = walker.root.position,
     fly = new T.Vector3(),
     focus = new T.Vector3()
@@ -250,21 +221,24 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    clearInput()
+    recovery.clear()
+    clock.reset()
+    actionKey = ''
+    $('#indoor').hidden = true
     leap.reset()
     basketball.drop()
     social?.cancel()
     rides.leave(true)
     run = false
     $('#run').setAttribute('aria-pressed', 'false')
-    keys.clear()
-    velocity.set(0, 0)
     speed = 0
     lastDrag = 0
   }
   function travelTo(i) {
+    if (patrol?.active) return notify(patrol.blocked())
     clearTraveller()
     const [name, x, z, a, height] = stops[i]
-    keys.clear()
     room = near = null
     deck = false
     tight = 0
@@ -300,6 +274,7 @@ async function start() {
     if (loading.classList.contains('done')) notify('已到达 · ' + name)
   }
   function visit(e, where) {
+    if (patrol.active) return notify(patrol.blocked())
     clearTraveller()
     const exit = where === 'outside',
       jumpUp = where === 'deck'
@@ -388,7 +363,7 @@ async function start() {
   }
   function showTower() {
     endPortrait()
-    keys.clear()
+    clearInput()
     vista = { time: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches }
     hud.classList.add('vista')
     skipVista.hidden = false
@@ -398,12 +373,12 @@ async function start() {
   $('#descend').onclick = () => visit(tower, 'inside')
   function deckAction() {
     if (lighthouse.lit || (missions.beaconActive && !missions.beaconReady)) return '返回塔内'
-    return isNight ? '点亮灯塔' : '切换夜间'
+    return day.isNight ? '点亮灯塔' : '切换夜间'
   }
   function useDeck() {
     const label = deckAction()
     if (label === '返回塔内') return visit(tower, 'inside')
-    if (label === '切换夜间') return setNight()
+    if (label === '切换夜间') return day.night()
     if (missions.beaconActive) {
       if (!missions.ignite()) return
     } else {
@@ -414,11 +389,34 @@ async function start() {
   }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
-    if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
+    // A teleport and the next key press can share the same rendered frame.
+    rides.refresh(pos, mode, room)
+    if (rides.vehicle) return
+    basketball.track(pos, !room)
+    if ((basketball.playing || basketball.label) && basketball.interact()) {
+      clearInput()
       social.cancel()
       endPortrait()
       return
     }
+    if (pedestrians.canTalk(pos)) {
+      if (patrol.active) return notify(patrol.blocked())
+      clearInput()
+      endPortrait()
+      social.cancel()
+      pedestrians.react(pedestrians.volunteer, 'wave', pos)
+      missions.welcome()
+      return
+    }
+    if (deck) useDeck()
+    else if (room?.e.kind === 'tower') visit(tower, 'deck')
+    else if (room) visit(room.e, 'outside')
+    else if (near) visit(near, 'inside')
+  }
+  function mount() {
+    if (patrol.stopped) return
+    if (mode === 2 || leap.airborne || !active() || basketball.playing) return
+    rides.refresh(pos, mode, room)
     if (rides.vehicle) {
       const heading = rides.vehicle.yaw,
         p = rides.leave()
@@ -426,9 +424,12 @@ async function start() {
       return
     }
     if (rides.label && rides.board()) {
+      const ride = rides.vehicle
+      profile.ride(ride.kayak ? 'kayak' : ride.bike ? 'bike' : ride.type)
       social.cancel()
-      keys.clear()
-      setMode(0)
+      clearInput()
+      recovery.clear()
+      setMode(profile.state.camera === 1 ? 1 : 0)
       yaw = bodyAngle = rides.vehicle.yaw
       distance = rides.vehicle.kayak
         ? 5.12
@@ -443,23 +444,10 @@ async function start() {
       lastDrag = 0
       return
     }
-    if (pedestrians.canTalk(pos)) {
-      keys.clear()
-      velocity.set(0, 0)
-      endPortrait()
-      social.cancel()
-      pedestrians.react(pedestrians.volunteer, 'wave', pos)
-      missions.welcome()
-      return
-    }
-    if (deck) useDeck()
-    else if (room?.e.kind === 'tower') visit(tower, 'deck')
-    else if (room) visit(room.e, 'outside')
-    else if (near) visit(near, 'inside')
   }
-  action.onclick = interact
+  const showActions = interactionButtons(action, interact, mount)
   $('#hostPin').onclick = () => {
-    if (pedestrians.canTalk(pos) && !rides.label) interact()
+    if (pedestrians.canTalk(pos) && !rides.vehicle) interact()
     else notify('走近红衣志愿者小潮，按 E 或点「和小潮聊聊」')
   }
   const rooms = [$('#leftRoom'), $('#rightRoom')]
@@ -470,8 +458,10 @@ async function start() {
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
     let label = ''
-    if (mode !== 2 && !basketball.playing && !leap.airborne) {
-      if (basketball.label || rides.label) label = basketball.label || rides.label
+    const allowed = mode !== 2 && !basketball.playing && !leap.airborne
+    const vehicle = allowed ? rides.label : ''
+    if (allowed && !rides.vehicle) {
+      if (basketball.label) label = basketball.label
       else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
       else if (deck) label = deckAction()
       else if (room?.e.kind === 'tower') label = '登上观景台'
@@ -485,15 +475,15 @@ async function start() {
         : pair && room.z < -5 && Math.abs(room.x) > 2.3
           ? Number(room.x > 0)
           : -1
-    const key = label + (room?.e.kind || '') + side
+    const key = label + vehicle + getControlScheme() + (room?.e.kind || '') + side
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label === '和小潮聊聊')
     action.classList.toggle('lightAction', label === '点亮灯塔')
     $('#descend').hidden = !deck || label === '返回塔内'
     $('#towerView').hidden = !deck || label !== '返回塔内'
-    $('#indoor').hidden = !label
-    action.querySelector('span').textContent = label
+    $('#indoor').hidden = !label && !vehicle
+    showActions(label, vehicle)
     rooms.forEach((btn, i) => {
       btn.hidden = !pair
       if (pair) {
@@ -502,17 +492,12 @@ async function start() {
       }
     })
   }
-  travelTo(0)
-  document.querySelectorAll('[data-mode]').forEach((el) => (el.onclick = () => setMode(+el.dataset.mode)))
   $('#full').onclick = async () => {
     try {
       await display.toggleFullscreen()
     } catch {
       notify('当前浏览器不支持全屏')
     }
-  }
-  $('#shot').onclick = () => {
-    photo = true
   }
   $('#run').onclick = () => {
     $('#run').setAttribute('aria-pressed', (run = !run))
@@ -527,7 +512,7 @@ async function start() {
   jumpButton.title = '跳跃（空格）'
   jumpButton.hidden = true
   hud.append(jumpButton)
-  const canJump = () => mode !== 2 && !rides.vehicle && !basketball.playing
+  const canJump = () => !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
   function takeOff() {
     if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
     if (!leap.launch(pos.y, room || near)) return
@@ -537,120 +522,10 @@ async function start() {
   jumpButton.onclick = takeOff
   $('#challenge').onclick = () => {
     if (!rides.vehicle?.kayak || !active() || mode === 2) return
+    clearInput()
     kayaking.challenge()
     if (kayaking.race.next === 0) setMode(mode)
   }
-  window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return
-    const code = gameKey(e)
-    if (!code) return
-    if (!mobile && code === 'Escape' && exitGameFullscreen()) {
-      e.preventDefault()
-      return
-    }
-    if (e.target.closest?.('[data-boot], [data-area-picker]')) return
-    if (vista && code !== 'KeyP') {
-      endVista()
-      if (code === 'Escape' || code === 'KeyE') return
-    }
-    if (!active()) {
-      if (
-        (code === 'KeyM' || code === 'KeyB') &&
-        !e.repeat &&
-        $('#atlas').open &&
-        e.target.tagName !== 'INPUT'
-      )
-        $('#atlas').close()
-      return
-    }
-    // Handle play controls before document shortcuts, never inside a dialog.
-    if (/^Key[WASDEF]$/.test(code)) {
-      e.preventDefault()
-      e.stopPropagation()
-    } else if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault()
-    if (e.repeat) return
-    keys.add(code)
-    switch (code) {
-      case 'Space':
-        if (basketball.playing) basketball.press()
-        else takeOff()
-        e.preventDefault()
-        break
-      case 'KeyC':
-        spawn.open()
-        break
-      case 'KeyX':
-        boost.activate()
-        break
-      case 'KeyQ':
-        $('#challenge').click()
-        break
-      case 'KeyK':
-        spawn.pin()
-        break
-      case 'KeyG':
-        perform('wave')
-        break
-      case 'KeyL':
-        perform('kick')
-        break
-      case 'KeyJ':
-        perform('punch')
-        break
-      case 'KeyV':
-        setMode((mode + 1) % 3)
-        break
-      case 'Digit1':
-      case 'Digit2':
-      case 'Digit3':
-        setMode(Number(code.at(-1)) - 1)
-        break
-      case 'Digit4':
-      case 'Digit5':
-        visitSide(code === 'Digit4' ? 0 : 1)
-        break
-      case 'Digit6':
-        $('#selfie').click()
-        break
-      case 'KeyE':
-        interact()
-        break
-      case 'KeyB':
-        $('#buildings').click()
-        break
-      case 'KeyM':
-        $('#map').click()
-        break
-      case 'KeyT':
-        $('#time').click()
-        break
-      case 'KeyP':
-        photo = true
-        break
-      case 'KeyF':
-        $('#full').click()
-        break
-      case 'KeyH':
-        hud.classList.toggle('off')
-        break
-      case 'KeyR':
-        spawn.respawn()
-        break
-      case 'Slash':
-        $('#help').click()
-        break
-      case 'Escape':
-        endPortrait()
-        hud.classList.remove('off')
-        break
-    }
-  }, { capture: true })
-  window.addEventListener('keyup', (e) => {
-    if (hud.inert) return
-    const code = gameKey(e)
-    keys.delete(code)
-    if (code === 'Space') active() ? basketball.release() : basketball.cancel()
-  }, { capture: true })
   const stick = $('#joystick')
   function handleStick(e) {
     const rect = viewport.box(stick)
@@ -660,20 +535,38 @@ async function start() {
       .clampLength(0, 1)
     stick.firstElementChild.style.transform = 'translate(' + joy.x * 32 + 'px,' + joy.y * 32 + 'px)'
   }
+  let stickPointer = null
   stick.onpointerdown = (e) => {
+    if (!active() || stickPointer !== null) return
+    stickPointer = e.pointerId
     stick.setPointerCapture(e.pointerId)
     handleStick(e)
   }
   stick.onpointermove = (e) => {
-    if (stick.hasPointerCapture(e.pointerId)) handleStick(e)
+    if (e.pointerId === stickPointer && stick.hasPointerCapture(e.pointerId)) handleStick(e)
   }
   function centerStick() {
+    stickPointer = null
     joy.set(0, 0)
     const knob = stick.firstElementChild
     if (knob.style.transform) knob.style.transform = ''
   }
-  stick.onlostpointercapture = centerStick
-  const touches = new Map()
+  stick.onlostpointercapture = (e) => {
+    if (e.pointerId === stickPointer) centerStick()
+  }
+  const touches = roamingView(canvas, {
+    active: () => !vista && active(), selfie: () => selfie, zoom, notify,
+    turn(dx, dy) {
+      lastDrag = performance.now()
+      const sensitivity = profile.state.sensitivity
+      yaw += dx * (mobile ? 0.0065 : 0.0042) * sensitivity
+      pitch = clamp(
+        pitch - dy * 0.0039 * sensitivity,
+        mode === 2 ? -1.54 : -1.21,
+        mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31,
+      )
+    },
+  })
   // A tab change or a modal can swallow the final pointer-up event.
   function clearInput() {
     basketball.cancel()
@@ -683,11 +576,33 @@ async function start() {
     centerStick()
     rides.releaseBrake()
   }
-  window.addEventListener('blur', clearInput)
-  // Opening and closing a dialog can both happen between rendered frames.
-  document.addEventListener('focusin', (event) => {
-    if (event.target.closest('dialog[open]')) clearInput()
-  })
+  function recover() {
+    if (patrol.active) return notify(patrol.blocked())
+    clearInput()
+    leap.reset()
+    social.cancel()
+    run = false
+    $('#run').setAttribute('aria-pressed', 'false')
+    const vehicle = rides.vehicle
+    if (vehicle) {
+      vehicle.speed = vehicle.steer = 0
+      vehicle.brake = false
+    } else {
+      const target = recovery.target(pos)
+      if (target) {
+        const point = pos.clone()
+        moveWithCollisions(point, target.x - pos.x, target.z - pos.z, kit.colliders)
+        if (permitted(point.x, point.z) && Math.hypot(point.x - target.x, point.z - target.z) < 0.08)
+          pos.copy(point)
+      }
+    }
+    recovery.clear()
+    setMode(0)
+    yaw = vehicle?.yaw ?? bodyAngle
+    rides.refresh(pos, mode, room)
+    notify('已就近复位')
+  }
+  travelTo(0)
   function zoom(delta) {
     if (selfie) {
       selfie.height = clamp(selfie.height * Math.exp(delta), 0.36, 1.28)
@@ -695,46 +610,6 @@ async function start() {
     }
     if (mode === 2) drone = clamp(drone * Math.exp(delta), 86, 945)
     if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
-  }
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      zoom(e.deltaY * 0.00125)
-    },
-    { passive: false },
-  )
-  canvas.onpointerdown = (e) => {
-    if (document.pointerLockElement === canvas) return
-    if (e.pointerType === 'mouse' && active()) focusGame(canvas)
-    canvas.setPointerCapture(e.pointerId)
-    const { x, y } = viewport.point(e)
-    touches.set(e.pointerId, new T.Vector2(x, y))
-  }
-  canvas.onlostpointercapture = (e) => touches.delete(e.pointerId)
-  function look(dx, dy) {
-    lastDrag = performance.now()
-    yaw += dx * (mobile ? 0.0065 : 0.0042)
-    pitch = clamp(pitch - dy * 0.0039, mode === 2 ? -1.54 : -1.21, mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31)
-  }
-  bindGameMouse(canvas, () => !selfie && !vista && active(), look, notify, () => !touches.size)
-  canvas.onpointermove = (e) => {
-    const p = touches.get(e.pointerId)
-    if (!p) return
-    const { x, y } = viewport.point(e)
-    if (touches.size > 1) {
-      const q = Array.from(touches.values()).find((point) => point !== p)
-      const prev = q.distanceTo(p)
-      p.set(x, y)
-      zoom((prev - q.distanceTo(p)) * 0.006)
-    } else if (selfie) {
-      selfie.orbit += (x - p.x) * 0.007
-      selfie.tilt = clamp(selfie.tilt - (y - p.y) * 0.004, -0.65, 0.36)
-      p.set(x, y)
-    } else {
-      look(x - p.x, y - p.y)
-      p.set(x, y)
-    }
   }
   // Shorten the camera boom before a wall, gatepost or slope hides the player.
   function boomLength(sz, co, tilt = pitch) {
@@ -781,11 +656,12 @@ async function start() {
       (z >= 290 && z < 331 && x > -42 && x < 36)
     )
   }
-  const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time, playing) {
-    let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
-    let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
-    if (!playing) {
+    day.tick(playing ? dt : 0, missions.beaconActive || !!vista)
+    const { evening, isNight } = day
+    const axes = moveAxes(keys, joy.x, -joy.y, !!rides.vehicle && mode !== 2, true)
+    let u = axes.x, v = axes.forward
+    if (!playing || patrol.stopped) {
       clearInput()
       u = v = 0
     }
@@ -797,7 +673,8 @@ async function start() {
       u = v = 0
     }
     if (vehicle && mode !== 2) {
-      rides.drive(dt, v, u, keys.has('Space') || !playing, pedestrians.people)
+      if (vehicle.bike) vehicle.sprint = axes.fast
+      rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people)
       pos.copy(vehicle.position)
       bodyAngle = vehicle.yaw
       if (performance.now() - lastDrag > 1200 && !touches.size) {
@@ -806,6 +683,7 @@ async function start() {
       }
       u = v = 0
     }
+    if (playing) patrol.tick(dt, vehicle, speed, !missions.active && !missions.goal && !basketball.playing && !room && !vehicle?.kayak)
     const n = Math.hypot(u, v),
       c = Math.cos(yaw),
       s = Math.sin(yaw)
@@ -816,13 +694,13 @@ async function start() {
       playing && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
       n > 0.04,
     )
-    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
-    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : !fast ? 2.05 : room ? 5.25 : boosted ? 15.5 : 8.2
+    const fast = axes.fast || run || boosted
+    const hill = mode !== 2 && !leap.airborne && !room && n > 0.01
+      ? incline(pos, yaw + Math.atan2(u, v), surfaceHeight) : 0
+    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : boosted ? 15.5 : walkSpeed(fast, hill)
     const t = maxSpeed / Math.max(1, n)
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
-    // Short acceleration and braking phases avoid instantaneous changes in stride.
-    const gain = mode === 2 ? 25 : leap.airborne ? 3.8 : n < 0.04 ? 18 : fast ? 8.4 : 13
-    velocity.lerp(desired, 1 - Math.exp(-gain * dt))
+    velocity.lerp(desired, mode === 2 ? 1 - Math.exp(-25 * dt) : strideBlend(n, leap.airborne, dt))
     if (velocity.lengthSq() < 0.0016) velocity.set(0, 0)
     if (kick || basketball.aiming) velocity.set(0, 0)
     if (room && !deck) velocity.clampLength(0, 5.25)
@@ -858,7 +736,7 @@ async function start() {
           showedGateTip = true
         }
         const turn = Math.atan2(speed > 0.1 ? pos.x - x : dx, speed > 0.1 ? z - pos.z : -dz) - bodyAngle
-        bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 20))
+        bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * WALK.turn))
       }
     } else speed = 0
     if (social.action && mode !== 2 && speed < 0.32) {
@@ -880,12 +758,12 @@ async function start() {
         : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
     const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
-    runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
+    runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, WALK.speed, WALK.sprint) : 0, 7, dt)
     const nextFov =
       normalFov +
       (mode === 0 ? tight * (67 - normalFov) : 0) +
       runBlend * 3.2 +
-      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0) +
+      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, WALK.sprint, 15.5) : 0) +
       (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
     if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
       camera.fov = nextFov
@@ -895,13 +773,15 @@ async function start() {
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
-    kayaking.update(dt, time, mode)
+    kayaking.update(dt, time, mode, missions.regattaActive)
     if (vehicle) pos.copy(vehicle.position)
     const basement = below(pos.x, pos.z, pos.y)
     if (playing) leap.step(dt, pos.y, room || near)
+    if (playing && !vehicle && !room && !leap.airborne && mode !== 2) recovery.record(pos)
     const hideJump = !canJump()
     if (jumpButton.hidden !== hideJump) jumpButton.hidden = hideJump
-    if (jumpButton.disabled !== leap.airborne) jumpButton.disabled = leap.airborne
+    const jumpDisabled = !leap.ready()
+    if (jumpButton.disabled !== jumpDisabled) jumpButton.disabled = jumpDisabled
     social.resolve()
     basketball.track(pos, !room && !vehicle && mode !== 2 && !leap.airborne)
     if (basketball.playing) {
@@ -1081,9 +961,7 @@ async function start() {
     lighthouse.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
-    drizzle(time, !!room || mode === 2)
-    night.update(camera)
-    weatherFog(scene.fog, climate, camera.position.y)
+    day.draw(dt, camera, mode === 2 || !!vista, !!room || basement || (mode === 1 && !!grandTourers[vehicle?.type]))
     drawMap()
     $('.tip').classList.toggle(
       'fade',
@@ -1105,22 +983,21 @@ async function start() {
   if (stopped || document.documentElement.classList.contains('failed')) return
   let entered = false
   function beginPlay() {
-    if (mobile) {
-      if ($('#wide').checked) display.enter(true)
-      else display.leave()
-      resize()
-    } else {
-      if (!entered) enterGameFullscreen()
-      focusGame(canvas)
-    }
-    if (!entered) stats?.enter(performance.now())
+    enterDisplay(display, canvas, resize, !entered)
+    stats?.enter(performance.now())
     entered = true
+    session.enter()
   }
   const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)
   const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
   social = encounters(pedestrians, pos, kit.colliders, notify)
+  patrol = createPatrol({ scene, walker, hud, pos, people: pedestrians.people, colliders: kit.colliders,
+    surfaceHeight, permitted, notify, clear: clearInput })
   spawn = createSpawn(walker, map, {
+    area, profile, stops, extra: [{ key: 'pool', label: '圆池馆' }],
+    blocked: () => patrol.blocked(),
+    arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
     beginPlay,
     jump: travelTo,
     restore: setPosition,
@@ -1151,19 +1028,71 @@ async function start() {
     },
   })
   missions = createMissions({
-    stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
-    setNight, setBeacon: lighthouse.setBeacon,
+    blocked: () => patrol.blocked(), stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
+    setNight: () => day.tick(0, true), setBeacon: lighthouse.setBeacon,
   })
-  const params = new URLSearchParams(location.search)
-  if (params.get('time') === 'night') setNight()
-  if (params.get('time') === 'dusk') {
-    evening = true
-    light()
+  const apply = roamingControls({
+    active, keys, shortcuts, clear: clearInput,
+    mountTarget: () => {
+      if (getControlScheme() !== 'legacy' || basketball.playing) return false
+      rides.refresh(pos, mode, room)
+      return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.canTalk(pos) && !near && !room
+    },
+    intercept: (command) => {
+      if (vista && command !== 'photo') {
+        endVista()
+        return true
+      }
+      if (command === 'escape' && (selfie || hud.classList.contains('off'))) {
+        endPortrait()
+        hud.classList.remove('off')
+        return true
+      }
+      return false
+    },
+    release: () => basketball.release(),
+    commands: {
+      jump: () => basketball.playing ? basketball.press() : takeOff(),
+      boost: () => boost.activate(),
+      challenge: () => $('#challenge').click(),
+      pin: () => spawn.pin(),
+      wave: () => perform('wave'),
+      kick: () => perform('kick'),
+      punch: () => perform('punch'),
+      leftRoom: () => visitSide(0),
+      rightRoom: () => visitSide(1),
+      selfie: () => $('#selfie').click(),
+      interact, mount, reset: recover,
+      missions: () => $('#missionHub').click(),
+      map: () => $('#map').click(),
+      buildings: () => $('#buildings').click(),
+      garage: () => { $('#map').click(); $('#fleetTab').click() },
+      photo: () => { photo = true },
+      full: () => $('#full').click(),
+      hideHud: () => hud.classList.toggle('off'),
+      how: () => $('#help').click(),
+    },
+  })
+  $('#shot').onclick = () => apply('photo')
+  const session = campusSession({
+    area, anchors: { gate: 0, dock: 3, tower: 2 }, profile, spawn, missions, shortcuts, apply, day, stats,
+    clock, clear: clearInput, setMode, mode: () => mode, playing: () => entered,
+    blocked: () => patrol.blocked(),
+    activity: () => basketball.playing ? '篮球将归还球场。' : kayaking.timing ? '出发将结束本次划艇计时。' : undefined,
+    leave() {
+      clearTraveller()
+      missions.reset()
+      stats?.exit(performance.now())
+      entered = false
+    },
+  })
+  if (import.meta.env.DEV && location.search.includes('inspect')) {
+    Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
   }
   // A restored WebGL scene can still contain an unconfirmed outfit or a
   // partially completed route. Reopen the picker from the committed choices.
   window.addEventListener('pageshow', (event) => {
-    if (!event.persisted || !$('#start').open) return
+    if (!event.persisted || (entered && !$('#start').open)) return
     clearTraveller()
     missions.reset()
     stats?.exit(performance.now())
@@ -1171,53 +1100,15 @@ async function start() {
     hud.classList.remove('off')
     spawn.reopen()
   })
-  let previous = performance.now(),
-    tick = 0,
-    elapsed = 0
-  document.addEventListener('visibilitychange', () => {
-    previous = performance.now()
-    if (document.hidden) stats?.update(previous, false)
-    clearInput()
-  })
-  function frame(now) {
-    if (stopped) return
-    const delta = (now - previous) / 1000
-    const dt = clamp(delta, 0.001, 0.1)
-    previous = now
-    const paused = document.hidden || !!document.querySelector('dialog[open]')
-    if (entered && stats) {
-      stats.update(now, !paused)
-      if (!paused && tick % 10 === 0) {
-        const stop = nearbyStop(pos.x, pos.z)
-        if (stop !== -1) stats.place(stop)
-      }
-    }
-    if (paused) {
-      clearInput()
-      if (!document.hidden && $('#start').open) spawn.draw(dt)
-      if (!document.hidden && $('#atlas').open) drawMap()
-      requestAnimationFrame(frame)
-      return
-    }
-    if (!hud.inert) sample(now, delta)
-    elapsed += dt
-    update(dt, elapsed, !hud.inert && !vista)
-    render()
-    if (photo) {
-      photo = false
-      const a = document.createElement('a')
-      a.download = '浙大舟山校区-' + $('#place').textContent + '.png'
-      a.href = canvas.toDataURL('image/png')
-      a.click()
-      notify('已保存校园照片')
-    }
-    if (++tick === 2) {
-      if (document.documentElement.classList.contains('failed')) return
-      window.dispatchEvent(new Event('campus-ready'))
-      loading.querySelector('b').style.width = '100%'
-      loading.classList.add('done')
-      canvas.inert = hud.inert = false
-      const start = params.get('start')
+  runScene({
+    name: '舟山校区', clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
+    update, drawMap, nearbyStop, stopped: () => stopped, entered: () => entered,
+    cinematic: () => !!vista,
+    shutter() { const shot = photo; photo = false; return shot },
+    ready() {
+      const target = session.arrival()
+      if (target !== null) return spawn.startAt(target)
+      const start = new URLSearchParams(location.search).get('start')
       const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
       const beacon = start === 'beacon'
       const index = beacon || car || start === 'south' ? 0 :
@@ -1229,8 +1120,7 @@ async function start() {
           const point = rides.getPoint(false, car)
           if (point) {
             setPosition(point)
-            rides.refresh(pos, 0, false)
-            interact()
+            mount()
           }
         }
         if (start === 'zhihai') {
@@ -1238,14 +1128,13 @@ async function start() {
           setPosition({ x, z: z + 12, yaw: 0, name })
         }
         if (start === 'kayak') {
-          rides.refresh(pos, 0, false)
-          interact()
+          // A remembered aerial camera must not turn a kayak link into a walk.
+          if (mode === 2) setMode(0)
+          mount()
         }
       } else spawn.open()
-    }
-    requestAnimationFrame(frame)
-  }
-  requestAnimationFrame(frame)
+    },
+  })
 }
 start().catch((e) => {
   console.error(e)

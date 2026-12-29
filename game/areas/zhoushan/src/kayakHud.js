@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { $, notify } from './ui.js'
+import { $, notify } from '../../../ui/roaming/widgets.js'
 import { createPaddling, gates, WATER } from './kayak.js'
 import { createKayakModel } from './kayakModel.js'
 import { createGates } from './kayakPier.js'
@@ -30,9 +30,10 @@ export function createKayaking(scene, report) {
   const screen = new Vector3()
   const route = { gates, next: 0 }
   let next = -1,
-    best = 0
+    best = 0,
+    resultLabel = '', pending = false
 
-  function update(dt, time, mode) {
+  function update(dt, time, mode, regatta) {
     for (const [i, b] of boats.entries()) {
       b.position.y = WATER + Math.sin(time * 2.48 + i * 1.22) * 0.009
       fleet[i].update(b, dt, time)
@@ -44,10 +45,14 @@ export function createKayaking(scene, report) {
     card.hidden = !b || mode === 2
     if (next !== race.next) {
       next = race.next
-      if (next === gates.length) {
+      if (next === gates.length && regatta) {
+        resultLabel = '委托成绩 · ' + clock(race.elapsed)
+      } else if (next === gates.length) {
         report?.('win')
         const record = recordTime(race.elapsed, best)
         best = record.best
+        pending = record.result === 'temporary'
+        resultLabel = '自由计时最佳 ' + clock(best)
         if (record.result === 'finished') notify('完成六道浮标 · ' + clock(race.elapsed))
         else notify('刷新纪录 · ' + clock(best) + (record.result === 'temporary' ? '（仅本次有效）' : ''))
       }
@@ -67,7 +72,7 @@ export function createKayaking(scene, report) {
             ? '推动摇杆开始计时'
             : '按 W 起划并计时'
         : done
-          ? '最佳 ' + clock(best)
+          ? resultLabel
           : controls,
     )
   }
@@ -105,6 +110,11 @@ export function createKayaking(scene, report) {
     },
     update,
     draw,
+    get timing() { return !!play.current && !!gates[race.next] },
+    checkpoint() {
+      if (pending) pending = recordTime(best, 0).result === 'temporary'
+      return !pending
+    },
     get route() {
       return play.current ? route : null
     },

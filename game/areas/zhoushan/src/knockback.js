@@ -1,10 +1,10 @@
 import { MathUtils, Vector3, Quaternion, Euler } from 'three'
 import campus from './osm.json' with { type: 'json' }
-import { clearPath } from './encounters.js'
+import { clearPath } from '../../../gameplay/roaming/encounters.js'
 import { inside } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
 import { inDonghai } from './donghai.js'
-import { moveWithCollisions } from './walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const { smoothstep, clamp } = MathUtils
 const floorAt = (p, terrain, x, z) => p.floor ?? terrain(x, z) + 0.004

@@ -34,7 +34,7 @@ export function bindGameMouse(canvas:HTMLCanvasElement,active:()=>boolean,
   const failed=()=>notify('未能锁定鼠标，仍可直接移动鼠标环视')
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||typingIn(e.target))return
-    if(gameKey(e)!=='KeyU'||!active())return
+    if(gameKey(e)!=='Backquote'||!active())return
     e.preventDefault()
     if(locked()){release();return}
     if(!canvas.requestPointerLock){failed();return}
@@ -45,7 +45,7 @@ export function bindGameMouse(canvas:HTMLCanvasElement,active:()=>boolean,
   })
   document.addEventListener('pointerlockchange',()=>{
     if(!locked())return
-    notify('连续环视已开启 · 按 U 释放鼠标')
+    notify('连续环视已开启 · 按数字 1 左侧的反引号键释放鼠标')
     watch()
   })
   document.addEventListener('pointerlockerror',failed)

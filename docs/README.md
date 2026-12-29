@@ -4,7 +4,7 @@
 
 [项目首页](../README.md) · [游玩指南](player/guide.md) · [地图校核](map/README.md) · [版本记录](../CHANGELOG.md)
 
-游戏在浏览器里单人运行。当前开发分支的网页版可在标题页切换玉泉、舟山、西溪和华家池，四个校区各自保存进度。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
+游戏在浏览器里单人运行。网页版按 Y 可在玉泉、舟山、西溪和华家池间旅行。人物、偏好和履历共享，本地任务、照片与锚点按区保存。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
 
 ## 从这里开始
 
@@ -26,6 +26,8 @@
 
 | 症状或任务 | 代码与说明 | 优先复测 |
 | --- | --- | --- |
+| 四地换装、按键或相机不一致 | [角色驱动](../game/engine/avatar/) · [统一动作](../game/engine/controls.ts) · [世界手册](../game/ui/world.ts) | `npm test`、`npm run test:browser -- cockpit touch zhoushan:tour` |
+| 旅行落点、旧角色冲突、盖章或成绩异常 | [档案](../game/gameplay/profile.ts) · [旅行](../game/gameplay/travel.ts) · [履历](../game/gameplay/journey.ts) · [分校接线](../game/ui/roaming/session.js) | `npm run release` 内的[四校往返](../game/tests/world-trip.mjs) |
 | 切换入口错误、公开范围不符或需要增加校区 | [公开名单](../game/areas.json) · [入口生成](../game/vite.config.ts) · [切换按钮](../game/platform/switcher.ts) · [接入步骤](how-to/add-area.md) | `npm run test:expansion`、`npm run release` |
 | 载入失败、字体或地面纹理缺失 | [公共启动](../game/platform/boot.js) · [入口页面](../game/areas/yuquan/index.html) · [启动逻辑](../game/areas/yuquan/src/main.ts) · [场景组装](../game/areas/yuquan/src/art/city.ts) · [排障](how-to/testing.md#启动与显示排障) | `smoke`，成品异常另跑 `npm run release` |
 | 手机内存不足或掉帧 | [画布分配](../game/platform/drawing.ts) · [绘制节奏](../game/platform/renderPace.ts) | `touch landscape light`，对照同一机位与真机 |

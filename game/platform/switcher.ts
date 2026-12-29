@@ -49,7 +49,7 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   const slot=button.querySelector('span')??button
   slot.textContent=label
   button.hidden=false
-  button.title='各区域独立存档，未完成的活动不会带到其他区域'
+  button.title='角色和偏好随行，地图进度在各校区分别保存'
   if(links.length===1){
     button.onclick=()=>visit(links[0],true)
     return
@@ -58,7 +58,7 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   const picker=document.createElement('dialog')
   picker.dataset.areaPicker=''
   picker.setAttribute('aria-label','切换校区')
-  picker.innerHTML='<h2>去哪里？</h2><p>各区域独立存档，中途离开会结束当前活动。</p>'
+  picker.innerHTML='<h2>去哪里？</h2><p>角色和偏好随行，地图进度分别保留。</p>'
   const list=menu.cloneNode(true) as HTMLElement
   const cancel=document.createElement('button')
   cancel.textContent='留在这里'

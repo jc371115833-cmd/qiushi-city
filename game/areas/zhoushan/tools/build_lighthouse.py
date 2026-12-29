@@ -37,7 +37,7 @@ def paint(name, code, rough=.67, metal=0):
 brick = paint('Masonry', 'ffffff')
 texture = brick.node_tree.nodes.new('ShaderNodeTexImage')
 texture.location = (-560, 290)
-texture.image = bpy.data.images.load(str(ROOT / 'assets/textures/red_brick.jpg'))
+texture.image = bpy.data.images.load(str(ROOT.parents[1] / 'assets/textures/red_brick.jpg'))
 texture.image.pack()
 brick.node_tree.links.new(texture.outputs['Color'], brick.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
 clay = paint('Terra cotta', 'a55537')

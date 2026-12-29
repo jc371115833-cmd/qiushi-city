@@ -2,15 +2,8 @@ import {readLocal,writeLocal} from './storage'
 
 export type Graphics='standard'|'high'
 export const graphicsKey='qiushi.graphics.v1'
-export const climateKey='qiushi.sky.v1'
-export const skies={sun:'晴天',rain:'阵雨',mist:'薄雾'} as const
+export const skies={sun:'晴天',rain:'阵雨',mist:'薄雾',spring:'春樱',fall:'金秋'} as const
 export type Climate=keyof typeof skies
-export function readSky():Climate|null{
-  const value=readLocal(climateKey)
-  return value&&Object.hasOwn(skies,value)?value as Climate:null
-}
-// Yuquan stores its seasonal sky in its own options. Other areas use clear skies then.
-export const setSky=(sky:Climate|null)=>writeLocal(climateKey,sky??'')
 export const hasGraphics=()=>readLocal(graphicsKey)!=null
 export function graphics():Graphics{
   return readLocal(graphicsKey)==='high'?'high':'standard'

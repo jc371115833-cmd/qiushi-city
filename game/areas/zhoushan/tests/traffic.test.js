@@ -1,3 +1,4 @@
+import { BICYCLE } from '../../../engine/physics/wheels.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -7,10 +8,10 @@ import { createBikes } from '../src/bikes.js'
 import { addCampusDetails, cycleShelters } from '../src/campusDetails.js'
 import { fieldPoint } from '../src/stadium.js'
 import { northPoint } from '../src/northGate.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
-import { gearFor, tune, steeringLimit } from '../src/drivetrain.js'
+import { gearFor, tune, steeringLimit } from '../../../engine/vehicles/drivetrain.js'
 
 const data = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const dt = 1 / 30
@@ -205,7 +206,7 @@ test('自行车踏板随骑行转动，向右转弯，刹车和低速后退', ()
   for (let i = 0; i < 24; i++) cycles.drive(bike, dt, 0, 0, true, [])
   assert.equal(bike.speed, 0)
   for (let i = 0; i < 38; i++) cycles.drive(bike, dt, -1, 0, false, [])
-  assert.ok(bike.speed < 0 && bike.speed >= -1.36)
+  assert.ok(Math.abs(bike.speed + BICYCLE.reverse) < 1e-8)
   assert.ok(cycles.exit(bike))
 })
 

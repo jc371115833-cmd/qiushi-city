@@ -1,3 +1,4 @@
+import { readLocal, writeLocal } from '../../../platform/storage.ts'
 import { gates } from './kayak.js'
 import { trailStart, trailCheckpoints } from './towerTrail.js'
 
@@ -23,7 +24,7 @@ export const missions = [
     title: '骑行送件',
     icon: 'bike',
     reward: 80,
-    detail: '按 E 或点「骑单车」上车。走南门东侧通道，穿过两道标记，在图书馆东侧圈内刹停，交付图纸。',
+    detail: '按 {mount} 或点「骑单车」上车。走南门东侧通道，穿过两道标记，在图书馆东侧圈内刹停，交付图纸。',
     route: [
       { label: '南门东侧', x: 14.7, z: 300, radius: 3, hold: 0 },
       { label: '中轴路口', x: 13.8, z: 194, radius: 5, hold: 0 },
@@ -35,7 +36,7 @@ export const missions = [
     title: '六门挑战',
     icon: 'kayak',
     reward: 100,
-    detail: '在码头按 E 或点「上艇」，按 Q 或点「计时挑战」。按顺序划过六对浮标，漏过的门可以折返补过。',
+    detail: '在码头按 {mount} 或点「上艇」，按 Q 或点「计时挑战」。按顺序划过六对浮标，漏过的门可以折返补过。',
     route: gates,
   },
   {
@@ -48,6 +49,38 @@ export const missions = [
   },
 ]
 
+// v1.5 rebuilds the legacy object from three known fields on every finish.
+// Import the pre-release beacon field before an older tab can overwrite it.
+const towerKey = 'zhoushan.tower.1'
+const validTime = n => Number.isFinite(n) && n > 0
+
+export function openMissionJournal(get = readLocal, set = writeLocal) {
+  function saveTower(seconds) {
+    const raw = String(seconds)
+    return set(towerKey, raw) && get(towerKey) === raw
+  }
+  function read() {
+    let legacy
+    try { legacy = JSON.parse(get(missionKey)) } catch {}
+    const best = {}
+    for (const { id } of missions)
+      if (validTime(legacy?.[id])) best[id] = legacy[id]
+    const tower = Number(get(towerKey))
+    if (validTime(tower) && (!best.beacon || tower <= best.beacon)) best.beacon = tower
+    else if (best.beacon) saveTower(best.beacon)
+    return JSON.stringify(best)
+  }
+  function write(raw, job) {
+    const { beacon, ...legacy } = JSON.parse(raw)
+    if (job === 'beacon') return saveTower(beacon)
+    // Keep the pre-release fallback if migration failed (e.g. quota).
+    const tower = Number(get(towerKey))
+    if (beacon && (!validTime(tower) || beacon < tower)) legacy.beacon = beacon
+    return set(missionKey, JSON.stringify(legacy))
+  }
+  return createJournal(read, write)
+}
+
 // Derive first-clear points from best times, so retries cannot farm rewards.
 // The active trip is transient: only the player who finishes earns a record.
 export function createJournal(read, write) {
@@ -56,10 +89,21 @@ export function createJournal(read, write) {
     const saved = JSON.parse(read() || '{}')
     for (const { id } of missions) {
       const n = saved?.[id]
-      if (Number.isFinite(n) && n > 0) best[id] = Math.min(best[id] ?? Infinity, n)
+      if (validTime(n)) best[id] = Math.min(best[id] ?? Infinity, n)
     }
   }
   try { load() } catch {}
+  const unsaved = new Set()
+  function persistRecord(id) {
+    try {
+      if (write(JSON.stringify(best), id) !== false) {
+        unsaved.delete(id)
+        return true
+      }
+    } catch { /* Try again before travel, without awarding the job twice. */ }
+    unsaved.add(id)
+    return false
+  }
   let run = null
   function abandon() {
     run = null
@@ -72,8 +116,7 @@ export function createJournal(read, write) {
     const reward = previous ? 0 : job.reward
     const record = !previous || elapsed < previous
     if (record) best[job.id] = elapsed
-    let saved = true
-    try { write(JSON.stringify(best)) } catch { saved = false }
+    const saved = persistRecord(job.id)
     return { kind: 'finish', job, elapsed, reward, record, saved }
   }
   function cancel() {
@@ -136,6 +179,11 @@ export function createJournal(read, write) {
   }
   return {
     get run() { return run },
+    checkpoint() {
+      if (!unsaved.size) return true
+      try { load() } catch { return false }
+      return [...unsaved].every(persistRecord)
+    },
     get beaconReady() { return run?.job.route[run.next] === lantern },
     ignite() {
       if (run?.canIgnite) return finish()

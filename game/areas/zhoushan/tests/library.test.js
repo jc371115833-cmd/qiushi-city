@@ -1,3 +1,4 @@
+import * as definitions from '../src/rooms.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene, Vector3 } from 'three'
@@ -7,12 +8,12 @@ import { architecture } from '../src/architecture.js'
 import { createBikes } from '../src/bikes.js'
 import { addCampusDetails } from '../src/campusDetails.js'
 import { ground, grounds, northCampusRoutes } from '../src/grounds.js'
-import { createInteriors } from '../src/interiors.js'
-import { createJump } from '../src/jump.js'
-import { makeKit } from '../src/kit.js'
+import { createInteriors } from '../../../engine/scene/interiors.js'
+import { createJump } from '../../../engine/physics/jump.js'
+import { makeKit } from '../../../engine/scene/kit.js'
 import { libraryHeight, LIBRARY_RISE } from '../src/librarySteps.js'
 import { driving } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const campus = northCampusRoutes(osm)
 
@@ -53,7 +54,7 @@ function libraryScene(t) {
   const { surfaceHeight } = grounds(scene, kit, campus)
   addCampusDetails(scene, kit, campus, ground)
   createBikes(scene, kit, campus, surfaceHeight)
-  const rooms = createInteriors(scene, kit, entries)
+  const rooms = createInteriors(scene, kit, entries, definitions)
   return { kit, entries, surfaceHeight, rooms }
 }
 
