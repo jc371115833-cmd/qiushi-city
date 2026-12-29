@@ -1,3 +1,4 @@
+import { readLocal, writeLocal } from '../../../platform/storage.ts'
 import { gates } from './kayak.js'
 import { trailStart, trailCheckpoints } from './towerTrail.js'
 
@@ -48,6 +49,38 @@ export const missions = [
   },
 ]
 
+// v1.5 rebuilds the legacy object from three known fields on every finish.
+// Import the pre-release beacon field before an older tab can overwrite it.
+const towerKey = 'zhoushan.tower.1'
+const validTime = n => Number.isFinite(n) && n > 0
+
+export function openMissionJournal(get = readLocal, set = writeLocal) {
+  function saveTower(seconds) {
+    const raw = String(seconds)
+    return set(towerKey, raw) && get(towerKey) === raw
+  }
+  function read() {
+    let legacy
+    try { legacy = JSON.parse(get(missionKey)) } catch {}
+    const best = {}
+    for (const { id } of missions)
+      if (validTime(legacy?.[id])) best[id] = legacy[id]
+    const tower = Number(get(towerKey))
+    if (validTime(tower) && (!best.beacon || tower <= best.beacon)) best.beacon = tower
+    else if (best.beacon) saveTower(best.beacon)
+    return JSON.stringify(best)
+  }
+  function write(raw, job) {
+    const { beacon, ...legacy } = JSON.parse(raw)
+    if (job === 'beacon') return saveTower(beacon)
+    // Keep the pre-release fallback if migration failed (e.g. quota).
+    const tower = Number(get(towerKey))
+    if (beacon && (!validTime(tower) || beacon < tower)) legacy.beacon = beacon
+    return set(missionKey, JSON.stringify(legacy))
+  }
+  return createJournal(read, write)
+}
+
 // Derive first-clear points from best times, so retries cannot farm rewards.
 // The active trip is transient: only the player who finishes earns a record.
 export function createJournal(read, write) {
@@ -56,7 +89,7 @@ export function createJournal(read, write) {
     const saved = JSON.parse(read() || '{}')
     for (const { id } of missions) {
       const n = saved?.[id]
-      if (Number.isFinite(n) && n > 0) best[id] = Math.min(best[id] ?? Infinity, n)
+      if (validTime(n)) best[id] = Math.min(best[id] ?? Infinity, n)
     }
   }
   try { load() } catch {}
@@ -73,7 +106,7 @@ export function createJournal(read, write) {
     const record = !previous || elapsed < previous
     if (record) best[job.id] = elapsed
     let saved = true
-    try { write(JSON.stringify(best)) } catch { saved = false }
+    try { saved = write(JSON.stringify(best), job.id) !== false } catch { saved = false }
     return { kind: 'finish', job, elapsed, reward, record, saved }
   }
   function cancel() {

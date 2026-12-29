@@ -1,12 +1,12 @@
 # GTA：求是之城
 
-[![单人试玩版 v1.5.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v1.6.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 当前开发分支含玉泉、舟山、西溪、华家池四个校区
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · v1.6.0 源码含玉泉、舟山、西溪、华家池四个校区
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -36,7 +36,7 @@
 
 ## 去西溪拾诗，去华家池寻荷
 
-在当前开发分支的网页版，点标题页右上角的「切换校区」选择目的地。舟山、西溪、华家池游玩中按 `C` 打开选角页，再选「切换校区」。四个校区分别保存进度。单文件版仅含玉泉。
+在四校区网页版，点标题页右上角的「切换校区」选择目的地。舟山、西溪、华家池游玩中按 `C` 打开选角页，再选「切换校区」。四个校区分别保存进度。单文件版仅含玉泉。
 
 | 校区 | 第一站 | 带回一张明信片 |
 | --- | --- | --- |
@@ -47,7 +47,7 @@
 
 ## 快速开始
 
-**[v1.5.0 固定版](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0)包含玉泉和舟山。** 西溪、华家池和舟山灯塔属于[未发布改动](CHANGELOG.md#未发布)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
+**[v1.6.0 固定版](CHANGELOG.md#160--四校区与启真塔)包含四个校区。** [sadlywo 的第三次贡献](https://github.com/jc371115833-cmd/qiushi-city/pull/4)带来了西溪、华家池和舟山灯塔。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
 
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
 
@@ -64,7 +64,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址进入玉泉。使用含上述改动的源码时，在地址后加 `zhoushan/`、`xixi/` 或 `huajiachi/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
+打开终端显示的本机地址进入玉泉。在地址后加 `zhoushan/`、`xixi/` 或 `huajiachi/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

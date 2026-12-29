@@ -57,7 +57,7 @@ import {PhotoStudio} from './ui/media/photo'
 import {Graduation,SCREEN_TIME,PHOTO_AT} from './ui/media/graduation'
 import {el,hint,flash,update} from './ui/ui'
 import {icon} from './ui/icons'
-import {SAVE,OPTIONS,defaults,openJournal,restore,persistOptions,type SaveStatus} from './save'
+import {SAVE,openJournal,openOptions,type SaveStatus} from './save'
 import {shell} from './ui/templates'
 import {type Result} from './state'
 import {min,max,PI} from './math'
@@ -82,7 +82,7 @@ function errorPage(err:unknown){
 async function begin(){
   if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
-  const options=restore(OPTIONS,defaults())
+  const {state:options,save:saveOptions}=openOptions()
   const pace=new RenderPace()
   const city=await createCity(canvas,options.quality,progress)
   const {renderer,camera}=city
@@ -151,7 +151,7 @@ async function begin(){
     update(muteButton,icon(options.volume?'speaker':'mute'))
     muteButton.title=options.volume?'静音':'开启声音'
     muteButton.setAttribute('aria-label',muteButton.title)
-    if(persist&&!persistOptions(options))hint('设置未能保存，本次游玩仍然有效')
+    if(persist&&!saveOptions())hint('设置未能保存，本次游玩仍然有效')
   }
   function resume(){
     last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.hoops||!!g.swim||!!g.seminar.round
@@ -374,7 +374,7 @@ async function begin(){
     last=stamp;lastRender=stamp
     if(!inMenu)writeFPS(raw)
     const live=mode()
-    stats?.update(stamp,!home&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
+    stats?.update(stamp,!home&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
     const playing=live==='game'
     if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){

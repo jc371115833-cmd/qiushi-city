@@ -137,7 +137,7 @@ try{
   const site='http://127.0.0.1:18745'
   const names=areas.map(area=>area.name.replace(/校区$/,''))
   const mock={pv:names.length,uv:1,players:1,games:names.length,duration:35,online:1,returned:0,cohort:1,
-    jobs:[],devices:[],places:[],areas:names.map(name=>({name,pv:1,uv:1,players:1,games:1,duration:35,online:0}))}
+    jobs:[{title:'舟山自由划艇',total:2,wins:1,losses:0,aborted:1}],devices:[],places:[],areas:names.map(name=>({name,pv:1,uv:1,players:1,games:1,duration:35,online:0}))}
   let expiredSession=false
   await admin.route('**/*',route=>{
     const req=route.request()
@@ -157,6 +157,9 @@ try{
     await report.reload()
     await report.getByText('舟山',{exact:true}).waitFor()
     assert.deepEqual(await report.locator('#areas tr td:first-child').allTextContents(),names)
+    const completions=report.locator('#cards article').filter({hasText:'完成活动次数'})
+    assert.match(await completions.innerText(),/1/)
+    assert.equal(await report.getByText('舟山自由划艇',{exact:true}).count(),1)
     if(expired){
       expiredSession=true
       await report.locator('#range').selectOption('7')

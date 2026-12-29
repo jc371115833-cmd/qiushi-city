@@ -1,3 +1,4 @@
+import {checkToolbar} from './compact-toolbar.mjs'
 import assert from 'node:assert/strict'
 import {chooseArea} from '../tools/live.mjs'
 import {live} from '../areas/yuquan/tools/live.mjs'
@@ -175,6 +176,7 @@ export async function testHangzhouTrip(session){
       await session.waitForEvents(e=>e.area===id&&e.event==='enter',1,start)
       await session.waitForEvents(e=>e.area===id&&e.event==='place'&&e.place===Number(profile.anchor),1,start)
     }
+    await checkToolbar(page)
     await page.locator('#personal').tap()
     for(const selector of controls({face:0,look:0,anchor:'0'}))await page.locator(selector).tap()
     assert.deepEqual(await explorer(id),profile)
