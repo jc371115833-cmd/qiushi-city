@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { driving } from '../src/traffic.js'
-import { canTopple, createRoadside } from '../src/roadside.js'
-import { moveWithCollisions } from '../src/walker.js'
-import { clearPath } from '../src/encounters.js'
+import { canTopple, createRoadside } from '../../../engine/vehicles/roadside.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
+import { clearPath } from '../../../gameplay/roaming/encounters.js'
 
 const surface = () => 0
 const map = { water: [{ points: [] }], boundary: [[-50, 50], [50, 50], [50, 180], [-50, 180]] }

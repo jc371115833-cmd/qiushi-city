@@ -1,3 +1,4 @@
+import * as definitions from '../src/rooms.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene, Vector3 } from 'three'
@@ -7,12 +8,12 @@ import { architecture } from '../src/architecture.js'
 import { createBikes } from '../src/bikes.js'
 import { addCampusDetails } from '../src/campusDetails.js'
 import { ground, grounds, northCampusRoutes } from '../src/grounds.js'
-import { createInteriors } from '../src/interiors.js'
-import { makeKit } from '../src/kit.js'
+import { createInteriors } from '../../../engine/scene/interiors.js'
+import { makeKit } from '../../../engine/scene/kit.js'
 import { buildSpiritStone } from '../src/spiritStone.js'
 import { trailCheckpoints, trailPath, trailStart } from '../src/towerTrail.js'
 import { createTraffic } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 // Use the campus colliders and rendered steps. Stub only texture loading
 // and the canvas drawing operations that aren't available in Node.
@@ -26,7 +27,7 @@ function campusScene(t) {
   buildSpiritStone(kit)
   createTraffic(scene, kit, data, surfaceHeight)
   createBikes(scene, kit, data, surfaceHeight)
-  const rooms = createInteriors(scene, kit, [tower])
+  const rooms = createInteriors(scene, kit, [tower], definitions)
   return { kit, surfaceHeight, tower, rooms }
 }
 

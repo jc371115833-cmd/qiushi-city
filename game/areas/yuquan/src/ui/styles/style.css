@@ -170,3 +170,5 @@ kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/
 #curtain aside button{padding:14px 24px;display:flex;gap:8px;align-items:center;background:var(--sun);color:#122933;border-radius:10px;font-weight:850}
 .album-replay{display:flex;gap:10px;margin:14px 0}
 .album-replay .btn{color:var(--mint);background:#8bffe811;border:1px solid #b1f5e349}
+
+#hud.hud-off{visibility:hidden;pointer-events:none}

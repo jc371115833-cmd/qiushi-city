@@ -42,13 +42,14 @@ try{
     if(n===1||n===2||n===4||n===6)await snap('courtPrep'+n)
     const area=await page.locator('#shoot-hoop').boundingBox()
     assert.ok(area&&area.y+area.height<=height+1&&area.x+area.width<=width+1)
+    const shotKey=n===3?'Space':'q'
     if(n%3!==0){
       await page.mouse.move(area.x+area.width*.5,area.y+area.height*.5)
       await page.mouse.down()
-    }else await page.keyboard.down('q')
+    }else await page.keyboard.down(shotKey)
     await page.waitForFunction(()=>{const r=client.g.hoops;return r.meter>=r.shot.power-r.shot.width*.66})
     if(n%3!==0)await page.mouse.up()
-    else await page.keyboard.up('q')
+    else await page.keyboard.up(shotKey)
     if(n===0||n===2||n===6)await snap('courtFly'+n,660)
     await page.waitForFunction(()=>client.g.hoops.phase==='next'||client.g.hoops.end)
     console.log(await page.evaluate(()=>{const r=client.g.hoops;return [r.index+1,r.feedback,r.meter.toFixed(3),r.shot.power,r.score]}))

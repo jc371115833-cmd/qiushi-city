@@ -1,5 +1,5 @@
 import { donghaiPrograms, furnishDonghai } from './donghai.js'
-import { PI, local } from './kit.js'
+import { PI, local } from '../../../engine/scene/kit.js'
 import { buildHall } from './halls.js'
 import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'

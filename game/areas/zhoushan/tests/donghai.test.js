@@ -10,7 +10,7 @@ import {
   inDonghai,
 } from '../src/donghai.js'
 import { ground, makeSurfaceIndex } from '../src/grounds.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const noop = () => {}
 const walls = []

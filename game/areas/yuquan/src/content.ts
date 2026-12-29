@@ -1,3 +1,4 @@
+import {BICYCLE} from '../../../engine/physics/wheels'
 import {lap as runLap,raceStart,northGoal,shootingU,rotation,fieldPoint} from './world/sports/athletics'
 import {foreman,freightGoals,yardStart} from './activities/delivery/freight'
 import {climbs,type ClimbId} from './activities/sports/cycling'
@@ -5,7 +6,7 @@ import {rollGoals,descentStart} from './activities/sports/downhill'
 import type {RideKind} from './simulation/vehicleSpecs'
 import {PI,type V2} from './math'
 export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:number,reverse:number,turn:number,grip:number,mass:number,color:string}>={
-  bike:{name:'蓝色单车',flavour:'没有电量焦虑，只有早八焦虑。',top:10.7,power:6.8,reverse:3,turn:2.74,grip:11,mass:.72,color:'#35b4e0'},
+  bike:{name:'蓝色单车',flavour:'没有电量焦虑，只有早八焦虑。',...BICYCLE,color:'#35b4e0'},
   scooter:{name:'薄荷小电驴',flavour:'满格出发，穿过求是路的树影。',top:16.1,power:9.5,reverse:4.6,turn:2.26,grip:8.4,mass:1,color:'#56dfc3'},
   board:{name:'老和山长板',flavour:'随身携带。空格起跳，落地继续滑。',top:12.4,power:7.6,reverse:3.8,turn:2.98,grip:7.4,mass:.61,color:'#ffac57'},
   shuttle:{name:'串门小白车',flavour:'从紫金港借来的，今天不走固定路线。',top:15.4,power:7.8,reverse:5.1,turn:1.46,grip:5.9,mass:2.4,color:'#f7f8ec'},
@@ -132,7 +133,7 @@ export const idleLines=[
  ['校猫管理员','猫叫选课。你越着急它越不理你，蹲在门口等一会儿就来了。'],
  ['赶课同学','来玉泉才发现，走在香樟下面，比到教室更接近夏天。'],
  ['路过的学长','小白车开到玉泉了？同学，借我去紫金港上个课！'],
- ['滑板社社员','没找到车就按 F，长板一直绑在背包上。滑上跳台之前记得加速。'],
+ ['滑板社社员','附近没车时用上车键，长板一直绑在背包上。滑上跳台之前记得加速。'],
  ['毕业生','以前觉得求是路好长。最后一天，走两个路口就到头了。']
 ]
 export const MESS=['快看那边！','我的奶茶！','救一下早八！','这也能算学分？','论文别飞了！','慢点，师傅！','这是什么选修课？','同学，带我一个！']

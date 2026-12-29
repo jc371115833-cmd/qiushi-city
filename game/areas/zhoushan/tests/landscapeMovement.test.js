@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
-import { createLandscape } from '../src/landscape.js'
+import { createLandscape } from '../../../engine/scene/landscape.js'
 import { mockSurfaces } from './sceneFixture.js'
 
 function landscape(t) {

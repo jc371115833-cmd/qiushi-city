@@ -7,7 +7,7 @@ import { stops } from '../src/locations.js'
 import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
 import { driving } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { trailStart, trailPath, trailCheckpoints } from '../src/towerTrail.js'
 import data from '../src/osm.json' with { type: 'json' }
 
@@ -357,4 +357,22 @@ test('同一艘船完成委托时只记委托成绩，随后自由挑战才更�
     assert.equal(data.get('zhoushan.paddle.six.1'), assigned ? undefined : String(water.race.elapsed))
     assert.match(find('#waterHint').textContent, assigned ? /委托成绩/ : /自由计时最佳/)
   }
+})
+
+test('旅行前重试未保存的点灯成绩，合并较快成绩且不重复发放积分', () => {
+  const data = new Map()
+  let blocked = true
+  const open = () => openMissionJournal(key => data.get(key) ?? null,
+    (key, value) => !blocked && !!data.set(key, value))
+  const first = open()
+  climb(first)
+  assert.equal(first.ignite().saved, false)
+  assert.equal(first.checkpoint(), false)
+  blocked = false
+  data.set('zhoushan.tower.1', '2')
+  assert.equal(first.checkpoint(), true)
+  assert.equal(open().best.beacon, 2)
+  assert.equal(first.checkpoint(), true)
+  assert.equal(first.score, 120)
+  assert.equal(open().score, 120)
 })

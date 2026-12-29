@@ -1,3 +1,5 @@
+import {driveWheels} from '../../../../engine/physics/wheels'
+import {WALK,jumpRise,strideBlend,walkSpeed} from '../../../../engine/physics/walking'
 import type {Player,Controls,Ride,Dispatch} from '../state'
 import {inShallows} from '../world/scenery/jadePond'
 import {standFloor} from '../world/sports/stadium'
@@ -10,7 +12,7 @@ import {inFlights,laboratorySteps} from '../world/buildings/hillHalls'
 import {groundY,grade,onWalk} from '../world/relief'
 import {type Campus,rampGround} from '../world/campus'
 import {rides} from '../content'
-import {ease,turn,clamp,abs,hypot,min,max,sin,cos,move,dist} from '../math'
+import {ease,turn,clamp,hypot,min,max,sin,cos,move,dist} from '../math'
 import {poolWalk} from '../world/sports/swimming'
 import {landscapeFloor} from '../world/survey'
 import {JUMP_PADS,LIMIT,gymFloor} from '../world/places'
@@ -70,86 +72,27 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     p.boost=clamp(p.boost+(p.boosting?-25:c.forward<-.1?-2:6)*dt,0,100)
     if(c.forward<-.1&&p.boost<=0)p.vy-=dt*9
   }else if(ride&&model&&spec){
-    const board=ride.kind==='board',fork=ride.kind==='fork',slim=spec.width<1
-    let v=p.vx*sin(p.yaw)-p.vz*cos(p.yaw)
-    const backwards=v<-.52
-    const gas=c.forward
-    p.braking=(!board&&c.brake)||v*gas<-.5
-    p.boosting=c.fast&&p.boost>.4&&gas>.15&&!p.braking
-    const drift=!board&&c.brake&&abs(v)>4.3&&p.grounded
-    p.sliding=drift
-    p.steer=ease(p.steer,c.x,abs(c.x)>.02?8.7:11,dt)
-    const steerStrength=model.turn*clamp(abs(v)*.28+(abs(gas)>.01?.24:0),0,1)*clamp(1.26-abs(v)*.022,.55,1)
-    // A rear-steered chassis pivots near its fixed front axle. At a
-    // crawl the yaw rate follows wheelbase and steering angle. Limit
-    // the high-speed rate so the truck cannot spin in place on boost.
-    const yawRate=fork?clamp(v*Math.tan(p.steer*.978/(1+abs(v)*.059))/1.352,-2.06,2.06)
-      :p.steer*steerStrength*(backwards?-1:1)*(drift?1.41:1)
-    p.yaw+=dt*yawRate*(p.grounded?1:.52)
-    const fx=sin(p.yaw),fz=-cos(p.yaw),rx=-fz,rz=fx
-    v=p.vx*fx+p.vz*fz
-    let lateral=p.vx*rx+p.vz*rz
-    const grip=(drift?2.1:model.grip)*(wet?drift?.76:.82:1)
-    const material=world.surface(p.x,p.z,1.8)?1:.85
-    // The drive model is longitudinal in metres and seconds. Resolve
-    // gravity along the wheelbase and leave enough rolling resistance to
-    // stop without a brake on a level path. A stopped vehicle stays parked.
-    const hill=p.grounded?sin(grade(p.x,p.z,p.yaw,Math.max(.86,spec.length*.397))):0
-    const traction=board?2.96:ride.kind==='bike'?2.62:slim?1.71:1.23
-    const limit=model.top*(p.boosting?1.48:1)*material*clamp(1-hill*traction,.49,1.32)
-    if(p.grounded){
-      if(abs(gas)>.04){
-        if(v*gas<-.42)v+=Math.sign(gas)*min(abs(v),dt*model.power*2.27)
-        else if((gas>0&&v<limit)||(gas<0&&v>-model.reverse)){
-          const factor=gas<0?.73:p.boosting?1.64:1
-          v+=gas*model.power*factor*dt*clamp(1.21-.72*abs(v)/limit,.45,1)
-        }
-      }else{
-        // Freewheels roll under gravity on a real descent. Use rolling
-        // resistance plus air drag, with a gentle foot stop at a crawl.
-        // Powered vehicles keep their stronger engine braking.
-        const free=board||ride.kind==='bike'
-        const idle=clamp((1.74-abs(v))/1.38)
-        const resistance=free
-          ?(board?.104:.13)+(board?.00392:.00472)*v*v+idle*idle*.96+(material<1?.67:0)
-          :fork?1.266*abs(v)+2.384:(slim?.659:.61)*abs(v)+(slim?.35:.58)
-        v-=Math.sign(v)*min(abs(v),resistance*(wet?1.12:1)*dt)
-      }
-      if(!c.brake&&(abs(v)>.16||abs(gas)>.04)){
-        const gravity=9.81*hill*dt
-        v=abs(gas)<.04&&v*(v-gravity)<0?0:v-gravity
-      }
-      if(v>limit)v=ease(v,limit,1.62,dt)
-      if(v<-model.reverse)v=ease(v,-model.reverse,3,dt)
-      if(c.brake){
-        v=ease(v,0,board?5.62:drift?1.04:4.8,dt)
-        if(abs(v)<.18&&abs(gas)<.04)v=0
-      }
-      if(!drift)v-=abs(lateral)*.074*dt*Math.sign(v)
-      lateral=fork?-.129*yawRate:lateral*Math.exp(-dt*grip*material)
-      p.vx=fx*v+rx*lateral;p.vz=fz*v+rz*lateral
-      if(board&&c.jump&&!p.jumpLock){
-        p.grounded=false;p.vy=moon?8.8:5.65;p.jumpLock=.4;liftOff=true
-      }
+    driveWheels(p,c,dt,model,ride.kind,spec.width<1,
+      yaw=>sin(grade(p.x,p.z,yaw,Math.max(.86,spec.length*.397))),
+      world.surface(p.x,p.z,1.8)?1:.85,wet)
+    if(ride.kind==='board'&&p.grounded&&c.jump&&!p.jumpLock){
+      p.grounded=false;p.vy=moon?8.8:5.65;p.jumpLock=.4;liftOff=true
     }
-    p.speed=v
-    p.lean=ease(p.lean,p.steer*clamp(v*.071,-.6,1)*(slim?.31:board?.23:-.049),9,dt)
-    p.boost=clamp(p.boost+(p.boosting?-22.5:drift?26:9.4)*dt,0,100)
   }else{
     p.lean=ease(p.lean,0,15,dt);p.boosting=false;p.steer=0
     p.boost=clamp(p.boost+dt*12,0,100)
-    const dir=c.yaw+Math.atan2(c.x,c.forward),force=(c.fast?8.24:4.84)*(surge?1.48:1)
+    const dir=c.yaw+Math.atan2(c.x,c.forward)
     // The 719-step trail times, strides and boosts are calibrated on its
     // measured stair profile. Apply the street walking model off the steps.
-    const climb=p.grounded&&input>.01&&!(p.z< -700&&onWalk(p.x,p.z))?sin(grade(p.x,p.z,dir,1.24)):0
-    const speed=input*force*(c.aim?.56:1)*clamp(1-climb*(climb>0?1.41:.83),.56,1.118)
-    if(input>.01)p.yaw=turn(p.yaw,dir,14.2,dt)
+    const climb=p.grounded&&input>.01&&!(p.z< -700&&onWalk(p.x,p.z))?sin(grade(p.x,p.z,dir,WALK.slopeSpan)):0
+    const speed=input*walkSpeed(c.fast,climb)*(surge?1.48:1)*(c.aim?.56:1)
+    if(input>.01)p.yaw=turn(p.yaw,dir,WALK.turn,dt)
     if(c.aim)p.yaw=turn(p.yaw,c.yaw,21,dt)
-    const k=p.grounded?input>.01?13:16.5:3.8
-    p.vx=ease(p.vx,sin(dir)*speed,k,dt);p.vz=ease(p.vz,-cos(dir)*speed,k,dt)
+    const k=strideBlend(input,!p.grounded,dt)
+    p.vx+=(sin(dir)*speed-p.vx)*k;p.vz+=(-cos(dir)*speed-p.vz)*k
     p.speed=hypot(p.vx,p.vz)
     if(c.jump&&p.grounded&&!p.jumpLock){
-      p.grounded=false;p.jumpLock=.23;p.vy=moon?10.1:5.96;liftOff=true
+      p.grounded=false;p.jumpLock=WALK.jumpLock;p.vy=moon?10.1:WALK.jumpImpulse;liftOff=true
     }
     if(p.action==='dance'&&input>.1){p.action='none';p.motion=0}
   }
@@ -218,9 +161,11 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   }
   if(!p.grounded){
     p.air+=dt
-    if(!p.gliding)p.vy-=(moon?6.1:15.8)*dt
     const top=p.y+span
-    p.y+=p.vy*dt
+    const ordinary=!p.gliding&&!moon&&!ride&&!stunts
+    const rise=ordinary?jumpRise(p.vy,dt):0
+    if(!p.gliding)p.vy-=(moon?6.1:WALK.gravity)*dt
+    p.y+=ordinary?rise:p.vy*dt
     if(p.vy>0){
       const ceiling=world.ceiling(p.x,p.z,top,p.y+span+.03)
       if(ceiling<Infinity){p.y=ceiling-span-.031;p.vy=0}

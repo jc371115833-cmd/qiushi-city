@@ -1,9 +1,10 @@
+import type { PoseControls } from '../../../../../engine/avatar/pose'
 import {palms} from '../../activities/study/highFive'
 import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
 import {openUmbrella} from './umbrella'
 import { makeHead } from './peopleFaces'
-import { clothes, dressArm, dressLeg, dressTorso, type Limb } from './peopleClothes'
+import { clothes, dressArm, dressLeg, dressTorso, type Appearance, type Clothes, type Limb } from './peopleClothes'
 import { Rig, TAU, PI, clamp, sin, cos, max } from './peopleMesh'
 import type { Group, SkinnedMesh } from 'three'
 
@@ -14,6 +15,12 @@ export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wa
 
 export interface Person {
   root: Group
+  body: SkinnedMesh
+  controls: PoseControls
+  clothing: Clothes
+  /** The procedural skin also supplies the first-person legs and prop anchors. */
+  setCockpit?(inside: boolean): void
+  syncModel?(): void
   rightHand: import('three').Bone
   /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
   pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
@@ -47,8 +54,8 @@ function seated(mode: PersonMode) {
 }
 
 /** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
-export function createPerson(seed: number, hero = false, outfit = 0): Person {
-  const { person, key } = clothes(seed, hero, outfit)
+export function createPerson(seed: number, hero = false, outfit = 0, appearance?: Appearance): Person {
+  const { person, key } = clothes(seed, hero, outfit, appearance)
   const rig = new Rig()
   const hip = rig.joint('Hips', null, 0, .935)
   const spine = rig.joint('Spine', hip, 0, .993)
@@ -71,16 +78,17 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
   }
   const root = rig.skin(key, s => {
     dressTorso(s, hip, spine, head, harness, bag, person)
-    makeHead(s, head, eyes, person)
+    makeHead(s, head, eyes, appearance ? { ...person, female: appearance.face >= 2 } : person)
     for (const limb of limbs) {
       dressArm(s, limb, spine, person)
       dressLeg(s, limb, hip, person)
     }
   })
+  const body = rig.bones[hip].parent as SkinnedMesh
   if (!hero) {
     const height = (person.female ? .9 : .958) + .033 * sin(seed * 13.4)
     const width = height * (1.02 + .078 * cos(seed * 2.5))
-    root.children[0].scale.set(width, height, width)
+    body.scale.set(width, height, width)
   }
   const bones = rig.bones
   const count = bones.length
@@ -377,7 +385,7 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
       if(mode==='five'&&k===(hero?-1:1)){
         // Solve the wrist in unscaled rig space. Turn the palm towards
         // the other person, fingers up, as the elbow extends.
-        const scale=root.children[0].scale
+        const scale=body.scale
         const down=y+.52-(.977+(palms.height/scale.y-.977)*intensity)
         const reach=.211+((hero?palms.hero:palms.friend)/scale.z-.211)*intensity
         const d=Math.hypot(down,reach)
@@ -483,9 +491,9 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
       bones[i].rotation.set(last[j], last[j + 1], last[j + 2], 'ZXY')
     }
     bones[hip].position.fromArray(last, count * 3)
-    if(umbrella&&!canopy)canopy=openUmbrella(root.children[0] as SkinnedMesh,bones[limbs[1].hand],seed)
+    if(umbrella&&!canopy)canopy=openUmbrella(body,bones[limbs[1].hand],seed)
     if(canopy)canopy(time,umbrella)
-    if((carried>=0||mode==='dine')&&!item)item=holdItem(root.children[0] as SkinnedMesh,bones[limbs[0].hand],bones[limbs[1].hand])
+    if((carried>=0||mode==='dine')&&!item)item=holdItem(body,bones[limbs[0].hand],bones[limbs[1].hand])
     if(item)item(carried,mode==='dine'?bite:-1)
     // Stow the bag in motor vehicles with a backrest, keeping the single skinned mesh.
     bones[harness].scale.setScalar(mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'sit' || mode === 'drive' ? .001 : 1)
@@ -494,5 +502,13 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
   }
   pose('idle', 0)
   state = undefined
-  return { root, rightHand:bones[limbs[0].hand], pose, dispose: () => (root.children[0] as SkinnedMesh).skeleton.dispose() }
+  const armature = (l: Limb) => ({
+    arm: bones[l.arm], elbow: bones[l.elbow], wrist: bones[l.hand], fingers: bones[l.fingers],
+    thigh: bones[l.leg], knee: bones[l.knee], ankle: bones[l.foot],
+  })
+  const controls = {
+    hips: bones[hip], spine: bones[spine], head: bones[head], eyes: bones[eyes],
+    straps: bones[harness], bag: bones[bag], right: armature(limbs[0]), left: armature(limbs[1]),
+  }
+  return { root, body, controls, clothing: person, rightHand: controls.right.wrist, pose, dispose: () => body.skeleton.dispose() }
 }

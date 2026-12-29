@@ -11,7 +11,7 @@ import {
   STRAIGHT,
   TRACK_Y,
 } from '../src/stadium.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const colliders = []
 const surface = makeSurfaceIndex().height

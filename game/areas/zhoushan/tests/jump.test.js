@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { createJump } from '../src/jump.js'
-import { createWalker, moveWithCollisions } from '../src/walker.js'
+import { createJump } from '../../../engine/physics/jump.js'
+import { createWalker, moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { fieldPoint, stadiumHeight } from '../src/stadium.js'
 import { B1 } from '../src/garage.js'
 
@@ -79,7 +79,7 @@ test('室内起跳和由室外跳进门厅都受限高，地下室冲刺跳不�
 test('实装学生起跳时提膝摆臂，落地屈膝缓冲后恢复，鞋底不穿地', async (t) => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   t.mock.method(GLTFLoader.prototype, 'loadAsync', function () {
     return this.parseAsync(Uint8Array.from(bytes).buffer, '')
   })

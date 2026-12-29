@@ -1,0 +1,496 @@
+import {asset} from '../assets/catalog.js'
+import {faces,looks,portraitPath} from '../engine/avatar/wardrobe.js'
+import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAction} from '../engine/controls'
+import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,yuquanCount} from '../gameplay/journey'
+import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
+import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
+import type {SaveStatus} from '../platform/storage'
+import {campusMark,vehicleMark} from './worldArt'
+import './world.css'
+
+export type WorldTab='travel'|'character'|'journal'|'settings'|'garage'|'help'
+export interface WorldHooks extends TravelHooks {
+  area:string
+  profile:Profile
+  root?:HTMLElement
+  pause?:(open:boolean)=>void
+  apply?:()=>void
+  map?:()=>void
+  garage?:()=>void
+  tasks?:()=>void
+  anchor?:()=>void
+  settings?:()=>void
+  help?:()=>void
+  actions?:{label:string;run:()=>void}[]
+}
+
+export interface WorldMenu {
+  readonly active:boolean
+  open(tab?:WorldTab):void
+  close():void
+  prompt():void
+  destroy():void
+}
+
+const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池'}
+const areaName=(area:string)=>Object.hasOwn(names,area)?names[area]:area
+const tabs:Record<WorldTab,string>={travel:'旅行',character:'角色',journal:'履历',garage:'车库',settings:'设置',help:'帮助'}
+const commands:Record<WorldTab,GameAction>={
+  travel:'travel',character:'character',journal:'missions',garage:'garage',settings:'weather',help:'how',
+}
+const tabIds=Object.keys(tabs) as WorldTab[]
+const notes:Record<Departure,string>={
+  ok:'已保存',changed:'另一页面更新了档案。请刷新后再试。',blocked:'存档未能写入，请检查浏览器存储权限或空间后重试。',
+  restricted:'暂时不能离开这里。',cancelled:'当前活动有变化，请重新确认。',unavailable:'未能打开目标校区，请重试。',
+}
+const element=<T extends keyof HTMLElementTagNameMap>(tag:T,className='',text='')=>{
+  const node=document.createElement(tag)
+  if(className)node.className=className
+  node.textContent=text
+  return node
+}
+const button=(label:string,run:()=>void,className='')=>{
+  const node=element('button',className,label)
+  node.type='button'
+  node.onclick=run
+  return node
+}
+const row=()=>element('div','qw-row')
+const heading=(text:string)=>element('h3','',text)
+const note=(text:string)=>element('p','qw-note',text)
+const select=(node:HTMLButtonElement,on:boolean)=>node.setAttribute('aria-pressed',String(on))
+const twoDigits=(n:number)=>String(n).padStart(2,'0')
+
+function destinations(){
+  return Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-boot] a[data-destination]'),link=>({
+    area:link.dataset.destination!,name:(link.textContent??'').replace(/^返回/,'').replace(/校区$/,''),href:link.href,
+  }))
+}
+
+export function createWorldMenu(hooks:WorldHooks):WorldMenu{
+  const {profile,area}=hooks
+  const root=hooks.root??document.querySelector<HTMLElement>('#viewport,#stage')??document.body
+  const links=destinations()
+  const shared=links.length>0
+  const panel=element('dialog','qs-world')
+  panel.dataset.worldMenu=''
+  panel.setAttribute('aria-label','求是之城 · 校园手册')
+  const sheet=element('div','qw-sheet'),top=element('div','qw-top'),nav=element('nav','qw-tabs')
+  const body=element('div','qw-body'),message=element('div','qw-message')
+  nav.setAttribute('aria-label','手册栏目')
+  message.setAttribute('role','status')
+  const back=button('×',()=>backOrClose(),'qw-close')
+  back.setAttribute('aria-label','关闭手册')
+  top.append(element('b','','求是之城'),element('span','',areaName(area)+'校区'),back)
+  sheet.append(top,nav,body,message)
+  panel.append(sheet)
+  root.append(panel)
+  let tab:WorldTab='travel',look=profile.look,face=profile.face
+  let prompt=false,pending:{destination:Destination;anchor:string;abandon?:string}|undefined
+  let last:HTMLElement|null=null,deferredSync=false
+  const notify=(text:string,error=false)=>{
+    message.textContent=text
+    message.classList.toggle('qw-warning',error)
+  }
+  const sync=profile.onChange(()=>{
+    setControlScheme(profile.state.keys)
+    hooks.apply?.()
+  })
+  function changed(event:StorageEvent){
+    if(event.key!==null&&event.key!==PROFILE_KEY)return
+    // Keep the version which the user is editing. A simultaneous outfit
+    // change must be compared with that version, not silently overwritten.
+    if(panel.open&&(tab==='character'||tab==='settings')){
+      deferredSync=true
+      return
+    }
+    const status=profile.refresh()
+    if(panel.open&&!pending)render()
+    if(panel.open&&status!=='ok')feedback(status)
+  }
+  function restored(event:PageTransitionEvent){
+    if(!event.persisted)return
+    const status=profile.refresh()
+    if(!panel.open)return
+    show(tab)
+    if(status!=='ok')feedback(status)
+  }
+  window.addEventListener('storage',changed)
+  window.addEventListener('pageshow',restored)
+  function close(){
+    if(!panel.open)return
+    if(prompt&&profile.needsChoice)profile.skip()
+    prompt=false
+    pending=undefined
+    panel.close()
+    if(deferredSync){
+      deferredSync=false
+      profile.refresh()
+    }
+    hooks.pause?.(false)
+    last?.focus({preventScroll:true})
+  }
+  function backOrClose(){
+    if(!pending)return close()
+    pending=undefined
+    render()
+  }
+  function local(label:string,run:()=>void){
+    return button(label,()=>{close();run()},'qw-link')
+  }
+  function feedback(status:SaveStatus,success='已保存'){
+    notify(status==='ok'?success:notes[status],status!=='ok')
+  }
+  function show(tabName:WorldTab){
+    tab=tabName
+    pending=undefined
+    look=profile.look
+    face=profile.face
+    render()
+  }
+  function open(tabName:WorldTab='travel'){
+    const status=profile.refresh()
+    if(!panel.open){
+      last=document.activeElement instanceof HTMLElement?document.activeElement:null
+      hooks.pause?.(true)
+      panel.showModal()
+    }
+    show(tabName)
+    if(status!=='ok')feedback(status)
+  }
+  function plan(destination:Destination,anchor:string){
+    const reason=hooks.blocked?.()
+    if(reason)return notify(reason,true)
+    pending={destination,anchor,abandon:hooks.abandon?.()??undefined}
+    render()
+  }
+  function confirmTravel(){
+    if(!pending)return
+    const {destination,anchor,abandon}=pending
+    const stops=anchorNames(destination.area)
+    const ticket=element('div','qw-ticket')
+    ticket.append(element('small','','跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
+      heading('到达 · '+stops[anchor]),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
+    if(abandon)ticket.append(element('p','qw-warning',abandon))
+    const actions=row()
+    const cancel=button('取消',backOrClose)
+    const go=button(abandon?'放弃并出发':'保存并出发',()=>{
+      let href:string
+      try{href=travelURL(destination,anchor,location.href)}catch{return notify(notes.unavailable,true)}
+      go.disabled=true
+      const outcome=depart(hooks,profile.save,abandon,()=>location.assign(href))
+      if(outcome==='ok')return
+      go.disabled=false
+      if(outcome==='cancelled')backOrClose()
+      notify(outcome==='restricted'?hooks.blocked?.()||notes.restricted:notes[outcome],true)
+    },'qw-primary')
+    go.dataset.worldDepart=''
+    actions.append(cancel,go)
+    ticket.append(actions)
+    body.append(ticket)
+    cancel.focus({preventScroll:true})
+  }
+  function travel(){
+    const intro=row()
+    intro.append(heading(links.length?'选择到达地点':'本校地图'))
+    if(hooks.map)intro.append(local('查看本校地图',hooks.map))
+    if(hooks.anchor)intro.append(local('本校起点',hooks.anchor))
+    body.append(intro)
+    if(!links.length){
+      body.append(note('本版本仅开放当前校区，可以在本校地图中选择目的地。'))
+      return
+    }
+    const list=element('div','qw-trips')
+    for(const target of links){
+      const entry=element('div','qw-campus')
+      entry.dataset.worldArea=target.area
+      const title=element('div','qw-campus-name')
+      title.append(element('strong','',target.name),element('small','',profile.state.journey.visited.includes(target.area)?'已到访':'初次到访'))
+      const anchors=row()
+      for(const [key,title] of Object.entries(anchorNames(target.area))){
+        const b=button(title,()=>plan(target,key))
+        b.dataset.worldAnchor=key
+        anchors.append(b)
+      }
+      entry.append(title,campusMark(target.area),anchors)
+      list.append(entry)
+    }
+    body.append(list)
+    const reason=hooks.blocked?.()
+    if(reason)notify(reason,true)
+    else body.append(note('旅行前会保存进度。借用的车船留在原校区，到站后可在当地找车。'))
+  }
+  function character(){
+    const bar=row()
+    bar.append(heading(prompt?'选一个主形象':'我的形象'))
+    const wear=button(shared?'应用到所有校区':'应用形象',()=>{
+      const status=profile.choose(look,face)
+      if(status!=='changed')hooks.apply?.()
+      if(status==='ok'&&prompt){prompt=false;close();return}
+      feedback(status,'已换上「'+looks[profile.look].name+'」'+(shared?'，四校通用':''))
+    },'qw-primary')
+    wear.dataset.worldWear=''
+    bar.append(wear)
+    if(prompt)bar.append(button('暂时跳过',close))
+    else if(hooks.anchor)bar.append(local('出生点',hooks.anchor))
+    body.append(bar)
+    const presets=new Map<string,{areas:string[];look:number;face:number}>()
+    for(const [id,preset] of Object.entries(profile.state.presets)){
+      const key=preset.look+'/'+preset.face
+      const item=presets.get(key)??{areas:[],look:looks.findIndex(l=>l.id===preset.look),face:faces.findIndex(f=>f.id===preset.face)}
+      item.areas.push(areaName(id))
+      presets.set(key,item)
+    }
+    const old=row(),portraits=element('div','qw-faces'),wardrobe=element('div','qw-looks')
+    function preview(){
+      for(const [i,node] of Array.from(portraits.children).entries()){
+        select(node as HTMLButtonElement,i===face)
+        const image=node.firstElementChild as HTMLImageElement
+        const url=asset(portraitPath(look,i))
+        if(image.getAttribute('src')!==url)image.src=url
+      }
+      for(const [i,node] of Array.from(wardrobe.children).entries())select(node as HTMLButtonElement,i===look)
+      for(const [i,node] of Array.from(old.children).entries()){
+        const preset=[...presets.values()][i]
+        select(node as HTMLButtonElement,preset.face===face&&preset.look===look)
+      }
+      notify(faces[face].name+' · '+looks[look].name+'　选好后点「'+wear.textContent+'」')
+    }
+    if(presets.size){
+      for(const preset of presets.values()){
+        old.append(button(preset.areas.join('、')+' · '+faces[preset.face].name+' / '+looks[preset.look].name,()=>{
+          look=preset.look;face=preset.face;preview()
+        }))
+      }
+      body.append(note(prompt?'找到了多套旧穿搭。跳过会沿用各校原来的形象，之后仍可在角色页选择。':'旧穿搭 · 可随时选回'),old)
+    }
+    faces.forEach((f,i)=>{
+      const b=button(f.name,()=>{face=i;preview()})
+      const img=element('img')
+      img.alt=''
+      img.draggable=false
+      b.dataset.worldFace=String(i)
+      b.prepend(img)
+      portraits.append(b)
+    })
+    looks.forEach((l,i)=>{
+      const b=button(l.name,()=>{look=i;preview()})
+      const swatch=element('span','qw-swatch')
+      swatch.style.background=l.color
+      b.dataset.worldLook=String(i)
+      b.disabled=!profile.unlocked(i)
+      b.prepend(swatch)
+      wardrobe.append(b)
+    })
+    body.append(portraits,wardrobe)
+    if(!profile.unlocked(10))body.append(note('在玉泉完成毕业巡游，可解锁毕业纪念外套。'))
+    preview()
+  }
+  function journal(){
+    const j=profile.state.journey
+    const header=row()
+    header.append(heading('校园履历'))
+    if(hooks.tasks)header.append(local('本校任务',hooks.tasks))
+    body.append(header)
+    if(links.length){
+      const n=relayProgress(j),next=relay[n]
+      const ticket=element('div','qw-relay')
+      ticket.append(heading('四校接力　'+n+' / '+relay.length))
+      const steps=element('div','qw-steps')
+      relay.forEach((stage,i)=>{
+        const label=element('span',i<n?'qw-done':i===n?'qw-now':'',(i<n?'✓ ':twoDigits(i+1)+' ')+areaName(stage.area))
+        steps.append(label)
+      })
+      ticket.append(steps)
+      if(next){
+        const target=links.find(l=>l.area===next.area)
+        const actions=row()
+        actions.append(note(next.title+' · '+next.goal))
+        if(next.area===area&&next.earned(j))actions.append(button('盖章',()=>{
+          const status=profile.checkIn()
+          render()
+          feedback(status,'盖章成功 · '+next.title)
+        },'qw-primary'))
+        else if(target)actions.append(button('前往'+target.name,()=>plan(target,next.anchor),'qw-primary'))
+        else if(hooks.tasks)actions.append(local('查看任务',hooks.tasks))
+        ticket.append(actions,note('每站完成后，在当地打开履历盖章。已有成绩也有效，集齐四章获得「四校信使」。'))
+      }else ticket.append(note('四站集齐！你的明信片已经送达。'))
+      body.append(ticket)
+    }
+    const list=element('div','qw-book')
+    const display=(id:string,detail:string)=>{
+      if(id!==area&&!links.some(l=>l.area===id))return
+      const card=element('div','qw-entry')
+      card.append(heading(areaName(id)),note(detail))
+      list.append(card)
+    }
+    const count=(id:string)=>j.collections.filter(label=>label.startsWith('yuquan.'+id+'.')).length
+    display('yuquan',yuquanCount(j)+' 项委托 · '+(j.scores['yuquan.score']??0)+' 灵感 · '+count('seals')+' 枚纪念章 · '+count('photos')+' 张照片 · '+count('cats')+' 只猫')
+    const races=[...seaJobs,{id:'paddle',name:'自由计时'}].flatMap(({id,name})=>{
+      const t=j.times['zhoushan.'+id]
+      return t?[name+' '+t.toFixed(2)+' 秒']:[]
+    })
+    display('zhoushan',[seaScore(j)+' 积分',...races].join(' · '))
+    for(const [id,stations] of Object.entries(notebooks)){
+      const results=stations.map(s=>j.scores[id+'.'+s]??0)
+      display(id,(id==='xixi'?'拾遗':'寻荷')+' '+results.filter(Boolean).length+' / 3 站 · 各站最高 '+results.join(' / ')+' 分')
+    }
+    const awards=honours(j)
+    body.append(list,heading('旅途成就'),note(awards.join(' · ')||'继续漫游，收集你的第一枚成就。'))
+  }
+  function garage(){
+    const bar=row()
+    bar.append(heading('我的车库'))
+    if(hooks.garage)bar.append(local('本校用车',hooks.garage))
+    body.append(bar,note('车辆在本地借还，试驾记录随你旅行。'))
+    const j=profile.state.journey
+    const accessible=availableVehicles(area,j)
+    if(accessible.length){
+      const fleet=element('div','qw-fleet')
+      for(const id of accessible){
+        const entry=element('div','qw-vehicle')
+        const seen=j.rides.includes(id)
+        const detail=element('div')
+        const where=id==='kayak'?'码头上艇':area==='yuquan'?'可叫车':'可借用'
+        detail.append(element('strong','',vehicles[id]),element('small','',seen?'✓ 已试驾':where))
+        entry.append(vehicleMark(id),detail)
+        fleet.append(entry)
+      }
+      body.append(heading(areaName(area)+' · 可用载具'),fleet)
+    }
+    body.append(heading('试驾记录 · '+j.rides.length),note(j.rides.map(id=>vehicles[id]).join(' · ')||'骑上单车，开始你的第一次试驾。'))
+  }
+  function settings(){
+    const p=profile.state
+    function update(patch:Partial<Preferences>){
+      const index=Array.from(body.querySelectorAll('button,input')).findIndex(n=>n===document.activeElement)
+      const status=profile.update(patch)
+      if(status!=='changed'){
+        setControlScheme(profile.state.keys)
+        hooks.apply?.()
+      }
+      const scroll=body.scrollTop
+      render()
+      body.scrollTop=scroll
+      body.querySelectorAll<HTMLElement>('button,input')[index]?.focus({preventScroll:true})
+      feedback(status)
+    }
+    function slider(label:string,value:number,min:number,max:number,step:number,format:(n:number)=>string,patch:(n:number)=>Partial<Preferences>){
+      const block=element('label','qw-slider')
+      const input=element('input'),output=element('span','',format(value))
+      input.type='range'
+      input.min=String(min)
+      input.max=String(max)
+      input.step=String(step)
+      input.value=String(value)
+      input.setAttribute('aria-label',label)
+      input.oninput=()=>{
+        output.textContent=format(input.valueAsNumber)
+        input.setAttribute('aria-valuetext',output.textContent)
+      }
+      input.setAttribute('aria-valuetext',format(value))
+      input.onchange=()=>update(patch(input.valueAsNumber))
+      block.append(element('b','',label),input,output)
+      return block
+    }
+    const option=(label:string,chosen:boolean,patch:Partial<Preferences>)=>{
+      const b=button(label,()=>update(patch))
+      select(b,chosen)
+      return b
+    }
+    const scheme=row()
+    scheme.append(heading('按键方案'),option('统一键位',p.keys==='unified',{keys:'unified'}),option('原分校键位',p.keys==='legacy',{keys:'legacy'}))
+    body.append(scheme,note('上下车 '+keyLabel('mount',p.keys)+'　任务 '+keyLabel('missions',p.keys)+'　镜头 '+keyLabel('perspective',p.keys)+'　角色 '+keyLabel('character',p.keys)))
+    const time=row()
+    time.append(heading('校园时钟'),option('自动流逝',p.autoTime,{autoTime:!p.autoTime}))
+    for(const [label,clock] of [['晴昼',10],['黄昏',18],['夜晚',21]] as const)
+      time.append(option(label,!p.autoTime&&clock===p.clock,{clock,autoTime:false}))
+    const weather=row()
+    weather.append(heading('天气和季节'))
+    for(const [label,value] of [['晴空','sun'],['阵雨','rain'],['山雾','mist'],['春樱','spring'],['金秋','fall']] as const)
+      weather.append(option(label,p.weather===value,{weather:value}))
+    const camera=row()
+    camera.append(heading('默认镜头'))
+    ;['跟随','第一人称','远景'].forEach((label,i)=>camera.append(option(label,p.camera===i,{camera:i})))
+    const audio=row()
+    audio.append(heading('声音'),option('背景音乐',p.music,{music:!p.music}))
+    const minutes=Math.min(1439,Math.round(p.clock*60))
+    const clock=slider('指定时刻',minutes,0,1439,1,n=>twoDigits(Math.floor(n/60))+':'+twoDigits(n%60),
+      n=>({clock:n/60,autoTime:false}))
+    const sensitivity=slider('镜头灵敏度',Math.round(p.sensitivity*100),35,210,5,n=>n+'%',n=>({sensitivity:n/100}))
+    const volume=slider('音量',Math.round(p.volume*100),0,100,1,n=>n?n+'%':'静音',n=>({volume:n/100}))
+    const extra=row()
+    if(hooks.settings)extra.append(local('本校设置',hooks.settings))
+    for(const {label,run} of hooks.actions??[])extra.append(local(label,run))
+    body.append(time,clock,weather,camera,sensitivity,audio,volume,extra)
+  }
+  function help(){
+    const bar=row()
+    bar.append(heading(profile.state.keys==='unified'?'统一键位':'原分校键位'),button('更换键位',()=>show('settings')))
+    if(hooks.help)bar.append(local('本校操作',hooks.help))
+    const table=element('div','qw-help')
+    const actions=controlHelp(profile.state.keys).filter(row=>row.action!=='travel'||shared)
+    for(const {label,key} of [{label:'移动',key:'WASD'},...actions]){
+      const item=element('div','',label)
+      item.append(element('kbd','',key))
+      table.append(item)
+    }
+    body.append(bar,table,note('触屏可用摇杆移动，拖动画面环视。驾驶和活动期间请按现场提示操作。'))
+  }
+  const renderers={travel,character,journal,garage,settings,help}
+  const navButtons=tabIds.map(id=>{
+    const b=button(id==='travel'&&!shared?'地图':tabs[id],()=>show(id))
+    const hotkey=element('kbd')
+    hotkey.setAttribute('aria-hidden','true')
+    b.append(hotkey)
+    b.dataset.worldTab=id
+    nav.append(b)
+    return b
+  })
+  function render(){
+    body.replaceChildren()
+    body.scrollTop=0
+    notify('')
+    for(const [i,b] of navButtons.entries()){
+      const id=tabIds[i]
+      select(b,id===tab)
+      const key=keyLabel(commands[id],profile.state.keys)
+      b.querySelector('kbd')!.textContent=key
+      b.title=tabs[id]+' ('+key+')'
+    }
+    nav.hidden=prompt||!!pending
+    if(pending)confirmTravel()
+    else renderers[tab]()
+    if(panel.open&&!panel.contains(document.activeElement))back.focus({preventScroll:true})
+  }
+  panel.addEventListener('cancel',e=>{e.preventDefault();backOrClose()})
+  panel.addEventListener('keydown',e=>{
+    e.stopPropagation()
+    if(e.key==='Escape'){e.preventDefault();if(!e.repeat)backOrClose();return}
+    if(pending||prompt||skipShortcut(e)||e.repeat)return
+    const command=keyAction(e.code,false,profile.state.keys)
+    let id=tabIds.find(name=>commands[name]===command)
+    const index=tabIds.indexOf(tab)
+    if(e.key==='ArrowLeft')id=tabIds[(index+tabIds.length-1)%tabIds.length]
+    if(e.key==='ArrowRight')id=tabIds[(index+1)%tabIds.length]
+    if(id){
+      e.preventDefault()
+      if(tab===id)return close()
+      show(id)
+      navButtons[tabIds.indexOf(id)].focus({preventScroll:true})
+    }
+  })
+  panel.addEventListener('keyup',e=>e.stopPropagation())
+  panel.addEventListener('click',e=>{if(e.target===panel)backOrClose()})
+  return {
+    open,close,get active(){return panel.open},
+    prompt(){if(profile.needsChoice&&!panel.open){prompt=true;open('character')}},
+    destroy(){
+      close()
+      sync()
+      window.removeEventListener('storage',changed)
+      window.removeEventListener('pageshow',restored)
+      panel.remove()
+    },
+  }
+}

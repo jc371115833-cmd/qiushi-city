@@ -1,8 +1,9 @@
+import { keyLabel } from '../../../engine/controls.ts'
 import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry } from 'three'
 import { openMissionJournal, missions } from './missionJournal.js'
 import { trailStart } from './towerTrail.js'
-import { icon } from './ui.js'
-import { faces } from './faces.js'
+import { icon } from '../../../ui/roaming/widgets.js'
+import { faces } from '../../../engine/avatar/faces.js'
 import './missions.css'
 
 function clock(seconds) {
@@ -42,7 +43,7 @@ function createMarker(scene, surfaceHeight) {
   }
 }
 
-export function createMissions({ stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
+export function createMissions({ blocked, stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
   const journal = openMissionJournal()
   const mark = createMarker(scene, surfaceHeight)
   let previousBeacon
@@ -50,15 +51,17 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
   const hub = document.createElement('button')
   hub.id = 'missionHub'
   hub.className = 'glass'
-  hub.title = '舟山委托（N）'
+  hub.dataset.binding = 'missions'
+  hub.dataset.bindingTitle = '舟山委托'
   hub.setAttribute('aria-haspopup', 'dialog')
-  hub.innerHTML = '<i></i><span><b></b><em></em></span><kbd>N</kbd>'
+  hub.innerHTML = '<i></i><span><b></b><em></em></span><kbd data-binding="missions">J</kbd>'
   hud.append(hub)
   const arrow = hub.querySelector('i')
   const title = hub.querySelector('b')
   const hint = hub.querySelector('em')
   const board = document.createElement('dialog')
   board.className = 'panel'
+  board.dataset.dismissAction = 'missions'
   board.id = 'missionBoard'
   board.setAttribute('aria-labelledby', 'missionTitle')
   document.body.append(board)
@@ -88,14 +91,14 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
         <div><h3>同学，欢迎来浙大舟山校区！</h3>
         <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
         <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
-        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 N 或点「舟山委托」也能接。'}</p></div>
+        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 ' + keyLabel('missions') + ' 或点「舟山委托」也能接。'}</p></div>
       </section>` : ''}
       <div class="mission-list">${missions.map((job) => {
         const current = run?.job === job
         const best = journal.best[job.id]
         return `<article class="${current ? 'current' : ''}" data-job="${job.id}">
           <h3><i>${icon(job.icon)}</i>${job.title}</h3>
-          <p>${job.detail}</p>
+          <p>${job.detail.replace('{mount}', keyLabel('mount'))}</p>
           <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
           ${current
             ? `<div class="mission-actions"><button id="missionAbort">放弃</button><button class="resume">继续 ${run.next}/${job.route.length}</button></div>`
@@ -106,11 +109,6 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
     board.showModal()
   }
   hub.onclick = () => open()
-  window.addEventListener('keydown', (e) => {
-    if (hud.inert || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code !== 'KeyN') return
-    if (board.open) board.close()
-    else open()
-  })
   board.onclick = (e) => {
     const btn = e.target.closest('button')
     if (!btn || btn.disabled || hud.inert) return
@@ -125,6 +123,7 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
     }
     const id = btn.dataset.mission
     if (!id || journal.run) return
+    if (blocked()) return notify(blocked())
     if (id === 'beacon') return startBeacon()
     if (id === 'courier') {
       if (!rides.vehicle?.bike) {
@@ -175,7 +174,7 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
       stats?.job(id, 'abort')
       if (beacon) setBeacon(previousBeacon)
       showHub()
-      return notify('已离开路线，按 N 或点「舟山委托」重新接取')
+      return notify('已离开路线，按 ' + keyLabel('missions') + ' 或点「舟山委托」重新接取')
     }
     const { job, next, elapsed, hold } = journal.run
     const goal = job.route[next]
@@ -194,8 +193,8 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
     else if (beacon && next >= job.route.length - 2 && frame.near?.kind === 'tower')
       text = '按 E 或点「进入启真塔」'
     else if (beacon && !frame.isNight) text = '按 T 或点时段切至夜间'
-    else if (job.id === 'courier' && !vehicle) text = '按 E 或点「骑单车」'
-    else if (job.id === 'regatta' && !vehicle?.kayak) text = '按 E 或点「上艇」'
+    else if (job.id === 'courier' && !vehicle) text = '按 ' + keyLabel('mount') + ' 或点「骑单车」'
+    else if (job.id === 'regatta' && !vehicle?.kayak) text = '按 ' + keyLabel('mount') + ' 或点「上艇」'
     else if (job.id === 'regatta' && race.next < 0) text = '按 Q 或点「计时挑战」'
     else if (goal.hold && distance <= goal.radius)
       text = (job.id === 'survey' ? '停稳采样 ' : '刹停交付 ') + Math.ceil((goal.hold - hold) * 10) / 10 + ' 秒'
@@ -212,6 +211,7 @@ export function createMissions({ stats, hud, travelTo, setPosition, rides, kayak
   }
   return {
     update, reset, welcome: () => open(true), startBeacon, ignite,
+    checkpoint: () => journal.checkpoint() && kayaking.checkpoint(),
     get active() { return !!journal.run },
     get regattaActive() { return journal.run?.job.id === 'regatta' },
     get beaconActive() { return journal.run?.job.id === 'beacon' },

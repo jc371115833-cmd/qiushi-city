@@ -34,7 +34,7 @@ try{
           const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
           for(let i=0;i<data.length;i+=4)if(data[i+1]>210)bright++
         }
-        return {pt,bright,ride:g.p.ride.kind,glass:cab.glass.some(m=>m.visible),hands:root.getObjectsByProperty('name','左手').length,visible:root.visible,verts:actors.hero.root.children[0].geometry.index.count}
+        return {pt,bright,ride:g.p.ride.kind,glass:cab.glass.some(m=>m.visible),hands:root.getObjectsByProperty('name','左手').length,visible:root.visible,verts:actors.hero.body.geometry.index.count}
       })
       assert.equal(info.ride,k)
       assert.ok(info.visible&&!info.glass&&info.verts>100)
@@ -45,7 +45,7 @@ try{
       assert.ok(Math.abs(x)<.32&&Math.abs(y)<.98&&z<1,JSON.stringify(info))
     }
     await set('scooter')
-    await cycle();await cycle();await seated('scooter')
+    await cycle();await seated('scooter')
     await page.waitForFunction(()=>client.actors.cab.rear.frames>=2)
     await snap('saddle'+width)
     if(!touch){
@@ -90,8 +90,10 @@ try{
     }
     await cycle()
     await page.waitForFunction(()=>!client.rig.seated&&!client.actors.cab.active)
+    assert.equal(await page.evaluate(()=>client.g.cameraMode),1)
+    await cycle()
     assert.equal(await page.evaluate(()=>client.g.cameraMode),0)
-    assert.ok(await page.evaluate(()=>client.actors.hero.root.children[0].geometry.name.startsWith('Student')))
+    assert.ok(await page.evaluate(()=>client.actors.hero.body.geometry.name.startsWith('Student')))
     if(touch)await page.locator('#actions [data-key=KeyF]').tap()
     else await key('f')
     assert.equal((await state()).current,undefined)

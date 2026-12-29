@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Group, Texture, TextureLoader } from 'three'
-import { defaultFace, faces, loadPortraits, wearFace, updatePortrait } from '../src/faces.js'
-import { looks } from '../src/appearance.js'
+import { defaultFace, faces, loadPortraits, wearFace, updatePortrait } from '../../../engine/avatar/faces.js'
+import { looks } from '../../../engine/avatar/appearance.js'
 
-const read = (url) => readFileSync(new URL('../assets/' + url, import.meta.url))
+const read = (url) => readFileSync(new URL('../../../assets/' + url, import.meta.url))
 
 test('旧存档按原造型选脸，全部搭配都有各自的预览图', () => {
   assert.deepEqual([0, 1, 2, -1].map(defaultFace), [0, 1, 2, 0])

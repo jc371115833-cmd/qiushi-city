@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { courtFor } from './court.js'
-import { local, random } from './kit.js'
+import { courtFor } from '../../../gameplay/roaming/court.js'
+import { local, random } from '../../../engine/scene/kit.js'
 import data from './xixi.json' with { type: 'json' }
 
 // X points east and Z south. Court, ball and spawn share the same frame.

@@ -8,4 +8,16 @@ https://github.com/jc371115833-cmd/qiushi-city
 商标、校名、校徽及第三方标识归各自权利人所有，项目未获相关机构或品牌背书。
 Source code and accompanying documentation are available under the MIT License.
 See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/reference/assets.md for asset provenance.
+
+共用角色与头像 · Character and portraits
+sadlywo 的校园漫游项目提供了改编后的人物、动作和头像。
+https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6
+Body and rig adapted from Casual Walker v1 by tevy.dev (CC0) https://tevy.dev/models/casual-walker
+Heads and facial textures adapted from MakeHuman hm08 and system assets (CC0)
+https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+网页版使用上述模型。单文件版保留由这些角色渲染的 JPEG 头像，场景中采用程序化轻量人物。
+https://github.com/jc371115833-cmd/qiushi-city/blob/main/game/assets/character/CREDITS.md
+
 Three.js (MIT)

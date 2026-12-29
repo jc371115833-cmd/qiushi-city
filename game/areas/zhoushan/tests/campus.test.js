@@ -8,7 +8,7 @@ import { ground, inside, makeSurfaceIndex } from '../src/grounds.js'
 import { inNorthPlaza } from '../src/northGate.js'
 import { nearbyStop, stops, starts, STONE } from '../src/locations.js'
 import { stoneGeometry } from '../src/spiritStone.js'
-import { moveWithCollisions, strideLength } from '../src/walker.js'
+import { moveWithCollisions, strideLength } from '../../../engine/avatar/walker.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const walls = []
@@ -116,7 +116,7 @@ test('高速移动不能穿透斜向薄墙，沿墙方向保留速度', () => {
   assert(p.x > 3)
 })
 test('离线角色文件包含所有必需的骨骼动画', () => {
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   assert.equal(bytes.toString('ascii', 0, 4), 'glTF')
   assert.equal(bytes.readUInt32LE(8), bytes.length)
   const model = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
@@ -131,7 +131,7 @@ test('步行与跑步的步频和移动速度匹配，骨骼动画可以连续�
   const spm = (speed, gait) => (120 * speed) / strideLength(gait)
   assert(Math.abs(spm(2.05, 0) - 159) < 1)
   assert(Math.abs(spm(5.25, 1) - 194) < 1)
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   const end = 20 + bytes.readUInt32LE(12)
   const model = JSON.parse(bytes.toString('utf8', 20, end))
   for (const clip of model.animations.filter((c) =>

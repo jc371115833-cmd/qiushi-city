@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { canvasMap, random } from './kit.js'
+import { canvasMap, random } from '../../../engine/scene/kit.js'
 import { STONE } from './locations.js'
 
 // Read top to bottom, starting at the right. The short fifth column and

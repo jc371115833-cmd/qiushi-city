@@ -1,4 +1,4 @@
-import { local, PI } from './kit.js'
+import { local, PI } from '../../../engine/scene/kit.js'
 
 // Midpoint of OSM ways 543898185 and 543898186 where they meet the perimeter.
 // u follows the wall, v points into campus along the two parallel carriageways.

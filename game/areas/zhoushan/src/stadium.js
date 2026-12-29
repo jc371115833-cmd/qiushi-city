@@ -1,6 +1,6 @@
 import * as T from 'three'
 import data from './osm.json' with { type: 'json' }
-import { local, PI } from './kit.js'
+import { local, PI } from '../../../engine/scene/kit.js'
 
 // Local +x follows the home straight. Keep the paint, runners, excavation and
 // vehicle exclusion zone in the same coordinate frame, even on the bends.

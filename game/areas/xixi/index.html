@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#142a34" />
     <title>西溪校区 · 求是之城</title>
     <meta name="description" content="探索浙江大学西溪校区，步行、骑车或驾车打卡，在校园手记中挑战连字成诗。" />
-    <link rel="icon" href="./assets/tower.svg" />
-    <link rel="stylesheet" href="./src/style.css" />
-    <link rel="stylesheet" href="./src/explore.css" />
-    <link rel="stylesheet" href="./src/playing.css" />
+    <link rel="icon" href="/assets/tower.svg" />
+    <link rel="stylesheet" href="/ui/notebook/style.css" />
+    <link rel="stylesheet" href="/ui/roaming/explore.css" />
+    <link rel="stylesheet" href="/ui/roaming/playing.css" />
   </head>
   <body data-branch="xixi">
     <div id="stage">
@@ -17,7 +17,7 @@
     <div id="hud" inert>
       <header>
         <div class="brand">
-          <img src="./assets/tower.svg" alt="" />
+          <img src="/assets/tower.svg" alt="" />
           <div>
             <h1>浙江大学西溪校区</h1>
             <small>ZJU &nbsp; / &nbsp; XIXI CAMPUS</small>
@@ -35,7 +35,7 @@
           </button>
         </nav>
         <div class="tools glass">
-          <button id="personal" title="脸型、造型与出生点（C）" aria-label="脸型、造型与出生点">
+          <button id="personal" data-binding="character" data-binding-title="脸型、造型与出生点" title="脸型、造型与出生点（K）" aria-label="脸型、造型与出生点">
             <i data-icon="profile"></i>
           </button>
           <button id="time" title="切换至黄昏（T）" aria-label="切换光照">
@@ -43,8 +43,8 @@
           </button>
           <em></em
           ><button id="shot" title="保存照片（P）" aria-label="保存照片"><i data-icon="camera"></i></button>
-          <button id="full" title="全屏（F）" aria-label="切换全屏"><i data-icon="full"></i></button>
-          <button id="help" title="操作指南（?）" aria-label="操作指南"><i data-icon="help"></i></button>
+          <button id="full" data-binding="full" data-binding-title="全屏" title="全屏" aria-label="切换全屏"><i data-icon="full"></i></button>
+          <button id="help" data-binding="how" data-binding-title="操作指南" title="操作指南（H）" aria-label="操作指南"><i data-icon="help"></i></button>
         </div>
       </header>
       <button class="mini glass" id="map" title="打开校园地图（M）" aria-label="打开校园地图">
@@ -60,10 +60,10 @@
         <span><kbd>Shift</kbd> 奔跑</span>
         <span><kbd>空格</kbd> 跳跃</span>
         <span><i data-icon="mouse"></i>拖动环视</span>
-        <span><kbd>V</kbd> 切换视角</span>
+        <span><kbd data-binding="perspective">C</kbd> 切换视角</span>
       </div>
       <button class="glass go" id="openMap"><i data-icon="map"></i>校园导览</button>
-      <button class="glass go" id="buildings" title="楼宇入口（B）"><i data-icon="door"></i>楼宇入口</button>
+      <button class="glass go" id="buildings" data-binding="buildings" data-binding-title="楼宇入口" title="楼宇入口（I）"><i data-icon="door"></i>楼宇入口</button>
       <div id="indoor" class="glass" hidden>
         <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
         <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
@@ -73,7 +73,7 @@
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
         <button id="selfie" aria-pressed="false" title="人像近景（6）"><i data-icon="profile"></i>人像<kbd>6</kbd></button>
         <button id="kick" title="飞踢（L）"><i data-icon="kick"></i>飞踢<kbd>L</kbd></button>
-        <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
+        <button id="punch" data-binding="punch" data-binding-title="挥拳" title="挥拳（Z）"><i data-icon="fist"></i>挥拳<kbd data-binding="punch">Z</kbd></button>
       </div>
       <div id="rideStatus" class="glass" hidden>
         <strong>0</strong> km/h <b id="gear" hidden></b><button id="brake"><span>刹车</span> <kbd>空格</kbd></button>
@@ -106,7 +106,7 @@
       <div class="startGrid">
         <section id="studio">
           <div class="studioTitle">
-            <img src="./assets/tower.svg" width="37" alt="" />
+            <img src="/assets/tower.svg" width="37" alt="" />
             <div><b>浙江大学西溪校区</b><small>XIXI CAMPUS</small></div>
           </div>
           <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景"></canvas>
@@ -142,7 +142,7 @@
             <label><input type="checkbox" id="wide" checked />横屏游玩</label>
           </div>
           <p>
-            按 C 重新选择，按 R 回到锚点<span> · </span
+            按 <span data-binding="character">K</span> 重新选择，按 R 就近复位<span> · </span
             ><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
               >© OpenStreetMap</a
             >
@@ -150,7 +150,7 @@
         </section>
       </div>
     </dialog>
-    <dialog id="atlas" class="panel">
+    <dialog data-dismiss-action="map buildings garage" id="atlas" class="panel">
       <div class="bar">
         <div class="tabs">
           <button id="landmarkTab" aria-pressed="true">校园导览</button>
@@ -171,7 +171,7 @@
           <div id="places"></div>
         </div>
         <div id="fleetPanel" hidden>
-          <p>选车后按 E 上车。超跑和 M4 可按 2 看驾驶舱。行驶车辆会临停 10 秒。</p>
+          <p>选车后按 <span data-binding="mount">F</span> 上车。超跑和 M4 可按 2 看驾驶舱。行驶车辆会临停 10 秒。</p>
           <div id="fleet"></div>
         </div>
         <div id="entryPanel" hidden>
@@ -193,7 +193,7 @@
         >
       </footer>
     </dialog>
-    <dialog id="guide" class="panel">
+    <dialog data-dismiss-action="how" id="guide" class="panel">
       <div class="bar">
         <h2>操作指南</h2>
         <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
@@ -206,34 +206,34 @@
         <dt>迎新向导</dt>
         <dd>在校门旁靠近红衣志愿者小潮，按 E 打开校区手记。</dd>
         <dt>西溪手记</dt>
-        <dd>按 N 接取支线，跟随箭头到金圈内停稳，挑战「连字成诗」。也可直接试玩。</dd>
+        <dd>按 <span data-binding="missions">J</span> 接取支线，跟随箭头到金圈内停稳，挑战「连字成诗」。也可直接试玩。</dd>
         <dt>加速包</dt>
         <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
         <dt>调整视角</dt>
         <dd>拖动画面环视，滚轮拉近或拉远</dd>
         <dt>视角模式</dt>
-        <dd>1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
+        <dd><span data-binding="perspective">C</span> 切换 · 1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
         <dt>校园导览</dt>
-        <dd>M 打开地图，选择地标或「找车」</dd>
+        <dd>M 打开地图，选择地标或「找车」 · <span data-binding="garage">B</span> 车库 · Y 跨校区旅行</dd>
         <dt>楼宇入口</dt>
-        <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
+        <dd>按 <span data-binding="buildings">I</span> 选择楼宇，前往门口或直接进楼</dd>
         <dt>室内导航</dt>
         <dd>沿门厅指示牌步行，或按 4 / 5 直达两侧房间</dd>
         <dt>进出建筑</dt><dd>从门口步行进出，或按 E 进入、离开。</dd>
         <dt>光照 / 拍照</dt>
-        <dd>T 切换晴昼、黄昏与夜间，P 保存照片</dd>
+        <dd>T 打开环境面板，点时段按钮切换光照，P 拍照</dd>
         <dt>界面 / 全屏</dt>
-        <dd>H 隐藏或显示界面，F 全屏</dd>
+        <dd><span data-binding="how">H</span> 打开操作指南，<span data-binding="hideHud">U</span> 隐藏或显示界面。点右上角全屏按钮，Esc 返回或暂停。</dd>
         <dt>角色与出生点</dt>
-        <dd>C 切换校区、换脸、换装或选起点 · K 存锚点 · R 返回</dd>
+        <dd><span data-binding="character">K</span> 换脸、换装或选起点 · <span data-binding="pin">O</span> 存锚点 · R 就近复位</dd>
         <dt>与行人互动</dt>
-        <dd>面向行人按 G 打招呼，近身按 J 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
+        <dd>面向行人按 G 打招呼，近身按 <span data-binding="punch">Z</span> 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
         <dt>篮球练习</dt>
         <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
         <dt>主车与车流</dt>
-        <dd>按 M 打开「找车」，选择郭少的 M4 或五款超跑。按 E 上车，按 2 看驾驶舱。靠近车流按 E 接管。车速够快时可以撞倒树木、路灯和电线杆。</dd>
+        <dd>按 M 打开「找车」，选择郭少的 M4 或五款超跑。按 <span data-binding="mount">F</span> 上车，按 2 看驾驶舱。靠近车流按 <span data-binding="mount">F</span> 接管。车速够快时可以撞倒树木、路灯和电线杆。</dd>
         <dt>驾驶 / 骑车</dt>
-        <dd>E 上下车，W 加速，S 倒车，A / D 转向，空格刹车。开车约 6 km/h 可撞倒单车，靠近可骑单车按 E 扶起。驾车或骑行约 12 km/h 可撞倒行人。</dd>
+        <dd><span data-binding="mount">F</span> 上下车，W 加速，S 倒车，A / D 转向，空格刹车。开车约 6 km/h 可撞倒单车，靠近可骑单车按 <span data-binding="mount">F</span> 扶起。驾车或骑行约 12 km/h 可撞倒行人。</dd>
       </dl>
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
       <footer>
@@ -245,7 +245,7 @@
       </footer>
     </dialog>
     <div id="loading" data-boot>
-      <img src="./assets/tower.svg" alt="" />
+      <img src="/assets/tower.svg" alt="" />
       <h2>浙江大学西溪校区</h2>
       <small>XIXI · AFTER CLASS</small>
       <div data-progress><b></b></div>

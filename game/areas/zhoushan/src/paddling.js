@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createRiderRig } from './cycling.js'
+import { createRiderRig } from '../../../engine/avatar/cycling.js'
 
 const { sin, cos, PI } = Math
 const HALF = 1.16

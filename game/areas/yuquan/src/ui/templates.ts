@@ -14,7 +14,7 @@ export const shell=`
     <div class="title-wash"></div>
     <div class="home-tools">
       ${import.meta.env.MODE==='portable'?'':`<button data-switch-area hidden>${icon('plane',17)}<span></span></button>`}
-      <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>${action('mute','声音','speaker')}${action('full','全屏','full')}
+      ${action('world.character','角色与穿搭 K','person')}<button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>${action('mute','声音','speaker')}${action('full','全屏','full')}
     </div>
     <div class="home-main">
       <div class="mark">
@@ -69,7 +69,7 @@ export const shell=`
     <div id="atlas" hidden>
       <canvas id="big-map"></canvas>
       <div id="place-finder"></div>
-      <div id="map-tools">${action('zoomIn','放大','plus')}${action('zoomOut','缩小','minus')}${action('locate','定位','target')}${action('mapHome','全图','map')}${action('fitTrip','查看全程','route')}</div>
+      <div id="map-tools">${import.meta.env.MODE==='portable'?'':action('world.travel','跨校区旅行 Y','plane')}${action('zoomIn','放大','plus')}${action('zoomOut','缩小','minus')}${action('locate','定位','target')}${action('mapHome','全图','map')}${action('fitTrip','查看全程','route')}</div>
       <div id="map-box"></div>
       <div class="map-note"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
     </div>

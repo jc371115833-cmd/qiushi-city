@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { dress } from './appearance.js'
-import { updatePortrait } from './faces.js'
-import { createGesture } from './gestures.js'
-import { local, random } from './kit.js'
+import { dress } from '../../../engine/avatar/appearance.js'
+import { updatePortrait } from '../../../engine/avatar/faces.js'
+import { createGesture } from '../../../engine/avatar/gestures.js'
+import { local, random } from '../../../engine/scene/kit.js'
 import { fieldPoint, runningLane } from './stadium.js'
 import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.js'
-import { clearPath } from './encounters.js'
-import { moveWithCollisions, strideLength } from './walker.js'
+import { clearPath } from '../../../gameplay/roaming/encounters.js'
+import { moveWithCollisions, strideLength } from '../../../engine/avatar/walker.js'
 
 const { PI } = Math
 const { smoothstep, clamp } = THREE.MathUtils

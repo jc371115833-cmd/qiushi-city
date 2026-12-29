@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { AnimationMixer, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import campus from '../src/osm.json' with { type: 'json' }
-import { BALL, FLOOR, courtFor, timing, launch, stepShot } from '../src/court.js'
-import { gripPoint, createShootingPose } from '../src/shooting.js'
+import { BALL, FLOOR, courtFor, timing, launch, stepShot } from '../../../gameplay/roaming/court.js'
+import { gripPoint, createShootingPose } from '../../../engine/avatar/shooting.js'
 import { stops } from '../src/locations.js'
 
 const courts = campus.sports.filter((s) => s.kind === 'basketball').map(courtFor)
@@ -74,7 +74,7 @@ test('偏离绿区可短投、碰框、碰板，从篮下向上穿过不计分',
 test('角色运球、收球、投篮后，双手恢复到原动画姿态', async () => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const mixer = new AnimationMixer(scene)
   mixer.clipAction(animations.find((a) => a.name === 'idle')).play()

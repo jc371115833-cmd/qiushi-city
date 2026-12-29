@@ -1,6 +1,6 @@
-import { local, random } from './kit.js'
-import { clearPath } from './encounters.js'
-import { inside } from './grounds.js'
+import { local, random } from '../../../engine/scene/kit.js'
+import { clearPath } from '../../../gameplay/roaming/encounters.js'
+import { inside } from '../../../engine/scene/grounds.js'
 
 const tourers = [
   ['郭少的宝马 · M4', 'm4', 0x1268d9],
