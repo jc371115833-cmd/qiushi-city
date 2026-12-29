@@ -10,6 +10,7 @@ type View='front'|'three'|'side'|'full'
 type Hooks={
   edit:(key:Measure,value:number)=>void
   finish:()=>void
+  label?:(key:Measure)=>string
   view:(v:View|'free')=>void
   model:(detailed:boolean)=>void
   prepared?:(detailed:boolean)=>void
@@ -74,7 +75,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   let angle=0,target=0,full=false,wide=0,zoom=1,magnification=1,offset=0
   let enabled=false,group=-1
   const pins=portraitPins(points,{
-    edit:hooks.edit,
+    edit:hooks.edit,label:hooks.label,
     finish(){hooks.finish();schedule()},
   },()=>profile,()=>pointers.size>0)
 

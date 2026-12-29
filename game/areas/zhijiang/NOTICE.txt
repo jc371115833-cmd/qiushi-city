@@ -1,0 +1,11 @@
+之江校区 · Zhijiang Campus
+校区贡献者 ljy6978，https://github.com/jc371115833-cmd/qiushi-city/pull/9
+求是之城项目贡献者。场景、活动、月轮拾景插画、月轮山居图、月轮藏书票、电影票、之江一日实时镜头与文档遵循项目 MIT 许可。
+校区参考资料见 docs/map/zhijiang.md。角色、头像和天空等资源沿用公共资产。楼体、坡度与室内为游戏估算，未分发实景影像。
+Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Adapted database: zhijiang-osm-odbl.json under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Player rig, backpack, animations and cycling pose adapted from sadlywo's campus walk
+https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e
+Base character: Casual Walker v1 by tevy.dev (CC0) https://tevy.dev/models/casual-walker
+Ground, tree bark, masonry and sky textures adapted from Poly Haven (CC0) https://polyhaven.com/license
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/

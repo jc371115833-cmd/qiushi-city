@@ -22,7 +22,11 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
     const tap=selector=>at(selector).tap()
     const key=name=>page.keyboard.press(name)
     const closed=selector=>at(selector).waitFor({state:'hidden'})
-    const title='#title [data-act=start]'
+    const passport=area.id==='yiwu',mountain=area.id==='zhijiang'
+    const title=passport||mountain?'#begin':'#title [data-act=start]'
+    const titlePanel=passport?'#start':'#title'
+    const radar=mountain?'#minimap':'.hud-radar'
+    const pauseButton=area.id==='yuquan'?'.hud-tools [aria-label="暂停 Esc"]':'#hudPause'
     const pause='.qs-pause:visible'
     const atlas='#atlas'
     const world='dialog[data-world-menu][open]'
@@ -39,12 +43,14 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
       await at('[data-boot].done').waitFor({state:'attached',timeout:90000})
       await visible(title)
-      assert.ok((await at('#title .seal').textContent()).includes(area.name.replace(/校区$/,'')))
+      if(passport)assert.equal(await at('#choices [data-point]').count(),17)
+      else if(mountain)assert.equal(await at('#spawn option').count(),26)
+      else assert.ok((await at('#title .seal').textContent()).includes(area.name.replace(/校区$/,'')))
       if(analytics){
         await reports('view')
         assert.equal(collected.slice(start).filter(e=>e.area===area.id&&e.event==='enter').length,0)
       }
-      if(area.id!=='yuquan'){
+      if(area.id!=='yuquan'&&!passport&&!mountain){
         await tap('#title [data-act=credits]')
         const licence=at('dialog[data-home-sheet][open] a[download="YUQUAN.txt"]')
         await licence.waitFor()
@@ -68,14 +74,17 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await visible(title)
       }
       await tap(title)
-      await closed('#title')
-      await visible('.rotated #hud .hud-radar')
-      await hit('.hud-radar,.hud-tools [aria-label="暂停 Esc"],.hud-tools [aria-label="拍照 P"]')
-      await tap('#clock')
+      await closed(titlePanel)
+      await visible('.rotated #hud '+radar)
+      // The hidden cinema also binds P to its still-frame button.
+      if(mountain)await visible('#toolbar [data-key=p]')
+      await hit(mountain?'#minimap,#hudPause,#toolbar [data-key=p]':'.hud-radar,.hud-tools [aria-label="暂停 Esc"],.hud-tools [aria-label="拍照 P"]')
+      if(mountain)await key('t')
+      else await tap('#clock')
       await visible(world+' [data-world-tab=settings][aria-pressed=true]')
       await key('Escape')
       await closed(world)
-      await tap('.hud-tools [aria-label="暂停 Esc"]')
+      await tap(pauseButton)
       await visible(pause)
       if(analytics){
         const [play]=await reports('enter')
@@ -87,36 +96,43 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await hit(pause+' .qp-grid button')
       await tap(pause+' [data-act=map]')
       await visible(atlas)
-      await hit('#landmarkTab,#buildingTab,#fleetTab,[data-map-panel],[data-map-travel],.atlas-close')
-      // A phone held either way may have only 480 × 320 CSS pixels.
-      // Check the actual hit target after each landscape layout settles.
-      for(const [width,height] of [[480,320],[320,480],[390,844]]){
-        await page.setViewportSize({width,height})
-        await page.waitForFunction(([w,h])=>{
-          const box=document.querySelector('#atlas')
-          const portrait=innerHeight>innerWidth
-          const rotated=!!document.querySelector('#stage.rotated,#viewport.rotated')
-          return rotated===portrait&&box.clientWidth>w*.78&&box.clientWidth<=w&&box.clientHeight<=h
-        },[Math.max(width,height),Math.min(width,height)])
-        await hit('#atlas .atlas-head button,#atlas #find-open,#map-tools button:not([hidden])')
+      if(mountain){
+        await visible('#places [data-id=bridge]')
+        await tap('[data-id=bridge]')
+        await at('#travel').filter({hasText:'情人桥'}).waitFor()
+        await tap('#worldTravel')
+      }else{
+        await hit('#landmarkTab,#buildingTab,#fleetTab,[data-map-panel],[data-map-travel],.atlas-close')
+        // A phone held either way may have only 480 × 320 CSS pixels.
+        // Check the actual hit target after each landscape layout settles.
+        for(const [width,height] of [[480,320],[320,480],[390,844]]){
+          await page.setViewportSize({width,height})
+          await page.waitForFunction(([w,h])=>{
+            const box=document.querySelector('#atlas')
+            const portrait=innerHeight>innerWidth
+            const rotated=!!document.querySelector('#stage.rotated,#viewport.rotated')
+            return rotated===portrait&&box.clientWidth>w*.78&&box.clientWidth<=w&&box.clientHeight<=h
+          },[Math.max(width,height),Math.min(width,height)])
+          await hit('#atlas .atlas-head button,#atlas #find-open,#map-tools button:not([hidden])')
+        }
+        await tap('#buildingTab')
+        await visible('#entryList button >> nth=0')
+        await tap('#fleetTab')
+        await visible('#fleet button >> nth=0')
+        await tap('#landmarkTab')
+        await tap('#find-open')
+        await at('#find-query').fill('qszzzz-no-match')
+        await visible('#find-rows .find-empty')
+        await key('Escape')
+        assert.equal(await at('#find-query').inputValue(),'')
+        await visible('#find-rows [aria-selected=true]')
+        await key('ArrowDown')
+        await key('Enter')
+        await closed('#find-area')
+        await visible('#map-box strong')
+        for(const act of ['zoomIn','zoomOut','locate','mapHome'])await tap('#map-tools [data-act='+act+']')
+        await tap('[data-map-travel]')
       }
-      await tap('#buildingTab')
-      await visible('#entryList button >> nth=0')
-      await tap('#fleetTab')
-      await visible('#fleet button >> nth=0')
-      await tap('#landmarkTab')
-      await tap('#find-open')
-      await at('#find-query').fill('qszzzz-no-match')
-      await visible('#find-rows .find-empty')
-      await key('Escape')
-      assert.equal(await at('#find-query').inputValue(),'')
-      await visible('#find-rows [aria-selected=true]')
-      await key('ArrowDown')
-      await key('Enter')
-      await closed('#find-area')
-      await visible('#map-box strong')
-      for(const act of ['zoomIn','zoomOut','locate','mapHome'])await tap('#map-tools [data-act='+act+']')
-      await tap('[data-map-travel]')
       await visible(world+' [data-world-tab=travel][aria-pressed=true]')
       await key('Escape')
       await closed(world)
@@ -124,13 +140,21 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await page.setViewportSize({width:1024,height:600})
       await closed('.rotated')
       await key('h')
-      await visible('.guide .key-card >> nth=0')
+      const guide=mountain?'#quality':passport?'#guideLanguage':'.guide .key-card >> nth=0'
+      await visible(guide)
       await key('Escape')
-      await closed('.guide')
-      await key('i')
-      await visible('#buildingTab[aria-pressed=true]')
-      await key('Escape')
-      await closed(atlas)
+      await closed(guide)
+      if(mountain){
+        await key('j')
+        await visible('#sketchbook')
+        await key('Escape')
+        await closed('#shade')
+      }else{
+        await key('i')
+        await visible('#buildingTab[aria-pressed=true]')
+        await key('Escape')
+        await closed(atlas)
+      }
       await key('Escape')
       await visible(pause)
       await key('k')
@@ -148,8 +172,8 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await tap(pause+' [data-act=exit]')
       await visible(title)
       await tap(title)
-      await closed('#title')
-      await visible('#hud .hud-radar')
+      await closed(titlePanel)
+      await visible('#hud '+radar)
       assert.equal(await page.evaluate(()=>localStorage.getItem('qiushi.last-area.1')),area.id)
       if(analytics){
         const starts=await reports('enter',2)

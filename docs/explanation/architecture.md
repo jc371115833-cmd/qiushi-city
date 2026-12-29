@@ -4,11 +4,11 @@
 
 ## 区域与平台
 
-网页按校区分入口。玉泉在 `/`，舟山在 `/zhoushan/`，西溪在 `/xixi/`，华家池在 `/huajiachi/`。每次加载只创建当前校区的场景、模拟、音频和输入。同源下切换页面可保留本地记录。西溪和华家池会保存手记站点进度，正在进行的一局小游戏只在本页有效。浏览器可自行回收或缓存旧页面。仅需连续走过去的街区归同一世界管理。需要独立装载和存档的地图才另建区域。
+网页按校区分入口。玉泉在 `/`，舟山在 `/zhoushan/`，西溪在 `/xixi/`，华家池在 `/huajiachi/`，之江在 `/zhijiang/`，义乌在 `/yiwu/`。每次加载只创建当前校区的场景、模拟、音频和输入。同源下切换页面可保留本地记录。西溪、华家池和义乌会保存手记或护照站点进度，之江会保存校时和筹备进度，正在进行的一局小游戏只在本页有效。浏览器可自行回收或缓存旧页面。仅需连续走过去的街区归同一世界管理。需要独立装载和存档的地图才另建区域。
 
 | 归属 | 管什么 | 依赖范围 |
 | --- | --- | --- |
-| [玉泉](../../game/areas/yuquan/README.md)、[舟山](../../game/areas/zhoushan/README.md)、[西溪](../../game/areas/xixi/README.md)、[华家池](../../game/areas/huajiachi/README.md) | 游戏入口、坐标、高度、模型、交互、活动与存档格式 | 本区代码、本区资源与下列共享层，禁止导入另一校区 |
+| [玉泉](../../game/areas/yuquan/README.md)、[舟山](../../game/areas/zhoushan/README.md)、[西溪](../../game/areas/xixi/README.md)、[华家池](../../game/areas/huajiachi/README.md)、[之江](../../game/areas/zhijiang/README.md)、[义乌](../../game/areas/yiwu/README.md) | 游戏入口、坐标、高度、模型、交互、活动与存档格式 | 本区代码、本区资源与下列共享层，禁止导入另一校区 |
 | [界面](../../game/ui/) | 标题、游玩界面、操作指南、暂停、地图、世界手册与场景组装 | 玩法、引擎、平台、资源 |
 | [玩法](../../game/gameplay/) | 人物偏好、履历、签章、存档协调、旅行与追逐 | 引擎、平台、资源 |
 | [引擎](../../game/engine/) | 动作映射、固定步长、人物骨架、驾驶与场景绘制 | 平台、资源 |
@@ -29,18 +29,18 @@
 
 ## 一次跨校旅行
 
-1. 按 Y 后，玉泉的 [act](../../game/areas/yuquan/src/main.ts) 或另三区的 [campusSession](../../game/ui/roaming/session.js) 暂存校园时间并打开[手册](../../game/ui/world.ts)。面板暂停移动、活动计时与活跃统计，清除尚未释放的按键和触点。
+1. 按 Y 后，玉泉的 [act](../../game/areas/yuquan/src/main.ts)、[之江主循环](../../game/areas/zhijiang/src/main.ts) 或其他四区的 [campusSession](../../game/ui/roaming/session.js) 暂存校园时间并打开[手册](../../game/ui/world.ts)。面板暂停移动、活动计时与活跃统计，清除尚未释放的按键和触点。
 2. 玩家选择站点，确认前后都检查追逐和当前活动。[depart](../../game/gameplay/travel.ts) 先检查本地存档，再保存共享档案。取消或写入失败就留在本区，不释放正在使用的车船。任务册保留已完成项目，跨区接力在每站手动盖章。
 3. 目标 URL 从页面中已登记的相对链接生成。地址只传校区及站点 ID，例如 `?travel=zhoushan&anchor=dock`。目标地图就绪后解析站点、清掉旅行参数，在本区落点重新生成玩家。陌生站点回校门。车辆速度、乘客、坐标、临时夜景和局内操作均留在原场景。
 4. 浏览器后退可能重新加载，也可能从往返缓存恢复。恢复时重读共享档案、撤销未确认的出发页并清掉模拟累积时间。新增字段先查[存档兼容](../reference/codebase.md#存档兼容)。
 
-## 四个入口如何复用代码
+## 六个入口如何复用代码
 
-[玉泉](../../game/areas/yuquan/src/main.ts) 的活动由 `Game.tick` 驱动，保留原有校园地形、楼层、委托和影像工具。另三区的 [runScene](../../game/ui/roaming/loop.js) 调度相同的固定步长、渲染及弹窗暂停。[舟山](../../game/areas/zhoushan/src/main.js) 注入车库楼层、专用交通、水域、划桨和观景台。[西溪](../../game/areas/xixi/src/main.js)与[华家池](../../game/areas/huajiachi/src/main.js)把各自的地图、陈设、路线、站点和小游戏传给 [playCampus](../../game/ui/notebook/play.js)。每页只创建一套场景，浏览器换页是场景生命周期的边界。
+[玉泉](../../game/areas/yuquan/src/main.ts) 的活动由 `Game.tick` 驱动，保留原有校园地形、楼层、委托和影像工具。舟山、西溪、华家池和义乌的 [runScene](../../game/ui/roaming/loop.js) 调度相同的固定步长、渲染及弹窗暂停。[舟山](../../game/areas/zhoushan/src/main.js) 注入车库楼层、专用交通、水域、划桨和观景台。[西溪](../../game/areas/xixi/src/main.js)与[华家池](../../game/areas/huajiachi/src/main.js)把各自的地图、陈设、路线、站点和小游戏传给 [playCampus](../../game/ui/notebook/play.js)。[义乌](../../game/areas/yiwu/src/main.js)复用漫游调度与共享车库，按本地语言切换[手册文案](../../game/ui/worldEnglish.ts)，场景内保留双语导视。[之江](../../game/areas/zhijiang/src/session.ts)把时间和键位接入山地模拟，任务、书票、放映和镜头由本区管理。每页只创建一套场景，浏览器换页是场景生命周期的边界。
 
-- **角色**　[外观表](../../game/engine/avatar/wardrobe.js)将稳定 ID 映射到衣服、面容和头像。[学生模型](../../game/engine/avatar/student.ts)与[步行驱动](../../game/engine/avatar/walker.js)各自接入玉泉动作与另三区的划艇、投篮等动作。玉泉在离线、低画质或加载失败时使用原骨架。角色尺寸和碰撞由模拟决定。
+- **角色**　[外观表](../../game/engine/avatar/wardrobe.js)将稳定 ID 映射到衣服、面容和头像。[学生模型](../../game/engine/avatar/student.ts)与[步行驱动](../../game/engine/avatar/walker.js)各自接入玉泉动作与其他校区的骑行、划艇与投篮等动作。玉泉在离线、低画质或加载失败时使用原骨架。角色尺寸和碰撞由模拟决定。
 - **运动**　[FixedClock](../../game/engine/timing.ts) 每步 1/60 秒，每帧最多接收 0.1 秒。基础[步行](../../game/engine/physics/walking.ts)、[单车](../../game/engine/physics/wheels.ts)和[追逐](../../game/gameplay/pursuit.ts)共用规则。楼层由地图提供，舟山地下车库用[分层碰撞](../../game/engine/physics/levels.js)隔离同一平面位置的两层障碍。
-- **光照**　[世界时钟](../../game/engine/daylight.ts)只在模拟推进时流逝。玉泉使用连续光照，另三区按时段切换[晴昼、黄昏与夜景](../../game/ui/roaming/day.js)，使用[共享天气](../../game/engine/scene/weather.js)。舟山点灯过程中只覆盖当前场景的显示时间。
+- **光照**　[世界时钟](../../game/engine/daylight.ts)只在模拟推进时流逝。玉泉使用连续光照，舟山、西溪、华家池和义乌按时段切换[晴昼、黄昏与夜景](../../game/ui/roaming/day.js)，使用[共享天气](../../game/engine/scene/weather.js)。之江将同一时钟换算为三个光照时段，校时完成后钟楼显示校园时间。舟山点灯与之江放映只覆盖当前场景的显示时间。
 
 ## 从登记到成品
 

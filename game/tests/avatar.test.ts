@@ -4,6 +4,10 @@ import test, { type TestContext } from 'node:test'
 import { Group, Mesh, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
+import { openProfile, PROFILE_KEY } from '../gameplay/profile'
+import { actors } from '../areas/zhijiang/src/actors'
+import { Game } from '../areas/zhijiang/src/game'
+import { restore } from '../areas/zhijiang/src/journal'
 import { complexions, measurements, preset, sculptPoint } from '../platform/identity'
 import { createWalker } from '../engine/avatar/walker.js'
 import { loadStudent } from '../engine/avatar/student'
@@ -129,6 +133,49 @@ test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不�
   await avatar.prepare(true)
   assert.equal(loader.mock.callCount(), 2)
   player.dispose()
+})
+
+test('之江同脸型捏脸只更新玩家，动画期间不读档，恢复原脸时释放自定义网格', async t => {
+  artwork(t)
+  let reads = 0
+  const store = new Map<string, string>()
+  const profile = openProfile('zhijiang', key => {
+    reads++
+    return store.get(key) ?? null
+  }, (key, value) => {
+    store.set(key, value)
+    return true
+  })
+  const scene = new Scene()
+  const { animate, applyPortrait } = await actors(scene, new Game(restore(null)), profile)
+  const heads = scene.getObjectsByProperty('name', 'Skin') as Mesh[]
+  assert.ok(heads.length > 1)
+  const original = heads.map(head => head.geometry)
+  const start = reads
+  for (let i = 0; i < 240; i++) animate(1 / 60, i / 60, false)
+  assert.equal(reads, start)
+
+  assert.equal(profile.sculpt({ ...preset(profile.face), nose: 93, glasses: true }), 'ok')
+  assert.deepEqual([...store.keys()], [PROFILE_KEY])
+  const committed = reads
+  applyPortrait()
+  assert.equal(reads, committed)
+  const changed = heads.filter((head, i) => head.geometry !== original[i])
+  assert.equal(changed.length, 1)
+  const [skin] = changed, custom = skin.geometry
+  const glasses = skin.parent!.getObjectByName('Jewellery')!
+  assert.equal(glasses.visible, true)
+  assert.notDeepEqual(custom.attributes.position.array, original[heads.indexOf(skin)].attributes.position.array)
+  applyPortrait()
+  assert.equal(skin.geometry, custom)
+
+  let released = 0
+  custom.addEventListener('dispose', () => released++)
+  assert.equal(profile.sculpt({ ...preset(profile.face), original: true }), 'ok')
+  applyPortrait()
+  assert.equal(released, 1)
+  assert.equal(glasses.visible, false)
+  heads.forEach((head, i) => assert.equal(head.geometry, original[i]))
 })
 
 test('捏脸跟随真实学生模型和轻量角色，换装不重置头部，切回预设不污染原网格', async t => {

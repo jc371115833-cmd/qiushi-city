@@ -10,7 +10,7 @@ import { $, notify } from './widgets.js'
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity,
-  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map,
+  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, english = () => false,
 }) {
   let entered = false
   const playing = () => entered
@@ -41,13 +41,15 @@ export function campusSession({
     return missions.checkpoint?.() ?? 'ok'
   }
   const menu = createWorldMenu({
-    area, profile, playing, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
+    area, profile, playing, english, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
       clock.reset()
       if (open) stats?.update(performance.now(), false)
     },
-    abandon: () => missions.active ? '出发将放弃本次委托，已完成的纪录仍会保留。' : activity(),
+    abandon: () => missions.active ? (english()
+      ? 'Leaving ends this attempt. Your completed tasks will be saved.'
+      : '出发将放弃本次委托，已完成的纪录仍会保留。') : activity(),
     map: () => apply('map'), garage: () => apply('garage'), help: () => apply('how'),
     tasks: () => apply('missions'), anchor: () => spawn.open(),
   })
@@ -55,7 +57,7 @@ export function campusSession({
     if (playing()) day.stage()
     menu.open(tab)
   }
-  spawn.bindHome(open)
+  spawn.bindHome?.(open)
   function camera(value) {
     setMode(value)
     if (mode() === value) profile.update({ camera: value })
@@ -65,7 +67,7 @@ export function campusSession({
     task: missions.active || missions.goal ? {
       name: $('#missionHub b').textContent, detail: $('#missionHub em').textContent,
     } : undefined,
-    extras: [['anchor', '本校起点', 'pin']],
+    extras: [['anchor', english() ? 'Starting point' : '本校起点', 'pin']],
   }), id => {
     if (id === 'exit') { leave(); home() }
     else if (id === 'anchor') spawn.open()
@@ -77,11 +79,11 @@ export function campusSession({
     day.stage()
     const local = checkpoint()
     const shared = profile.save()
-    if (local === 'changed' || shared === 'changed') return '另一页面更新了档案，请刷新后再试。'
+    if (local === 'changed' || shared === 'changed') return english() ? 'Another tab updated this save. Refresh the page and try again.' : '另一页面更新了档案，请刷新后再试。'
     if ((local !== 'ok' && local !== true) || shared !== 'ok') {
-      notify('浏览器无法保存，本次成绩仅在当前页面保留')
+      notify(english() ? 'Cannot save. Progress is kept in this tab only.' : '浏览器无法保存，本次成绩仅在当前页面保留')
     }
-  })
+  }, english)
   function pause() {
     if (!playing() || document.querySelector('dialog[open]')) return
     clear()
@@ -89,7 +91,7 @@ export function campusSession({
     stats?.update(performance.now(), false)
     paused.open()
   }
-  bindGuide()
+  if ($('#guide .guide')) bindGuide()
   $('#clock').onclick = () => open('settings')
   $('#hudPause').onclick = pause
   Object.assign(shortcuts, {
@@ -161,7 +163,7 @@ export function campusSession({
       entered = true
       rememberArea(area)
       const status = profile.visit()
-      if (status === 'blocked') notify('此浏览器未允许存档，本次仍可游玩')
+      if (status === 'blocked') notify(english() ? 'Saving is unavailable. You can still play.' : '此浏览器未允许存档，本次仍可游玩')
       profile.refresh()
       appearance()
       // Direct links finish mounting the vehicle synchronously. An open

@@ -113,7 +113,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
       }
     }
     assert.equal(await page.locator('[data-campus=haining]').count(),0)
-    for(const id of ['zijingang','zhijiang']){
+    for(const id of ['zijingang','zhijiang','yiwu']){
       if(!offline&&catalog.areas.some(a=>a.id===id))continue
       await click('[data-campus="'+id+'"]')
       await page.locator('.q-closed').waitFor()

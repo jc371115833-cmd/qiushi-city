@@ -109,3 +109,11 @@
   #welcome .q-portrait-setting{margin-left:9px}
 }
 @media(prefers-reduced-motion:reduce){#welcome *{transition:none!important}}
+@media (min-width:761px) and (orientation:landscape){
+  #welcome .q-open[data-grid=wide]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #welcome .q-open[data-grid=wide] a{height:clamp(162px,29vh,300px)}
+  #welcome .q-open[data-grid=wide] h2{font-size:clamp(18px,2.1vw,31px)}
+}
+@media (max-width:760px) and (orientation:landscape){
+  #welcome .q-open[data-grid=wide]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

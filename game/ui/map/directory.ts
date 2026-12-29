@@ -17,6 +17,7 @@ export interface MapRow{
   objective?:boolean
 }
 interface DirectorySource{
+  translate?:(label:string)=>string
   groups:readonly string[]
   list:(section:Section)=>MapRow[]
   search:(query:string,group:string)=>MapRow[]
@@ -107,6 +108,9 @@ export class MapDirectory{
     this.entry.value=''
     this.drawList()
   }
+  private label(value:string){
+    return escapeText(this.source.translate?.(value)??value)
+  }
   private choose(row:MapRow){
     this.hide()
     this.source.choose(row)
@@ -125,8 +129,8 @@ export class MapDirectory{
     list.innerHTML=rows.map((row,i)=>{
       const attrs=(row.model?` data-model="${escapeText(row.model)}"`:'')+(row.status?` data-status="${escapeText(row.status)}"`:'')
       const button=`<button class="${section==='building'?'enter ':''}${row.objective?'objective':''}" data-row="${i}"${attrs}${transfer}>${this.details(row)}</button>`
-      return section==='building'&&source.transfer?`<div>${button}<button class="porch" data-row="${i}" data-map-transfer>门口</button></div>`:button
-    }).join('')||'<div class="find-empty">没有匹配的结果</div>'
+      return section==='building'&&source.transfer?`<div>${button}<button class="porch" data-row="${i}" data-map-transfer>${this.label('门口')}</button></div>`:button
+    }).join('')||`<div class="find-empty">${this.label('没有匹配的结果')}</div>`
     list.scrollTop=0
     list.onclick=e=>{
       const button=(e.target as HTMLElement).closest('button')
@@ -171,12 +175,13 @@ export class MapDirectory{
     for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-kind]'))b.setAttribute('aria-pressed',String(this.filter===b.dataset.kind))
     const rows=this.results=this.source.search(this.input.value,this.filter)
     this.at=0
-    byId('find-count').textContent=(this.filter==='全部'&&!this.input.value?'推荐地点':'匹配地点')+' · '+rows.length
+    const title=this.filter==='全部'&&!this.input.value?'推荐地点':'匹配地点'
+    byId('find-count').textContent=(this.source.translate?.(title)??title)+' · '+rows.length
     const list=byId('find-rows')
     list.innerHTML=rows.map((row,i)=>{
       const id=(row.section==='landmark'?'place':row.section)+'-'+row.index
       return `<button id="${id}" data-place="${row.index}" data-row="${i}" role="option" tabindex="-1">${this.details(row)}</button>`
-    }).join('')||'<div class="find-empty">没有匹配的地点<small>换个地名或关键词试试</small></div>'
+    }).join('')||`<div class="find-empty">${this.label('没有匹配的地点')}<small>${this.label('换个地名或关键词试试')}</small></div>`
     list.scrollTop=0
     this.mark()
   }

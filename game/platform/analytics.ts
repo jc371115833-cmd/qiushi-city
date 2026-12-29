@@ -57,7 +57,13 @@ const optOut='qiushi.stats.off',browserId='qiushi.stats.id'
 const lifetime=90*86400000
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
 
-export function enableStats(anchor:Element|null):PlayStats|undefined {
+// Areas with a language selector can redraw the optional privacy control
+// without reinitialising analytics or causing any network or storage writes.
+type StatsLanguage={
+  tr:(zh:string,en:string)=>string
+  watch:(update:()=>void)=>void
+}
+export function enableStats(anchor:Element|null,language?:StatsLanguage):PlayStats|undefined {
   if(import.meta.env.MODE==='portable'||import.meta.env.VITE_ANALYTICS!=='1')return
   const area=document.documentElement.dataset.area
   if(!area||!anchor)return
@@ -67,7 +73,8 @@ export function enableStats(anchor:Element|null):PlayStats|undefined {
   let disabled=read(optOut)==='1',visitor='',page='',persistent=false
   const stats=new PlayStats(send)
   const button=document.createElement('button')
-  const label=()=>{button.textContent='匿名统计 · '+(disabled?'关':'开')}
+  const tr=(zh:string,en:string)=>language?.tr(zh,en)??zh
+  const label=()=>{button.textContent=tr('匿名统计 · '+(disabled?'关':'开'),'Analytics · '+(disabled?'Off':'On'))}
 
   function send(fields:Record<string,string|number>){
     if(disabled||read(optOut)==='1')return
@@ -101,7 +108,10 @@ export function enableStats(anchor:Element|null):PlayStats|undefined {
   }
   button.style.marginInline='10px'
   button.onclick=()=>{
-    if(!confirm('仅统计访问、设备类别、游玩时长、委托结果和到访地标。随机浏览器标识保留 90 天，不读取姓名、学号或存档。\n\n确定'+(disabled?'开启':'关闭')+'匿名统计？'))return
+    const question=tr(
+      '仅统计访问、设备类别、游玩时长、委托结果和到访地标。随机浏览器标识保留 90 天，不读取姓名、学号或存档。\n\n确定'+(disabled?'开启':'关闭')+'匿名统计？',
+      'Anonymous analytics record visits, device type, play time, mission outcomes and landmarks visited. A random browser ID lasts 90 days. We do not read your name, student ID or saved game.\n\nTurn '+(disabled?'on':'off')+' analytics?')
+    if(!confirm(question))return
     disabled=!disabled
     forget()
     try{
@@ -118,6 +128,7 @@ export function enableStats(anchor:Element|null):PlayStats|undefined {
     label()
   })
   label()
+  language?.watch(label)
   button.dataset.stats=''
   anchor.after(button)
   if(!disabled)view()

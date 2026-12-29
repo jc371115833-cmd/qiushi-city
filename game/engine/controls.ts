@@ -75,6 +75,9 @@ export function keyAction(code: string, mountTarget = false, scheme = preferred)
   return action
 }
 
+// Use only during normal play. Minigames and numeric menus own their digits.
+export const mountShortcut = (code: string) => code === 'Digit0' || code === 'Numpad0'
+
 const globalActions: GameAction[] = [
   'sprint', 'jump', 'interact', 'mount', 'missions', 'perspective', 'character', 'map',
   'travel', 'garage', 'how', 'weather', 'photo', 'reset', 'escape', 'hideHud', 'full',

@@ -145,17 +145,23 @@ dialog[data-area-picker][data-qs-ui]{
 }
 [data-area-picker][data-qs-ui]::backdrop{background:#0616248c;backdrop-filter:blur(5px)}
 [data-area-picker][data-qs-ui] [data-areas]{grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px}
-[data-area-picker][data-qs-ui] a{
+[data-area-picker][data-qs-ui] [data-destination]{
   display:flex;flex-direction:column;gap:10px;border-radius:14px;min-height:116px;
   color:var(--qs-paper);border-color:var(--qs-line);background:#ffffff0d;
-  font:700 16px/1.4 var(--qs-font);text-align:center;
+  font:700 16px/1.4 var(--qs-font);text-align:center;text-wrap:balance;
 }
 [data-area-picker] .qw-campus-art{width:128px;max-width:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;color:var(--qs-mint)}
 [data-area-picker][data-qs-ui] a:is(:hover,:focus-visible){border-color:var(--qs-yellow);background:#ffda4318}
 [data-area-picker][data-qs-ui] a:is(:hover,:focus-visible) svg,[data-area-picker][data-qs-ui] button:hover{color:var(--qs-yellow)}
-@media (max-height:410px),(max-width:550px){
+@media (max-height:500px),(max-width:550px){
   dialog[data-area-picker][data-qs-ui]{padding:14px}
   [data-area-picker][data-qs-ui] [data-areas]{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:7px}
-  [data-area-picker][data-qs-ui] a{min-height:90px;font-size:14px;padding:6px;gap:6px}
+  [data-area-picker][data-qs-ui] [data-destination]{min-height:90px;font-size:14px;padding:6px;gap:6px}
   [data-area-picker] .qw-campus-art{width:100px}
+}
+/* Keep the five destinations and both return actions visible on small phones. */
+@media (max-height:500px) and (max-width:680px), (max-height:340px){
+  [data-area-picker][data-qs-ui] [data-destination]{min-height:42px}
+  [data-area-picker][data-qs-ui] .qw-campus-art{display:none}
+  [data-area-picker][data-qs-ui] [data-areas]{grid-template-columns:repeat(3,minmax(0,1fr))}
 }

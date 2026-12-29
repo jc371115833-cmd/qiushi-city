@@ -73,5 +73,5 @@ export function updateClock(clock: HTMLElement, hour: number, showSky = false) {
   const label = String(Math.floor(minute / 60) % 24).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
   const sky = hour < 5.5 || hour >= 19.5 ? 'moon' : hour < 7 || hour >= 17 ? 'sunset' : 'sun'
   clock.innerHTML = (showSky ? icon(sky, 16) : '') + label
-  clock.setAttribute('aria-label', '时间与天气 · ' + label)
+  clock.setAttribute('aria-label', clock.title + ' · ' + label)
 }

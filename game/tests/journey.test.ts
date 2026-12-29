@@ -131,6 +131,60 @@ test('untrusted or damaged receipts cannot silently unlock the challenge',()=>{
   assert.deepEqual(j.scores,{'xixi.practice':98})
 })
 
+test('两站各自保留脚印和纪念品，读档不重复写入，不更改四校接力条件',()=>{
+  const {data,open}=archive({
+    'zhijiang.journal.1':{look:1,best:71.22,complete:true,photos:['main','main','foreign'],sketches:['villa'],
+      prints:['clock','library'],loan:'main',clips:['main','post','market'],bookmark:{x:139}},
+    'yiwu.explorer.3':{look:2,face:3},
+    'yiwu.adventure.1':{best:[83,99,100],replies:['th','sw','uz','sw'],rounds:[0,0,0]},
+    'xixi.adventure.1':{best:[20,50,70]},'huajiachi.adventure.1':{best:[30,80,60]},
+  })
+  const start=open('zhijiang')
+  assert(!data.has(PROFILE_KEY))
+  assert(start.needsChoice)
+  assert.equal(start.state.presets.zhijiang.look,'maple-red')
+  assert.equal(start.state.presets.yiwu.face,'muqing')
+  assert.equal(start.skip(),'ok')
+  assert.equal(start.look,6)
+  const guest=open('yiwu')
+  assert.equal(guest.look,2)
+  assert.equal(guest.face,3)
+  assert.equal(guest.choose(5,0),'ok')
+  for(const id of Object.keys(stops))assert.equal(open(id).visit(),'ok')
+  const other=open('yuquan')
+  assert.equal(other.look,5)
+  const j=other.state.journey
+  assert.equal(j.times['zhijiang.ascent'],71.22)
+  assert.equal(relayProgress(j),0)
+  assert.equal(j.scores['yiwu.library'],99)
+  assert.deepEqual(new Set(j.collections),new Set(['zhijiang.chime','zhijiang.photos.main','zhijiang.sketches.villa',
+    'zhijiang.prints.clock','zhijiang.prints.library','zhijiang.clips.market','zhijiang.clips.main',
+    'zhijiang.clips.post','yiwu.reply.sw','yiwu.reply.uz','yiwu.reply.th']))
+  assert.deepEqual(honours(j),['四校足迹','诗与荷','六校足迹','月轮钟声','四城笔友'])
+  assert.deepEqual(availableVehicles('zhijiang',j),['bike','bus'])
+  assert.deepEqual(availableVehicles('yiwu',j),availableVehicles('xixi',j))
+  const before=data.get(PROFILE_KEY)
+  assert.equal(other.save(),'ok')
+  assert.equal(data.get(PROFILE_KEY),before)
+  data.set('zhijiang.journal.1','{"best":83}')
+  assert.equal(other.refresh(),'ok')
+  assert.equal(other.state.journey.times['zhijiang.ascent'],71.22)
+  assert(other.state.journey.collections.includes('zhijiang.chime'))
+})
+
+test('无效的借版、缺少前序站的回信和练习成绩不能进入履历',()=>{
+  const {get}=archive({
+    'zhijiang.journal.1':{best:-12,complete:'yes',clips:['post'],prints:['unknown'],loan:'library'},
+    'yiwu.adventure.1':{best:[92,101,78],replies:['sw','th','uz'],practice:100},
+  })
+  const j=localReceipts(get)
+  assert.deepEqual(j.collections,['yiwu.reply.sw'])
+  assert.deepEqual(j.scores,{'yiwu.hall':92})
+  assert.deepEqual(j.times,{})
+  assert.deepEqual(readJourney({collections:['zhijiang.photos.other','yiwu.reply.other']}).collections,[])
+  assert(!honours(j).includes('四城笔友'))
+})
+
 test('travel round-trips all named anchors through generated links under a subdirectory',()=>{
   const base='https://host.invalid/demo/sub/site/xixi/'
   for(const [area,anchors] of Object.entries(stops)){

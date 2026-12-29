@@ -9,6 +9,8 @@
 | [舟山](zhoushan.md) | 南门中轴、实验馆、码头、大学精神石、启真塔与灯塔小径 |
 | [西溪](xixi.md) | 天目山路南门、世纪之光、田家炳书院、图书馆南北楼与文三路 |
 | [华家池](huajiachi.md) | 凯旋路西门、植物园、紫藤长廊、环湖道路、和平岛与红砖教学楼 |
+| [之江](zhijiang.md) | 月轮山、钟楼草坪、红砖校舍、外文馆、桥西山路与钱塘江岸 |
+| [义乌国际医学院](yiwu.md) | 国际馆、图书馆、科研楼、湖心桥、教学生活区与迎新导览 |
 | [海宁（仅开发预览）](haining.md) | 南门、环路、过街与求是桥。未接入旅行或正式构建 |
 
 ## 玉泉分册
@@ -33,7 +35,7 @@
 
 ## 证据与推断
 
-平面坐标按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的地物或相对位置生成。玉泉布局对照[浙江大学校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)和[招生导览图](https://zdzsc.zju.edu.cn/_upload/article/files/63/81/38e17b7c4d929ade42eea02a815e/f185ea8b-8fdd-4273-afa5-125a628461d6.pdf)。分册日期为校核日期，图像年代另记。无日期的旧记录不推定拍摄或复核时间。
+义乌校园按学院公开导览手工建模，其他校区的平面坐标按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的地物或相对位置生成。玉泉布局对照[浙江大学校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)和[招生导览图](https://zdzsc.zju.edu.cn/_upload/article/files/63/81/38e17b7c4d929ade42eea02a815e/f185ea8b-8fdd-4273-afa5-125a628461d6.pdf)。分册日期为校核日期，图像年代另记。无日期的旧记录不推定拍摄或复核时间。
 
 | 记录内容 | 怎样判断 |
 | --- | --- |

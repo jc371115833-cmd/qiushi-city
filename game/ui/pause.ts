@@ -33,28 +33,33 @@ export function pauseAction(code:string){
   const key=keyAction(code)
   return key?shortcuts.find(item=>item[3]===key&&enabled(item))?.[0]:undefined
 }
-export function pauseSheet({place,task,activity=[],extras=[]}:PauseState){
-  const items=shortcuts.filter(enabled)
-  return `<section class="qs-pause" data-qs-ui aria-label="游戏暂停">
-    <div class="qp-head"><i>${icon('pause',21)}</i><div><span>${text(place)}</span><h2>暂停一下</h2></div></div>
-    <button type="button" class="qp-resume" data-act="back" autofocus>${icon('play',18)}继续游戏<kbd>Esc</kbd></button>
+const englishLabels:Record<string,string>={
+  map:'Campus map',missions:'Local tasks','world.character':'Character',garage:'Vehicles',
+  'world.journal':'Journal','world.travel':'Travel','world.settings':'Settings',how:'Controls',
+}
+export function pauseSheet({place,task,activity=[],extras=[]}:PauseState,english=false){
+  const items=shortcuts.filter(enabled).map<Shortcut>(([id,label,symbol,key])=>
+    [id,english?englishLabels[id]:label,symbol,key])
+  return `<section class="qs-pause" data-qs-ui aria-label="${english?'Game paused':'游戏暂停'}">
+    <div class="qp-head"><i>${icon('pause',21)}</i><div><span>${text(place)}</span><h2>${english?'Paused':'暂停一下'}</h2></div></div>
+    <button type="button" class="qp-resume" data-act="back" autofocus>${icon('play',18)}${english?'Resume':'继续游戏'}<kbd>Esc</kbd></button>
     ${task?`<div class="qp-task"><strong>${text(task.name)}</strong>${task.detail?`<p>${text(task.detail)}</p>`:''}</div>`:''}
     ${activity.length?`<div class="qp-activity">${activity.map(option).join('')}</div>`:''}
     <div class="qp-grid">${items.map(option).join('')}</div>
-    <div class="qp-foot">${extras.map(option).join('')}${option(['leave','返回标题画面','home'])}</div>
+    <div class="qp-foot">${extras.map(option).join('')}${option(['leave',english?'Return to start':'返回标题画面','home'])}</div>
   </section>`
 }
 
-export function leaveSheet(message:string){
-  return `<section class="qs-pause qp-leave" data-qs-ui aria-label="返回标题画面">
-    <h2>回到标题画面？</h2><p>${text(message)}</p>
-    <div class="qp-activity">${option(['back','取消','close'])}${option(['exit','返回标题','home'])}</div>
+export function leaveSheet(message:string,english=false){
+  return `<section class="qs-pause qp-leave" data-qs-ui aria-label="${english?'Return to start':'返回标题画面'}">
+    <h2>${english?'Return to start?':'回到标题画面？'}</h2><p>${text(message)}</p>
+    <div class="qp-activity">${option(['back',english?'Cancel':'取消','close'])}${option(['exit',english?'Return':'返回标题','home'])}</div>
     <p role="status"></p>
   </section>`
 }
 
 /** Modal adapter for native-dialog maps. Do not send a key through to the world on close. */
-export function createPauseDialog(stage:HTMLElement,state:()=>PauseState,choose:(action:string)=>void,exit:()=>string|undefined){
+export function createPauseDialog(stage:HTMLElement,state:()=>PauseState,choose:(action:string)=>void,exit:()=>string|undefined,english=()=>false){
   const dialog=document.createElement('dialog')
   dialog.className='qs-pause-layer'
   dialog.setAttribute('aria-label','游戏暂停')
@@ -65,7 +70,10 @@ export function createPauseDialog(stage:HTMLElement,state:()=>PauseState,choose:
   let leaving=false
   function draw(confirm:boolean){
     leaving=confirm
-    panel.innerHTML=confirm?leaveSheet('已保存的成绩和起点将保留。离开会结束本局活动并归还车船。'):pauseSheet(state())
+    const en=english()
+    dialog.setAttribute('aria-label',en?'Game paused':'游戏暂停')
+    const message=en?'Saved results and starting points will be kept. Current activities will end and vehicles will be returned.':'已保存的成绩和起点将保留。离开会结束本局活动并归还车船。'
+    panel.innerHTML=confirm?leaveSheet(message,en):pauseSheet(state(),en)
     if(!dialog.open)dialog.showModal()
     panel.scrollTop=0
     panel.querySelector<HTMLButtonElement>('[data-act="back"]')!.focus({preventScroll:true})
@@ -103,5 +111,5 @@ export function createPauseDialog(stage:HTMLElement,state:()=>PauseState,choose:
     const command=pauseAction(e.code)
     if(command){e.preventDefault();act(command)}
   })
-  return {open:()=>draw(false),close:()=>dialog.close()}
+  return {get active(){return dialog.open},open:()=>draw(false),close:()=>dialog.close()}
 }

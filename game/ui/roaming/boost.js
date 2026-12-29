@@ -149,13 +149,18 @@ function tokens(scene, surfaceHeight, spots) {
   }
 }
 
-export function createBoost(scene, surfaceHeight, locations = spots) {
+export function createBoost(scene, surfaceHeight, locations = spots, language) {
+  const tr = language?.tr ?? ((zh) => zh)
   const stock = boostStock()
   const pickups = tokens(scene, surfaceHeight, locations)
   const button = document.createElement('button')
   button.id = 'boost'
   button.className = 'glass'
-  button.title = '加速包（X） · 每包冲刺 8 秒，每 20 秒补充一包'
+  function title() {
+    button.title = tr('加速包（X） · 每包冲刺 8 秒，每 20 秒补充一包', 'Boost (X) · Sprint for 8 seconds. One refill every 20 seconds.')
+  }
+  if (language?.watch) language.watch(title)
+  else title()
   button.innerHTML =
     '<svg aria-hidden="true" viewBox="0 0 20 24"><path fill="currentColor" d="M9 1h7l-5 9h7L4 24l3-11H1Z"/></svg><span></span><kbd>X</kbd>'
   const label = button.querySelector('span')
@@ -178,12 +183,12 @@ export function createBoost(scene, surfaceHeight, locations = spots) {
     const active = stock.remaining > 0
     const text =
       message > 0
-        ? '补给 +1  ·  ' + stock.count + '/3'
+        ? tr('补给 +1  ·  ', '+1  ·  ') + stock.count + '/3'
         : active
-          ? '冲刺 ' + stock.remaining.toFixed(1) + ' s'
+          ? tr('冲刺 ', 'Dash ') + stock.remaining.toFixed(1) + ' s'
           : stock.count
-            ? '加速包 ' + stock.count + '/3'
-            : '补充 ' + Math.ceil(stock.next) + ' s'
+            ? tr('加速包 ', 'Boost ') + stock.count + '/3'
+            : tr('补充 ', 'Refill ') + Math.ceil(stock.next) + ' s'
     if (label.textContent !== text) label.textContent = text
     button.classList.toggle('charged', active)
     button.disabled = active || !stock.count

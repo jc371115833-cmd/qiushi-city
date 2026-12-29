@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {FixedClock} from '../../../engine/timing'
+import {openProfile} from '../../../gameplay/profile'
+import {anchorNames,arrival} from '../../../gameplay/travel'
+import {byId,passable} from '../src/campus'
+import {restore} from '../src/journal'
+import {Game} from '../src/game'
+import {mountainTime,phaseAt,shortcut,starters} from '../src/session'
+
+test('旅行四站使用步行视点和既有朝向，不带入车速或覆盖选角锚点',()=>{
+  const j=restore('{"anchor":"green"}')
+  const g=new Game(j)
+  for(const [id,name] of Object.entries(anchorNames('zhijiang'))){
+    const p=byId(id)
+    assert.equal(p.name,name)
+    assert(passable(p.x,p.z))
+    assert.equal(arrival('zhijiang','?travel=zhijiang&anchor='+id),id)
+    g.startTour()
+    g.speed=10
+    g.travel(id)
+    assert.deepEqual([g.x,g.z,g.facing,g.yaw],[p.x,p.z,p.view,p.view])
+    assert.deepEqual([g.speed,g.inVehicle,j.anchor],[0,false,'green'])
+  }
+  assert.equal(arrival('zhijiang','?travel=zhijiang&anchor=unknown'),'gate')
+  assert.equal(arrival('zhijiang','?travel=yiwu&anchor=library'),null)
+})
+test('统一和原分校键位只触发一个指令，保留楼内换层、到活动点、旧装束顺序',()=>{
+  assert.deepEqual(starters,[1,6,3])
+  const keys=['E','F','J','N','C','K','V','O','B','I','H','U','Y','T','G','L']
+  assert.deepEqual(keys.map(k=>shortcut('Key'+k,'unified')),
+    ['e','f','n',undefined,'v','c',undefined,'k','garage','b','h','hide','travel','settings','g','l'])
+  assert.deepEqual(keys.map(k=>shortcut('Key'+k,'legacy')),
+    ['e','full',undefined,'n','c','k','v',undefined,'b','garage','hide',undefined,'travel','settings','g','l'])
+  assert.equal(shortcut('Slash','legacy'),'h')
+  for(const scheme of ['legacy','unified'] as const){
+    assert.equal(shortcut('Digit0',scheme),'f')
+    assert.equal(shortcut('Numpad0',scheme),'f')
+  }
+  assert.equal(shortcut('constructor'),undefined)
+})
+test('钟楼、观光车、校园偏好共用同一天，设置定格和跨日不受帧率影响',()=>{
+  assert.deepEqual([0,5.49,5.5,6.99,7,16.99,17,19.49,19.5,23.99].map(phaseAt),[2,2,1,1,0,0,1,1,2,2])
+  for(const fps of [10,30,60,144]){
+    const data=new Map<string,string>()
+    const profile=openProfile('zhijiang',k=>data.get(k)??null,(k,v)=>{data.set(k,v);return true})
+    profile.update({clock:23.99,autoTime:true})
+    const g=new Game(restore(null)),day=mountainTime(g,profile)
+    const clock=new FixedClock()
+    for(let i=0;i<fps*18;i++)clock.advance(1/fps,day.tick)
+    assert(Math.abs(day.hour-.24)<1e-6)
+    day.stage()
+    assert.equal(g.journal.time,2)
+    assert.equal(profile.state.clock,day.hour)
+    assert.equal(day.cycle(),'ok')
+    day.tick(15)
+    assert.equal(day.hour,10)
+    assert.equal(g.journal.time,0)
+    assert.equal(profile.state.autoTime,false)
+  }
+})
