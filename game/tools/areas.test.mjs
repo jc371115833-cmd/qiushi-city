@@ -59,6 +59,16 @@ test('unlisted preview stays out of the default and portable editions',t=>{
   assert.throws(()=>readAreas({root,preview:'nowhere'}),/路径不存在/)
 })
 
+test('海宁道路只在显式开发预览中启用，不进入正式入口、跨校链接或单文件版',()=>{
+  const id='haining'
+  const preview=readAreas({preview:id})
+  assert.equal(byId(preview,id).path,'/haining/')
+  for(const catalog of [readAreas(),readAreas({offline:true,preview:id})]){
+    assert.ok(!catalog.areas.some(area=>area.id===id))
+    for(const area of catalog.areas)assert.ok(!linksFor(area,catalog).some(link=>link.id===id))
+  }
+})
+
 test('a contributor needs working startup markup, source, notice and handoff',t=>{
   const {root,write}=fixture(t)
   const folder='areas/east/'

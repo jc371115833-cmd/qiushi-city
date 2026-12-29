@@ -13,6 +13,7 @@
 | 骑车、逛校园或解锁毕业巡游 | [操作与推荐路线](player/guide.md) |
 | 切换校区、划艇或参观实验馆 | [舟山校区操作](player/guide.md#舟山校区) · [地图依据](map/zhoushan.md) |
 | 收集诗笺、抓拍蜻蜓或保存明信片 | [西溪手记](player/guide.md#西溪校区) · [华家池手记](player/guide.md#华家池校区) |
+| 校核海宁国际校区道路 | [TanPass 的本地预览](../game/areas/haining/README.md) · [模型与依据](map/haining.md)。未开放游玩入口 |
 | 第一次跑项目并复现一个问题 | [从启动到第一次回归测试](tutorials/getting-started.md) |
 | 在新会话接手，查清哪些文件可以改 | [仓库约定](../AGENTS.md) → [确认现场与交接](how-to/develop-with-ai.md) |
 | 查源码、生成物及模块职责 | [仓库目录](reference/codebase.md#仓库目录) · [源码入口](reference/codebase.md#源码入口) · [运行原理](explanation/architecture.md) |

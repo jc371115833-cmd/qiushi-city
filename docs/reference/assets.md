@@ -6,6 +6,10 @@
 
 本项目独立制作，人物、剧情和驾驶规则均为虚构。实景照片、街景、视频与商业地图影像用于观察和比对，不随游戏分发。请勿将其加入可下载的素材或源码。
 
+## 海宁开发预览
+
+[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路预览](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁预览加载。不进入游戏发布包。
+
 ## 随游戏使用的资源
 
 [sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。网页四校区共用人物模型，三个分校共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉保留自己的地表纹理和场景模型。
