@@ -1,10 +1,10 @@
 # GTA：求是之城 · 文档
 
-[玉泉交接](../game/areas/yuquan/README.md) · [舟山交接](../game/areas/zhoushan/README.md) · [新增校区](how-to/add-area.md)
+[玉泉交接](../game/areas/yuquan/README.md) · [舟山交接](../game/areas/zhoushan/README.md) · [西溪交接](../game/areas/xixi/README.md) · [华家池交接](../game/areas/huajiachi/README.md) · [新增校区](how-to/add-area.md)
 
 [项目首页](../README.md) · [游玩指南](player/guide.md) · [地图校核](map/README.md) · [版本记录](../CHANGELOG.md)
 
-游戏在浏览器里单人运行。网页版可从玉泉标题页进入舟山校区，两校区各自保存进度。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
+游戏在浏览器里单人运行。当前开发分支的网页版可在标题页切换玉泉、舟山、西溪和华家池，四个校区各自保存进度。单文件版仅含玉泉。紫金港、西湖和杭州市区尚未开放。
 
 ## 从这里开始
 
@@ -12,6 +12,7 @@
 | --- | --- |
 | 骑车、逛校园或解锁毕业巡游 | [操作与推荐路线](player/guide.md) |
 | 切换校区、划艇或参观实验馆 | [舟山校区操作](player/guide.md#舟山校区) · [地图依据](map/zhoushan.md) |
+| 收集诗笺、抓拍蜻蜓或保存明信片 | [西溪手记](player/guide.md#西溪校区) · [华家池手记](player/guide.md#华家池校区) |
 | 第一次跑项目并复现一个问题 | [从启动到第一次回归测试](tutorials/getting-started.md) |
 | 在新会话接手，查清哪些文件可以改 | [仓库约定](../AGENTS.md) → [确认现场与交接](how-to/develop-with-ai.md) |
 | 查源码、生成物及模块职责 | [仓库目录](reference/codebase.md#仓库目录) · [源码入口](reference/codebase.md#源码入口) · [运行原理](explanation/architecture.md) |
@@ -33,6 +34,7 @@
 | 搜不到地名、导航绕路、行人卡住 | [搜索框](../game/areas/yuquan/src/ui/finder.ts) · [搜索词](../game/areas/yuquan/src/navigation/directory.ts) · [导航](../game/areas/yuquan/src/navigation/) · [行人](../game/areas/yuquan/src/simulation/crowd.ts) | `finder`、`directory.test.ts`、`survey.test.ts`、`npm run test:routes` |
 | 建筑、坡地、碰撞或取景偏差 | [找到实景依据](map/README.md#玉泉分册) → [修改地图](how-to/modify-map.md) | [到达、复拍和实走](how-to/testing.md#地图和建模) |
 | 舟山地图、跳跃、出生点或委托异常 | [场景入口](../game/areas/zhoushan/src/main.js) · [地点坐标](../game/areas/zhoushan/src/locations.js) · [委托](../game/areas/zhoushan/src/missionJournal.js) | `npm run test:area -- zhoushan` · [往返验收](how-to/deploy.md#3-访问和验收) |
+| 校园手记、驻车点或楼宇入口异常 | [西溪交接](../game/areas/xixi/README.md) · [华家池交接](../game/areas/huajiachi/README.md) · [地图依据](map/README.md) | `npm run test:area -- xixi`、`npm run test:area -- huajiachi` |
 | 改委托、载具、奖励或界面 | [修改玩法](how-to/gameplay.md) · [活动定义](../game/areas/yuquan/src/content.ts) | `end` 和对应活动专项 |
 | 旧档兼容、奖励重复、多标签页冲突 | [存档约定](reference/codebase.md#存档兼容) · [修改存档和成就](how-to/gameplay.md#修改存档和成就) · [读写](../game/areas/yuquan/src/save.ts) | `save.test.ts`、`progress.test.ts`、`storage` |
 | 统计数字异常或关闭后仍上报 | [客户端](../game/platform/analytics.ts) · [统计服务](../deploy/analytics/) · [测试指南](how-to/testing.md#统计与隐私) | `analytics.test.ts`、`npm run test:analytics`、`npm run test:privacy` |

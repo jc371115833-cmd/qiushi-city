@@ -154,7 +154,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     assert.deepEqual(hidden,[],width+'px picker controls outside screen: '+hidden)
   }
   assert.equal(await page.locator('[data-stats]').count(),analytics?1:0)
-  assert.ok(requests.some(r=>r.endsWith('.glb')))
+  assert.ok(requests.some(r=>/\/qizhen-[\w-]+\.glb$/.test(r)))
   assert.ok(!requests.some(r=>/\.(?:mp3|webp|ttf|woff2)$/.test(r)))
   assert.equal(await page.evaluate(()=>localStorage.getItem('yuquan.v1.journal')),null)
   if(analytics){
@@ -214,7 +214,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     await checkJump(page,true)
     await page.locator('#action').filter({hasText:'和小潮聊聊'}).tap()
     await page.locator('#missionBoard[open] #welcome').filter({hasText:'小潮'}).waitFor()
-    assert.equal(await page.locator('#missionBoard [data-mission]:enabled').count(),3)
+    assert.equal(await page.locator('#missionBoard [data-mission]:enabled').count(),4)
     await page.locator('#missionBoard .close').tap()
     await page.locator('#personal').tap()
     await page.locator('#wide').uncheck()
@@ -230,20 +230,24 @@ export async function testRelease({browser,hosted,analytics,data}){
   }
 
   const fallback=await browser.newPage(options)
-  let attempts=0
+  let attempts=0,towerAttempts=0
   fallback.on('pageerror',e=>errors.push(e.message))
   await fallback.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('disabled')}}))
   await fallback.route('**/assets/dusk-*.jpg',route=>{attempts++;return route.abort()})
+  await fallback.route('**/assets/qizhen-*.glb',route=>{towerAttempts++;return route.abort()})
   await fallback.goto(url,{waitUntil:'domcontentloaded'})
   await fallback.locator('#start[open]').waitFor({timeout:90000})
   await fallback.locator('#begin').tap()
   await fallback.locator('#toast').filter({hasText:'未允许保存'}).waitFor()
   await fallback.locator('#time').tap()
   await fallback.locator('#time').filter({hasText:'黄昏'}).waitFor()
+  await fallback.locator('#time').tap()
+  await fallback.locator('#time').filter({hasText:'夜间'}).waitFor()
   assert.equal(attempts,2)
+  assert.equal(towerAttempts,1)
   assert.deepEqual(errors,[])
   await fallback.close()
-  console.log('Zhoushan usable after failed texture retries and blocked storage')
+  console.log('Zhoushan night mode usable after failed texture retries, missing tower model and blocked storage')
   for(const fault of ['script','stylesheet','model','webgl']){
     const target=await browser.newPage(options)
     if(fault==='webgl')await target.addInitScript(()=>{

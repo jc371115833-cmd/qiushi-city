@@ -8,9 +8,9 @@ const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/ht
 // Serve only the bytes in the ZIP. Use a subpath to catch absolute asset URLs.
 export async function serveSite(data,analytics=false){
   let pending
-  function holdModels(){
+  function holdModels(match){
     assert.ok(!pending)
-    pending=Promise.withResolvers()
+    pending={...Promise.withResolvers(),match}
     return ()=>{pending?.resolve();pending=undefined}
   }
   const collected=[]
@@ -34,7 +34,7 @@ export async function serveSite(data,analytics=false){
     let key=path.startsWith('/game/')?path.slice(6):''
     if(path.endsWith('/')&&path.startsWith('/game/'))key+='index.html'
     if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
-    if(pending&&key.endsWith('.glb'))await pending.promise
+    if(pending&&pending.match(key))await pending.promise
     const f=data[key],type=mime[key.split('.').pop()]||'application/octet-stream'
     res.writeHead(200,{'Content-Type':type,'Content-Length':f.length});res.end(f)
   })

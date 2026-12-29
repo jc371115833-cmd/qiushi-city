@@ -8,6 +8,8 @@
 
 | 改动范围 | 选择的组 | 重点观察 |
 | --- | --- | --- |
+| 西溪校区 | `xixi:adventure` | [拾遗手记](../../game/areas/xixi/tools/qa/adventure-check.mjs)、三站连字成诗、刷新读档和明信片下载 |
+| 华家池校区 | `huajiachi:adventure` | [寻荷手记](../../game/areas/huajiachi/tools/qa/adventure-check.mjs)、三站慢速抓拍、刷新读档和明信片下载 |
 | 舟山校区 | `zhoushan:smoke` | [触屏直达](../../game/areas/zhoushan/tools/qa/smoke-check.mjs)、上艇与返岸、选角与返回入口 |
 | 舟山校区 | `zhoushan:tour` | [南门迎新](../../game/areas/zhoushan/tools/qa/tour-check.mjs)、委托中止、图书馆与智海楼、北区传送、精神石视角和锚点重载、五款跑车试驾 |
 | 标题、面板、存档 | `smoke touch end storage` | 正门骑车、手册、返回标题、读档。`storage` 检查空闲标题页、刷新及两页并发存档保护。`end` 用模拟驾驶跑完整局，核对毕业合影和重看 |

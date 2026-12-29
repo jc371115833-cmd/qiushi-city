@@ -1,6 +1,6 @@
 // Vite tracks these files in the web manifest. Node tests read the originals.
 const urls = import.meta.env
-  ? import.meta.glob('../assets/{character,textures}/*.{glb,jpg,png}', {
+  ? import.meta.glob('../assets/{character,textures,models}/*.{glb,jpg,png}', {
       eager: true,
       query: '?url',
       import: 'default',

@@ -14,14 +14,16 @@
 | `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、文档链接、浏览器组和用例筛选、打包目录与成品校验清单 |
 | `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
 | `npm run build` | 先用 `npm run check` 检查公开区域、平台、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名、地图数据库与逐文件清单 |
-| `npm test` | 公共模块、玉泉与舟山的无渲染模拟、地图和存档测试。用 `npm run test:area -- yuquan` 或 `npm run test:area -- zhoushan` 只跑一个区域。可用 `npx tsx --test areas/yuquan/tests/session.test.ts` 重跑单个文件 |
+| `npm test` | 公共模块和各校区的无渲染模拟、地图和存档测试。用 `npm run test:area -- yuquan` 只跑一个区域，也可换成 `zhoushan`、`xixi` 或 `huajiachi`。可用 `npx tsx --test areas/yuquan/tests/session.test.ts` 重跑单个文件 |
 | `npm run test:routes` | 按登记表加载区域路线检查。玉泉从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
 
 失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
 
 ## 多校区变更
 
-改入口、平台或构建时，在常规验证外执行 `npm run test:expansion`。[演练脚本](../../game/tools/test-expansion.mjs)在临时目录模拟第三校区，检查预览、独立测试、打包、登记和移除。两次双区成品必须逐字节一致。带 `-- --browser` 时还实测三地菜单。临时区域不会进入本地 `release/` 或正式词典。具体接入方式见[新增校区](add-area.md)。
+改入口、平台或构建时，在常规验证外执行 `npm run test:expansion`。[演练脚本](../../game/tools/test-expansion.mjs)在临时目录模拟新增校区，检查预览、独立测试、打包、登记和移除。临时区域加入前和移除后的成品必须逐字节一致。带 `-- --browser` 时还实测校区切换菜单。临时区域不会进入本地 `release/` 或正式词典。具体接入方式见[新增校区](add-area.md)。
+
+改校园手记或通行路线时，分别运行 `npm run test:area -- xixi` 和 `npm run test:area -- huajiachi`，检查直达点、门厅及房间、驾驶与骑行、支线续玩和小游戏规则。运行 `npm run test:browser -- xixi:adventure huajiachi:adventure` 检查三站通关、刷新读档和明信片下载。按[西溪](../../game/areas/xixi/README.md#最短复测)和[华家池](../../game/areas/huajiachi/README.md#最短复测)的路线手动复查触控、夜景和跨校区存档。舟山灯塔另按[登塔路线](../map/zhoushan.md)核对步道、夜间照明与任务结算。
 
 ## 浏览器实测
 
@@ -34,9 +36,9 @@ npm run test:browser -- clock meal end
 npm run test:browser -- --all
 ```
 
-默认跑玉泉 `smoke`、`touch`、`landscape`、`end` 和其他公开区域的 `smoke`。直接指定可用 `npm run test:browser -- yuquan:smoke zhoushan:smoke`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
+默认跑玉泉 `smoke`、`touch`、`landscape`、`end` 和其他已登记 `smoke` 的公开区域。直接指定可用 `npm run test:browser -- yuquan:smoke zhoushan:smoke`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
 
-双校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。统计版另核对两区开关、委托与自由计时的独立记录。浏览器仿真通过后仍需单独记录真机体验。
+多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。统计版另核对各校区开关、委托与自由计时的独立记录。浏览器仿真通过后仍需单独记录真机体验。
 
 ## 启动与显示排障
 

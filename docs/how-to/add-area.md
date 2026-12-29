@@ -102,7 +102,7 @@ npm run test:area -- zijingang
 
 在 [areas.json](../../game/areas.json) 的 `published` 数组末尾添加 `{"id":"zijingang","name":"紫金港校区"}`。ID 用小写英文字母开头，只含小写字母、数字和连字符，最长 32 位。ID 和名称各自唯一，保留字见[登记检查](../../game/tools/areas.mjs)。保留 `default` 和 `offline` 为 `yuquan`，维持旧链接和单文件版。重启开发服务。
 
-1. 从[文档索引](../README.md)链接新区域的交接页，更新玩家路线、版本记录和署名。核对原有两区的代码无需改动。
-2. 执行 `npm run verify`、`npm run test:browser -- --all` 和 `npm run release`，从子目录直达新区域，验证三地往返、断网离线版、换装与旧档。若启用统计，再按[交付指南](deploy.md)生成新名称表并验收统计包。
+1. 从[文档索引](../README.md)链接新区域的交接页，更新玩家路线、版本记录和署名。核对原有校区的代码无需改动。
+2. 执行 `npm run verify`、`npm run test:browser -- --all` 和 `npm run release`，从子目录直达新区域，验证新旧校区往返、断网离线版、换装与旧档。若启用统计，再按[交付指南](deploy.md)生成新名称表并验收统计包。
 3. 改公共工具时可用 `npm run test:expansion -- --browser` 在临时副本重演新增、按需加载、取消切换和撤回，完成后自动清理。无浏览器时用 `npm run test:expansion` 只验证预览、构建和打包。
 4. 撤回新增区域时从 `published` 删除对应项，撤掉它在公开索引、测试表和菜单说明中的登记，重新生成成品。确认旧网址返回 404，保留存档键与旧版统计名称表备份。不要复用旧 ID。

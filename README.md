@@ -6,7 +6,7 @@
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 源码包含浙大玉泉与舟山校区
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 当前开发分支含玉泉、舟山、西溪、华家池四个校区
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -28,15 +28,26 @@
 
 ## 去舟山划艇
 
-[sadlywo](https://github.com/sadlywo) 贡献了[舟山校区](https://github.com/jc371115833-cmd/qiushi-city/pull/1)和后续的[迎新导览、跑车与地图更新](https://github.com/jc371115833-cmd/qiushi-city/pull/2)。启动本地游戏，或打开用这份源码构建的网页版。在玉泉标题页点右上角的「舟山校区」，选「皮划艇码头」出发。按 `E` 上艇，按 `Q` 开始计时挑战，穿过湖上的六道浮标。上岸后可以去圆池馆看船模，或从南门走到东海实验室。
+[sadlywo](https://github.com/sadlywo) 贡献了[舟山校区](https://github.com/jc371115833-cmd/qiushi-city/pull/1)和后续的[迎新导览、跑车与地图更新](https://github.com/jc371115833-cmd/qiushi-city/pull/2)。启动本地游戏，或打开用这份源码构建的网页版。在玉泉标题页点右上角的「切换校区」，进入舟山，选「皮划艇码头」出发。按 `E` 上艇，按 `Q` 开始计时挑战，穿过湖上的六道浮标。上岸后可以去圆池馆看船模，或从南门走到东海实验室。
 
 ![舟山校区湖畔码头，橙色皮划艇前方的浮标赛道](docs/images/screenshots/zhoushan.jpg)
 
-也可以从南门广场出发，找红衣志愿者小潮聊聊，或按 `N` 接取舟山委托。步行时按空格跳跃，沿中轴登上图书馆大台阶。想试驾五款原创跑车，按 `M` 选「找车」。按 `C` 打开选角页，点「返回玉泉」。两校区独立存档，单文件版仅含玉泉。详见[舟山校区操作指南](docs/player/guide.md#舟山校区)。
+也可以从南门广场出发，找红衣志愿者小潮聊聊，或按 `N` 接取舟山委托。步行时按空格跳跃，沿中轴登上图书馆大台阶。想试驾五款原创跑车，按 `M` 选「找车」。夜里可以接「点亮灯塔」，从大学精神石旁徒步登上启真塔，在观景台按 `E` 点灯。详见[舟山校区操作指南](docs/player/guide.md#舟山校区)。
+
+## 去西溪拾诗，去华家池寻荷
+
+在当前开发分支的网页版，点标题页右上角的「切换校区」选择目的地。舟山、西溪、华家池游玩中按 `C` 打开选角页，再选「切换校区」。四个校区分别保存进度。单文件版仅含玉泉。
+
+| 校区 | 第一站 | 带回一张明信片 |
+| --- | --- | --- |
+| [西溪](docs/player/guide.md#西溪校区) | 从天目山路南门向北走，找到「世纪之光」 | 按 `N` 接「拾遗」，沿路找回三张诗笺，在九宫格里连字成诗 |
+| [华家池](docs/player/guide.md#华家池校区) | 从凯旋路西门出发，先到植物园 | 按 `N` 接「寻荷」，沿湖去紫藤长廊和和平岛，抓拍蜻蜓点水 |
+
+想骑车或开车逛校园，按 `M` 选「找车」，到车旁按 `E`。按 `B` 查楼宇入口，按 `T` 切换晴昼、黄昏和夜间。地图依据和估算范围见[西溪分册](docs/map/xixi.md)和[华家池分册](docs/map/huajiachi.md)。
 
 ## 快速开始
 
-**当前源码为 [v1.5.0](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0)。** 历史版本见[版本记录](CHANGELOG.md)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
+**[v1.5.0 固定版](https://github.com/jc371115833-cmd/qiushi-city/tree/v1.5.0)包含玉泉和舟山。** 西溪、华家池和舟山灯塔属于[未发布改动](CHANGELOG.md#未发布)。线上版本以游戏内下载的 `YUQUAN.txt` 为准。
 
 **直接游玩**　用支持 **WebGL 2** 的浏览器打开 [qiushicity.huiniu.top](https://qiushicity.huiniu.top/)，点击「进入校园」。进度保存在当前浏览器。拿到单文件版的同学也可在电脑上直接打开 `求是之城-双击游玩.html`。
 
@@ -53,7 +64,7 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址进入玉泉，或在地址后加 `zhoushan/` 直达舟山。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
+打开终端显示的本机地址进入玉泉。使用含上述改动的源码时，在地址后加 `zhoushan/`、`xixi/` 或 `huajiachi/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出玉泉常用按键。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -68,7 +79,7 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run verify` | 文档、工具与统计服务测试、类型检查、生产构建、模拟测试与导航检查 |
-| `npm run test:area -- zhoushan` | 只测舟山。替换为 `yuquan` 单测玉泉 |
+| `npm run test:area -- zhoushan` | 只测舟山。可替换为 `yuquan`、`xixi` 或 `huajiachi` |
 | `npm run test:browser` | 实测玉泉键鼠、触控、横屏、委托和毕业合影，以及舟山划艇 |
 | `npm run release` | 生成并验证网页包与断网可玩的单文件版 |
 
@@ -80,7 +91,7 @@ npm run dev
 
 欢迎 Fork 后提交 Pull Request。初次接手请看[从启动到第一次测试](docs/tutorials/getting-started.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
-[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
+[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [西溪开发](game/areas/xixi/README.md) · [华家池开发](game/areas/huajiachi/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
 
 ## 许可与署名
 
