@@ -1,4 +1,5 @@
 import {MapGesture} from './gesture'
+import {clearOnTurn} from '../rotation'
 import {bg,legend} from './render'
 import {Projection,LabelField,localPoint,type Position,type Pixel} from './projection'
 
@@ -36,6 +37,7 @@ export abstract class MapSurface<T=number>{
   constructor(private big:HTMLCanvasElement,protected frame:MapFrame){
     this.center={x:frame.x,z:frame.z}
     const {gesture}=this
+    clearOnTurn(()=>gesture.clear())
     window.addEventListener('blur',()=>gesture.clear())
     document.addEventListener('visibilitychange',()=>gesture.clear())
     new ResizeObserver(()=>{

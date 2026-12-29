@@ -16,12 +16,21 @@ export function gameKey(e:KeyData):string{
   if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space)$/.test(key))return key
   if(key==='`'||key==='~')return 'Backquote'
   if(key==='/')return 'Slash'
+  if(key==='+'||key==='=')return key==='+'&&e.location===3?'NumpadAdd':'Equal'
+  if(key==='-'||key==='_')return e.location===3?'NumpadSubtract':'Minus'
   // 229 is the IME Process key. It does not identify a letter.
   const n=e.keyCode||e.which||0
   if(n>=65&&n<=90)return 'Key'+String.fromCharCode(n)
   if(n>=48&&n<=57)return 'Digit'+(n-48)
   if(n>=96&&n<=105)return 'Numpad'+(n-96)
   if(n>=37&&n<=40)return ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'][n-37]
+  if(n===13)return 'Enter'
+  if(n===27)return 'Escape'
+  if(n===107)return 'NumpadAdd'
+  if(n===109)return 'NumpadSubtract'
+  if(n===187)return 'Equal'
+  if(n===189)return 'Minus'
+  if(n===191)return 'Slash'
   if(n===192)return 'Backquote'
   if(n===32)return 'Space'
   if(n===16)return e.location===2?'ShiftRight':'ShiftLeft'

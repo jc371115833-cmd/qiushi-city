@@ -148,7 +148,18 @@
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
-#atlas #entryList>div { display: flex; align-items: center }
+#atlas .map-row { display: flex; align-items: center; gap: 3px; border-bottom: 1px solid #ffffff0e }
+#atlas .map-row button[data-row] { flex: 1; border-bottom: none }
+#atlas .map-row [data-map-transfer] {
+  min-width: 40px;
+  min-height: 36px;
+  font-size: 12px;
+  border-radius: 7px;
+  background: #70e1bf10;
+  color: var(--qs-mint);
+}
+#atlas .map-row .enter { background: #ffda4314; color: var(--qs-yellow) }
+#atlas .map-row [data-map-transfer]:disabled { opacity: .4; cursor: default }
 #atlas button[data-row] {
   display: flex;
   justify-content: flex-start;
@@ -159,8 +170,7 @@
   border-bottom: 1px solid #ffffff0e;
   text-align: left;
 }
-#atlas #entryList .enter { flex: 1 }
-#atlas #entryList .porch { width: 42px; padding: 11px 4px; font-size: 12px; color: var(--qs-mint) }
+#atlas #entryList i { display: none }
 #atlas [data-row] i {
   display: grid;
   place-items: center;
@@ -247,7 +257,10 @@
   #atlas button[data-row] { gap: 6px; padding: 6px 4px }
   #atlas [data-row] b { font-size: 13px }
   #atlas [data-row] small, #atlas [data-row] em { font-size: 11px }
-  #atlas #entryList i { display: none }
+  #atlas .map-row [data-map-transfer] { min-width: 36px; min-height: 34px; font-size: 11px }
+  #atlas #entryList button[data-row] { flex-direction: column; align-items: stretch; gap: 0 }
+  #atlas #entryList em { margin: 0; line-height: 1.2 }
+  #atlas #entryList small { display: none }
   #atlas #map-box { padding: 8px 10px; gap: 6px }
   #atlas #map-box strong { font-size: 14px }
   #atlas #map-box small { font-size: 11px; margin-top: 2px }
@@ -263,7 +276,8 @@
   #atlas .atlas-head strong { display: none }
   #atlas .tabs { margin: 0; flex: 1 }
   #atlas .tabs button { flex: 1; padding-inline: 4px; gap: 5px }
-  #atlas .atlas-side { width: 213px; padding: 7px }
+  #atlas .atlas-side { width: 219px; padding: 7px }
+  #atlas .map-row i { display: none }
 }
 @container atlas (max-height: 415px) {
   #atlas .atlas-head { height: 44px }

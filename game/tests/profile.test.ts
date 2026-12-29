@@ -177,6 +177,108 @@ test('unavailable or unverifiable storage keeps a temporary character and retrie
   assert.equal(denied.save(),'blocked')
 })
 
+test('首读被拒后重新迁移各校旧穿搭、捏脸、时间和成绩，写入失败后仍可重试',()=>{
+  const portrait={...preset(3),name:'小潮',eyes:72}
+  const store=memory({
+    [profileKey]:portrait,'yiwu.explorer.3':{look:1,face:3},'zhijiang.journal.1':{look:1},
+    'yuquan.v1.options':{clock:15,autoTime:false},'yuquan.v1.journal':{score:31},
+  })
+  const before=new Map(store.data)
+  const expected=store.open('yiwu')
+  let read=false,write=false
+  const player=openProfile('yiwu',key=>read?store.get(key):undefined,
+    (key,raw)=>write&&store.set(key,raw))
+  assert.equal(player.update({volume:0.32}),'blocked')
+  assert.equal(player.visit(),'blocked')
+  read=true
+  assert.equal(player.save(),'blocked')
+  assert.equal(store.get(PROFILE_KEY),null)
+  write=true
+  assert.equal(player.save(),'ok')
+  assert.equal(player.needsChoice,true)
+  const peer=store.open('yiwu')
+  assert.deepEqual(peer.state.presets,expected.state.presets)
+  assert.equal(Object.keys(peer.state.presets).length,2)
+  assert.deepEqual(peer.state.portrait,portrait)
+  assert.deepEqual([peer.state.clock,peer.state.autoTime,peer.state.volume],[15,false,0.32])
+  assert.deepEqual(peer.state.journey.visited,['yiwu'])
+  assert.equal(peer.state.journey.scores['yuquan.score'],31)
+  for(const [key,raw] of before)assert.equal(store.get(key),raw)
+})
+
+test('局部旧记录暂不可读时不写默认档，不把后来产生的锚点误当旧穿搭',()=>{
+  const store=memory({'yiwu.explorer.3':{look:1,face:3}})
+  let denied=true
+  const player=openProfile('yiwu',key=>denied&&key==='yiwu.explorer.3'?undefined:store.get(key),store.set)
+  assert.equal(player.visit(),'blocked')
+  assert.equal(store.writes.length,0)
+  store.data.set('xixi.explorer.3',JSON.stringify({look:2,face:0}))
+  denied=false
+  assert.equal(player.refresh(),'ok')
+  assert.equal(store.writes.length,0)
+  assert.equal(player.save(),'ok')
+  const peer=store.open('yiwu')
+  assert.deepEqual([peer.look,peer.face],[1,3])
+  assert.deepEqual(Object.keys(peer.state.presets),['yiwu'])
+  assert.deepEqual(peer.state.journey.visited,['yiwu'])
+})
+
+test('旧主档缺少捏脸字段时重试旧人像，显式清空的主档不再导入',()=>{
+  const portrait={...preset(2),name:'春晓',eyes:70}
+  for(const cleared of [false,true]){
+    const store=memory({[profileKey]:portrait,[PROFILE_KEY]:{version:2,revision:1,...(cleared?{portrait:null}:{})}})
+    let denied=true
+    const player=openProfile('zhoushan',key=>denied&&key===profileKey?undefined:store.get(key),store.set)
+    assert.equal(player.visit(),cleared?'ok':'blocked')
+    assert.equal(store.writes.length,cleared?1:0)
+    denied=false
+    assert.equal(player.save(),'ok')
+    assert.deepEqual(store.open().state.portrait,cleared?null:portrait)
+  }
+})
+
+test('旧档首次成功读取的捏脸不会因第二次读取受限而丢失',()=>{
+  const face={...preset(1),name:'小荷',eyes:70}
+  const store=memory({[profileKey]:face,[PROFILE_KEY]:{version:2,revision:1}})
+  let reads=0
+  const player=openProfile('huajiachi',key=>key===profileKey&&++reads>1?undefined:store.get(key),store.set)
+  assert.deepEqual(player.state.portrait,face)
+  assert.equal(player.visit(),'ok')
+  assert.deepEqual(store.open().state.portrait,face)
+  assert.equal(reads,1)
+})
+
+test('主档与旧成绩同时恢复，首次成功到访就能带走过往成绩',()=>{
+  const store=memory({
+    [PROFILE_KEY]:{version:2,revision:3,portrait:null},
+    'yuquan.v1.journal':{score:31},'zhoushan.missions.1':{regatta:47},
+  })
+  let denied=true
+  const player=openProfile('haining',key=>denied?undefined:store.get(key),store.set)
+  denied=false
+  assert.equal(player.visit(),'ok')
+  const {journey}=JSON.parse(store.get(PROFILE_KEY)!)
+  assert.deepEqual(journey.visited,['haining'])
+  assert.equal(journey.scores['yuquan.score'],31)
+  assert.equal(journey.times['zhoushan.regatta'],47)
+})
+
+test('首读失败期间另一页已创建主档，拒绝覆盖换装，独立到访可合并',()=>{
+  const store=memory()
+  let readable=false
+  const open=(id:string)=>openProfile(id,key=>readable?store.get(key):undefined,store.set)
+  const visiting=open('yiwu'), editing=open('haining')
+  assert.equal(visiting.visit(),'blocked')
+  assert.equal(editing.choose(1,2),'blocked')
+  const peer=store.open('xixi')
+  assert.equal(peer.choose(4,3),'ok')
+  readable=true
+  assert.equal(visiting.save(),'ok')
+  assert.equal(editing.save(),'changed')
+  const merged=store.open()
+  assert.deepEqual([merged.look,merged.face,merged.state.journey.visited],[4,3,['yiwu']])
+})
+
 test('deleted, malformed and newer archives are not overwritten by a stale page',()=>{
   const store=memory()
   const p=store.open()

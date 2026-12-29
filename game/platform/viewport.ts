@@ -21,6 +21,20 @@ export class GameViewport{
 }
 export const viewport=new GameViewport()
 
+// The browser may keep the same pointer after a physical turn. Check the
+// coordinate system before the next sample, even if it is only a release.
+// Listeners live on the temporary canvas, never on the window.
+export function resetDragOnTurn(canvas:EventTarget,clear:()=>void,view=viewport){
+  let rotated=view.rotated,portrait=view.height>view.width
+  function check(){
+    const next=view.height>view.width
+    if(rotated===view.rotated&&portrait===next)return
+    rotated=view.rotated;portrait=next
+    clear()
+  }
+  for(const event of ['pointerdown','pointermove','pointerup'])canvas.addEventListener(event,check,true)
+}
+
 // Some browsers expose unlock() but omit lock() or reject it outside
 // fullscreen. The game can already be played while the native request runs.
 type Orientation=ScreenOrientation&{lock?:(direction:'landscape')=>Promise<void>}

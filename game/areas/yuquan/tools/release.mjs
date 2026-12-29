@@ -45,9 +45,13 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     assert.equal(buf[0],255);assert.equal(buf[1],216);assert.ok(buf.length>35000)
     await tap('photoBack')
     await key('f');await page.keyboard.down('w')
-    await page.waitForFunction(()=>document.querySelector('#hud').classList.contains('driving'))
-    await page.waitForTimeout(1350)
-    await page.keyboard.up('w')
+    try{
+      // The simulation caps long frames. On a slow renderer 1.35 seconds of
+      // wall time can be less than a metre. Wait for the scooter to accelerate,
+      // then independently check both vehicles and the saved distance below.
+      await page.waitForFunction(()=>document.querySelector('#hud').classList.contains('driving'))
+      await page.waitForFunction(()=>Number(document.querySelector('#drive .speed strong')?.textContent)>=28)
+    }finally{await page.keyboard.up('w')}
     await key('m');await page.locator('#atlas').waitFor({state:'visible'})
     await key('m');await key('j')
     await tap('pickJob.race');await tap('startJob.race')
@@ -57,7 +61,7 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await key('Escape')
     const j=await page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')))
     assert.deepEqual(j.photos,[0]);assert.equal(j.outfit,3)
-    assert.ok(j.rides.includes('scooter')&&j.rides.includes('board')&&j.km>.002)
+    assert.ok(j.rides.includes('scooter')&&j.rides.includes('board')&&j.km>.002,JSON.stringify({rides:j.rides,km:j.km}))
     await key('h');await tap('progress');await tap('viewPlace.9');await tap('travel')
     await page.locator('#context [data-act=interact]').waitFor({state:'visible'})
     await key('e');await tap('concertStart')

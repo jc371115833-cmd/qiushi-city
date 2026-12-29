@@ -1,4 +1,5 @@
-import { garageSpawn } from './garage.js'
+import { undergroundStop } from '../../../engine/scene/stopLevel.js'
+import { below, garageSpawn } from './garage.js'
 export const PIER = { x: 234.6, z: 229.82, yaw: 0, name: '皮划艇码头' }
 // Approximate site on the western lawn at the foot of the tower hill.
 export const STONE = { x: 30.8, z: 150.8, name: '大学精神石' }
@@ -27,10 +28,11 @@ export const stops = [
 
 // The hospital and Zunyi North are closer than the visit radius. A single
 // position should only count toward its nearest destination.
-export function nearbyStop(x, z) {
+export function nearbyStop(x, z, y) {
   let nearest = -1, distance = 12 ** 2
   for (let i = 0; i < stops.length; i++) {
-    const [, u, v] = stops[i]
+    const [, u, v, , height] = stops[i]
+    if (y !== undefined && undergroundStop(height) && !below(x, z, y)) continue
     const d = (x - u) ** 2 + (z - v) ** 2
     if (d < distance) {
       nearest = i

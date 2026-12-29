@@ -1,3 +1,6 @@
+import {directions,manoeuvreText} from '../../../engine/navigation/directions'
+import type {DirectionInfo} from '../../../gameplay/navigation/guidance'
+import type {Game} from './game'
 import {clamp,dist,ground,type Point} from './campus'
 import {clear,route} from './route'
 
@@ -9,6 +12,10 @@ export function pathLength(line:Point[]){
   }
   return sum
 }
+
+// Local lanes have no stable road names. Use their geometry to announce
+// turns, retaining real slope length and the bicycle-to-stairs handoff.
+const paths={strips:{at:()=>[]}}
 
 // Sample long, straight joins too. The ends of a path may be at the
 // same height even though it crosses a ravine or a stair landing.
@@ -43,8 +50,9 @@ export class Navigation{
       return
     }
     const start={x:player.x,z:player.z}
-    const reset=target!==this.destination||this.riding!==bike||!this.last||dist(this.last,start)>6
-    if(!reset&&this.last&&dist(this.last,start)<.3)return
+    const moved=this.last?dist(this.last,start):Infinity
+    const reset=target!==this.destination||this.riding!==bike||moved>6
+    if(!reset&&moved<.3&&(!moved||!this.line[1]||clear(start,this.line[1],bike)))return
     this.last=start;this.destination=target;this.riding=bike
     let join=-1
     if(!reset){
@@ -54,11 +62,29 @@ export class Navigation{
       }
     }
     this.line=join>0?[start,...this.line.slice(join)]:route(start,target,bike)
+    // Smooth short raster steps only when the whole connector is passable.
+    // The HUD arrow and the first visible line segment must agree.
+    let lead=1
+    while(lead+1<this.line.length&&dist(start,this.line[lead])<4.6&&clear(start,this.line[lead+1],bike))lead++
+    if(lead>1)this.line.splice(1,lead-1)
     this.metres=pathLength(this.line)
   }
+  instruction(player:Game,mission:boolean):DirectionInfo|null{
+    const dest=player.target??player.station
+    if(!dest||this.destination!==dest)return null
+    const transfer=!!player.onBike&&dest===player.goal?.cycleEnd
+    const cue=directions(paths,player,player.yaw,this.line,transfer,this.line[1])
+    const heading=Math.atan2(dest.x-player.x,player.z-dest.z)
+    const angle=this.turn(player,player.yaw)??heading-player.yaw
+    return {
+      mission,label:dest.name??'单车',heading:angle+player.yaw,angle,street:'',transfer,
+      remaining:this.metres||dist(player,dest),kind:cue?.kind??'bearing',
+      text:cue?manoeuvreText(cue):transfer?'下车步行':player.onBike?'下车后继续寻路':'朝目标前进',
+    }
+  }
   turn(p:Point,yaw:number){
-    const next=this.line.find(q=>dist(p,q)>4.6)??this.line.at(-1)
-    if(!next||this.metres<3)return
+    const next=this.line[1]
+    if(!next||dist(p,next)<.01)return
     return Math.atan2(next.x-p.x,p.z-next.z)-yaw
   }
 }

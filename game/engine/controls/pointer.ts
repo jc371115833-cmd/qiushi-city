@@ -1,6 +1,8 @@
 import {focusGame} from '../../platform/gameKeys'
-import {bindGameMouse} from '../../platform/gameScreen'
+import {bindGameMouse,isMousePointer} from '../../platform/gameScreen'
 import {viewport} from '../../platform/viewport'
+
+type Point=ReturnType<typeof viewport.point>
 
 type ScenePointers = {
   canvas: HTMLCanvasElement
@@ -24,22 +26,24 @@ export function stickAxes(dx:number,dy:number,radius:number) {
 // the centre of a rotated screen. A cancelled pinch never moves the stick.
 export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePointers) {
   const thumb=stick.firstElementChild as HTMLElement
-  const fingers=new Map<number,{x:number,y:number}>()
-  if(mouse)bindGameMouse(canvas,()=>active()&&mouse.enabled(),turn,mouse.notify,()=>!fingers.size)
+  const fingers=new Map<number,Point>()
+  const look=mouse&&bindGameMouse(canvas,()=>active()&&mouse.enabled(),turn,mouse.notify)
+  let firstTouch:PointerEvent|undefined
+  let click:{id:number,x:number,y:number}|undefined
   let pivot:{id:number,x:number,y:number,r:number}|undefined
   let x=0,forward=0,separation=0
-  function move(e:PointerEvent) {
+  function move(e:PointerEvent,point?:Point) {
     if(!pivot||e.pointerId!==pivot.id)return false
-    const p=viewport.point(e)
+    const p=point??viewport.point(e)
     const axes=stickAxes(p.x-pivot.x,p.y-pivot.y,pivot.r)
     x=axes.x
     forward=axes.forward
     thumb.style.transform='translate('+pivot.r*x+'px,'+(-pivot.r*forward)+'px)'
     return true
   }
-  function start(e:PointerEvent,floating=false) {
+  function start(e:PointerEvent,floating?:Point) {
     if(pivot||!active()||!walk())return
-    const rect=viewport.box(stick),pt=viewport.point(e)
+    const rect=viewport.box(stick),pt=floating??viewport.point(e)
     if(!rect.width||!rect.height)return
     if(!floating){
       e.preventDefault()
@@ -53,7 +57,7 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
     }
     pivot={id:e.pointerId,x:cx,y:cy,r:Math.max(28,rect.width*.344)}
     stick.classList.add('active')
-    move(e)
+    move(e,pt)
   }
   function resetStick() {
     if(!pivot)return
@@ -68,26 +72,50 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
     return Math.hypot(a.x-b.x,a.y-b.y)
   }
   function end(e:PointerEvent) {
+    if(firstTouch?.pointerId===e.pointerId)firstTouch=undefined
     if(fingers.delete(e.pointerId))separation=fingers.size===2?span():0
     if(pivot?.id===e.pointerId)resetStick()
+    if(click?.id===e.pointerId){
+      const start=click
+      click=undefined
+      if(e.type==='pointerup'&&!e.altKey&&!fingers.size&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5)look?.request()
+    }
   }
   stick.addEventListener('pointerdown',e=>start(e))
   stick.addEventListener('pointermove',move)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('pointerdown',e=>{
-    if(document.pointerLockElement===canvas||!active())return
-    if(e.pointerType==='mouse')focusGame(canvas)
+    const isMouse=isMousePointer(e)
+    if((isMouse&&document.pointerLockElement===canvas)||!active())return
+    if(isMouse){
+      focusGame(canvas)
+      if(look&&e.button===0&&!e.altKey&&!fingers.size)click={id:e.pointerId,x:e.clientX,y:e.clientY}
+    }
     e.preventDefault()
-    canvas.setPointerCapture(e.pointerId)
-    const p=viewport.point(e)
+    // A touch can arrive while the browser is still releasing the mouse.
+    // In that frame only implicit touch capture is available.
+    if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId)
+    // Chromium can report the old locked cursor location on this pointerdown.
+    // The matching touchstart (or first move) carries the real contact point.
+    if(look?.releasedBy(e)){firstTouch=e;return}
+    begin(e,viewport.point(e))
+  })
+  canvas.addEventListener('touchstart',e=>{
+    if(firstTouch&&e.changedTouches.length)begin(firstTouch,viewport.point(e.changedTouches[0]))
+  },{passive:true})
+  function begin(e:PointerEvent,p:Point){
+    if(firstTouch===e)firstTouch=undefined
     if(e.pointerType==='touch'&&!pivot&&walk()&&p.x<viewport.width*.43&&p.y>viewport.height*.33&&stick.offsetWidth){
-      start(e,true)
+      start(e,p)
       return
     }
     fingers.set(e.pointerId,p)
     if(fingers.size===2)separation=span()
-  })
+  }
   canvas.addEventListener('pointermove',e=>{
+    if(firstTouch?.pointerId===e.pointerId){begin(firstTouch,viewport.point(e));return}
+    // A drag, even one that returns to its starting point, is not a click.
+    if(click?.id===e.pointerId&&Math.hypot(e.clientX-click.x,e.clientY-click.y)>=5)click=undefined
     if(move(e))return
     const old=fingers.get(e.pointerId)
     if(!old||!active())return
@@ -111,10 +139,14 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
   },{passive:false})
   for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)window.addEventListener(event,end)
   return {
+    // Applying an outfit returns keyboard focus without overriding an unlock.
+    enter(fresh=true){focusGame(canvas);if(fresh)look?.enter()},
     get x(){return x},
     get forward(){return forward},
     get dragging(){return fingers.size>0},
     clear(){
+      firstTouch=undefined
+      click=undefined
       fingers.clear()
       separation=0
       resetStick()

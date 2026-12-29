@@ -218,6 +218,7 @@ export class Game{
   introTime=0
   private nearCheck=0
   private routeCheck=0
+  private routeRetry=0
   private routeStart=xy(0,0)
   private marked=''
   private gateCheck=0
@@ -789,8 +790,10 @@ export class Game{
     const compact=radiusOf(this.p)<.701
     const marker=t.label+'|'+t.x.toFixed(0)+'|'+t.z.toFixed(0)+'|'+Number(compact)
     const drift=dist(this.p,this.routeStart)
-    let recalc=this.marked!==marker||this.route.length<2||drift>72
-    if(!recalc&&drift>1.2){
+    const short=this.route.length<2
+    const retry=short&&(!!a||drift>5||this.clock>=this.routeRetry)
+    let recalc=this.marked!==marker||retry||drift>72
+    if(!recalc&&!short&&drift>1.2){
       const [a,b]=this.route
       const u=nearestAlong(this.p.x,this.p.z,point(a),point(b))
       const gap=hypot(this.p.x-lerp(a.x,b.x,u),this.p.z-lerp(a.z,b.z,u))
@@ -801,6 +804,13 @@ export class Game{
     if(recalc){
       this.marked=marker;this.routeStart=xy(this.p.x,this.p.z)
       this.route=this.nav.path(this.p,t,compact)
+      // A personal pin across an impassable gap is a bearing only. Never
+      // label the last reachable cell as the destination. Retry after a
+      // move or vehicle change, or occasionally if an obstruction moves.
+      if(!a&&(this.route.length<2||dist(this.route[this.route.length-1],t)>4)){
+        this.route=[]
+        this.routeRetry=this.clock+6
+      }
     }
     this.routeCheck=this.p.ride?.23:.38
   }

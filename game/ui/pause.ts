@@ -1,3 +1,4 @@
+import {gameKey} from '../platform/gameKeys'
 import {keyAction,keyLabel,skipShortcut,type GameAction} from '../engine/controls'
 import {icon} from './icons'
 import './pause.css'
@@ -108,7 +109,7 @@ export function createPauseDialog(stage:HTMLElement,state:()=>PauseState,choose:
       return
     }
     if(leaving)return
-    const command=pauseAction(e.code)
+    const command=pauseAction(gameKey(e))
     if(command){e.preventDefault();act(command)}
   })
   return {get active(){return dialog.open},open:()=>draw(false),close:()=>dialog.close()}

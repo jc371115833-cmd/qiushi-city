@@ -1,18 +1,23 @@
+import {MapSurface} from '../../../ui/map/surface'
+import {destination,ink,label,lime,marker,miniNorth,paper,player,routeLine,yellow} from '../../../ui/map/render'
+import type {MapRow} from '../../../ui/map/directory'
 import {staff} from './gazette'
-import {boundary,bridge,walls,terrain,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
-import type {Game} from './game'
 import {grove} from './grove'
-import {route} from './route'
+import {boundary,bridge,walls,terrain,clamp,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
+import type {Game} from './game'
 import {Navigation} from './navigation'
 import {callouts,hit,type Pin} from './callouts'
+import type {plan} from './directory'
 import {excursion} from './tour'
-import {MapSurface} from '../../../ui/map/surface'
 import {along,crossing,piers,promenade,shipping,spanLength} from './river-route'
 import {berth,covered,gauge,pickSpan,slip,trialRoute,wharves} from './voyage'
-import {resetDragOnTurn} from './gestures'
 
-const left=-596,top=-208,width=1100,height=472
+const left=-596,top=-208,width=1100,height=472,north=.665
 const tau=2*Math.PI
+const frame={x:left+width/2,z:top+height/2,width,height,north,
+  limit:{left,right:550,back:top,front:crossing.south.z}}
+type Trip=ReturnType<typeof plan>
+type Project=(p:Point)=>[number,number]
 
 function circle(c:CanvasRenderingContext2D,p:Point,r:number,fill:string,stroke?:string){
   c.beginPath();c.arc(p.x,p.z,r,0,tau);c.fillStyle=fill;c.fill()
@@ -99,27 +104,7 @@ function base(){
   return map
 }
 
-function player(c:CanvasRenderingContext2D,g:Game,scale:number){
-  c.save()
-  c.translate(g.x,g.z);c.rotate(g.yaw)
-  c.scale(scale,scale)
-  path(c,[[0,-11],[8,10],[0,6],[-8,10],[0,-11]],3,'#0a3538')
-  c.fillStyle='#70e1bf';c.fill();c.restore()
-}
-function bookmark(c:CanvasRenderingContext2D,g:Game,r:number){
-  const p=g.journal.bookmark
-  if(!p)return
-  c.save();c.translate(p.x,p.z);c.rotate(Math.PI/4)
-  c.fillStyle='#fa9554';c.fillRect(-r,-r,2*r,2*r)
-  c.strokeStyle='#31251f';c.lineWidth=r*.24;c.strokeRect(-r,-r,2*r,2*r);c.restore()
-}
 const points=(path:Point[])=>path.map(p=>[p.x,p.z])
-function itinerary(g:Game){
-  if(g.tour?.automatic)return excursion
-  if(g.checkpoint>=0)return [g,...race.slice(g.checkpoint)]
-  return undefined
-}
-
 function drawRiver(c:CanvasRenderingContext2D,g:Game,k:number,planning=false){
   const {north,south}=crossing
   c.save()
@@ -196,104 +181,106 @@ function drawRiver(c:CanvasRenderingContext2D,g:Game,k:number,planning=false){
   c.restore()
 }
 
-// Keep stations at their true coordinates. The screen-space numbers slide
-// out of dense clusters, with short leaders back to the road or viewpoint.
-class HillsideMap extends MapSurface<Place>{
-  private active?:Point
-  private station?:Place
-  private visible=places
+function backdropAt(c:CanvasRenderingContext2D,pt:Project,scale:number,backdrop:HTMLCanvasElement,g:Game,planning=false,mini=false){
+  const [x,y]=pt({x:left,z:top})
+  c.drawImage(backdrop,x,y,width*scale,height*scale)
+  if(mini&&g.z<riverBank-80)return
+  const [u,v]=pt({x:0,z:0})
+  c.save();c.translate(u,v);c.scale(scale,scale)
+  drawRiver(c,g,scale,planning)
+  c.restore()
+}
+
+function drawRoute(c:CanvasRenderingContext2D,pt:Project,g:Game,guide:Navigation,preview?:Trip,small=false){
+  const ride=g.tour?.automatic?excursion:g.checkpoint>=0?[g,...race.slice(g.checkpoint)]:preview?.ride??guide.line
+  routeLine(c,pt,ride[0]??g,ride,preview?.walk??[],small,!!preview)
+  if(g.journal.bookmark){
+    const [x,y]=pt(g.journal.bookmark)
+    c.save();c.translate(x,y);c.rotate(Math.PI/4)
+    const size=small?5:9
+    c.fillStyle='#fa9554';c.strokeStyle=ink;c.lineWidth=1.5
+    c.fillRect(-size/2,-size/2,size,size);c.strokeRect(-size/2,-size/2,size,size);c.restore()
+  }
+  for(const b of g.bikes)marker(c,...pt(b),small?2.4:4,paper,ink,1.15)
+}
+
+function radar(canvas:HTMLCanvasElement,g:Game,backdrop:HTMLCanvasElement,guide:Navigation){
+  const c=canvas.getContext('2d')!,ratio=canvas.width/190,k=1.22
+  const pt:Project=p=>[(p.x-g.x)*k,(p.z-g.z)*k]
+  c.setTransform(ratio,0,0,ratio,0,0)
+  c.fillStyle='#1a3735';c.fillRect(0,0,190,190)
+  c.save();c.translate(95,95);c.rotate(-g.yaw)
+  backdropAt(c,pt,k,backdrop,g,false,true);drawRoute(c,pt,g,guide,undefined,true)
+  for(const p of places)if(dist(p,g)<82)marker(c,...pt(p),3,g.journal.visited.includes(p.id)?lime:'#ffefca',ink,1.35)
+  const target=g.target??guide.destination
+  if(target)destination(c,...pt(guide.line.find(p=>dist(g,p)>63)??target),true)
+  c.restore()
+  player(c,95,95,0)
+  miniNorth(c,north-g.yaw)
+}
+
+// Pin positions are virtual pixels so the numbered tour keeps its original
+// collision rules at every zoom and DPR. The terrain itself is never offset.
+class MountainMap extends MapSurface<Place>{
   private pins:Pin[]=[]
+  private scale=1
+  visible=places
   plan?:(span:number)=>void
-  private unit=1
-  private trail:Point[]=[]
-  constructor(private canvas:HTMLCanvasElement,private game:Game,private image:HTMLCanvasElement,private select:(p:Place)=>void){
-    super(canvas,{x:left+width/2,z:top+height/2,width,height,north:.665,
-      limit:{left,right:550,back:top,front:crossing.south.z}})
-    resetDragOnTurn(canvas,()=>this.cancelGesture())
+  selected?:MapRow
+  preview?:Trip
+  onPick?:(p:Point,place?:Place)=>void
+  constructor(private canvas:HTMLCanvasElement,private g:Game,private guide:Navigation,private backdrop:HTMLCanvasElement){
+    super(canvas,frame)
   }
-  highlight(p:Point|undefined,place:Place|undefined,visible:Place[],focus=false){
-    const g=this.game
-    this.active=p;this.station=place;this.visible=visible
-    this.trail=!p||g.room||g.tour||g.checkpoint>=0?[]:route({x:g.x,z:g.z},p,g.onBike)
-    if(focus&&p)this.focus(p,Math.max(this.zoom,2.24))
-    else if(this.zoom>1&&p)this.focus(p)
-    else this.render()
-    return this.trail
-  }
-  fitTrip(){
-    const travel=itinerary(this.game)??this.trail
-    if(travel.length)this.fit(travel)
-    else this.home()
-  }
-  river(){
-    this.fit([{x:112,z:103},{x:480,z:485}])
-  }
-  pick(p:Point){
+  fitRoute(points:Point[]){this.fit(points)}
+  river(){this.fit([{x:112,z:103},{x:480,z:485}])}
+  pick(point:Point){
     if(this.plan){
-      const n=pickSpan(p,this.size)
-      if(n){this.plan(n);return}
+      const span=pickSpan(point,this.size)
+      if(span){this.plan(span);return}
     }
-    const [x,y]=this.projection.project(p)
-    const selected=hit(this.pins,{x:x*this.unit,z:y*this.unit})
-    if(selected){this.select(selected);return}
-    const nearest=[...this.visible].sort((a,b)=>dist(p,a)-dist(p,b))[0]
-    if(nearest&&dist(nearest,p)*this.size<18)this.select(nearest)
+    const [x,y]=this.projection.project(point)
+    const place=hit(this.pins,{x:x*this.scale,z:y*this.scale})
+    this.onPick?.(point,place)
   }
   render(){
-    const surface=this.begin()
-    if(!surface)return
-    const {c,k,pt,finish}=surface
-    const g=this.game,[u,v]=pt({x:0,z:0})
-    const span=g.plannedSpan
-    const hint=this.plan?' · 点桥面选孔 · '+(span?'第 '+span+' 孔':'自动选孔'):''
-    this.canvas.setAttribute('aria-label','之江校区地图 · 缩放 '+Math.round(this.zoom*100)+'% · 点编号选择地点，可拖动和缩放'+hint)
-    c.save()
-    c.fillStyle='#1a3735';c.fillRect(0,0,this.width,this.height)
-    c.translate(u,v);c.scale(k,k)
-    c.drawImage(this.image,left,top,width,height)
-    drawRiver(c,g,k,!!this.plan)
-    const trail=itinerary(g)??this.trail
-    if(trail.length>1){
-      path(c,points(trail),6/k,'#1b39339e')
-      path(c,points(trail),3.4/k,'#ffda4d')
-    }
-    for(const b of g.bikes)circle(c,b,3.4/k,'#e0f1f7')
-    bookmark(c,g,5.2/k)
-    if(this.active&&this.active!==this.station)circle(c,this.active,6/k,'#ffdb52')
-    player(c,g,.91/k)
-    c.restore()
-    const unit=this.unit=width/this.width
-    const avoid=Array.from(this.canvas.parentElement!.querySelectorAll<HTMLElement>('#legend,#map-tools,.map-note,.trail-actions'),el=>({
-      x:(el.offsetLeft+el.offsetWidth/2)*unit,z:(el.offsetTop+el.offsetHeight/2)*unit,w:el.offsetWidth*unit,d:el.offsetHeight*unit
+    const drawing=this.begin()
+    if(!drawing)return
+    const hint=this.plan?' · 点桥面选孔 · '+(this.g.plannedSpan?'第 '+this.g.plannedSpan+' 孔':'自动选孔'):''
+    this.canvas.setAttribute('aria-label','之江导览 · '+Math.round(this.zoom*100)+'% · 拖动缩放或点选编号'+hint)
+    const {c,k,pt,finish}=drawing,{g,guide}=this
+    backdropAt(c,pt,k,this.backdrop,g,!!this.plan);drawRoute(c,pt,g,guide,this.preview)
+    const active=this.selected?.section==='fleet'?undefined:places[this.selected?.index??-1]
+    const scale=this.scale=clamp(width/this.width,1,2)
+    const boxes=[...this.canvas.parentElement!.querySelectorAll<HTMLElement>('#legend,#map-tools,.map-note,.trail-actions')].map(el=>({
+      x:(el.offsetLeft+el.offsetWidth/2)*scale,z:(el.offsetTop+el.offsetHeight/2)*scale,w:el.offsetWidth*scale,d:el.offsetHeight*scale,
     }))
-    avoid.push({x:65*unit,z:(this.height-19)*unit,w:125*unit,d:37*unit},
-      {x:(this.width-37)*unit,z:(this.height-36)*unit,w:62*unit,d:65*unit})
+    boxes.push({x:65*scale,z:(this.height-25)*scale,w:120*scale,d:42*scale},
+      {x:(this.width-38)*scale,z:(this.height-38)*scale,w:58*scale,d:58*scale})
     const origin=this.projection.unproject({x:0,y:0})
-    const {items,font,radius}=callouts(origin,k*unit,width,this.height*unit,this.width,g,this.station,this.visible,avoid,this.zoom)
+    const {items,font,radius}=callouts(origin,k*scale,this.width*scale,this.height*scale,this.width,g,active,this.visible,boxes,this.zoom)
     this.pins=items
-    c.save();c.scale(1/unit,1/unit);c.textAlign='center';c.textBaseline='middle'
+    c.save();c.scale(1/scale,1/scale)
     for(const p of items){
       const a=p.anchor
       if(dist(a,p)<1)continue
       const line=[[p.x,p.z],[a.x,a.z]]
-      path(c,line,5,'#102e29');path(c,line,2,'#ffe8ab')
-      circle(c,a,3,'#ffeaac','#102e29')
+      path(c,line,4,ink);path(c,line,1.6,paper)
+      marker(c,a.x,a.z,3,paper)
     }
     for(const p of items){
-      const selected=this.station===p.place,visited=this.game.journal.visited.includes(p.place.id)
-      if(selected)circle(c,p,radius+4,'#ffce4a88')
-      circle(c,p,radius,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#163832')
+      const selected=active===p.place,visited=g.journal.visited.includes(p.place.id)
+      if(selected)marker(c,p.x,p.z,radius+4,'#ffce4a88',ink,0)
+      marker(c,p.x,p.z,radius,selected?yellow:visited?lime:'#ffefca')
+      c.textAlign='center';c.textBaseline='middle'
       c.font='bold '+radius*1.13+'px sans-serif'
-      c.fillStyle='#173633';c.fillText(String(places.indexOf(p.place)+1),p.x,p.z+1)
-      if(p.label){
-        const {x,z,w,d}=p.label
-        c.beginPath();c.roundRect(x-w/2,z-d/2,w,d,5)
-        c.fillStyle='#0a2621de';c.fill()
-        c.font='bold '+font+'px sans-serif'
-        c.fillStyle=selected?'#ffd55c':'#fff3d6';c.fillText(p.place.name,x,z+1)
-      }
+      c.fillStyle=ink;c.fillText(String(places.indexOf(p.place)+1),p.x,p.z+1)
+      if(p.label)label(c,p.place.name,p.label.x,p.label.z,selected?yellow:'#fff3d6',font)
     }
     c.restore()
+    const goal=this.selected?.at??g.target??guide.destination
+    if(goal)destination(c,...pt(goal))
+    player(c,...pt(g),g.yaw)
     finish()
   }
 }
@@ -311,26 +298,7 @@ export function campusMap(g:Game,mini:HTMLCanvasElement){
   function update(){
     const target=g.tour||g.room||g.checkpoint>=0?undefined:g.target??g.station
     guide.update(g,target,g.onBike)
-    const c=mini.getContext('2d')!,factor=mini.width/155
-    c.setTransform(factor,0,0,factor,mini.width/2-g.x*factor,mini.height/2-g.z*factor)
-    c.fillStyle='#1a3735';c.fillRect(g.x-80,g.z-80,160,160)
-    c.drawImage(image,left,top,width,height)
-    if(g.z>riverBank-80)drawRiver(c,g,factor)
-    const trail=itinerary(g)??guide.line
-    if(trail.length>1&&!g.room)path(c,points(trail),2,'#ffda4d')
-    bookmark(c,g,3.3)
-    for(const b of g.bikes)circle(c,b,1.8,'#40efe4','#126f6b')
-    for(const p of places){
-      const selected=p===target,visited=g.journal.visited.includes(p.id)
-      circle(c,p,selected?5:2.7,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#2c4038')
-    }
-    if(g.target)circle(c,g.target,4,'#ffdb52','#785621')
-    player(c,g,.75)
-    if(target){
-      const next=trail.find(p=>dist(g,p)>63)??target
-      const u=next.x-g.x,v=next.z-g.z,r=Math.hypot(u,v)
-      if(r>63)circle(c,{x:g.x+u*67/r,z:g.z+v*67/r},5,'#ffd447','#603e21')
-    }
+    radar(mini,g,image,guide)
   }
-  return {update,guide,preview,attach:(canvas:HTMLCanvasElement,select:(p:Place)=>void)=>new HillsideMap(canvas,g,image,select)}
+  return {update,guide,preview,attach:(canvas:HTMLCanvasElement)=>new MountainMap(canvas,g,guide,image)}
 }

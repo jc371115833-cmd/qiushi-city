@@ -178,7 +178,10 @@ export function openJournal(){
   return {state,hasLife:object(data?.life),status:slot.status,save:()=>slot.save(state)}
 }
 export function persistOptions(options:Options){
-  try{return writeLocal(OPTIONS,JSON.stringify(options))}catch{return false}
+  try{
+    const raw=JSON.stringify(options)
+    return writeLocal(OPTIONS,raw)&&readLocal(OPTIONS)===raw
+  }catch{return false}
 }
 
 // A tab may stay open while another changes unrelated preferences. Merge
@@ -187,9 +190,12 @@ export function openOptions(){
   const state=restore(OPTIONS,defaults())
   let previous={...state}
   function save(){
-    const latest=restore(OPTIONS,defaults())
     const changed=(Object.keys(state) as (keyof Options)[]).filter(k=>state[k]!==previous[k])
     if(!changed.length)return true
+    const raw=readLocal(OPTIONS)
+    if(raw===undefined)return false
+    const data=decode(raw)
+    const latest=data?settings(data,defaults()):defaults()
     if(changed.includes('autoTime')||changed.includes('clock'))changed.push('autoTime','clock')
     for(const key of changed)Object.assign(latest,{[key]:state[key]})
     if(!persistOptions(latest))return false

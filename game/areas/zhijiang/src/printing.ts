@@ -1,5 +1,4 @@
-import {viewport} from '../../../platform/viewport'
-import {resetDragOnTurn} from './gestures'
+import {resetDragOnTurn,viewport} from '../../../platform/viewport'
 import {byId,type Place} from './campus'
 import type {Game} from './game'
 import {designs,grid,initialOffset,matchPair,sheet,shift,spines,stamp,type Design} from './plates'

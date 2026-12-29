@@ -1,5 +1,5 @@
 import { bindPlayKeys, gameKey } from '../../platform/gameKeys'
-import { keyAction, keyLabel, mountShortcut, onControlChange, skipShortcut, type GameAction } from '../controls'
+import { keyAction, keyLabel, mountShortcut, onControlChange, skipShortcut, type ControlScheme, type GameAction } from '../controls'
 
 type Command = GameAction | 'boost' | 'challenge' | 'wave' | 'kick' | 'leftRoom' | 'rightRoom' | 'selfie'
 type Handlers = Partial<Record<Command, () => unknown>>
@@ -79,22 +79,19 @@ export function roamingControls(input: RoamingInput) {
   return apply
 }
 
-/** Keep the existing primary button for one target, and show both when parked beside an NPC. */
-export function interactionButtons(primary: HTMLButtonElement, interact: () => void, mount: () => void) {
-  const secondary = primary.cloneNode(true) as HTMLButtonElement
-  secondary.removeAttribute('id')
-  secondary.hidden = true
-  secondary.onclick = mount
-  primary.after(secondary)
-  return (dialogue: string, vehicle: string) => {
-    const board = !dialogue && !!vehicle
-    primary.onclick = board ? mount : interact
-    primary.querySelector('kbd')!.textContent = keyLabel(board ? 'mount' : 'interact')
-    primary.querySelector('span')!.textContent = dialogue || vehicle
-    secondary.hidden = !dialogue || !vehicle
-    if (!secondary.hidden) {
-      secondary.querySelector('kbd')!.textContent = keyLabel('mount') === keyLabel('interact') ? '点按' : keyLabel('mount')
-      secondary.querySelector('span')!.textContent = vehicle
-    }
-  }
+export interface InteractionChoice {
+  action: 'interact' | 'mount'
+  label: string
+  key: string
+}
+
+/** In the legacy layout E belongs to the NPC when both targets are near.
+ * The second target stays clickable without falsely advertising another E. */
+export function interactionChoices(dialogue: string, vehicle: string, scheme?: ControlScheme) {
+  const choices: InteractionChoice[] = []
+  const interact = keyLabel('interact', scheme)
+  const mount = keyLabel('mount', scheme)
+  if (dialogue) choices.push({action: 'interact', label: dialogue, key: interact})
+  if (vehicle) choices.push({action: 'mount', label: vehicle, key: dialogue && mount === interact ? '点按' : mount})
+  return choices
 }

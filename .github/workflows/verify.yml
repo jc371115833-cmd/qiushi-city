@@ -18,7 +18,7 @@ jobs:
     name: 提交说明、游戏测试和离线打包
     # Playwright 1.57 ships Chromium for Ubuntu 24.04. Recheck the OS when updating it.
     runs-on: ubuntu-24.04
-    # Four entries plus the online/offline lobby took over 17 minutes on software WebGL.
+    # Allow for software WebGL across all published entries and the portable lobby.
     timeout-minutes: 30
     steps:
       - name: 检出变更历史
@@ -44,7 +44,7 @@ jobs:
         working-directory: game
         run: npm ci --no-audit --no-fund
 
-      - name: 校验校园网预览脚本（只访问回环地址）
+      - name: 校验本机预览脚本（只访问回环地址）
         working-directory: game
         run: python3 tools/test_campus_preview.py -v
 

@@ -1,3 +1,4 @@
+import {clickHud} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 
@@ -9,7 +10,7 @@ async function run(touch){
   page.setDefaultTimeout(90000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(/Shader Error|VALIDATE_STATUS|INVALID_FRAMEBUFFER|WebGL: INVALID_|GL_INVALID_/.test(m.text()))errors.push(m.text())})
-  const click=s=>touch?page.locator(s).tap():page.locator(s).click()
+  const click=s=>touch?page.locator(s).tap():clickHud(page.locator(s))
   const key=k=>page.keyboard.press(k)
   const capture=async name=>{
     if(process.env.QIUSHI_SCENERY==='1')await page.screenshot({path:'artifacts/zj-boat-'+size.width+'-'+name+'.jpg',quality:92})
@@ -27,7 +28,7 @@ async function run(touch){
     await page.locator('#action').filter({hasText:'月轮桥廊'}).waitFor()
     await capture('gallery')
     await key('e');await click('#showRiver')
-    assert.equal(await page.locator('#places button:visible').count(),2)
+    assert.equal(await page.locator('#places button[data-row]:visible').count(),2)
     assert.equal(await page.locator('#mapTheme').inputValue(),'钱塘巡桥')
     assert.equal(await page.locator('#mapSpan option').count(),17)
     assert.equal(await page.locator('#mapSpan').inputValue(),'0')
@@ -40,19 +41,19 @@ async function run(touch){
     assert.equal(await page.locator('#mapSpan').inputValue(),'8')
     await capture('river-map')
     await click('[data-id="river"]');await click('#pin')
-    await page.locator('#quest.guiding').filter({hasText:'望江台'}).waitFor()
+    await page.locator('.hud-route').filter({hasText:'望江台'}).waitFor()
     await page.keyboard.down('w')
     try{
-      await page.locator('#location').filter({hasText:'月轮桥廊附近'}).waitFor()
+      await page.locator('#place').filter({hasText:'月轮桥廊附近'}).waitFor()
       await capture('through')
-      await page.locator('#location').filter({hasText:'望江台附近'}).waitFor()
+      await page.locator('#place').filter({hasText:'望江台附近'}).waitFor()
     }finally{await page.keyboard.up('w')}
     await key('m');await click('[data-id="river"]');await click('#travel')
   }else{
     await key('t')
     await page.getByRole('button',{name:'春樱',exact:true}).tap()
     await key('Escape')
-    await click('#minimap');await click('#waters')
+    await click('#map');await click('#waters')
     assert.equal(await page.locator('#mapSpan').inputValue(),'0')
     await page.selectOption('#mapSpan','12')
     assert.match(await page.locator('#map-box strong').innerText(),/16.*望江台/)
@@ -189,7 +190,7 @@ async function run(touch){
     assert.deepEqual(log.surveyed,[log.span])
     await page.reload({waitUntil:'domcontentloaded'})
     await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
-    await click('#begin');await key('j');await click('#survey')
+    await click('#begin');await key('j');await click('[data-task-pick=survey]');await click('#survey')
     assert.match(await page.locator('.trip-data').innerText(),/最佳航迹/)
     assert.ok((await page.locator('.trip-data').innerText()).includes(log.seconds.toFixed(1)))
   }else{

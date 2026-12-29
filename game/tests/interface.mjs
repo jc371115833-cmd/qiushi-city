@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {notices,readAreas} from '../tools/areas.mjs'
 import {startSession} from '../tools/live.mjs'
+import {checkPhoto} from './photo.mjs'
 
 // Exercise the same public controls in Vite and in both production packages.
 // A rotated portrait phone also catches native dialogs that escape the stage.
@@ -27,12 +28,15 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
     const title=passport?'#begin':'#title [data-act=start]'
     const titlePanel=passport?'#start':'#title'
     const radar='.hud-radar'
-    const pauseButton='.hud-tools [aria-label="暂停 Esc"]'
+    const pauseButton=area.id==='yuquan'?'.hud-tools [aria-label="暂停 Esc"]':'#hudPause'
     const pause='.qs-pause:visible'
     const atlas='#atlas'
     const world='dialog[data-world-menu][open]'
     const visible=selector=>at(selector).waitFor()
     const hit=async selector=>{
+      for(const target of selector.split(',')){
+        assert.ok(await at(target).count(),area.id+' 缺少控件 '+target)
+      }
       const covered=await at(selector).evaluateAll(els=>els.filter(el=>{
         const r=el.getBoundingClientRect()
         return !r.width||!r.height||!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -40,10 +44,22 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       assert.deepEqual(covered,[],area.id+' '+selector)
     }
     try{
+      if(lake)await page.addInitScript(()=>localStorage.setItem('qiushi.last-area.1','yuquan'))
       await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined})
       await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
       await at(lake?'[data-boot][hidden]':'[data-boot].done').waitFor({state:'attached',timeout:90000})
       await visible(title)
+      if(lake){
+        // In the analytics package, the survey makes a third footer action.
+        // Wrapping it on a small phone used to cover the resume shortcut.
+        await page.setViewportSize({width:320,height:480})
+        await page.evaluate(()=>document.fonts.ready)
+        await hit('#title [data-home-resume],#title .home-foot button')
+        assert.ok(await at('#title [data-home-resume]').evaluate(el=>
+          el.getBoundingClientRect().bottom<=document.querySelector('#title .home-foot').getBoundingClientRect().top
+        ),'海宁标题页底部的按钮不能遮挡继续上次')
+        await page.setViewportSize({width:390,height:844})
+      }
       if(passport)assert.equal(await at('#choices [data-point]').count(),17)
       else if(mountain)assert.equal(await at('#choices [data-point]').count(),32)
       else assert.ok((await at('#title .seal').textContent()).includes(area.name.replace(/校区$/,'')))
@@ -70,6 +86,13 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await tap('dialog[data-home-sheet][open] button[aria-label="返回主菜单"]')
         await closed('dialog[data-home-sheet][open]')
         await tap('#title [data-home-setup]')
+      }
+      if(area.id!=='yuquan'&&!lake){
+        await page.setViewportSize({width:320,height:480})
+        await hit(mountain?'#begin,#wide,#back':'#inspect,#begin,#wide,#start [data-switch-area]')
+        await page.setViewportSize({width:390,height:844})
+      }
+      if(area.id!=='yuquan'&&!passport&&!lake){
         await visible('#choices button[data-point="0"]')
         await at('#choices button[data-point="0"]').tap({trial:true})
         const reward=at('#looks [data-look="10"]')
@@ -88,6 +111,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await tap(title)
       await closed(titlePanel)
       await visible('.rotated #hud '+radar)
+      assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false,'触屏进入不能锁定鼠标')
       await hit('.hud-radar,.hud-tools [aria-label="暂停 Esc"],.hud-tools [aria-label="拍照 P"]')
       await tap('#clock')
       await visible(world+' [data-world-tab=settings][aria-pressed=true]')
@@ -105,13 +129,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await hit(pause+' .qp-grid button')
       await tap(pause+' [data-act=map]')
       await visible(atlas)
-      if(mountain){
-        await visible('#places [data-id=bridge]')
-        await tap('#places [data-id=bridge]')
-        await at('#map-box strong').filter({hasText:'情人桥'}).waitFor()
-        await at('#travel[aria-label*="情人桥"]').tap({trial:true})
-      }
-      if(!lake)await hit('#landmarkTab,#buildingTab,#fleetTab,[data-map-panel],[data-map-travel],.atlas-close')
+      await hit('#landmarkTab,#buildingTab,#fleetTab,[data-map-panel],[data-map-travel],.atlas-close')
       // A phone held either way may have only 480 × 320 CSS pixels.
       // Check the actual hit target after each landscape layout settles.
       for(const [width,height] of [[480,320],[320,480],[390,844]]){
@@ -122,42 +140,89 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
           const rotated=!!document.querySelector('#stage.rotated,#viewport.rotated')
           return rotated===portrait&&box.clientWidth>w*.78&&box.clientWidth<=w&&box.clientHeight<=h
         },[Math.max(width,height),Math.min(width,height)])
-        await hit(lake?'#atlas header button,#findPlace,#go,#plan':'#atlas .atlas-head button,#atlas #find-open,#map-tools button:not([hidden])')
+        await hit('#atlas .atlas-head button,#atlas #find-open,#map-tools button:not([hidden])')
       }
-      if(lake){
-        await tap('#vehicles')
-        assert.equal(await at('.hn-stops button').count(),10)
-        await tap('#stops')
-        assert.equal(await at('.hn-stops button').count(),17)
-        await at('#findPlace').fill('qszzzz-no-match')
-        assert.ok(await at('#go').isDisabled())
-        await at('#findPlace').fill("Qi'er")
-        await tap('#atlas [data-place=bridge]')
-        await at('.hn-target strong').filter({hasText:'启尔桥'}).waitFor()
-        await tap('#worldTravel')
-      }else{
-        await tap('#buildingTab')
-        await visible('#entryList button >> nth=0')
-        await tap('#fleetTab')
-        await visible('#fleet button >> nth=0')
-        await tap('#landmarkTab')
+      await tap('#buildingTab')
+      await visible('#entryList button >> nth=0')
+      await tap('#fleetTab')
+      await visible('#fleet button >> nth=0')
+      if(lake)assert.equal(await at('#fleet button[data-row]').count(),10)
+      await tap('#landmarkTab')
+      await tap('#find-open')
+      await at('#find-query').fill('qszzzz-no-match')
+      await visible('#find-rows .find-empty')
+      await key('Escape')
+      assert.equal(await at('#find-query').inputValue(),'')
+      await visible('#find-rows [aria-selected=true]')
+      await key('ArrowDown')
+      await key('Enter')
+      await closed('#find-area')
+      await visible('#map-box strong')
+      for(const act of ['zoomIn','zoomOut','locate','mapHome'])await tap('#map-tools [data-act='+act+']')
+      if(mountain){
+        await tap('#places [data-id=bridge]')
+        await at('#map-box strong').filter({hasText:'情人桥'}).waitFor()
+        await at('#map-box [data-act=travel]').tap({trial:true})
+      }else if(lake){
+        assert.equal(await at('#places button[data-row]').count(),17)
         await tap('#find-open')
-        await at('#find-query').fill('qszzzz-no-match')
-        await visible('#find-rows .find-empty')
-        await key('Escape')
-        assert.equal(await at('#find-query').inputValue(),'')
-        await visible('#find-rows [aria-selected=true]')
-        await key('ArrowDown')
-        await key('Enter')
-        await closed('#find-area')
-        await visible('#map-box strong')
-        for(const act of ['zoomIn','zoomOut','locate','mapHome'])await tap('#map-tools [data-act='+act+']')
-        await tap('[data-map-travel]')
+        await at('#find-query').fill("Qi'er")
+        await at('#find-rows [data-row]').filter({hasText:'启尔桥'}).tap()
+        await at('#map-box strong').filter({hasText:'启尔桥'}).waitFor()
+        await at('#map-box [data-act=travel]').tap({trial:true})
       }
+      await tap('[data-map-travel]')
       await visible(world+' [data-world-tab=travel][aria-pressed=true]')
       await key('Escape')
       await closed(world)
       await closed(atlas)
+      await checkPhoto(page,area)
+
+      // A preview must never teleport, accept a task or erase a manual route.
+      await key('m')
+      await visible(atlas)
+      await tap('#landmarkTab')
+      // Directory order changes with progress. Pick a destination outside
+      // the arrival radius so the route stays active after closing the board.
+      const distant=at('#places button[data-row]').filter({has:at('em').filter({hasText:/^\d{3,} m$/})}).first()
+      await distant.tap()
+      await visible('#map-box [data-act=travel]')
+      await tap('#map-box [data-act=route]')
+      await closed(atlas)
+      const tasks='#hud .hud-task:not(.hud-route)'
+      const route='#hud .hud-route'
+      const board='.task-board:visible'
+      await visible(route)
+      await visible(tasks)
+      await hit(tasks+','+route)
+      await tap(tasks)
+      await visible(board)
+      const pick=at(board+' [data-task-pick][aria-pressed=false]').first()
+      await pick.waitFor()
+      const selected=await pick.getAttribute('data-task-pick')
+      await pick.tap()
+      await visible(board+' [data-job="'+selected+'"]')
+      await hit(board+' .tb-actions button:visible')
+      const steps=at(board+' .tb-route')
+      if(await steps.count()){
+        const previous=await steps.evaluate(el=>el.open)
+        await steps.locator('summary').focus()
+        await key('Enter')
+        assert.equal(await steps.evaluate(el=>el.open),!previous,'展开步骤不应接取任务')
+      }
+      await key('Escape')
+      await closed(board)
+      await tap(route)
+      await visible(atlas)
+      await tap('#map-tools [data-act=fitTrip]')
+      await tap('#map-box [data-act=unpin]')
+      await key('Escape')
+      await closed(atlas)
+      await closed(route)
+      await key('j')
+      await visible(board)
+      await key('Escape')
+      await closed(board)
       await page.setViewportSize({width:1024,height:600})
       await closed('.rotated')
       await key('h')
@@ -167,21 +232,22 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await closed(guide)
       if(lake){
         await key('j')
-        await visible('#activity [data-light="0"]')
-        assert.equal(await at('#activity [data-light]').count(),3)
+        await visible(board+' [data-task-pick=bridge]')
+        assert.equal(await at(board+' [data-task-pick]').count(),3)
         await key('Escape')
-        await closed('#activity')
+        await closed(board)
       }else if(mountain){
         await key('j')
-        await visible('#sketchbook')
+        await tap('[data-task-pick=sketch]')
+        await tap('#sketchbook')
+        await visible('#panel [data-house=green]')
         await key('Escape')
         await closed('#shade')
-      }else{
-        await key('i')
-        await visible('#buildingTab[aria-pressed=true]')
-        await key('Escape')
-        await closed(atlas)
       }
+      await key('i')
+      await visible('#buildingTab[aria-pressed=true]')
+      await key('Escape')
+      await closed(atlas)
       await key('Escape')
       await visible(pause)
       await key('k')
@@ -230,7 +296,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         assert.equal(page.url(),url)
       }
       assert.deepEqual(errors,[])
-      console.log('Shared home, controls, maps, pause and resume',area.id)
+      console.log('Shared home, controls, navigation, tasks, camera, pause and resume',area.id)
     }catch(error){
       console.error(area.id,errors,await page.locator('dialog[open],#panel:visible').evaluateAll(bs=>bs.map(b=>[b.id,b.className,b.innerText.slice(0,125)])))
       throw error

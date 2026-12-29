@@ -49,7 +49,7 @@ const commands:Partial<Record<GameAction,string>>={
   hideHud:'hide',full:'full',buildings:'b',pin:'k',view0:'1',view1:'2',view2:'3',jump:' ',
 }
 const other:Record<string,string>={
-  KeyG:'g',KeyL:'l',Enter:'enter',NumpadEnter:'enter',
+  KeyG:'g',KeyL:'l',Digit6:'6',Enter:'enter',NumpadEnter:'enter',
   ArrowLeft:'arrowleft',ArrowRight:'arrowright',ArrowUp:'arrowup',ArrowDown:'arrowdown',
 }
 export function shortcut(code:string,scheme?:ControlScheme){

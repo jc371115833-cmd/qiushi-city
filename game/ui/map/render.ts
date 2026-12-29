@@ -45,3 +45,27 @@ export function legend(c:Ctx,w:number,h:number,k:number,north:number){
   c.fillStyle=yellow;line(c,[[0,-16],[6,4],[0,0],[-6,4]],true);c.fill();c.restore()
   label(c,'N',w-39+Math.sin(north)*24,h-39-Math.cos(north)*24,paper,11)
 }
+
+
+type Ground={x:number,z:number}
+export function routeLine(c:Ctx,pt:(p:Ground)=>Point,from:Ground,ride:Ground[],walk:Ground[],small:boolean,preview:boolean){
+  if(ride.length<2&&walk.length<2)return
+  c.save()
+  c.lineJoin=c.lineCap='round'
+  if(ride.length>1){
+    line(c,[pt(from),...ride.slice(1).map(pt)])
+    c.strokeStyle='#263946';c.lineWidth=small?6:7;c.stroke()
+    if(preview)c.setLineDash([6.6,3.45])
+    c.strokeStyle='#ffdb55';c.lineWidth=small?3:3.1;c.stroke()
+    c.setLineDash([])
+  }
+  if(walk.length>1){
+    line(c,walk.map(pt));c.strokeStyle=ink;c.lineWidth=6;c.stroke()
+    c.setLineDash([2.4,3.3]);c.strokeStyle=lime;c.lineWidth=3.3;c.stroke();c.setLineDash([])
+    const [x,z]=pt(walk[0])
+    marker(c,x,z,small?4:6.6,lime,ink,2)
+    if(!small)label(c,'下车步行',x,z-18,'#93f9d5',12)
+    marker(c,...pt(walk[walk.length-1]),small?3:5.3,lime,ink,2)
+  }
+  c.restore()
+}

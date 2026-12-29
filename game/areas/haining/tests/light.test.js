@@ -4,6 +4,8 @@ import { PlayStats } from '../../../platform/analytics.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { openBook, readBook } from '../src/book.js'
 import { lamps, trace, startLights, solution } from '../src/light.js'
+import { lampBoard } from '../src/tasks.js'
+import { taskBoard } from '../../../ui/tasks/board.ts'
 
 test('灯影三站均有解，提示沿入射光推进，完成后操作冻结', () => {
   assert.deepEqual(lamps.map((board) => board.place), ['bridge', 'clock', 'college'])
@@ -31,6 +33,21 @@ test('穷举所有镜面方向，每关仅一解，光路不会死循环或提�
     }
     assert.deepEqual(wins, [solution(board)])
   }
+})
+
+test('预览别站灯影不写进度，在灯旁可翻镜，三盏齐亮再开放湖桥和纪念卡', () => {
+  const book = { best: Object.freeze([100, 84, 0]) }
+  const here = lampBoard(book, 1, null, true)
+  assert.equal(here.detail.item.id, 'clock')
+  assert.equal(here.detail.actions[0].label, '翻镜')
+  const preview = lampBoard(book, 1, 'college', true)
+  assert.equal(preview.detail.actions[0].label, '快旅')
+  const html = taskBoard(preview)
+  assert.equal(html.match(/data-task-pick=/g).length, 3)
+  assert.match(html, /id="stopRoute"/)
+  assert.doesNotMatch(html, /id="watchLake"|id="card"/)
+  const completed = taskBoard(lampBoard({ best: [100, 84, 40] }, -1, null, true))
+  for (const id of ['watchLake', 'card', 'stopRoute']) assert.ok(completed.includes('id="' + id + '"'))
 })
 
 const ground = { can: (x, z) => x === 307 && z === 322 }

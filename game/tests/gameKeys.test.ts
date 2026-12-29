@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gameKey} from '../platform/gameKeys'
 
-test('四校区按物理键、字母或旧浏览器键码统一识别 WASD 和上下车键',()=>{
+test('七校区按物理键、字母或旧浏览器键码统一识别 WASD 和上下车键',()=>{
   for(const ch of 'WASDEF'){
     const code='Key'+ch
     for(const input of [
@@ -31,4 +31,18 @@ test('方向键、数字 0、Shift 和空格的替代表示不丢失，未知按
   assert.equal(gameKey({keyCode:38}),'ArrowUp')
   assert.equal(gameKey({code:'ControlLeft',key:'Control'}),'ControlLeft')
   assert.equal(gameKey({}),'')
+})
+
+test('camera and dialog shortcuts fall back to labels and legacy virtual keys',()=>{
+  for(const [key,keyCode,code] of [
+    ['+',187,'Equal'],['-',189,'Minus'],['Escape',27,'Escape'],['Enter',13,'Enter'],['/',191,'Slash'],
+  ] as const){
+    assert.equal(gameKey({key}),code)
+    assert.equal(gameKey({keyCode}),code)
+  }
+  assert.equal(gameKey({code:'Unidentified',key:'+',location:3}),'NumpadAdd')
+  assert.equal(gameKey({key:'-',location:3}),'NumpadSubtract')
+  assert.equal(gameKey({which:107}),'NumpadAdd')
+  assert.equal(gameKey({which:109}),'NumpadSubtract')
+  assert.equal(gameKey({code:'KeyP',key:'+'}),'KeyP')
 })

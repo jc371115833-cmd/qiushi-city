@@ -11,7 +11,7 @@
 @container home (orientation:portrait){
   #title #resume{position:relative;left:auto;margin:4px auto 0;display:flex}
 }
-#home button,#hud button{display:inline-flex;align-items:center;justify-content:center}
+#home button{display:inline-flex;align-items:center;justify-content:center}
 #home .home-options button,#home .home-foot button{background:none;border:0;padding:0}
 #setup{background:#091f26aa;backdrop-filter:blur(8px);display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;color:var(--qs-paper);font:500 15px/1.5 var(--qs-font)}
 .trail-card{

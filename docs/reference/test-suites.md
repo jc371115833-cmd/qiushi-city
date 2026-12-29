@@ -4,12 +4,14 @@
 
 从 `game/` 运行 `npm run test:browser -- --list` 查看当前组名。一次可选多个，例如 `npm run test:browser -- finder court`。完整名称由区域 ID 和组名组成，如 `yuquan:court`。省略前缀时选择默认区域玉泉，表中同一组可能覆盖多个问题。
 
+跨校操作另有[界面与取景专项](../how-to/testing.md#多校区变更)。`npm run test:interface` 和 `node tests/photo.mjs` 逐校运行，独立于下方的 `--all` 测试组。
+
 [浏览器注册表](../../game/tools/browser-suites.mjs) 自动发现各区 `areas/<id>/tools/qa/` 下以 `-check.mjs` 结尾的文件。新增专项时用小写英文命名，在下表登记。采样、截图或性能诊断工具保留普通文件名。支持按尺寸或编号筛选的专项应复用 `selectCases`，防止拼错参数却显示成功。多组用空格分开，`--all` 和 `--list` 各自单独使用。
 
 | 改动范围 | 选择的组 | 重点观察 |
 | --- | --- | --- |
 | 校园生活与图书馆 | `campus-life` | 暂停与旅行键、改名、旧键位交谈、图书馆选层，小屏互不遮挡 |
-| 校园大厅与校园生活 | `entrance` | 大厅入校全屏与 Esc 退出、分校造型同步、首次创建角色、36 项调整、拖动、撤销重做、对比、局内与返回大厅编辑、画质和天气、预留校区、玉泉分支剧情与断点恢复、课堂测验、摄影社、宿舍和骑行挑战。另测桌面鼠标环视、菜单停转、方向键、WASD、上下车及文档快捷键冲突。打包测试另外验证离线竖屏 |
+| 校园大厅与校园生活 | `entrance` | 大厅入校全屏与 Esc 退出、分校造型同步、首次创建角色、36 项调整、拖动、撤销重做、对比、局内与返回大厅编辑、画质和天气、预留校区、玉泉分支剧情与断点恢复、课堂测验、摄影社、宿舍和骑行挑战。另测桌面鼠标锁定与释放、Alt、直达链接、拒绝锁定时拖动、菜单停转、方向键、WASD、上下车及文档快捷键冲突。打包测试另外验证离线竖屏 |
 | 西溪校区 | `xixi:adventure` | [拾遗手记](../../game/areas/xixi/tools/qa/adventure-check.mjs)、三站连字成诗、刷新读档和明信片下载 |
 | 华家池校区 | `huajiachi:adventure` | [寻荷手记](../../game/areas/huajiachi/tools/qa/adventure-check.mjs)、三站慢速抓拍、刷新读档和明信片下载 |
 | 之江校区 | `zhijiang:smoke` | [桌面与触屏](../../game/areas/zhijiang/tools/qa/smoke-check.mjs)、单车、楼内漫游、观光车与接管、视角、存点、站号与旧称查找、手记主题与下一站提示、楼门筛选、爬升剖面、找车、台阶前下车、导航与双指缩放、退赛、投篮、外观与地图下载 |

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3, Scene } from 'three'
 import campus from '../src/osm.json' with { type: 'json' }
-import { buildGarage, garageBays, B1, grade, below } from '../src/garage.js'
+import { buildGarage, garageBays, garageHeight, garageSpawn, B1, grade, below } from '../src/garage.js'
+import { createIslandNetwork, islandLand, islandPinHeight } from '../src/navigation.js'
 import { ground } from '../src/grounds.js'
 import { createTraffic } from '../src/traffic.js'
 import { moveWithCollisions } from '../../../engine/avatar/walker.js'
@@ -67,4 +68,27 @@ test('行人可步行上下坡道，地面不能从侧面踏入坡道或穿过�
   p.set(152, 0, 250)
   walk(5, 0)
   assert(p.x < 154.5)
+})
+
+test('自选点跟随 B1 图层，地面同坐标和坡道仍按各自高度规划', () => {
+  const { kit } = setup()
+  const network = createIslandNetwork({
+    data: campus, colliders: kit.colliders, surfaceHeight: ground,
+    permitted: (x, z) => islandLand(campus, x, z),
+  })
+  const [, x, z, , y] = garageSpawn
+  const from = { x, z, y }
+  const pin = under => ({ x: 132, z: 228, y: islandPinHeight(132, 228, under) })
+  const inside = network.itinerary(from, pin(true))
+  assert.ok(inside.complete)
+  assert.ok(inside.path.every(p => network.lower(p) && !network.onRamp(p)))
+  assert.equal(inside.path.at(-1).y, B1)
+  const outside = network.itinerary(from, pin(false))
+  assert.ok(outside.complete)
+  assert.ok(outside.path.some(p => network.onRamp(p)))
+  assert.equal(network.lower(outside.path.at(-1)), false)
+  assert.equal(islandPinHeight(100, 228, true), undefined)
+  for (const under of [true, false]) {
+    assert.equal(islandPinHeight(160, 255, under), garageHeight(160, 255))
+  }
 })

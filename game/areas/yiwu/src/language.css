@@ -117,15 +117,14 @@ html[lang=en] #hud #openMap {
   font: 750 .86em/1 Arial;
 }
 #atlas [data-row] small, #atlas #map-box small { letter-spacing: 0 }
-#atlas #entryList .enter small { white-space: normal; line-height: 1.24 }
+#atlas #entryList [data-row] small { white-space: normal; line-height: 1.24 }
 #atlas button.reference { color: var(--qs-muted) }
 #atlas #entryList b, #atlas #places b, #atlas #fleet b {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.24;
 }
-#atlas #entryList .reference small, #atlas #places .kiteStop small { white-space: normal; line-height: 1.28 }
-#atlas #places .kiteStop small { color: #ffdd84 }
+#atlas #places .kiteStop small { white-space: normal; line-height: 1.28; color: #ffdd84 }
 #atlas #places .kiteLit small { color: var(--qs-mint) }
 
 /* The passport uses the shared task slot. Leave both HUD tool clusters

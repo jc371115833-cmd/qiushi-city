@@ -32,16 +32,16 @@ export function atlasView(name:string,{preview=false,extraMarks=[]}:AtlasOptions
           </div>
         </div>
         <div id="landmarkList" class="atlas-list">
-          <div class="find-caption"><span>${preview?'常用地点 · 选择后预览':'校园导览 · 点选快旅'}</span><span>直线距离</span></div>
+          <div class="find-caption"><span>选择地点预览路线</span><span>直线距离</span></div>
           <div id="places"></div>
         </div>
         <div id="entryPanel" class="atlas-list" hidden>
           <div class="find-bar">${icon('search',19)}<input id="findEntry" type="search" aria-label="查找楼宇或房间" placeholder="搜索楼宇${preview?'':'或房间'}" maxlength="48" autocomplete="off"></div>
-          <div class="find-caption"><span>${preview?'选择楼宇，查看路线':'点楼名进楼 · 或前往门口'}</span></div>
+          <div class="find-caption"><span>${preview?'选择楼宇，查看路线':'选择楼宇预览路线'}</span></div>
           <div id="entryList"></div>
         </div>
         <div id="fleetPanel" class="atlas-list" hidden>
-          <div class="find-caption"><span>${preview?'选择车辆，查看路线':'选车后就近上车 · 行驶车辆临停 10 秒'}</span></div>
+          <div class="find-caption"><span>${preview?'选择车辆，查看路线':'快旅到车旁 · 行驶车辆临停 10 秒'}</span></div>
           <div id="fleet"></div>
         </div>
         <div id="map-box" aria-live="polite"></div>

@@ -13,6 +13,8 @@ import { bindHome, refreshHome, consumeResume, rememberArea } from '../../../ui/
 import { createPauseDialog } from '../../../ui/pause'
 import { createWorldMenu } from '../../../ui/world'
 import { createDisplay } from '../../../ui/roaming/display.js'
+import { createRoamingPhoto } from '../../../ui/photo/roaming'
+import { photoStops } from './navigation.js'
 import { campusDay } from '../../../ui/roaming/day.js'
 import { buildCampus, metres } from './model.js'
 import { buildGround } from './ground.js'
@@ -24,7 +26,7 @@ import { landscape } from './landscape.js'
 import { landmarks } from './landmarks.js'
 import { illuminateLake } from './reflections.js'
 import { showcase } from './showcase.js'
-import { survey, trail } from './camera.js'
+import { survey } from './camera.js'
 import { visitor } from './player.js'
 import { controls } from './input.js'
 import { campusMap } from './map.js'
@@ -71,7 +73,6 @@ async function start() {
   const ornaments = landmarks(land.district, land.kit, model.flagRuns)
   const illuminate = illuminateLake(land.district, land.water)
   const day = campusDay({ scene, ...land, sun, ambient, mobile, profile })
-  const lights = trail(scene, ground)
   const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify)
   const surveyor = survey(camera, canvas, () => {
     $('#home').hidden = !title
@@ -95,7 +96,7 @@ async function start() {
     },
   })
   const active = () => !title && !surveyor.active && !lake.show.active &&
-    !menu.active && !pause.active && !$('#atlas').open && !$('#activity').open
+    !photo.active && !document.hidden && !document.querySelector('dialog[open]')
   function freeze() {
     input.clear()
     player.freeze()
@@ -117,6 +118,7 @@ async function start() {
     day.apply()
     setControlScheme(profile.state.keys)
     player.avatar()
+    if (player.view !== profile.state.camera) player.portrait = null
     player.view = profile.state.camera
     if (title) refreshHome(!!book.visited.length, display.portraitMenu, profile.state.volume)
   }
@@ -125,6 +127,7 @@ async function start() {
     menu.open(tab)
   }
   function titlePage() {
+    photo.close()
     player.stop()
     stats?.exit(performance.now())
     title = true
@@ -162,6 +165,7 @@ async function start() {
     apply()
     stats?.enter(performance.now())
     go(point)
+    input.enter()
     const message = saveWarning(save()) || saveWarning(status)
     if (message) notify(message)
     menu.prompt()
@@ -178,29 +182,23 @@ async function start() {
       distance(player, shore) < 2.8 && ground.clear(player, shore)
   }
   function prompt() {
-    if (player.bike) return { key: 'mount', label: '下车' }
+    if (player.bike) return { dialogue: '', vehicle: '下车' }
     const lamp = player.lamp()
-    if (lamp >= 0) return { key: 'interact', label: lamps[lamp].name }
-    if (atLake()) return { key: 'interact', label: '湖桥映灯' }
-    if (player.canTalk()) return { key: 'interact', label: '和志愿者聊聊' }
-    if (player.nearBike()) return { key: 'mount', label: '骑上单车' }
-    return null
+    const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
+    return { dialogue, vehicle: player.nearBike() ? '骑上单车' : '' }
   }
-  function photograph(label = '') {
+  // The lake show has a scripted camera and its own P shortcut. Keep the
+  // instantaneous clean JPEG here; free-roam photos use the shared album.
+  function photograph(label) {
     try {
-      // A bank cut or a seek may have happened since the last frame.
-      if (lake.show.active) paint(0, false)
-      else { lights(player.route, false); render() }
+      paint(0, false)
       const link = document.createElement('a')
       link.href = canvas.toDataURL('image/jpeg', 0.94)
-      if (link.href === 'data:,') throw Error('empty frame')
-      link.download = '海宁-' + (label || nearest(player).short) + '.jpg'
+      if (link.href === 'data:,') return false
+      link.download = '海宁-' + label + '.jpg'
       link.click()
       return true
-    } catch {
-      if (!lake.show.active) notify('拍照失败，请稍后再试。')
-      return false
-    }
+    } catch { return false }
   }
   function action(id, view) {
     if (id.startsWith('world.')) return world(id.slice(6))
@@ -222,15 +220,23 @@ async function start() {
       case 'travel': case 'settings': case 'character': return world(id)
       case 'weather': return world('settings')
       case 'escape':
+        if (player.portrait) { player.portrait = null; return }
         if (hidden) { hidden = false; $('#hud').hidden = false; return }
         freeze()
         return pause.open()
       case 'missions': return ui.journal()
-      case 'garage': return map.show(undefined, true)
-      case 'buildings': case 'map': return map.show()
-      case 'photo': return photograph()
+      case 'garage': return map.show(undefined, 'fleet')
+      case 'buildings': return map.show(undefined, 'building')
+      case 'map': return map.show()
+      case 'selfie': return player.selfie()
+      case 'photo':
+        if (!active()) return
+        player.draw(0, camera)
+        map.assist(false)
+        return photo.open()
       case 'show': if (active()) lake.start(); return
       case 'perspective': case 'view0': case 'view1': case 'view2':
+        player.portrait = null
         player.view = id === 'perspective' ? (player.view + 1) % 3 : Number(id.at(-1))
         profile.update({ camera: player.view })
         return
@@ -240,7 +246,7 @@ async function start() {
         const site = player.lamp()
         if (site >= 0) return ui.play(site)
         if (atLake()) return lake.start()
-        if (player.greet()) return ui.journal()
+        if (player.canTalk() && player.greet()) return ui.journal()
         if (player.bike || player.nearBike()) return player.mount()
         return
       }
@@ -256,12 +262,17 @@ async function start() {
         if (hidden) $('#toast').hidden = true
     }
   }
-  input = controls(player, active, () => title && !surveyor.active, action, () => profile.state.sensitivity)
+  input = controls(player, active, () => title && !surveyor.active, action, () => profile.state.sensitivity, prompt)
+  const photo = createRoamingPhoto({
+    area, campus: '海宁国际', canvas, camera, hud: $('#hud'), actor: walker.root,
+    mode: () => player.view, portrait: () => !!player.portrait, stops: photoStops,
+    profile, clear: freeze, notify,
+  })
   ui = panels({ player, book, pause: freeze, action, go, choose, finish, preview: (point) => map.show(point) })
-  map = campusMap(model, player, book, ui.open, ui.close, go, route, world)
+  map = campusMap({ scene, ground, model, player, book, open: ui.open, close: ui.close, travel: go, action })
   menu = createWorldMenu({
     area, profile, playing: () => !title, apply, applyPortrait: player.avatar,
-    map: () => map.show(), garage: () => map.show(undefined, true), tasks: ui.journal,
+    map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
     anchor: ui.setup, help: ui.guide, save, leave: titlePage, pause: freeze,
     recallKey: (scheme) => keyLabel('reset', scheme),
     explore: (id) => map.show(byId(id)),
@@ -291,7 +302,7 @@ async function start() {
     if (document.hidden) suspend()
     else last = performance.now()
   })
-  window.addEventListener('pagehide', () => { lake.close(); suspend() })
+  window.addEventListener('pagehide', () => { photo.close(); lake.close(); suspend() })
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return
     pause.close()
@@ -307,6 +318,11 @@ async function start() {
     last = now
     const moving = active()
     if (!title) stats?.update(now, moving)
+    if (photo.active) {
+      photo.frame(render, resized, dt)
+      resized = false
+      return
+    }
     if (moving) {
       sample(now, dt)
       clock.advance(dt, (step) => player.tick(step, input.read(step)))
@@ -323,14 +339,15 @@ async function start() {
     const overview = title || surveyor.active || screening
     day.tick(moving ? dt : 0, screening)
     if (overview) {
+      if (camera.fov !== 56) { camera.fov = 56; camera.updateProjectionMatrix() }
       if (screening) lake.draw(tick)
       else if (!surveyor.active) surveyor.home(elapsed)
       walker.root.visible = false
     } else {
       player.draw(tick, camera)
-      if (now - previousHud >= 90 || previousHud < 0) { update(); map.update(); previousHud = now }
+      if (now - previousHud >= 90 || previousHud < 0) { map.update(now); update(); previousHud = now }
     }
-    lights(player.route, !overview && !hidden, !!player.bike)
+    map.assist(!overview && !hidden && !player.portrait)
     const focus = screening ? lake.focus : surveyor.focus
     const x = focus ? focus.x / metres : title ? 321 : player.x
     const z = focus ? focus.z / metres : title ? 322 : player.z
@@ -361,6 +378,7 @@ async function start() {
   }
   draw(performance.now() + 40)
   window.dispatchEvent(new Event('campus-ready'))
+  $('[data-boot]').classList.add('done')
   $('[data-boot]').hidden = true
 }
 

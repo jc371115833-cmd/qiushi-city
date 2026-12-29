@@ -1,0 +1,62 @@
+import { Guidance } from '../../../gameplay/navigation/guidance.ts'
+import { unavailable } from '../../../engine/navigation/network.ts'
+import { metres } from './model.js'
+import { localPoint } from './streets.js'
+import { lamps } from './light.js'
+import { places, number } from './places.js'
+
+// The terrain solver works in survey units. The atlas, chevrons, camera
+// and shared direction card all measure the same path in metres.
+export const position = ({ x, z }) => ({ x: x * metres, z: z * metres })
+export const waypoint = (site) => ({ ...position(site), id: site.id, label: site.short, radius: 1.7 * metres, site })
+export const journey = (p) => ({ pos: position(p), yaw: p.yaw, vehicle: p.bike, airborne: p.leap.airborne })
+export const photoStops = places.map((p) => [p.short, p.x * metres, p.z * metres, p.yaw])
+
+export function navigation(route, arrived) {
+  // There is only one playable level and the surveyed roads are unnamed.
+  const roads = { strips: { at: () => [] } }
+  const network = {
+    roadMap: () => roads, sameFloor: () => true, parkingVersion: 0, changed: () => false,
+    clear: (from, to, radius) => route.clear(localPoint(from), localPoint(to), radius > 1),
+    itinerary(from, target, body) {
+      const steps = route(localPoint(from), target.site, !!body)
+      if (!steps.length) return unavailable()
+      const at = steps.findIndex((step) => step.dismount)
+      const path = steps.map(position)
+      return {
+        path, complete: true, reason: '',
+        ride: at < 0 ? path : path.slice(0, at + 1),
+        walk: at < 0 ? [] : path.slice(at),
+      }
+    },
+  }
+  return new Guidance(() => network, arrived)
+}
+
+const buildings = new Set(['clock', 'college', 'library', 'hall', 'zjui', 'zje', 'student', 'laitong', 'guantong'])
+const lake = new Set(['bridge', 'north', 'lakeside', 'south'])
+export const groups = ['全部', '灯影', '湖岸', '楼宇', '单车']
+
+export function directoryRows(book, racks) {
+  const row = (site, section) => {
+    const lamp = lamps.findIndex((light) => light.place === site.id)
+    const entry = section === 'building'
+    const hint = site.bike ? '停放 · 到车旁上车' : entry ? '楼前或院落 · 室外参观'
+      : lamp >= 0 ? lamps[lamp].name + (book.best[lamp] ? ' · 已点亮' : ' · 待点亮') : site.note
+    return {
+      site, section, index: site.index, name: site.name, at: position(site), hint,
+      number: site.bike ? undefined : number(site), terms: site.aliases,
+      symbol: site.bike ? 'bike' : entry ? 'gate' : lamp >= 0 ? 'stars' : 'pin',
+      seen: book.visited.includes(site.id),
+    }
+  }
+  const landmark = places.map((s) => row(s, 'landmark'))
+  const building = places.filter((s) => buildings.has(s.id)).map((s) => row(s, 'building'))
+  const fleet = racks.map((s) => row(s, 'fleet'))
+  return {
+    landmark, building, fleet,
+    '全部': [...landmark, ...fleet], '楼宇': building, '单车': fleet,
+    '湖岸': landmark.filter((r) => lake.has(r.site.id)),
+    '灯影': landmark.filter((r) => r.symbol === 'stars' || r.site.id === 'lakeside'),
+  }
+}

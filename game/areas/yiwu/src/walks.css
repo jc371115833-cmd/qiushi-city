@@ -35,7 +35,7 @@
   border-radius: 8px;
 }
 .walkCard strong small { margin-top: 3px; color: #ffe297 }
-.passport .journalActions [data-act=walks] { color: #734327; background: #f9e4af }
+.passport .tb-actions [data-act=walks] { color: var(--qs-mint) }
 #hud #hostPin.companion {
   max-width: min(270px,68cqw);
   line-height: 1.3;

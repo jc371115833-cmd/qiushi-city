@@ -17,7 +17,13 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
   let failed=false
   function check():SaveStatus{
     const current=get(key)
-    if(current===undefined||previous===undefined)return 'blocked'
+    if(current===undefined)return 'blocked'
+    // After a denied first read, only an absent key matches the empty
+    // document this tab opened. Any existing value must be loaded first.
+    if(previous===undefined){
+      if(current!==null)return 'changed'
+      previous=null
+    }
     return previous===current?'ok':'changed'
   }
   function status():SaveStatus{

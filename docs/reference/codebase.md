@@ -9,9 +9,9 @@
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
 | [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
 | [game/assets/](../../game/assets/) | 共用字体、学生模型、面容、贴图、头像及[来源](assets.md)，[目录](../../game/assets/catalog.js)按构建模式选择 |
-| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[场景手势与摇杆](../../game/engine/controls/pointer.ts)、[模拟步长](../../game/engine/timing.ts)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
-| [game/gameplay/](../../game/gameplay/) | [档案](../../game/gameplay/profile.ts)、[跨区旅行](../../game/gameplay/travel.ts)、[履历和盖章](../../game/gameplay/journey.ts)、[追逐与脱离](../../game/gameplay/pursuit.ts) |
-| [game/ui/](../../game/ui/) | [标题与起点](../../game/ui/menu/)、[游玩界面](../../game/ui/hud/)、[地图与搜索](../../game/ui/map/)、[暂停](../../game/ui/pause.ts)、[世界手册](../../game/ui/world.ts)、[舟山等四区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
+| [game/engine/](../../game/engine/) | [按键与动作](../../game/engine/controls.ts)、[场景手势与摇杆](../../game/engine/controls/pointer.ts)、[模拟步长](../../game/engine/timing.ts)、[路网](../../game/engine/navigation/)、[取景](../../game/engine/camera/)、[人物](../../game/engine/avatar/)、[物理](../../game/engine/physics/)、[场景](../../game/engine/scene/)、[车辆](../../game/engine/vehicles/) |
+| [game/gameplay/](../../game/gameplay/) | [档案](../../game/gameplay/profile.ts)、[跨区旅行](../../game/gameplay/travel.ts)、[履历和盖章](../../game/gameplay/journey.ts)、[追逐与脱离](../../game/gameplay/pursuit.ts)、[路线引导](../../game/gameplay/navigation/) |
+| [game/ui/](../../game/ui/) | [标题与起点](../../game/ui/menu/)、[游玩界面](../../game/ui/hud/)、[地图与搜索](../../game/ui/map/)、[任务板](../../game/ui/tasks/)、[取景框与照片](../../game/ui/photo/)、[暂停](../../game/ui/pause.ts)、[世界手册](../../game/ui/world.ts)、[舟山等四区的场景调度](../../game/ui/roaming/loop.js)、[西溪与华家池共用入口](../../game/ui/notebook/play.js) |
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
@@ -62,8 +62,11 @@
 | --- | --- |
 | `version`、`revision` | 格式为 2，每次变更后读回核对。发现未知格式或旧页发生冲突时保留原文，提示刷新 |
 | `look`、`face`、`choice`、`presets` | [衣柜](../../game/engine/avatar/wardrobe.js)使用稳定文本 ID。旧三区造型索引 0–2 不变，玉泉旧档 0–7 对应共享索引 3–10。毕业外套需有毕业巡游成绩 |
+| `portrait` | [形象数据](../../game/platform/identity.ts)含昵称、基础脸和五官等参数。`state.portrait` 保存自定义造型，`profile.portrait` 仅在当前基础脸匹配且启用自定义时生效。换衣服或暂时换脸都要保留原造型 |
 | `keys`、`camera`、`clock`、`autoTime`、`weather`、`season`、`sensitivity`、`volume`、`music` | 镜头在世界档为跟随 0、第一人称 1、远景 2。玉泉在入口换算原来的 0、2、1。自动时钟在保存点采样，点灯临时入夜不写入 |
 | `journey` | [mergeJourney](../../game/gameplay/journey.ts) 合并到访、试驾、收藏及印章。时间取最快，分数取最高。下坡赛先比讲义页数，再比对应局用时。只汇总成绩与索引，照片和回放留在本区 |
+
+旧大厅的 `qiushi.avatar.v1` 和 `qiushi.sky.v1` 只用于读取。缺少 `portrait` 时可导入旧造型，已有的面容选择优先。初始化共享档案时才采用旧天气。保存捏脸时用 `profile.sculpt()` 一次写入共享档案，避免另一页的旧草稿覆盖已保存的新形象。禁用存储后，本页仍可临时使用。
 
 [档案测试](../../game/tests/profile.test.ts)覆盖多窗口、旧档和不可写状态。[旅行测试](../../game/tests/world-trip.mjs)检查换区、取消、写入失败、照片与手记。[跨校往返](../../game/tests/campus-exchange.mjs)还检查自定义脸型、之江存点、校时、义乌语言与护照。回退到 v1.6.0 时保留所有键。旧版看不到新印章，仍可读取各区旧键。
 
@@ -96,7 +99,9 @@
 | `qiushi.avatar.v1`、`qiushi.sky.v1` | [旧角色与天气](../../game/platform/identity.ts) | 首次迁移只读。新昵称、捏脸和天气进入共享档案，保留各校预设与旧选择。换装和捏脸在同一版档案中检查并发冲突 |
 | `qiushi.graphics.v1` | [画面偏好](../../game/platform/graphics.ts) | 标准或高画质，玉泉保留原有流畅与均衡选项。天气仍用共享档案的 weather 字段。 |
 
-进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。写入前的比对也可能受阻。恢复读取后，仍须用原快照校验并重试保存才能出发。发现其他页面改动时优先报告冲突。设置单独写入，不使用进度的原文比对。
+进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。写入前的比对也可能受阻。恢复读取后，仍须用原快照校验并重试保存才能出发。发现其他页面改动时优先报告冲突。玉泉设置单独合并，无法读取时暂停写入，写完读回核对。
+
+首次读档受限时，`undefined` 表示无法读取，`null` 表示空键。独立存档恢复后仅在确认空键时允许首次补存。共享档案会补读先前缺失的旧穿搭、捏脸和时间设置，保留已读取的预设。
 
 ### 哪些值标识同一项内容
 

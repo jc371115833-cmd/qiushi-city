@@ -71,6 +71,17 @@ test('到访只记录十二米内最近一处，遵义北楼和校医院各计�
   assert.equal(nearbyStop(1000, 1000), -1)
 })
 
+test('地下车库只在 B1 计到访，无高度的旧调用仍按原站点编号查询', () => {
+  const i = stops.findIndex(([name]) => name === '地下停车场')
+  const [, x, z, , y] = stops[i]
+  assert.equal(nearbyStop(x, z), i)
+  assert.equal(nearbyStop(x, z, y), i)
+  assert.equal(nearbyStop(x, z, -0.008), -1)
+  assert.equal(nearbyStop(x, z, 24.54), -1)
+  const tower = stops.findIndex(([name]) => name === '启真塔')
+  assert.equal(nearbyStop(stops[tower][1], stops[tower][2], 24.54), tower)
+})
+
 test('精神石题字面朝向锚点，每个直达链接都对应唯一的出生点', () => {
   for (const name of Object.values(starts))
     assert.equal(stops.filter(([s]) => s === name).length, 1)

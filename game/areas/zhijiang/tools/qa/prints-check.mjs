@@ -1,3 +1,4 @@
+import {clickHud,releaseMouse} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 
@@ -9,7 +10,7 @@ async function run(touch){
     hasTouch:touch,isMobile:touch,acceptDownloads:true})
   page.setDefaultTimeout(35000)
   page.on('pageerror',e=>errors.push(String(e)))
-  const click=s=>touch?page.locator(s).tap():page.locator(s).click()
+  const click=s=>touch?page.locator(s).tap():clickHud(page.locator(s))
   const key=s=>page.keyboard.press(s)
   const log=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zhijiang.journal.1')))
   const photo=async name=>{
@@ -19,9 +20,11 @@ async function run(touch){
   const start=async()=>{
     await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
     await click(touch?'#portrait-start':'#begin')
+    if(!touch)await releaseMouse(page)
   }
   const index=async()=>{
-    await click('[data-key="n"]')
+    await click('#missionHub')
+    await click('[data-task-pick=plates]')
     await click('#prints')
   }
   const checkPanel=async()=>{
@@ -32,7 +35,11 @@ async function run(touch){
   await start()
   if(!touch&&capture){
     for(let i=0;i<3;i++){
-      if(i){await key('k');await page.getByRole('button',{name:'出生点',exact:true}).click();await click('#looks [data-look="'+[1,6,3][i]+'"]');await click('#begin')}
+      if(i){
+        await key('k');await page.getByRole('button',{name:'出生点',exact:true}).click()
+        await click('#looks [data-look="'+[1,6,3][i]+'"]');await click('#begin')
+        await releaseMouse(page)
+      }
       await page.waitForTimeout(380)
       await photo('coat'+i)
     }
@@ -119,7 +126,7 @@ async function run(touch){
   await photo('plate-album')
   await click('.printed >> nth=0')
   await page.locator('#keepPrint').waitFor()
-  await click('.close')
+  await click('#panel .close')
   await page.close()
 }
 try{

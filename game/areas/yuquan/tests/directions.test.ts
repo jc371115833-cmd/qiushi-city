@@ -115,3 +115,25 @@ test('a pin across the north fence requires a detour even within the 4.8 m arriv
   assert.ok(g.waypoint)
   assert.ok(remaining(g.p,g.route)>30)
 })
+test('a partial personal route falls back to a bearing and retries when travel becomes possible',()=>{
+  const g=new Game(w)
+  g.travel(xy(25.5,-190),0,true)
+  const search=g.nav.path.bind(g.nav)
+  let tries=0,blocked=true
+  g.nav.path=(a,b,compact)=>{
+    tries++
+    return blocked?[a,xy(25.5,-204)]:search(a,b,compact)
+  }
+  g.showMapTarget(25.5,-270,'路口')
+  assert.equal(g.route.length,0)
+  assert.ok(g.waypoint)
+  for(let i=0;i<150;i++)g.tick(1/60,neutral(0))
+  assert.equal(tries,1)
+  g.p.z-=7
+  for(let i=0;i<40;i++)g.tick(1/60,neutral(0))
+  assert.equal(tries,2)
+  blocked=false
+  for(let i=0;i<435;i++)g.tick(1/60,neutral(0))
+  assert.equal(tries,3)
+  assert.ok(dist(g.route.at(-1)!,g.waypoint)<.1)
+})

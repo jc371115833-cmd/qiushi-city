@@ -17,7 +17,9 @@ export async function collectSurvey(page){
       await hint.filter({hasText:'停稳采样'}).waitFor()
       if(centre)await page.waitForFunction(()=>{
         const arrow=document.querySelector('#missionHub.tracking i')
-        return arrow&&new DOMMatrix(getComputedStyle(arrow).transform).b>0
+        // Crossing the centre puts the target behind us. Its horizontal
+        // component can be exactly zero or either sign on a straight walk.
+        return arrow&&new DOMMatrix(getComputedStyle(arrow).transform).a<0
       })
     }finally{
       await page.keyboard.up(key)
@@ -32,7 +34,7 @@ export async function collectSurvey(page){
 
 export async function collectStation(page,area){
   const board=page.locator('#adventureBoard[open]')
-  await page.locator('#missionHub').click()
+  await page.keyboard.press('j')
   await board.locator('[data-act=start]').click()
   await board.locator('.gameTools .clue').click()
   if(area==='xixi'){
@@ -59,7 +61,8 @@ export async function collectLeaf(page){
   await page.keyboard.press('m')
   await page.locator('#places [data-id=sweetgum]').click()
   await page.locator('#travel').click()
-  await page.locator('#action').filter({hasText:'枫香'}).click()
+  await page.locator('#action').filter({hasText:'枫香'}).waitFor()
+  await page.keyboard.press('e')
   const paper=page.locator('#leafPaper canvas')
   await paper.waitFor()
   const box=await paper.boundingBox()
@@ -72,5 +75,5 @@ export async function collectLeaf(page){
     await page.mouse.up()
   }
   await page.locator('#leafResult').waitFor()
-  await page.locator('.close:visible').click()
+  await page.locator('#panel .close:visible').click()
 }

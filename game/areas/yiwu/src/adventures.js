@@ -2,14 +2,15 @@ import { gameKey } from '../../../platform/gameKeys.ts'
 import { keyLabel, onControlChange } from '../../../engine/controls.ts'
 import { language as locale, tr as text } from './language.js'
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, TorusGeometry, SphereGeometry } from 'three'
-import { icon } from '../../../ui/roaming/widgets.js'
-import { directionMarkers } from './navigator.js'
+import { createTaskDialog } from '../../../ui/tasks/dialog'
+import { nextStation, passportBoard } from './passportBoard.js'
+import { createTracker } from '../../../ui/hud/directions'
+import { passportDestination, radius } from './navigator.js'
 import { cover, play, saveCard, seal } from './games.js'
 import { cityLetters } from './letters.js'
 import './games.css'
 import './walks.css'
 
-const radius = 4.5
 function globeMarker(scene, surfaceHeight) {
   const group = new Group()
   const gold = new MeshBasicMaterial({ color: 0xffd546, toneMapped: false })
@@ -34,35 +35,41 @@ function globeMarker(scene, surfaceHeight) {
   }
 }
 
-export function createAdventures({ passport, hud, travelTo, rides, notify, scene, surfaceHeight, campus, walls, walks, kites }) {
+export function createAdventures({ passport, hud, travelTo, rides, notify, scene, surfaceHeight, walks, kites }) {
   const { story, state, route } = passport
   const location = site => text(site.label, site.labelEn)
   const task = site => text(site.task, site.en)
   const finish = () => text(story.finish, 'All three stamps collected! Save your postcard and see the globe light up at Welcome Plaza.')
   const mark = globeMarker(scene, surfaceHeight)
-  const directions = directionMarkers(scene,campus,walls,surfaceHeight)
   const hub = hud.querySelector('#missionHub')
   const score = hud.querySelector('#score')
-  const arrow = hub.querySelector('i')
-  const hint = hub.querySelector('em')
-  const board = document.createElement('dialog')
-  board.className = 'panel passport'
-  board.id = 'adventureBoard'
-  board.dataset.dismissAction = 'missions'
-  board.setAttribute('aria-labelledby', 'adventureTitle')
-  board.innerHTML = `
-    <div class="bar">
-      <div><small></small><h2 id="adventureTitle"></h2></div>
-      <button data-act="language"></button>
-      <button class="close"><i>${icon('close')}</i></button>
-    </div>
-    <section tabindex="-1"></section>`
-  document.body.append(board)
-  const language = board.querySelector('[data-act="language"]')
-  const page = board.querySelector('section')
+  const track = createTracker(hub, () => locale.english)
+  let destination = null
+  const { board, page, show: showDialog, render } = createTaskDialog('adventureBoard', 'adventureTitle', 'passport')
+  const language = document.createElement('button')
+  language.dataset.act = 'language'
+  board.querySelector('.close').before(language)
+  let selected = nextStation(passport)
   const count = () => state.best.filter(Boolean).length
   let lastPos, elapsed = 0, hold = 0, prompted = false, revisit
 
+  function guide(hint, bearing = 0, local = false) {
+    const goal = passport.goal
+    if (walks.active) {
+      const { route, stage } = walks.state
+      // The companion waits or points back to a missed step. The ordinary
+      // route planner cannot infer that from a destination on the ground.
+      return track({
+        title: route.partner.name, time: Math.min(stage + 1, 2) + '/2',
+        step: stage, total: 2, hint, bearing, local: true,
+      })
+    }
+    const title = goal ? text('护照 · ' + goal.task, task(goal)) : text(story.name, 'Global Passport')
+    track(goal ? {
+      title, hint, bearing, local, step: state.next, total: route.length,
+      time: (state.next + 1) + '/' + route.length,
+    } : { title, hint })
+  }
   function translate() {
     const goal = passport.goal
     hub.lang = board.lang = state.language
@@ -70,16 +77,12 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     hub.dataset.bindingTitle = text(story.name, 'Global Passport')
     hub.title = text(story.name + '（' + key + '）', 'Global Passport (' + key + ')')
     hub.querySelector('kbd').textContent = key
-    hub.querySelector('b').textContent = goal
-      ? text('护照 · ' + goal.task, task(goal))
-      : text(story.name, 'Global Passport')
-    hint.textContent = goal ? location(goal) : text('Global Passport', 'Stamps') + ' · ' + count() + '/3'
+    destination = passportDestination(goal, locale.english)
     if (walks.active) {
       hub.dataset.bindingTitle = walks.label
       hub.title = walks.label + ' (' + key + ')'
-      hub.querySelector('b').textContent = walks.state.route.partner.name + ' · ' + (Math.min(walks.state.stage+1,2)) + '/2'
-      hint.textContent = walks.hint()
-    }
+      guide(walks.hint())
+    } else guide(goal ? location(goal) : text('Global Passport', 'Stamps') + ' · ' + count() + '/3')
     language.textContent = text('English', '中文')
     language.setAttribute('aria-label',language.textContent)
     language.title = text('切换为英文', 'Switch to Chinese')
@@ -90,14 +93,9 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     hold = 0
     prompted = false
     lastPos = null
-    const goal = passport.goal
     mark(null)
-    directions(null)
-    hub.classList.toggle('tracking', !!goal || walks.active)
     hub.classList.toggle('walking', walks.active)
-    arrow.innerHTML = icon(goal || walks.active ? 'arrow' : 'book', 28)
     score.textContent = state.best.reduce((sum, points) => sum + points, 0).toLocaleString('zh-CN')
-    arrow.style.transform = ''
     translate()
   }
   refresh()
@@ -108,13 +106,10 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     board.querySelector('.bar small').textContent = subtitle
     board.querySelector('h2').textContent = title
   }
-  function show(title, subtitle, onLanguageChange) {
+  function show(title, subtitle, onLanguageChange, tasks = false) {
     revisit = onLanguageChange
     language.removeAttribute('aria-keyshortcuts')
-    heading(title, subtitle)
-    if (!board.open) board.showModal()
-    page.focus({ preventScroll: true })
-    board.scrollTop = 0
+    showDialog(title, subtitle, tasks)
   }
   function stamps() {
     return `<ol class="stamps">${route.map((site, i) => `
@@ -132,48 +127,18 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
   const card = () => action('card','保存纪念卡','Save postcard')
   const globe = primary => action('globe','回到地球装置','Visit the globe',primary)
   const close = () => action('close','继续探索','Keep exploring')
-  const next = () => action('jump','直达此站','Travel here',true)
   const journal = primary => action('journal','查看护照','View passport',primary)
   const letters = cityLetters({ show, page, passport, text })
 
-  function open(welcome = false) {
+  function open(welcome = false, index = nextStation(passport), focus = false) {
     if (hud.inert || (!board.open && document.querySelector('dialog[open]'))) return
-    const goal = passport.goal
-    const done = count() === route.length
-    const title = text(story.name,'Global Passport')
-    const subtitle = welcome ? text('迎新志愿者 · 小义','WELCOME TEAM  /  XIAOYI') : `GLOBAL PASSPORT  /  ${count()} OF 3`
-    show(title,subtitle,() => open(welcome))
-    const intro = text(story.intro, 'Help new students find their way. Arrange a call across time zones and put on a light show together.')
-    const guide = goal
-      ? hold >= 0.6
-        ? text('已抵达' + goal.label + '，可以开始交流。','You’re here! Join ' + goal.name + ' to start.')
-        : text('前往' + goal.label + '与 ' + goal.name + ' 会合。在金圈内停稳即可开始。',
-          `Meet ${goal.name} at ${goal.labelEn}. Stop in the gold ring to start.`)
-      : done ? text('通过任意一站都能刷新该站最佳成绩。','Replay the tour to improve your scores.')
-        : text('领取护照后，跟随地面箭头或按 ' + keyLabel('missions') + ' 打开护照直达本站。',
-          'Follow the arrows or reopen this passport (' + keyLabel('missions') + ') to travel to your next stop.')
-    const start = done ? text('重游三站','Replay tour') : count() ? text('继续交流','Resume tour') : text('领取护照','Get passport')
-    page.innerHTML = `
-      <div class="storyCover">
-        ${cover}
-        <h3>${text(story.title,'Welcome to Yiwu')}</h3>
-        <small>GLOBAL WELCOME WEEK</small>
-        <p>${done && !goal ? finish() : (welcome ? text('欢迎来义乌！','') : '') + intro}</p>
-      </div>
-      ${stamps()}
-      <p class="guideText">${guide}</p>
-      <div class="journalActions">
-        <button data-act="walks">${walks.invitation}</button>
-        ${action('letters','四城来信 · '+state.replies.length+'/3','City letters · '+state.replies.length+'/3')}
-        ${done ? card() + globe(false) : ''}
-        ${goal
-            ? action('stop','停止引导','Pause tour') + close() + (hold >= 0.6 ? action('play','开始交流','Join in',true) : next())
-            : `<button class="primary" data-act="start">${start}<i>${icon('arrow')}</i></button>`}
-      </div>
-      <div class="trial">
-        <strong>${text('自由练习','Practice')}</strong>
-        ${route.map((r,i)=>`<button data-act="practice" data-level="${i}">${task(r)}${state.practice[i] ? ' · ' + state.practice[i] : ''}</button>`).join('')}
-      </div>`
+    selected = index
+    const title = text(story.name, 'Global Passport')
+    const subtitle = welcome ? text('迎新志愿者 · 小义', 'WELCOME TEAM  /  XIAOYI') : 'GLOBAL WELCOME WEEK'
+    show(title, subtitle, () => open(welcome, index), true)
+    render(passportBoard(passport, index, {
+      welcome, arrived: hold >= 0.6, key: keyLabel('missions'), walkCount: walks.count,
+    }), focus)
   }
 
   function begin(level, practice) {
@@ -243,6 +208,13 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     if (!button || button.disabled || hud.inert) return
     if (button.classList.contains('close')) return board.close()
     switch (button.dataset.act) {
+      case 'preview': {
+        const index = story.route.indexOf(button.dataset.taskPick)
+        if (index >= 0) open(false, index, true)
+        return
+      }
+      case 'current':
+        return open(false, nextStation(passport), true)
       case 'language': {
         if (!revisit) return
         const saved = locale.toggle()
@@ -275,7 +247,7 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
       case 'play':
         return begin(state.next, false)
       case 'practice':
-        return begin(+button.dataset.level, true)
+        return begin(Number(button.dataset.level ?? selected), true)
       case 'globe':
         board.close()
         return travelTo(0)
@@ -300,12 +272,8 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     if (walks.active) {
       const s = walks.state
       const point = !s.retrace && (s.waiting || s.blocked) ? s.route.guide(s.front) : walks.goal
-      const title = s.route.partner.name+' · '+Math.min(s.stage+1,2)+'/2'
-      if (hub.querySelector('b').textContent !== title) hub.querySelector('b').textContent = title
-      const angle = Math.atan2(point.x-pos.x,pos.z-point.z) - yaw - Math.PI/2
-      arrow.style.transform = 'rotate(' + angle + 'rad)'
       const caption = mode === 2 ? text('切回地面继续','Back to ground') : walks.hint()
-      if (hint.textContent !== caption) hint.textContent = caption
+      guide(caption, Math.atan2(point.x - pos.x, pos.z - point.z) - yaw)
       return
     }
     const goal = passport.goal
@@ -314,9 +282,6 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     mark(goal, elapsed)
     const dx = goal.x - pos.x, dz = goal.z - pos.z
     const distance = Math.hypot(dx,dz)
-    const waypoint = directions(room ? null : pos, goal)
-    const angle = (waypoint ? Math.atan2(waypoint.x - pos.x,pos.z - waypoint.z) : Math.atan2(dx,-dz)) - yaw - Math.PI / 2
-    arrow.style.transform = `rotate(${angle}rad)`
     const stopped = lastPos && Math.hypot(pos.x - lastPos.x, pos.z - lastPos.z) <= dt * 0.35 &&
       Math.abs(rides.vehicle?.speed ?? 0) < 0.35
     lastPos = { x: pos.x, z: pos.z }
@@ -325,9 +290,9 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
     hold = inside && stopped ? hold + dt : 0
     const caption = mode === 2 ? text('切回地面视角继续','Switch to ground view')
       : room ? text('回到室外继续引导','Go outside to continue')
-      : !inside ? `${location(goal)} · ${Math.round(waypoint?.length || distance)} m`
+      : !inside ? `${location(goal)} · ${Math.round(distance)} m`
       : hold < 0.6 ? text('在金圈内停稳','Stop in the gold ring') : text('已抵达 · 点击交流','Tap to join in')
-    if (hint.textContent !== caption) hint.textContent = caption
+    guide(caption, Math.atan2(dx, -dz) - yaw, inside || !!room || mode === 2 || airborne)
     if (hold >= 0.6 && !prompted) {
       prompted = true
       begin(state.next, false)
@@ -348,7 +313,11 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
       </div>`
   }
   return {
-    get goal() { return walks.goal ?? passport.goal },
+    get goal() {
+      if (!walks.active) return destination
+      const { route } = walks.state
+      return { ...walks.goal, id: 'walk-' + route.id, label: route.partner.name, radius: 2.35 }
+    },
     get stamps() { return state.best },
     checkpoint() {
       for (const activity of [passport, walks, kites]) {

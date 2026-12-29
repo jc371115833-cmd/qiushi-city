@@ -1,4 +1,8 @@
-import {collection,places,serviceFloors,type Place} from './campus'
+import {matches,type MapRow,type Section} from '../../../ui/map/directory'
+import {byId,collection,dist,entrance,places,rooms,serviceFloors,type Destination,type Place} from './campus'
+import type {Game} from './game'
+import {route} from './route'
+
 import {address,allActivities,archive,bookDesks,extras,headings,tasks} from './screening'
 import {houses,nextHouse} from './sketches'
 import {goalIds,type Journal} from './journal'
@@ -65,4 +69,76 @@ export function findPlaces(query:string,source:Place[],theme?:Theme){
   const station=term.match(/^(?:#|第)?(\d+)站?$/)
   if(station)return source.filter(p=>places.indexOf(p)+1===Number(station[1]))
   return source.filter(p=>names.get(p.id)?.some(s=>s.includes(term)))
+}
+
+const groups=['全部','地点','楼宇','载具',...themes.map(t=>t.title)]
+const label=(i:number)=>String(i+1).padStart(2,'0')
+const entrances=rooms.map(b=>byId(b.room!))
+
+export function mountainDirectory(game:Game){
+  function list(section:Section,theme?:Theme):MapRow[]{
+    if(section==='fleet'){
+      const nearby:MapRow[]=game.bikes.map((at,index)=>({
+        section,index,at,name:'单车 '+label(index),symbol:'bike',model:'bike',
+        hint:game.riding===index?'骑行中':'可在车旁上车',terms:'自行车 找车',
+      }))
+      nearby.sort((a,b)=>dist(a.at,game)-dist(b.at,game))
+      if(!game.onBike)nearby[0].hint='距离最近 · 导航到车旁'
+      const shuttle:MapRow={section,index:-1,at:byId('gate'),name:'山路观光车',symbol:'car',model:'bus',
+        hint:game.tour?'从正门重新乘坐':'从正门出发 · 自动游览',terms:'巴士 校车 情人桥'}
+      nearby.splice(1,0,shuttle)
+      return nearby
+    }
+    const indoor=section==='building'||!!theme?.doors
+    const suggested=theme?.title==='钱塘巡桥'&&game.plannedSpan?'river':theme?theme.suggest(game.journal):game.station?.id
+    return findPlaces('',indoor?entrances:places,theme).map(p=>{
+      const index=places.indexOf(p)
+      const at=indoor?entrance(p.id):p
+      const floors=serviceFloors[p.id]
+      const name=indoor?at.name!:p.name
+      const hint=indoor?(floors?floors.join(' · B1 '):collection[p.id]??'开放建筑 · 可进楼'):p.note
+      return {section:indoor?'building':'landmark',index,at,name,number:label(index),symbol:indoor?'door':'pin',hint,
+        terms:[p.id,p.note,floors?'负一层':'',p.id==='clock'?'同怀堂':''].join(' '),
+        seen:game.journal.visited.includes(p.id),objective:suggested===p.id}
+    })
+  }
+  function matchesEntry(row:MapRow,query:string){
+    if(row.section==='fleet')return matches(row,query)
+    if(findPlaces(query,[places[row.index]]).length)return true
+    if(/^(?:#|第)?\d+站?$/.test(words(query)))return false
+    return matches(row,query)
+  }
+  function search(query:string,group:string){
+    const theme=themes.find(t=>t.title===group)
+    const section=group==='楼宇'?'building':group==='载具'?'fleet':'landmark'
+    const candidates=list(section,theme)
+    // Exact station names have priority over mentions in another place's
+    // description or the shuttle itinerary (e.g. 情人桥).
+    const named=query.trim()&&section!=='fleet'?findPlaces(query,places,theme):[]
+    const rows=candidates.filter(row=>named.length?named.includes(places[row.index]):matchesEntry(row,query))
+    if(group==='全部'&&query.trim()&&!named.length&&!/^(?:#|第)?\d+站?$/.test(words(query))){
+      // A station and its entrance share a number. Show each destination
+      // once, keeping indoor-only matches such as B1 and fleet aliases.
+      const found=new Set(rows.map(r=>r.index))
+      rows.push(...list('building').filter(r=>!found.has(r.index)&&matchesEntry(r,query)),
+        ...list('fleet').filter(r=>matchesEntry(r,query)))
+    }
+    return rows.sort((a,b)=>Number(!!b.objective)-Number(!!a.objective)||dist(a.at,game)-dist(b.at,game))
+  }
+  return {groups,list,search,matchesEntry}
+}
+
+export function waypoint(row:MapRow):Destination{
+  if(row.section==='building')return entrance(places[row.index].id)
+  if(row.section==='landmark'&&row.index>=0)return places[row.index]
+  return {...row.at,name:row.name}
+}
+
+// Previewing never moves the player, starts a tour or interrupts a task.
+export function plan(game:Game,target:Destination){
+  const drop=game.onBike&&target.cycleEnd
+  const ride=game.room||game.tour||game.checkpoint>=0?[]:
+    route({x:game.x,z:game.z},drop||target,game.onBike)
+  const walk=drop&&ride.length?route(drop,target,false):[]
+  return {ride,walk}
 }

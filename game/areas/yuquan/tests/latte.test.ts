@@ -5,6 +5,28 @@ import {TEA_TIME} from '../src/activities/delivery/errands'
 import {coffee} from '../src/world/dining/dining'
 import {Campus} from '../src/world/campus'
 import {Game} from '../src/game'
+import {GameViewport,resetDragOnTurn} from '../../../platform/viewport'
+
+test('turning a phone ends the pour without spending foam on a stray final line',()=>{
+  const view=new GameViewport(),canvas=new EventTarget(),cup=new LatteArt(freeArt)
+  view.resize(390,844,true)
+  resetDragOnTurn(canvas,()=>cup.lift(),view)
+  canvas.addEventListener('pointermove',()=>cup.move({x:.1,y:0}))
+  canvas.addEventListener('pointerup',()=>cup.move({x:-.7,y:.8}))
+  assert.ok(cup.begin({x:0,y:0}))
+  view.resize(390,806,true)
+  canvas.dispatchEvent(new Event('pointermove'))
+  assert.ok(cup.drawing)
+  assert.equal(cup.strokes[0].length,2)
+  const foam=cup.remaining
+  view.resize(806,390,true)
+  canvas.dispatchEvent(new Event('pointerup'))
+  assert.equal(cup.drawing,false)
+  assert.equal(cup.remaining,foam)
+  assert.ok(cup.begin({x:0,y:.2}))
+  canvas.dispatchEvent(new Event('pointermove'))
+  assert.equal(cup.strokes[1].length,2)
+})
 
 function trace(id:number,jitter=0,reverse=false){
   const r=new LatteArt(id)

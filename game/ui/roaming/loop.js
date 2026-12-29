@@ -1,10 +1,10 @@
-import { $, notify } from './widgets.js'
+import { $ } from './widgets.js'
 
 // One simulation clock for island and notebook maps. Do not advance physics,
 // challenges or analytics behind a native dialog or on a suspended page.
 export function runScene({
-  name, clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
-  update, drawMap, nearbyStop, stopped, entered, cinematic, shutter, ready, english = () => false,
+  clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
+  update, drawMap, nearbyStop, stopped, entered, cinematic, photo, ready,
 }) {
   const clamp = (dt, min, max) => Math.min(max, Math.max(min, dt))
   let previous = performance.now(),
@@ -26,17 +26,21 @@ export function runScene({
     const delta = (now - previous) / 1000
     const dt = clamp(delta, 0.001, 0.1)
     previous = now
-    const paused = document.hidden || !!document.querySelector('dialog[open]')
+    const paused = document.hidden || photo.active || !!document.querySelector('dialog[open]')
     if (entered() && stats) {
       stats.update(now, !paused)
       if (!paused && tick % 10 === 0) {
-        const stop = nearbyStop(pos.x, pos.z)
+        const stop = nearbyStop(pos.x, pos.z, pos.y)
         if (stop !== -1) stats.place(stop)
       }
     }
     if (paused) {
       clock.reset()
       clearInput()
+      if (photo.active && !document.hidden) {
+        photo.frame(render, redraw, dt)
+        redraw = false
+      }
       const title = start.open && start.hasAttribute('data-cover')
       if (!document.hidden && start.open && (redraw || title && !covering)) {
         render()
@@ -55,20 +59,12 @@ export function runScene({
       update(step, elapsed, !hud.inert && !cinematic())
       return !document.querySelector('dialog[open]')
     })
-    const photo = shutter()
-    if (!steps && !photo) {
+    if (!steps) {
       requestAnimationFrame(frame)
       return
     }
     render()
     redraw = false
-    if (photo) {
-      const a = document.createElement('a')
-      a.download = (english?.() ? 'ZJU-' : '浙大' + name + '-') + $('#place').textContent + '.png'
-      a.href = canvas.toDataURL('image/png')
-      a.click()
-      notify(english?.() ? 'Campus photo saved' : '已保存校园照片')
-    }
     if (++tick === 2) {
       if (document.documentElement.classList.contains('failed')) return
       window.dispatchEvent(new Event('campus-ready'))

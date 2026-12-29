@@ -18,13 +18,13 @@
 #welcome h3 {
   color: #ffdc65;
 }
-#welcome p {
+#missionBoard #welcome p {
   font-size: 14px;
   line-height: 1.65;
   color: #f6fbff;
   margin-top: 5px;
 }
-@container missions (max-width: 550px) {
+@container tasks (max-width: 760px) {
   #welcome {
     display: block;
     padding: 14px;
@@ -35,191 +35,7 @@
     height: 52px;
     margin-left: 6px;
   }
-  #welcome p {
+  #missionBoard #welcome p {
     font-size: 13px;
-  }
-}
-#missionBoard {
-  container: missions / inline-size;
-  width: min(980px, 94dvw, calc(100dvw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))));
-  overscroll-behavior: contain;
-  color: #163346;
-  background: #edf4f5;
-}
-/* showModal() moves the board out of the stage's transformed layer. */
-#stage.rotated ~ #missionBoard[open]:not(.task-modal) {
-  position: fixed;
-  inset: 50% auto auto 50%;
-  margin: 0;
-  width: min(980px, 94dvh, calc(100dvh - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom))));
-  max-width: none;
-  max-height: 93dvw;
-  transform: translate(-50%, -50%) rotate(90deg);
-}
-#missionBoard .bar {
-  gap: 10px;
-}
-#missionBoard small {
-  color: #146a72;
-  font-size: 10px;
-}
-#missionBoard strong {
-  color: #146a72;
-  margin-left: auto;
-  font-size: 14px;
-}
-#missionBoard h2,
-#missionBoard h3 {
-  margin: 0;
-}
-#missionBoard h3 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 18px;
-}
-#missionBoard h3 i {
-  background: #dff1ec;
-  color: #146a72;
-  border-radius: 12px;
-  padding: 9px;
-}
-.mission-list {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.mission-list article {
-  padding: 17px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: white;
-  border-radius: 16px;
-  border: 1px solid #cfdee1;
-}
-.mission-list article.current {
-  border-color: #178c84;
-}
-#missionBoard [data-job="beacon"] {
-  background: radial-gradient(ellipse at top right, #246679, transparent 68%), #102e49;
-  color: #fff;
-}
-#missionBoard [data-job="beacon"] p {
-  color: #deedf6;
-}
-#missionBoard [data-job="beacon"] .mission-reward,
-#missionBoard [data-job="beacon"] i {
-  color: #ffdf81;
-}
-#missionBoard [data-job="beacon"] i {
-  background: #ffdf811f;
-}
-.mission-list button:enabled {
-  color: #163346;
-}
-.mission-reward {
-  color: #166966;
-  font-size: 13px;
-  margin-top: auto;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.mission-actions {
-  display: flex;
-  gap: 6px;
-}
-.mission-list button {
-  height: 40px;
-  font-weight: 700;
-  flex: auto;
-  max-height: 40px;
-  padding: 0 8px;
-  border-radius: 11px;
-  background: #ffda48;
-}
-.mission-list button:enabled:hover {
-  background: #ffe576;
-}
-.mission-list button:disabled {
-  color: #5d7077;
-  background: #e7edee;
-  cursor: default;
-}
-#missionAbort {
-  color: #8f3d20;
-  background: #ffede4;
-}
-@container missions (max-width: 699px) {
-  .mission-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container missions (max-width: 850px) {
-  #missionBoard h2 {
-    font-size: 17px;
-    letter-spacing: 0;
-  }
-  #missionBoard strong {
-    font-size: 12px;
-  }
-  .mission-list {
-    gap: 9px;
-  }
-  .mission-list article {
-    padding: 12px;
-    gap: 6px;
-  }
-  #missionBoard h3 {
-    font-size: 16px;
-  }
-  #missionBoard h3 i {
-    padding: 6px;
-  }
-}
-@container missions (max-width: 435px) {
-  .mission-list {
-    grid-template-columns: 1fr;
-  }
-  #missionBoard .bar {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px;
-    margin-bottom: 12px;
-  }
-  #missionBoard strong {
-    margin: 0;
-  }
-  #missionBoard .close {
-    grid-area: 1 / 2 / 3;
-  }
-}
-
-@media (max-height: 540px), (max-width: 540px) {
-  #missionBoard:not(.task-modal) {
-    padding: 10px 12px;
-    border-radius: 16px;
-  }
-  #missionBoard .bar {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin-bottom: 8px;
-    background: inherit;
-  }
-  #missionBoard .mission-list article {
-    gap: 6px;
-    padding: 10px;
-  }
-  #missionBoard .mission-list p {
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  #missionBoard .mission-list button {
-    font-size: 13px;
-    padding-inline: 6px;
-  }
-  #missionBoard footer {
-    margin-top: 8px;
   }
 }

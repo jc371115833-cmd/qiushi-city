@@ -9,7 +9,7 @@ const kinds:Record<Kind,string>={校门:'gate',吃喝:'bowl',服务:'shop',教�
 const symbols:Partial<Record<number,string>>={58:'hospital',151:'hospital',62:'tea',69:'tea',71:'parcel',78:'tea',79:'tea',80:'bowl',81:'shop',83:'shop',43:'flag'}
 
 export class PlaceFinder extends MapDirectory{
-  constructor(game:Game,choose:(row:MapRow)=>void,changed:()=>void){
+  constructor(game:Game,choose:(row:MapRow)=>void,changed:()=>void,travel:()=>void){
     const search=(query:string,group:string):MapRow[]=>searchPlaces(query,group as Group,game.journal.places,game.p)
       .map(({i,kind,seen,distance})=>({
         section:'landmark',index:i,name:PLACES[i].name,at:PINS[i],hint:PLACES[i].zone,
@@ -17,6 +17,9 @@ export class PlaceFinder extends MapDirectory{
       }))
     super({
       groups,search,choose,changed,position:()=>game.p,
+      canTransfer:()=>!(game.active||game.parcels||game.heatLevel||game.swim||game.concert||game.wave||
+        game.aerial||game.rc.open||game.seminar.round||game.hoops),
+      transfer:row=>{choose(row);travel()},
       list:section=>{
         if(section==='landmark')return search('','全部').slice(0,15)
         if(section==='building')return search('','全部')

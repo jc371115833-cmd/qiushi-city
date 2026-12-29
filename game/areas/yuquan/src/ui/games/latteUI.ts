@@ -1,6 +1,6 @@
 import {designs,freeArt,LatteArt,latteBonus,lattePrize,passMark,type Drop} from '../../activities/dining/latte'
 import {roasts} from '../../activities/delivery/errands'
-import {viewport} from '../../../../../platform/viewport'
+import {resetDragOnTurn,viewport} from '../../../../../platform/viewport'
 import type {Game} from '../../game'
 import {coffeeBase,drawCup,saveLatte,center,radius,size} from '../media/latteCup'
 import {icon} from '../../../../../ui/icons'
@@ -115,6 +115,8 @@ export class LattePanel{
       const box=viewport.box(canvas),pt=viewport.point(e)
       return {x:((pt.x-box.left)*size/box.width-center)/radius,y:((pt.y-box.top)*size/box.height-center)/radius}
     }
+    // An old release would otherwise draw one last line in the new frame.
+    resetDragOnTurn(canvas,()=>{if(this.pointer!==null)this.lift()})
     canvas.onpointerdown=e=>{
       if(e.button!==0||this.pointer!==null)return
       if(e.pointerType==='mouse')e.preventDefault()

@@ -1,3 +1,4 @@
+import {expectMouse,releaseMouse} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 import {checkJump,testSupercar} from '../release.mjs'
@@ -33,7 +34,7 @@ try{
   assert.equal(await page.locator('#missionHub kbd').textContent(),'J')
   for(const i of [1,2,0]){await key('c');await mode(i)}
   await key('m')
-  await page.locator('#places button').nth(3).click()
+  await page.locator('#places [data-map-transfer]').nth(3).click()
   await action('上艇')
   assert.equal(await page.locator('#action kbd').textContent(),'F')
   await key('r')
@@ -49,7 +50,7 @@ try{
 
   // Travel and interact synchronously, before the dock prompt has been redrawn.
   await key('m')
-  await page.locator('#places button').first().evaluate(button=>{
+  await page.locator('#places [data-map-transfer]').first().evaluate(button=>{
     button.click()
     for(const type of ['keydown','keyup'])
       window.dispatchEvent(new KeyboardEvent(type,{code:'KeyE',key:'e',bubbles:true}))
@@ -79,7 +80,8 @@ try{
   // A free visit can light the tower but cannot award mission credit.
   await key('i')
   await page.locator('#findEntry').fill('启真塔')
-  await page.locator('#entryList .enter').filter({hasText:'启真塔'}).click()
+  await page.locator('#entryList [data-row]').filter({hasText:'启真塔'}).click()
+  await page.locator('#map-box [data-act=travel]').click()
   await action('登上观景台')
   await key('e')
   await action('切换夜间')
@@ -101,13 +103,16 @@ try{
   await checkJump(page)
   await key('i')
   await page.locator('#findEntry').fill('智海楼')
-  await page.locator('#entryList .enter').filter({hasText:'智海楼·图书馆侧门'}).click()
+  await page.locator('#entryList [data-row]').filter({hasText:'智海楼·图书馆侧门'}).click()
+  await page.locator('#map-box [data-act=travel]').click()
   await place('智海楼')
   for(const [i,name] of [[15,'遵义北楼'],[16,'校医院'],[17,'大学精神石']]){
     await key('m')
-    const row=page.locator('#places button').nth(i)
+    const row=page.locator('#places [data-row]').nth(i)
     assert.match(await row.textContent(),new RegExp(name))
     await row.click()
+    await page.locator('#map-box strong').filter({hasText:name}).waitFor()
+    await page.locator('#map-box [data-act=travel]').click()
     await place(name)
     await mode(i===17?1:0)
   }
@@ -127,7 +132,7 @@ try{
   await key('v')
   await mode(1)
   await key('m')
-  await page.locator('#places button').nth(3).click()
+  await page.locator('#places [data-map-transfer]').nth(3).click()
   await action('上艇')
   assert.equal(await page.locator('#action kbd').textContent(),'E')
   await key('e')
@@ -146,6 +151,13 @@ try{
   await page.locator('#begin').click()
   await place('大学精神石')
   await mode(1)
+  await releaseMouse(page)
+  await key('k')
+  await menu.getByRole('button',{name:'出生点',exact:true}).click()
+  await page.locator('#outfit').click()
+  await page.locator('#start').waitFor({state:'hidden'})
+  await key('w')
+  await expectMouse(page,false)
   await key('3')
   await mode(2)
   await page.goto(url+'?start=kayak',{waitUntil:'domcontentloaded'})

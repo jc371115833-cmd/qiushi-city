@@ -1,3 +1,4 @@
+import {gameKey} from '../../platform/gameKeys'
 import {icon} from '../icons'
 import type {Position} from './projection'
 
@@ -30,7 +31,9 @@ interface DirectorySource{
   choose:(row:MapRow)=>void
   position:()=>Position
   // Optional shortcuts are only for destinations the area can safely enter.
-  transfer?:(row:MapRow,porch:boolean)=>void
+  transfer:(row:MapRow,porch:boolean)=>void
+  canTransfer?:()=>boolean
+  rooms?:boolean
   changed?:(section:Section,rows:MapRow[])=>void
 }
 const sections:Section[]=['landmark','building','fleet']
@@ -93,7 +96,7 @@ export class MapDirectory{
           else this.hide(true)
         }else if(this.entry.value){this.entry.value='';this.drawList()}
         else this.entry.blur()
-      }else if((e.code==='Slash'||e.key==='/')&&e.target!==this.input&&e.target!==this.entry){
+      }else if((gameKey(e)==='Slash'||e.key==='/')&&e.target!==this.input&&e.target!==this.entry){
         e.preventDefault();e.stopImmediatePropagation()
         this.open(true)
       }
@@ -137,22 +140,27 @@ export class MapDirectory{
     const list=byId(container[section])
     let rows=source.list(section,this.entry.value)
     if(section==='building'&&this.entry.value)rows=rows.filter(row=>(source.matchesEntry??matches)(row,this.entry.value))
-    const transfer=source.transfer?' data-map-transfer':''
+    const transfer=source.canTransfer?.()!==false
     list.innerHTML=rows.map((row,i)=>{
       const number=row.number?` data-number="${escapeText(row.number)}"`:''
       const label=row.title?` title="${escapeText(row.title)}"`:''
       const attrs=number+label+(row.model?` data-model="${escapeText(row.model)}"`:'')+(row.status?` data-status="${escapeText(row.status)}"`:'')
       if(row.reference)return `<button class="reference" data-row="${i}"${attrs}>${this.details(row)}</button>`
-      const button=`<button class="${section==='building'?'enter ':''}${row.objective?'objective':''}" data-row="${i}"${attrs}${transfer}>${this.details(row)}</button>`
-      return section==='building'&&source.transfer?`<div>${button}<button class="porch" data-row="${i}" data-map-transfer>${this.label('门口')}</button></div>`:button
+      const preview=`<button data-row="${i}" class="${row.objective?'objective':''}"${attrs}>${this.details(row)}</button>`
+      const action=(op:string,text:string)=>`<button data-map-transfer="${i}" class="${op}" aria-label="${this.label(text)} · ${escapeText(row.name)}" ${transfer?'':'disabled'}>${this.label(text)}</button>`
+      const quick=section==='building'&&source.rooms
+        ? action('enter','进楼')+action('porch','门口')
+        : action('quick','快旅')
+      return `<div class="map-row">${preview}${quick}</div>`
     }).join('')||`<div class="find-empty">${this.label('没有匹配的结果')}</div>`
     list.scrollTop=0
     list.onclick=e=>{
       const button=(e.target as HTMLElement).closest('button')
-      if(!button?.dataset.row)return
-      const row=rows[+button.dataset.row]
-      if(source.transfer&&!row.reference)source.transfer(row,button.classList.contains('porch'))
-      else this.choose(row)
+      if(!button||button.disabled)return
+      const {row,mapTransfer}=button.dataset
+      if(row!==undefined)this.choose(rows[+row])
+      else if(mapTransfer!==undefined&&source.canTransfer?.()!==false)
+        source.transfer(rows[+mapTransfer],button.classList.contains('porch'))
     }
     source.changed?.(section,rows)
   }

@@ -1,13 +1,13 @@
-"""Share the standalone game on the current ZJU WLAN address only."""
+"""Preview the standalone game on this computer only."""
 import gzip
-import ipaddress
 import sys
 import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parents[2] / "release" / "求是之城-双击游玩.html"
-NETWORK = ipaddress.ip_network("10.0.0.0/8")
+HOST = "127.0.0.1"
 PORT = 8765
 MARKER = b"<!-- yuquan-after-class / self-contained -->"
 
@@ -17,8 +17,8 @@ class Preview(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, address, game=GAME):
-        if ipaddress.IPv4Address(address[0]) not in NETWORK:
-            raise ValueError("Expected a 10.x campus address")
+        if address[0] != HOST:
+            raise ValueError("Only 127.0.0.1 is allowed")
         self.game = game
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(24)
@@ -40,7 +40,7 @@ class Preview(ThreadingHTTPServer):
 
     def verify_request(self, request, client):
         request.settimeout(20)
-        return ipaddress.IPv4Address(client[0]) in NETWORK and self.slots.acquire(False)
+        return client[0] == HOST and self.slots.acquire(False)
 
     def process_request_thread(self, request, client):
         try:
@@ -88,11 +88,13 @@ class Page(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: campus_preview.py 10.x.x.x")
+    if len(sys.argv) != 1:
+        raise SystemExit("Usage: campus_preview.py")
     try:
-        with Preview((sys.argv[1], PORT)) as server:
-            print("http://%s:%d/" % server.server_address, flush=True)
+        with Preview((HOST, PORT)) as server:
+            url = "http://%s:%d/" % server.server_address
+            print(url, flush=True)
+            webbrowser.open(url)
             server.serve_forever()
     except KeyboardInterrupt:
         pass

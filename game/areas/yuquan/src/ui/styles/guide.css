@@ -27,7 +27,6 @@ button.setting:hover{color:var(--sun)}
   .stats{gap:7px 16px}
   .pick-ride{font-size:13px}
   .locker{gap:10px}
-  .cover-job .actor{right:-2%;bottom:0}
   .job-values{gap:16px}
 }
 @container (max-height:630px) or (max-width:760px){
@@ -40,22 +39,8 @@ button.setting:hover{color:var(--sun)}
   .book header strong{font-size:20px}
   .btn{font-size:14px;padding:8px 12px;min-height:38px}
   .button-row{gap:7px}
-  .jobs{grid-template-columns:minmax(202px,.7fr) 1.44fr;gap:15px}
-  .list-job{gap:9px;padding:9px 10px}
-  .list-job>.rank,.list-job em{display:none}
-  .list-job b{font-size:14px}
-  .list-job>i{width:31px;height:31px}
-  .list-job svg{height:17px;width:17px}
   #panel h2{font-size:22px}
-  .cover-job{min-height:105px;padding:16px 18px}
-  .cover-job .actor{width:129px;bottom:-8%;right:4%}
-  .cover-job h2{margin:4px 0}
-  .job-text{padding:15px 18px 0;font-size:14px}
-  #panel .job-text p{font-size:14px;line-height:1.75}
-  .job-text .quote{margin-bottom:10px}
   .job-values{margin:13px 0 7px;font-size:14px}
-  .job-detail .button-row{padding:14px 18px 18px}
-  .job-detail .primary{min-width:114px}
   .rides{grid-template-columns:minmax(212px,.77fr) 1fr}
   .subnav{gap:9px;margin:0 0 12px}
   .subnav button{font-size:14px;padding:8px 14px}
@@ -74,9 +59,8 @@ button.setting:hover{color:var(--sun)}
   .setting{gap:9px}
 }
 @container (max-height:580px) and (orientation:landscape){
-  .ride-preview .button-row,.job-detail .button-row{position:sticky;bottom:0;z-index:2;background:#1c3441;box-shadow:0 -8px 9px #122c3729}
+  .ride-preview .button-row{position:sticky;bottom:0;z-index:2;background:#1c3441;box-shadow:0 -8px 9px #122c3729}
   .ride-preview .button-row{padding:9px 0 0;margin:0 -3px -4px}
-  .job-detail .button-row{padding:10px 17px 12px}
   .finish{padding:16px 21px}
   .finish>b{height:49px;width:49px}
   .result-body{padding:16px 21px;font-size:15px}
@@ -91,17 +75,6 @@ button.setting:hover{color:var(--sun)}
   .subnav{overflow:auto;gap:5px;touch-action:pan-x}
   .subnav button{padding:9px 13px;font-size:14px}
   .subnav svg{display:none}
-  .jobs{display:flex;flex-direction:column;gap:12px;height:auto}
-  .job-column{flex-shrink:0}
-  .job-heading{margin:0 0 9px;font-size:14px}
-  .job-heading span{font-size:19px}
-  .job-list{flex-direction:row;overflow:auto;touch-action:pan-x;scrollbar-width:none;padding:0 0 4px}
-  .list-job{min-width:145px}
-  #panel .list-job small{font-size:11px}
-  .job-detail{overflow:visible}
-  .job-detail .cover-job{border-radius:14px 14px 0 0}
-  .cover-job .actor{width:120px;right:0;bottom:-4%}
-  .cover-job h2{font-size:20px!important}
   .rides{display:flex;flex-direction:column;height:auto;min-height:auto;gap:14px}
   .ride-select{display:flex;padding:0 0 3px;flex-shrink:0;overflow:auto;scrollbar-width:none;touch-action:pan-x}
   .pick-ride{width:116px;flex:none}
@@ -125,7 +98,5 @@ button.setting:hover{color:var(--sun)}
 }
 @container (max-width:350px){
   .book nav button{font-size:12px}
-  .cover-job .actor{width:90px}
-  .pill{font-size:12px}
   .subnav button{font-size:12px;padding:8px 10px}
 }

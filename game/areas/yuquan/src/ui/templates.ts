@@ -1,3 +1,4 @@
+import {photoMarkup} from '../../../../ui/photo/view'
 import {hudShell} from '../../../../ui/hud/shell'
 import {atlasView} from '../../../../ui/map/atlas'
 import {airMarkup} from './games/airUI'
@@ -51,19 +52,12 @@ export const shell=`
       preview:true,extraMarks:[['委托','#ffa55a'],['纪念章','#ffba3b'],['猫','#ffa4d1'],['约位','#ffda90']]
     })}</div>
   </section>
-  <section id="photo" class="layer" hidden>
-    <div class="viewfinder"><i></i><i></i><i></i><i></i><b></b></div>
-    <div class="lens-info">${icon('camera')} 玉泉相机 <small id="focal"></small></div>
-    <div id="photo-target"></div><div id="photo-help">拖动取景 · 滚轮调距 · 空格拍照</div>
+  ${photoMarkup('玉泉',`
     <div id="spring-tools" hidden>
       <button data-act="springPose" title="切换动作（E）">${icon('person',18)}<span id="photo-pose"></span><kbd>E</kbd></button>
       <button data-act="springLight" title="切换光线（T）">${icon('sun',18)}<span id="photo-light"></span><kbd>T</kbd></button>
       <button data-act="springWind" title="吹起花瓣（R）">${icon('stars',18)}起风<kbd>R</kbd></button>
-    </div>
-    <div id="photo-tools">${action('avatar','显示或隐藏人物','person')}${action('photoMinus','广角','minus')}${action('photoPlus','长焦','plus')}<button class="shutter" data-act="snap" aria-label="拍照"></button></div>
-    <div class="photo-exit">${action('photoBack','退出相机','close')}</div>
-  </section>
-  <section id="album" class="layer" hidden></section>
+    </div>`)}
   <div id="curtain" hidden><div>毕业快乐<small>YUQUAN · AFTER CLASS</small></div><aside><button data-act="groupSave">${icon('download')} 保存合影</button></aside><button class="btn" data-act="skip">跳过</button></div>
   <div id="hint"></div>
   <div id="fade"></div>

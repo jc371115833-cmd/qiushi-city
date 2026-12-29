@@ -28,7 +28,6 @@ h1,h2,h3,h4,p{margin:0}
 .tool{width:42px;height:42px;display:grid;place-items:center;color:white;background:#10202dbe;backdrop-filter:blur(10px);border-radius:50%;border:1px solid #ffffff3b;box-shadow:0 3px 12px #0c12142b;pointer-events:auto}
 .tool:hover{background:#ffdd55;color:var(--coal);border-color:transparent}
 kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/1 Arial,'Microsoft YaHei',sans-serif;min-width:23px;height:23px;padding:0 5px;background:#eff5f3;color:#112531;border-radius:4px;border-bottom:2px solid #a6b8b9;flex-shrink:0}
-.photo-exit{position:absolute;top:var(--safe-t);right:var(--safe-r);display:flex;gap:11px;align-items:center}
 @keyframes appear{from{opacity:0}to{opacity:1}}
 @keyframes slip{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes callin{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -36,8 +35,6 @@ kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/
 @keyframes title-in{0%{opacity:0;transform:translate(-50%,7px)}12%,74%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-7px)}}
 @keyframes boom{from{transform:scale(1.19);opacity:.32}to{transform:scale(1);opacity:1}}
 /* In-world interface */
-#photo{pointer-events:none}
-#photo button{pointer-events:auto}
 #hud.greeting>:not(.hud-tools),#hud.greeting .hud-tools>:not(div.tools),#hud.greeting .tools button:not([data-act=pause]){display:none}
 #hud.greeting [data-act=pause]{opacity:.63}
 .progress-line{height:4px;display:block;width:100%;background:#ffffff26;margin-top:8px;border-radius:10px;overflow:hidden}

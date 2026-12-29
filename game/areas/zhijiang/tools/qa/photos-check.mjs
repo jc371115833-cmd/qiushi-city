@@ -1,3 +1,4 @@
+import {expectMouse} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 
@@ -11,8 +12,18 @@ try{
   const click=s=>page.locator(s).click()
   const book=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zhijiang.journal.1')))
   await page.goto(url,{waitUntil:'domcontentloaded'})
-  await click('#begin');await page.keyboard.press('j')
-  await click('#album')
+  await click('#begin')
+  await expectMouse(page,true)
+  await page.keyboard.press('6')
+  await page.locator('#selfie[aria-pressed=true]').waitFor({state:'attached'})
+  await expectMouse(page,false)
+  await click('#shot')
+  await page.locator('#photo').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#photo').waitFor({state:'hidden'})
+  await page.keyboard.press('1')
+  await page.keyboard.press('j')
+  await click('[data-task-pick=photos]');await click('#historicAlbum')
   const ids=await page.locator('[data-photo]').evaluateAll(list=>list.map(b=>b.dataset.photo))
   assert.equal(ids.length,6)
   assert.equal(await page.locator('.exposures canvas').count(),6)
@@ -80,7 +91,7 @@ try{
   assert.equal(await file.failure(),null)
   if(process.env.QIUSHI_SCENERY==='1')await file.saveAs('artifacts/zj-v-folio.png')
   await page.reload({waitUntil:'domcontentloaded'})
-  await click('#begin');await page.keyboard.press('j');await click('#album')
+  await click('#begin');await page.keyboard.press('j');await click('[data-task-pick=photos]');await click('#historicAlbum')
   assert.match(await page.locator('.summary').innerText(),/六处齐备/)
   assert.equal(await page.locator('.exposures b').count(),6)
   if(process.env.QIUSHI_SCENERY==='1')await page.screenshot({path:'artifacts/zj-v-album.jpg',quality:91})
@@ -88,8 +99,8 @@ try{
   await click('#showFolio')
   assert.ok(await poster()===proof,'读档后可重建同一张插画')
   await click('#backToAlbum');await click('#returnJournal')
-  await page.locator('#album').waitFor()
-  await click('#sketchbook')
+  await page.locator('[data-task-pick=photos]').waitFor()
+  await click('[data-task-pick=sketch]');await click('#sketchbook')
   const snap=async name=>{
     if(process.env.QIUSHI_SCENERY==='1')await page.screenshot({path:'artifacts/zj-v-'+name+'.jpg',quality:92})
   }
@@ -130,7 +141,7 @@ try{
   assert.match(downloaded.suggestedFilename(),/月轮山居图\.png$/)
   assert.equal(await downloaded.failure(),null)
   await page.reload({waitUntil:'domcontentloaded'})
-  await click('#begin');await page.keyboard.press('j');await click('#sketchbook')
+  await click('#begin');await page.keyboard.press('j');await click('[data-task-pick=sketch]');await click('#sketchbook')
   await click('#panorama')
   assert.ok((await panorama()).png===strip.png,'五座山居的立面读档后仍能重绘')
   assert.deepEqual((await book()).photos,ids)

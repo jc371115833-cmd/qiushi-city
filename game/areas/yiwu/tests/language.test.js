@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { passportDestination, englishInstruction, radius } from '../src/navigator.js'
+import { nextStation, passportBoard } from '../src/passportBoard.js'
+import { taskBoard } from '../../../ui/tasks/board.ts'
+import { photoFilename } from '../../../ui/photo/card.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { createLanguage, language, compactStation, objectName, stationName } from '../src/language.js'
 import { createPassport, timetable, available, partners, welcomeDesk } from '../src/gameRules.js'
@@ -156,6 +160,62 @@ test('跨城连线按当地整小时换算，义乌首轮 17 至 18 点覆盖三
     assert.ok(available(yiwuTime,p))
     assert.ok(!available(p.to-p.offset,p))
   })
+})
+
+test('切换双语护照导航不会改动旧记录、到达半径或目标坐标', () => {
+  const p = start({ value: '{"best":[80,0,0],"next":1,"language":"en"}' })
+  const saved = structuredClone(p.state)
+  const zh = passportDestination(p.goal, false)
+  const en = passportDestination(p.goal, true)
+  assert.equal(zh.label, '图书馆')
+  assert.deepEqual(en, { ...zh, label: 'Library' })
+  assert.equal(en.radius, radius)
+  assert.equal(passportDestination(null, true), null)
+  assert.deepEqual(p.state, saved)
+  const turn = { kind: 'right', text: '12 m 后右转', gap: 11.8, remaining: 67 }
+  assert.deepEqual(englishInstruction(turn), { ...turn, text: 'Turn right in 12 m' })
+  assert.equal(englishInstruction({ kind: 'left', gap: 3 }).text, 'Turn left')
+  assert.equal(englishInstruction({ kind: 'bearing' }).text, 'Follow the bearing')
+  const photo = { campus: 'Yiwu', name: en.label, area: 'yiwu', time: '17:06', english: true }
+  assert.equal(photoFilename(photo, true), 'Qiushi City-Yiwu-Library-1706-postcard.jpg')
+  assert.equal(photoFilename(photo, false), 'Qiushi City-Yiwu-Library-1706.png')
+})
+
+test('护照卡板的双语预览不接取、不改站，保留三枚印章、来信与抵达动作', () => {
+  const p = start({ value: '{"language":"en"}' })
+  const board = (index = nextStation(p), arrived = false) => {
+    const saved = structuredClone(p.state)
+    const html = taskBoard(passportBoard(p, index, { arrived, welcome: false, key: 'J', walkCount: 2 }))
+    assert.deepEqual(p.state, saved)
+    assert.equal((html.match(/data-task-pick=/g) ?? []).length, 3)
+    assert.equal((html.match(/class="seal"/g) ?? []).length, 3)
+    assert.equal((html.match(/ collected"/g) ?? []).length, saved.best.filter(Boolean).length)
+    assert.match(html, /data-act="letters"/)
+    assert.match(html, /data-act="walks"/)
+    assert.match(html, p.state.language === 'en' ? /Campus walks · 2\/3/ : /伙伴同行 · 2\/3/)
+    if (p.state.language === 'en') assert.doesNotMatch(html, /[㐀-鿿]/)
+    return html
+  }
+  assert.match(board(), /data-act="start"/)
+  assert.match(board(2), /data-job="tower"/)
+  assert.match(board(2), /data-act="practice"/)
+  assert.doesNotMatch(board(2), /data-act="(?:start|jump|play)"/)
+  assert.ok(p.guide(true))
+  for (const [i, stop] of p.route.entries()) {
+    assert.equal(nextStation(p), i)
+    assert.match(board(), /data-act="jump"/)
+    assert.match(board(i, true), /data-act="play"/)
+    assert.match(board((i + 1) % 3), /data-act="current"/)
+    assert.equal(p.goal, stop)
+    assert.ok(p.win(80 + i, i, false))
+    assert.equal(p.reply(i, stop.thanks), 'saved')
+  }
+  assert.match(board(), /City letters · 3\/3/)
+  assert.match(board(), /data-act="card"/)
+  assert.match(board(), /data-act="globe"/)
+  assert.ok(p.toggleLanguage())
+  assert.match(board(), /重游三站/)
+  assert.match(board(), /四城来信 · 3\/3/)
 })
 
 test('共享地图区分 17 站和校图 22 楼，切换语言后保留入口索引与外观定位',()=>{

@@ -1,5 +1,6 @@
 import {bindHome,homeMarkup,openHomeSheet,refreshHome} from '../../../ui/menu/home'
 import {notice,version} from '../../../platform/distribution'
+import {gameKey} from '../../../platform/gameKeys'
 import {keyAction,skipShortcut} from '../../../engine/controls'
 import {faces,looks} from '../../../engine/avatar/wardrobe.js'
 import type {WorldTab} from '../../../ui/world'
@@ -22,7 +23,7 @@ export function downloadMap(){
 function credits(){
   const panel=openHomeSheet('制作与来源')
   panel.insertAdjacentHTML('beforeend',`
-    <p>GTA：求是之城 v${version} · 浙江大学之江校区</p>
+    <p>GTA：求是之城 v${version} · 浙江大学之江校区 · 由 ljy6978 与项目贡献者制作，原创代码和插画采用 MIT 许可。</p>
     <p>地理数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>，改编数据遵循 ODbL 1.0。地形高度、楼层、桥廊与巡桥航线为游戏设计，不能用于现实导航。</p>
     <button data-download>下载之江地图数据</button> <a download="YUQUAN.txt">保存许可全文</a>`)
   panel.querySelector<HTMLButtonElement>('[data-download]')!.onclick=downloadMap
@@ -192,7 +193,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
       if(e.key==='Escape'){e.preventDefault();get('back').click()}
       return
     }
-    const command=keyAction(e.code)
+    const command=keyAction(gameKey(e))
     if(command&&['character','travel','weather','how','full'].includes(command)){
       e.preventDefault();act(command)
     }

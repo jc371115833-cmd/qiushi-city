@@ -1,12 +1,13 @@
+import {gameKey} from '../../../platform/gameKeys'
 import {atlasView} from '../../../ui/map/atlas'
-import {MapDirectory,type MapRow,type Section} from '../../../ui/map/directory'
+import {MapDirectory,type MapRow} from '../../../ui/map/directory'
 import {keyAction,skipShortcut} from '../../../engine/controls'
-import {byId,collection,dist,entrance,places,rooms,serviceFloors,type Place,type Destination,type Point} from './campus'
+import {byId,collection,dist,passable,places,serviceFloors,type Place,type Destination,type Point} from './campus'
 import {reliefProfile} from './navigation'
 import type {Game} from './game'
 import type {campusMap} from './map'
 import {get} from './hud'
-import {findPlaces,themes} from './directory'
+import {mountainDirectory,plan as routePlan,themes,waypoint} from './directory'
 import {covered} from './voyage'
 import {spanOptions} from './river-chart'
 import {crossing} from './river-route'
@@ -37,8 +38,6 @@ function gradient(path:Point[],target:Point,game:Game){
       <polyline points="${plot}" stroke="#70e1bf" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/>
     </svg><small>${text}</small></div>`
 }
-const openBuildings=rooms.map(b=>byId(b.room!))
-const number=(p:Place)=>String(places.indexOf(p)+1).padStart(2,'0')
 function buildingHint(p:Place){
   return serviceFloors[p.id]?.join(' / ')??collection[p.id]??'一层'
 }
@@ -53,7 +52,7 @@ function directions(p:Place){
 export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions:AtlasActions){
   const atlas=document.createElement('dialog')
   const book=game.journal
-  atlas.id='atlas'
+  atlas.id='atlas';atlas.dataset.qsUi=''
   atlas.setAttribute('aria-label','之江校园地图')
   atlas.innerHTML=atlasView('之江导览',{preview:true,extraMarks:[['存点','#fa9554']]})
   document.body.append(atlas)
@@ -72,13 +71,11 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   const paper=board.parentElement!
   paper.insertAdjacentHTML('beforeend',`<div class="trail-actions">
     <button id="mark">存点</button><button id="recall">回存点</button>
-    <button id="clear">取消导航</button><button id="waters">巡桥水域</button>
+    <button id="waters">巡桥水域</button>
   </div>`)
-  let requested:Place|undefined,visible:Place[]=[],selected:MapRow|undefined
-  const sheet=map.attach(board,p=>{
-    const row=rows.find(r=>r.index===places.indexOf(p)&&r.section!=='fleet')
-    if(row)choose(row)
-  })
+  const sheet=map.attach(board)
+  const source=mountainDirectory(game)
+  let requested:Place|undefined
   let rows:MapRow[]=[]
   const theme=()=>themes.find(t=>t.title===selectTheme.value)
   const plan=get<HTMLSelectElement>('mapSpan')
@@ -113,25 +110,9 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
     directory.reset()
   }
   plan.onchange=()=>{setSpan(Number(plan.value));sheet.river()}
-  function stop(p:Place,building=false,objective=false):MapRow{
-    return {name:number(p)+'　'+p.name,section:building?'building':'landmark',index:places.indexOf(p),
-      hint:building?buildingHint(p):objective?'下一站':p.note.split(/[，。]/)[0],
-      symbol:building?'door':'pin',at:building?entrance(p.id):p,seen:book.visited.includes(p.id),objective}
-  }
-  function list(section:Section):MapRow[]{
-    if(section==='fleet'){
-      const bikes=game.bikes.map<MapRow>((bike,index)=>({
-        name:'单车 '+String(index+1).padStart(2,'0'),section,index,at:bike,symbol:'bike',
-        hint:game.riding===index?'骑行中':[...places].sort((a,b)=>dist(a,bike)-dist(b,bike))[0].name+'附近',
-      })).sort((a,b)=>dist(game,a.at)-dist(game,b.at))
-      return [{name:'山路观光车',section,index:-1,at:byId('gate'),symbol:'car',hint:'正门 → 情人桥 · 可接管'},...bikes]
-    }
-    if(section==='building')return openBuildings.map(p=>stop(p,true))
-    const t=theme(),suggested=t?.title==='钱塘巡桥'&&game.plannedSpan?'river':t?.suggest(book)
-    return findPlaces('',places,t).map(p=>stop(p,!!t?.doors,p.id===suggested))
-  }
   function close(){
     sheet.full=false
+    directory.hide(true)
     if(atlas.open)atlas.close()
     get('hud').inert=false
     get('world').focus({preventScroll:true})
@@ -151,85 +132,115 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
       if(active)button.scrollIntoView({block:'nearest'})
     }
   }
-  function choose(row:MapRow,focus=false){
-    selected=row
+  function fit(){
+    const {selected,preview}=sheet
+    const goal=selected?waypoint(selected):game.target??game.station
+    if(!goal)return
+    const path=preview?.ride??map.guide.line
+    if(path.length<2||dist(game,goal)<14)sheet.focus(goal,2.65)
+    else sheet.fitRoute([...path,...(preview?.walk??[])])
+  }
+  function clearSelection(){
+    sheet.selected=sheet.preview=undefined
+    const goal=game.target??game.station
+    atlas.querySelector<HTMLButtonElement>('[data-act=fitTrip]')!.hidden=!goal
+    box.innerHTML=`<div class="map-intro"><strong></strong><small>拖动浏览 · 缩放查看细节 · 点地图选目的地</small></div>
+      ${game.goal?'<div class="button-row"><button data-act="unpin">取消导航</button></div>':''}`
+    box.querySelector('strong')!.textContent=goal?'导航至 · '+(goal.name??'下一站'):'之江校区'
+    for(const button of atlas.querySelectorAll('[data-row][aria-pressed=true]'))button.setAttribute('aria-pressed','false')
+  }
+  function transfer(row:MapRow,porch=false){
+    if(row.reference||row.section!=='fleet'&&row.index<0)return
+    close()
+    if(row.section==='fleet'){
+      if(row.model==='bus')actions.tour()
+      else actions.ride(row.index)
+      return
+    }
+    const building=row.section==='building'
+    actions.travel(places[row.index],building)
+    if(building&&!porch&&game.enter())actions.notify('已进入'+game.interior+' · 按 G 前往活动点')
+  }
+  function choose(row:MapRow,focus=true){
     const building=row.section==='building',fleet=row.section==='fleet'
     const p=fleet?undefined:places[row.index]
-    const dest:Destination=row.at,goal=game.onBike&&dest.cycleEnd||dest
-    const path=sheet.highlight(goal,p,visible,focus)
+    const dest=waypoint(row),preview=routePlan(game,dest)
+    sheet.selected=row;sheet.preview=preview
+    atlas.querySelector<HTMLButtonElement>('[data-act=fitTrip]')!.hidden=false
     const note=p?(building?directions(p):p.note):row.hint
-    const direct=fleet?row.index<0?'乘车':'骑上单车':building?'到门口':'直达'
+    const tag=(row.number?row.number+' · ':'')+row.name
+    const bus=row.model==='bus'
+    const direct=fleet?bus?'乘坐':'骑上单车':building?'到门口':'快旅'
     const canGuide=game.checkpoint<0&&(!fleet||!game.onBike||row.index<0)
-    const tag=p&&building?dest.name:row.name
-    box.innerHTML=`<div><strong>${row.objective?'下一站 · ':''}${tag}</strong>
+    const quick=!row.reference&&(fleet||!!p)
+    const trail=preview.walk.length?[...preview.ride,...preview.walk.slice(1)]:preview.ride
+    box.innerHTML=`<div class="map-intro"><strong>${row.objective?'下一站 · ':''}${tag}</strong>
       <small class="trail-note">${note}</small></div>
-      ${gradient(path,goal,game)}
-      ${game.checkpoint>=0?'<small>直达会中止当前骑行计时</small>':''}
+      ${gradient(trail,dest,game)}
+      ${preview.walk.length?'<small>骑行至台阶，换步行至楼门</small>':''}
+      ${game.checkpoint>=0&&quick?'<small>快旅会中止当前骑行计时</small>':''}
       <div class="button-row">
-        ${building?'<button id="enterRoom">进楼</button>':''}
-        <button class="primary" id="travel" aria-label="${direct} · ${tag}">${direct}</button>
-        <button id="pin" ${canGuide?'':'disabled'}>导航</button>
+        ${building&&quick?'<button id="enterRoom" data-map-transfer data-act="travel">进楼</button>':''}
+        ${quick?`<button id="${bus?'shuttle':'travel'}" data-act="${building?'porch':'travel'}" data-map-transfer aria-label="${direct} · ${tag}">${direct}</button>`:''}
+        <button class="primary" data-act="route" id="pin" ${canGuide?'':'disabled'}>导航</button>
       </div>`
-    get('travel').onclick=()=>{
-      close()
-      if(p)actions.travel(p,building)
-      else if(row.index<0)actions.tour()
-      else actions.ride(row.index)
-    }
-    if(building&&p)get('enterRoom').onclick=()=>{
-      close();actions.travel(p,true)
-      if(game.enter())actions.notify('已进入'+game.interior+' · 按 G 前往活动点')
-    }
-    get('pin').onclick=()=>guideTo(fleet?{x:dest.x,z:dest.z,name:row.index<0?'观光车 · 正门':row.name}:dest)
     focusRow(row)
+    if(focus)fit()
+    else sheet.render()
   }
   const directory=new MapDirectory({
-    position:()=>game,groups:['全部',...themes.map(t=>t.title)],list,
-    search(query,group){
-      const topic=themes.find(t=>t.title===group),suggested=topic?.suggest(book)
-      return findPlaces(query,places,topic).map(p=>stop(p,!!topic?.doors,p.id===suggested))
-    },
-    matchesEntry:(row,query)=>findPlaces(query,[places[row.index]]).length>0,
+    ...source,position:()=>game,rooms:true,transfer,
+    list:section=>source.list(section,section==='landmark'?theme():undefined),
     choose(row){
-      // A list selection stays inside its chosen tour and current scale.
-      // A global search may point outside the current topic, so reset only then.
-      if(rows.includes(row)){choose(row);return}
-      requested=places[row.index]
-      selectTheme.value=''
-      directory.reset(row.section)
-      choose(row,true)
+      if(!rows.includes(row)){
+        selectTheme.value=''
+        directory.reset(row.section)
+      }
+      choose(row)
     },
     changed(section,next){
-      const planning=section==='landmark'&&selectTheme.value==='钱塘巡桥'
+      const topic=section==='landmark'?theme():undefined
+      const planning=topic?.title==='钱塘巡桥'
       log.hidden=plan.hidden=!planning
       get('mapPick').hidden=planning
       sheet.plan=planning?setSpan:undefined
       if(planning)showSpans()
       rows=next
-      visible=section==='fleet'?[]:rows.map(row=>places[row.index])
-      const match=requested??(selected?.section===section?places[selected.index]:undefined)
-      const item=rows.find(r=>!!match&&r.index===places.indexOf(match))??rows.find(r=>r.objective)??rows[0]
+      sheet.visible=section==='fleet'?[]:rows.map(row=>places[row.index])
+      const item=rows.find(r=>requested&&r.index===places.indexOf(requested))??
+        (topic||section==='building'?rows.find(r=>r.objective)??rows[0]:undefined)
       requested=undefined
       for(const b of atlas.querySelectorAll<HTMLButtonElement>('.atlas-list:not([hidden]) button[data-row]')){
         const row=rows[Number(b.dataset.row)]
         if(section==='fleet'){
-          if(row.index<0)b.id='shuttle'
-          else b.dataset.bike=String(row.index)
+          if(row.index>=0)b.dataset.bike=String(row.index)
         }else{
           b.dataset.id=places[row.index].id
           if(row.objective)b.setAttribute('aria-current','step')
         }
       }
-      if(item)choose(item)
+      if(item)choose(item,false)
       else{
-        selected=undefined
-        sheet.highlight(undefined,undefined,[])
-        box.innerHTML='<strong>没有匹配的开放楼宇</strong><small>可在「查找地点」里搜索室外站点和别名。</small>'
+        clearSelection()
+        if(!rows.length)box.innerHTML='<strong>没有匹配的开放楼宇</strong><small>可在「查找地点」里搜索室外站点和别名。</small>'
+        sheet.render()
       }
     },
   })
+  sheet.onPick=(point,place)=>{
+    if(place){
+      const row=rows.find(r=>r.section!=='fleet'&&r.index===places.indexOf(place))
+      if(row)choose(row)
+      return
+    }
+    if(directory.section!=='landmark'||theme())return
+    if(!passable(point.x,point.z)){
+      box.querySelector('small')!.textContent='请在校园内可步行的地面标记'
+      return
+    }
+    choose({section:'landmark',index:-1,name:'自定义标记',symbol:'pin',hint:'',at:point})
+  }
   selectTheme.onchange=()=>{
-    selected=undefined
     directory.reset()
     if(selectTheme.value==='钱塘巡桥')sheet.river()
     else sheet.home()
@@ -237,23 +248,21 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   function show(initial?:Place,buildings=false,topic='',fleet=false){
     actions.pause()
     get('hud').inert=true
-    get('mark').hidden=!!game.room||game.inVehicle
+    get('mark').hidden=!!game.room||game.inVehicle||game.checkpoint>=0
     get('recall').hidden=!book.bookmark||game.checkpoint>=0
-    get('clear').hidden=!game.goal
     selectTheme.value=topic
-    selected=undefined
-    requested=initial??(topic?undefined:places.find(p=>p===game.goal)??game.station??game.near)
+    requested=initial
     if(!atlas.open)atlas.showModal()
     sheet.full=true
     sheet.home()
     directory.reset(fleet?'fleet':buildings?'building':'landmark')
     if(topic==='钱塘巡桥')sheet.river()
+    else if(initial||(!topic&&!buildings&&!fleet&&(game.goal||game.station)))fit()
     get('find-open').focus({preventScroll:true})
   }
   get('mark').onclick=()=>{close();actions.bookmark('k')}
   get('recall').onclick=()=>{close();actions.bookmark('r')}
-  get('clear').onclick=()=>{game.goal=undefined;close()}
-  get('waters').onclick=()=>{selectTheme.value='钱塘巡桥';selected=undefined;directory.reset();sheet.river()}
+  get('waters').onclick=()=>{selectTheme.value='钱塘巡桥';directory.reset();sheet.river()}
   atlas.addEventListener('click',e=>{
     if(e.target===atlas)return close()
     const id=(e.target as Element).closest<HTMLButtonElement>('[data-act]')?.dataset.act
@@ -262,8 +271,11 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
       case 'zoomIn':sheet.changeZoom(1.65);break
       case 'zoomOut':sheet.changeZoom(1/1.65);break
       case 'locate':sheet.focus(game,Math.max(sheet.zoom,2.3));break
-      case 'mapHome':sheet.home();break
-      case 'fitTrip':sheet.fitTrip();break
+      case 'mapHome':clearSelection();sheet.home();break
+      case 'fitTrip':fit();break
+      case 'travel':case 'porch':if(sheet.selected)transfer(sheet.selected,id==='porch');break
+      case 'route':if(sheet.selected)guideTo(waypoint(sheet.selected));break
+      case 'unpin':game.goal=undefined;map.update();clearSelection();sheet.home();break
       case 'world.travel':close();actions.openTravel();break
       case 'missions':close();actions.missions();break
       case 'progress':close();actions.openJournal();break
@@ -273,7 +285,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   atlas.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.defaultPrevented||e.repeat||skipShortcut(e))return
-    const key=keyAction(e.code)
+    const key=keyAction(gameKey(e))
     if(key==='map'||key==='escape'){e.preventDefault();close()}
     if(key==='buildings'||key==='garage')directory.reset(key==='garage'?'fleet':'building')
   })

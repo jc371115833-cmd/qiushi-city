@@ -6,6 +6,8 @@
 
 Choose **English** at the lower left of the character preview. Use the arrows beside **Style** to preview outfits. Pick a starting point and select **Start**. On a phone, clear **Landscape** to stay in portrait mode. At Welcome Plaza, approach Xiaoyi in red and press **E**, or open **Global Passport** with **J**. Follow the arrows and stop in the gold ring. Match three messages to campus destinations, find a one-hour call time and connect a light path. Earn three stamps to save a postcard.
 
+Select a stop to preview it. **Practice** keeps a separate score. **Current stop** brings you back to your tour.
+
 Open **City letters** from your passport or press **E** at the globe. Choose a city and drag the Yiwu clock to compare local times. Each stamp unlocks a letter. Pick the word for “thank you” in your partner’s language. Complete all three to print a city card. All replies stay in the game.
 
 During any challenge or practice round, press **L** or tap **English** / **中文** at the top to switch languages. Your deliveries, feedback, chosen time, tile positions, lights and score penalties stay in place. On the light board, use the arrow keys to move and **Enter** to rotate. Returning to the passport, closing the activity or reloading ends the current attempt.
@@ -14,7 +16,11 @@ Choose **Campus walks** in **Global Passport** to meet Amani, Dilnoza or Mali. U
 
 For **Kite Fest**, choose Lake Bridge, Lakeside Walk or Research Lab C on the map. Follow the arrow on foot to the launch pad and press **E** or tap **Fly a kite**. Launch with **E**. Use the arrow keys or drag on the lower-left pad to steer the diamond through five gold rings. Aim slightly against the wind. **Space** pauses, **L** switches languages, and **Esc** takes you back to shore. A check in the Places list marks a course where you hit at least three rings. Complete all three courses to unlock gold ribbons. The piers, stories and kites were designed for the game.
 
-Use **M** for the 17 numbered places. Use the search box or press **/** inside the map to find a place, a building or a kite partner’s city. **I** opens Buildings. The **#** prefix marks a number on the school’s campus map. For example, place **16** is the Administrative Center, while building **#16** is International Hall. Search by building or room name in English or Chinese, or try `#16` for International Hall, `19` for Research Lab C or `20` for Science Gallery. Full-width input such as `＃１６` also works. All 22 buildings are searchable. Press **Enter** in the Buildings search box to focus the first result. **Esc** clears the search. For the 13 buildings with rooms, choose **Door** for the entrance or the building name to go inside. Nine other buildings, such as `#11` for Student Residence A, are exterior views. Select a result to see it on the map and choose **Mark** to mark it. The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
+Open the map with **M**. Choose a place to preview its route, then **Go** to follow directions or **Travel** to move there. While a passport tour or walk is active, a personal route waits until the activity ends.
+
+Press **P** or tap the camera to frame a photo. Drag to look around, zoom with **±**, then press **Space** or tap the shutter. Save a postcard or a clean image.
+
+The map lists 17 numbered places. Use the search box or press **/** inside the map to find a place, a building or a kite partner’s city. **I** opens Buildings. The **#** prefix marks a number on the school’s campus map. For example, place **16** is the Administrative Center, while building **#16** is International Hall. Search by building or room name in English or Chinese, or try `#16` for International Hall, `19` for Research Lab C or `20` for Science Gallery. Full-width input such as `＃１６` also works. All 22 buildings are searchable. Press **Enter** in the Buildings search box to focus the first result. **Esc** clears the search. For the 13 buildings with rooms, choose **Door** for the entrance or **Enter** to go inside. Nine other buildings, such as `#11` for Student Residence A, are exterior views. Select a result to locate the building. If there is no walking route, **Mark** shows its direction. The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
 
 To approach a building on foot, choose **15** (Science Gallery, **#20**) or **16** (Administrative Center, **#15**) on the **M** map. Walk straight ahead along the paved path to enter the lobby.
 
@@ -22,11 +28,11 @@ For the three exhibitions, use **I** to go inside and walk straight down the mid
 
 Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. **Starting point** reopens the Yiwu location picker. To visit the campus lobby, choose **Campuses** on the character selection screen and follow **Campus lobby · Edit avatar**.
 
-Move the mouse to look around. Hold **Alt** to move the pointer without turning. The backtick key to the left of **1** locks or releases the pointer. On a touchscreen or in Portrait view, drag to look around. Press **Y** to travel, **T** for time, weather and controls, or **H** for help. Switch languages on the start screen, in Controls or in your passport. On mobile, tap the map and choose **Travel**, or select the matching on-screen controls.
+Move the mouse to look around. Hold **Alt** to move the pointer without turning. The backtick key to the left of **1** locks or releases the pointer. Drag to look around when the pointer is free, in Portrait view or on a touchscreen. Click the scene to lock the pointer again. Press **Y** to travel, **T** for time, weather and controls, or **H** for help. Switch languages on the start screen, in Controls or in your passport. On mobile, tap the map and choose **Travel**, or select the matching on-screen controls.
 
 ## 国际迎新周
 
-从国际迎新广场出发，按 E 与小义交谈或按 J 打开「国际交流护照」。领取护照后，走到金圈内停稳，或按 J 选择直达。按 Esc 或点右上角关闭，在护照内可重开当前站。三个虚构伙伴分别邀请玩家完成不同的合作任务。
+从国际迎新广场出发，按 E 与小义交谈或按 J 打开「国际交流护照」。点站点可预览任务，点「练习本站」单独记分，点「回到当前站」继续查看原进度。选卡预览，点「练习本站」可单独练习。领取护照后，走到金圈内停稳，或按 J 选择直达。按 Esc 或点右上角关闭，在护照内可重开当前站。三个虚构伙伴分别邀请玩家完成不同的合作任务。
 
 | 伙伴 | 地点 | 玩法 |
 | --- | --- | --- |
@@ -38,7 +44,9 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 三站挑战和自由练习中，随时点顶部的 English / 中文或按 L 切换语言。已投递的留言和误选提示、连线时刻和邀请反馈、光展各格的方向和亮灯状态、旋转与协作次数都会保留，已扣的分数也不变。光展中按 Tab 进入方格区，用方向键移动，按回车旋转。返回护照、关闭挑战或刷新页面会结束本次尝试，已结算的成绩保留。
 
-按 M 打开地图，点搜索框或在地图内按 `/`，可搜索地点、楼宇或伙伴城市。地图沿用 17 个旅行站的序号，例如第 16 站为行政中心。按 I 查楼时带 `#` 的编号来自学院校图，可输入 `#16` 查国际馆、`19` 查科研楼 C、`20` 查公共科研街。支持全角输入 `＃１６`，也可用中英文楼名和房间名搜索，例如「世界问候展」或 `World Greetings` 都能找到国际馆。科研楼 C 按学院英文地图写为 `Research Lab C`，仍可搜索 `Research Building C`。回车聚焦首条结果，Esc 清空。9 栋只展示外观的楼宇可点搜索结果定位并标记，例如 `#11` 学生公寓 A，不提供进楼与传送。游戏中的开放状态不反映实际门禁。小屏选角使用英文短名，出发按钮与导览显示全称。13 栋开放楼宇的门厅方向牌、房门牌和查楼页使用相同的中英文室名。窄屏或英文界面的室内图用门牌上的 `101`、`102` 区分左右两间房，按 4、5 分别前往。英文界面在雷达下方显示完整的楼名和当前房名。场景里的校名、人物昵称、多语问候、双语标牌和纪念图案保留原文。可选统计开关和确认提示随语言切换。切换语言不会改变统计选择。
+按 M 选地点预览路线，点「导航」跟随转向提示，或用「快旅」直接前往。护照引导或伙伴同行期间，个人导航会等本次引导结束后再继续。按 P 或点相机，拖动取景、± 变焦，拍完可保存明信片或原图。
+
+按 M 打开地图，点搜索框或在地图内按 `/`，可搜索地点、楼宇或伙伴城市。地图沿用 17 个旅行站的序号，例如第 16 站为行政中心。点楼名预览路线，点「门口」或「进楼」快旅。按 I 查楼时带 `#` 的编号来自学院校图，可输入 `#16` 查国际馆、`19` 查科研楼 C、`20` 查公共科研街。支持全角输入 `＃１６`，也可用中英文楼名和房间名搜索，例如「世界问候展」或 `World Greetings` 都能找到国际馆。科研楼 C 按学院英文地图写为 `Research Lab C`，仍可搜索 `Research Building C`。回车聚焦首条结果，Esc 清空。9 栋只展示外观的楼宇可点搜索结果定位并标记，例如 `#11` 学生公寓 A，不提供进楼与传送。游戏中的开放状态不反映实际门禁。小屏选角使用英文短名，出发按钮与导览显示全称。13 栋开放楼宇的门厅方向牌、房门牌和查楼页使用相同的中英文室名。窄屏或英文界面的室内图用门牌上的 `101`、`102` 区分左右两间房，按 4、5 分别前往。英文界面在雷达下方显示完整的楼名和当前房名。场景里的校名、人物昵称、多语问候、双语标牌和纪念图案保留原文。可选统计开关和确认提示随语言切换。切换语言不会改变统计选择。
 
 从 M 地图第 15 站公共科研街（校图 `#20`）或第 16 站行政中心（校图 `#15`）出发，不转动视角，沿脚下的铺面直行就能走进门厅。
 
@@ -79,7 +87,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 按 K 打开角色页，点「精细捏脸」可在义乌调整 36 项脸部参数及昵称。换装会保留当前自定义脸型。切换到其他面孔后，再选回原面孔即可恢复。选择「出生点」可以更换本校起点。也可点选角页的「切换校区」，再点「返回校园大厅 · 编辑角色」。
 
-移动鼠标环视，按住 Alt 可暂停跟随。按数字 1 左边的反引号键锁定或释放鼠标。人像模式下拖动取景。触屏可用左手摇杆移动，右手拖动环视，双指缩放。起跳后，跳跃按钮会在落地缓冲结束时恢复。
+移动鼠标环视，按住 Alt 可暂停跟随。按数字 1 左边的反引号键锁定或释放鼠标。解锁后拖动环视，单击画面恢复锁定。人像模式下拖动取景。触屏可用左手摇杆移动，右手拖动环视，双指缩放。起跳后，跳跃按钮会在落地缓冲结束时恢复。
 
 | 操作 | 统一键位 | 原分校键位 |
 | --- | --- | --- |
@@ -95,10 +103,10 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 ## 从哪里改
 
-- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[本区场景](src/main.js)、[选角](src/spawn.js)、[地图与快旅](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
-- [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[会话](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
+- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[本区场景](src/main.js)、[选角](src/spawn.js)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
+- [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
 - [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[景观](src/gardens.js)、[室内](src/rooms.js)、[楼牌与四城画廊](src/wayfinding.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
-- [任务规则](src/gameRules.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
+- [任务规则](src/gameRules.js)、[护照任务卡](src/passportBoard.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
 - [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[行人动作](src/pedestrians.js)。
 - [湖面与浅岸](src/lake.js)、[环湖慢跑带与石岸](src/promenade.js)、[湖岸放飞台](src/festival.js)、[风力和计分](src/kiteRules.js)、[风筝与跟拍](src/kiteArt.js)、[交互控制](src/kiteFlight.js)、[触屏布局](src/kites.css)。
 - [四城来信](src/letters.js)、[排版](src/letters.css)、[经纬度、问候与时钟](src/cities.js)、[地球与海岸](src/earth.js)。只在更新公开陆地轮廓时需要用[转换工具](tools/land.mjs)，详见[素材清单](../../../docs/reference/assets.md#之江与义乌)。
@@ -120,7 +128,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 在 `game/` 运行 `npm run dev -- --area yiwu`、`npm run check -- --area yiwu` 和 `npm run test:area -- yiwu`。打开 `/yiwu/` 复查。
 
 1. 首次进入和选择起点时切换语言，确认全身与近景按钮、校区切换和出发可用。按 K 换装，在「出生点」、H 指南和 J 护照之间切换中英文，在误选和投递后、邀请遇到时间冲突时、光展接通前后分别切换语言，核对提示、进度、焦点和分数。刷新核对印章数、回信和下一站。
-2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，标记后再清除。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。按 3 航拍、6 人像、P 保存照片。
+2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。按 3 航拍、6 人像、P 取景，保存明信片和原图。
 3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。在已登记版本运行 `npm run test:interface -- yiwu` 与 `npm run test:browser -- yiwu:adventure`。专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。设置环境变量 `YIWU_CAPTURE=1` 可复拍至本地 `artifacts/yiwu/`，`registered-1366-gallery-` 开头的是三站走廊视角。
 4. `npm run test:browser -- yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `kites-` 开头的照片。
 5. `npm run test:browser -- yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `walks-` 开头的照片。
@@ -129,7 +137,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 游戏坐标原点在图书馆与体育中心之间的草坪，+X 指向国际馆，+Z 指向运动场。校方图上 22 处楼宇的楼名、层数、高度与模型取舍见[地图分册](../../../docs/map/yiwu.md)。13 座可进入楼宇均有门厅和两间可达房间。广场旗帜、地球、湖山路口双语导视、湖心桥、滨湖长廊与三处放飞台为游戏设计。
 
-2026-12-29 复查时，行政组团道路移到信息中心和行政中心之间，步道绕开国际馆水渠，门前落点贴合门槛。移动临近柱位并复查室内外通行。公共科研街和行政中心前的两段铺面接到既有步道，地图同步绘制，沿线的小灯与地面齐平。自动测试沿道路中心与两侧每隔最多 0.5 米取样，检查穿楼、越界、落水或侵入球场。另验证三站引导实际绕开固定障碍，允许从湖心桥抵达图书馆。测试只反映游戏中的路线。
+2026-12-29 复查时，行政组团道路移到信息中心和行政中心之间，步道绕开国际馆水渠，门前落点贴合门槛。移动临近柱位并复查室内外通行。公共科研街和行政中心前的两段铺面接到既有步道，地图同步绘制，沿线的小灯与地面齐平。自动测试沿道路中心与两侧每隔最多 0.5 米取样，检查穿楼、越界、落水或侵入球场。[步行回归](tests/world.test.js)从迎新广场走向其余 16 个地标和 13 处楼门，按相同步长模拟碰撞，检查护照路线能经湖心桥抵达图书馆。运行 `node --import tsx areas/yiwu/tools/route-audit.ts` 复查所有地标之间的步行和驾车路线。测试只反映游戏中的路线。
 
 ## 统计范围
 

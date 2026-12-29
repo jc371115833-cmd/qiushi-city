@@ -11,6 +11,13 @@ See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/reference/asse
 
 校园大厅、角色定制、玉泉教学楼与校园生活由 khfsqwe818-jpg 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/8
+之江校区、义乌国际医学院、月轮手记与双语交流护照由 ljy6978 贡献。
+https://github.com/jc371115833-cmd/qiushi-city/pull/9
+海宁国际校区、七校拼景、之江《山窗》校刊、义乌双语同行与湖桥映灯由 ljy6978 贡献。
+https://github.com/jc371115833-cmd/qiushi-city/pull/14
+https://github.com/jc371115833-cmd/qiushi-city/pull/15
+海宁道路模型与基础路网由 TanPass 贡献。
+https://github.com/jc371115833-cmd/qiushi-city/pull/7
 
 共用角色与头像 · Character and portraits
 sadlywo 的校园漫游项目提供了改编后的人物、动作和头像。
