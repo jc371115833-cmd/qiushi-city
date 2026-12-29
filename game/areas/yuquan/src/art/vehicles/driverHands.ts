@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,sides,shade,black,trim} from './vehiclesGeometry'
-import type {Clothes} from '../people/peopleClothes'
+import type {Clothes} from '../../../../../engine/avatar/sculpt/peopleClothes'
 import {clamp} from '../../math'
 import {isCycle,isCart} from '../../client/driverView'
 import {vehicleSpecs,type RideKind} from '../../simulation/vehicleSpecs'

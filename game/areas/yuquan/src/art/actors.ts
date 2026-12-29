@@ -1,4 +1,5 @@
 import {freightYard} from './retail/freightYard'
+import type {Profile} from '../../../../platform/identity'
 import {onCourse} from '../activities/sports/downhill'
 import {cafes} from '../world/streets/highStreet'
 import {indoors} from '../world/shelter'
@@ -307,8 +308,8 @@ export class Actors {
     this.city.lamps.attach(this.root)
     this.city.scene.add(this.root)
   }
-  setAppearance(look:number,face:number){
-    this.city.avatar.select(look,face)
+  setAppearance(look:number,face:number,portrait:Profile|null){
+    this.city.avatar.select(look,face,portrait)
   }
   private body(r:Ride){
     let body=this.bodies.get(r)

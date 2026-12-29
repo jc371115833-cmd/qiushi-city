@@ -1,0 +1,111 @@
+/* 角色工坊 */
+#welcome.q-edit{--frame:min(93vw,1380px);--pad:clamp(14px,2.15vw,38px);--muted:#59706f;--line:#dce5e1;background:linear-gradient(130deg,#eff2ea,#f7f6ef 50%,#e6eeea)}
+#welcome.q-edit .q-header{width:var(--frame);padding:max(8px,env(safe-area-inset-top)) 0 8px;margin-inline:auto;justify-content:flex-start;gap:18px}
+#welcome.q-edit .q-tools{display:none}
+#welcome #q-model{margin-left:auto;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}
+#welcome #q-model:before{content:'';width:7px;height:7px;border-radius:50%;background:#288570}
+#welcome .q-studio-label{border-left:1px solid #bacac4;padding-left:18px;color:#496966;font-size:14px;font-weight:650;letter-spacing:.15em}
+#q-studio-slot{width:var(--frame);display:flex;flex:1;min-height:470px;max-height:1010px;margin:0 auto auto;padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+@media (max-width:1110px),(max-height:760px){
+  #welcome.q-edit{--frame:95vw}
+  #welcome.q-edit .q-header{padding-block:max(4px,env(safe-area-inset-top)) 4px}
+}
+@media (orientation:portrait),(max-width:650px) and (min-height:560px){
+  #welcome.q-edit{--frame:min(100%,730px);--pad:clamp(12px,4vw,28px)}
+  #welcome.q-edit .q-header{padding-inline:var(--pad)}
+  #welcome.q-edit .q-back{min-height:34px;font-size:14px}
+  #q-studio-slot{min-height:535px;max-height:none;padding-bottom:0}
+}
+@media (orientation:landscape) and (max-width:920px),(orientation:landscape) and (max-height:570px){
+  #welcome.q-edit{--frame:98vw}
+  #welcome.q-edit .q-header{padding:2px max(8px,env(safe-area-inset-left))}
+  #welcome.q-edit .q-back{min-height:30px;font-size:13px}
+  #q-studio-slot{min-height:280px;padding-bottom:6px}
+}
+@media (pointer:coarse){#welcome .q-portrait-setting{display:inline-block}}
+@media (max-height:760px) and (min-width:761px){
+  #welcome .q-header{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:6px}
+  #welcome .q-primary{min-height:46px;padding-block:12px}
+}
+@media (max-width:1050px){
+  #welcome .q-future a{font-size:14px;gap:8px;padding:16px 10px}
+  #welcome .q-future a span{font-size:12px}
+  #welcome .q-open a{padding:13px}
+  #welcome .q-open svg{right:12px;top:14px}
+  #welcome .q-open h2{font-size:21px}
+  #welcome .q-open span{font-size:11px}
+}
+@media (max-width:760px),(orientation:portrait){
+  #welcome .q-header{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:8px}
+  #welcome .q-tools{gap:7px}
+  #welcome .q-tools>*{padding:8px 12px;font-size:12px;min-height:38px;min-width:38px}
+  #welcome .q-tools a span{max-width:6em}
+  #welcome .q-brand{font-size:13px;gap:6px;letter-spacing:.14em}
+  #welcome .q-brand svg{width:22px;height:22px}
+  #welcome.q-home .q-tools a span{display:none}
+  #welcome .q-footer{font-size:11px;letter-spacing:0;padding-bottom:max(17px,env(safe-area-inset-bottom))}
+  #welcome .q-footer span{gap:4px}
+  #welcome.q-landscape:before{background-position:62% 45%}
+  #welcome.q-zhijiang:before{background-position:76% 40%}
+  #welcome.q-yuquan:before{background-size:auto min(100%,146vw);background-position:calc(68% - 16.5vw) 0;mask-image:linear-gradient(to bottom,black min(58%,102vw),transparent min(100%,146vw))}
+  #welcome.q-landscape:after{background:linear-gradient(0deg,#071f23e0 0%,#051e22aa 22%,transparent 60%,transparent 84%,#071a1d77)}
+  #welcome.q-preview-area:after{background:linear-gradient(0deg,#061d22e6 0%,#03191ac7 35%,transparent 69%,#071a1d55)}
+  #welcome .q-home-copy,#welcome .q-area-copy{margin:auto var(--edge) 0;max-width:calc(100% - 2 * var(--edge));padding:20px 0 6vh}
+  #welcome.q-landscape h1{font-size:clamp(65px,16.5vw,114px);margin:9px 0}
+  #welcome .q-caption{font-size:13px}
+  #welcome #q-enter{margin-top:26px;min-height:52px}
+  #welcome .q-activities button{font-size:13px;padding:10px 11px}
+  #welcome .q-area-copy p{font-size:14px;margin:12px 0 20px}
+  #welcome .q-directory{width:min(660px,100% - 2 * var(--edge));padding-top:15px}
+  #welcome .q-directory h1{font-size:30px;margin:6px 0 17px}
+  #welcome .q-open{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #welcome .q-open a{height:clamp(175px,25vh,324px);border-radius:13px;padding:12px}
+  #welcome .q-open small{font-size:11px}
+  #welcome .q-open h2{font-size:20px;margin:3px 0}
+  #welcome .q-open b{font-size:14px;padding:4px 7px}
+  #welcome .q-open svg{width:25px;height:25px;top:12px;right:10px;padding:5px}
+  #welcome .q-open a:after{background:linear-gradient(0deg,#071f26ee,#071f2650 47%,transparent 79%)}
+  #welcome .q-future{gap:6px;margin-top:12px}
+  #welcome .q-future a{flex-direction:column;gap:4px;align-items:center;padding:11px 0;font-size:13px}
+  #welcome .q-future a svg:last-child{display:none}
+  #welcome .q-note{font-size:12px;margin-top:16px}
+}
+@media (max-height:560px) and (orientation:landscape){
+  #welcome{--edge:4vw}
+  #welcome .q-header{padding-block:8px 1px}
+  #welcome .q-home-copy,#welcome .q-area-copy{margin:auto 5vw;padding:8px 0 13px}
+  #welcome.q-landscape h1{font-size:clamp(52px,8vw,72px);margin:5px 0 10px}
+  #welcome.q-landscape:after{background:linear-gradient(90deg,#021716bd,transparent 75%),linear-gradient(0deg,#08262391,transparent 26%)}
+  #welcome.q-yuquan:before{background-size:cover;mask-image:none}
+  #welcome .q-activities{gap:4px}
+  #welcome .q-activities button{padding:7px 10px;font-size:12px}
+  #welcome .q-area-copy p{margin:6px 0 13px;font-size:13px}
+  #welcome #q-enter,#welcome .q-primary{min-height:42px;padding:10px 19px;font-size:16px}
+  #welcome #q-enter{margin-top:17px}
+  #welcome .q-footer{padding-block:2px 9px;font-size:11px}
+  #welcome .q-directory{padding:10px 0}
+  #welcome .q-directory h1{font-size:24px;margin:0 0 10px}
+  #welcome .q-directory .q-overline{display:none}
+  #welcome .q-open{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #welcome .q-open a{height:clamp(132px,43vh,210px)}
+  #welcome .q-open span,#welcome .q-future svg{display:none}
+  #welcome .q-open h2{font-size:16px}
+  #welcome .q-future a{flex-direction:row;justify-content:center;padding:9px 4px}
+  #welcome .q-note{margin-top:8px}
+}
+@media(max-width:365px){
+  #welcome .q-open span{display:none}
+  #welcome .q-open a{height:clamp(130px,23vh,195px)}
+  #welcome .q-tools a span{max-width:4em}
+  #welcome .q-future a{gap:3px;font-size:12px}
+  #welcome .q-footer{font-size:10px}
+}
+@media (max-width:389px) and (orientation:portrait){
+  #welcome.q-preview-area .q-tools a span{display:none}
+  #welcome .q-header .q-back,#welcome .q-header #q-settings{white-space:nowrap}
+  #welcome .q-activities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #welcome .q-activities button{width:100%;font-size:12px;padding:11px 0}
+  #welcome #q-play{padding-inline:18px;gap:18px;min-height:48px;font-size:16px}
+  #welcome .q-portrait-setting{margin-left:9px}
+}
+@media(prefers-reduced-motion:reduce){#welcome *{transition:none!important}}

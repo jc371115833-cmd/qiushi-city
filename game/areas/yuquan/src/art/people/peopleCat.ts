@@ -1,4 +1,4 @@
-import { Rig, type Sculpt, type Tint, type Loop, type V, TAU, sin, cos, max, clamp, tone, blend } from './peopleMesh'
+import { Rig, type Sculpt, type Tint, type Loop, type V, TAU, sin, cos, max, clamp, tone, blend } from '../../../../../engine/avatar/sculpt/peopleMesh'
 import type { SkinnedMesh } from 'three'
 
 const coats = [

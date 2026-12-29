@@ -3,12 +3,14 @@ import {maths,inMathHall,terraceLift,waveBase} from '../../world/buildings/mathC
 import {oldFoyer as hall} from '../../world/buildings/gateHalls'
 import {bio,inAtrium,outerDoor,backDoor,crossing} from '../../world/buildings/bme'
 import {libraryMap} from './libraryMap'
+import {insideStudy,studyFloor,studyPoint,studyHalls} from '../../world/buildings/studyHalls'
+import {studyWings} from '../../world/buildings/studyWings'
 import {abovePad} from '../../world/grades'
 import {type Campus,type Block} from '../../world/campus'
 import type {Game} from '../../game'
 import {entryU,eyeBoard,lobby,medical,inWard,inpatient,wardEntry,wardLobby} from '../../world/buildings/clinic'
 import {cafes,type StreetFrame} from '../../world/streets/highStreet'
-import {clamp,cos,PI,sin,TAU,type Point,type V2} from '../../math'
+import {clamp,cos,PI,sin,TAU,point,type Point,type V2} from '../../math'
 import {inShop,market,parcelShelves,post,qDoors,store} from '../../world/streets/service'
 import {huang} from '../../world/streets/yuguShops'
 import {coordinateFrame} from '../../world/shopFrame'
@@ -19,7 +21,32 @@ import {insideYishan,yPoint,yBase,yDeck,doorHalf,front,inner,depth as yDepth} fr
 import {dinePoint,LEVEL,inDiner,HALL,DEPTH,southDoor,westDoor,stair} from '../../world/dining/dining'
 import {insidePing,hallPoint,depth,half,entryWidth} from '../../world/sports/pingHall'
 
-type Plan={f:StreetFrame,room:[number,number,number],doors:number[][],zoom:number,spots:[string,number,number][],height?:number,steps?:[number,number,number,number][]}
+type Plan={f:StreetFrame,room:[number,number,number],outline?:Point[],doors:number[][],zoom:number,spots:[string,number,number][],height?:number,level?:number,steps?:[number,number,number,number][]}
+// Teaching halls use positive depth inward. The map's frame faces the street.
+const studyPlans=new Map(studyHalls.map(h=>{
+  const f=coordinateFrame([point(studyPoint(h,0,0)),point(studyPoint(h,1,0))])
+  const gate=h.walls.find(w=>w.level===1&&w.kind==='lintel'&&w.d<.2)!
+  return [h,h.levels.map((height,i):Plan=>{
+    const level=i+1,flights=h.flights.filter(s=>s.bottom===level||s.top===level)
+    const spots:Plan['spots']=[['课',-5.4,-7.3],['习',5.4,-7.3]]
+    const rooms=studyWings(h.no,level)
+    for(const r of rooms)spots.push([r.kind==='lab'?'实':r.kind==='study'?'习':'课',r.u,-8.25])
+    if(h.no>=3)spots.push(['习',0,-23])
+    for(const s of flights){
+      // Stagger the badges on floors with two neighbouring flights.
+      const up=s.bottom===level,t=up?.27:.55
+      spots.push([up?'上':'下',s.u,-(up?s.from:s.to)*(1-t)-(up?s.to:s.from)*t])
+    }
+    const outline:Point[]=[[h.left,-.5],[-7.45,-.5],[-7.45,0],[7.45,0]]
+    if(h.right>7.45)outline.push([7.45,-.5],[h.right,-.5])
+    outline.push([h.right,-14.55])
+    if(h.no>=3)outline.push([7.45,-14.55],[7.45,-h.rear],[-7.45,-h.rear],[-7.45,-14.55])
+    outline.push([h.left,-14.55])
+    return {f,room:[h.left,h.right,-h.rear],outline,height,level,zoom:7.8,spots,
+      doors:level===1?[[-gate.w/2,gate.w/2]]:[],
+      steps:flights.map(s=>[s.u-s.w/2,-Math.max(s.from,s.to),s.w,Math.abs(s.to-s.from)])}
+  })]
+}))
 const third=coordinateFrame([yPoint(0,0),yPoint(1,0)])
 const second=coordinateFrame([dinePoint(0,0),dinePoint(1,0)])
 const ping=coordinateFrame([hallPoint(0,0),hallPoint(1,0)])
@@ -88,6 +115,8 @@ function layout(world:Campus,plan:Plan){
 }
 
 export function interiorPlan(p:V2&{y:number}){
+  const study=insideStudy(p)
+  if(study)return studyPlans.get(study)![studyFloor(study,p)-1]
   if(inFourth(p))return fourthPlans[Number(p.y-fBase>=fDeck*.5)]
   if(inEthnic(p))return ethnicRoom
   if(insideYishan(p))return yFloors[Number(p.y-yBase>=yDeck/2)]
@@ -118,9 +147,11 @@ export function drawInterior(c:CanvasRenderingContext2D,g:Game,yaw:number,time:n
   const [px,py]=screen(a.u,a.d)
   c.fillStyle=base;c.fillRect(0,0,190,190)
   c.save();c.translate(95,95);c.rotate(phi);c.scale(k,k);c.translate(-u,-d)
-  c.fillStyle='#324d56';c.fillRect(l,z,r-l,-z)
-  c.strokeStyle=wall;c.lineWidth=3/k;c.strokeRect(l,z,r-l,-z)
-  c.save();c.beginPath();c.rect(l,z,r-l,-z);c.clip()
+  if(plan.outline)shape(c,plan.outline)
+  else {c.beginPath();c.rect(l,z,r-l,-z)}
+  c.fillStyle='#324d56';c.fill()
+  c.strokeStyle=wall;c.lineWidth=3/k;c.stroke()
+  c.save();c.clip()
   for(const b of layout(g.world,plan)){
     shape(c,b.p)
     c.fillStyle=/台|药房|收费|挑战/.test(b.tag)?'#2a8b82':'#7996a0'
@@ -184,12 +215,12 @@ export function drawInterior(c:CanvasRenderingContext2D,g:Game,yaw:number,time:n
     const done=!!round?.sectors.slice(0,round.index).includes(i)
     tag(String.fromCharCode(65+i),x,-7.74,round?.wanted===i?gold:done?mint:'#d3e1dd',true)
   }
-  for(const [s,x,y] of plan.spots)tag(s,x,y,s==='收'&&round?.returning?gold:mint)
+  for(const [s,x,y] of plan.spots)tag(s,x,y,s==='上'||s==='下'||s==='收'&&round?.returning?gold:mint)
   if(f===third)for(const u of [-12.11,12.11])tag('梯',u,2.868,mint)
   if(plan.height!==undefined){
     c.fillStyle=base;c.fillRect(38,150,30,20)
     c.fillStyle=gold;c.font='bold 14px Arial';c.textAlign='center';c.textBaseline='middle'
-    c.fillText(plan.height?'2F':'1F',53,160)
+    c.fillText((plan.level??(plan.height?2:1))+'F',53,160)
   }
   const next=plan===station?round?.goal:plan===plans.clinic&&!g.longLens?eyeBoard:undefined
   if(next){

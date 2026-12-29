@@ -23,6 +23,8 @@
 
 ### 玉泉校区
 
+[khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) 提供的[校园大厅](../../game/areas/yuquan/src/entrance/) 的三张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。四个已开放校区的选区卡片使用本游戏实机截图。参考网页的照片不随包分发。
+
 | 资源 | 来源和处理 |
 | --- | --- |
 | [yuquan.json](../../game/areas/yuquan/src/data/yuquan.json)、[levels.json](../../game/areas/yuquan/src/data/levels.json) | 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。裁剪、投影和拟合后的改编数据库依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |

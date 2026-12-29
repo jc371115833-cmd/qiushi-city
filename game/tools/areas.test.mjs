@@ -49,6 +49,9 @@ test('unlisted preview stays out of the default and portable editions',t=>{
   const preview=readAreas({root,preview:'west'})
   const west=byId(preview,'west')
   assert.equal(west.path,'/west/')
+  assert.deepEqual(linksFor(byId(preview,'east'),preview).map(a=>a.id),['garden'])
+  const known=readAreas({root,preview:'east'})
+  assert.deepEqual(linksFor(byId(known,'garden'),known).map(a=>a.id),['east'])
   assert.deepEqual(linksFor(west,preview).map(a=>a.href),['../index.html','../east/index.html'])
   const publicSite=readAreas({root})
   assert.throws(()=>byId(publicSite,'west'),/找不到/)
@@ -63,6 +66,7 @@ test('海宁道路只在显式开发预览中启用，不进入正式入口、�
   const id='haining'
   const preview=readAreas({preview:id})
   assert.equal(byId(preview,id).path,'/haining/')
+  for(const area of preview.areas)assert.ok(!linksFor(area,preview).some(link=>link.id===id))
   for(const catalog of [readAreas(),readAreas({offline:true,preview:id})]){
     assert.ok(!catalog.areas.some(area=>area.id===id))
     for(const area of catalog.areas)assert.ok(!linksFor(area,catalog).some(link=>link.id===id))

@@ -4,6 +4,7 @@ import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAc
 import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,yuquanCount} from '../gameplay/journey'
 import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
+import {openStudio} from './avatar/studio'
 import type {SaveStatus} from '../platform/storage'
 import {campusMark,vehicleMark} from './worldArt'
 import './theme.css'
@@ -17,6 +18,7 @@ export interface WorldHooks extends TravelHooks {
   playing?:()=>boolean
   pause?:(open:boolean)=>void
   apply?:()=>void
+  applyPortrait?:()=>void
   map?:()=>void
   garage?:()=>void
   tasks?:()=>void
@@ -73,6 +75,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const {profile,area}=hooks
   const root=hooks.root??document.querySelector<HTMLElement>('#viewport,#stage')??document.body
   const links=destinations()
+  const home=area==='yuquan'?location.href:links.find(link=>link.area==='yuquan')?.href
+  const lobby=home?{area:'yuquan',name:'校园大厅',href:home.split(/[?#]/)[0]+'#campuses'}:null
+  const studio=lobby?{...lobby,name:'角色工坊',href:lobby.href.replace('#campuses','#studio')}:null
   const shared=links.length>0
   const panel=element('dialog','qs-world')
   panel.dataset.worldMenu=''
@@ -88,8 +93,12 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.append(sheet)
   root.append(panel)
   let tab:WorldTab='travel',look=profile.look,face=profile.face
+  // A background checkpoint can merge another tab's avatar even while the
+  // wardrobe stays open. Keep the snapshot that produced the visible draft.
+  let outfitAtOpen=profile.state
   let prompt=false,pending:{destination:Destination;anchor:string;abandon?:string}|undefined
   let last:HTMLElement|null=null,deferredSync=false
+  let closeStudio:(()=>void)|undefined
   const notify=(text:string,error=false)=>{
     message.textContent=text
     message.classList.toggle('qw-warning',error)
@@ -114,6 +123,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   // After refreshing storage, abandon a stale travel confirmation without
   // treating a pending choice of legacy outfit as a deliberate skip.
   function restore(){
+    closeStudio?.()
+    // Also restore a cached model whose outfit did not change.
+    hooks.applyPortrait?.()
     if(prompt&&profile.needsChoice){
       show('character')
       return
@@ -122,6 +134,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     close()
   }
   function close(){
+    closeStudio?.()
     if(!panel.open)return
     if(prompt&&profile.needsChoice)profile.skip()
     prompt=false
@@ -154,6 +167,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   function show(tabName:WorldTab){
     tab=tabName
     pending=undefined
+    outfitAtOpen=profile.state
     look=profile.look
     face=profile.face
     render()
@@ -178,15 +192,21 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     if(!pending)return
     const {destination,anchor,abandon}=pending
     const stops=anchorNames(destination.area)
+    const entrance=destination===lobby||destination===studio
     const ticket=element('div','qw-ticket')
-    ticket.append(element('small','','跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
-      heading('到达 · '+stops[anchor]),note('出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
+    ticket.append(element('small','',entrance?'返回校园大厅':'跨校区旅行'),element('h2','',areaName(area)+'  →  '+destination.name),
+      heading(destination===studio?'重新捏脸后选择校区':entrance?'编辑角色或选择校区':'到达 · '+stops[anchor]),
+      note(entrance?'返回前会保存进度。借用的载具留在原校区。':'出发前会保存进度。你将步行到站，借用的载具留在原校区。'))
     if(abandon)ticket.append(element('p','qw-warning',abandon))
     const actions=row()
     const cancel=button('取消',backOrClose)
     const go=button(abandon?'放弃并出发':'保存并出发',()=>{
       let href:string
-      try{href=travelURL(destination,anchor,location.href)}catch{return notify(notes.unavailable,true)}
+      try{
+        href=entrance?destination.href:travelURL(destination,anchor,location.href)
+        const target=new URL(href)
+        if(target.origin!==location.origin||target.protocol!==location.protocol)return notify(notes.unavailable,true)
+      }catch{return notify(notes.unavailable,true)}
       go.disabled=true
       const outcome=depart(hooks,profile.save,abandon,()=>location.assign(href))
       if(outcome==='ok')return
@@ -205,6 +225,11 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     intro.append(heading(links.length?'选择到达地点':'本校地图'))
     if(playing()&&hooks.map)intro.append(local('查看本校地图',hooks.map))
     if(hooks.anchor)intro.append(local('本校起点',hooks.anchor))
+    if(lobby){
+      const edit=button('返回大厅 · 编辑角色',()=>plan(lobby,'gate'),'qw-link')
+      edit.dataset.worldLobby=''
+      intro.append(edit)
+    }
     body.append(intro)
     if(!links.length){
       body.append(note('本版本仅开放当前校区，可以在本校地图中选择目的地。'))
@@ -234,13 +259,36 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const bar=row()
     bar.append(heading(prompt?'选一个主形象':'我的形象'))
     const wear=button(shared?'应用到所有校区':'应用形象',()=>{
-      const status=profile.choose(look,face)
-      if(status!=='changed')hooks.apply?.()
+      const status=profile.choose(look,face,outfitAtOpen)
+      if(status!=='changed'){
+        outfitAtOpen=profile.state
+        hooks.apply?.()
+      }
       if(status==='ok'&&prompt){prompt=false;close();return}
       feedback(status,'已换上「'+looks[profile.look].name+'」'+(shared?'，四校通用':''))
     },'qw-primary')
     wear.dataset.worldWear=''
-    bar.append(wear)
+    const edit=button('精细捏脸',()=>{
+      // A touch activation does not always focus the button automatically.
+      edit.focus({preventScroll:true})
+      closeStudio=openStudio(root,profile,outfitAtOpen,look,face,status=>{
+        closeStudio=undefined
+        if(!status)return
+        hooks.apply?.()
+        if(status==='ok'&&prompt){prompt=false;close();return}
+        prompt=false
+        show('character')
+        feedback(status,'已保存角色形象。换装会保留捏脸，换脸可切回其他预设。')
+        body.querySelector<HTMLElement>('[data-world-studio]')?.focus({preventScroll:true})
+      })
+    },'qw-link')
+    edit.dataset.worldStudio=''
+    bar.append(wear,edit)
+    if(studio&&!prompt){
+      const workshop=button('前往大厅工坊',()=>plan(studio,'gate'),'qw-link')
+      workshop.dataset.worldStudioTravel=''
+      bar.append(workshop)
+    }
     if(prompt)bar.append(button('暂时跳过',close))
     else if(hooks.anchor)bar.append(local('出生点',hooks.anchor))
     body.append(bar)
@@ -272,10 +320,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
           look=preset.look;face=preset.face;preview()
         }))
       }
-      body.append(note(prompt?'找到了多套旧穿搭。跳过会沿用各校原来的形象，之后仍可在角色页选择。':'旧穿搭 · 可随时选回'),old)
+      const keep=profile.portrait?'保留自定义脸型和各校原来的衣服':'沿用各校原来的形象'
+      body.append(note(prompt?'找到了多套旧穿搭。跳过会'+keep+'，之后仍可在角色页选择。':'旧穿搭 · 可随时选回'),old)
     }
+    const custom=outfitAtOpen.portrait
     faces.forEach((f,i)=>{
-      const b=button(f.name,()=>{face=i;preview()})
+      const label=custom?.base===i&&!custom.original?f.name+' · 自定':f.name
+      const b=button(label,()=>{face=i;preview()})
       const img=element('img')
       img.alt=''
       img.draggable=false

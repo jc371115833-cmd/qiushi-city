@@ -41,7 +41,14 @@
   document.addEventListener('keydown', event => {
     if (event.target.closest && event.target.closest('[data-boot]')) event.stopPropagation()
   })
-  const timer = setTimeout(() => fail('校园载入超时，请检查网络后重试。'), 90000)
+  const timeout = () => setTimeout(() => fail('校园载入超时，请检查网络后重试。'), 90000)
+  let timer = timeout()
+  window.addEventListener('campus-loading', () => {
+    clearTimeout(timer)
+    finished = false
+    timer = timeout()
+  }, {once:true})
   window.addEventListener('campus-load-error', event => fail(event.detail))
   window.addEventListener('campus-ready', () => { finished = true; clearTimeout(timer) }, {once:true})
+  window.addEventListener('lobby-ready', () => { finished = true; clearTimeout(timer) }, {once:true})
 })()

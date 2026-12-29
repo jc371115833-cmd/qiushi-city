@@ -222,6 +222,22 @@ export function ground(s:Surfaces,world:Campus){
   }
   for(const x of [0,-10.4,10.4])lines.flat(x,.063,x?10:8.45,.101,x?28.2:24.76,'#eab64f')
   for(const z of [7.48,18.7])lines.flat(0,.064,z,33.9,.116,'#c6c6c2')
+  // Flush channel drains and reflectors, drawn in the existing road batch.
+  for(const side of [-1,1]){
+    const x=side*3.43
+    for(const z of [-8.9,1.36,10.54,20.04]){
+      lines.flat(x,.069,z,.29,1.012,'#635f53')
+      lines.flat(x,.071,z,.261,.963,'#9b988b')
+      for(let i=-6;i<=6;i++)lines.flat(x,.073,z+i*.069,.205,.039,'#484946')
+      lines.flat(x,.075,z,.017,.962,'#807969')
+    }
+    for(let i=0;i<7;i++){
+      const z=-9.21+4.55*i,edge=side*3.84
+      lines.flat(edge,.068,z,.168,.109,'#6d6b62')
+      lines.flat(edge,.072,z,.131,.081,'#ebe6d4')
+      lines.flat(edge,.075,z+.017,.083,.04,'#f8b839')
+    }
+  }
   for(const x of [-.196,.196])for(const z of [8.3,14.1]){
     lines.flat(x,.062,z,.31,.32,'#857963')
     lines.flat(x,.068,z,.26,.27,'#aca698')

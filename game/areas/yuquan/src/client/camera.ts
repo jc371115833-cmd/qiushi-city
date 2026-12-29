@@ -32,6 +32,7 @@ import {insidePing} from '../world/sports/pingHall'
 import {insideTheatre} from '../world/buildings/theatre'
 import {insideScience} from '../world/buildings/scienceHall'
 import {insideLibrary} from '../world/buildings/library'
+import {insideStudy} from '../world/buildings/studyHalls'
 import {inDiner} from '../world/dining/dining'
 export class CameraRig{
   yaw=0
@@ -263,7 +264,7 @@ export class CameraRig{
     // begins inside the dining collision box and collapses onto the chair.
     const dining=!photo&&!!this.game.canteen.place
     const basin=photo?-1:poolAudience(p)
-    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
+    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
     const offset=dining?(first?.043:this.game.canteen.focus):first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
     let shift=photo&&!this.hidden?-Math.min(2.32,camera.aspect*1.22)*Math.min(1,this.photoZoom)*Math.min(1,this.photoFov/52):0
@@ -282,7 +283,7 @@ export class CameraRig{
     const yaw=lookBack?this.yaw+PI:this.yaw
     const pitch=this.pitch
     // While looking up, let the lens tilt before moving the boom below the ground.
-    const reading=inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)||inFoyer
+    const reading=inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideStudy(p)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)||inFoyer
     const armPitch=pitch<0&&!first&&!flight?pitch*.21:
       reading&&!dining&&!photo&&!first&&pitch>0?pitch*(.279+.721*clamp((pitch-.187)/.338)):pitch
     const fx=sin(yaw)*cos(armPitch),fz=-cos(yaw)*cos(armPitch),fy=-sin(armPitch)

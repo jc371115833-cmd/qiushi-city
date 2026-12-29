@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
-import { Group, Mesh, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
+import { Group, Mesh, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
+import { complexions, measurements, preset, sculptPoint } from '../platform/identity'
+import { createWalker } from '../engine/avatar/walker.js'
+import { loadStudent } from '../engine/avatar/student'
+import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
 import type { PersonMode } from '../areas/yuquan/src/art/people/people'
 import { trayItem } from '../areas/yuquan/src/art/dining/mealTray'
@@ -75,13 +79,19 @@ test('轻量画质和加载失败保留当前穿搭，加载中的换装也能�
 test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不干扰', async t => {
   const loader = artwork(t)
   const avatar = new PlayerVisual()
+  const walker = createWalker(new Scene(), undefined)
   const pending = avatar.prepare(true)
   avatar.select(3, 2)
-  await pending
+  await Promise.all([pending, walker.ready, loadStudent()])
   const player = avatar.create()
   const skin = player.root.getObjectByName('Skin')
   const body = player.root.getObjectByName('casual-walker')
   assert.ok(skin instanceof Mesh && body instanceof SkinnedMesh)
+  const visitor = walker.root.getObjectByName('casual-walker')
+  assert.ok(visitor instanceof SkinnedMesh)
+  assert.notEqual(visitor.skeleton, body.skeleton)
+  assert.notEqual(visitor.geometry, body.geometry)
+  assert.equal(walker.root.getObjectByName('Skin'), undefined)
   assert.equal(skin.morphTargetDictionary?.smile, 1)
   assert.equal(player.clothing.outer, 0x1d61bf)
   const colors = new Set<string>()
@@ -119,6 +129,111 @@ test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不�
   await avatar.prepare(true)
   assert.equal(loader.mock.callCount(), 2)
   player.dispose()
+})
+
+test('捏脸跟随真实学生模型和轻量角色，换装不重置头部，切回预设不污染原网格', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  const portrait = { ...preset(1), hair: 2, dye: 3, skin: 4, glasses: true, nose: 90, eyes: 32 }
+  avatar.select(3, 1)
+  await avatar.prepare(true)
+  const plain = avatar.create()
+  const original = plain.root.getObjectByName('Skin')
+  assert.ok(original instanceof Mesh)
+  const neutral = original.geometry.getAttribute('position').array.slice()
+  const revision = avatar.revision
+  avatar.select(3, 1, portrait)
+  avatar.select(3, 1, { ...portrait })
+  assert.equal(avatar.revision, revision + 1)
+  const custom = avatar.create()
+  const skin = custom.root.getObjectByName('Skin')
+  assert.ok(skin instanceof Mesh)
+  assert.notEqual(skin.geometry, original.geometry)
+  assert.notDeepEqual(skin.geometry.getAttribute('position').array, neutral)
+  assert.deepEqual(original.geometry.getAttribute('position').array, neutral)
+  custom.pose('wave', 1)
+  assert.ok(skin.morphTargetInfluences![1] > 0)
+  assert.equal(original.morphTargetInfluences![1], 0)
+  avatar.select(7, 1, portrait)
+  const jacket = avatar.create(), lightweight = avatar.create(true)
+  assert.equal((jacket.root.getObjectByName('Skin') as Mesh).geometry, skin.geometry)
+  assert.equal(jacket.root.getObjectByName('Jewellery')?.visible, true)
+  assert.equal(jacket.clothing.outer, uniforms[4].kit[0])
+  assert.equal(lightweight.clothing.skin, parseInt(complexions[portrait.skin].slice(1), 16))
+  assert.deepEqual(lightweight.root.userData.appearance, portrait)
+  avatar.select(3, 1)
+  const reset = avatar.create()
+  assert.equal((reset.root.getObjectByName('Skin') as Mesh).geometry, original.geometry)
+  assert.equal(reset.clothing.profile, undefined)
+  for (const actor of [plain, custom, jacket, lightweight, reset]) actor.dispose()
+})
+
+test('四套真实头面原位微调，眼睑、法线和手动复原均以原始网格为准', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  for (const index of faces.keys()) {
+    const profile = { ...preset(index), eyeOpen: 70, smile: -25, nose: 55, mouth: 30 }
+    avatar.select(3, index)
+    const source = avatar.create()
+    const original = source.root.getObjectByName('Skin')
+    assert.ok(original instanceof Mesh)
+    avatar.select(3, index, profile)
+    const actor = avatar.create(), cast = avatar.create()
+    const other = cast.root.getObjectByName('Skin')
+    assert.ok(other instanceof Mesh && other.material.normalMap)
+    const editor = editPortrait(actor.root)
+    assert.ok(editor)
+    const { skin, rest } = editor
+    const live = skin.geometry, saved = other.geometry
+    assert.equal(original.geometry.attributes.position, rest)
+    assert.notEqual(live, saved)
+    assert.deepEqual(live.attributes.position.array, saved.attributes.position.array)
+    for (const direction of [-100, 100]) {
+      editor.update({ ...profile, ...Object.fromEntries(Object.keys(measurements).map(k => [k, direction])) })
+      for (const name of ['Skin', 'Eyes', 'Brows', 'Lashes']) {
+        const part = skin.parent?.getObjectByName(name)
+        assert.ok(part instanceof Mesh)
+        const g = part.geometry
+        for (const attr of [g.attributes.position, g.attributes.normal, ...(g.morphAttributes.position ?? [])]) {
+          assert.ok(attr.array.every(Number.isFinite))
+        }
+        assert.ok(Number.isFinite(g.boundingSphere?.radius))
+      }
+    }
+    assert.equal(skin.material.normalMap, original.material.normalMap)
+    assert.equal(skin.material.onBeforeCompile, original.material.onBeforeCompile)
+    editor.update({ ...profile, eyeOpen: -75, nose: -95 })
+    assert.notDeepEqual(live.attributes.normal.array, saved.attributes.normal.array)
+    editor.update(profile)
+    assert.equal(live, skin.geometry)
+    assert.deepEqual(live.attributes.position.array, saved.attributes.position.array)
+    assert.deepEqual(live.attributes.normal.array, saved.attributes.normal.array)
+    assert.ok(live.attributes.normal.array.every(Number.isFinite))
+    const position = live.attributes.position
+    for (const [k, name] of ['blink', 'smile'].entries()) {
+      const delta = live.morphAttributes.position![k]
+      const raw = original.geometry.morphAttributes.position![k]
+      assert.equal(delta.name, name)
+      assert.notDeepEqual(delta.array, raw.array)
+      const i = raw.array.findIndex((v: number) => Math.abs(v) > 0.5)
+      assert.ok(i >= 0)
+      const vertex = Math.floor(i / 3)
+      const start = new Vector3().fromBufferAttribute(rest, vertex).add(new Vector3().fromBufferAttribute(raw, vertex))
+      const expected = sculptPoint(start.x, start.y - 47, start.z, profile)
+      const actual = new Vector3().fromBufferAttribute(position, vertex).add(new Vector3().fromBufferAttribute(delta, vertex))
+      assert.ok(actual.distanceTo(new Vector3(expected[0], expected[1] + 47, expected[2])) < 1e-4)
+    }
+    let freed = 0
+    saved.addEventListener('dispose', () => { freed++ })
+    editor.dispose()
+    assert.equal(skin.geometry, saved)
+    actor.dispose()
+    assert.equal(freed, 0)
+    cast.dispose()
+    assert.equal(freed, 1)
+    source.dispose()
+  }
 })
 
 test('全部姿态沿用动作挂点，骑车、托盘、纸飞机和雨伞不受角色朝向影响', async t => {

@@ -4,6 +4,10 @@
 
 网页版根入口 `/` 与离线单文件默认从正大门开始。在玉泉可以送片儿川、寻猫、踩长板下山，也可以到永谦看演出。完成 5 项不同的常规委托，解锁毕业巡游「把夏天开到永谦」。网页版按 Y 跨校旅行，回玉泉能选正大门、图书馆或田径场。
 
+[entry.ts](src/entry.ts) 默认启动三维标题。地址加 #home 进入[校园大厅](src/entrance/welcome.ts)，#studio 编辑角色，#campuses 选择校区，#campuses/yuquan 选择玩法。进校后按 9 打开[校园生活](src/ui/life.ts)，两条剧情分别保存[章节和结算](src/activities/campusLife.ts)。按 Y 跨校旅行。
+
+大厅和游戏内角色页共用[角色工坊](../../ui/avatar/studio.ts)、[人物预览](../../ui/avatar/portrait.ts)和[拖动点](../../ui/avatar/portraitPins.ts)。[造型参数](../../platform/identity.ts)兼容旧档中的 8 项数值，精细头模使用[脸部形变](../../platform/faceFit.ts)。离线版的轻量模型读取同一份档案。
+
 ## 从哪里改
 
 | 目标 | 入口 |

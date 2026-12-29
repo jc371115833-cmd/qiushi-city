@@ -1,15 +1,18 @@
+import {libraryKey} from '../ui/games/libraryUI'
 import {pauseAction} from '../../../../ui/pause'
 import {getControlScheme,keyAction,moveAxes,onControlChange,skipShortcut} from '../../../../engine/controls'
 import {scenePointers} from '../../../../engine/controls/pointer'
+import {gameKey,bindPlayKeys} from '../../../../platform/gameKeys'
+import {bindGameMouse,exitGameFullscreen} from '../../../../platform/gameScreen'
 import {directionKeys} from '../activities/study/eagle'
 import {neutral,type Controls} from '../state'
 import type {Game} from '../game'
 import type {CameraRig} from './camera'
 import {clamp} from '../math'
-import {el} from '../ui/ui'
+import {el,hint} from '../ui/ui'
 type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const localKeys:Record<string,string>={
-  KeyL:'bookGuide',KeyG:'wings',Tab:'map',Enter:'enter',NumpadEnter:'enter'
+  Digit9:'life',Numpad9:'life',KeyL:'bookGuide',KeyG:'wings',Tab:'map',Enter:'enter',NumpadEnter:'enter'
 }
 const freeKeys:Record<string,string>={KeyN:'music',KeyV:'dance'}
 const legacyKeys:Record<string,string>={KeyO:'music',KeyZ:'dance'}
@@ -24,17 +27,35 @@ export class Input{
   private release=false
   private touchMode=false
   get touch(){return this.touchMode||this.g.options.touch}
-  constructor(private g:Game,private rig:CameraRig,private mode:()=>Mode,private act:(s:string)=>void,private unlock:()=>void){
+  constructor(private g:Game,private rig:CameraRig,private mode:()=>Mode,private act:(s:string)=>void,private unlock:()=>void,private lifeAction=()=>false){
     this.touchMode=matchMedia('(pointer:coarse)').matches
     this.refresh()
     onControlChange(()=>this.clear())
     document.addEventListener('focusin',e=>{
       if(e.target instanceof Element&&e.target.closest('dialog[open]'))this.clear()
     })
-    window.addEventListener('keydown',e=>{
+    bindPlayKeys(()=>this.mode()==='game',e=>{
       if(skipShortcut(e)||document.querySelector('dialog[open]')||e.composedPath().some(node=>node instanceof HTMLDialogElement))return
-      const k=e.code,mode=this.mode()
+      const k=gameKey(e),mode=this.mode()
+      if(!k)return
+      if(k==='Escape'&&mode==='game'&&exitGameFullscreen()){e.preventDefault();return}
       const tab=mode==='panel'?el('panel').dataset.tab:undefined
+      const book=libraryKey(k,mode,tab,this.g)
+      if(book){
+        e.preventDefault()
+        if(!e.repeat)this.act(book)
+        return
+      }
+      if(tab==='library'&&(k==='ArrowUp'||k==='ArrowDown')){
+        const buttons=Array.from(el('panel').querySelectorAll<HTMLButtonElement>('.lib-lift button:enabled'))
+        if(buttons.length){
+          e.preventDefault()
+          const i=buttons.findIndex(button=>button===e.target)
+          const next=i<0?(k==='ArrowUp'?buttons.length-1:0):(i+(k==='ArrowUp'?-1:1)+buttons.length)%buttons.length
+          buttons[next].focus()
+          return
+        }
+      }
       if(tab==='shop'&&k==='KeyL'){
         e.preventDefault()
         if(!e.repeat)this.act('latteStart')
@@ -49,9 +70,9 @@ export class Input{
           return
         }
       }
-      if((tab==='library'||tab==='print')&&/^(Digit|Numpad)[1-8]$/.test(k)){
+      if(tab==='print'&&/^(Digit|Numpad)[1-8]$/.test(k)){
         e.preventDefault()
-        if(!e.repeat)this.act(tab==='print'?'swap.'+(Number(k.slice(-1))-1):'bookKey.'+k.slice(-1))
+        if(!e.repeat)this.act('swap.'+(Number(k.slice(-1))-1))
         return
       }
       if(mode==='panel'&&el('panel').dataset.tab==='street'&&k.startsWith('Arrow')){
@@ -101,7 +122,7 @@ export class Input{
       const command=(tab==='pause'&&pauseAction(k))||this.command(k)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
-      if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&['Enter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+      if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&['Enter','NumpadEnter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
       e.preventDefault()
       if(e.repeat)return
       this.unlock()
@@ -110,8 +131,9 @@ export class Input{
       if(this.down.has(k))this.keyboard.add(k)
     })
     window.addEventListener('keyup',e=>{
-      if(this.keyboard.delete(e.code)&&!this.pointerHeld(e.code))this.lift(e.code)
-    })
+      const k=gameKey(e)
+      if(this.keyboard.delete(k)&&!this.pointerHeld(k))this.lift(k)
+    },true)
     document.addEventListener('pointerdown',e=>{
       if(e.pointerType==='touch'){this.touchMode=true;el('hud').classList.remove('hud-off');this.refresh()}
       this.unlock()
@@ -122,6 +144,9 @@ export class Input{
       const command=node.dataset.act
       if(command){this.dispatch(command);node.blur()}
     })
+    const canvas=el<HTMLCanvasElement>('game')
+    bindGameMouse(canvas,()=>this.mode()==='game'&&!document.querySelector('dialog[open]')&&!this.g.swim&&!this.g.seminar.round&&!this.g.rc.open,
+      (x,y)=>this.rotate(x,y),hint,()=>this.g.options.mouseLook&&!this.pointers.dragging)
     this.pointers=scenePointers({
       canvas:el('game'),stick:el('stick'),
       active:()=>!document.querySelector('dialog[open]')&&['game','camera','drone'].includes(this.mode()),
@@ -167,6 +192,7 @@ export class Input{
     const g=this.g,m=this.mode()
     // Activity-specific keys and semantic touch buttons retain their original meaning.
     const activity=m==='drone'||m==='airAlbum'||m==='camera'||m==='wave'||g.rc.open||g.swim||g.seminar.round||g.hoops
+    if(!activity&&m==='game'&&(k==='Digit0'||k==='Numpad0'))return 'mount'
     const scheme=touch||activity?'unified':getControlScheme()
     const custom=scheme==='legacy'?legacyKeys:freeKeys
     if(custom[k])return custom[k]
@@ -174,6 +200,7 @@ export class Input{
     if(command==='pin'||command==='punch')return undefined
     if(command==='travel')return 'world.travel'
     if(command==='interact'&&m==='game'&&!activity){
+      if(this.lifeAction())return 'interact'
       const target=g.action()
       if(scheme==='legacy'&&(!target||target.kind==='car'))return 'mount'
       if(target?.kind==='car')return undefined
@@ -244,12 +271,12 @@ export class Input{
     const on=(s:string)=>Number(this.down.has(s))
     const inVehicle=this.mode()==='game'&&(this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open)
     const x=on('ArrowRight')-on('ArrowLeft'),y=on('ArrowDown')-on('ArrowUp')
-    if(!inVehicle&&(x||y))this.rotate(x*dt*447,y*dt*300)
+    if(!inVehicle&&!(this.mode()==='game'&&this.g.options.arrowWalk)&&(x||y))this.rotate(x*dt*447,y*dt*300)
   }
   sample():Controls{
     const input=neutral(this.rig.yaw)
     const vehicle=this.g.p.ride||this.g.p.gliding||this.g.seminar.round||this.g.rc.open||this.g.swim?.free
-    Object.assign(input,moveAxes(this.down,this.pointers.x,this.pointers.forward,!!vehicle))
+    Object.assign(input,moveAxes(this.down,this.pointers.x,this.pointers.forward,!!vehicle,!!vehicle||this.g.options.arrowWalk))
     input.brake=!this.g.hoops&&this.down.has('Space')
     input.jump=this.jump
     input.aim=this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')

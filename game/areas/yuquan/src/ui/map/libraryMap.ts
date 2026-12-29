@@ -54,7 +54,11 @@ export function libraryMap(c:CanvasRenderingContext2D,g:Game,yaw:number,time:num
   }
   if(f===2)tag('借',{u:0,d:24.39},mint)
   if(f===1&&!inLower(a,f))tag('出',{u:0,d:.3},mint)
-  if(!inLower(a,f))tag('梯',atLift(f),mint)
+  if(!inLower(a,f))tag('电',atLift(f),mint)
+  for(const s of flights){
+    if(!s.bottom||s.bottom!==f&&s.top!==f||f===1&&inLower(a,f)!==(s===flights[2]))continue
+    tag(s.bottom===f?'上':'下',{u:s.u,d:(s.from+s.to)/2},gold)
+  }
   if(f>=3)tag(f===5?'报':f===4?'参':'阅',{u:-12.7,d:18.78},mint)
   if(leg){
     const [x,y]=screen(leg.goal.u,leg.goal.d),len=Math.hypot(x-95,y-95)

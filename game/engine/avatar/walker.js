@@ -5,8 +5,7 @@ import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
 import { createGesture } from './gestures.js'
 import { createJumpPose } from '../physics/jump.js'
-import { asset } from '../../assets/catalog.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadStudentModel } from './studentModel.ts'
 
 // Test a circular footprint in the obstacle's local XZ plane. The nearest-point
 // normal rounds off corners and keeps the tangential part of each step.
@@ -184,21 +183,13 @@ export function createWalker(scene, createPaddler) {
     glance = 0,
     bank = 0,
     lastHeading
-  const url = asset('character/student.glb')
-  const ready = new GLTFLoader().loadAsync(url).then(({ scene: model, animations }) => {
+  const ready = loadStudentModel().then(({ create, animations }) => {
+    const model = create()
     for (const clip of animations) clips[clip.name] = clip
     model.scale.setScalar(MODEL_SCALE)
     spine = model.getObjectByName('spine')
     left = footPlant(model, '_L')
     right = footPlant(model, '_R')
-    model.traverse((obj) => {
-      // The jacket tint is stored relative to the neutral 101/255 vertex color.
-      if (obj.isSkinnedMesh) obj.material.color.setScalar(255 / 101)
-      if (obj.isMesh) {
-        obj.castShadow = true
-        obj.receiveShadow = true
-      }
-    })
     root.add(model, contact)
     gesture = createGesture(root)
     jumper = createJumpPose(model)

@@ -1,4 +1,5 @@
-import { faces, headStyle, travelKits, uniforms } from '../../../../../engine/avatar/wardrobe.js'
+import { faces, headStyle, travelKits, uniforms } from '../wardrobe.js'
+import { complexions, dyes, type Profile } from '../../../platform/identity'
 import type { Look } from './peopleFaces'
 import { type Sculpt, type Bind, type Loop, type Path, sin, cos, abs, max, clamp, tone, blend } from './peopleMesh'
 
@@ -24,7 +25,7 @@ const metal = 0xbfcad0
 const ink = 0x131d29
 
 const kits = uniforms.map(({ kit }) => kit)
-export type Appearance = { look: number, face: number }
+export type Appearance = { look: number, face: number, portrait?: Profile | null }
 
 /** Keep the set of skinned geometries finite even for crowds with arbitrary seeds. */
 export function clothes(seed: number, hero: boolean, outfit: number, appearance?: Appearance) {
@@ -43,6 +44,15 @@ export function clothes(seed: number, hero: boolean, outfit: number, appearance?
     person.hair = [0x23212a, 0x372722, 0x482e2a][cut]
     person.glasses = cut === 1
     person.style = face === 3 ? 1 : cut === 2 ? 2 : 0
+    const custom = appearance.portrait
+    if (custom && !custom.original && custom.base === face) {
+      person.profile = { ...custom }
+      person.female = face >= 2
+      person.skin = Number.parseInt(complexions[custom.skin].slice(1), 16)
+      person.hair = Number.parseInt(dyes[custom.dye].slice(1), 16)
+      person.style = custom.hair
+      person.glasses = custom.glasses
+    }
     return { person, key: 'Student • ' + look + '/' + face }
   }
   if (!hero) {

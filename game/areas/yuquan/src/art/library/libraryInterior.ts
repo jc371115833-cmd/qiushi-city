@@ -2,7 +2,7 @@ import * as T from 'three'
 import {clamp,PI,max,abs,ease} from '../../math'
 import {slabs,flights,levels,furnishings,localLibrary,type Floor,type Flight} from '../../world/buildings/library'
 import {padY} from '../../world/grades'
-import {RoomKit as Kit,loc,ink,ash,pale,teak,jade,clockFace,daylight} from './libraryKit'
+import {RoomKit as Kit,loc,ink,ash,pale,teak,jade,brass,clockFace,daylight} from './libraryKit'
 import {fitting} from './libraryFixtures'
 import type {Visitor} from '../core/doorStrips'
 
@@ -23,6 +23,11 @@ function rail(k:Kit,s:Flight){
         const x=u+side*(w*.5+.077)
         k.box(x,y+(h-y)*.5+.091,d,.139,h-y+.53,depth,'#dfd6cc')
         if(i%3===0)k.pole(x,h+.146,d,.029,.824,ink)
+        if(i%4===0||i===count-1){
+          const lamp=u+side*(w*.5-.231)
+          k.light(lamp,h-.106,at-sign*.024,.218,.027,.012,'#ffdb93')
+          k.glowPatch(lamp,h-rise+.012,at-sign*.163,.64,.337,'#ffe2a0')
+        }
       }
     }
   }
@@ -34,6 +39,56 @@ function rail(k:Kit,s:Flight){
     }
     k.pole(x,y+.035,s.from,.051,1.136,ash)
     k.pole(x,target,s.to-.09*sign,.053,1.037,ash)
+  }
+}
+// A positive heading looks deeper into the building (+d). After each turn
+// the reader's right changes from +u to -u, including the order of panels.
+type Panel=[text:string,width:number,bg?:string]
+function sign(k:Kit,u:number,y:number,d:number,heading:number,panels:Panel[],ceiling?:number){
+  const width=panels.reduce((sum,[,w])=>sum+w,0)
+  k.box(u,y,d,width+.062,.554,.078,ink)
+  k.box(u,y-.255,d,width+.083,.033,.095,brass)
+  k.light(u,y+.264,d-heading*.041,width-.039,.019,.012,'#ffe6b7')
+  let offset=-width/2
+  for(const [text,w,bg=jade] of panels){
+    k.print(u+(offset+w/2)*heading,y+.004,d-heading*.045,w-.028,.457,text,bg===ink?'#ffdc94':pale,bg,heading>0?0:PI)
+    offset+=w
+  }
+  if(ceiling)for(const a of [-1,1])k.pole(u+a*width*.394,y+.273,d,.017,ceiling-y-.273,ash)
+}
+function wayfinding(k:Kit,f:Floor){
+  const h=levels[f],ceiling=levels[f+1]-.194
+  if(f===1){
+    sign(k,0,4.251,10.535,1,[['← 电梯 1–5F',2.42],['1F',1.07,ink],['↑ 主楼梯 · 2F 借阅',3.46]],4.994)
+    return
+  }
+  if(f===2){
+    // Leave the clock and loan counter visible between the two hanging signs.
+    sign(k,-3.61,h+2.525,22.046,1,[['← 电梯',2.18],['1–5F',1.72,ink]],ceiling)
+    sign(k,3.61,h+2.525,22.046,1,[['3–5F',1.72,ink],['楼梯向右 →',2.66]],ceiling)
+    sign(k,0,h+2.214,13.578,-1,[['↓ 主楼梯 · 1F 出馆',3.85]],ceiling)
+  }else{
+    sign(k,0,h+1.786,26.941,1,[['← 电梯',2.12],[f+'F',1.17,ink],['楼梯 →',2.12]])
+    // 3F has a recessed rear wall. Its two separate faces line up with
+    // the two stair lanes. On 4F both lanes face the same front wall.
+    if(f===3){
+      sign(k,19.393,h+1.843,29.932,1,[['3F',1.12,ink],['右转上 4F →',2.97]])
+      sign(k,23.674,h+1.843,27.164,1,[['← 左转下 2F',2.53],['3F',1.07,ink]])
+    }else if(f===4){
+      sign(k,20.91,h+1.843,13.472,-1,[['← 左转下 3F',2.94],['4F',1.21,ink],['右转上 5F →',2.94]])
+    }else{
+      sign(k,19.393,h+1.843,29.932,1,[['← 报刊阅览室',2.97],['5F',1.12,ink]])
+    }
+  }
+  // Suspend signs over level landings, not the treads. Leave 2.24 m clear
+  // underneath and point each face at a walker entering that flight.
+  for(const s of flights){
+    if(s.bottom<2||(f!==s.bottom&&f!==s.top))continue
+    const up=f===s.bottom,heading=Math.sign(s.to-s.from)*(up?1:-1)
+    const d=(up?s.from:s.to)-heading*.338
+    const label=up?'↑ 上楼  '+s.top+'F':'↓ 下楼  '+s.bottom+'F'
+    sign(k,s.u,h+2.525,d,heading,[[label,2.846,up?jade:ink]],ceiling)
+    k.glowPatch(s.u,h+.018,d-heading*.265,3.08,1.174,'#ffe4a0')
   }
 }
 function walls(k:Kit,f:Floor){
@@ -75,10 +130,6 @@ function walls(k:Kit,f:Floor){
       k.box(side*3.99,3.079,15.554,.193,4.587,4.351,'#d7c7b4')
       k.box(side*8.13,1.604,9.671,16.257,.02,.102,'#ad9271')
     }
-    k.box(0,4.474,11.393,4.729,.424,.064,ink)
-    k.print(0,4.474,11.337,4.73,.424,'↑  200　流 通 借 阅 大 厅',pale,jade)
-    for(const a of [-1.89,1.89])k.pole(a,4.599,11.355,.014,.472,ink)
-    k.print(-7.16,4.328,11.676,2.223,.326,'楼 层 电 梯',ink,pale)
     k.print(13.72,3.577,12.86,2.412,.353,'读 者 服 务',pale,jade)
     k.print(-13.72,3.577,12.86,2.412,.353,'信 息 咨 询',pale,jade)
   }else{
@@ -96,19 +147,15 @@ function walls(k:Kit,f:Floor){
       k.box(29.596,6.796,19.92,.381,.157,.472,pale)
       k.light(29.623,6.785,19.68,.156,.087,.042,'#deffff')
       for(const s of [-1,1])k.box(29.363+s*2.048,6.968,20.529,.181,.326,13.55,teak)
-      k.print(0,6.661,27.301,4.242,.57,'200  流通借阅大厅',ink,pale)
+      k.print(0,6.661,27.301,4.642,.57,'2F  ·  200 流通借阅大厅',ink,pale)
       for(const sign of [-1,1]){
         const u=sign*8.42
         k.box(u,6.839,27.453,3.898,.682,.243,'#d2ccbb')
         k.print(u,6.684,27.319,3.146,.468,sign<0?'A – F　开架书库':'G – M　开架书库',pale,jade)
         k.print(u,6.684,27.586,3.146,.468,'借还书　↑',pale,ink,PI)
       }
-      k.print(0,6.479,13.551,3.62,.47,'↓　出 馆 · 一 层',pale,jade,PI)
       k.print(0,6.719,30.721,3.647,.467,'N – Z  下层书库  ↓',pale,'#954432')
       for(const x of [-1.46,1.46])k.pole(x,6.731,30.721,.018,.526,ash)
-      k.box(19.021,6.797,18.612,3.458,.414,.053,ink)
-      for(const a of [17.57,20.47])k.pole(a,6.946,18.641,.014,.247,ink)
-      k.print(19.021,6.764,18.575,3.434,.364,'↑  3F　自修室',pale,ink)
     }
   }
 }
@@ -158,7 +205,6 @@ function wing(k:Kit,f:Floor){
   k.print(1,h+2.063,13.651,3.541,.573,f+'F   玉 泉 分 馆',ink,pale,PI)
   k.print(f===3?-4.813:4.813,h+2.398,26.871,3.548,.442,f===3?'300  教师研究生阅览室':f===4?'阅览阁楼':'期刊自修区',pale,ink)
   k.box(f===3?-4.813:4.813,h+2.713,27.082,3.271,.936,.193,'#e3daca')
-  k.print(0,h+1.644,26.856,3.611,.458,'楼梯　→',ink,pale)
   if(f===4)k.print(10.22,h+1.611,13.626,2.648,.395,'411  查收查引',pale,ink,PI)
   const wall=13.311
   k.box(-27.011,h+.378,wall,10.725,.777,.227,'#dcd3c5')
@@ -178,7 +224,6 @@ function wing(k:Kit,f:Floor){
   k.print(-19.741,h+1.793,13.735,1.192,.341,'求 是',pale,jade,PI)
   k.box(-31.83,h+1.093,18.431,.113,2.191,1.43,teak)
   k.print(-31.711,h+1.624,18.431,.792,.218,'安静阅读',ink,pale,PI*.5)
-  k.print(21.62,h+1.689,f===4?13.642:29.78,3.121,.46,f===3?'↑  四楼    二楼  ↓':f===4?'↑  五楼    三楼  ↓':'↓  四楼　借阅大厅',pale,jade,f===4?PI:0)
 }
 
 function doors(){
@@ -195,6 +240,7 @@ function doors(){
 function buildFloor(f:Floor){
   const k=new Kit()
   walls(k,f)
+  wayfinding(k,f)
   for(const v of furnishings)if(v.level===f)fitting(k,v)
   if(f>=3)wing(k,f)
   const clock=f===2?clockFace(k,0,6.023,27.241):null

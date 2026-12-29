@@ -161,7 +161,9 @@ if(lampPower.x>.004){
 }
 `
 export class Lanterns{
-  private painted=new WeakSet<T.Material>()
+  // Recolouring skin or hair clones the material and copies its compile
+  // callback. The clone must inherit the program key, not a second light pass.
+  private compiled=new WeakMap<T.Material['onBeforeCompile'],T.Material['customProgramCacheKey']>()
   private texture:T.DataTexture
   private power=new T.Vector2()
   private count={value:0}
@@ -177,7 +179,7 @@ export class Lanterns{
       this.colors[i].set(Math.sin(t.yaw),-Math.cos(t.yaw),pulse,Math.max(.163,beam))
     }
   }
-  constructor(world:Campus){
+  constructor(world:Pick<Campus,'lamps'>){
     const lamp=new T.DataTexture(lampData(world),width,height*2,T.RGBAFormat,T.UnsignedByteType)
     lamp.magFilter=lamp.minFilter=T.NearestFilter;lamp.needsUpdate=true
     this.texture=lamp
@@ -191,8 +193,12 @@ export class Lanterns{
     })
   }
   private paint(mat:T.Material){
-    if(this.painted.has(mat)||mat.transparent||!(mat instanceof T.MeshLambertMaterial||mat instanceof T.MeshStandardMaterial||mat instanceof T.MeshPhongMaterial))return
-    this.painted.add(mat)
+    if(mat.transparent||!(mat instanceof T.MeshLambertMaterial||mat instanceof T.MeshStandardMaterial||mat instanceof T.MeshPhongMaterial))return
+    const program=this.compiled.get(mat.onBeforeCompile)
+    if(program){
+      mat.customProgramCacheKey=program
+      return
+    }
     const prepare=mat.onBeforeCompile.bind(mat),key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'|lanterns'
     mat.onBeforeCompile=(source,renderer)=>{
@@ -204,5 +210,6 @@ export class Lanterns{
       source.uniforms.lampPower={value:this.power}
       source.fragmentShader=(key==='rain-1'?'#define LAMP_PAVEMENT\n':'')+shader+source.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+apply)
     }
+    this.compiled.set(mat.onBeforeCompile,mat.customProgramCacheKey)
   }
 }

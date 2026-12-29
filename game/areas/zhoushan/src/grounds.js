@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { texture, random, PI, local, canvasMap } from '../../../engine/scene/kit.js'
+import { texture, random, PI, local, canvasMap, roadSurfaces } from '../../../engine/scene/kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from '../../../engine/scene/landscape.js'
 import { buildGarage, rampHole, garageHeight } from './garage.js'
@@ -136,6 +136,7 @@ export function grounds(scene, kit, data) {
   const paving = flat(new T.Color(1.68, 1.83, 2), texture('pavement_01', 3.1))
   const sidewalk = flat(0xd98877, texture('pavement_01', 2.7))
   const asphalt = flat(0x85858a, texture('asphalt_04', 6))
+  roadSurfaces(kit, paving, sidewalk, asphalt)
   const stripe = flat(0xeeeae2),
     sand = flat(0xeed8ad, texture('pavement_01', 3.5))
   const curb = flat(0xbab9ae)

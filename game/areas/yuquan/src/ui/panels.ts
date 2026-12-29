@@ -144,6 +144,8 @@ export class Panels{
     this.finder.hide(true)
     this.map.full=false
     el('panel').hidden=true;el('atlas').hidden=true
+    // Campus life also suspends input in panel mode, but uses its own sheet.
+    delete el('panel').dataset.tab
     this.hook.clear();this.hook.resume()
   }
   back(){
@@ -363,8 +365,8 @@ export class Panels{
     const slider=(name:string,title:string,value:number,max:number,min=0,step=1,off=false)=>`<label class="setting range"><span><b>${title}</b><output id="read-${name}">${name==='clock'?timeOfDay(value/60):value+'%'}</output></span><input aria-label="${title}" type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" ${off?'disabled':''}></label>`
     return `<div class="configuration"><div>
     ${subhead('画面与光照')}
-    <div class="quality">${Object.entries(qualityNames).map(([key,label])=>`<button data-act="quality.${key}" class="${o.quality===key?'selected':''}">${label}</button>`).join('')}</div>
-    <p class="muted">自动根据帧率调节清晰度，流畅模式减少动态阴影。</p>
+    <div class="quality">${Object.entries(qualityNames).map(([key,label])=>`<button data-act="quality.${key}" aria-pressed="${o.quality===key}" class="${o.quality===key?'selected':''}">${label}</button>`).join('')}</div>
+    <p class="muted">自动模式按帧率调整清晰度。精细模式加强路面、石材、树影和雨天反射。流畅模式减少动态阴影。</p>
     ${subhead('天气',this.hook.touch()?'选择校园景色':'按 T 切换')}
       <div class="quality">${Object.entries(weatherNames).map(([key,label])=>`<button data-act="weather.${key}" class="${o.weather===key?'selected':''}">${label}</button>`).join('')}</div>
       ${this.toggle('autoTime','日夜流转','约 29 分钟经历一天',o.autoTime)}
@@ -373,6 +375,8 @@ export class Panels{
     ${slider('volume','总音量',Math.round(o.volume*100),100)}
     ${this.toggle('music','玉泉电台','骑行曲和追逐曲随情境切换',o.music)}</div>
     <div>${subhead('操作与辅助')}
+    ${this.toggle('arrowWalk','方向键移动','开启时方向键和 WASD 都能走路。关闭后方向键转视角。',o.arrowWalk)}
+    ${this.toggle('mouseLook','鼠标跟随','移动鼠标即可环视，按住 Alt 可暂时停转。关闭后按住鼠标拖动。',o.mouseLook)}
     ${slider('sensitivity','镜头灵敏度',Math.round(o.sensitivity*100),210,35,5)}
     ${this.toggle('assist','路线辅助','地面指引、镜头跟随、单车爬坡和叉车对位',o.assist)}
     ${this.toggle('shake','镜头震动','撞击时轻微晃动',o.shake)}
@@ -408,6 +412,7 @@ export class Panels{
     const activity:NonNullable<PauseState['activity']>=[]
     if(a)activity.push(['startJob.'+a.job.id,'重新挑战','retry'],['abort','离开委托','close'])
     if(g.parcels)activity.push(['stopParcels','结束取件','close'])
+    if(!a&&!g.lockedIn&&!g.heatLevel)activity.push(['life','校园生活','book'])
     return pauseSheet({
       place:PLACES[g.place].name+' · '+timeOfDay(g.overrideHour??g.hour),
       task:a?{name:a.job.title,detail:this.task(a.job)}:undefined,
@@ -454,6 +459,10 @@ export class Panels{
       this.root.querySelector<HTMLButtonElement>('[data-act="back"]')!.focus({preventScroll:true})
     }
     el('panel').dataset.tab=tab
+    if(tab==='library'){
+      this.root.scrollTop=0
+      this.root.querySelector<HTMLButtonElement>('.lib-lift .next')?.focus({preventScroll:true})
+    }
     if(tab==='keepsake')this.root.querySelector('img')!.src=this.keepsake
     if(tab==='latte')this.latte!.paint(this.root)
     if(tab==='print')this.print!.paint(this.root)
@@ -626,7 +635,7 @@ export class Panels{
           if(k==='friendly'&&g.active?.job.id==='escape'){hint('本次追逐结束后可切换');return}
           g[k]=!g[k];if(g.friendly)g.clearHeat()
         }else{
-          const k=param as 'autoTime'|'shake'|'music'|'assist'|'touch'|'stunts'
+          const k=param as 'autoTime'|'shake'|'music'|'assist'|'touch'|'stunts'|'arrowWalk'|'mouseLook'
           g.options[k]=!g.options[k]
           if(k==='autoTime'&&!g.options.autoTime)g.options.clock=g.hour
           this.hook.configure()

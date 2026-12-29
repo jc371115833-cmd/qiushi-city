@@ -6,6 +6,16 @@
 
 [教学建筑航拍](https://www.zju.edu.cn/2016/1209/c32811a1515597/page.htm)与[教学楼图集](https://commons.wikimedia.org/wiki/Category:Teaching_buildings_in_Yuquan_campus)用于校对院落、墙体和屋顶形制。
 
+## 主轴教学楼与教一至教四室内（2026-12-29）
+
+- 位置依据[玉泉校区平面图](https://www.zju.edu.cn/_upload/tpl/03/6a/874/template874/images/Yuquan.pdf)和已有地图轮廓。按[浙大校史访谈](https://www.zju.edu.cn/2022/0408/c66108a2514991/pagem.htm)，教一、教二使用带和平鸽的单檐歇山顶，教三、教四使用攒尖顶。按实拍区分坡檐、椽头、花窗、栏板、空调和立面分格。教一至教六近景砖石按米铺设，高画质另计算砖缝和倒角法线。模型和纹样由程序绘制，原始照片不随游戏分发。
+- 教一参照[正门实拍](https://commons.wikimedia.org/wiki/File:Yuquan_campus_80.JPG)、[校方建筑资料](https://www.zju.edu.cn/dsb_75752/list.htm)和[信电学院改造图集](https://zulg.zju.edu.cn/info/3701/93797.htm)。保留对称内廊，入口用木墙、蓝白灯带、浅灰地面、棕色嵌边，增加隔断自习桌。
+- 教二参照[正门实拍](https://commons.wikimedia.org/wiki/File:20250628_Di-Er_Jiaoxuelou.jpg)、[浙江在线图集](https://photo.zjol.com.cn/yuanchuang/201702/t20170222_3144885_ext.shtml)、[实验中心名单](https://meetc.zju.edu.cn/_s1129/sys/list.psp)和[电气学院活动安排](https://www.zju.edu.cn/2010/0520/c33493a1516653/pagem.htm)。104、115、116、121、213 的房号与用途有公开依据，仪器构造、位置和门牌顺序为模拟。实验台仅供参观。
+- 教三参照[正门](https://commons.wikimedia.org/wiki/File:20250628_Di-San_Jiaoxuelou.jpg)、[长翼实拍](https://commons.wikimedia.org/wiki/File:The_Third_Teaching_Building_in_Zhejiang_University_Yuquan_Campus_01_2017-10.jpg)、[八角厅图文](https://k.sina.cn/article_7517400647_1c0126e4705902x9wm.html)与[光电学院楼宇文化](https://www.zju.edu.cn/2016/1208/c32787a1514555/page.psp)。有双狮、二层八角回廊、菱形栏板、宝相花天花和光谱展板。参考[105](https://atc.zju.edu.cn/instrument/detail-4790.html)、[135](https://atc.zju.edu.cn/instrument/detail-1980.html)、[211](https://sygl.zju.edu.cn/pub/tongzhi/139)、[338 悦空间](https://libweb.zju.edu.cn/39583/list.htm)、[440 会议室](https://jri.zju.edu.cn/2026/0316/c66512a3140555/page.htm)的公开记录。[教三 501](https://sygl.zju.edu.cn/pub/tongzhi/47)在此次范围之外。回廊开口和装饰比例按通行需求缩放。地面沿门前坡面抬高，第一道台阶局部埋入地面。教一南端屋面分缝顺立面移动约 0.94 米，避开四层教室。
+- 教四参照[正门实拍](https://commons.wikimedia.org/wiki/File:20250628_Di-Si_Jiaoxuelou.jpg)和[自习教室照片](https://m.thepaper.cn/newsDetail_forward_33422930)，采用蓝灰地面、绿框窗、木色百叶、方格顶、白色拼桌、带轮座椅和四台壁屏。[校方教四 202 活动报道](https://mse.zju.edu.cn/2026/1117/c50999a3228151/pagem.htm)确认教室用途。屏幕和课件为场景内容。
+- [通行模型](../../../game/areas/yuquan/src/world/buildings/studyHalls.ts)保留快旅点 2、3、5、6 和外部路网。四栋均开放 1 至 4 楼。教一、教二各层相对基面高 0.48、4.28、8.34、12.40 米，教三、教四为 0.48、4.28、7.96、11.64 米。两栋长翼按楼体朝向分别向右和向左展开。没有可靠的逐层现状图，楼层范围、梯段、开间、[房间分配](../../../game/areas/yuquan/src/world/buildings/studyWings.ts)、窗景及多数房号都是游戏设计。四层指开放范围，不能据此推断实楼总层数。图集中的一间教四自习教室也不能证明每层都有同样的教室。
+- [正门与楼梯](../../../game/areas/yuquan/tests/studyHalls.test.ts)、[侧翼与屋面](../../../game/tests/studyWings.test.ts)、[座位和小地图](../../../game/areas/yuquan/tests/studySeats.test.ts)覆盖进出、转向、四层通行、80 间侧室、8 个后厅、1,304 个座位及离座返回。车辆停在室外。摄影点沿用原坐标。
+
 ## 正门内的教十一与教十二（2026-12-28）
 
 从正门朝图书馆走，右手是教十一，左手是教十二。地图 ID 49、50 沿用旧存档。两座楼快旅均落在中轴侧的门前。附近的[求是书院界碑](central-axis.md#教十一前的求是书院界碑2026-12-28)另有地点 48。教十一可进入的门厅在靠正门的小院里，沿庭院小路穿过停车区，登两级台阶后走中间的玻璃门。搜「老行政楼」到教十一，搜「行政楼」或「原行政楼」到教十三（ID 67）。

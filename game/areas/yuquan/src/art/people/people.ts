@@ -3,9 +3,9 @@ import {palms} from '../../activities/study/highFive'
 import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
 import {openUmbrella} from './umbrella'
-import { makeHead } from './peopleFaces'
-import { clothes, dressArm, dressLeg, dressTorso, type Appearance, type Clothes, type Limb } from './peopleClothes'
-import { Rig, TAU, PI, clamp, sin, cos, max } from './peopleMesh'
+import { createBody, blinkScale } from '../../../../../engine/avatar/sculpt/body'
+import type { Appearance, Clothes, Limb } from '../../../../../engine/avatar/sculpt/peopleClothes'
+import { TAU, PI, clamp, sin, cos, max } from '../../../../../engine/avatar/sculpt/peopleMesh'
 import type { Group, SkinnedMesh } from 'three'
 
 export { createCat } from './peopleCat'
@@ -24,7 +24,7 @@ export interface Person {
   rightHand: import('three').Bone
   /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
   pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
-  /** Release only this skeleton. Body geometry and cloth material are pooled. */
+  /** Release the skeleton and any custom geometry. Shared bodies and fabric stay pooled. */
   dispose(): void
 }
 
@@ -55,42 +55,8 @@ function seated(mode: PersonMode) {
 
 /** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
 export function createPerson(seed: number, hero = false, outfit = 0, appearance?: Appearance): Person {
-  const { person, key } = clothes(seed, hero, outfit, appearance)
-  const rig = new Rig()
-  const hip = rig.joint('Hips', null, 0, .935)
-  const spine = rig.joint('Spine', hip, 0, .993)
-  const head = rig.joint('Head', spine, 0, 1.546, .003)
-  const eyes = rig.joint('Eyes', head, 0, 1.672, .09)
-  const harness = rig.joint('Shoulder straps', spine, 0, 1.241)
-  const bag = rig.joint('Backpack', harness, 0, 1.438, -.131)
-  const limbs: Limb[] = []
-  const shoulder = person.female ? .194 : .21
-  for (const side of [-1, 1]) {
-    const id = side < 0 ? '.R' : '.L'
-    const arm = rig.joint('UpperArm' + id, spine, side * shoulder, 1.455)
-    const elbow = rig.joint('Forearm' + id, arm, side * .224, 1.142)
-    const hand = rig.joint('Hand' + id, elbow, side * .232, .84)
-    const fingers = hero ? rig.joint('Fingers' + id, hand, side * .232, .77, .007) : hand
-    const leg = rig.joint('Thigh' + id, hip, side * .092, .935)
-    const knee = rig.joint('Shin' + id, leg, side * .098, .505)
-    const foot = rig.joint('Foot' + id, knee, side * .106, .085)
-    limbs.push({ side, arm, elbow, hand, fingers, leg, knee, foot })
-  }
-  const root = rig.skin(key, s => {
-    dressTorso(s, hip, spine, head, harness, bag, person)
-    makeHead(s, head, eyes, appearance ? { ...person, female: appearance.face >= 2 } : person)
-    for (const limb of limbs) {
-      dressArm(s, limb, spine, person)
-      dressLeg(s, limb, hip, person)
-    }
-  })
-  const body = rig.bones[hip].parent as SkinnedMesh
-  if (!hero) {
-    const height = (person.female ? .9 : .958) + .033 * sin(seed * 13.4)
-    const width = height * (1.02 + .078 * cos(seed * 2.5))
-    body.scale.set(width, height, width)
-  }
-  const bones = rig.bones
+  const { root, body, bones, hip, spine, head, eyes, harness, bag, limbs, shoulder, controls, clothing, dispose } =
+    createBody(seed, hero, outfit, appearance)
   const count = bones.length
   const offset = hero ? 0 : sin(seed * 149.1) * 4
   const target = new Float32Array(count * 3 + 3)
@@ -497,18 +463,9 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     if(item)item(carried,mode==='dine'?bite:-1)
     // Stow the bag in motor vehicles with a backrest, keeping the single skinned mesh.
     bones[harness].scale.setScalar(mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'sit' || mode === 'drive' ? .001 : 1)
-    const blink = (t + .26 * sin(t * .73) + 1.42) / 4.77
-    bones[eyes].scale.y = .105 + .895 * clamp(Math.abs(blink - Math.round(blink)) * 49)
+    bones[eyes].scale.y = blinkScale(t)
   }
   pose('idle', 0)
   state = undefined
-  const armature = (l: Limb) => ({
-    arm: bones[l.arm], elbow: bones[l.elbow], wrist: bones[l.hand], fingers: bones[l.fingers],
-    thigh: bones[l.leg], knee: bones[l.knee], ankle: bones[l.foot],
-  })
-  const controls = {
-    hips: bones[hip], spine: bones[spine], head: bones[head], eyes: bones[eyes],
-    straps: bones[harness], bag: bones[bag], right: armature(limbs[0]), left: armature(limbs[1]),
-  }
-  return { root, body, controls, clothing: person, rightHand: controls.right.wrist, pose, dispose: () => body.skeleton.dispose() }
+  return { root, body, controls, clothing, rightHand: controls.right.wrist, pose, dispose }
 }

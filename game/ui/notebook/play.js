@@ -57,7 +57,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
   try {
     const { pointAt, programs, relative, roomName } = roomModel
     const display = new GameDisplay($('#stage'))
-    const { scene, camera, mobile, sample, render, resize } = createDisplay(canvas, new RenderPace(), () => {
+    const { scene, camera, mobile, sample, render, resize, shadowSize } = createDisplay(canvas, new RenderPace(), () => {
       display.resize()
       return viewport
     }, 3500)
@@ -78,7 +78,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     const sun = new T.DirectionalLight(),
       ambient = new T.HemisphereLight()
     sun.castShadow = true
-    const resolution = mobile ? 1536 : 3072
+    const resolution = shadowSize
     sun.shadow.mapSize.set(resolution, resolution)
     sun.shadow.normalBias = 0.032
     sun.shadow.bias = -0.000075
@@ -403,7 +403,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     }
     jumpButton.onclick = takeOff
     const pointers = scenePointers({
-      canvas, stick: $('#joystick'), active, walk: () => true,
+      canvas, stick: $('#joystick'), active, walk: () => true, mouse: { enabled: () => !selfie, notify },
       zoom: delta => zoom(delta * 0.00125),
       turn(dx, dy) {
         if (selfie) {
@@ -597,7 +597,8 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       if (playing && !vehicle && !room && !leap.airborne && mode !== 2) recovery.record(pos)
       const hideJump = !canJump()
       if (jumpButton.hidden !== hideJump) jumpButton.hidden = hideJump
-      if (jumpButton.disabled !== leap.airborne) jumpButton.disabled = leap.airborne
+      const jumpDisabled = !leap.ready()
+      if (jumpButton.disabled !== jumpDisabled) jumpButton.disabled = jumpDisabled
       social.resolve()
       basketball.track(pos, !room && !vehicle && mode !== 2 && !leap.airborne)
       if (basketball.playing) {

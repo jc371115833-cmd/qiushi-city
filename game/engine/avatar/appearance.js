@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { faces, defaultFace, wearFace } from './faces.js'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
+import { complexions } from '../../platform/identity.ts'
+import { tintHair } from '../../platform/faceFit.ts'
 export { looks } from './wardrobe.js'
 
 const styles = [
@@ -290,21 +292,26 @@ export function dress(root, index, options = {}) {
   cap.visible = !!hat
   bag.visible = !options.npc || ['bag', 'both'].includes(options.gear)
   const face = Number.isInteger(options.face) && faces[options.face] ? options.face : defaultFace(look)
-  const tone = faces[face].tone
+  const profile = !options.npc && options.portrait?.base === face && !options.portrait.original ? options.portrait : null
+  const tone = profile ? complexions[profile.skin] : faces[face].tone
   outfit(body, look, options.shirt, tone)
-  const cut = headStyle(look, face)
-  const key = cut + ':' + face
+  const style = headStyle(look, face)
+  const cut = profile?.hair ?? style
+  // The neck shares the face's tint. Glasses belong to the portrait, independent of the haircut.
+  const gear = profile ? (profile.glasses ? 1 : style === 2 ? 2 : 0) : style
+  const key = style + ':' + gear + ':' + tone
   let set = collections.get(key)
   if (!set) {
-    set = collection(cut, tone)
+    set = collection(style, tone, gear)
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
-  wearFace(root, head, face)
+  wearFace(root, head, face, profile)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
   const hairKey = cut + (hat ? 3 : 0)
-  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(cut, hat)), hairMaterial())
-  attach(head, 'Jewellery', set.detail, set.solid).visible = cut !== 0
+  const material = tintHair(hairMaterial(), profile, styles[cut].hair)
+  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(cut, hat)), material)
+  attach(head, 'Jewellery', set.detail, set.solid).visible = gear !== 0
   luggage(bag, cap, look)
 }
 
@@ -390,7 +397,7 @@ function section(rows, y) {
 
 const haircuts = []
 const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 })
-function collection(look, tone) {
+function collection(look, tone, gear) {
   const neck = new Surface()
   const profile = [
     [-19, 124, 3, 75],
@@ -405,18 +412,20 @@ function collection(look, tone) {
     const y = lerp(-19, 179, v),
       a = PI * 2 * (u - 0.5)
     const [r, c, d] = section(profile, y)
-    const occlusion = 0.37 * bell((y - 119) / 41) + 0.2 * bell((y - 52) / 18)
-    const tint = skin.clone().multiplyScalar(0.67 + 0.14 * cos(a) - occlusion + 0.042 * cos(5 * a))
+    // Ease the jaw shadow into the same tone as the lower head texture.
+    const occlusion = 0.24 * bell((y - 116) / 42) + 0.2 * bell((y - 52) / 18)
+    const shade = 0.7 + 0.075 * cos(a) - occlusion + 0.028 * cos(5 * a)
+    const tint = skin.clone().multiplyScalar(lerp(shade, 0.56, smoothstep(y, 90, 140)))
     return [vec(r * sin(a) * (look === 2 ? 0.92 : 1), y, c + d * cos(a)), tint]
   })
   const detail = new Surface()
   for (const s of [-1, 1]) {
     const mirror = (pts) => pts.map(([x, y, z]) => [s * x, y, z])
-    if (look === 2) {
+    if (gear === 2) {
       detail.oval('#f9edd3', 79 * s, 16, 14, 3.2, 3.5, 3.4)
       detail.oval('#dab77b', 79 * s, 10, 15, 1.9, 4, 1.8)
     }
-    if (look === 1) {
+    if (gear === 1) {
       const frame = []
       for (let j = 0; j <= 28; j++) {
         const t = (j * PI) / 14,
@@ -438,7 +447,7 @@ function collection(look, tone) {
       detail.oval('#cba974', 58 * s, 52, 106, 3.2, 1.7, 1.8)
     }
   }
-  if (look === 1)
+  if (gear === 1)
     detail.stroke('#674e34', 1.3, [
       [-10, 51, 115],
       [0, 55, 117],
@@ -468,7 +477,7 @@ function hairMaterial() {
       const sample = Math.floor(p),
         f = p - sample
       const strand = lerp(grain[sample % width], grain[(sample + 1) % width], f)
-      const value = 65 + 152 * strand + 32 * sin(10 * t + cos(p * 0.22))
+      const value = 53 + 177 * strand + 23 * sin(10 * t + cos(p * 0.22))
       data.set([value, value, value, 255], (y * width + x) * 4)
     }
   }
@@ -479,11 +488,12 @@ function hairMaterial() {
   map.generateMipmaps = true
   map.anisotropy = 4
   map.needsUpdate = true
-  fibers = new T.MeshStandardMaterial({
+  fibers = new T.MeshPhysicalMaterial({
     color: new T.Color(1.7, 1.65, 1.59),
     map,
     vertexColors: true,
-    roughness: 0.62,
+    roughness: 0.74,
+    specularIntensity: 0.31,
   })
   return fibers
 }
@@ -509,7 +519,7 @@ function hairstyle(look, cap) {
   })
   // Tapered locks follow the curvature of the head. The section's short axis
   // stays normal to the scalp while its long axis fans out along the part.
-  function lock(points, w, d, shade = 1, outward = null, steps = 13) {
+  function lock(points, w, d, shade = 1, outward = null, steps = 16) {
     const curve = new T.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : vec(...p))))
     const centre = vec(0, 86, 0)
     let p, normal, side
@@ -524,13 +534,16 @@ function hairstyle(look, cap) {
         normal = vec().crossVectors(side, tangent).normalize()
         frames.push({ p, side, normal })
       }
-      const a = u * PI * 2
-      const size = (0.52 + 0.65 * sin(t * PI)) * (1 - t ** 3)
+      // Put the split UV edge on the underside to avoid a hard glint
+      // running down the middle of every lock.
+      const a = (u - 0.5) * PI * 2
+      const size = (0.57 + 0.58 * sin(t * PI)) * (1 - t ** 2.45)
       const q = p
         .clone()
         .addScaledVector(side, w * size * sin(a))
         .addScaledVector(normal, d * size * cos(a))
-      const light = 0.81 + 0.24 * sin(PI * t) + 0.18 * cos(a) + 0.08 * sin(a * 5 + t)
+      const roots = 0.5 + 0.5 * smoothstep(t, 0, 0.27)
+      const light = roots * (0.82 + 0.25 * sin(PI * t) + 0.14 * cos(a) + 0.105 * sin(a * 5 + t))
       return [q, base.clone().multiplyScalar(shade * light), u, t]
     })
     if (cap || w < 4) return
@@ -540,15 +553,15 @@ function hairstyle(look, cap) {
       const bend = sin(2.3 * j + w)
       hair.grid(2, steps, (u, t) => {
         const { p, side, normal } = frames[Math.round(t * steps)]
-        const theta = sign * (0.16 + j * 0.25 + 0.24 * sin(4 * t + j + w))
-        const taper = (0.52 + 0.65 * sin(t * PI)) * (1 - t ** 3)
-        const tip = (0.65 - u) * 1.8 * (1 - t * t)
+        const theta = sign * (0.16 + j * 0.2 + 0.24 * sin(4 * t + j + w))
+        const taper = (0.57 + 0.58 * sin(t * PI)) * (1 - t ** 2.45)
+        const tip = (u - 0.5) * (1.75 + 0.38 * bend) * (1 - t ** 6)
         const q = p
           .clone()
-          .addScaledVector(side, sin(theta) * (w * taper + (2.8 + bend) * t) + tip)
-          .addScaledVector(normal, cos(theta) * (d * taper + 1.6 * t) + (0.62 - u) * tip)
-          .addScaledVector(vec(0, -1, 0), (2 + 3 * bend) * t ** 5)
-        return [q, base.clone().multiplyScalar(shade * (0.92 + 0.25 * bend)), 0.03 * u + j * 0.11, t]
+          .addScaledVector(side, sin(theta) * (w * taper + (2.2 + 1.2 * bend) * t) + tip)
+          .addScaledVector(normal, cos(theta) * (d * taper + 2 * t) + (0.62 - u) * tip)
+          .addScaledVector(vec(0, -1, 0), (1 + 2 * bend) * t ** 5)
+        return [q, base.clone().multiplyScalar(shade * (0.88 + 0.33 * bend)), 0.03 * u + j * 0.11, t]
       })
     }
   }
@@ -707,7 +720,13 @@ function hairstyle(look, cap) {
     // Wispy asymmetric curtains. The ponytail has a lighter, narrower fringe.
     const split = look === 2 ? 0 : -9
     for (const s of [-1, 1]) {
-      const flip = (pts) => pts.map(([x, y, z]) => [split + x * s, y, z])
+      // Stagger the two sides of the part. The roots meet below the next
+      // layer, instead of a vertical stack of open circular lock ends.
+      const flip = (pts) => pts.map(([x, y, z], i) => {
+        if (i || x > 10) return [split + x * s, y, z]
+        const drift = 2.7 * sin(y * 0.28)
+        return [split + drift + (x - 4) * s, y - 5 + s * drift, z - 3]
+      })
       lock(
         flip([
           [34, 150, 72],

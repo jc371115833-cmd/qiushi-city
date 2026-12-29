@@ -4,7 +4,11 @@ import {viewport} from '../../../../platform/viewport'
 import {theatrePlan} from './map/theatreMap'
 import {insideTheatre,onStage,bowlStart,stairU,stairD,upperEnd} from '../world/buildings/theatre'
 import {oldFoyer} from '../world/buildings/gateHalls'
-import {libPoint,localLibrary} from '../world/buildings/library'
+import {libPoint,localLibrary,flights,levels} from '../world/buildings/library'
+import {atLift,inLower} from '../navigation/roomRoute'
+import {insideStudy,studyFloor,studyLocal,type StudyHall} from '../world/buildings/studyHalls'
+import {studyCourses,studyName} from '../world/buildings/studyDesks'
+import {wingAt} from '../world/buildings/studyWings'
 import {stories,stopCount} from '../activities/study/margins'
 import {pacePanel} from './games/cycleUI'
 import {PAGE_TARGET,totalPages,courseLength,type Downhill} from '../activities/sports/downhill'
@@ -43,6 +47,28 @@ import {duration,meters} from '../format'
 const key=(k:string)=>`<kbd>${k}</kbd>`
 const bind=(k:string,t:string)=>`<div>${key(k)}${t}</div>`
 const prompt=(body:string)=>body?`<div class="prompt-card">${body}</div>`:''
+function studyHint(g:Game,hall:StudyHall){
+  const {u,d}=studyLocal(hall,g.p),level=studyFloor(hall,g.p)
+  const title=studyName(hall.no)+' · '+level+'F'
+  if(hall.no>=3&&d>14.55)return title+' · 智慧自习室'+(g.studying?'　自习中':'')
+  if(Math.abs(u)>7.45){
+    const room=wingAt(hall.no,level,u)
+    if(d>3.8&&room)return title+' · '+room.code+' '+room.title+(g.studying?(room.kind==='study'?'　自习中':'　听课中'):'')
+    const east=hall.no%2?u>0:u<0
+    return title+(east?' · 东翼长廊':' · 西翼长廊')+'　沿走廊返回中央楼梯'
+  }
+  if(hall.no>=3&&d>11.93)return title+' · 后厅通往智慧自习室'
+  if(abs(u)>2.23&&d>3.88&&d<11.82){
+    const room=u>0?'自习室':studyCourses[hall.no][level-1]
+    return title+' · '+room+(g.studying?(u>0?'　自习中':'　听课中'):'')
+  }
+  const flight=hall.flights.find(s=>abs(s.u-u)<s.w/2&&d>min(s.from,s.to)&&d<max(s.from,s.to)&&
+    (level===s.bottom||level===s.top))
+  if(flight)return title+'　楼梯连接 '+flight.bottom+'F 和 '+flight.top+'F'
+  if(level===1)return '教室在左，自习室在右 · 中央楼梯上 2F'
+  if(level===4)return title+'　两侧可入座 · 中央楼梯下楼'
+  return title+'　两侧可入座 · 换到另一段楼梯上 '+(level+1)+'F'
+}
 function laneGuide(b:Downhill,touch:boolean){
   const n=b.next
   const lane=n?.side||0
@@ -102,7 +128,7 @@ export class Hud{
     this.bubbles=[];this.nextFrame=this.nextSmall=0;this.oldMode=''
     wipe(el('messages'));wipe(el('locality'));this.positions.clear();wipe(el('projected'))
   }
-  show(t:number,yaw:number,touch:boolean){
+  show(t:number,yaw:number,touch:boolean,chapterAction=''){
     this.clock=t
     const g=this.g,p=g.p
     const greeting=!!g.active?.meetup?.greeting
@@ -134,10 +160,18 @@ export class Hud{
     update(el('score'),g.journal.score.toLocaleString('zh-CN'))
     const road=!p.gliding&&(r||g.waypoint)?streetAt(g.world,p,r?p.yaw:undefined):''
     const b=g.books,inside=b.available,house=theatrePlan(p)
+    const hall=!isDriving&&insideStudy(p)
+    const lift=el('library-lift')
+    lift.hidden=!inside||!b.express
+    if(!lift.hidden&&lift.getAttribute('aria-keyshortcuts')!==keyLabel('buildings')){
+      lift.setAttribute('aria-keyshortcuts',keyLabel('buildings'))
+      lift.querySelector('kbd')!.textContent=keyLabel('buildings')
+    }
     const stairs=house&&abs(house.u)>stairU&&house.d>stairD&&house.d<upperEnd&&
       (house.d<bowlStart||abs(house.u)>13.12)
     const zone=house?(onStage(p)?'舞台':stairs?'侧楼梯':house.upper?'二楼楼座':house.d<bowlStart?'门厅':'一楼池座'):''
-    update(el('district'),oldFoyer.inside(p)?'教十一 · 一楼门厅':house?'永谦 · '+zone:g.seminar.available?g.seminar.zone:inside?b.level+'F · '+b.zone:road||loc.name)
+    update(el('district'),hall?studyName(hall.no)+' · '+studyFloor(hall,p)+'F':
+      oldFoyer.inside(p)?'教十一 · 一楼门厅':house?'永谦 · '+zone:g.seminar.available?g.seminar.zone:inside?b.level+'F · '+b.zone:road||loc.name)
     let turn:Direction|null=null
     let label='',summary='',extra='',symbol='book',tally=''
     if(inside){
@@ -145,7 +179,7 @@ export class Hud{
       label=b.active?stories[b.chapter].name:'玉泉分馆'
       tally=b.active?`<b>${duration(b.total)}</b>`:touch?'':key('L')
       summary=b.active?`${b.step+1} / ${stopCount}　${to!.level}F ${to!.room} · ${to!.name}`:
-        b.destination||g.waypoint?leg?.label+'　'+(to?.room||''):'楼层导览 · 漂流借书卡'
+        b.destination||g.waypoint?leg?.label+'　'+(to?.room||''):b.level+'F · '+b.zone+'　楼层导览'
       if(b.active)extra=bar(b.step/stopCount,'#f8d46f')
     }else if(a&&j){
       symbol=j.icon;label=j.title
@@ -241,7 +275,8 @@ export class Hud{
     const actionable=act&&act.kind!=='ball'
     const nearby=actionable&&act.kind!=='car'&&!touch&&!r&&!g.lockedIn&&p.grounded?g.nearestRide():-1
     const board=nearby<0?'':` <button data-act="mount">${key(getControlScheme()==='legacy'?'点按':keyLabel('mount'))}使用${rides[g.crowd.parked[nearby].kind].name}</button>`
-    update(el('context'),actionable?
+    update(el('context'),chapterAction?
+      `<button data-act="interact">${touch?icon('person',21):key(keyLabel('interact'))}${chapterAction}</button>`+board:actionable?
       `<button data-act="${act.kind==='car'?'mount':'interact'}">${touch?icon(act.kind==='meetup'&&act.ref===0?'phone':act.kind==='concert'?'music':act.kind==='cat'?'paw':act.kind==='diningChair'||act.kind==='buffet'?'bowl':act.kind==='photo'||act.kind==='springPhoto'||act.kind==='aerial'?'camera':act.kind==='street'?'navigation':'check',21):key(keyLabel(act.kind==='car'?'mount':'interact'))}${act.label}</button>`+board:'')
     const mode=p.gliding?'wings':r||'foot'
     if(mode!==this.oldMode){this.oldMode=mode;this.rideAt=t}
@@ -258,12 +293,19 @@ export class Hud{
       const q=g.parcels
       help=q.returning?'回进门左手边的蓝色服务台':q.near(p)<0?'面对货架　← A B C D　　E F G H →':'核对分区　要取 '+zoneName(q.wanted)
     }
+    else if(hall&&!a&&!g.heatLevel)help=studyHint(g,hall)
     else if(inside&&!b.reading){
       const leg=b.leg
       if(b.active){
         help=act?.kind==='library'&&act.ref===1?'核对书脊　'+b.entry.code:
           leg?.via==='end'?'找 '+b.entry.code+'　·　'+b.entry.to.name:leg?.label||''
-      }else if(!act)help=b.destination||g.waypoint?leg?.label||'':b.level<3&&localLibrary(p).d<27.3?'二楼借还书台 · 领取漂流借书卡':touch?'点左上角查看楼层导览':key('L')+' 查看楼层导览'
+      }else if(!act){
+        if(b.destination||g.waypoint)help=leg?.label||''
+        else if(inLower(localLibrary(p),b.level))help='沿书库中央后梯回 2 楼'
+        else if(b.level===1)help='大厅中央楼梯上 2 楼 · 左侧电梯到 5 楼'
+        else if(b.level===2)help='大厅中央借书 · 右侧楼梯上 3 楼'
+        else help='走廊尽头有楼梯 · '+(touch?'点左上角查看导览':key('L')+' 查看楼层导览')
+      }
     }
     else if(!r&&p.z> -504&&p.z< -468&&abs(p.x-2)<11&&abovePad(p)<1.76&&!a&&!g.heatLevel)help='图书馆开放 · 上二楼找漂流借书卡'
     else if(g.tower.guiding)help=touch?'上推摇杆 · 沿阶上楼':key('W')+' 沿阶上楼 · 自动转弯'
@@ -336,7 +378,7 @@ export class Hud{
       else if(r&&g.soundwave&&t-this.rideAt<4)help=g.echo>.1?'扩音铃冷却 '+g.echo.toFixed(1)+' 秒':touch?'鸣笛触发扩音铃':`${key('Q')} 扩音铃 · 震飞路锥和纸箱`
       else if(g.introTime>39){
         const gesture=viewport.rotated?'手机向左横放 · 左手移动 · 右手转视角':'左手摇杆移动 · 右手拖动转视角'
-        help=touch?gesture:`${key('W A S D')} 移动 · 拖动转视角`
+        help=touch?gesture:`${key('W A S D')}${g.options.arrowWalk?' 或方向键':''}移动 · ${g.options.mouseLook?'移动鼠标':'拖动'}转视角`
       }
       else if(isDriving&&t-this.rideAt>3.46&&t-this.rideAt<9.15&&!touch)help=p.gliding?'A / D 转弯 · Shift 爬升':`${key('Shift')} 加速 ${key('空格')} ${r==='board'?'跳跃':'手刹'} ${key(keyLabel('mount'))} 下车`
     }
@@ -362,12 +404,13 @@ export class Hud{
         if(g.fork.load)labels[3]='抛出'
       }
       const flying=g.canTakeOff||p.y-groundY(p.x,p.z)>1.58
-      const state=labels.join()+g.lockedIn+flying+!!a?.descent+inside
+      const footOnly=inside||!!hall&&!a
+      const state=labels.join()+g.lockedIn+flying+!!a?.descent+footOnly+g.studying
       if(this.touchLabels!==state){
         const syms=['car',r==='fork'?'fork':r&&r!=='board'?'brake':'jump','bolt',r==='fork'&&g.fork.load?'plane':a?.climb?'bell':r?'speaker':ball?'ball':'plane','plane']
         el('actions').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>{
           update(b,icon(syms[i],21)+'<span>'+labels[i]+'</span>')
-          b.hidden=inside?i===0||i===4:a?.descent?i!==1:a?.cargo?i!==1&&i!==2:i===0&&g.lockedIn||i===4&&(g.lockedIn||!flying&&!p.gliding)||i===1&&p.gliding||i===3&&p.gliding
+          b.hidden=footOnly?i===0||i===4||i===3&&g.studying:a?.descent?i!==1:a?.cargo?i!==1&&i!==2:i===0&&g.lockedIn||i===4&&(g.lockedIn||!flying&&!p.gliding)||i===1&&p.gliding||i===3&&p.gliding
         })
         this.touchLabels=state
       }
@@ -399,14 +442,31 @@ export class Hud{
       }
       put(id,x,y,kind,color,(text?`<b>${text}</b>`:'')+(sym?`<i>${icon(sym,18)}</i>`:''))
     }
-    if(g.books.available||g.seminar.available||insideTheatre(p)){
+    if(g.books.available||g.seminar.available||insideTheatre(p)||!active&&insideStudy(p)){
       const b=g.books,hint=b.leg,to=b.target
       if(to&&hint&&hint.length>1.6&&!b.reading&&!b.near(to)){
         const q=hint.path.find(v=>dist(p,libPoint(v.u,v.d))>1.57)||hint.goal
         const next=libPoint(q.u,q.d)
         if(hint.length>2.36){
-          const text=q===hint.path.at(-1)?hint.label:meters(hint.length)
+          const text=hint.via==='steps'&&b.level===1&&!b.active&&!b.destination&&!g.waypoint?'主楼梯 · 上 2F':
+            q===hint.path.at(-1)?hint.label:meters(hint.length)
           mark('obj',next,p.y+1.211,'navigation','#ffdf68',text,'target')
+        }
+      }
+      if(b.available&&!b.active&&!b.reading&&!b.destination&&!g.waypoint){
+        const f=b.level,at=localLibrary(p)
+        const sign=(id:string,u:number,d:number,label:string)=>{
+          const v=libPoint(u,d),metres=dist(p,v)
+          if(metres>2.5&&metres<24)mark(id,v,levels[f]+1.54,id,'#83f4d4',label,'lib-sign')
+        }
+        if(inLower(at,f))sign('stairs',flights[2].u,flights[2].from,'后梯 · 上 2F')
+        else if(at.d<27.5){
+          const lift=atLift(f)
+          sign('lift',lift.u,lift.d,'电梯 · 1–5F')
+          if(f>1){
+            const s=flights.find(s=>s.bottom===f||f===5&&s.top===5)!
+            sign('stairs',s.u,f===5?s.to:s.from,'楼梯 · '+(f===5?'下 4F':'上 '+s.top+'F'))
+          }
         }
       }
       for(const [id,n] of this.positions)if(!used.has(id)){n.remove();this.positions.delete(id)}

@@ -32,6 +32,7 @@ import './ui/styles/cycling.css'
 import {bindHome,chooseAnchor,consumeResume,refreshHome,rememberArea} from '../../../ui/menu/home'
 import {CanvasCapacityError} from '../../../platform/drawing'
 import {RenderPace} from '../../../platform/renderPace'
+import {graphics,setGraphics,hasGraphics,pixelBudget} from '../../../platform/graphics'
 import {CargoCard} from './ui/media/cargoCard'
 import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
@@ -39,10 +40,11 @@ import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
 import {setControlScheme} from '../../../engine/controls'
 import {FixedClock} from '../../../engine/timing'
-import {openProfile} from '../../../gameplay/profile'
+import {openProfile,type Profile} from '../../../gameplay/profile'
 import {consumeArrival,arrival} from '../../../gameplay/travel'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
 import {PLACES,approachPitch} from './world/places'
+import {type Quality} from './environment'
 import {createCity} from './art/city'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
@@ -51,7 +53,9 @@ import {Effects} from './art/effects'
 import {AudioBus} from './client/sound'
 import {Cartography} from './ui/map/map'
 import {Hud} from './ui/hud'
+import {LifePanel} from './ui/life'
 import {Input} from './client/input'
+import {focusGame} from '../../../platform/gameKeys'
 import {GameDisplay,viewport} from '../../../platform/viewport'
 import {Panels,type Tab} from './ui/panels'
 import {meetupCard} from './ui/media/meetupCard'
@@ -64,8 +68,6 @@ import {shell} from './ui/templates'
 import {type Result} from './state'
 import {min,max,PI} from './math'
 
-el('app').insertAdjacentHTML('beforeend',shell)
-const stats=bindHome()
 function progress(f:number){
   if(el('load').classList.contains('error'))return
   const message=f<.22?'校对建筑轮廓':f<.41?'铺好求是路的地砖':f<.58?'搭起教学楼的大屋顶':f<.71?'修整操场和车棚':f<.79?'种下林荫道':f<.88?'叫醒校园里的猫':'准备放学'
@@ -80,13 +82,19 @@ function errorPage(err:unknown){
     '校园画面加载中断。请重新载入。如果仍然失败，请用系统浏览器打开。'
   window.dispatchEvent(new CustomEvent('campus-load-error',{detail:message}))
 }
-async function begin(){
+async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
+  el('app').insertAdjacentHTML('beforeend',shell)
+  const stats=bindHome()
   if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
   const {state:options,save:saveOptions}=openOptions()
   const pace=new RenderPace(),simulation=new FixedClock()
-  const profile=openProfile('yuquan')
   setControlScheme(profile.state.keys)
+  if(hasGraphics()){
+    if(graphics()==='high')options.quality='high'
+    else if(options.quality==='high')options.quality='auto'
+  }
+  document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
   const city=await createCity(canvas,options.quality,progress)
   const {renderer,camera}=city
   const journal=openJournal()
@@ -97,7 +105,7 @@ async function begin(){
   let home=true,now=0,last=performance.now(),background=false,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
   let lastWarning:SaveStatus='ok'
-  let ready=false,quality=options.quality,ratio=1,preferred=1
+  let ready=false,quality:Quality=options.quality,ratio=1,preferred=1
   let performanceTime=0,frames=0,fps=60,settle=2,wasVolume=.58
   let graduation:Graduation|undefined
   let rcStreet:RCStreet|undefined
@@ -106,8 +114,10 @@ async function begin(){
   const remote=new RemoteUI(),rcMemory=new RCMemory()
   const defense=new DefenseUI(),court=new CourtUI(),swim=new SwimUI(),swimCard=new SwimCard(),hillCard=new HillCard(),cargoCard=new CargoCard()
   const opening=el('curtain')
-  const mode=()=>panel.current?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
-  const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()})
+  const life=new LifePanel(g,city,()=>{input.clear();simulation.reset();look=false;last=performance.now()},openPhoto,
+    ()=>profile.state.portrait?.name||'新同学')
+  const mode=()=>panel.current||life.open?'panel':home?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
+  const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()},()=>!!life.action)
   const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
     home:()=>home,resume,clear:()=>{input.clear();simulation.reset();look=false},exit:goHome,configure,save,touch:()=>input.touch,
@@ -115,7 +125,7 @@ async function begin(){
     outfit:index=>{
       const status=profile.choose(index+3,profile.face)
       if(status!=='ok')reportStorage(status)
-      actors.setAppearance(profile.look,profile.face)
+      actors.setAppearance(profile.look,profile.face,profile.portrait)
     },
     meetupCard:r=>meetupCard(city,g,[actors.root,fx.group],r,now)
   })
@@ -126,7 +136,7 @@ async function begin(){
     setControlScheme(keys)
     Object.assign(options,{clock,autoTime,weather,volume,music,sensitivity})
     g.hour=clock;g.cameraMode=cameraModes[camera]
-    actors.setAppearance(profile.look,profile.face)
+    actors.setAppearance(profile.look,profile.face,profile.portrait)
     configure(false)
   }
   function localPanel(tab:Tab){
@@ -134,7 +144,7 @@ async function begin(){
     panel.open(tab)
   }
   const worldMenu=createWorldMenu({
-    area:'yuquan',profile,playing:()=>!home,apply:()=>{applyProfile();saveOptions()},
+    area:'yuquan',profile,applyPortrait:()=>actors.setAppearance(profile.look,profile.face,profile.portrait),playing:()=>!home,apply:()=>{applyProfile();saveOptions()},
     pause:open=>{
       input.clear();simulation.reset();look=false;last=performance.now()
       if(open)stats?.update(last,false)
@@ -161,9 +171,9 @@ async function begin(){
     if(display.resize())input.clear()
     if(home)titleControls()
     const {width:w,height:h}=viewport
-    const ceil=quality==='light'?840000:quality==='balanced'?1660000:quality==='high'?4100000:input.touch?1250000:2304000
-    const dpr=min(devicePixelRatio||1,quality==='high'?2:quality==='light'?1:1.52)
-    preferred=min(Math.sqrt(ceil/(w*h)),dpr)
+    preferred=quality==='light'||quality==='balanced'
+      ?min(devicePixelRatio||1,quality==='light'?1:1.52,Math.sqrt((quality==='light'?840000:1660000)/(w*h)))
+      :pixelBudget(w,h,devicePixelRatio,input.touch,quality==='high')
     ratio=preferred
     renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)
     camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -194,6 +204,9 @@ async function begin(){
   function configure(persist=true){
     if(quality!==options.quality){
       quality=options.quality;detail=quality;city.configure(quality);onResize()
+      const target=quality==='high'?'high':'standard'
+      document.documentElement.dataset.graphics=target
+      if(persist)setGraphics(target)
     }
     input.refresh()
     if(home)titleControls()
@@ -229,11 +242,12 @@ async function begin(){
   // Embedded browsers may reject replaceState. Consume the travel link only
   // on the first start, never over a later choice on the title screen.
   let checkedArrival=false
-  function start(landscape=true,anchor?:string){
+  function start(landscape=true,anchor?:string,plan:string|null=null){
     if(!home)return
     home=false
     display.enter(landscape);onResize()
     input.clear();hud.reset();resume()
+    if(!input.touch)focusGame(canvas)
     profile.visit()
     applyProfile()
     g.begin()
@@ -244,6 +258,8 @@ async function begin(){
     if(i)g.travel(PLACES[i],PLACES[i].yaw,false,approachPitch[i])
     worldMenu.prompt()
     stats?.enter(performance.now());sound.play('start',.76);flash(true)
+    life.start(stop?null:plan)
+    events()
   }
   function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
@@ -265,6 +281,8 @@ async function begin(){
     el('curtain').hidden=true
   }
   function events(){
+    // Leave initial receipts in order until the legacy outfit decision is settled.
+    if(worldMenu.active&&profile.needsChoice)return
     let needsSave=false
     for(const event of g.events.splice(0)){
       switch(event.type){
@@ -315,6 +333,7 @@ async function begin(){
   function act(name:string){
     if(!ready||worldMenu.active)return
     const state=mode()
+    if(life.open){life.command(name);events();return}
     if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','settings','progress','how'].includes(panel.current!))){
       if(panel.current==='pause'||panel.current==='map')panel.close()
       handbook(name.slice(6) as WorldTab);return
@@ -329,6 +348,7 @@ async function begin(){
     if(state==='wave'){wave.command(name);events();return}
     if(state==='drone'||state==='airAlbum'){flight.command(name);events();return}
     if(state==='panel'){
+      if(name==='life'&&panel.current==='pause'){panel.close();life.command(name);events();return}
       if(name==='cargoSave'&&panel.cargoResult){cargoCard.save(panel.cargoResult);return}
       if(name==='rollSave'&&panel.hillResult){hillCard.save(panel.hillResult);return}
       if(name==='groupSave'){graduation?.save();return}
@@ -344,6 +364,7 @@ async function begin(){
     }
     if(state==='title'){
       if(['enter','start'].includes(name))start()
+      else if(name==='lobby')location.assign(location.href.split(/[?#]/)[0]+'#home')
       else if(name==='portrait')start(false)
       else if(name==='setup')chooseAnchor('yuquan',(key,wide)=>start(wide,key))
       else if(name==='how')handbook('help')
@@ -394,6 +415,7 @@ async function begin(){
     if(name==='escape'&&el('hud').classList.contains('hud-off'))el('hud').classList.remove('hud-off')
     else if(name==='escape'||name==='pause')panel.open('pause')
     else if(g.active?.meetup?.greeting)return
+    else if(name==='life'||name==='interact'&&life.action)life.command(name)
     else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
     else if(name==='character')handbook('character')
     else if(name==='travel')handbook('travel')
@@ -403,6 +425,7 @@ async function begin(){
       el('buildingTab')?.click()
     }
     else if(name==='photo')openPhoto()
+    else if(name==='bookFloors')g.books.openLift()
     else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
     else if(name==='reset')g.rescue()
     else if(name==='dance')g.emote()
@@ -424,9 +447,9 @@ async function begin(){
     }
     events()
   }
-  let detail:typeof quality='auto'
+  let detail:Quality='auto'
   const writeFPS=(dt:number)=>{
-    if(dt<=0||dt>.29||panel.current||photo.album||flight.reviewing||document.hidden)return
+    if(dt<=0||dt>.29||life.open||panel.current||photo.album||flight.reviewing||document.hidden)return
     if(settle>0){settle-=dt;return}
     performanceTime+=dt;frames++
     if(performanceTime<2.1)return
@@ -452,13 +475,13 @@ async function begin(){
     }
     if(background||worldMenu.active)return
     const inMenu=home&&!panel.current
-    if((panel.current||photo.album||flight.reviewing)&&stamp-lastRender<110)return
+    if((life.open||panel.current||photo.album||flight.reviewing)&&stamp-lastRender<110)return
     if(inMenu&&stamp-lastRender<22)return
     const raw=max(0,(stamp-last)*.001),dt=min(raw,.1)
     last=stamp;lastRender=stamp
     if(!inMenu)writeFPS(raw)
     const live=mode()
-    stats?.update(stamp,!home&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
+    stats?.update(stamp,!home&&!life.open&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
     const playing=live==='game'
     if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){
@@ -486,9 +509,9 @@ async function begin(){
     else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
-      rig.update(panel.current?0:dt,look)
+      rig.update(live==='panel'?0:dt,look)
     }
-    const frozen=!!panel.current||photo.album||flight.reviewing
+    const frozen=live==='panel'||photo.album||flight.reviewing
     const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)
     city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.aerial&&!g.wave&&!g.concert&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round
     const budget=quality==='auto'&&playing?detail:quality
@@ -501,6 +524,7 @@ async function begin(){
     flight.sync(frozen?0:dt)
     rcStreet?.update(g,now)
     actors.root.visible=!curtain&&!g.concert
+    life.update(now,(playing||life.open)&&!el('hud').hidden)
     if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait)
     fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.swim||!!g.seminar.round,rig.yaw)
     sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw,skyWeather)
@@ -512,7 +536,7 @@ async function begin(){
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
       el('hud').classList.toggle('chasing',g.heat>0)
-      hud.show(now,look?rig.yaw+PI:rig.yaw,input.touch)
+      hud.show(now,look?rig.yaw+PI:rig.yaw,input.touch,life.action)
     }
     const reflected=city.puddles(now,fps)
     if(playing&&rig.seated)actors.cab?.reflect(city,g,now,fps,reflected)
@@ -546,7 +570,7 @@ async function begin(){
   // An idle title screen must not write a fresh journal or repair an old one
   // just because the player switches tabs. Returning home already saves.
   function checkpoint(){
-    if(home)return
+    if(home||worldMenu.active&&profile.needsChoice)return
     if(g.concert)concert.pause()
     save();saveTime()
   }
@@ -586,12 +610,21 @@ async function begin(){
     el('load').classList.add('done')
     ready=true;last=performance.now()
     if(consumeResume('yuquan')||arrival('yuquan'))start()
+    else if(params.get('play')==='1'){
+      // The link records the initial choice. Reloading after a switch should
+      // resume the current bookmark, even in a file:// portable copy.
+      const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
+      const returning=!fromLobby&&(nav?.type==='reload'||nav?.type==='back_forward')
+      start(params.get('portrait')!=='1',undefined,returning&&journal.hasLife?null:params.get('plan'))
+    }
     reportStorage(journal.status())
     window.setTimeout(()=>{if(!stopped)el('load').hidden=true},510)
     requestAnimationFrame(frame)
   })
   if(import.meta.env.DEV&&location.search.includes('inspect')){
-    Object.assign(window,{client:{g,profile,worldMenu,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
+    Object.assign(window,{client:{g,life,profile,worldMenu,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
   }
 }
-begin().catch(errorPage)
+export function launch(params:URLSearchParams,fromLobby=false,profile=openProfile('yuquan')){
+  void begin(params,fromLobby,profile).catch(errorPage)
+}

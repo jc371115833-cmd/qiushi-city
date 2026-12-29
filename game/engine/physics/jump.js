@@ -14,8 +14,11 @@ export function createJump() {
     vy = air = recovery = lift = 0
   }
   reset()
+  // The landing animation still blocks a second jump. Keep the touch
+  // control in sync even when opening a dialog pauses the recovery timer.
+  const ready = () => y === null && recovery === 0
   function launch(floor, indoors) {
-    if (y !== null || recovery > 0) return false
+    if (!ready()) return false
     y = floor
     vy = indoors ? Math.sqrt(2 * gravity * clearance) : impulse
     return true
@@ -44,6 +47,7 @@ export function createJump() {
     launch,
     step,
     reset,
+    ready,
     get airborne() {
       return y !== null
     },

@@ -5,7 +5,7 @@ import {join,posix} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 export const gameDir=fileURLToPath(new URL('../',import.meta.url))
-/** @typedef {{id:string,name:string,dir:string,source:string,entry:string,path:string,main:string}} Area */
+/** @typedef {{id:string,name:string,dir:string,source:string,entry:string,path:string,main:string,preview?:boolean}} Area */
 /** @typedef {{home:string,offline:string,areas:Area[]}} Catalog */
 const reserved=/^(?:index|assets|areas|api|admin|healthz|campus|analytics|artifacts|tools|platform|engine|gameplay|ui|tests|dist|release|aux|nul|con|prn|com\d|lpt\d)$/
 const kind=path=>lstatSync(path,{throwIfNoEntry:false})
@@ -77,13 +77,13 @@ export function areaInfo(root,id,name,home){
 export function readAreas({root=gameDir,preview='',offline=false}={}){
   const data=JSON.parse(read(localPath(root,'areas.json')))
   validateCatalog(data)
-  if(preview&&!data.published.some(a=>a.id===preview)){
-    checkId(preview)
-    data.published.push({id:preview,name:preview+'（预览）'})
-  }
   const home=offline?data.offline:data.default
   const entries=data.published.filter(a=>!offline||a.id===home)
   const areas=entries.map(a=>areaInfo(root,a.id,a.name,home))
+  // A draft gets its own development URL, never a destination in another area.
+  if(!offline&&preview&&!areas.some(a=>a.id===preview)){
+    areas.push({...areaInfo(root,preview,preview+'（预览）',home),preview:true})
+  }
   return {home,offline:data.offline,areas}
 }
 
@@ -95,7 +95,7 @@ export function byId(catalog,id){
 
 /** @param {Area} area @param {Catalog} catalog */
 export function linksFor(area,catalog){
-  return catalog.areas.filter(a=>a.id!==area.id).map(a=>{
+  return catalog.areas.filter(a=>!a.preview&&a.id!==area.id).map(a=>{
     const path=posix.relative(posix.dirname(area.entry),a.entry)
     return {id:a.id,name:a.name,href:path.startsWith('.')?path:'./'+path,home:a.id===catalog.home}
   })

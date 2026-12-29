@@ -162,8 +162,11 @@ test('a blocked or newly started activity prevents navigation and cancellation h
   assert.equal(depart(hooks,save,undefined,go),'cancelled')
   assert.equal(depart(hooks,save,'另一个活动',go),'cancelled')
   assert.deepEqual(events,[])
+  assert.equal(depart(hooks,save,'未结算的比赛',()=>{throw Error('navigation denied')}),'unavailable')
+  assert.deepEqual(events,['local','profile'])
+  events.length=0
   assert.equal(depart(hooks,save,'未结算的比赛',go),'ok')
-  assert.deepEqual(events,['local','profile','leave','navigate'])
+  assert.deepEqual(events,['local','profile','navigate','leave'])
 })
 
 test('arrival consumes only the current campus ticket, retaining direct links, history state and fragment',()=>{

@@ -8,6 +8,8 @@
 
 ## 从玉古路进正门
 
+**2026-12-29　正门细节复核**　按下列正面和斜前方照片检查分缝、柱脚和灯具的相对位置。花盆饰带、花朵形态、反光道钉和格栅间距为美术补充，未作现场测量。未调整门柱碰撞、人车通道、路网、快速旅行点或摄影点。玉泉进入页使用[独立场景概念图](../../reference/assets.md#随游戏使用的资源)。林小满等角色、信件和社团路线为游戏剧情。
+
 - [2025 年 9 月的正面照片](https://commons.wikimedia.org/wiki/File:西湖_浙江大学玉泉校区东二门.jpg)、[斜前方视角](https://pic5.40017.cn/i/ori/T4XN4dlpSw_680x_02.jpg)、[铁门近景](https://youimg1.c-ctrip.com/target/100e0w000000kcdmbD0DE.jpg)、[2013 年校内回望](https://commons.wikimedia.org/wiki/File:Yuquan_campus_81.JPG)用于校正浅暖色石材分缝、楣下两排灯、前后立柱、两端浮雕和门扇。图案为观察后手工描摹。正门外报告树以 [OSM 节点](https://www.openstreetmap.org/node/14144012858)定位，形态参考[补种报道](https://tidenews.com.cn/video_detail.html?id=3027457)，不同拍摄时间外观会有差别。
 - [路口卫星图](https://www.google.com/maps/@30.2635144,120.1210543,20.82z/data=!3m1!1e3)可见广场、两块花坛、南北侧车道和三处过街线。红色花箱根据 2025 年照片沿路缘布置，单元数量、闸机尺寸与灯位为估算。游戏中间铁门会自动打开，方便从初始位置直行。复拍用 `node areas/yuquan/tools/scenery.mjs entOblique entReturn entDark entDrive entCross --people`。测试逐条走过人行闸机，并检查车道和花箱。
 
