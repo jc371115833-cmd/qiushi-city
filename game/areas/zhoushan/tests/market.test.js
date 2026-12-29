@@ -4,7 +4,7 @@ import campus from '../src/osm.json' with { type: 'json' }
 import { architecture } from '../src/architecture.js'
 import { ground, inside } from '../src/grounds.js'
 import { fitRoom, furnishedRoom, insideEntry, pointAt, relative, roomName } from '../src/rooms.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 const walls = []
 const noop = () => {}

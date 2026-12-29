@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { $, notify } from './ui.js'
+import { $, notify } from '../../../ui/roaming/widgets.js'
 import { createPaddling, gates, WATER } from './kayak.js'
 import { createKayakModel } from './kayakModel.js'
 import { createGates } from './kayakPier.js'
@@ -31,7 +31,7 @@ export function createKayaking(scene, report) {
   const route = { gates, next: 0 }
   let next = -1,
     best = 0,
-    resultLabel = ''
+    resultLabel = '', pending = false
 
   function update(dt, time, mode, regatta) {
     for (const [i, b] of boats.entries()) {
@@ -51,6 +51,7 @@ export function createKayaking(scene, report) {
         report?.('win')
         const record = recordTime(race.elapsed, best)
         best = record.best
+        pending = record.result === 'temporary'
         resultLabel = '自由计时最佳 ' + clock(best)
         if (record.result === 'finished') notify('完成六道浮标 · ' + clock(race.elapsed))
         else notify('刷新纪录 · ' + clock(best) + (record.result === 'temporary' ? '（仅本次有效）' : ''))
@@ -109,6 +110,11 @@ export function createKayaking(scene, report) {
     },
     update,
     draw,
+    get timing() { return !!play.current && !!gates[race.next] },
+    checkpoint() {
+      if (pending) pending = recordTime(best, 0).result === 'temporary'
+      return !pending
+    },
     get route() {
       return play.current ? route : null
     },

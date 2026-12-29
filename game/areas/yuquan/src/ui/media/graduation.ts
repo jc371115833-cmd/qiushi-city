@@ -5,7 +5,6 @@ import {Batch,Geo,flatMat,shadow,textPlate,type P3} from '../../art/core/mesh'
 import {type Game} from '../../game'
 import {clamp,PI,TAU,rng,sin,lerp,smooth,sample} from '../../math'
 import {download} from '../ui'
-import {outfits} from '../../content'
 import {hallPos,axis} from '../../world/buildings/theatre'
 import {groundY} from '../../world/relief'
 
@@ -73,7 +72,7 @@ export class Graduation{
   private cast:Person[]=[]
   private cat=createCat(0)
   private hat=mortarboard()
-  private outfit=-1
+  private revision=-1
   private temp=new T.Vector3()
   private path=new T.Vector3()
   private time=0
@@ -91,7 +90,7 @@ export class Graduation{
     this.cast=[4,6,0,1,8].map((id,i)=>{
       const actor=createPerson(id,i===2,0)
       const hat=this.hat.clone()
-      actor.root.getObjectByName('Head')!.add(hat)
+      actor.controls.head.add(hat)
       this.root.add(actor.root)
       const foot=shadow(1.02,1.18)
       foot.position.set((i-2)*.931,.152,.09-.098*(i-2)**2)
@@ -106,13 +105,13 @@ export class Graduation{
   }
   start(){
     this.time=0;this.card='';this.random=rng(667)
-    const dress=this.game.journal.outfit
-    if(this.outfit!==dress){
-      this.outfit=dress
+    const {avatar}=this.city
+    if(this.revision!==avatar.revision){
+      this.revision=avatar.revision
       const old=this.cast[2]
       this.root.remove(old.root);old.dispose()
-      const me=createPerson(0,true,dress)
-      me.root.getObjectByName('Head')!.add(this.hat.clone())
+      const me=avatar.create()
+      me.controls.head.add(this.hat.clone())
       this.cast[2]=me;this.root.add(me.root)
     }
     this.root.visible=true;this.root.updateMatrixWorld(true)
@@ -194,7 +193,7 @@ export class Graduation{
     c.textAlign='right';c.fillStyle='#1b3b42';c.font='bold 30px "Microsoft YaHei", sans-serif'
     c.fillText('在玉泉走过 '+j.km.toFixed(1)+' 公里　·　完成 '+Object.keys(j.jobs).length+' 项委托',w+2,h+91)
     c.fillStyle='#647777';c.font='23px "Microsoft YaHei", sans-serif'
-    c.fillText('永谦学生活动中心　 /　纪念章 '+j.seals.length+'　 /　校园猫 '+j.cats.length+'　 /　'+outfits[this.outfit],w+2,h+136)
+    c.fillText('永谦学生活动中心　 /　纪念章 '+j.seals.length+'　 /　校园猫 '+j.cats.length+'　 /　'+this.city.avatar.name,w+2,h+136)
     c.restore()
     this.card=canvas.toDataURL('image/jpeg',.956)
   }

@@ -12,7 +12,7 @@
 
 按[动手前的命令](../../AGENTS.md#动手前)核对工作树。阅读与任务有关的文件差异、最近提交和[版本记录](../../CHANGELOG.md)。保留前人的工作，尤其注意尚未跟踪的源码和测试。工作树、已打包的文件、远端分支与线上站点可能各自处于不同版本。
 
-从[症状索引](../README.md#从症状找到代码)选择最接近的一行，先读[玉泉交接](../../game/areas/yuquan/README.md)或[舟山交接](../../game/areas/zhoushan/README.md)。如果是校区切换、打包或共享输入，读[区域边界](../explanation/architecture.md#区域与平台)并验收两边。新增区域从[名单外预览](add-area.md)开始。
+从[症状索引](../README.md#从症状找到代码)选择最接近的一行，先读对应校区的交接页。若是人物、按键、换区或成绩，先追踪[一次跨校旅行](../explanation/architecture.md#一次跨校旅行)，再从[源码入口](../reference/codebase.md#源码入口)定位分校接线。先跑涉及模块的单测，再用[四校往返](../../game/tests/world-trip.mjs)验证成品。新增区域从[名单外预览](add-area.md)开始。
 
 按[教程](../tutorials/getting-started.md)启动。先用键鼠或触控复现，再沿[源码入口](../reference/codebase.md#源码入口)找到状态和测试。复现失败时记录设备、画质、存档条件、首条错误及已排除的情况，区分观察结果和推测。
 

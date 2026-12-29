@@ -4,7 +4,7 @@ import { libraryBase, pavilionRadii, zhihaiDoor } from './libraryBase.js'
 import { southGate, memorial } from './centralAxis.js'
 import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
-import { local, PI, random } from './kit.js'
+import { local, PI, random } from '../../../engine/scene/kit.js'
 import { northGate } from './northGate.js'
 import { towerSite } from './lighthouse.js'
 

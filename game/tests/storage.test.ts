@@ -22,10 +22,23 @@ test('denied storage and invalid JSON are recoverable without writing a differen
   const blocked=openSlot('test',()=>undefined,()=>{throw Error('unexpected write')})
   assert.equal(blocked.save({}),'blocked')
   let available=false
-  const slot=openSlot('a',()=>null,()=>available)
+  let stored:string|null=null
+  const slot=openSlot('a',()=>stored,(_,v)=>{if(available)stored=v;return available})
   assert.equal(slot.save({x:1}),'blocked')
   assert.equal(slot.status(),'blocked')
   available=true
   assert.equal(slot.save(BigInt(1)),'blocked')
   assert.equal(slot.save({x:1}),'ok')
+})
+
+test('a write must survive readback before a traveller may leave',()=>{
+  let current:string|null=null
+  const lost=openSlot('a',()=>current,()=>true)
+  assert.equal(lost.save({n:1}),'blocked')
+  assert.equal(lost.status(),'blocked')
+  const raced=openSlot('a',()=>current,()=>{current='{"n":2}';return true})
+  assert.equal(raced.save({n:1}),'changed')
+  assert.equal(raced.status(),'changed')
+  assert.equal(raced.save({n:3}),'changed')
+  assert.equal(current,'{"n":2}')
 })

@@ -50,7 +50,7 @@ try{
     await walk([[0,25.74]],0,-.23)
     await visit('Foyer','门厅')
     if(touch)await tap('perspective');else await page.keyboard.press('c')
-    if(touch)await tap('perspective');else await page.keyboard.press('c')
+    assert.equal(await page.evaluate(()=>client.g.cameraMode),2)
     await walk([[5.977,25.74],[5.977,35.34]])
     await visit('Aisle','池座')
     await walk([[5.977,53.077],[7.85,53.077],[7.85,56.358],[0,56.358]],Math.PI,-.1)

@@ -48,3 +48,17 @@ test('a type cycle is harmless, unused types and unused assets are still detecte
   graph.delete('hill.webp')
   assert.throws(check,/找不到运行文件/)
 })
+
+test('area entries assemble the shared layers without leaking area data upstream',()=>{
+  const area='game/areas/east/src/main.js'
+  const layers=['game/assets/catalog.js','game/platform/viewport.ts','game/engine/controls.ts',
+    'game/gameplay/profile.ts','game/ui/world.ts']
+  for(const [i,file] of layers.entries()){
+    checkBoundary(area,file)
+    assert.throws(()=>checkBoundary(file,area),/禁止/)
+    for(const [j,destination] of layers.entries()){
+      if(i>=j)checkBoundary(file,destination)
+      else assert.throws(()=>checkBoundary(file,destination),/禁止/)
+    }
+  }
+})

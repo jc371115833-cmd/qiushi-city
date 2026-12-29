@@ -39,7 +39,12 @@ import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
-import {weatherNames,nextWeather} from './environment'
+import {setControlScheme} from '../../../engine/controls'
+import {FixedClock} from '../../../engine/timing'
+import {openProfile} from '../../../gameplay/profile'
+import {consumeArrival,arrival} from '../../../gameplay/travel'
+import {createWorldMenu,type WorldTab} from '../../../ui/world'
+import {PLACES,approachPitch} from './world/places'
 import {createCity} from './art/city'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
@@ -83,7 +88,9 @@ async function begin(){
   if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
   const {state:options,save:saveOptions}=openOptions()
-  const pace=new RenderPace()
+  const pace=new RenderPace(),simulation=new FixedClock()
+  const profile=openProfile('yuquan')
+  setControlScheme(profile.state.keys)
   const city=await createCity(canvas,options.quality,progress)
   const {renderer,camera}=city
   const journal=openJournal()
@@ -91,7 +98,7 @@ async function begin(){
   const rig=new CameraRig(city,g),map=new Cartography(g,el('mini'),el('big-map'))
   const actors=new Actors(city,g),fx=new Effects(city,g)
   const sound=new AudioBus(g),hud=new Hud(g,rig,map),photo=new PhotoStudio(g,rig)
-  let home=true,now=0,last=performance.now(),acc=0,background=false,look=false
+  let home=true,now=0,last=performance.now(),background=false,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
   let lastWarning:SaveStatus='ok'
   let ready=false,quality=options.quality,ratio=1,preferred=1
@@ -107,9 +114,48 @@ async function begin(){
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()})
   const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
-    home:()=>home,resume,clear:()=>{input.clear();acc=0;look=false},exit:goHome,configure,save,touch:()=>input.touch,
+    home:()=>home,resume,clear:()=>{input.clear();simulation.reset();look=false},exit:goHome,configure,save,touch:()=>input.touch,
+    currentOutfit:()=>profile.look-3,
+    outfit:index=>{
+      const status=profile.choose(index+3,profile.face)
+      if(status!=='ok')reportStorage(status)
+      actors.setAppearance(profile.look,profile.face)
+    },
     meetupCard:r=>meetupCard(city,g,[actors.root,fx.group],r,now)
   })
+  // The original scene orders its far and first-person views differently.
+  const cameraModes=[0,2,1]
+  function applyProfile(){
+    const {keys,camera,clock,autoTime,weather,volume,music,sensitivity}=profile.state
+    setControlScheme(keys)
+    Object.assign(options,{clock,autoTime,weather,volume,music,sensitivity})
+    g.hour=clock;g.cameraMode=cameraModes[camera]
+    actors.setAppearance(profile.look,profile.face)
+    configure(false)
+  }
+  function localPanel(tab:Tab){
+    if(home&&!['how','settings'].includes(tab))start()
+    panel.open(tab)
+  }
+  const worldMenu=createWorldMenu({
+    area:'yuquan',profile,apply:()=>{applyProfile();saveOptions()},
+    pause:open=>{
+      input.clear();simulation.reset();look=false;last=performance.now()
+      if(open)stats?.update(last,false)
+      sound.silence(open||document.hidden)
+    },
+    blocked:()=>g.heatLevel?'请先摆脱追逐，再跨校旅行。':undefined,
+    abandon:()=>g.active?'出发将放弃本次「'+g.active.job.title+'」，已完成的成绩会保留。':
+      g.parcels||g.hike.running||g.lockedIn?'出发将结束当前活动。':undefined,
+    save:()=>home?true:journal.save(),
+    leave:()=>{if(!home){panel.close();goHome();resume()}},
+    map:()=>localPanel('map'),tasks:()=>localPanel('missions'),garage:()=>localPanel('garage'),
+    settings:()=>localPanel('settings'),help:()=>localPanel('how')
+  })
+  function handbook(tab:WorldTab){
+    if(!home)profile.stage({clock:g.hour})
+    worldMenu.open(tab)
+  }
   progress(.94)
   const display=new GameDisplay(el('viewport'))
   const startButton=el('title').querySelector('.start b span')!
@@ -139,7 +185,16 @@ async function begin(){
     if(status==='blocked')hint('此浏览器无法存档，进度仅保留到关闭页面')
     lastWarning=status
   }
-  function save(){reportStorage(journal.save())}
+  function save(){
+    const status=journal.save()
+    reportStorage(status)
+    if(status==='ok'&&g.p.ride)profile.ride(g.p.ride.kind)
+  }
+  function saveTime(){
+    profile.stage({clock:g.hour})
+    const status=profile.save()
+    if(status!=='ok')reportStorage(status)
+  }
   window.addEventListener('storage',event=>{
     if(event.key===SAVE||event.key===null)reportStorage(journal.status())
   })
@@ -151,7 +206,11 @@ async function begin(){
     update(muteButton,icon(options.volume?'speaker':'mute'))
     muteButton.title=options.volume?'静音':'开启声音'
     muteButton.setAttribute('aria-label',muteButton.title)
-    if(persist&&!saveOptions())hint('设置未能保存，本次游玩仍然有效')
+    if(persist){
+      const {weather,volume,music,sensitivity,autoTime}=options
+      const status=profile.update({weather,volume,music,sensitivity,autoTime,clock:g.hour})
+      if(!saveOptions()||status!=='ok')hint('设置未能保存，本次游玩仍然有效')
+    }
   }
   function resume(){
     last=performance.now();el('title').hidden=!home;el('hud').hidden=home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.hoops||!!g.swim||!!g.seminar.round
@@ -159,10 +218,16 @@ async function begin(){
   }
   function goHome(){
     stats?.exit(performance.now())
-    home=true;display.leave();onResize()
+    saveTime();home=true;display.leave();onResize()
+    el('hud').classList.remove('hud-off')
     const hadConcert=!!g.concert,hadWave=!!g.wave,wasFlying=!!g.aerial
-    if(g.swim)swim.sync(null,g.journal.swimBest)
     g.returnToTitle()
+    // returnToTitle clears events. Retire the mini-game overlays here so
+    // restoring this page via browser Back cannot leave stale touch targets.
+    remote.sync(g.rc,input.touch)
+    defense.sync(null,g.journal.paperBest,camera,input.touch)
+    court.sync(null,g.journal.hoopsBest)
+    swim.sync(null,g.journal.swimBest)
     if(wasFlying)flight.show()
     flight.reset()
     if(hadWave)wave.show()
@@ -175,7 +240,14 @@ async function begin(){
     home=false
     display.enter(landscape);onResize()
     input.clear();hud.reset();resume()
-    g.begin();stats?.enter(performance.now());sound.play('start',.76);flash(true)
+    profile.visit()
+    applyProfile()
+    g.begin()
+    const stop=consumeArrival('yuquan')
+    const i=stop==='library'?4:stop==='stadium'?8:0
+    if(i)g.travel(PLACES[i],PLACES[i].yaw,false,approachPitch[i])
+    worldMenu.prompt()
+    stats?.enter(performance.now());sound.play('start',.76);flash(true)
   }
   function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
@@ -245,8 +317,12 @@ async function begin(){
     if(needsSave)save()
   }
   function act(name:string){
-    if(!ready)return
+    if(!ready||worldMenu.active)return
     const state=mode()
+    if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','settings','progress','how'].includes(panel.current!))){
+      handbook(name.slice(6) as WorldTab);return
+    }
+    if(state==='title'&&name==='character'){handbook('character');return}
     if(state==='concert'&&name!=='full'){concert.command(name);events();return}
     if(!name.startsWith('orient.')&&!['mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
     if(name==='full'){
@@ -318,6 +394,10 @@ async function begin(){
     if(name==='escape'||name==='pause')panel.open('pause')
     else if(g.active?.meetup?.greeting)return
     else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
+    else if(name==='character')handbook('character')
+    else if(name==='travel')handbook('travel')
+    else if(name==='hideHud')el('hud').classList.toggle('hud-off')
+    else if(name==='buildings')panel.open('map')
     else if(name==='photo')openPhoto()
     else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
     else if(name==='reset')g.rescue()
@@ -325,14 +405,15 @@ async function begin(){
     else if(name==='mount')g.toggleRide()
     else if(name==='interact')g.interact()
     else if(name==='wings')g.toggleWings()
-    else if(name==='perspective'){
-      g.cameraMode=(g.cameraMode+1)%3
+    else if(name==='perspective'||/^view[012]$/.test(name)){
+      const camera=name==='perspective'?(cameraModes[g.cameraMode]+1)%3:Number(name.slice(-1))
+      g.cameraMode=cameraModes[camera]
+      profile.update({camera})
       if(g.canteen.place)g.canteen.frame()
       else rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
       g.toast(['标准跟随','远景跟随','第一人称'][g.cameraMode])
     }else if(name==='weather'){
-      options.weather=nextWeather(options.weather)
-      configure();g.toast('玉泉 · '+weatherNames[options.weather],options.weather==='rain'?'路面湿滑，转弯提前减速':'可在设置中切换天气')
+      handbook('settings')
     }else if(name==='music'){
       options.music=!options.music
       configure();g.toast(options.music?'玉泉电台开启':'已关闭音乐')
@@ -358,7 +439,6 @@ async function begin(){
     if(Math.abs(next-ratio)>.022){ratio=next;renderer.setPixelRatio(ratio);settle=1}
     performanceTime=frames=0
   }
-  const step=1/60
   let lastRender=0
   const render=(stamp:number)=>{
     if(!document.hidden)pace.sampleFrame(stamp)
@@ -366,7 +446,7 @@ async function begin(){
       panel.tickArcade(stamp,background||document.hidden)
       if(g.events.length)events()
     }
-    if(background)return
+    if(background||worldMenu.active)return
     const inMenu=home&&!panel.current
     if((panel.current||photo.album||flight.reviewing)&&stamp-lastRender<110)return
     if(inMenu&&stamp-lastRender<22)return
@@ -378,15 +458,15 @@ async function begin(){
     const playing=live==='game'
     if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){
-      acc+=dt;input.look(dt)
-      while(acc+1e-9>=step){
+      input.look(dt)
+      simulation.advance(dt,step=>{
         const ctrl=input.sample();look=ctrl.look
         if(g.seminar.round)defense.control(ctrl)
-        g.tick(step,ctrl);acc-=step
+        g.tick(step,ctrl)
         if(g.events.length)events()
-        if(mode()!=='game'){acc=0;break}
-      }
-    }else acc=0
+        return mode()==='game'&&!worldMenu.active
+      })
+    }else simulation.reset()
     if((playing||live==='camera')&&g.events.length)events()
     if(home){
       if(inMenu)g.crowd.update(g.p,dt,g.send,true,-1)
@@ -409,7 +489,7 @@ async function begin(){
     city.terrain.stunts.visible=options.stunts&&!g.active&&!home&&!curtain&&!rig.photo&&!g.aerial&&!g.wave&&!g.concert&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round
     const budget=quality==='auto'&&playing?detail:quality
     const skyWeather=home||curtain?'sun':rig.portrait?'spring':(g.aerial?.weather??options.weather)
-    city.update(skyHour,now,frozen?0:dt,home,skyWeather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p,!!g.seminar.round,g.concert,g.journal.outfit)
+    city.update(skyHour,now,frozen?0:dt,home,skyWeather,g.spray>0,g.crowd.traffic.at(-1)?.clock,budget,g.p,!!g.seminar.round,g.concert)
     if(playing){
       const mover=g.rc.run?.car??g.p
       city.groundCover.disturb(mover.x,mover.y,mover.z,g.rc.run?Math.abs(mover.speed):g.currentSpeed)
@@ -464,29 +544,35 @@ async function begin(){
   function checkpoint(){
     if(home)return
     if(g.concert)concert.pause()
-    save()
+    save();saveTime()
   }
   document.addEventListener('visibilitychange',()=>{
     if(stopped)return
     if(panel.current==='lunch'||panel.current==='eagle')panel.tickArcade(performance.now(),true)
     background=document.hidden
     if(background)stats?.update(performance.now(),false)
-    sound.silence(background)
+    sound.silence(background||worldMenu.active)
     if(!background)reportStorage(journal.status())
     if(background){
       input.clear();checkpoint()
       if(g.wave?.state==='playing')g.wave.paused=true
       g.swim?.pause(true)
       if(g.rc.run&&!g.rc.run.paused&&!g.rc.run.end){g.rc.pause(true);events()}
-      if(mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round)panel.open('pause')
+      if(!worldMenu.active&&mode()==='game'&&!g.wave&&!g.rc.open&&!g.hoops&&!g.swim&&!g.seminar.round)panel.open('pause')
     }
     last=performance.now()
   })
   window.addEventListener('blur',()=>g.swim?.pause(true))
   window.addEventListener('pagehide',checkpoint)
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted)return
+    worldMenu.close();profile.refresh()
+    if(home){panel.close();applyProfile();resume()}
+    last=performance.now();simulation.reset()
+  })
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop(new Error('WebGL context lost'))})
   canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
-  configure(false)
+  applyProfile()
   resume()
   progress(1)
   render(performance.now())
@@ -495,12 +581,13 @@ async function begin(){
     window.dispatchEvent(new Event('campus-ready'))
     el('load').classList.add('done')
     ready=true;last=performance.now()
+    if(arrival('yuquan'))start()
     reportStorage(journal.status())
     window.setTimeout(()=>{if(!stopped)el('load').hidden=true},510)
     requestAnimationFrame(frame)
   })
   if(import.meta.env.DEV&&location.search.includes('inspect')){
-    Object.assign(window,{client:{g,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
+    Object.assign(window,{client:{g,profile,worldMenu,actors,rig,map,city,fx,photo,flight,panel,input,act,mode,events,frameRate:()=>({fps,ratio,cap:pace.cap,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})}})
   }
 }
 begin().catch(errorPage)

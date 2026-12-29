@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test, { type TestContext } from 'node:test'
+import { Group, Mesh, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
+import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
+import type { PersonMode } from '../areas/yuquan/src/art/people/people'
+import { trayItem } from '../areas/yuquan/src/art/dining/mealTray'
+import { outfits } from '../areas/yuquan/src/content'
+
+function artwork(t: TestContext) {
+  // Only image decoding and canvas painting are stubbed. Both GLBs, skinning
+  // attributes, morph targets and the game's actual pose code run in Node.
+  const brush = new Proxy({}, { get: () => () => {} })
+  const globals = {
+    self: globalThis,
+    createImageBitmap: async () => ({}),
+    Path2D: class {},
+    document: { createElement: () => ({ getContext: () => brush }) },
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+  const read = (path: string) => readFileSync(new URL('../assets/' + path, import.meta.url))
+  t.mock.method(TextureLoader.prototype, 'loadAsync', async (path: string) => {
+    assert.ok(read(path).length > 1000)
+    return new Texture()
+  })
+  return t.mock.method(GLTFLoader.prototype, 'loadAsync', function (this: GLTFLoader, path: string) {
+    return this.parseAsync(Uint8Array.from(read(path)).buffer, '')
+  })
+}
+
+test('原有造型和玉泉八套衣服编号不冲突，十一套衣服都能预览四张脸', () => {
+  assert.deepEqual(looks.map(x => x.name), ['晴海', '松风', '落樱', ...outfits])
+  assert.deepEqual(faces.map(x => x.name), ['清朗', '砚川', '知夏', '沐晴'])
+  assert.equal(new Set(looks.map(x => x.id)).size, 11)
+  assert.equal(new Set(faces.map(x => x.id)).size, 4)
+  assert.equal(looks[3].id, 'qiushi-blue')
+  assert.equal(looks[10].id, 'graduation')
+  for (const i of looks.keys()) for (const j of faces.keys()) {
+    const url = new URL('../assets/' + portraitPath(i, j), import.meta.url)
+    assert.equal(readFileSync(url).readUInt16BE(0), 0xffd8)
+  }
+})
+
+test('轻量画质和加载失败保留当前穿搭，加载中的换装也能生效', async t => {
+  const avatar = new PlayerVisual()
+  const warn = t.mock.method(console, 'warn', () => {})
+  const model = t.mock.method(GLTFLoader.prototype, 'loadAsync', async () => { throw Error('offline') })
+  t.mock.method(TextureLoader.prototype, 'loadAsync', async () => new Texture())
+  assert.deepEqual([avatar.look, avatar.face], [3, 0])
+  avatar.select(8, 2)
+  await avatar.prepare(false)
+  assert.equal(model.mock.callCount(), 0)
+  const pending = avatar.prepare(true)
+  avatar.select(10, 3)
+  await pending
+  assert.equal(warn.mock.callCount(), 1)
+  const actor = avatar.create()
+  assert.equal(actor.clothing.outer, uniforms[7].kit[0])
+  assert.equal(actor.clothing.skin, parseInt(faces[3].tone.slice(1), 16))
+  assert.ok(actor.body.layers.isEnabled(0))
+  assert.equal(actor.root.getObjectByName('casual-walker'), undefined)
+  assert.deepEqual([avatar.look, avatar.face], [10, 3])
+  actor.dispose()
+})
+
+test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不干扰', async t => {
+  const loader = artwork(t)
+  const avatar = new PlayerVisual()
+  const pending = avatar.prepare(true)
+  avatar.select(3, 2)
+  await pending
+  const player = avatar.create()
+  const skin = player.root.getObjectByName('Skin')
+  const body = player.root.getObjectByName('casual-walker')
+  assert.ok(skin instanceof Mesh && body instanceof SkinnedMesh)
+  assert.equal(skin.morphTargetDictionary?.smile, 1)
+  assert.equal(player.clothing.outer, 0x1d61bf)
+  const colors = new Set<string>()
+  const heads = new Set()
+  for (const look of looks.keys()) {
+    avatar.select(look, look % 4)
+    const actor = avatar.create()
+    const shirt = actor.root.getObjectByName('casual-walker')
+    const face = actor.root.getObjectByName('Skin')
+    assert.ok(shirt instanceof SkinnedMesh && face instanceof Mesh)
+    assert.notEqual(shirt.skeleton, body.skeleton)
+    assert.equal(actor.root.getObjectsByProperty('name', 'Varsity').length, 1)
+    assert.ok(shirt.geometry.attributes.color.array.every(Number.isFinite))
+    const a = shirt.geometry.attributes.color
+    // A neutral chest point below the yoke remains in the primary dye.
+    const positions = shirt.geometry.attributes.position
+    let nearest = Infinity, chest = 0
+    for (let i = 0; i < a.count; i++) {
+      const d = Math.hypot(positions.getX(i), positions.getY(i) - .2, positions.getZ(i) - .1)
+      if (d < nearest) { nearest = d; chest = i }
+    }
+    colors.add([a.getX(chest), a.getY(chest), a.getZ(chest)].join(','))
+    heads.add(face.geometry)
+    actor.pose('wave', 1)
+    assert.ok(face.morphTargetInfluences![1] > 0)
+    assert.equal(skin.morphTargetInfluences![1], 0)
+    actor.dispose()
+  }
+  assert.equal(colors.size, 11)
+  assert.equal(heads.size, 4)
+  await avatar.prepare(false)
+  const low = avatar.create()
+  assert.equal(low.root.getObjectByName('Skin'), undefined)
+  low.dispose()
+  await avatar.prepare(true)
+  assert.equal(loader.mock.callCount(), 2)
+  player.dispose()
+})
+
+test('全部姿态沿用动作挂点，骑车、托盘、纸飞机和雨伞不受角色朝向影响', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  const actor = avatar.create()
+  const parent = new Group()
+  parent.rotation.set(.19, -.86, .12, 'YXZ')
+  parent.position.set(9, 2, -18)
+  parent.add(actor.root)
+  const body = actor.root.getObjectByName('casual-walker')
+  assert.ok(body instanceof SkinnedMesh)
+  const modes: PersonMode[] = [
+    'idle', 'walk', 'run', 'jump', 'ride', 'sit', 'wave', 'petal', 'five', 'panic',
+    'dance', 'cheer', 'hoop', 'glide', 'throw', 'present', 'bench', 'dine', 'ask',
+    'listen', 'read', 'scooter', 'board', 'drive',
+  ]
+  for (const mode of modes) for (let i = 0; i < 8; i++) {
+    actor.pose(mode, i / 8, 1, mode === 'ride' ? i * Math.PI / 4 : i / 8)
+    parent.updateMatrixWorld(true)
+    for (const suffix of ['_L', '_R']) {
+      const limb = suffix === '_L' ? actor.controls.left : actor.controls.right
+      const hand = actor.root.getObjectByName('hand' + suffix)!
+      const foot = actor.root.getObjectByName('foot' + suffix)!
+      const grip = hand.localToWorld(new Vector3(0, .086, .012))
+      const control = limb.wrist.localToWorld(new Vector3(0, -.074, .012))
+      assert.ok(grip.distanceTo(control) < .001, mode + ' grip')
+      assert.ok(foot.getWorldPosition(new Vector3()).distanceTo(limb.ankle.getWorldPosition(new Vector3())) < .004, mode + ' pedal')
+    }
+    if (mode === 'walk' || mode === 'idle' || mode === 'board') {
+      const soles = body.userData.soles
+      const floor = Math.min(...[...soles._L, ...soles._R].map(index => body.getVertexPosition(index, new Vector3()).y))
+      assert.ok(Math.abs(floor) < .01, mode + ' floor ' + floor)
+    }
+  }
+  actor.pose('walk', 3, 1, undefined, true)
+  const umbrella = actor.body.getObjectByName('雨伞')
+  assert.ok(umbrella?.visible)
+  actor.pose('idle', 4, 1, undefined, false, trayItem)
+  assert.equal(umbrella.visible, false)
+  const tray = actor.body.getObjectByName('餐盘')
+  assert.ok(tray && tray.position.y > 1 && tray.position.z > .25)
+  actor.pose('ride', 5)
+  assert.equal(tray.visible && tray.parent === actor.body, false)
+  assert.ok(!actor.body.layers.isEnabled(0))
+  actor.setCockpit!(true)
+  assert.ok(actor.body.layers.isEnabled(0) && !body.parent!.visible)
+  actor.setCockpit!(false)
+  assert.ok(!actor.body.layers.isEnabled(0) && body.parent!.visible)
+  actor.dispose()
+})

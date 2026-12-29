@@ -65,7 +65,7 @@ export function meetupCard(city:City,g:Game,hidden:T.Group[],result:Result,now:n
   paper.width=1740;paper.height=1220
   c.fillStyle=cream;c.fillRect(0,0,paper.width,paper.height)
   const initial=camera.clone(),size=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio()
-  const poses=[createPerson(6),createPerson(0,true,g.journal.outfit),createPerson(1)]
+  const poses=[createPerson(6),city.avatar.create(),createPerson(1)]
   const stage=new T.Group(),shown=hidden.map(v=>v.visible)
   for(const actor of poses)stage.add(actor.root)
   scene.add(stage)

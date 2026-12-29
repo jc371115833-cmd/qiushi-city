@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import campus from '../src/osm.json' with { type: 'json' }
-import { makeKit } from '../src/kit.js'
+import { makeKit } from '../../../engine/scene/kit.js'
 import { ground } from '../src/grounds.js'
 import { architecture } from '../src/architecture.js'
 import { lakeScreen, terrace } from '../src/facades.js'

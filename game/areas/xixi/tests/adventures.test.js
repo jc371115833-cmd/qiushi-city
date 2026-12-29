@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { random } from '../src/kit.js'
+import { random } from '../../../engine/scene/kit.js'
 import { createPassport, poemGrid, stories } from '../src/gameRules.js'
 import { xixi } from '../src/xixi.js'
 

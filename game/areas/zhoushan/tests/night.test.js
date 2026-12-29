@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { createWater } from '../src/grounds.js'
-import { makeKit } from '../src/kit.js'
-import { createNight } from '../src/night.js'
+import { makeKit } from '../../../engine/scene/kit.js'
+import { createNight } from '../../../engine/scene/night.js'
 
 test('晴昼不创建夜间资源，首次入夜后复用天空、窗光和灯位，回切恢复水面和反射', (t) => {
   const previous = globalThis.document

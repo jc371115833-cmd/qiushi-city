@@ -31,9 +31,12 @@ try{
       if(touch)assert.ok((await forks.innerText()).includes(i%2?'码放':'叉起'))
       if([0,1,5].includes(i))await snap('cargoDock'+i+'-'+width,391)
       if(!i){
-        await perspective();await snap('cargoHigh'+width,721)
         await perspective();await snap('cargoSeat'+width,528)
+        assert.equal(await page.evaluate(()=>client.g.cameraMode),2)
+        await perspective();await snap('cargoHigh'+width,721)
+        assert.equal(await page.evaluate(()=>client.g.cameraMode),1)
         await perspective()
+        assert.equal(await page.evaluate(()=>client.g.cameraMode),0)
       }
       await lift()
       await page.waitForFunction(i=>client.g.active?.index!==i,i)

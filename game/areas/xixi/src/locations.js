@@ -1,5 +1,5 @@
 import { xixi } from './xixi.js'
-import { prepareCampus } from './campus.js'
+import { prepareCampus } from '../../../engine/scene/campus.js'
 
 export const campus = prepareCampus(xixi)
 export const { stops } = campus

@@ -1,4 +1,4 @@
-// Rehearse adding a third area without modifying the checkout or its artifacts.
+// Rehearse adding an extra area without modifying the checkout or its artifacts.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -96,8 +96,21 @@ async function checkMenu(files,reducedMotion){
     await page.locator('[data-switch-area]').tap()
     await page.locator('[data-area-picker] button').tap()
     assert.equal(await page.locator('[data-area-picker][open]').count(),0)
-    await chooseArea(page,id,true)
+    if(reducedMotion==='reduce'){
+      // A newly listed region with no custom stop table must get a safe gate.
+      await page.locator('[data-act=start]').tap()
+      await page.keyboard.press('y')
+      const stops=page.locator('[data-world-area="'+id+'"] [data-world-anchor]')
+      await stops.first().waitFor()
+      assert.deepEqual(await stops.evaluateAll(nodes=>nodes.map(n=>n.dataset.worldAnchor)),['gate'])
+      await stops.tap()
+      await page.locator('[data-world-depart]').tap()
+    }else await chooseArea(page,id,true)
     await page.locator('output').filter({hasText:marker}).waitFor()
+    if(reducedMotion==='reduce'){
+      assert.equal(await page.locator('output').getAttribute('data-arrival'),'gate')
+      assert.equal(new URL(page.url()).search,'')
+    }
     await page.locator('[data-switch-area]').tap()
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('campus-load-error',{detail:'恢复测试'})))
     await page.locator('[data-boot].error [data-boot-retry]').tap()
@@ -120,7 +133,7 @@ try{
   // Only copy published source inputs. Node resolves dependencies in the
   // ancestor project, including the matching third-party license.
   const inputs=['package.json','package-lock.json','areas.json','NOTICE.txt','vite.config.ts',
-    'tsconfig.json','platform','tools','tests',...initial.areas.map(a=>a.dir)]
+    'tsconfig.json','platform','assets','engine','gameplay','ui','tools','tests',...initial.areas.map(a=>a.dir)]
   for(const file of inputs)await cp(join(gameDir,file),join(root,file),{recursive:true,filter:async src=>{
     assert.ok(!(await lstat(src)).isSymbolicLink(),'测试输入不能是符号链接 '+src)
     return !src.endsWith('__pycache__')
@@ -141,6 +154,8 @@ try{
   await write(draft+'/assets/fixture.svg','<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><desc>'+marker+' '.repeat(2400)+'</desc></svg>')
   await write(draft+'/src/main.ts',[
     "import {bindSwitcher} from '../../../platform/switcher'",
+    "import {consumeArrival} from '../../../gameplay/travel'",
+    "document.querySelector('output')!.dataset.arrival=consumeArrival('"+id+"')??''",
     "bindSwitcher(document.querySelector('[data-switch-area]'))",
     "document.querySelector('output')!.value='"+marker+"'",
     "document.querySelector<HTMLElement>('[data-boot]')!.hidden=true",

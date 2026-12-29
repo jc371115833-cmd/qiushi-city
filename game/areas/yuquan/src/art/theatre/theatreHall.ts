@@ -5,6 +5,7 @@ import {lerp,rng,PI} from '../../math'
 import {seating} from './theatreSeats'
 import {foyer} from './theatreLobby'
 import {theatreFinish,type TheatreFinish} from './theatreFinish'
+import type {PlayerVisual} from '../people/playerVisual'
 import {ensemble} from './ensemble'
 import {lighting,audience} from './showLights'
 import type {Encore} from '../../activities/concert/encore'
@@ -117,7 +118,7 @@ function auditorium(root:T.Group,f:TheatreFinish){
   b.finish(root,false,false)
 }
 
-export function theatreHall(){
+export function theatreHall(avatar:PlayerVisual){
   const root=new T.Group(),room=new T.Group(),lobby=new T.Group()
   root.name='永谦剧场'
   root.position.set(TX,baseY,TZ);root.rotation.y=-axis;root.userData.surveyed=true
@@ -129,18 +130,18 @@ export function theatreHall(){
   const screen=concertScreen(room),lights=lighting()
   room.add(lights.root)
   let band:ReturnType<typeof ensemble>|undefined,fans:ReturnType<typeof audience>|undefined,performing=false
-  return {root,update(u:number,d:number,h:number,night:number,run?:Encore|null,outfit=0){
+  return {root,update(u:number,d:number,h:number,night:number,run?:Encore|null){
     root.visible=d> -115&&d<73&&Math.abs(u)<97&&h<47
     if(!root.visible)return
     room.visible=d>12&&Math.abs(u)<27&&h<17.1
     if(room.visible)seatDetail(u,d,h)
     if(run){
       if(!band||!fans){
-        band=ensemble(f);fans=audience()
+        band=ensemble(f,avatar);fans=audience()
         room.add(band.root,fans.root)
       }
       band.root.visible=fans.root.visible=true
-      band.tick(run,outfit);fans.update(run.time)
+      band.tick(run);fans.update(run.time)
       const hue=lights.run(run),k=run.state==='ready'?0:1
       f.clock.value.set(run.time,Math.exp(-(run.time%.5)*9.84)*k,night,k)
       f.tint.value.set(hue)

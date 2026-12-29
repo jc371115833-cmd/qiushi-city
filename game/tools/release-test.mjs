@@ -95,6 +95,9 @@ try{
   if(!smoke&&['yuquan','zhoushan','xixi','huajiachi'].every(id=>catalog.areas.some(a=>a.id===id))){
     const {testHangzhouTrip}=await import('../tests/campus-trip.mjs')
     await testHangzhouTrip(session)
+    const {testWorldTrip,testLegacyTrip}=await import('../tests/world-trip.mjs')
+    await testWorldTrip(session)
+    await testLegacyTrip(session)
   }
   if(!analytics)assert.deepEqual(server.collected,[])
 }finally{

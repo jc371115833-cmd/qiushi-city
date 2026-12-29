@@ -39,7 +39,7 @@ git switch -c fix/terrace-landing
 ## 代码和素材
 
 - 原创代码和配套文档按 [MIT](LICENSE) 贡献。请确认你有权这样提交。新增素材列明来源、作者、许可和修改方式，按[素材清单](docs/reference/assets.md)更新游戏内外署名。地理数据库沿用 ODbL 1.0。
-- 先读[玉泉](game/areas/yuquan/README.md)或[舟山](game/areas/zhoushan/README.md)的交接页。地图、玩法、素材和测试留在各区内部。新地图先按[新增校区](docs/how-to/add-area.md)独立预览，准备开放时再登记。
+- 先从[任务索引](docs/README.md)找到相应校区的交接页。专属地形、地标、活动和本区测试留在校区，共用操控、人物、档案和旅行按[分层约定](docs/explanation/architecture.md)维护。新地图先按[新增校区](docs/how-to/add-area.md)独立预览，准备开放时再登记。
 - 保持所在模块的 TypeScript 或 JavaScript 风格和相对路径的大小写。运行环境见 [.nvmrc](.nvmrc)。新增依赖说明用途、体积和替代方案，同时更新 [package.json](game/package.json) 和[锁文件](game/package-lock.json)。
 - 不提交依赖、生成物、原始影像、存档、凭据或主机配置。按[目录速查](docs/reference/codebase.md#仓库目录)区分源码和本地产物。
 - 复现地图问题时优先提供游戏内截图、文字描述或公开资料链接。不要上传原始街景、可识别的个人影像、账号信息、存档或位置元数据。

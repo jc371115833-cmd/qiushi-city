@@ -3,6 +3,7 @@ import {type Game} from '../../game'
 import {type City} from '../city'
 import type {RideKind} from '../../simulation/vehicleSpecs'
 import type {Vehicle} from './vehicles'
+import type {Person} from '../people/people'
 import {isCycle} from '../../client/driverView'
 import {makeTrim} from './driverTrim'
 import {Dials} from './dials'
@@ -37,7 +38,7 @@ export class Cockpit{
   private active?:Vehicle
   private live?:ReturnType<typeof makeTrim>
   private joint?:T.Object3D
-  private body?:T.SkinnedMesh
+  private driver?:Person
   private whole?:T.BufferGeometry
   private glass:T.Object3D[]=[]
   private dials?:Dials
@@ -45,25 +46,29 @@ export class Cockpit{
   readonly rear=new RearView()
   leave(){
     if(!this.active)return
-    if(this.body&&this.whole)this.body.geometry=this.whole
+    if(this.driver&&this.whole){
+      this.driver.body.geometry=this.whole
+      this.driver.setCockpit?.(false)
+    }
     for(const m of this.glass)m.visible=true
     this.glass=[]
     this.live?.fixed.removeFromParent()
     this.live?.moving.removeFromParent()
     this.hands.root.removeFromParent()
-    this.body=undefined;this.whole=undefined;this.active=undefined
+    this.driver=undefined;this.whole=undefined;this.active=undefined
     this.live=undefined;this.joint=undefined
   }
-  update(v:Vehicle,hero:T.Group,g:Game,time:number){
+  update(v:Vehicle,hero:Person,g:Game,time:number){
     const kind=g.p.ride!.kind
-    if(this.active!==v||this.body!==hero.children[0]){
+    if(this.active!==v||this.driver!==hero){
       this.leave()
       this.active=v
       this.glass=v.root.getObjectsByProperty('name','glass')
       for(const m of this.glass)m.visible=false
-      this.body=hero.children[0] as T.SkinnedMesh
-      this.whole=this.body.geometry
-      this.body.geometry=legs(this.body)
+      this.driver=hero
+      this.whole=hero.body.geometry
+      hero.body.geometry=legs(hero.body)
+      hero.setCockpit?.(true)
       if(kind!=='board'){
         this.dials??=new Dials()
         this.joint=v.root.getObjectByName(isCycle(kind)?'steer':'wheel')!
@@ -76,7 +81,7 @@ export class Cockpit{
     if(kind==='board')return
     const hour=g.overrideHour??g.hour
     this.live?.glass?.update(g.options.weather==='rain',time,hour<6||hour>=19)
-    this.hands.update(kind,this.joint!,g.journal.outfit)
+    this.hands.update(kind,this.joint!,hero.clothing)
     this.dials!.update(g,time,!isCycle(kind))
   }
   reflect(city:City,g:Game,time:number,fps:number,busy:boolean){

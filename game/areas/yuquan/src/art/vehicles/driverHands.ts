@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,sides,shade,black,trim} from './vehiclesGeometry'
-import {clothes,type Clothes} from '../people/peopleClothes'
+import type {Clothes} from '../people/peopleClothes'
 import {clamp} from '../../math'
 import {isCycle,isCart} from '../../client/driverView'
 import {vehicleSpecs,type RideKind} from '../../simulation/vehicleSpecs'
@@ -56,13 +56,12 @@ function sleeve(s:number,kit:Clothes){
 
 export class DriverHands{
   readonly root=new T.Group()
-  private outfit=-1
+  private outfit?:Clothes
   private arms:{side:number,hand:T.Mesh,jacket:T.Mesh}[]=[]
-  update(kind:RideKind,joint:T.Object3D,outfit:number){
-    if(this.outfit!==outfit){
-      const {person}=clothes(0,true,outfit)
+  update(kind:RideKind,joint:T.Object3D,person:Clothes){
+    if(this.outfit!==person){
       for(const a of this.arms){a.hand.geometry.dispose();a.jacket.geometry.dispose()}
-      this.arms=[];this.root.clear();this.outfit=outfit
+      this.arms=[];this.root.clear();this.outfit=person
       for(const s of sides){
         const hand=glove(s,person),jacket=sleeve(s,person)
         hand.name=s>0?'左手':'右手'

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {PI,TAU,abs,clamp,max,min,sin,cos} from '../../math'
 import {stageY} from '../../world/buildings/theatre'
+import type {PlayerVisual} from '../people/playerVisual'
 import {createPerson} from '../people/people'
 import {Geo,flatMat,shadow} from '../core/mesh'
 import {amps,drums,guitar} from './backline'
@@ -48,14 +49,13 @@ function skin(f:TheatreFinish){
   }
   return m
 }
-function musician(slot:'bass'|'lead'|'drums',cloth:T.Material,outfit:number){
+function musician(slot:'bass'|'lead'|'drums',cloth:T.Material,avatar:PlayerVisual){
   const percussion=slot==='drums',bass=slot==='bass',hero=slot==='lead'
-  const person=createPerson(hero?0:bass?4:8,hero,outfit)
+  const person=hero?avatar.create():createPerson(bass?4:8)
   const root=person.root
-  const body=root.children[0] as T.SkinnedMesh
+  const {body}=person
   body.castShadow=false;body.receiveShadow=false;body.material=cloth
-  const chest=root.getObjectByName('Spine')!,head=root.getObjectByName('Head')!
-  const pack=root.getObjectByName('Shoulder straps')!
+  const {spine:chest,head,straps:pack}=person.controls
   const right=hand(chest,-1),left=hand(chest,1)
   const target=vector(),grip=vector(),temp=vector(),tip=vector(),axis=vector(0,1,0)
   const instrument=percussion?null:guitar(bass)
@@ -117,11 +117,12 @@ function musician(slot:'bass'|'lead'|'drums',cloth:T.Material,outfit:number){
         ;(i?left:right)(target,grip.set(-.42*sign,-.518,.311))
       }
     }
+    person.syncModel?.()
   }
-  return {root,pose,dispose(){person.dispose()}}
+  return {root,body,pose,dispose(){person.dispose()}}
 }
 
-export function ensemble(f:TheatreFinish){
+export function ensemble(f:TheatreFinish,avatar:PlayerVisual){
   const root=new T.Group(),rig=drums(),textile=skin(f)
   root.name='永谦 · 返场'
   root.position.y=stageY+.012
@@ -131,19 +132,21 @@ export function ensemble(f:TheatreFinish){
   riser.box(.423,.159,-59.63,2.577,.318,2.165,'#231f2b')
   riser.box(.423,.294,-59.63,2.608,.046,2.191,'#6d6b77')
   root.add(riser.mesh(textile,false,false))
-  const lead=new Map<number,ReturnType<typeof musician>>(),bass=musician('bass',textile,0),kit=musician('drums',textile,0)
+  let star:ReturnType<typeof musician>|undefined,revision=-1
+  const bass=musician('bass',textile,avatar),kit=musician('drums',textile,avatar)
   bass.root.position.set(-2.129,0,-57.91);bass.root.rotation.y=.302
   kit.root.position.set(.423,.318+.488-.78,-59.94)
-  kit.root.children[0].scale.set(1,1,1)
+  kit.body.scale.set(1,1,1)
   root.add(kit.root,bass.root)
-  const tick=(run:Encore,outfit:number)=>{
+  const tick=(run:Encore)=>{
     const t=run.time
-    if(!lead.has(outfit)){
-      const hero=musician('lead',textile,outfit)
-      hero.root.position.set(.574,0,-56.893);lead.set(outfit,hero);root.add(hero.root)
+    if(!star||revision!==avatar.revision){
+      if(star){star.root.removeFromParent();star.dispose()}
+      star=musician('lead',textile,avatar)
+      star.root.position.set(.574,0,-56.893)
+      root.add(star.root)
+      revision=avatar.revision
     }
-    const star=lead.get(outfit)!
-    for(const [k,h] of lead)h.root.visible=k===outfit
     const cue=(k:number)=>Math.exp(-max(0,t-run.pulse[k])*5.66)
     const spice=min(1,cue(0)+cue(1))
     const forte=t>=20&&t<36||t>=44&&t<56

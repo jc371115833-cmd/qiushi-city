@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { canvasMap, random } from './kit.js'
+import { canvasMap, random } from '../../../engine/scene/kit.js'
 
 // One screen-oriented crown per tree. Bake mottled shade into the cutout,
 // so the distant treetops still read as round forms in the aerial view.

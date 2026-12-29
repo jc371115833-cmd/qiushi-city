@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { random } from './kit.js'
+import { random } from '../../../engine/scene/kit.js'
 
 export const LIBRARY_RISE = 4.2
 const facade = 34, top = 39.2, foot = 51.4

@@ -1,0 +1,243 @@
+import {readLocal,writeLocal,type SaveStatus} from '../platform/storage'
+import {defaultFace,faces,looks} from '../engine/avatar/wardrobe.js'
+import type {ControlScheme} from '../engine/controls'
+import {decode,fields,homeReceipts,localReceipts,mergeJourney,readJourney,stamp,vehicles,type Journey,type Fields} from './journey'
+
+export const PROFILE_KEY='qiushi.profile.2'
+
+export interface Preferences {
+  keys:ControlScheme
+  clock:number
+  autoTime:boolean
+  weather:'sun'|'rain'|'mist'|'fall'|'spring'
+  season:'summer'|'spring'|'fall'|'winter'
+  camera:number
+  sensitivity:number
+  music:boolean
+  volume:number
+}
+
+export interface Outfit {look:string;face:string}
+export interface PlayerState extends Preferences,Outfit {
+  version:2
+  revision:number
+  choice:'shared'|'pending'|'skipped'
+  presets:Record<string,Outfit>
+  journey:Journey
+}
+
+export interface Profile {
+  readonly look:number
+  readonly face:number
+  readonly state:Readonly<PlayerState>
+  readonly needsChoice:boolean
+  unlocked(look:number):boolean
+  choose(look:number,face:number):SaveStatus
+  skip():SaveStatus
+  stage(patch:Partial<Preferences>):void
+  onChange(listener:()=>void):()=>void
+  update(patch:Partial<Preferences>):SaveStatus
+  save():SaveStatus
+  refresh():SaveStatus
+  visit():SaveStatus
+  ride(id:string):SaveStatus
+  checkIn():SaveStatus
+}
+
+const standard:Preferences={
+  keys:'unified',clock:9.3,autoTime:true,weather:'sun',season:'summer',
+  camera:0,sensitivity:1,music:true,volume:.58,
+}
+const preferenceKeys=Object.keys(standard) as (keyof Preferences)[]
+const bounded=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&n>=min&&n<=max
+const index=(n:unknown,max:number):n is number=>bounded(n,0,max)&&Number.isInteger(n)
+
+function preferences(data:Fields,current=standard):Preferences{
+  const {keys,clock,autoTime,weather,season,camera,sensitivity,music,volume}=data
+  return {
+    keys:keys==='legacy'||keys==='unified'?keys:current.keys,
+    clock:bounded(clock,0,24)&&clock<24?clock:current.clock,
+    autoTime:typeof autoTime==='boolean'?autoTime:current.autoTime,
+    weather:weather==='sun'||weather==='rain'||weather==='mist'||weather==='fall'||weather==='spring'?weather:current.weather,
+    season:season==='summer'||season==='spring'||season==='fall'||season==='winter'?season:
+      weather==='fall'||weather==='spring'?weather:current.season,
+    camera:index(camera,2)?camera:current.camera,
+    sensitivity:bounded(sensitivity,.35,2.1)?sensitivity:current.sensitivity,
+    music:typeof music==='boolean'?music:current.music,
+    volume:bounded(volume,0,1)?volume:current.volume,
+  }
+}
+
+const outfit=(look=3,face=0):Outfit=>({look:looks[look].id,face:faces[face].id})
+const wearable=(j:Journey,look:number)=>index(look,looks.length-1)&&
+  (looks[look].id!=='graduation'||Object.hasOwn(j.times,'yuquan.finale'))
+function readOutfit(raw:unknown,j:Journey):Outfit|undefined{
+  const {look,face}=fields(raw)
+  const a=looks.findIndex(l=>l.id===look),b=faces.findIndex(f=>f.id===face)
+  if(wearable(j,a)&&b>=0)return outfit(a,b)
+  return undefined
+}
+
+// Capture old combinations once. Saving a new local anchor later must not turn
+// the resulting explorer record into a second first-run migration.
+function migrate(get:typeof readLocal,home:Fields,journey:Journey):PlayerState{
+  const presets:PlayerState['presets']={}
+  if(index(home.outfit,7)&&wearable(journey,home.outfit+3))presets.yuquan=outfit(home.outfit+3)
+  for(const area of ['zhoushan','xixi','huajiachi']){
+    const {look,face}=decode(get(area+'.explorer.3'))
+    if(index(look,2))presets[area]=outfit(look,index(face,3)?face:defaultFace(look))
+  }
+  const choices=Object.values(presets)
+  const distinct=new Set(choices.map(p=>p.look+'/'+p.face))
+  return {
+    version:2,revision:0,choice:distinct.size>1?'pending':'shared',presets,
+    ...(choices[0]??outfit()),...preferences(decode(get('yuquan.v1.options'))),journey,
+  }
+}
+
+function restore(raw:string|null|undefined):PlayerState|undefined{
+  const data=decode(raw)
+  if(data.version!==2||!index(data.revision,Number.MAX_SAFE_INTEGER-1))return
+  const journey=readJourney(data.journey)
+  const presets:PlayerState['presets']={}
+  for(const [area,value] of Object.entries(fields(data.presets))){
+    const preset=readOutfit(value,journey)
+    if(preset&&/^[a-z][a-z0-9-]{0,48}$/.test(area))presets[area]=preset
+  }
+  return {
+    version:2,revision:data.revision,choice:data.choice==='pending'||data.choice==='skipped'?data.choice:'shared',
+    presets,...(readOutfit(data,journey)??outfit()),...preferences(data),journey,
+  }
+}
+
+const sameOutfit=(a:PlayerState,b:PlayerState)=>a.choice===b.choice&&a.look===b.look&&a.face===b.face
+function reconcile(base:PlayerState,local:PlayerState,remote:PlayerState,drifting:boolean):PlayerState|undefined{
+  const next={...remote,journey:mergeJourney(remote.journey,local.journey)}
+  // Face and clothing form one user decision. Never splice together two
+  // simultaneous edits. Unrelated settings and permanent receipts do merge.
+  if(!sameOutfit(base,local)){
+    if(!sameOutfit(remote,base)&&!sameOutfit(remote,local))return
+    next.look=local.look
+    next.face=local.face
+    next.choice=local.choice
+  }
+  for(const key of preferenceKeys){
+    // Freezing the displayed hour is an edit even when that hour happens
+    // to equal the last checkpoint. A newer automatic tick must not move it.
+    const freezing=key==='clock'&&base.autoTime&&!local.autoTime
+    if(local[key]===base[key]&&!freezing)continue
+    // A ticking clock is a checkpoint, not a second explicit time change.
+    // Prefer a newer checkpoint, especially if the other tab froze the clock.
+    if(key==='clock'&&drifting&&local.autoTime&&(remote.clock!==base.clock||remote.autoTime!==base.autoTime))continue
+    if(freezing&&remote.autoTime){
+      next.clock=local.clock
+      continue
+    }
+    if(remote[key]!==base[key]&&remote[key]!==local[key])return
+    Object.assign(next,{[key]:local[key]})
+  }
+  return next
+}
+
+export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
+  let homeRaw=get('yuquan.v1.journal')
+  const initial=decode(homeRaw)
+  let home=homeReceipts(initial)
+  const receipts=localReceipts(get,home)
+  let previous=get(PROFILE_KEY)
+  let base=restore(previous)??migrate(get,initial,receipts)
+  let state={...base,journey:mergeJourney(base.journey,receipts)}
+  let drifting=false
+  const listeners=new Set<()=>void>()
+  const current=()=>state.choice==='shared'?state:state.presets[area]??outfit()
+
+  function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'='save'):SaveStatus{
+    const write=operation!=='refresh'
+    const raw=get(PROFILE_KEY)
+    if(raw===undefined){
+      state=candidate
+      return 'blocked'
+    }
+    const remote=raw===null?base:restore(raw)
+    if(!remote||(previous!=null&&raw===null)||remote.revision<base.revision)return 'changed'
+    if(operation==='choose'&&!sameOutfit(remote,base)&&!sameOutfit(remote,candidate))return 'changed'
+    const next=reconcile(base,candidate,remote,drifting)
+    if(!next)return 'changed'
+    const synced=!sameOutfit(candidate,next)||preferenceKeys.some(k=>candidate[k]!==next[k])
+    if(write&&JSON.stringify(next)!==raw){
+      next.revision++
+      const encoded=JSON.stringify(next)
+      // Another page may have published a revision while we merged. Do
+      // not overwrite that newer payload with this now-obsolete snapshot.
+      const latest=get(PROFILE_KEY)
+      if(latest!==undefined&&latest!==raw)return 'changed'
+      if(latest===undefined||!set(PROFILE_KEY,encoded)){
+        state=candidate
+        return 'blocked'
+      }
+      const checked=get(PROFILE_KEY)
+      if(checked!==encoded){
+        state=candidate
+        return checked===undefined||checked===raw?'blocked':'changed'
+      }
+      previous=encoded
+      base=next
+    }else{
+      previous=raw
+      base=remote
+    }
+    state=next
+    if(write||state.clock===base.clock)drifting=false
+    if(synced)for(const notify of listeners)notify()
+    return 'ok'
+  }
+
+  function collect(){
+    // Replays can make this the largest local key. Decode it only after a
+    // change, and keep clock ticks entirely out of synchronous storage.
+    const raw=get('yuquan.v1.journal')
+    if(raw!==homeRaw){
+      homeRaw=raw
+      home=homeReceipts(decode(raw))
+    }
+    return {...state,journey:mergeJourney(state.journey,localReceipts(get,home))}
+  }
+  function add(field:'visited'|'rides',id:string){
+    const list=state.journey[field]
+    if(list.includes(id))return 'ok'
+    return commit({...state,journey:{...state.journey,[field]:[...list,id]}})
+  }
+  return {
+    get state(){return state},
+    get look(){return looks.findIndex(l=>l.id===current().look)},
+    get face(){return faces.findIndex(f=>f.id===current().face)},
+    get needsChoice(){return state.choice==='pending'},
+    unlocked:look=>wearable(state.journey,look),
+    choose(look,face){
+      const next=collect()
+      if(!wearable(next.journey,look)||!index(face,faces.length-1))return 'blocked'
+      return commit({...next,...outfit(look,face),choice:'shared'},'choose')
+    },
+    skip:()=>state.choice==='pending'?commit({...state,choice:'skipped'}):'ok',
+    stage(patch){
+      state={...state,...preferences(patch,state)}
+      if(patch.clock!==undefined)drifting=state.autoTime
+    },
+    onChange(listener){
+      listeners.add(listener)
+      return ()=>{listeners.delete(listener)}
+    },
+    update(patch){
+      if(patch.clock!==undefined||patch.autoTime!==undefined)drifting=false
+      return commit({...state,...preferences(patch,state)})
+    },
+    save:()=>commit(collect()),
+    refresh:()=>commit(collect(),'refresh'),
+    visit:()=>add('visited',area),
+    ride:id=>Object.hasOwn(vehicles,id)?add('rides',id):'blocked',
+    checkIn(){
+      const next=collect()
+      return stamp(next.journey,area)?commit(next):'blocked'
+    },
+  }
+}

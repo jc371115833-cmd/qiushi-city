@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { canvasMap, local, PI, random } from './kit.js'
+import { canvasMap, local, PI, random } from '../../../engine/scene/kit.js'
 
 const steel = 0x354955,
   aluminum = 0xb1bec0,

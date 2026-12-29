@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { AnimationMixer, PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { encounters, targetFor, separatePeople, clearPath } from '../src/encounters.js'
-import { createGesture, contactAt, durations, kickContact } from '../src/gestures.js'
-import { createCyclist } from '../src/cycling.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { encounters, targetFor, separatePeople, clearPath } from '../../../gameplay/roaming/encounters.js'
+import { createGesture, contactAt, durations, kickContact } from '../../../engine/avatar/gestures.js'
+import { createCyclist } from '../../../engine/avatar/cycling.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 test('互动对象选择考虑距离、面朝方向、楼层和斜向隔墙', () => {
   const point = (x, z, y = 0) => ({ position: new Vector3(x, y, z) })
@@ -27,7 +27,7 @@ test('互动对象选择考虑距离、面朝方向、楼层和斜向隔墙', ()
 test('同一骨架可以连续打招呼、挥拳、飞踢和骑车，下车后恢复原姿势', async () => {
   globalThis.self = globalThis
   globalThis.createImageBitmap = async () => ({})
-  const bytes = readFileSync(new URL('../assets/character/student.glb', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/character/student.glb', import.meta.url))
   const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const mixer = new AnimationMixer(scene)
   mixer.clipAction(animations.find((clip) => clip.name === 'idle')).play()

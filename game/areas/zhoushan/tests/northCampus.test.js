@@ -7,7 +7,7 @@ import { architecture } from '../src/architecture.js'
 import { ground, grounds, inside, northCampusRoutes } from '../src/grounds.js'
 import { fitRoom, furnishedRoom, pointAt } from '../src/rooms.js'
 import { driving } from '../src/traffic.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 
 test('遵义北楼与校医院的环路不被山体遮挡，车辆可以沿两侧车道通行，步行可进楼', (t) => {
   const campus = northCampusRoutes(osm)
