@@ -92,3 +92,92 @@ html[lang=en] .spawn-heading h2 { letter-spacing: 0 }
 @container atlas (max-width: 370px) {
   html[lang=en] #atlas .tabs { min-width: 0; overflow-x: auto }
 }
+
+/* Labels grow from the radar’s left edge, leaving the stick below clear. */
+html[lang=en] #hud #openMap {
+  align-self: flex-start;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(36cqw, 190px);
+  white-space: normal;
+  letter-spacing: 0;
+  line-height: 1.15;
+  padding: 4px 6px;
+}
+#openMap[data-building]::before {
+  display: block;
+  content: attr(data-building);
+  color: var(--qs-mint);
+  font-size: .94em;
+  margin-bottom: 2px;
+}
+#atlas [data-row] .map-number {
+  color: var(--qs-mint);
+  margin-right: .18em;
+  font: 750 .86em/1 Arial;
+}
+#atlas [data-row] small, #atlas #map-box small { letter-spacing: 0 }
+#atlas #entryList .enter small { white-space: normal; line-height: 1.24 }
+#atlas button.reference { color: var(--qs-muted) }
+#atlas #entryList b, #atlas #places b, #atlas #fleet b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.24;
+}
+#atlas #entryList .reference small, #atlas #places .kiteStop small { white-space: normal; line-height: 1.28 }
+#atlas #places .kiteStop small { color: #ffdd84 }
+#atlas #places .kiteLit small { color: var(--qs-mint) }
+
+/* The passport uses the shared task slot. Leave both HUD tool clusters
+   and the touch stick in their shared locations. */
+#hud #missionHub b, #hud #missionHub em { letter-spacing: 0 }
+#hud #missionHub em { line-height: 1.22 }
+#hud #action.hostAction span { white-space: normal }
+
+/* Keep the guide's speech bubble on screen while the tip follows their
+   projected position. Both the tip and the label belong to the tap target. */
+#hud #hostPin {
+  --pin-x: 50cqw;
+  --shift: clamp(50% + 8px - var(--pin-x), 0px, 100cqw - 50% - var(--pin-x) - 8px);
+  left: var(--pin-x);
+  transform: translate(calc(-50% + var(--shift)), calc(-100% + 6px));
+  width: max-content;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 6px 10px 12px 7px;
+}
+#hud #hostPin::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 6px;
+  background: #123849f5;
+  border: 1px solid var(--qs-yellow);
+  border-radius: 16px;
+  box-shadow: 0 2px 10px #0c253242;
+}
+#hud #hostPin::after {
+  top: auto;
+  bottom: 0;
+  left: clamp(6px, 50% - 6px - var(--shift), 100% - 18px);
+  border-bottom-width: 0;
+}
+@container stage (max-width: 610px) and (orientation: landscape) {
+  .touch #hud #hostPin { padding: 5px 5px 11px }
+}
+@container stage (max-height: 520px) and (orientation: landscape) {
+  #stage #toast {
+    top: 62px;
+    width: max-content;
+    max-width: 56%;
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 4px 10px;
+  }
+}
+
+/* Keep translated boost labels readable on the shared touch bar. */
+@container stage (max-width: 435px) {
+  html[lang=en] .touch #boost { font-size: 11px; padding-inline: 7px }
+}

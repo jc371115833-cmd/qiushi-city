@@ -1,5 +1,6 @@
 import { courtFor } from '../../../gameplay/roaming/court.js'
 import { local, random } from '../../../engine/scene/kit.js'
+import { launches } from './kiteRules.js'
 
 // Original game coordinates. The public campus plan establishes the order
 // of the buildings around the lake. See docs/map/yiwu.md for the tradeoffs.
@@ -41,7 +42,7 @@ const buildings = [
   house(12, '学术交流中心', 'Academic Exchange Center', 'forum', 310, -252, 38, 57, west, 10, 48, 'hotel'),
   house(13, '实训中心', 'Practice and Education Center', 'training', 310, -167, 68, 60, west, 3, 18, 'teaching'),
   house(14, '信息中心', 'IT-Center', 'terrace', 191, -263, 72, 37, south, 3, 14),
-  house(15, '行政中心', 'Administrative Center', 'terrace', 191, -207, 72, 37, south, 4, 19, 'office'),
+  house(15, '行政中心', 'Administrative Center', 'admin', 191, -207, 72, 37, south, 4, 19, 'office'),
   house(16, '国际馆', 'International Hall', 'hall', 294, -69, 82, 56, east, 1, 10, 'exchange'),
   house(17, '科研楼 A', 'Research Lab A', 'court', 310, 66, 76, 68, west, 5, 26),
   house(18, '科研楼 B', 'Research Lab B', 'court', 310, 169, 76, 68, west, 5, 26),
@@ -58,12 +59,14 @@ const sports = [
 ]
 
 // Two shorelines leave the central promenade open to walkers and bikes.
-// The southern inlet bends around the tower to keep its forecourt dry.
+// The three inset edges are the footprints of the new walking decks. The
+// ground and route checks use these same polygons to keep the piers dry.
 const water = [
   [[75,-6],[81,-26],[79,-44],[67,-73],[60,-101],[65,-135],[84,-153],
-    [113,-158],[138,-153],[162,-164],[192,-168],[225,-165],[240,-150],
+    [113,-158],[138,-153],[138,-150],[158,-150],[158,-162.17],[162,-164],[192,-168],[225,-165],[240,-150],
     [243,-125],[231,-97],[237,-78],[248,-46],[245,-24],[232,-6]],
-  [[75,6],[232,6],[242,17],[244,30],[233,44],[211,55],[183,54],[164,66],
+  [[75,6],[85,6],[85,16],[107,16],[107,6],[232,6],[242,17],[244,30],[233,44],
+    [211,55],[204,54.75],[204,49],[182,49],[182,54.63],[164,66],
     [149,88],[144,113],[132,126],[111,127],[91,112],[88,90],[93,62],[83,31]],
   // The International Hall rises over a reflecting channel. Leave a dry
   // landing and a wide path between the glass doors and welcome garden.
@@ -119,6 +122,17 @@ road('west-gate','walk',5,[-198,-35],[-179,-35],[-179,0])
 road('tower-court','walk',5,[151,129],[219,129],[219,67])
 road('research-D','walk',6,[192.7,308],[215,308],[215,261])
 road('field','walk',5,[-48,168],[-48,355])
+for (const [i,start] of [[0,[95,0]],[1,[145,-170.125]],[2,[194,67]]]) {
+  const {stop,x,z} = launches[i]
+  road('pier-' + stop,'walk',4.2,start,[x,z])
+}
+
+// Two paved forecourts join the original doorsteps and loop. Their limits
+// are shared by the ground, both maps, tree placement and the walking tests.
+const approaches = [
+  {stop:'avenue', building:20, ...site(194,201.2,6.4,43.6)},
+  {stop:'admin', building:15, ...site(197.8,-178.65,5.3,16.9,.604)},
+]
 
 const parking = [
   site(356,-69,54,104), site(325.5,-69,7,24), site(0,-36,85,43), site(0,45,84,46),
@@ -165,8 +179,9 @@ const stops = [
 export const yiwu = {
   id: 'yiwu',
   name: '一带一路国际医学院',
-  data: { meta: { unit: 'm', rotationDegrees: 0 }, boundary, buildings, water, green, roads, sports, parking, district },
+  data: { meta: { unit: 'm', rotationDegrees: 0 }, boundary, buildings, water, green, roads, sports, approaches, parking, district },
   stops,
-  clearings: [[0,4,36],[345,-69,45],[168,0,48],[190,80,28], [123,-168,16],[175,-179,19], [-189,0,18], ...stops.map(([,x,z])=>[x,z,10])],
-  decks: [{ center: [154,0], w: 164, d: 11.8, y: 0.215, angle: 0 }],
+  clearings: [[0,4,36],[345,-69,45],[168,0,48],[190,80,28], [123,-168,16],[175,-179,19], [-189,0,18], ...stops.map(([,x,z])=>[x,z,10]),
+    ...launches.map(({x,z})=>[x,z,15])],
+  decks: [{ center: [154,0], w: 164, d: 11.8, y: 0.215, angle: 0 }, ...launches.map(c=>c.deck)],
 }

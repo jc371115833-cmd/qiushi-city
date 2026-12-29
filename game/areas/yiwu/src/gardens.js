@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { canvasMap, local, masonry, random, texture } from '../../../engine/scene/kit.js'
-import { createWater, inside, makeSurfaceIndex } from '../../../engine/scene/grounds.js'
+import { campusLake } from './lake.js'
+import { promenade } from './promenade.js'
+import { inside, makeSurfaceIndex } from '../../../engine/scene/grounds.js'
 import { forestMaterial } from '../../../engine/scene/forest.js'
 import { createLandscape } from '../../../engine/scene/landscape.js'
 import { edgeDistance, segmentDistance } from '../../../engine/scene/campus.js'
@@ -139,7 +141,9 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
   const { data, frame, clearings, stops } = campus
   const surfaces = makeSurfaceIndex(() => 0)
   const rand = random(2023)
-  const flat = (color, map = null) => new T.MeshLambertMaterial({ color, map, side: T.DoubleSide })
+  // Every slab faces up. A double-sided lawn 2 cm below the lake leaks into
+  // the biased mirror clip plane at distance and cuts across the reflection.
+  const flat = (color, map = null) => new T.MeshLambertMaterial({ color, map })
   const lawn = flat(new T.Color(0.6, 1, 0.42), texture('leafy_grass', 5.7))
   const walk = flat(new T.Color(1.73, 1.73, 1.59), texture('pavement_01', 3.2))
   const asphalt = flat(0x86888a, texture('asphalt_04', 6.2))
@@ -164,9 +168,15 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
   plane(0, 0, 4200, 4200, -0.008, lawn, 0, false)
   skyline(scene, campus)
   foothills(kit)
-  for (const { points } of data.parking) {
+  for (const { points } of [...data.parking,...data.approaches]) {
     const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
     slab(new T.ShapeGeometry(shape).rotateX(-PI / 2).translate(0, 0.018, 0), walk)
+  }
+  for (const {x,z,w,d,angle} of data.approaches) {
+    for (const s of sides) {
+      const [a,b] = local(x,z,angle,s*(w/2-.34),0)
+      plane(a,b,.19,d,.0205,curb,angle,false)
+    }
   }
   for (const { x, z, rot } of entries) {
     const [a, b] = local(x, z, rot, 0, 3.5)
@@ -242,14 +252,9 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
       }
     }
   }
+  slab(promenade(data), new T.MeshLambertMaterial({map:walk.map,vertexColors:true}))
   const shores = data.water.map((w) => w.points)
-  const water =
-    shores.length &&
-    createWater(scene, kit, shores[0], {
-      shores,
-      elevation: 0.012,
-      close: ({ x, y, z }) => y < 90 && shores.some((ring) => edgeDistance(x, z, ring) < 108),
-    })
+  const water = shores.length && campusLake(scene, kit, shores)
 
   const garden = createLandscape(scene, 9143)
   const reserved = [
@@ -258,7 +263,7 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
     ...routes.parking.map(([, , , x, z]) => [x, z, 4.8]),
     ...routes.bikes.map(([, x, z]) => [x, z, 3]),
   ]
-  const solid = [...data.buildings, ...data.sports, ...data.parking]
+  const solid = [...data.buildings, ...data.sports, ...data.parking, ...data.approaches]
   // Keep trees clear of junctions, entrances, destination cameras and paths.
   function open(x, z, space = 2.2) {
     if (courts.some(b => Math.abs(x - b.x) <= Math.max(b.w,b.d) * 0.5 &&

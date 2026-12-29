@@ -1,6 +1,7 @@
 import { language, tr } from './language.js'
 import { PI, local } from '../../../engine/scene/kit.js'
 import { furnish } from './furniture.js'
+import { buildingPanel, galleryPanel } from './wayfinding.js'
 export const programs = {
   teaching: ['国际医学讲堂', '教学研讨室', 'TEACHING', 0x1f6f78],
   exchange: ['世界问候展', '伙伴城市展', 'GLOBAL COMMONS', 0x285574],
@@ -25,26 +26,36 @@ export const programsEn = {
   hotel: ['Front Desk', 'Guest Room'],
   sport: ['Fitness Room', 'Table Tennis'],
 }
+export const doorNumbers = ['101','102']
 export const roomLabels = kind => language.english ? programsEn[kind] : programs[kind]
 
 // Some visitors use literal English translations of the Chinese signs.
 // Search accepts those, as well as the titles in the school’s English map.
 const alternatives = {
   2: ['Sports Center', 'Gym'], 5: ['Dining Hall', 'Cafeteria'],
-  6: ['Student Street'], 7: ['Residence Hall E', 'Dorm E'],
-  13: ['Training Center'], 15: ['Administration'], 16: ['Global Commons'],
-  12: ['Hospitality'],
-  19: ['Research Building C'], 20: ['Research Avenue'],
+  6: ['Student Street'], 12: ['Hospitality'], 13: ['Training Center'],
+  14: ['IT Center', 'Information Center'], 15: ['Administration'], 16: ['Global Commons'],
+  20: ['Research Avenue'],
 }
 export function entryAliases(entry) {
-  return [entry.name, entry.en, ...programs[entry.kind].slice(0, 2),
-    ...programsEn[entry.kind], ...(alternatives[entry.id] ?? [])]
+  const aliases = [entry.name, entry.en, ...(alternatives[entry.id] ?? [])]
+  if (entry.kind) aliases.push(...programs[entry.kind].slice(0, 2), ...programsEn[entry.kind])
+  const residence = entry.en.match(/^Student Residence ([A-E])$/)
+  if (residence) aliases.push('Residence Hall ' + residence[1], 'Dorm ' + residence[1])
+  const lab = entry.en.match(/^Research Lab ([A-D])$/)
+  if (lab) aliases.push('Research Building ' + lab[1])
+  return aliases
 }
+const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 export function matchesEntry(entry, query) {
-  const aliases = entryAliases(entry)
-  const normalize = value => value.toLowerCase().replaceAll(/\s+/g, '')
-  const needle = normalize(query)
-  return aliases.some(alias => normalize(alias).includes(needle))
+  const input = normalize(query)
+  // The college's map numbers skip sites without playable interiors. Match
+  // a whole number first so that searching for 1 cannot also return 12–19.
+  const number = input.match(/^(?:#|no\.?|building|bldg\.?|校图)?(\d+)(?:号楼?|[·,])?/)
+  if (number && Number(number[1]) !== entry.id) return false
+  const needle = number ? input.slice(number[0].length) : input
+  if (!needle) return true
+  return entryAliases(entry).some(alias => normalize(alias).includes(needle))
 }
 
 export function pointAt(entry, x, z) {
@@ -65,8 +76,8 @@ export function roomName(e, x, z) {
 export function fitRoom(k, e, m) {
   const { box: B, cylinder: C, obstacle: hit, poster: print } = k
   const { kind, half: H, d: D } = e
-  const [left, right, category, accent] = programs[kind]
-  const en = e.en?.toUpperCase() ?? category
+  const [left, right, , accent] = programs[kind]
+  const entrancePanel = buildingPanel(e,'#'+accent.toString(16).padStart(6,'0'))
   const brass = 0xbd955d,
     edge = 0x27363d,
     ivory = m.plaster || 0xf1ede5,
@@ -147,7 +158,7 @@ export function fitRoom(k, e, m) {
     B(0, (high + 2.87) / 2, 0, 2 * opening + 0.22, high - 2.87, 0.22, edge)
     B(0, 2.91, 0.126, 2 * opening + 0.32, 0.063, 0.065, brass)
     B(0, 2.87, -0.04, 2 * opening, 0.055, 0.25, lamp)
-    lightPanel(0, 3.24, 0.12, 2 * opening, 0.56, e.name, en)
+    print(0, 3.24, 0.12, 2 * opening, 0.56, 0, entrancePanel)
     lightPanel(0, 3.24, -0.12, 2 * opening, 0.56, '出口', 'EXIT', PI, 0x256d58)
     B(0, 0.009, -0.87, opening * 2.1, 0.016, 1.49, 0x41535a)
     for (let i = 0; i < 14; i++) B(0, 0.022, -0.23 - i * 0.095, opening * 2.03, 0.006, 0.018, 0x56676a)
@@ -204,7 +215,7 @@ export function fitRoom(k, e, m) {
       3.79,
       0.68,
       s === -1 ? left : right,
-      (s === -1 ? '101' : '102') + '   /   ' + programsEn[kind][Number(s > 0)].toUpperCase(),
+      doorNumbers[Number(s > 0)] + '   /   ' + programsEn[kind][Number(s > 0)].toUpperCase(),
     )
     lightPanel(x, 3.144, -5.128, 2, 0.44, '门厅', 'LOBBY', PI, 0x256d58)
     for (let i = 0; i < 5; i++) {
@@ -231,8 +242,10 @@ export function fitRoom(k, e, m) {
     B(s * 2.191, 1.36, -10.13, 0.05, 2.72, glazed ? 4.93 : 10.13, accent)
     B(s * 2.13, 2.76, -10.11, 0.076, 0.058, 10.13, brass)
     for (let i = glazed ? 1 : 0; i < (glazed ? 3 : 4); i++) {
-      B(s * 2.11, 1.372, -6.55 - i * 2.34, 0.11, 1.53, 1.32, ivory)
-      B(s * 2.041, 1.372, -6.55 - i * 2.34, 0.055, 1.37, 1.16, oak)
+      const z = -6.55 - i * 2.34
+      B(s * 2.11, 1.372, z, 0.11, 1.53, 1.32, ivory)
+      B(s * 2.041, 1.372, z, 0.055, 1.37, 1.16, oak)
+      galleryPanel(k,e.id,s,i,z)
     }
     // Recessed ventilation cassettes and pale ceiling joints.
     for (let i = 0; i < 9; i++) B(x, 3.855, -5.87 - i * 1.075, 6.73, 0.03, 0.012, 0xb6b0a7)
@@ -277,7 +290,7 @@ export function fitRoom(k, e, m) {
     g.fillRect(w * 0.5, h * 0.16, 2, h * 0.68)
   })
   wall(0, -15.16, 4.58, 0.14, oak)
-  lightPanel(0, 2.07, -15.073, 3.49, 1.25, e.name, en)
+  print(0, 2.07, -15.073, 3.98, 1.18, 0, entrancePanel)
   bench(0, -14.47)
 }
 export function furnishedRoom(k, kind, s) {

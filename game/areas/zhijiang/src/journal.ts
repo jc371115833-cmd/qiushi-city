@@ -1,9 +1,12 @@
-import {places,passable,times} from './campus'
+import {consoleDesk,gallery,galleryRails,inBox,places,passable,times} from './campus'
 import {mountainLooks} from '../../../gameplay/profile'
 import {subjects} from './photography'
 import {restoreSketches} from './sketches'
 import {readPrints,type PlateId} from './plates'
 import {restoreClips} from './screening'
+import {readVoyage,type VoyageLog} from './voyage'
+import {grove,leafRecords,type LeafId} from './grove'
+import {deskStop,readGazette,staff,type Gazette} from './gazette'
 
 export const saveKey='zhijiang.journal.1'
 export const stations=[
@@ -17,9 +20,40 @@ export type View=1|2|3
 export type Bookmark={x:number,z:number,yaw:number,pitch:number,view:View}
 export type Journal={
   anchor:string,look:number,time:number,visited:string[],next:number,complete:boolean,
-  loan?:PlateId,prints?:PlateId[],
+  paper?:Gazette,loan?:PlateId,prints?:PlateId[],voyage?:VoyageLog,leaves?:LeafId[],
   best:number,baskets:number,sketches:string[],photos:string[],clips:string[],cover?:string,bookmark?:Bookmark
 }
+function readBookmark(p?:Bookmark){
+  if(!p||![p.x,p.z,p.yaw,p.pitch].every(Number.isFinite)||Math.abs(p.pitch)>.88||![1,2,3].includes(p.view))return
+  const {x,z,yaw,pitch,view}=p
+  if(passable(x,z))return {x,z,yaw,pitch,view}
+  // Older saves can stand where the model-boat desk or a gallery rail is now.
+  // Keep the same position along the terrace or crossing and face the same way.
+  if(inBox(consoleDesk,x,z,.37)){
+    const front=consoleDesk.z-consoleDesk.d/2-.42
+    if(passable(x,front))return {x,z:front,yaw,pitch,view}
+  }
+  if(galleryRails.some(rail=>inBox(rail,x,z,.37))&&passable(x,gallery.z))
+    return {x,z:gallery.z,yaw,pitch,view}
+  // A new stand may now occupy a personal pin. Move it to the visitor's
+  // side without changing the saved yaw or the chosen start.
+  for(const s of staff){
+    if(Math.abs(x-s.x)>=s.w/2+.37||Math.abs(z-s.z)>=s.d/2+.37)continue
+    const stop=deskStop(s)
+    if(passable(stop.x,stop.z))return {...stop,yaw,pitch,view}
+  }
+  // A previously clear spot may be inside the newly widened trunk. Move
+  // only this case just outside the trunk and retain the camera pose.
+  for(const t of grove){
+    const distance=Math.max(Math.abs(x-t.x),Math.abs(z-t.z))
+    if(distance<.64||distance>t.width/2+.37)continue
+    const k=(t.width/2+.42)/distance
+    const u=t.x+(x-t.x)*k,v=t.z+(z-t.z)*k
+    if(passable(u,v))return {x:u,z:v,yaw,pitch,view}
+  }
+  return undefined
+}
+
 export function restore(raw:string|null|undefined):Journal{
   let data:Partial<Journal>={}
   try{
@@ -30,18 +64,17 @@ export function restore(raw:string|null|undefined):Journal{
     return typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<length?value:fallback
   }
   const known=(id:string)=>places.some(p=>p.id===id)
-  const bookmark=data.bookmark
-  const valid=bookmark&&[bookmark.x,bookmark.z,bookmark.yaw,bookmark.pitch].every(Number.isFinite)&&
-    Math.abs(bookmark.pitch)<=.88&&[1,2,3].includes(bookmark.view)&&passable(bookmark.x,bookmark.z)
+  const bookmark=readBookmark(data.bookmark),paper=readGazette(data.paper)
+  const voyage=readVoyage(data.voyage),leaves=leafRecords(data.leaves)
   return {
-    ...(valid?{bookmark:{x:bookmark.x,z:bookmark.z,yaw:bookmark.yaw,pitch:bookmark.pitch,view:bookmark.view}}:{}),
+    ...(bookmark?{bookmark}:{}),...(paper?{paper}:{}),
     anchor:data.anchor&&known(data.anchor)?data.anchor:places[0].id,
     look:index(data.look,mountainLooks.length),time:index(data.time,times.length),
     visited:Array.isArray(data.visited)?Array.from(new Set(data.visited.filter(known))):[],
     photos:Array.isArray(data.photos)?Array.from(new Set(data.photos.filter(id=>subjects.some(s=>s.id===id)))):[],
     sketches:restoreSketches(data.sketches),
     clips:restoreClips(data.clips),
-    ...readPrints(data),
+    ...readPrints(data),...(voyage?{voyage}:{}),...(leaves.length?{leaves}:{}),
     ...(subjects.some(s=>s.id===data.cover)?{cover:data.cover}:{}),
     next:index(data.next,goalIds.length,-1),complete:data.complete===true,
     best:typeof data.best==='number'&&Number.isFinite(data.best)&&data.best>0?data.best:0,

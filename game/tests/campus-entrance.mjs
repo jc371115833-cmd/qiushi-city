@@ -72,10 +72,29 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     assert.equal(profile.nose,100);assert.equal(profile.tipHeight,-100);assert.equal(profile.glasses,true)
     assert.equal(await page.locator('.q-open a').count(),offline?1:catalog.areas.length)
     if(!offline&&extended){
-      for(const id of ['zhoushan','xixi','huajiachi']){
+      const photos=page.locator('.q-open img')
+      await photos.evaluateAll(list=>Promise.all(list.map(img=>img.decode())))
+      // A long campus name and its activity line must stay in the card
+      // alongside the number and the launch icon on short phones.
+      for(const [width,height] of [[320,480],[375,667],[390,844],[568,320],[640,320],[1280,800]]){
+        await page.setViewportSize({width,height})
+        const clipped=await page.locator('.q-open a').evaluateAll(cards=>cards.filter(card=>{
+          const img=card.querySelector('img')
+          const box=card.getBoundingClientRect()
+          return (img&&!img.naturalWidth)||card.scrollWidth>card.clientWidth+2||
+            card.scrollHeight>card.clientHeight+2||box.left<0||box.right>innerWidth+1
+        }).map(c=>c.dataset.campus))
+        assert.deepEqual(clipped,[],'校区选择卡片 '+width+'×'+height)
+      }
+      await page.setViewportSize(viewport)
+      for(const id of ['zhoushan','xixi','huajiachi','zhijiang','yiwu','haining']){
         if(!catalog.areas.some(a=>a.id===id))continue
         await click('[data-campus="'+id+'"]')
-        await page.locator('#start[open]').waitFor()
+        const lake=id==='haining',mountain=id==='zhijiang',medical=id==='yiwu'
+        await page.locator(lake||mountain?'#title [data-act=start]':'#start[open]').waitFor()
+        // Haining creates the title behind its loading cover while the
+        // weather and water materials are still being prepared.
+        if(lake)await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
         assert.equal(await page.locator('html').getAttribute('data-graphics'),graphics)
         assert.equal(await page.locator('html').getAttribute('data-sky'),'rain')
         // Before play, switching is a plain title link. During a walk the
@@ -87,13 +106,16 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
           await click('[data-campus="xixi"]')
           await page.locator('#start[open]').waitFor()
         }
-        await click('[data-home-setup]')
-        assert.equal(await page.locator('#faces [data-face="2"]').getAttribute('aria-pressed'),'true')
+        if(!medical&&!lake)await click('[data-home-setup]')
+        if(!lake)assert.equal(await page.locator('#faces [data-face="2"]').getAttribute('aria-pressed'),'true')
         await click('#begin')
-        await page.locator('#start').waitFor({state:'hidden'})
+        await page.locator(mountain?'#setup':lake?'#title':'#start').waitFor({state:'hidden'})
+        await page.locator('#hud .hud-radar').waitFor()
+        assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait),profile,id)
         if(!touch)assert.ok(await page.locator('#world').evaluate(canvas=>document.activeElement===canvas))
-        await click('#time');await click('#time')
-        if(id==='zhoushan')await page.keyboard.press('y')
+        const time=mountain?'#period':'#time'
+        await click(time);await click(time)
+        if(id==='zhoushan'||mountain||lake||medical)await page.keyboard.press('y')
         else{
           await click('#personal')
           await click('[data-switch-area]')
@@ -112,8 +134,10 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         await page.locator('.q-directory').waitFor()
       }
     }
-    assert.equal(await page.locator('[data-campus=haining]').count(),0)
-    for(const id of ['zijingang','zhijiang','yiwu']){
+    for(const {id} of catalog.areas){
+      assert.equal(await page.locator('.q-open a[data-campus="'+id+'"]').count(),Number(!offline||id==='yuquan'),id)
+    }
+    for(const id of ['zijingang','zhijiang','yiwu','haining']){
       if(!offline&&catalog.areas.some(a=>a.id===id))continue
       await click('[data-campus="'+id+'"]')
       await page.locator('.q-closed').waitFor()

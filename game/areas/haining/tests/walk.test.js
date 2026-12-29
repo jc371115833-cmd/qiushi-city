@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { buildCampus, archCentres, metres } from '../src/model.js'
+import { bridgeHeight, lakeFinish } from '../src/bridge.js'
+import { buildGround } from '../src/ground.js'
+import { places, byId, findPlaces, distance } from '../src/places.js'
+import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
+import { stands, walks, fleet, localPoint } from '../src/streets.js'
+import { visitor } from '../src/player.js'
+
+const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
+test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均正确', () => {
+  assert.equal(places.length, 17)
+  assert.deepEqual(places.slice(0, 4).map((p) => p.id), ['gate', 'bridge', 'clock', 'college'])
+  assert.equal(byId('unknown').id, 'gate')
+  assert.equal(new Set(places.map((p) => p.id)).size, places.length)
+  for (const p of places) {
+    assert.equal(ground.can(p.x, p.z), true, p.name)
+    const eye = { ...p, y: ground.height(p.x, p.z) + 0.72 }
+    const aim = { x: p.x - 3 * Math.sin(p.yaw), z: p.z + 3 * Math.cos(p.yaw), y: eye.y + 0.77 }
+    assert.equal(ground.tether(eye, aim), 1, p.name)
+  }
+  assert.deepEqual(findPlaces('#04'), [byId('college')])
+  assert.deepEqual(findPlaces('浙江大学伊利诺伊'), [byId('zjui')])
+  assert.deepEqual(findPlaces('浙大爱丁堡'), [byId('zje')])
+  assert.deepEqual(findPlaces('15'), [byId('guantong')])
+  assert.deepEqual(findPlaces('qiUzHen'), [byId('lakeside')])
+  assert.deepEqual(findPlaces('not a campus'), [])
+})
+
+test('启尔桥十五孔，桥面抬升，栏杆、湖面、钟楼和长椅挡住穿越', () => {
+  assert.equal(archCentres.length, 15)
+  assert.equal(archCentres[7], 322)
+  assert.ok(model.groups.some((g) => g.name === '求真湖 · 启尔桥'))
+  assert.ok(ground.clear(byId('north'), { x: 307, z: 385 }))
+  assert.equal(ground.height(307, 322), 5.39)
+  assert.equal(ground.can(325, 321), false)
+  assert.equal(ground.can(382, 324), false)
+  assert.equal(ground.can(285, 386.3), false)
+  const p = { x: 307, z: 322 }
+  ground.move(p, 80, 0)
+  assert.ok(p.x > 308 && p.x < 309)
+  assert.ok(ground.tether({ x: 386, y: 1, z: 324 }, { x: 382, y: 2, z: 324 }) < 1)
+  assert.ok(ground.clear({ x: 458, z: 248 }, { x: 458, z: 317 }))
+})
+
+test('十五孔拱腹与灯位成对，桥墩不露出可步行的坡面', () => {
+  const { groups, vertices: v } = model
+  const group = groups.findIndex((g) => g.name === '求真湖 · 启尔桥')
+  assert.ok(group >= 0)
+  const crowns = new Set(), lights = new Set(), deck = new Set()
+  for (let j = groups[group].start * 5; j < groups[group + 1].start * 5; j += 15) {
+    const finish = v[j + 4]
+    const across = Math.min(v[j], v[j + 5], v[j + 10]) < 307 && Math.max(v[j], v[j + 5], v[j + 10]) > 307
+    for (let k = j; k < j + 15; k += 5) {
+      const x = v[k], y = v[k + 1], z = v[k + 2]
+      if (Math.abs(z - 322) > 50) continue
+      const delta = y - bridgeHeight(z - 322)
+      if (across) assert.ok(delta < 0.001, 'pier at ' + z)
+      if (finish === lakeFinish.deck && Number.isInteger(z)) {
+        assert.ok(Math.abs(delta) < 0.001)
+        deck.add(z)
+      }
+      if (finish === lakeFinish.vault || (finish === 10 && Math.abs(x - 307) < 1.95 && y < 0.23)) {
+        const i = archCentres.findIndex((c) => Math.abs(z - c) < 2.7)
+        assert.ok(i >= 0)
+        if (finish === 10) lights.add([i, Math.sign(x - 307), Math.sign(z - archCentres[i])].join('/'))
+        else if (Math.abs(z - archCentres[i]) < 0.001 && y > 1.9) crowns.add(i)
+      }
+    }
+  }
+  for (const z of [261, 382.4]) {
+    assert.ok(ground.can(307, z))
+    assert.ok(!ground.can(305, z) && !ground.can(309, z))
+  }
+  assert.equal(deck.size, 101)
+  assert.equal(crowns.size, 15)
+  assert.equal(lights.size, 15 * 2 * 2)
+})
+
+test('环湖和林带树木的树干与碰撞位置一致', () => {
+  const trunk = (s) => s.a === 0.115 && s.b === 0.115
+  const terrain = buildGround({ cells: model.cells, solids: model.solids.filter((s) => !trunk(s)) })
+  const trunks = new Set(model.solids.filter(trunk).map((s) => s.x + '/' + s.z))
+  assert.ok(model.trees.length > 1000)
+  for (const [x, z, radius, height, tint] of model.trees) {
+    assert.ok(trunks.has(x + '/' + z))
+    assert.ok(terrain.can(x, z, 0.115), 'tree in a building, bench or water')
+    for (const { p, width } of model.routes) for (let i = 1; i < p.length; i++) {
+      const [a, b] = p[i - 1], dx = p[i][0] - a, dz = p[i][1] - b
+      const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
+      assert.ok(Math.hypot(x - a - dx * t, z - b - dz * t) > width / 2 + 0.115, 'tree on a road')
+    }
+    assert.ok(radius > 0 && height > radius && Number.isInteger(tint))
+  }
+})
+
+test('书院南北门廊、双院横路贯通，花坛的边和角会挡住步行', () => {
+  const courts = [[458, 281, 40, 51], [515, 281, 40, 51], [500, 353, 55, 55], [474, 419, 56, 45]]
+  for (const [x, z, w, l] of courts) {
+    assert.ok(ground.clear({ x, z: z - l / 2 - 0.7 }, { x, z: z + l / 2 + 0.7 }))
+    for (const side of [-1, 1]) {
+      const lane = z + side * (l / 2 - 5) / 2
+      assert.ok(ground.clear({ x: x - w / 2 + 8, z: lane }, { x: x + w / 2 - 8, z: lane }))
+      for (const wing of [-1, 1]) {
+        const px = x + wing * (w / 2 - 7) / 2
+        for (const direction of [-1, 1]) {
+          const p = { x: px, z: lane }, center = lane + direction * 2.7
+          assert.equal(ground.can(px, center), false)
+          assert.equal(ground.can(px + wing * w * 0.095, center + 1.41), false)
+          ground.move(p, 0, 3 * direction)
+          assert.ok(Math.abs(p.z - center) > 1.41 && Math.abs(p.z - lane) > 0.8)
+        }
+      }
+    }
+  }
+})
+
+test('六道彩旗两端各有贴墙铜托，悬索位于门廊通道上方', () => {
+  const { vertices, flagRuns, buildings } = model
+  assert.equal(flagRuns.length, 6)
+  for (const { x, y, z, span } of flagRuns) {
+    assert.ok(y - 1.84 - 0.64 > 2)
+    for (const side of [-1, 1]) {
+      const wall = x + (span + 0.32) * side, join = x + span * side
+      assert.ok(buildings.some((b) => Math.abs(b.x - side * b.w / 2 - wall) < 0.001 && Math.abs(b.z - z) < b.l / 2))
+      let bracket = false, plate = false
+      for (let i = 0; i < vertices.length; i += 5) {
+        if (Math.abs(vertices[i + 2] - z) > 0.17 || Math.abs(vertices[i + 1] - y) > 0.26) continue
+        const point = vertices[i]
+        if (vertices[i + 3] === 0xc19a60 && Math.abs(point - join) < 0.05) bracket = true
+        if (vertices[i + 3] === 0x574235 && Math.abs(point - wall) < 0.06) plate = true
+      }
+      assert.ok(bracket && plate)
+    }
+  }
+})
+
+test('17 × 17 校内路径不中断，桥堍与大讲堂台阶连续且不会越过水面', () => {
+  for (const a of places) for (const b of places) {
+    const line = route(a, b)
+    assert.ok(line.length >= 2)
+    for (let i = 1; i < line.length; i++) {
+      const start = line[i - 1], end = line[i]
+      assert.ok(ground.clear(start, end))
+      const n = Math.ceil(Math.hypot(end.x - start.x, end.z - start.z) / 0.15)
+      let last = ground.height(start.x, start.z)
+      for (let k = 1; k <= n; k++) {
+        const next = ground.height(start.x + (end.x - start.x) * k / n, start.z + (end.z - start.z) * k / n)
+        assert.ok(Math.abs(next - last) <= 0.25)
+        last = next
+      }
+    }
+  }
+})
+
+test('步行人群沿可通行线路往返，单车各有真实下车点', () => {
+  for (const [, ...list] of walks) {
+    const points = list.map(([x, z]) => ({ x, z }))
+    for (let i = 1; i < points.length; i++) assert.ok(ground.clear(points[i - 1], points[i]))
+  }
+  const { cycles } = fleet(new T.Scene(), { colliders: [] }, ground)
+  assert.equal(cycles.bikes.length, stands.length)
+  assert.equal(stands.length, 10)
+  for (const bike of cycles.bikes) {
+    const p = cycles.exit(bike)
+    assert.ok(p, bike.name)
+    assert.ok(ground.can(p.x / metres, p.z / metres), bike.name)
+    assert.ok(ground.clear(localPoint(p), localPoint(bike.position)), bike.name)
+  }
+  const first = cycles.bikes[0]
+  assert.ok(cycles.enter(first))
+  const start = first.position.clone()
+  for (let i = 0; i < 120; i++) cycles.drive(first, 1 / 60, 1, 0, false, [])
+  assert.ok(first.position.distanceTo(start) > 1)
+  assert.ok(cycles.exit(first))
+})
+
+test('从南门骑车，按住奔跑会加速，松开后恢复普通骑行', () => {
+  function ride(fast) {
+    const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+      { ride() {} }, route, () => {}, () => {})
+    player.travel(byId('gate'))
+    player.mount()
+    assert.ok(player.bike)
+    const axes = { forward: 1, x: 0, brake: false, fast }
+    for (let i = 0; i < 30; i++) player.tick(1 / 60, axes)
+    const speed = player.bike.speed
+    player.tick(1 / 60, { ...axes, fast: false })
+    assert.equal(player.bike.cycle.boosting, false)
+    return speed
+  }
+  assert.ok(ride(true) > ride(false))
+})
+
+test('10 × 17 骑行路线按车身四角避障，下车点能换步行到达原目标', () => {
+  const { cycles, floor } = fleet(new T.Scene(), { colliders: [] }, ground)
+  const finalWalk = new Set(['bridge', 'north', 'stadium', 'zjui', 'zje'])
+  for (const [index, [name, x, z]] of stands.entries()) {
+    const bike = cycles.bikes[index]
+    const body = { ...bike.body }, start = bike.position.clone()
+    for (const dest of places) {
+      const title = name + ' → ' + dest.name
+      const line = route({ x, z }, dest, true)
+      assert.ok(line.length >= 2, title)
+      const stop = line.findIndex((p) => p.dismount)
+      assert.notEqual(stop, 0, title)
+      assert.equal(stop > 0, finalWalk.has(dest.id), title)
+      assert.equal(line.filter((p) => p.dismount).length, Number(stop > 0))
+      assert.equal(distance(line.at(-1), dest), 0)
+      assert.match(routeLabel(line, true), stop > 0 ? /骑行.+步行/ : /^骑行约/)
+      const last = stop > 0 ? stop : line.length - 1
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i]
+        assert.ok(ground.clear(a, b), title)
+        if (i > last) continue
+        const angle = Math.atan2(b.x - a.x, b.z - a.z), c = Math.cos(angle), s = Math.sin(angle)
+        const ticks = Math.max(1, Math.ceil(distance(a, b) / 0.1))
+        for (let j = 0; j <= ticks; j++) {
+          const px = a.x + (b.x - a.x) * j / ticks, pz = a.z + (b.z - a.z) * j / ticks
+          for (const u of [-body.w / 2, body.w / 2]) for (const v of [-body.d / 2, body.d / 2]) {
+            const X = px + (u * c + v * s) / metres, Z = pz + (v * c - u * s) / metres
+            assert.ok(bikeSurface(ground, X, Z), title)
+            assert.ok(Math.abs(ground.height(X, Z) * metres) <= 0.35)
+            assert.ok(Math.abs(X - 307) >= 2.5 || Z < 258 || Z > 386)
+          }
+        }
+      }
+      // Use the actual parking solver at the final heading, including
+      // the other nine parked bikes. Replan from the side we stepped to.
+      const end = line[last], prev = line[last - 1]
+      const X = end.x * metres, Z = end.z * metres, Y = floor(X, Z)
+      Object.assign(bike.body, { x: X, y: Y, z: Z, rot: Math.atan2(end.x - prev.x, end.z - prev.z) })
+      bike.position.set(X, Y, Z)
+      assert.ok(cycles.enter(bike), title)
+      const drop = cycles.exit(bike)
+      assert.ok(drop, title)
+      const foot = localPoint(drop)
+      assert.ok(ground.clear(foot, end), title)
+      const step = route(foot, dest)
+      assert.ok(step.length >= 2 && !step.some((p) => p.dismount), title)
+      assert.match(routeLabel(step, false), /^步行约/)
+    }
+    Object.assign(bike.body, body)
+    bike.position.copy(start)
+  }
+})

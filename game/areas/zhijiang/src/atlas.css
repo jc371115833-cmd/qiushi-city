@@ -1,0 +1,66 @@
+#atlas :is(#mapTheme,#mapSpan){
+  background:#102431;color:var(--qs-mint);border:1px solid #70e1bf80;border-radius:7px;
+  padding:5px 8px;min-height:32px;font:650 14px var(--qs-font)
+}
+#atlas #mapSpan{min-width:0;color:var(--qs-yellow);max-width:54%}
+#atlas .find-tags{flex-wrap:wrap}
+/* The select stays available in compact layouts. The full log is shown
+   only when both stops and their action buttons also fit. */
+#atlas #landmarkList{container:stops / size}
+#atlas #spanLog{display:none}
+@container stops ((min-height:234px) and (min-width:232px)) or ((min-height:190px) and (min-width:280px)){
+  #atlas #spanLog:not([hidden]){
+    display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;
+    font:650 13px var(--qs-font);font-variant-numeric:tabular-nums
+  }
+  #atlas #spanLog div{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-bottom:1px}
+  #atlas #spanLog small{font-size:11px;color:var(--qs-mint)}
+  #atlas #spanLog button{min-height:30px;border-radius:6px;padding:0;background:#0a222e;border:1px solid var(--qs-line);font:inherit}
+  #atlas #spanLog button.surveyed{color:var(--qs-mint);border-bottom:3px solid currentColor}
+  #atlas #spanLog button:hover{border-color:var(--qs-yellow)}
+  #atlas #spanLog button[aria-pressed=true]{color:var(--qs-ink);background:var(--qs-yellow)}
+}
+#atlas #landmarkList .find-caption{flex:none;height:auto}
+#atlas button[data-row][aria-pressed=true]{background:#70e1bf15;box-shadow:inset 3px 0 var(--qs-mint)}
+#atlas #map-box .trail-note{line-height:1.55}
+#atlas #map-box .trail-grade svg{width:100%;height:32px}
+#atlas #map-box .trail-grade small{font-variant-numeric:tabular-nums;color:var(--qs-mint);margin-top:0}
+#atlas .trail-actions{
+  position:absolute;bottom:44px;left:50%;transform:translateX(-50%);
+  max-width:calc(100% - 110px);display:flex;justify-content:center;gap:5px
+}
+#atlas .trail-actions button{
+  padding:8px 11px;font-size:13px;background:#09232cef;border:1px solid var(--qs-line)
+}
+#atlas .trail-actions button:hover{color:var(--qs-yellow);border-color:var(--qs-yellow)}
+#atlas .trail-actions #waters{color:var(--qs-mint)}
+#atlas #map-box button:disabled{opacity:.6}
+@container atlas (height < 600px) or (width < 650px){
+  #atlas #map-box .trail-note{display:none}
+  #atlas :is(#mapTheme,#mapSpan){font-size:12px;padding:3px 5px;min-height:26px}
+  #atlas #map-box .trail-grade svg{height:21px}
+  #atlas .trail-actions button{font-size:11px;padding:7px 6px}
+  #atlas .trail-actions{bottom:27px;max-width:none}
+}
+@container atlas (height < 448px) or ((width < 537px) and (orientation:portrait)){
+  #atlas #map-box .trail-grade svg{display:none}
+  #atlas #map-box {gap:3px;padding:6px}
+  #atlas #map-box strong{font-size:12px;line-height:1.3}
+  #atlas .find-caption{display:none}
+  #atlas #landmarkList .find-caption{display:flex}
+  #atlas #landmarkList{gap:2px}
+  #atlas #map-box .trail-grade small{line-height:1.2}
+  #atlas button[data-row]{padding:4px}
+  #atlas .trail-actions{left:8px;bottom:42px;transform:none;max-width:calc(100% - 60px);justify-content:start;flex-wrap:wrap;gap:3px}
+}
+@container atlas (width < 537px) and (orientation:portrait){
+  #atlas .atlas-side{height:48%;min-height:231px}
+  #atlas.searching .atlas-side{height:56%;min-height:260px}
+}
+@container atlas (height < 340px){
+  #atlas .find-tags{flex-wrap:nowrap;overflow-x:auto}
+  #atlas #map-box .trail-grade{display:none}
+  #atlas #map-box small{display:none}
+  #atlas #map-box .button-row button{min-height:29px}
+  #atlas .atlas-head{height:40px}
+}

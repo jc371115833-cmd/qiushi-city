@@ -6,7 +6,7 @@
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
 [![代码许可 MIT](docs/images/badges/license.svg)](LICENSE)
 
-**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 当前源码支持在玉泉、舟山、西溪、华家池、之江和义乌之间旅行
+**[▶ 在线试玩](https://qiushicity.huiniu.top/)** · 单人 3D 开放世界网页游戏 · 当前源码支持在玉泉、舟山、西溪、华家池、之江、义乌和海宁之间旅行
 
 骑上正门口的薄荷色小电驴，沿林荫道去赶早八。下课后从图书馆踩长板一路滑回校门，顺手捡回老师散落的 17 页讲义。天黑前，记得接上同学去永谦看毕业烟花。
 
@@ -53,15 +53,23 @@
 
 想骑车或开车逛校园，按 `M` 选「找车」，到车旁按 `F`。按 `I` 查楼宇入口，按 `T` 调整时间、天气和按键方案。地图依据和估算范围见[西溪分册](docs/map/xixi.md)和[华家池分册](docs/map/huajiachi.md)。
 
-## 去之江敲钟，给义乌的朋友回信
+## 上月轮山，去义乌放风筝
 
 | ![之江中心草坪与钟楼](game/assets/gallery/zhijiang.jpg) | ![义乌国际迎新广场](game/assets/gallery/yiwu.jpg) |
 | :---: | :---: |
 | **[之江校区](docs/player/guide.md#之江校区)** · 沿着三只旧表找回月轮钟声 | **[一带一路国际医学院](docs/player/guide.md#一带一路国际医学院)** · 在义乌点亮四城连线 |
 
-在之江按 `J` 接手记，先去慎思堂拨表。去四号楼借一块图版，到五号楼把两层颜色对准，压出自己的藏书票。还可以跟着旧照片找山墙、画五座山居，或在小礼堂看一场自己筹备的电影。
+在之江按 `J` 打开手记。想当一回校报记者，就去钟楼草坪边的绿篷下找乔禾。采访剧社场记或读书会成员，为《山窗》选照片、排头版。想听钟声，先去慎思堂拨表。去四号楼借一块图版，到五号楼把两层颜色对准，压出自己的藏书票。还可以跟着旧照片找山墙、画五座山居，或在小礼堂看一场自己筹备的电影。按 `M` 选「古树寻访」，擦出枫香和香樟的叶脉。沿月轮桥廊走到望江台，可以开模型艇过钱塘江大桥，留下自己的航迹图。
 
-在义乌的选角页可切换中文和 English。和小义一起走过国际馆、图书馆、科研楼 C，集齐三枚护照章。回到迎新广场，在地球仪旁查看四城时差，学一句当地的「谢谢」寄给伙伴。两地的手记分别保存，走遍六校可在履历中获得「六校足迹」。
+在义乌随时可以换用中文或 English。打开交流护照，选「伙伴同行」，跟着 Amani、Dilnoza 或 Mali 散步，一起点亮问候灯、为双城书钟对时或放飞鱼鸢。也可以单独挑战三站，集齐护照章。回到迎新广场，在地球仪旁查看四城时差，学一句当地的「谢谢」寄给伙伴。再去湖心桥、湖畔长廊和科研楼 C 放风筝。三座展台都亮起后，带着之江的两张叶拓翻开「履历」，可保存「风与叶」纪念画。
+
+## 到海宁点灯，把七校拼成一圈
+
+![海宁求真湖、启尔桥与钟楼](game/assets/gallery/haining.jpg)
+
+在[海宁国际校区](docs/player/guide.md#海宁国际校区)，沿求真湖走上启尔桥，去钟楼和惟学书院转动镜片，接通三站灯影。再到湖边放荷灯，换到对岸，拍一张十五孔亮起的照片。原道路预览由 [TanPass](https://github.com/TanPass) 贡献。
+
+按 `Y` 选「履历」，打开[七校拼景](docs/player/guide.md#七校拼景)。点景片转动金线，按各校提示完成任务上色。已有成绩也算，晨光、晚霞和夜色三条环线各有一张可保存的纪念画。
 
 ## 快速开始
 
@@ -82,13 +90,13 @@ npm run dev
 
 以上命令克隆主分支 `main`。已有源码可以直接在 `game/` 目录运行最后两条命令。
 
-打开终端显示的本机地址进入玉泉。在地址后加 `zhoushan/`、`xixi/`、`huajiachi/`、`zhijiang/` 或 `yiwu/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出六区通用按键，`C` 切换镜头，`T` 打开设置，可切到原分校键位。
+打开终端显示的本机地址进入玉泉。在地址后加 `zhoushan/`、`xixi/`、`huajiachi/`、`zhijiang/`、`yiwu/` 或 `haining/` 可直达相应校区。本地与线上站点的存档相互独立。下表列出七校通用按键，`C` 切换镜头，`T` 打开设置，可切到原分校键位。
 
 | 移动 | 互动 | 上下车 | 地图 | 委托 | 拍照 | 帮助 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `WASD` 或方向键 | `E` | `F` 或 `0` | `M` | `J` | `P` | `H` |
 
-**电脑操作**　之江用 WASD 走动，拖动鼠标或按方向键环视。在其他校区，移动鼠标即可环视，按住 Alt 暂停跟随，用反引号键锁定或释放鼠标。按 Y 在已开放的校区间旅行。
+**电脑操作**　WASD 走动，之江和海宁还能用方向键环视。移动鼠标即可环视，按住 Alt 暂停跟随，用反引号键锁定或释放鼠标。按 Y 在已开放的校区间旅行。
 
 **手机默认横屏**。左手推摇杆移动，右手拖动视角。标题页可选「竖屏玩」。更多操作与推荐路线见[玩家指南](docs/player/guide.md)。
 
@@ -111,7 +119,7 @@ npm run dev
 
 欢迎 Fork 后提交 Pull Request。初次接手请看[从启动到第一次测试](docs/tutorials/getting-started.md)，按[协作流程](CONTRIBUTING.md)开发。AI 助手从 [AGENTS.md](AGENTS.md) 开始。涉及安全问题请使用[私下报告流程](SECURITY.md)。
 
-[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [西溪开发](game/areas/xixi/README.md) · [华家池开发](game/areas/huajiachi/README.md) · [之江开发](game/areas/zhijiang/README.md) · [义乌开发](game/areas/yiwu/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
+[玉泉开发](game/areas/yuquan/README.md) · [舟山开发](game/areas/zhoushan/README.md) · [西溪开发](game/areas/xixi/README.md) · [华家池开发](game/areas/huajiachi/README.md) · [之江开发](game/areas/zhijiang/README.md) · [义乌开发](game/areas/yiwu/README.md) · [海宁开发](game/areas/haining/README.md) · [新增校区](docs/how-to/add-area.md) · [游戏架构](docs/explanation/architecture.md) · [代码结构](docs/reference/codebase.md) · [测试指南](docs/how-to/testing.md) · [地图校核](docs/map/README.md) · [版本记录](CHANGELOG.md)
 
 ## 贡献者
 
@@ -120,9 +128,9 @@ npm run dev
 | 贡献者 | 参与内容 |
 | --- | --- |
 | [sadlywo](https://github.com/sadlywo) | [舟山校区](https://github.com/jc371115833-cmd/qiushi-city/pull/1)、[迎新导览与车辆](https://github.com/jc371115833-cmd/qiushi-city/pull/2)、[西溪、华家池与舟山灯塔](https://github.com/jc371115833-cmd/qiushi-city/pull/4) |
-| [TanPass](https://github.com/TanPass) | [海宁国际校区三维道路模型](https://github.com/jc371115833-cmd/qiushi-city/pull/7)，目前仅供开发预览 |
+| [TanPass](https://github.com/TanPass) | [海宁国际校区三维道路模型](https://github.com/jc371115833-cmd/qiushi-city/pull/7)，保留道路校核机位 |
 | [khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) | [校园大厅、角色工坊、玉泉教学楼与校园生活](https://github.com/jc371115833-cmd/qiushi-city/pull/8) |
-| [ljy6978](https://github.com/ljy6978) | [之江校区与义乌国际医学院](https://github.com/jc371115833-cmd/qiushi-city/pull/9) |
+| [ljy6978](https://github.com/ljy6978) | [之江校区与义乌国际医学院](https://github.com/jc371115833-cmd/qiushi-city/pull/9)、[海宁漫游与七校拼景](https://github.com/jc371115833-cmd/qiushi-city/pull/14)、[山窗校刊、双语同行与湖桥映灯](https://github.com/jc371115833-cmd/qiushi-city/pull/15) |
 
 ## 许可与署名
 

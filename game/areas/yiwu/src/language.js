@@ -38,6 +38,13 @@ export const objectName = entry => tr(entry.name,entry.en ?? entry.name)
 export const wardrobeName = entry => tr(entry.name, worldEnglish(entry.name))
 export const stationName = stop => tr(stop[0],stop[7])
 
+// Cycling from night to day keeps the weather from the shared settings.
+const weather = {
+  sun: ['晴昼','Day'], rain: ['阵雨','Rain'], mist: ['薄雾','Mist'],
+  spring: ['春日','Spring'], fall: ['金秋','Autumn'],
+}
+export const daytimeName = climate => tr(...(weather[climate] ?? weather.sun))
+
 // The narrow selector has space for a short caption. The whole name stays
 // on its title and accessible name, and is used for the destination map.
 const shortStops = {
@@ -104,16 +111,19 @@ export function bindLanguage(root) {
   field(root.querySelector('#run span'), 'textContent', 'Run')
   field(root.querySelector('#shoot kbd').previousSibling, 'textContent', 'Shoot')
   field(root.querySelector('#putBall').firstChild, 'textContent', 'Drop')
-  field(root.querySelector('#prompt .prompt-card').lastChild, 'textContent', ' Move · Drag to look')
+  field(root.querySelector('#prompt .prompt-card').lastChild, 'textContent', ' Move · Mouse to look')
   field(root.querySelector('#prompt .gesture'), 'textContent', 'Left stick to move · Drag to look')
   for (const cap of root.querySelectorAll('#brake kbd, #shoot kbd')) field(cap, 'textContent', 'Space')
   const destinations = {
-    yuquan:'Yuquan', zhoushan:'Zhoushan', xixi:'Xixi', huajiachi:'Huajiachi', zhijiang:'Zhijiang',
+    yuquan:'Yuquan', zhoushan:'Zhoushan', xixi:'Xixi', huajiachi:'Huajiachi', haining:'Haining', zhijiang:'Zhijiang',
   }
   const picker = root.querySelector('[data-area-picker]')
   const change = root.querySelector('[data-switch-area]')
   const links = root.querySelectorAll('[data-areas] [data-destination]')
-  field(change,'textContent',picker ? 'Campuses' : destinations[links[0]?.dataset.destination])
+  const switchLabel = picker ? 'Campuses' : destinations[links[0]?.dataset.destination]
+  field(change,'textContent',switchLabel)
+  field(change,'ariaLabel',switchLabel)
+  field(picker?.querySelector('[data-lobby]'),'textContent','Campus lobby · Edit avatar')
   const travelNotice = 'Your character travels with you. Each campus keeps its own activities and starting points.'
   field(change,'title',travelNotice)
   field(picker,'ariaLabel','Switch campus')

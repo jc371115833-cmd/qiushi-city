@@ -5,8 +5,11 @@ import {goalIds,type Journal,type View} from './journal'
 import type {Subject} from './photography'
 import {Tour} from './tour'
 import {clear} from './route'
+import {nearbyTree} from './grove'
+import {staff} from './gazette'
 import {desk} from './screening'
 import type {Cinema} from './cinema'
+import type {Voyage} from './voyage'
 
 export type Input={forward:number,right:number,run:boolean}
 export function parcelPosts(b:Building){
@@ -60,6 +63,10 @@ export class Game{
   set firstPerson(on:boolean){this.view=on?2:1}
   lens?:Subject
   film?:Cinema
+  voyage?:Voyage
+  // A single-use chart selection. Travelling to the console keeps it,
+  // starting the boat consumes it, and it never enters the journal.
+  plannedSpan=0
   tour?:Tour
   constructor(readonly journal:Journal){this.travel(journal.anchor)}
   get height(){return this.room?ground(this.room.x,this.room.z)+.12-(this.lower?lowerStorey:0):ground(this.x,this.z)}
@@ -86,7 +93,15 @@ export class Game{
   get station(){const id=goalIds[this.journal.next];return id?byId(id):undefined}
   get onBike(){return this.riding>=0}
   get inVehicle(){return this.onBike||!!this.tour}
-  get near(){return this.room?undefined:places.find(p=>dist(this,p)<6)}
+  get near(){
+    if(this.room)return
+    const desk=this.pressDesk
+    if(desk)return byId(desk.id)
+    const stop=places.find(p=>dist(this,p)<6)
+    if(stop)return stop
+    const tree=nearbyTree(this)
+    return tree?byId(tree.id):undefined
+  }
   get nearDoor(){
     return rooms.find(b=>{
       const p=door(b)
@@ -107,6 +122,10 @@ export class Game{
   // turns away. Only finish on the same walkable or rideable surface.
   private reached(point:Point,radius:number){
     return !this.room&&!this.lift&&dist(this,point)<radius&&clear(this,point,this.onBike)
+  }
+  get pressDesk(){
+    if(this.inVehicle||this.room||this.lift||this.checkpoint>=0)return
+    return staff.find(s=>this.reached(byId(s.id),2.38))
   }
   get atStation(){
     const station=this.station
@@ -136,18 +155,26 @@ export class Game{
     this.glance=0
     this.checkpoint=-1
     this.riding=-1
-    this.room=this.exit=this.goal=this.lens=this.tour=this.film=undefined
+    this.room=this.exit=this.goal=this.lens=this.tour=this.film=this.voyage=undefined
     this.lower=false
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.view
     const pitch:Record<string,number>={clock:-.256,library:-.38,chapel:-.22,main:-.085,villa:-.22,
       dorm:-.255,west:-.135,science:-.237,seminar:-.18,zeng:-.258,green:-.176,grey:-.167,white:-.288,lower:-.23,gym:-.116,market:-.18,visitor:-.095,
-      east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04}
+      east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04,sweetgum:-.48,camphor:-.335,press:.035,promptbook:0,bookcart:-.305}
     this.pitch=pitch[id]??.02;this.firstPerson=false
     if(toDoor){
       const target=entrance(id)
       this.x=target.x;this.z=target.z;this.yaw=this.facing=entryYaw(rooms.find(b=>b.room===id)!);this.pitch=-.1
     }
     this.resetMotion()
+  }
+  borrow(index:number){
+    const bike=this.bikes[index]
+    if(!bike||!passable(bike.x,bike.z,.57,true))return false
+    this.travel(this.journal.anchor)
+    this.riding=index;this.x=bike.x;this.z=bike.z;this.facing=this.yaw=bike.yaw
+    this.pitch=.12
+    return true
   }
   // Report a race exit only when a free landing was found. Callers must
   // never cancel a timed run while the player is still pinned on the bike.

@@ -6,6 +6,7 @@ import bark from '../../../assets/textures/bark.webp'
 import grass from '../../../assets/textures/grass.webp'
 import paving from '../../../assets/textures/paving.webp'
 import {random} from './campus'
+import {courses} from './roof'
 
 const brick=asset('textures/red_brick.jpg'),sky=asset('textures/sky.jpg'),dusk=asset('textures/dusk.jpg')
 export const pi=Math.PI
@@ -52,7 +53,9 @@ export async function loadMaps(){
     c.fillStyle=halo;c.fillRect(323,265,164,164)
     c.fillStyle='#fffbe8';c.beginPath();c.arc(405,347,12,0,2*pi);c.fill()
   })
-  return {brick:maps[0],stone:maps[1],bark:maps[2],grass:maps[3],paving:maps[4],skies:[maps[5],maps[6],night]}
+  const tiles=painted(480,400,c=>courses(c,random(1432)))
+  tiles.wrapS=tiles.wrapT=T.RepeatWrapping
+  return {tiles,brick:maps[0],stone:maps[1],bark:maps[2],grass:maps[3],paving:maps[4],skies:[maps[5],maps[6],night]}
 }
 export type Maps=Awaited<ReturnType<typeof loadMaps>>
 

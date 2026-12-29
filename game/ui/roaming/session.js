@@ -10,7 +10,7 @@ import { $, notify } from './widgets.js'
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity,
-  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, english = () => false,
+  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, explore, english = () => false,
 }) {
   let entered = false
   const playing = () => entered
@@ -41,7 +41,7 @@ export function campusSession({
     return missions.checkpoint?.() ?? 'ok'
   }
   const menu = createWorldMenu({
-    area, profile, playing, english, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
+    area, profile, playing, english, explore, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
       clock.reset()

@@ -9,6 +9,11 @@ import type {Game} from './game'
 // The journal uses a local three-colour index for readers of the preview.
 // The global wardrobe uses stable ids, including looks without a local slot.
 export const starters=mountainLooks.map(id=>looks.findIndex(look=>look.id===id))
+// A storage event can refresh the live profile while the picker stays open.
+export function starterOutfit(profile:Profile){
+  const {state,look,face}=profile
+  return {look,face,save(){return profile.choose(this.look,this.face,state)}}
+}
 export function arrivalPoint(){
   const id=consumeArrival('zhijiang')
   return id?byId(id)??byId('gate'):null

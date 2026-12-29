@@ -1,0 +1,89 @@
+#home,#setup{position:absolute;inset:0}
+#title #resume{
+  position:absolute;top:calc(100% + 8px);left:4px;border:1px solid var(--qs-line);
+  border-radius:20px;padding:8px 14px;background:#10202dcc;color:var(--qs-yellow);font-size:14px
+}
+#title #resume:hover{background:var(--qs-ink)}
+#title [data-home-resume]:not([hidden])~#resume{display:none}
+@container home (max-height:560px){
+  #title #resume{top:100%;font-size:12px;padding:5px 10px}
+}
+@container home (orientation:portrait){
+  #title #resume{position:relative;left:auto;margin:4px auto 0;display:flex}
+}
+#home button,#hud button{display:inline-flex;align-items:center;justify-content:center}
+#home .home-options button,#home .home-foot button{background:none;border:0;padding:0}
+#setup{background:#091f26aa;backdrop-filter:blur(8px);display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;color:var(--qs-paper);font:500 15px/1.5 var(--qs-font)}
+.trail-card{
+  width:min(94%,1020px);height:min(90%,680px);
+  background:linear-gradient(125deg,#143941,#102731 52%,#112532);
+  border-radius:21px;border:1px solid #ffffff38;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:18px;
+  padding:clamp(14px,3cqmin,32px);box-shadow:0 20px 58px #001b225c;
+}
+.trail-card :is(header,footer){display:flex;align-items:center;gap:16px}
+.trail-card small{letter-spacing:.16em;font:700 12px var(--qs-font);color:var(--qs-mint)}
+.trail-card h2{font:850 26px/1.35 var(--qs-font);margin:4px 0 0}
+#back{padding:0;margin-left:auto;align-self:start;width:42px;height:42px;border:0;border-radius:50%;background:#ffffff19}
+.trail-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(238px,1fr);gap:26px;min-height:0}
+#choices,.trail-preview{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7f9b9daa transparent}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(167px,1fr));gap:5px;align-content:start;padding-right:4px}
+#choices button{display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;padding:10px 9px;min-height:44px;border:1px solid transparent;border-radius:9px;background:#ffffff0a;font-size:14px}
+#choices button span{font:700 13px/1.4 Arial;color:var(--qs-muted)}
+#choices button svg{margin-left:auto;visibility:hidden;color:var(--qs-mint)}
+#choices button.visited svg{visibility:visible}
+#choices button[aria-pressed=true],#faces button[aria-pressed=true]{border-color:var(--qs-yellow);color:var(--qs-yellow);background:#ffda4317}
+#trailMap{display:block;width:100%;max-height:29cqh;aspect-ratio:1100/472;border-radius:13px;object-fit:contain;background:#1a3735}
+#pickedPlace{display:block;color:var(--qs-yellow);margin-top:12px;font-size:20px}
+#trailNote{font-size:14px;color:#d7e3e1;min-height:3em;margin:4px 0}
+.trail-preview{display:flex;flex-direction:column}
+#setup .wardrobe{margin-top:auto}
+#faces,#looks{display:flex;gap:9px;flex-wrap:wrap;padding:6px 4px}
+#faces button{background:#ffffff11;padding:7px 12px;border:1px solid #ffffff25;font-size:14px}
+#looks button{background:var(--tint);height:28px;width:28px;border:2px solid #ffffff62;padding:0;border-radius:50%}
+#looks [aria-pressed=true]{outline:2px solid var(--qs-yellow);outline-offset:2px}
+#looks button:disabled{opacity:.45;position:relative}
+#looks button:disabled:after{content:"";position:absolute;width:90%;height:2px;transform:rotate(-45deg);background:currentColor}
+#setup #lookLabel{display:block;margin-top:6px;letter-spacing:.05em}
+.trail-card footer{border-top:1px solid var(--qs-line);padding-top:14px;font-size:13px;color:var(--qs-muted)}
+.trail-card footer label{white-space:nowrap}
+#setupNote{margin-right:auto}
+#setup #begin{background:var(--qs-yellow);color:var(--qs-ink);font-size:17px;font-weight:750;min-width:190px;min-height:44px}
+@container stage (orientation:portrait){
+  .trail-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1.24fr) minmax(110px,1fr);gap:10px}
+  .trail-card{height:min(95%,940px);gap:12px}
+  #trailMap{max-height:16cqh}
+  #choices{grid-template-columns:repeat(2,1fr)}
+  #choices button{font-size:13px;padding:8px 4px;gap:4px}
+  #pickedPlace{font-size:17px;margin-top:6px}
+  #trailNote{min-height:0;font-size:12px;flex-shrink:0}
+  #setup .wardrobe{padding-top:4px}
+  #setup #begin{min-width:120px;font-size:15px}
+  .trail-card footer{gap:6px;flex-wrap:wrap;padding-top:10px}
+  #setupNote{max-width:30%;font-size:12px}
+  #faces button{font-size:13px;padding:6px 9px}
+  #faces,#looks{gap:8px}
+}
+@container stage (height < 536px){
+  .trail-card{gap:7px;padding:9px 14px;height:95%}
+  .trail-card header small,#setup #lookLabel{display:none}
+  .trail-card h2{font-size:19px}
+  .trail-card footer{padding-top:6px}
+  #setup #begin{font-size:14px;min-height:34px;min-width:114px;padding:6px}
+  .trail-body{gap:8px}
+  #choices button{min-height:36px;padding:6px;font-size:12px}
+  #faces button{padding:4px 6px;font-size:12px}
+  #faces,#looks{gap:7px}
+  #pickedPlace{margin-top:5px;font-size:16px}
+  #trailNote{min-height:auto;flex-shrink:0;font-size:12px}
+  #setup #back{width:34px;height:34px}
+  #trailMap{flex-shrink:0;max-height:24cqh}
+}
+@container stage (height < 536px) and (orientation:landscape){
+  .trail-body{grid-template-columns:minmax(0,1.25fr) minmax(150px,1fr);gap:12px}
+}
+@container stage (height < 536px) and (orientation:portrait){
+  #trailMap{max-height:14cqh}
+  #choices button{padding:5px 3px;gap:3px}
+  #setupNote{max-width:28%}
+}

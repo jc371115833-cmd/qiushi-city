@@ -1,4 +1,6 @@
 import data from './zhijiang.json'
+import {grove} from './grove'
+import {staff,deskStop} from './gazette'
 
 export type Point={x:number,z:number}
 export type Rect=Point & {w:number,d:number}
@@ -39,7 +41,7 @@ export const places=[
   place('dining','之江食堂',-390,139,16,'食堂临近田径场和后门。沿着十六号楼旁的小路，可以找到李作权学生活动中心。'),
   place('track','田径场',-480,171,-21,'跟跑步的同学一起跑一圈。出弯道往东走，经过后门和食堂，就能沿山路回到主楼。'),
   place('back','后门',-412,214,10,'西侧的校门靠近生活区。进门后往左走是田径场，右手边是食堂。'),
-  place('river','望江台',158,153,157,'看看远处的双层桥。钱塘江大桥上层走汽车，下层通火车，正桥共有十六孔。望江台是游戏里的取景点。'),
+  place('river','望江台',158,153,157,'看看远处的双层桥。钱塘江大桥上层走汽车，下层通火车，正桥共有十六孔。在望江台的操控桌前可以驾驶模型艇。'),
   place('west','西斋',66,88,-80,'二号楼又名惠德堂。早年住在西斋的学生穿过草坪，就能到对面的东斋。'),
   place('zeng','曾宪梓教学楼',-31,178,0,'教学楼于 2002 年落成。抬头看二层的拱廊，从院前向东走，就能找到通往钟楼的长阶。'),
   place('gym','健身房',-162,47,10,'从健身房前沿着山路走向东南，穿过林荫便是风雨操场。'),
@@ -49,7 +51,8 @@ export const places=[
   place('grey','灰房',33,-43,-20,'灰房旧称康沃斯楼。看两端的拱廊和中间的直柱，留意灰墙上的绿框。'),
   place('white','白房',-94,-63,-16,'白房又名卡特楼。墙面是清水青砖，门前一对柱子托着小小的双坡门廊。'),
   place('green','绿房',-194,54,18,'绿房又称维勒邦格楼。一层砌青灰砖，二层换成横向绿色木板，门窗也漆成了绿色。'),
-  place('seminar','五号楼',209,55,0,'成排的红窗之间是五号楼入口。楼里有学术共享空间。带着四号楼配好的图版，来这里印一张之江藏书票。')
+  place('seminar','五号楼',209,55,0,'成排的红窗之间是五号楼入口。楼里有学术共享空间。带着四号楼配好的图版，来这里印一张之江藏书票。'),
+  place('gallery','月轮桥廊',120,136,90,'沿三角形钢架穿过桥廊，出廊右转就是望江台。桥廊和模型艇活动为游戏创作。')
 ]
 export const byId=(id:string)=>places.find(p=>p.id===id)!
 export const times=['晴昼','黄昏','夜间']
@@ -113,6 +116,10 @@ export const bridge={x:316,z:55,w:68,d:4.4}
 export const stairs={x:82,z:155,w:10,d:36,steps:72}
 export const track={x:-484,z:137,w:107,d:61}
 export const terrace={x:158,z:154,w:16,d:10}
+export const gallery={x:137,z:136,w:24,d:4.2}
+export const galleryRails=[-1,1].map(side=>({x:gallery.x,z:gallery.z+side*gallery.d/2,w:gallery.w+.24,d:.34}))
+export const consoleDesk={x:161.3,z:156.5,w:2.14,d:1.04}
+export const nearConsole=(p:Point)=>inBox(terrace,p.x,p.z)&&dist(p,consoleDesk)<5.7
 export const librarySteps={x:188,z:-5,w:10,d:9,steps:18}
 export const roads=data.roads.map(r=>r.points)
 export const walks=[
@@ -170,6 +177,10 @@ function mountainside(x:number,z:number){
   // Blend both wings into the hill. The paving and the camera share this
   // level surface right up to the edge of the lookout.
   const base=uphill+upper+ridge-hollow
+  if(z>137&&z<141&&x>122&&x<152){
+    const pad=slope(15,12,Math.abs(x-gallery.x))*slope(141,138.3,z)
+    return base+(16-base)*pad
+  }
   if(x<141||x>175||z<140||z>174)return base
   const width=slope(17,9,Math.abs(x-terrace.x))
   const depth=slope(140,148,z)*slope(174,160,z)
@@ -320,7 +331,29 @@ for(let i=0;i<4400;i++){
     !free(x,z,2.2)||pathGap(x,z)<5)continue
   trees.push({x,z,size:.64+rand()*.78});furnishings.push({x,z,w:.56,d:.56})
 }
-solids.push(...furnishings)
+// Add two new stops after seeding the woods, so upgrading two trees
+// doesn't reshuffle the other trunks, benches or clearances on old saves.
+const trunks=grove.map(t=>({x:t.x,z:t.z,w:t.width,d:t.width}))
+for(const t of grove){
+  const i=trees.findIndex(p=>dist(p,t)<.01)
+  if(i>=0){
+    const {x,z}=trees.splice(i,1)[0]
+    const j=furnishings.findIndex(b=>b.x===x&&b.z===z)
+    if(j>=0)furnishings.splice(j,1)
+  }
+  const {x,z}=t.stop
+  places.push({id:t.id,name:t.name,x,z,view:Math.atan2(t.x-x,z-t.z),note:t.note})
+}
+// The gallery crosses the existing clearing. Keep the original seeded
+// tree positions elsewhere on the hill when adding this new footpath.
+walks.push([[116,gallery.z],[159,gallery.z]],[[-35,126],[-36,137],[-29,137]])
+// The three temporary stands use existing clearings. Register them after
+// tree placement so they do not change the seeded woods or stop numbers.
+for(const s of staff){
+  places.push({id:s.id,name:s.name,...deskStop(s),view:s.face>0?0:Math.PI,note:s.note})
+}
+walks.push([[82,99.06],[91.5,99.06]],[[125,-23.36],[120,-23.36]],[[178.7,2],[178.7,-5.77]])
+solids.push(...furnishings,...galleryRails,consoleDesk,...trunks,...staff)
 
 // Spatial bins keep collision cost independent of the number of forest trees.
 const bins=new Map<number,Rect[]>()
@@ -335,7 +368,7 @@ for(const b of solids){
 }
 // Only opaque, tall obstacles draw the follow camera toward the player.
 // Benches, low rails and the far side of the bridge should not cause a jump.
-const tall=new Set<Rect>([...walls,...projectingBays,chapelTower,
+const tall=new Set<Rect>([...walls,...projectingBays,chapelTower,...galleryRails,...trunks,...staff,
   ...furnishings.filter(b=>b.w<=.75&&b.w>.35)])
 export function obstructsCamera(x:number,z:number){
   return inBox(clock,x,z,.4)&&Math.abs(x-clock.x)>2.67||

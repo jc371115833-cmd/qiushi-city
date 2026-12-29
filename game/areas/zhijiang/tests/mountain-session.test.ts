@@ -6,7 +6,7 @@ import {anchorNames,arrival} from '../../../gameplay/travel'
 import {byId,passable} from '../src/campus'
 import {restore} from '../src/journal'
 import {Game} from '../src/game'
-import {mountainTime,phaseAt,shortcut,starters} from '../src/session'
+import {mountainTime,phaseAt,shortcut,starterOutfit,starters} from '../src/session'
 
 test('旅行四站使用步行视点和既有朝向，不带入车速或覆盖选角锚点',()=>{
   const j=restore('{"anchor":"green"}')
@@ -24,6 +24,25 @@ test('旅行四站使用步行视点和既有朝向，不带入车速或覆盖�
   }
   assert.equal(arrival('zhijiang','?travel=zhijiang&anchor=unknown'),'gate')
   assert.equal(arrival('zhijiang','?travel=yiwu&anchor=library'),null)
+})
+test('起点页试穿不能覆盖另一页刚保存的脸型，重新选择时可合并独立设置',()=>{
+  const data=new Map<string,string>()
+  const open=(area:string)=>openProfile(area,k=>data.get(k)??null,(k,v)=>{data.set(k,v);return true})
+  const page=open('zhijiang'),other=open('yuquan')
+  const draft=starterOutfit(page)
+  draft.look=starters[0]
+  assert.equal(other.choose(starters[1],2),'ok')
+  assert.equal(page.refresh(),'ok')
+  assert.equal(draft.save(),'changed')
+  const saved=open('zhijiang')
+  assert.deepEqual([saved.look,saved.face],[starters[1],2])
+  const retry=starterOutfit(page)
+  retry.look=starters[0]
+  assert.equal(other.update({volume:.25}),'ok')
+  assert.equal(page.refresh(),'ok')
+  assert.equal(retry.save(),'ok')
+  const result=open('yuquan')
+  assert.deepEqual([result.look,result.face,result.state.volume],[starters[0],2,.25])
 })
 test('统一和原分校键位只触发一个指令，保留楼内换层、到活动点、旧装束顺序',()=>{
   assert.deepEqual(starters,[1,6,3])

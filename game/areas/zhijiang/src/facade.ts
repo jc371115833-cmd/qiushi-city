@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Art,pi} from './art'
+import {hipRoof} from './roof'
 import {random,type Building} from './campus'
 
 export const cream='#eedfc2',sand='#d4c4a4',wood='#562d21',slate='#424850'
@@ -36,16 +37,17 @@ export function facade(a:Art,x:number,y:number,z:number,angle:number){
 
 export function roof(a:Art,b:Building,y:number,rise:number,tint:string){
   const {x,z}=b
-  const turn=b.d>b.w
-  const w=Math.max(b.w,b.d)/2+.78,d=Math.min(b.w,b.d)/2+.78
-  const g=new T.BufferGeometry()
-  const v=[-w,0,d,w,0,d,w,0,-d,-w,0,-d,-w*.72,rise,0,w*.72,rise,0]
-  g.setAttribute('position',new T.Float32BufferAttribute(v,3))
-  g.setIndex([0,1,5,0,5,4,1,2,5,2,3,4,2,4,5,3,0,4])
-  const mesh=new T.Mesh(g.toNonIndexed(),new T.MeshLambertMaterial({color:tint,side:T.DoubleSide}))
-  mesh.geometry.computeVertexNormals();mesh.position.set(x,y,z);mesh.receiveShadow=mesh.castShadow=true
-  if(turn)mesh.rotation.y=pi/2
+  const {geometry,w,d,ridge,turned}=hipRoof(b.w,b.d,rise)
+  const color=new T.Color(tint).multiplyScalar(tint===slate?1:1.43)
+  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color,map:tint===slate?null:a.maps.tiles,side:T.DoubleSide}))
+  mesh.position.set(x,y,z);mesh.receiveShadow=mesh.castShadow=true
+  if(turned)mesh.rotation.y=pi/2
   a.scene.add(mesh)
-  a.box(x,y,z,w*2,.33,d*2,'#543425',undefined,mesh.rotation.y)
-  a.box(x,y+rise,z,w*1.46,.24,.26,'#663d2d',undefined,mesh.rotation.y)
+  const trim=tint===slate?'#303e43':'#653a2d'
+  a.box(x,y,z,w*2,.33,d*2,trim,undefined,mesh.rotation.y)
+  a.box(x,y+rise,z,ridge*2+.24,.23,.28,trim,undefined,mesh.rotation.y)
+  const point=(u:number,v:number,h:number)=>turned?[x+v,y+h,z-u]:[x+u,y+h,z+v]
+  for(const s of [-1,1])for(const t of [-1,1]){
+    a.rod(point(s*w,t*d,.09),point(s*ridge,0,rise+.09),.21,trim)
+  }
 }

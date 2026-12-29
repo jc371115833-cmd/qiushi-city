@@ -6,13 +6,13 @@
 
 本项目独立制作，人物、剧情和驾驶规则均为虚构。实景照片、街景、视频与商业地图影像用于观察和比对，不随游戏分发。请勿将其加入可下载的素材或源码。
 
-## 海宁开发预览
+## 海宁国际校区
 
-[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路预览](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁预览加载。不进入游戏发布包。
+[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路预览](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁场景加载。新增书院庭院、湖桥、石面纹理、灯影、荷花、桥孔倒影、荷灯与地图为程序绘制。桥面复用 Concrete031 的法线和粗糙度，树木复用[近景树](../../game/engine/scene/landscape.js)与[远景林带](../../game/engine/scene/forest.js)。绘制依据和游戏化处理见[海宁分册](../map/haining.md)。
 
 ## 随游戏使用的资源
 
-[sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行。网页六校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
+[sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行。网页版各校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
 
 | 资源 | 来源和处理 |
 | --- | --- |
@@ -23,7 +23,7 @@
 
 ### 玉泉校区
 
-[khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) 提供的[校园大厅](../../game/areas/yuquan/src/entrance/) 的三张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。六个校区的卡片使用本游戏实机截图，[之江与义乌的实机图](../../game/assets/gallery/)同时供玩家指南使用。参考网页的照片不随包分发。
+[khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) 提供的[校园大厅](../../game/areas/yuquan/src/entrance/) 的三张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。七个校区的卡片使用本游戏实机截图，[之江、义乌和海宁的实机图](../../game/assets/gallery/)同时供玩家指南使用。参考网页的照片不随包分发。
 
 | 资源 | 来源和处理 |
 | --- | --- |
@@ -40,7 +40,7 @@
 | 资源 | 来源和处理 |
 | --- | --- |
 | Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../../game/package.json) 和[锁文件](../../game/package-lock.json) |
-| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼和义乌迎新广场，玩家指南含情人坡、舟山试驾及校区选择菜单，舟山地图分册有南门同机位对照。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
+| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼、义乌迎新广场和海宁湖桥，玩家指南含情人坡、舟山试驾及校区选择菜单，地图分册收录舟山南门、之江钟楼草坪、义乌国际馆和海宁启尔桥的同机位对照。后面三组在 1440 × 864 视口截取，使用项目现有游戏素材，沿用各校区署名。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
 
 ## 舟山校区
 
@@ -67,13 +67,16 @@
 
 两区的原创建模、场景控制、任务、界面与文档按项目 MIT 许可提供。角色与骑行骨架沿用 [sadlywo 的校园漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)所用 [Casual Walker v1](https://tevy.dev/models/casual-walker)。两区从[公共资源](../../game/assets/)加载人物、头像、天空和场景贴图。之江和玉泉共用[树皮、花岗岩、草坪和铺装](../../game/assets/textures/)四张 [Poly Haven](https://polyhaven.com/license) 贴图。基础模型、天空与纹理按 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 使用。
 
-- [之江地理数据](../../game/areas/zhijiang/src/zhijiang.json)由 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 地图裁剪、旋转投影、修整与增补而成，改编数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。钟面、石牌、室内铺地、夜空、复拍卡片、电影票、[放映镜头](../../game/areas/zhijiang/src/cinema.ts)、[月轮拾景插画](../../game/areas/zhijiang/src/folio.ts)、[山居长卷](../../game/areas/zhijiang/src/house-art.ts)与[藏书票](../../game/areas/zhijiang/src/bookplate.ts)均由本区程序绘制。敲钟音效由 Web Audio 实时合成。见[校核](../map/zhijiang.md)与[区域署名](../../game/areas/zhijiang/NOTICE.txt)。
-- [义乌](../../game/areas/yiwu/README.md)的校园按[学院公开校园图](https://gjyxy.zju.edu.cn/89489/list.htm)手工布置，原图和原始照片不随包提供。人物、运动与交通沿用项目内的漫游代码，头像来自 [MakeHuman hm08](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)（CC0）。[地球图标](../../game/areas/yiwu/assets/globe.svg)、双语导视、交流护照和回信卡为本区创作。见[角色记录](../../game/assets/character/CREDITS.md)、[校核](../map/yiwu.md)与[区域署名](../../game/areas/yiwu/NOTICE.txt)。
+- [之江地理数据](../../game/areas/zhijiang/src/zhijiang.json)由 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 地图裁剪、旋转投影、修整与增补而成，改编数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。钟面、石牌、室内铺地、夜空、复拍卡片、电影票、[放映镜头](../../game/areas/zhijiang/src/cinema.ts)、[月轮拾景插画](../../game/areas/zhijiang/src/folio.ts)、[山居长卷](../../game/areas/zhijiang/src/house-art.ts)、[藏书票](../../game/areas/zhijiang/src/bookplate.ts)、[两款叶拓与古树叶谱](../../game/areas/zhijiang/src/leaf-art.ts)与[钱塘巡桥航迹图](../../game/areas/zhijiang/src/river-chart.ts)均由本区程序绘制。[桥廊与操控桌](../../game/areas/zhijiang/src/gallery.ts)、[模型艇和埠头](../../game/areas/zhijiang/src/boatyard.ts)、[南岸步道](../../game/areas/zhijiang/src/embankment.ts)与[古树](../../game/areas/zhijiang/src/heritage-trees.ts)由本区程序建模。[坡屋顶和瓦面](../../game/areas/zhijiang/src/roof.ts)共用一张程序生成的纹理。敲钟音效由 Web Audio 实时合成。见[校核](../map/zhijiang.md)与[区域署名](../../game/areas/zhijiang/NOTICE.txt)。
+- [《山窗》校刊](../../game/areas/zhijiang/src/press-art.ts)的题头、摊位、排练簿、木书车和人物访谈为游戏创作。配图从本项目场景实时取景，校史来源见[之江分册](../map/zhijiang.md)。[义乌伙伴同行](../../game/areas/yiwu/src/walkSigns.js)的问候灯、书钟、鱼鸢与投影用程序绘制。两区沿用公共人物模型，无新增外部照片或字体。
+- [风与叶纪念画](../../game/ui/wind.ts)由项目程序绘制。画面把之江钟楼与义乌湖畔并置，采用项目 MIT 许可，未使用实景照片或外部插画。
+- [义乌](../../game/areas/yiwu/README.md)的校园按[学院公开校园图](https://gjyxy.zju.edu.cn/89489/list.htm)手工布置，原图和原始照片不随包提供。人物、运动与交通沿用项目内的漫游代码，头像来自 [MakeHuman hm08](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)（CC0）。[地球图标](../../game/areas/yiwu/assets/globe.svg)、双语导视、交流护照、回信卡、[三处放飞台](../../game/areas/yiwu/src/festival.js)和[风筝与尾带](../../game/areas/yiwu/src/kiteArt.js)为本区创作。见[角色记录](../../game/assets/character/CREDITS.md)、[校核](../map/yiwu.md)与[区域署名](../../game/areas/yiwu/NOTICE.txt)。
+- [七校拼景](../../game/ui/postcardArt.ts)的七处图案、手册中的海宁线稿与三幅可下载纪念画为原创程序绘图，按项目 MIT 许可提供。插图用校园地标与任务物件表现各校特色，环线顺序不表示地理关系。
 - [互动地球](../../game/areas/yiwu/src/earth.js)和[四城来信](../../game/areas/yiwu/src/letters.js)共用[海岸轮廓](../../game/areas/yiwu/src/land.json)。[Natural Earth 1:110m Land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/) 为[公共领域数据](https://www.naturalearthdata.com/about/terms-of-use/)。将[源 GeoJSON](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson)用[本地工具](../../game/areas/yiwu/tools/land.mjs)转换为 0.1 度精度路径，仅保留陆地轮廓。游戏不联网请求地图。
 
 ## 再分发
 
-- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)、[西溪署名](../../game/areas/xixi/NOTICE.txt)、[华家池署名](../../game/areas/huajiachi/NOTICE.txt)、[之江署名](../../game/areas/zhijiang/NOTICE.txt)、[义乌署名](../../game/areas/yiwu/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
+- **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)、[西溪署名](../../game/areas/xixi/NOTICE.txt)、[华家池署名](../../game/areas/huajiachi/NOTICE.txt)、[之江署名](../../game/areas/zhijiang/NOTICE.txt)、[义乌署名](../../game/areas/yiwu/NOTICE.txt)、[海宁署名](../../game/areas/haining/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
 - **网页包**　保留 `YUQUAN.txt`、`yuquan-osm-odbl.json`、`zhoushan-osm-odbl.json`、`xixi-osm-odbl.json`、`huajiachi-osm-odbl.json` 和 `zhijiang-osm-odbl.json`。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
 - **单文件版**　仅含玉泉。单文件版在[共用素材目录](../../game/assets/catalog.js)中只选取 `portrait-*.jpg`，其制作来源随[共用角色署名](../../game/NOTICE.txt)一同嵌入。标题页的「制作与来源」可导出玉泉地图数据和许可文本。离线文件不需要另行请求模型、地图、字体或声音资源。
 
