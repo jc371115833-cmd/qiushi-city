@@ -77,7 +77,7 @@ const server=await serveSite(data,analytics)
 let browser
 try{
   browser=await startBrowser()
-  const session={...server,browser,analytics,catalog,data,offlineUrl,
+  const session={...server,browser,analytics,catalog,data,offlineUrl,smoke,
     webNotice:notices(catalog),offlineNotice:notices(portable)}
   if(catalog.home==='yuquan'){
     await testEntrance(session,false,!smoke)
