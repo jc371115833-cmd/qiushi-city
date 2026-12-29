@@ -3,7 +3,9 @@ import { scenePointers } from '../../engine/controls/pointer.ts'
 import * as roomModel from '../../engine/scene/rooms.js'
 import { WALK, incline, strideBlend, walkSpeed } from '../../engine/physics/walking.ts'
 import { getControlScheme, moveAxes } from '../../engine/controls.ts'
-import { interactionButtons, roamingControls } from '../../engine/controls/roaming.ts'
+import { interactionButtons } from '../hud/interaction'
+import { createRoamingPhoto } from '../photo/roaming'
+import { bindRoamingActions } from '../roaming/actions.js'
 import { RecoveryTrail } from '../../engine/physics/recovery.ts'
 import { FixedClock } from '../../engine/timing.ts'
 import { createAdventures } from './adventures.js'
@@ -133,14 +135,14 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       walkingYaw = 0
     let speed = 0,
       run = false,
-      photo = false,
       lastMove = 0
     let selfie = null
     function endPortrait() {
-      if (!selfie) return
+      if (!selfie) return false
       selfie = null
       fill.intensity = 0
       $('#selfie').setAttribute('aria-pressed', 'false')
+      return true
     }
     $('#selfie').onclick = () => {
       if (leap.airborne) return
@@ -259,8 +261,13 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
         const point = rides.getPoint(vehicle.bike, vehicle)
         if (point) setPosition(point)
         else notify('车旁空间不足，请选择其他车辆')
+        return !!point
       },
       campus,
+      {
+        scene, colliders: kit.colliders, surfaceHeight, permitted,
+        read: () => ({ pos, vehicle: rides.vehicle, mode, room, airborne: leap.airborne }),
+      },
     )
     function setPosition(p) {
       clearTraveller()
@@ -282,9 +289,6 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
         if (kind === 'punch') velocity.multiplyScalar(0.1)
       }
     }
-    $('#wave').onclick = () => perform('wave')
-    $('#kick').onclick = () => perform('kick')
-    $('#punch').onclick = () => perform('punch')
     function interact() {
       if (mode === 2 || leap.airborne || !active()) return
       // A teleport and the next key press can share the same rendered frame.
@@ -349,7 +353,6 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       if (leap.airborne) return
       if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
     }
-    rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
     function refreshAction() {
       let label = ''
       const allowed = mode !== 2 && !basketball.playing && !leap.airborne
@@ -381,13 +384,6 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
         }
       })
     }
-    $('#full').onclick = async () => {
-      try {
-        await display.toggleFullscreen()
-      } catch {
-        notify('当前浏览器不支持全屏')
-      }
-    }
     $('#run').onclick = () => {
       $('#run').setAttribute('aria-pressed', (run = !run))
     }
@@ -401,7 +397,6 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       social.cancel()
       endPortrait()
     }
-    jumpButton.onclick = takeOff
     const pointers = scenePointers({
       canvas, stick: $('#joystick'), active, walk: () => true, mouse: { enabled: () => !selfie, notify },
       zoom: delta => zoom(delta * 0.00125),
@@ -807,57 +802,37 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       },
     })
     const missions = createAdventures({ hud, travelTo, rides, notify, scene, surfaceHeight, campus, activity })
-    const apply = roamingControls({
-      active, keys, shortcuts, clear: clearInput,
+    const photo = createRoamingPhoto({
+      area, canvas, camera, hud, actor: walker.root, mode: () => mode, portrait: () => !!selfie,
+      stops, profile, clear: clearInput, notify,
+    })
+    const apply = bindRoamingActions({
+      active, keys, shortcuts, clear: clearInput, restoreView: endPortrait,
+      basketball, takeOff, perform, visitSide, interact, mount, recover,
+      boost, spawn, photo, display,
       mountTarget: () => {
         if (getControlScheme() !== 'legacy' || basketball.playing) return false
         rides.refresh(pos, mode, room)
         return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.canTalk(pos) && !near && !room
       },
-      intercept: (command) => {
-        if (command === 'escape' && (selfie || hud.classList.contains('off'))) {
-          endPortrait()
-          hud.classList.remove('off')
-          return true
-        }
-        return false
-      },
-      release: () => basketball.release(),
-      commands: {
-        jump: () => basketball.playing ? basketball.press() : takeOff(),
-        boost: () => boost.activate(),
-        pin: () => spawn.pin(),
-        wave: () => perform('wave'),
-        kick: () => perform('kick'),
-        punch: () => perform('punch'),
-        leftRoom: () => visitSide(0),
-        rightRoom: () => visitSide(1),
-        selfie: () => $('#selfie').click(),
-        interact, mount, reset: recover,
-        missions: () => $('#missionHub').click(),
-        map: () => $('#map').click(),
-        buildings: () => $('#buildings').click(),
-        garage: () => { $('#map').click(); $('#fleetTab').click() },
-        photo: () => { photo = true },
-        full: () => $('#full').click(),
-        hideHud: () => hud.classList.toggle('off'),
-        how: () => $('#help').click(),
-      },
     })
-    $('#shot').onclick = () => apply('photo')
     const session = campusSession({
       area, anchors, profile, spawn, missions, shortcuts, apply, day, stats,
-      clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map,
+      clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
       activity: () => basketball.playing ? '篮球将归还球场。' : undefined,
     })
     if (import.meta.env.DEV && location.search.includes('inspect')) {
-      Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
+      Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, map, photo, apply, travelTo, mode: () => mode } })
     }
     runScene({
-      name: campus.name, clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
+      clock, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
+      render() {
+        map.assist(!hud.inert && !selfie && mode !== 2)
+        render()
+      },
       update, drawMap, nearbyStop, stopped: () => stopped, entered: session.playing,
       cinematic: () => false,
-      shutter() { const shot = photo; photo = false; return shot },
+      photo,
       ready() {
         const target = session.arrival()
         if (target !== null) return spawn.startAt(target)

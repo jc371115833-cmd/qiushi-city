@@ -46,7 +46,11 @@
   width: min(370px, var(--sheet));
   z-index: 3;
 }
+.hud-objectives { display: flex; align-items: stretch; gap: 7px }
 .hud-task {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   text-align: left;
   white-space: normal;
@@ -61,6 +65,34 @@
   color: var(--qs-paper);
 }
 .hud-task:hover { background: var(--qs-ink) }
+.hud-task[hidden] { display: none }
+.hud-task.tracking { border-left-color: var(--qs-mint) }
+.hud-task.tracking > i { color: var(--qs-mint) }
+.hud-progress {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  left: 0;
+  background: var(--qs-mint);
+}
+.hud-task time {
+  flex: none;
+  color: var(--qs-yellow);
+  white-space: nowrap;
+  font: 800 13px/1.25 var(--qs-font);
+  font-variant-numeric: tabular-nums;
+}
+.hud-task time:empty { display: none }
+.hud-objectives .hud-book {
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  width: max(42px, calc(var(--tool-size) * 1.25));
+}
+.hud-book > div { display: none }
+.hud-objectives #task.hud-route { min-width: 0 }
+.hud-route > div, .hud-route strong, .hud-route small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.hud-route:not(.guiding) strong { display: block }
 .hud-task > i { color: var(--qs-yellow); display: grid; place-items: center; flex-shrink: 0; min-width: 36px }
 #hud .hud-task > i svg { width: 28px; height: 28px }
 .hud-task div { min-width: 0 }
@@ -205,6 +237,8 @@
   font-weight: 700;
 }
 .hud-context button:hover { background: #203545 }
+.hud-interaction > svg { display: none }
+.touch .hud-interaction > svg { display: block }
 #hud .hud-context kbd { background: var(--qs-yellow); border-color: #d8ae33; font-size: 15px; height: 26px; min-width: 27px }
 #prompt { bottom: calc(var(--safe-b) + 85px); max-width: min(57cqw, 510px) }
 #prompt .prompt-card { font-size: 14px; font-weight: 500; padding: 9px 16px; display: flex; align-items: center; justify-content: center }
@@ -283,4 +317,15 @@
   .hud-task strong { font-size: 13px }
   .hud-task small { font-size: 10px }
   .top-readout .points svg { display: none }
+}
+
+@container (max-width: 700px) or (orientation: portrait) {
+  .hud-objectives { gap: 5px }
+  .hud-objectives .hud-book { width: 39px }
+  .hud-task time { font-size: 11px }
+  .hud-objectives .hud-route { padding-left: 7px; padding-right: 8px; gap: 4px }
+  .hud-objectives .hud-route > i { min-width: 17px }
+}
+@container (max-width: 460px) and (orientation: landscape) {
+  .hud-objectives .hud-route > i { display: none }
 }

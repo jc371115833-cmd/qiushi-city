@@ -8,6 +8,10 @@ import { places, byId, findPlaces, distance } from '../src/places.js'
 import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
 import { stands, walks, fleet, localPoint } from '../src/streets.js'
 import { visitor } from '../src/player.js'
+import { directoryRows, journey, waypoint, photoStops, position } from '../src/navigation.js'
+import { lengthOf } from '../../../gameplay/navigation/guidance.ts'
+import { matches } from '../../../ui/map/directory.ts'
+import { frameCamera } from '../../../engine/camera/roaming.ts'
 
 const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
 test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均正确', () => {
@@ -175,6 +179,82 @@ test('步行人群沿可通行线路往返，单车各有真实下车点', () =>
   for (let i = 0; i < 120; i++) cycles.drive(first, 1 / 60, 1, 0, false, [])
   assert.ok(first.position.distanceTo(start) > 1)
   assert.ok(cycles.exit(first))
+})
+
+test('共用目录的楼宇、地名别称和可快旅单车都落在室外可通行点', () => {
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride() {} }, route, () => {}, () => {})
+  player.travel(byId('gate'))
+  const book = { best: [84, 0, 0], visited: ['bridge'] }
+  const rows = directoryRows(book, player.racks())
+  assert.equal(rows.landmark.length, 17)
+  assert.equal(rows.fleet.length, 10)
+  assert.deepEqual(rows['全部'].filter((r) => matches(r, "Qi'er")).map((r) => r.site.id), ['bridge'])
+  assert.deepEqual(rows['灯影'].map((r) => r.site.id), ['bridge', 'clock', 'college', 'lakeside'])
+  assert.ok(rows.landmark[1].seen)
+  assert.match(rows.landmark[1].hint, /已点亮/)
+  assert.ok(rows.building.some((r) => r.site.id === 'college'))
+  for (const row of [...rows.building, ...rows.fleet]) {
+    assert.ok(ground.can(row.site.x, row.site.z))
+    assert.deepEqual(row.at, position(row.site))
+  }
+  player.mount()
+  assert.equal(player.racks().length, 9)
+})
+
+test('海宁导航以米显示，预览不覆盖目标，上下车重排路线，抵达后只提示一次', () => {
+  const messages = []
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride() {} }, route, () => {}, (m) => messages.push(m))
+  const guide = player.navigator
+  player.travel(byId('gate'))
+  player.guide(byId('bridge'))
+  guide.tick(journey(player), 0)
+  const foot = guide.route
+  assert.ok(foot.complete && guide.info.remaining > 480)
+  assert.equal(guide.info.transfer, false)
+  assert.ok(guide.preview(journey(player), waypoint(byId('clock'))).complete)
+  assert.equal(guide.route, foot)
+  assert.equal(player.goal.id, 'bridge')
+  player.mount()
+  guide.tick(journey(player), 150)
+  assert.equal(guide.info.transfer, true)
+  const { ride, walk, path } = guide.route
+  assert.ok(ride.length > 1 && walk.length > 1)
+  assert.deepEqual(ride.at(-1), walk[0])
+  assert.deepEqual(path.at(-1), position(byId('bridge')))
+  assert.ok(Math.abs(lengthOf(ride) + lengthOf(walk) - guide.info.remaining) < 1e-6)
+  for (let i = 1; i < ride.length; i++) assert.ok(route.clear(localPoint(ride[i - 1]), localPoint(ride[i]), true))
+  player.mount()
+  guide.tick(journey(player), 300)
+  assert.equal(guide.info.transfer, false)
+  assert.equal(player.goal.id, 'bridge')
+  const end = { ...journey(player), pos: position(byId('bridge')) }
+  guide.tick(end, 500)
+  guide.tick(end, 700)
+  assert.equal(player.goal, null)
+  assert.equal(guide.route, null)
+  assert.deepEqual(messages.filter((m) => m.startsWith('已到达')), ['已到达 · 启尔桥'])
+})
+
+test('共用取景识别海宁 17 处机位，人像转向和推拉镜头不改变步行朝向', () => {
+  const actor = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6)
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: actor },
+    { ride() {} }, route, () => {}, () => {})
+  for (const site of places) {
+    player.travel(site)
+    camera.rotation.set(0, -site.yaw, 0, 'YXZ')
+    assert.equal(frameCamera(camera, actor).landmark(photoStops, false), site.short)
+  }
+  const yaw = player.yaw
+  player.selfie()
+  const before = player.portrait.distance
+  player.turn(0.4, 0.2)
+  player.zoom(-100)
+  assert.equal(player.yaw, yaw)
+  assert.ok(player.portrait.distance < before)
+  player.tick(1 / 60, { forward: 1, x: 0, brake: false, fast: false })
+  assert.equal(player.portrait, null)
 })
 
 test('从南门骑车，按住奔跑会加速，松开后恢复普通骑行', () => {

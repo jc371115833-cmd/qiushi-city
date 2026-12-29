@@ -1,5 +1,7 @@
 import {gauge,updateClock} from '../../../../ui/hud/shell'
-import {keyLabel,getControlScheme} from '../../../../engine/controls'
+import {taskProgress,taskContent,taskShortcut} from '../../../../ui/hud/directions'
+import {interactionMarkup} from '../../../../ui/hud/interaction'
+import {keyLabel} from '../../../../engine/controls'
 import {viewport} from '../../../../platform/viewport'
 import {theatrePlan} from './map/theatreMap'
 import {insideTheatre,onStage,bowlStart,stairU,stairD,upperEnd} from '../world/buildings/theatre'
@@ -172,8 +174,8 @@ export class Hud{
     const zone=house?(onStage(p)?'舞台':stairs?'侧楼梯':house.upper?'二楼楼座':house.d<bowlStart?'门厅':'一楼池座'):''
     update(el('district'),hall?studyName(hall.no)+' · '+studyFloor(hall,p)+'F':
       oldFoyer.inside(p)?'教十一 · 一楼门厅':house?'永谦 · '+zone:g.seminar.available?g.seminar.zone:inside?b.level+'F · '+b.zone:road||loc.name)
-    let turn:Direction|null=null
-    let label='',summary='',extra='',symbol='book',tally=''
+    let turn:Direction|null=null,waypoint=false
+    let label='',summary='',extra='',symbol='book',tally='',meter=''
     if(inside){
       const to=b.target,leg=b.leg
       label=b.active?stories[b.chapter].name:'玉泉分馆'
@@ -189,21 +191,22 @@ export class Hud{
       if(a.climb){
         const b=a.climb
         summary=`旗门 ${a.index} / ${j.goals.length}　响铃 ${b.hits}　${Math.ceil(max(0,b.course.length-b.s))} m`
-        extra=bar(b.s/b.course.length,'#6affd7')
+        meter=taskProgress(b.s,b.course.length,'#6affd7')
       }
       if(a.descent){
         const b=a.descent
         summary=`讲义 ${b.count} / ${totalPages}　${b.count<PAGE_TARGET?PAGE_TARGET+' 页过关':b.count<12?'12 页银牌':b.count<16?'16 页金牌':b.count<totalPages?'还差最后一页':'全收集！'}`
-        extra=bar(b.d/courseLength,'#ffcf52')
+        meter=taskProgress(b.d,courseLength,'#ffcf52')
       }
       if(a.cargo){
         const b=a.cargo
         summary=`${b.parcel.mark}　${b.parcel.label}　·　已码 ${b.delivered} / 3`
-        extra=bar(a.index/6,'#ffc553')
+        meter=taskProgress(a.index,j.goals.length,'#ffc553')
       }
       if(id==='soup'){
         const left=1-a.spilled*.01
-        extra=`<small>剩余汤量 ${Math.ceil(left*100)}%</small>`+bar(left,left<.3?'#ff695b':'#ffb256')
+        extra=`<small>剩余汤量 ${Math.ceil(left*100)}%</small>`
+        meter=taskProgress(left,1,left<.3?'#ff695b':'#ffb256')
       }
       if(id==='escape')summary=!a.index?'撞飞条纹路锥　'+a.cones+' / 6':'离开巡逻车的视线'
       if(id==='football')summary=`进球 ${a.index} / 3　${goal?.label.split(' · ')[0]}`
@@ -211,7 +214,8 @@ export class Hud{
         const m=a.meetup
         if(!a.index){
           summary=m.shared?'麦芽 · 共享位置　'+Math.ceil(m.signal)+' 秒':'崇德路 · 拱顶厂房旁的充电棚'
-          extra=m.shared?bar(m.signal/10,j.color):'<small>'+m.hint(p)+'</small>'
+          if(m.shared)meter=taskProgress(m.signal,10,j.color)
+          else extra='<small>'+m.hint(p)+'</small>'
         }else if(m.found(p))summary='302 · 麦芽在等你'
         else if(a.index===1||!m.atStair(p))summary=p.ride?'到红楼院里下车':'找红楼左端的铁楼梯'
         else summary='302 门口 · '+(m.guiding?'跟着外梯走':'沿外梯上三楼')
@@ -246,6 +250,7 @@ export class Hud{
       summary=`${h.step} / 719 阶　加速 ${h.hits} / 7`
       extra=bar(h.step/719,h.surge?'#ffdb55':'#52e1c2')
     }else if(g.waypoint){
+      waypoint=true
       symbol='pin';label=g.waypoint.label;summary=(p.gliding?'直线　':'导航中　')+meters(dist(p,g.waypoint))
       if(!p.gliding&&g.route.length>1){
         turn=directions(g.world,p,r?p.yaw:this.rig.yaw,g.route,g.changeAtGate)
@@ -267,17 +272,24 @@ export class Hud{
     if(g.mealActive)extra+=`<small class="meal-clock">${icon('bowl',13)} ${windows[g.flavor].effect}　${duration(Math.ceil(g.remainingMeal))}</small>`
     const task=el('task')
     task.classList.toggle('guiding',!!turn)
-    const button=inside?'bookGuide':house&&g.action()?.kind==='concert'?'interact':g.seminar.available?(g.action()?.kind==='lecture'?'interact':'progress'):turn?'map':'missions'
-    if(task.dataset.act!==button)task.dataset.act=button
-    update(task,`<i>${turn?manoeuvreIcon(turn.kind):icon(symbol,28)}</i><div><strong>${label} ${tally}</strong><small>${summary}</small>${extra}</div>`)
+    const button=inside?'bookGuide':house&&g.action()?.kind==='concert'?'interact':g.seminar.available?(g.action()?.kind==='lecture'?'interact':'progress'):waypoint?'map':'missions'
+    taskShortcut(task,button)
+    const tracking=!!(j&&a&&!inside)
+    task.classList.toggle('tracking',tracking)
+    if(tracking)extra+=meter||taskProgress(a.index,j.goals.length)
+    update(task,taskContent(turn?manoeuvreIcon(turn.kind):icon(symbol,28),label+' '+tally,summary,extra))
     patrolDisplay(g,yaw)
     const act=g.action()
     const actionable=act&&act.kind!=='ball'
-    const nearby=actionable&&act.kind!=='car'&&!touch&&!r&&!g.lockedIn&&p.grounded?g.nearestRide():-1
-    const board=nearby<0?'':` <button data-act="mount">${key(getControlScheme()==='legacy'?'点按':keyLabel('mount'))}使用${rides[g.crowd.parked[nearby].kind].name}</button>`
-    update(el('context'),chapterAction?
-      `<button data-act="interact">${touch?icon('person',21):key(keyLabel('interact'))}${chapterAction}</button>`+board:actionable?
-      `<button data-act="${act.kind==='car'?'mount':'interact'}">${touch?icon(act.kind==='meetup'&&act.ref===0?'phone':act.kind==='concert'?'music':act.kind==='cat'?'paw':act.kind==='diningChair'||act.kind==='buffet'?'bowl':act.kind==='photo'||act.kind==='springPhoto'||act.kind==='aerial'?'camera':act.kind==='street'?'navigation':'check',21):key(keyLabel(act.kind==='car'?'mount':'interact'))}${act.label}</button>`+board:'')
+    const nearby=(chapterAction||actionable&&act.kind!=='car')&&!touch&&!r&&!g.lockedIn&&p.grounded?g.nearestRide():-1
+    const vehicle=nearby<0?'':'使用'+rides[g.crowd.parked[nearby].kind].name
+    if(chapterAction)update(el('context'),interactionMarkup(chapterAction,vehicle,'person'))
+    else if(actionable){
+      const symbol=act.kind==='meetup'&&act.ref===0?'phone':act.kind==='concert'?'music':act.kind==='cat'?'paw':
+        act.kind==='diningChair'||act.kind==='buffet'?'bowl':act.kind==='photo'||act.kind==='springPhoto'||act.kind==='aerial'?'camera':
+        act.kind==='street'?'navigation':'check'
+      update(el('context'),act.kind==='car'?interactionMarkup('',act.label):interactionMarkup(act.label,vehicle,symbol))
+    }else update(el('context'),'')
     const mode=p.gliding?'wings':r||'foot'
     if(mode!==this.oldMode){this.oldMode=mode;this.rideAt=t}
     let help=''

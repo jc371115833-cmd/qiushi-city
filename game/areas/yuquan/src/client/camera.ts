@@ -5,7 +5,7 @@ import {swimShot} from './swimCamera'
 import {courseCamera} from '../activities/sports/downhill'
 import {padY,abovePad} from '../world/grades'
 import * as T from 'three'
-import {lensMm,lensAngle} from '../activities/study/eagle'
+import {lensMm,lensAngle,changeLens,photoTurnRate} from '../../../../engine/camera/lens'
 import {grade,groundY} from '../world/relief'
 import {Game} from '../game'
 import {type City} from '../art/city'
@@ -69,14 +69,15 @@ export class CameraRig{
     this.arrivalTilt=pitch<0
   }
   rotate(dx:number,dy:number){
-    const scale=.0043*this.game.options.sensitivity*(this.photo?.79*clamp(this.photoFov/54,.092,1):1)
+    const scale=this.photo?photoTurnRate(this.photoFov,this.game.options.sensitivity):.0043*this.game.options.sensitivity
     this.yaw=wrap(this.yaw+dx*scale)
     this.pitch=clamp(this.pitch+dy*scale,this.photo?-1.163:-.58,1.25)
     this.manual=2.02;this.arrivalTilt=false
   }
   scroll(delta:number){
-    const f=delta>0?1:-1
-    if(this.photo)this.photoZoom=clamp(this.photoZoom+f*.115,.21,2.95)
+    if(!delta)return
+    const f=Math.sign(delta)
+    if(this.photo)this.photoFov=changeLens(this.photoFov,this.city.camera.aspect,f,this.game.longLens)
     else this.zoom=clamp(this.zoom+f*.109,.64,1.77)
   }
   openPhoto(blossom=false){

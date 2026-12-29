@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {trail} from '../../../../engine/navigation/arrows'
 import {ballRadius,northGoal} from '../world/sports/athletics'
 import {insidePing} from '../world/sports/pingHall'
 import {insideTheatre} from '../world/buildings/theatre'
@@ -49,15 +50,6 @@ function gates(){
   const outer=ring('#fffbd5',.9,.016);outer.rotation.x=-PI/2;arch.add(outer)
   root.add(arch,halo)
   return {root,halo,arch}
-}
-function trail(){
-  const g=new Geo()
-  for(const s of [1,-1]){
-    g.quad([.439*s,0,-.089],[0,0,.313],[0,0,.008],[.439*s,0,-.394],'#654711')
-    g.quad([.399*s,.002,-.101],[0,.002,.269],[0,.002,.054],[.399*s,.002,-.31],'#ffda46')
-    g.quad([.399*s,.003,-.101],[0,.003,.269],[0,.003,.225],[.399*s,.003,-.145],'#fff7be')
-  }
-  return new T.InstancedMesh(g.geometry(),basicMat({side:T.DoubleSide,transparent:true,opacity:.92,depthWrite:false}),60)
 }
 function token(){
   const root=new T.Group(),g=new Geo()

@@ -3,7 +3,7 @@ import {pauseAction} from '../../../../ui/pause'
 import {getControlScheme,keyAction,mountShortcut,moveAxes,onControlChange,skipShortcut} from '../../../../engine/controls'
 import {scenePointers} from '../../../../engine/controls/pointer'
 import {gameKey,bindPlayKeys} from '../../../../platform/gameKeys'
-import {bindGameMouse,exitGameFullscreen} from '../../../../platform/gameScreen'
+import {exitGameFullscreen} from '../../../../platform/gameScreen'
 import {directionKeys} from '../activities/study/eagle'
 import {neutral,type Controls} from '../state'
 import type {Game} from '../game'
@@ -122,7 +122,8 @@ export class Input{
       const command=(tab==='pause'&&pauseAction(k))||this.command(k)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
-      if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&['Enter','NumpadEnter','Space'].includes(k)&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+      if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&
+        ['Enter','NumpadEnter','Space'].includes(k)&&e.target instanceof HTMLElement&&e.target.matches(':is(button,summary):focus-visible'))return
       e.preventDefault()
       if(e.repeat)return
       this.unlock()
@@ -145,10 +146,10 @@ export class Input{
       if(command){this.dispatch(command);node.blur()}
     })
     const canvas=el<HTMLCanvasElement>('game')
-    bindGameMouse(canvas,()=>this.mode()==='game'&&!document.querySelector('dialog[open]')&&!this.g.swim&&!this.g.seminar.round&&!this.g.rc.open,
-      (x,y)=>this.rotate(x,y),hint,()=>this.g.options.mouseLook&&!this.pointers.dragging)
     this.pointers=scenePointers({
-      canvas:el('game'),stick:el('stick'),
+      canvas,stick:el('stick'),
+      mouse:{enabled:()=>this.mode()==='game'&&this.g.options.mouseLook&&!this.g.hoops&&
+        !this.g.swim&&!this.g.seminar.round&&!this.g.rc.open,notify:hint},
       active:()=>!document.querySelector('dialog[open]')&&['game','camera','drone'].includes(this.mode()),
       walk:()=>this.mode()!=='camera',
       turn:(x,y)=>this.rotate(x,y),zoom:delta=>this.scroll(delta)
@@ -172,6 +173,7 @@ export class Input{
     }
     window.addEventListener('blur',()=>this.clear())
   }
+  enter(){if(!this.touch)this.pointers.enter()}
   refresh(){this.g.touch=this.touch;el('app').classList.toggle('touch',this.touch)}
   private pointerHeld(code:string){
     return [...this.pointerKeys.values()].includes(code)

@@ -1,9 +1,8 @@
-import {viewport} from '../../../platform/viewport'
+import {resetDragOnTurn,viewport} from '../../../platform/viewport'
 import {byId,clamp,type Place} from './campus'
 import type {Game} from './game'
 import {grove,type Specimen} from './grove'
 import {albumSheet,leafSheet,rubbing} from './leaf-art'
-import {resetDragOnTurn} from './gestures'
 import './leaf-book.css'
 
 type Host={

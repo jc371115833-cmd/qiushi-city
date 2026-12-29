@@ -176,8 +176,30 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     scene.background=sky
     scene.backgroundIntensity=dusk?1.23:1
   }
+  let distance=1
+  let portrait:{orbit:number,tilt:number}|undefined
+  function pose(enabled:boolean){
+    portrait=enabled&&!g.inVehicle&&!g.room?{orbit:g.facing+Math.PI,tilt:.11}:undefined
+  }
+  function turn(dx:number,dy:number){
+    if(portrait){
+      portrait.orbit+=dx*.007
+      portrait.tilt=T.MathUtils.clamp(portrait.tilt+dy*.004,-.36,.65)
+      return
+    }
+    if(g.inVehicle)g.glance=1.8
+    // Retakes move the printed scene under a fixed reticle.
+    const factor=(g.lens?-.0022:.0043)*profile.state.sensitivity
+    g.yaw+=dx*factor
+    g.pitch=T.MathUtils.clamp(g.pitch+dy*factor,-.87,.88)
+  }
+  function zoom(delta:number){
+    if(!g.lens&&!g.room&&!g.film&&g.view!==2)distance=T.MathUtils.clamp(distance+delta*.00125,.62,1.52)
+  }
   function follow(){
-    const {x,z,yaw,pitch}=g
+    if(g.room||g.inVehicle||g.view!==1||g.lens||g.lift||g.speed>.1)pose(false)
+    const {x,z}=g
+    const yaw=portrait?.orbit??g.yaw,pitch=portrait?.tilt??g.pitch
     const fp=g.firstPerson||!!g.room||!!g.lens
     const y=g.height
     if(Math.abs(steadyY-y)>.5||!inBox({x:82,z:155,w:11,d:37},x,z))steadyY=y
@@ -194,15 +216,15 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     forward.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
     if(!fp&&g.view===3){
       // Keep the player in the lower half and look along the same heading.
-      const radius=(camera.aspect<.95?81:63)+pitch*26
+      const radius=((camera.aspect<.95?81:63)+pitch*26)*distance
       camera.position.set(x-Math.sin(yaw)*radius*.52,y+radius,z+Math.cos(yaw)*radius*.52)
       camera.lookAt(x+Math.sin(yaw)*radius*.25,y,z-Math.cos(yaw)*radius*.25)
       return false
     }
     let amount=0,side=0
     if(!fp){
-      const length=g.tour?7.2:g.onBike?5.95:4.5
-      const frame=g.inVehicle?0:treeFraming(g,yaw)
+      const length=(portrait?2.06:g.tour?7.2:g.onBike?5.95:4.5)*distance
+      const frame=g.inVehicle||portrait?0:treeFraming(g,yaw)
       camera.fov+=frame*(camera.aspect<.91?6:10)
       side=frame*Math.min(1.46,2.3*camera.aspect)/length
       // Use the same shoulder offset for collision probes and rendering.
@@ -216,7 +238,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     if(!fp){
       camera.position.x+=amount*side*Math.cos(yaw)
       camera.position.z+=amount*side*Math.sin(yaw)
-      camera.position.y+=amount*.214
+      camera.position.y+=amount*(portrait ? .036 : .214)
       camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.52)
       if(inBox(clock,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(x,z)+3.12)
       if(inBox(gallery,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(gallery.x,gallery.z)+2.64)
@@ -288,6 +310,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     }else{
       camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):camera.aspect<.91?77:62
       hide=follow()
+      if(portrait)camera.fov=47
     }
     camera.updateProjectionMatrix()
     const targetX=Math.round(focus.x),targetZ=Math.round(focus.z)
@@ -340,7 +363,15 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function speak(framing:Framing,dt:number){
     draw(dt,performance.now()/1000,'walk',undefined,true,undefined,framing)
   }
+  function preparePhoto(){
+    // Freeze a clean frame with the correct mode even if P followed 1/2/3
+    // within one animation frame. First person hides the rig before animating.
+    draw(0,performance.now()/1000,'walk',undefined,true)
+    if(!person.model.visible)person.model.position.set(g.x,g.height,g.z)
+  }
   return {draw,resize,sample,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,
+    camera,actor:person.model,turn,zoom,pose,get portrait(){return !!portrait},
+    preparePhoto,renderPhoto:()=>renderer.render(scene,camera),
     setLight(low:boolean){
       lightMode=low;renderer.shadowMap.enabled=!low
       // A material compiled with the shadow sampler must also be valid

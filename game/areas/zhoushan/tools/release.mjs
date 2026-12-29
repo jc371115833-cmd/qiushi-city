@@ -30,6 +30,7 @@ export async function testSupercar(page,key,model='brezza'){
   assert.deepEqual(models,['veloce','fulmine','brezza','ombra','lunga'])
   assert.ok(models.includes(model))
   await page.locator('#fleet [data-model='+model+']').click()
+  await page.locator('#map-box [data-act=travel]').click()
   await page.locator('#action').filter({hasText:'驾驶 '+grandTourers[model].label}).waitFor()
   assert.equal(await page.locator('#action kbd').textContent(),'F')
   await key('f')

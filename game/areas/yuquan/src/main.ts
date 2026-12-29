@@ -1,7 +1,6 @@
 import './ui/styles/style.css'
 import './ui/styles/panels.css'
 import './ui/styles/guide.css'
-import './ui/styles/photo.css'
 import './ui/styles/flight.css'
 import './ui/styles/mobile.css'
 import './ui/styles/lunch.css'
@@ -55,7 +54,6 @@ import {Cartography} from './ui/map/map'
 import {Hud} from './ui/hud'
 import {LifePanel} from './ui/life'
 import {Input} from './client/input'
-import {focusGame} from '../../../platform/gameKeys'
 import {GameDisplay,viewport} from '../../../platform/viewport'
 import {Panels,type Tab} from './ui/panels'
 import {meetupCard} from './ui/media/meetupCard'
@@ -247,7 +245,6 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     home=false
     display.enter(landscape);onResize()
     input.clear();hud.reset();resume()
-    if(!input.touch)focusGame(canvas)
     profile.visit()
     applyProfile()
     g.begin()
@@ -260,6 +257,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     stats?.enter(performance.now());sound.play('start',.76);flash(true)
     life.start(stop?null:plan)
     events()
+    input.enter()
   }
   function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
@@ -481,7 +479,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     last=stamp;lastRender=stamp
     if(!inMenu)writeFPS(raw)
     const live=mode()
-    stats?.update(stamp,!home&&!life.open&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
+    stats?.update(stamp,!home&&!life.open&&!rig.photo&&!photo.album&&(!panel.current||panel.current==='lunch'||panel.current==='eagle')&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused)
     const playing=live==='game'
     if(live!=='panel'&&live!=='album'&&live!=='airAlbum')now+=dt
     if(playing){

@@ -186,6 +186,23 @@ test('disabled storage does not stop the session',()=>storage(()=>{
   assert.equal(openJournal().save(),'blocked')
 },true))
 
+test('读取设置失败时不覆盖其他页，恢复后只补存本页改动并核对回读',()=>storage(items=>{
+  const tab=openOptions()
+  const actual=JSON.stringify({...defaults(),quality:'light',volume:.21})
+  items.set(OPTIONS,actual)
+  tab.state.touch=!tab.state.touch
+  const {getItem,setItem}=localStorage
+  localStorage.getItem=()=>{throw Error('blocked')}
+  assert.equal(tab.save(),false)
+  assert.equal(items.get(OPTIONS),actual)
+  localStorage.getItem=getItem
+  localStorage.setItem=()=>{}
+  assert.equal(tab.save(),false)
+  localStorage.setItem=setItem
+  assert.equal(tab.save(),true)
+  assert.deepEqual(openOptions().state,{...defaults(),quality:'light',volume:.21,touch:tab.state.touch})
+}))
+
 test('two tabs patch independent settings and save the clock together with auto time',()=>storage(items=>{
   const first=openOptions(),second=openOptions()
   assert.equal(items.has(OPTIONS),false)

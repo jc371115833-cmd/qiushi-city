@@ -1,3 +1,4 @@
+import { gameKey } from '../../platform/gameKeys.ts'
 import { keyCode, skipShortcut } from '../../engine/controls.ts'
 import { viewport } from '../../platform/viewport.ts'
 import * as T from 'three'
@@ -336,21 +337,21 @@ export function createSpawn(walker, map, handlers) {
   panel.onkeydown = (e) => {
     // Focus can linger on the start button until the next layout after close.
     if (!panel.open) return
-    if (e.code === keyCode('character') && !onCover() && !e.repeat && !skipShortcut(e)) {
+    if (gameKey(e) === keyCode('character') && !onCover() && !e.repeat && !skipShortcut(e)) {
       e.stopPropagation()
       back()
     }
-    if (e.code === 'Enter' && e.target === $('#begin') && !skipShortcut(e)) {
+    if (gameKey(e) === 'Enter' && e.target === $('#begin') && !skipShortcut(e)) {
       e.preventDefault()
       if (!e.repeat) $('#begin').click()
     }
   }
   function startAt(index) {
     resume = false
-    anchor = String(index)
     apply()
     begun = true
-    respawn()
+    // Travel tickets and direct links choose this arrival, not the saved start.
+    handlers.jump(index)
     handlers.beginPlay()
   }
   function reopen() {

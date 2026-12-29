@@ -1,3 +1,4 @@
+import {clickHud,releaseMouse} from './mouse.mjs'
 import assert from 'node:assert/strict'
 import {checkAvatarStudio} from './avatar-studio.mjs'
 
@@ -18,7 +19,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
   const click=async s=>{
     const b=page.locator(s).first()
     if(touch)await b.tap()
-    else await b.click()
+    else await clickHud(b)
   }
   const cmd=name=>click('#life [data-act="life.'+name+'"]')
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')).life)
@@ -112,9 +113,11 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         await page.locator(mountain?'#setup':lake?'#title':'#start').waitFor({state:'hidden'})
         await page.locator('#hud .hud-radar').waitFor()
         assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait),profile,id)
-        if(!touch)assert.ok(await page.locator('#world').evaluate(canvas=>document.activeElement===canvas))
-        const time=mountain?'#period':'#time'
-        await click(time);await click(time)
+        if(!touch){
+          assert.ok(await page.locator('#world').evaluate(canvas=>document.activeElement===canvas))
+          await releaseMouse(page)
+        }
+        await click('#time');await click('#time')
         if(id==='zhoushan'||mountain||lake||medical)await page.keyboard.press('y')
         else{
           await click('#personal')

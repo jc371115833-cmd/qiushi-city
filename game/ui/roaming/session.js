@@ -1,4 +1,3 @@
-import { focusGame } from '../../platform/gameKeys'
 import { bindGuide } from './guide'
 import { setControlScheme } from '../../engine/controls.ts'
 import { consumeArrival } from '../../gameplay/travel.ts'
@@ -9,13 +8,14 @@ import { $, notify } from './widgets.js'
 
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
-  area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity,
-  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, explore, english = () => false,
+  area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
+  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
 }) {
   let entered = false
   const playing = () => entered
   const blocked = () => patrol.blocked()
   function leave() {
+    photo.close()
     clearTraveller()
     patrol.reset()
     missions.reset()
@@ -141,6 +141,7 @@ export function campusSession({
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return
     paused.close()
+    photo.close()
     profile.refresh()
     menu.restore()
     // Discard a local picker draft, never the live ride, race or play ID.
@@ -158,7 +159,7 @@ export function campusSession({
         if ($('#wide').checked) display.enter(true)
         else display.leave()
         resize()
-      } else focusGame($('#world'))
+      } else pointers.enter(!entered)
       stats?.enter(performance.now())
       entered = true
       rememberArea(area)

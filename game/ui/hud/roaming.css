@@ -31,15 +31,20 @@
   border-top-color: var(--qs-yellow);
 }
 
-#missionHub.tracking { border-left-color: var(--qs-mint) }
-#missionHub.tracking > i { color: var(--qs-mint) }
 #missionHub em { font-style: normal }
 #missionHub.tracking kbd { display: none }
+#missionHub.tracking strong { gap: 6px }
 #missionHub :is(b, em) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+#missionHub.tracking em {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
 }
 #time {
   position: relative;

@@ -1,4 +1,4 @@
-import {rng,clamp} from '../../math'
+import {rng} from '../../math'
 
 export const EAGLE_TARGET=12,EAGLE_TIME=18
 export const directionKeys:Record<string,number>={KeyW:0,KeyD:1,KeyS:2,KeyA:3,ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}
@@ -50,18 +50,5 @@ export class EagleRound {
   }
 }
 
-// Equivalent focal lengths for the sensor diagonal of a 35 mm camera.
-// Use the current frame aspect, including when the phone is rotated.
-const sensor=(aspect:number)=>Math.hypot(36,24)/2/Math.hypot(1,aspect)
-export const lensMm=(fov:number,aspect:number)=>sensor(aspect)/Math.tan(fov*Math.PI/360)
-export const lensAngle=(mm:number,aspect:number)=>Math.atan(sensor(aspect)/mm)*360/Math.PI
-export function changeLens(fov:number,aspect:number,dir:number,unlocked:boolean){
-  const current=lensMm(fov,aspect),limit=lensMm(20,aspect)
-  if(unlocked&&(fov<19.999||dir<0&&fov<=20)){
-    const stops=[limit,70,93,135,170,200].filter(n=>n>=limit).sort((a,b)=>a-b)
-    const next=dir<0?stops.find(n=>n>current+.1)??stops.at(-1)!:
-      stops.reverse().find(n=>n<current-.1)??limit
-    return next===limit?20:lensAngle(next,aspect)
-  }
-  return clamp(fov+dir*7,20,96)
-}
+// Existing clinic rules and their callers still expose the same earned lens.
+export {changeLens,lensAngle,lensMm} from '../../../../../engine/camera/lens'

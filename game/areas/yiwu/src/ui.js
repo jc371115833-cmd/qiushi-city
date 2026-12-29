@@ -1,5 +1,6 @@
 import { setupRoamingMap } from '../../../ui/map/roaming.js'
 import { $ } from '../../../ui/roaming/widgets.js'
+import { englishInstruction } from './navigator.js'
 import { doorNumbers, entryAliases, matchesEntry, programs, programsEn, roomName } from './rooms.js'
 import { compactStation, language, objectName, tr } from './language.js'
 import { decorated, launches } from './kiteRules.js'
@@ -12,9 +13,9 @@ const labels = {
   旅行: 'Travel', 跨校区旅行: 'Travel to another campus', 关闭地图: 'Close map', 返回: 'Back',
   关闭地点搜索: 'Close search', 查找地点: 'Find a place', 输入地点或别名: 'Place or alias', 收起: 'Close',
   '地名、别名或关键词': 'Place, alias or keyword', 直线距离: 'Distance',
-  '校园导览 · 点选快旅': 'Tap to travel', 查找楼宇或房间: 'School map number or name',
-  搜索楼宇或房间: 'School map number or name', '点楼名进楼 · 或前往门口': 'Enter or visit the door',
-  '选车后就近上车 · 行驶车辆临停 10 秒': 'Select a ride · Traffic stops for 10 s',
+  选择地点预览路线: 'Select to preview route', 查找楼宇或房间: 'School map number or name',
+  搜索楼宇或房间: 'School map number or name', 选择楼宇预览路线: 'Select to preview route',
+  '快旅到车旁 · 行驶车辆临停 10 秒': 'Travel to a ride · Traffic stops for 10 s',
   '校园地图，可拖动、缩放或点击标记': 'Campus map. Drag, zoom or tap a marker.',
   全部: 'All', 我: 'You', 目标: 'Goal', 载具: 'Rides', 放大: 'Zoom in', 缩小: 'Zoom out',
   我的位置: 'My location', 全图: 'Overview', 查看全程: 'Show route', 推荐地点: 'Suggested',
@@ -22,8 +23,13 @@ const labels = {
   换个地名或关键词试试: 'Try another name or keyword.', 出口: 'Exit', 门口: 'Door',
   驾驶中: 'In use', 已倒地: 'Fallen', 主车: 'Main', 超跑: 'Supercar',
   可接管: 'Take over', 单车: 'Bike', 停放: 'Parked',
-  自定义标记: 'Custom pin', 已标记: 'Marked', 标记: 'Mark', 取消标记: 'Clear pin',
-  快旅: 'Travel', 进楼: 'Enter', 手记目标: 'Passport stop',
+  自定义标记: 'Custom pin', 标记: 'Mark', 快旅: 'Travel', 进楼: 'Enter',
+  导航: 'Go', 稍后导航: 'Queue', 取消导航: 'End route', 取消个人导航: 'Clear queued route',
+  已到达: 'Arrived', 导航至: 'Route to', 任务结束后导航至: 'After this task, go to',
+  骑行: 'Cycle', 乘车: 'Drive', 步行: 'Walk', 到门口: 'To door', 路线: 'Route', 直线: 'Direct',
+  标记时位置: 'Last position', '仅导航到当前位置，车辆会继续行驶': 'This vehicle keeps moving',
+  '无安全路线 · 仅显示方位': 'No safe route · Bearing only', 目标位置不可用: 'Invalid destination',
+  切回地面视角后规划路线: 'Return to ground view', 出楼后规划路线: 'Go outside for directions',
   '拖动浏览 · 缩放查看细节 · 点地图选目的地': 'Drag to move · Zoom or tap to choose',
 }
 const translate = label => tr(label, labels[label] ?? label)
@@ -58,7 +64,7 @@ function bindLabels(atlas, update) {
   })
 }
 
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, kiteBest) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, navigation, kiteBest) {
   const guide = $('#guide')
   $('#help').onclick = () => guide.showModal()
   guide.querySelector('.close').onclick = () => guide.close()
@@ -78,10 +84,11 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else delete caption.dataset.building
   }
   const buildings = new Map(data.buildings.map(b => [b.name, b]))
-  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle }, {
+  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle, navigation }, {
     name: campus.name, stops, frame: campus.frame,
     get programs() { return language.english ? programsEn : programs },
     translate, bindLabels, compact: () => compact.matches,
+    instruction: info => language.english ? englishInstruction(info) : info,
     roomName(entry, x, z) {
       buildingCaption(language.english ? objectName(entry) : '')
       return roomName(entry, x, z)
@@ -103,7 +110,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       const places = document.getElementById('places')
       rows.forEach((row,i)=>{
         if (!launches.some(c=>c.stop===stops[row.index][6])) return
-        const button = places.children[i]
+        const button = places.querySelector('[data-row="' + i + '"]')
         button.classList.add('kiteStop')
         button.classList.toggle('kiteLit',row.seen)
         button.setAttribute('aria-description',row.hint)

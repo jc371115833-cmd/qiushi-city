@@ -2,6 +2,7 @@ import { donghaiFootprints } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { trailPath } from './towerTrail.js'
+import { createIslandNetwork, islandFrame, islandPinHeight, southRoads } from './navigation.js'
 import { setupRoamingMap } from '../../../ui/map/roaming.js'
 import { stops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
@@ -10,7 +11,9 @@ const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山�
 const island = {
   name: '舟山校区',
   stops,
-  frame: { x: 72, z: 0, size: 1056 },
+  frame: islandFrame,
+  network: createIslandNetwork,
+  pinHeight: islandPinHeight,
   programs, roomName, buildingName,
   footprints: donghaiFootprints,
   labels: [zhihaiDoor, STONE],
@@ -26,34 +29,7 @@ const island = {
       ],
       '#294842',
     )
-    for (const x of [-18, 12])
-      path(
-        [
-          [x, 324],
-          [x, 387],
-        ],
-        '#82999c',
-        10,
-      )
-    path(
-      [
-        [-65, 387],
-        [101, 387],
-        [101, 477],
-        [-65, 477],
-        [-65, 387],
-      ],
-      '#82999c',
-      9,
-    )
-    path(
-      [
-        [33, 387],
-        [33, 477],
-      ],
-      '#82999c',
-      9,
-    )
+    for (const road of southRoads) path(road.points, '#82999c', road.width)
   },
   landmarks(g, path) {
     g.fillStyle = '#82999c'
@@ -116,6 +92,6 @@ const island = {
   },
 }
 
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
-  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle }, island)
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, navigation) {
+  return setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle, navigation }, island)
 }

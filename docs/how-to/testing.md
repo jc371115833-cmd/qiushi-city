@@ -15,13 +15,21 @@
 | `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
 | `npm run build` | 先用 `npm run check` 检查公开区域、平台、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名、地图数据库与逐文件清单 |
 | `npm test` | 公共模块和各校区的无渲染模拟、地图和存档测试。用 `npm run test:area -- yuquan` 只跑一个区域，也可换成 `zhoushan`、`xixi`、`huajiachi`、`zhijiang`、`yiwu` 或 `haining`。可用 `npx tsx --test areas/yuquan/tests/session.test.ts` 重跑单个文件 |
-| `npm run test:routes` | 按登记表加载区域路线检查。玉泉从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准 |
+| `npm run test:routes` | 按登记表加载区域路线检查。玉泉从出生点及五个地标出发，分别检查步行、驾驶到每个目的地的净空和接驳。每种方式的路线数为 6 × `PLACES.length`，以本次输出的 `count` 为准。其余校区按实际碰撞与可达区域审查地标、楼宇和车辆附近的路线 |
 
 失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
 
 ## 多校区变更
 
-修改标题、摇杆、地图、暂停或键位时，运行 `npm run test:interface`。[各校界面回归](../../game/tests/interface.mjs)逐一打开已登记校区，模拟竖持手机默认横屏，检查地图楼宇和车辆、零结果搜索与键盘选点、旅行入口、暂停菜单和返回标题。调试时可在命令末尾追加 `-- zhoushan xixi` 限定校区。完整发布测试会在成品上重跑。
+修改标题、摇杆、地图、任务板、拍照、暂停或键位时，运行 `npm run test:interface`。[七校界面回归](../../game/tests/interface.mjs)逐校模拟竖持手机默认横屏，检查起点、楼宇和车辆列表、空搜索结果与键盘选点、导航时预览任务、取消导航、拍照、旅行和暂停返回。完整发布测试会在成品上重跑。调试时可限定校区。
+
+| 要查的问题 | 在 `game/` 运行 |
+| --- | --- |
+| 山地和双语入口的横屏菜单、任务与导航 | `npm run test:interface -- zhijiang yiwu` |
+| [取景回归](../../game/tests/photo.mjs)中的触屏与键盘、变焦、隐藏人物、重拍、JPG 和 PNG 下载、退出恢复 | `node tests/photo.mjs`。只测义乌可加 `yiwu`，其余校区同理 |
+| [档案](../../game/tests/profile.test.ts)与[形象](../../game/tests/identity.test.ts)迁移、跨页冲突、禁用存储 | `npx tsx --test tests/profile.test.ts tests/identity.test.ts` |
+| [大厅](../../game/tests/campus-entrance.mjs)与[捏脸编辑器](../../game/tests/avatar-studio.mjs)的取消、保存、昵称与造型数据保护 | `npm run test:browser -- entrance`，另用 `npm run release` 检查成品和离线入口 |
+| 海宁路网、书院灯影、湖桥映灯 | `npm run test:area -- haining`、`npm run test:browser -- haining:smoke` |
 
 改入口、平台或构建时，在常规验证外执行 `npm run test:expansion`。[演练脚本](../../game/tools/test-expansion.mjs)在临时目录模拟新增校区，检查预览、独立测试、打包、登记和移除。临时区域加入前和移除后的成品必须逐字节一致。带 `-- --browser` 时还实测校区切换菜单。临时区域不会进入本地 `release/` 或正式词典。具体接入方式见[新增校区](add-area.md)。
 
@@ -46,7 +54,12 @@ npm run test:browser -- --all
 
 默认跑玉泉 `smoke`、`touch`、`landscape`、`end` 和其他已登记 `smoke` 的公开区域。直接指定可用 `npm run test:browser -- yuquan:smoke zhoushan:smoke`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
 
-多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。[跨校往返](../../game/tests/campus-exchange.mjs)从窄屏菜单和空白档出发，取消一次骑行中的旅行，复核捏脸、天气、校时、书签与语言。用[玩家操作](../../game/tests/circuit-stops.mjs)完成义乌护照第一站、之江叶拓、舟山观测、西溪拾遗、华家池寻荷、玉泉正门照和海宁灯影。先在六校上色时接好金线，确认不能提前导出。再通过拼景前往海宁，验收三套纪念画。最后导入两张叶拓和三站放鸢成绩，复核「风与叶」。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。[窄屏点按检查](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验收 480、550、551、568、844 像素宽和旋转视图，实际打开帮助。统计版另核对各校区开关、暂停演出、重新同意后的会话及委托与自由计时的独立记录。跨校往返会检查骑行中止与开始使用同一次计时编号、义乌到访点和上报字段，确保语言和信件留在本地。浏览器仿真通过后仍需单独记录真机体验。
+多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs)在子路径加载 ZIP，并断网打开玉泉单文件版。重点核对以下场景。
+
+- [跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。
+- [四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。
+- [跨校往返](../../game/tests/campus-exchange.mjs)从窄屏菜单和空白档出发，取消一次骑行中的旅行，复核捏脸、天气、校时、书签与语言。用[玩家操作](../../game/tests/circuit-stops.mjs)完成义乌护照第一站、之江叶拓、舟山观测、西溪拾遗、华家池寻荷、玉泉正门照和海宁灯影。先在六校上色时接好金线，确认不能提前导出。再通过拼景前往海宁，验收三套纪念画。最后导入两张叶拓和三站放鸢成绩，复核「风与叶」。
+- [舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。[窄屏点按检查](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验收 480、550、551、568、844 像素宽和旋转视图，实际打开帮助。统计版另核对各校区开关、暂停演出、重新同意后的会话及委托与自由计时的独立记录。跨校往返会检查骑行中止与开始使用同一次计时编号、义乌到访点和上报字段，确保语言和信件留在本地。浏览器仿真通过后仍需单独记录真机体验。
 
 ## 启动与显示排障
 
@@ -88,12 +101,12 @@ npx tsx --test areas/yuquan/tests/athletics.test.ts areas/yuquan/tests/pingHall.
 - 地点与别名见 [places.ts](../../game/areas/yuquan/src/world/places.ts) 和 [directory.ts](../../game/areas/yuquan/src/navigation/directory.ts)。实景依据、未核实项和各处可重拍的机位在[地图校核](../map/README.md)。
 - 改委托时用 `npx tsx areas/yuquan/tools/pilot.ts race downhill cargo` 观察路线与耗时，再跑 `npm run test:browser -- end`。驾驶脚本只供诊断，不代替手动操作和带断言的测试。
 
-## 校园网预览脚本
+## 本机启动脚本
 
-单独改动[Windows 预览](../../求是之城-启动校园网分享.cmd)时，在 `game/` 执行 `python tools/test_campus_preview.py -v`。只使用 Python 标准库，在回环地址和随机端口测试模拟单文件、请求路径、主机名、压缩与重新打包。测试不会在校园网上分享。
+修改[Windows 启动脚本](../../求是之城-本机启动.cmd)后，双击检查浏览器是否打开当前源码。在 PowerShell 执行 `Get-NetTCPConnection -LocalPort 8765 -State Listen`，确认只有 `127.0.0.1`，按 Ctrl+C 后不再监听。缺少源码依赖时，用已打包的玉泉单文件复测。另在 `game/` 下执行 `python tools/test_campus_preview.py -v`，核对本机地址限制、请求路径、主机名、压缩与重新打包。
 
 ## 交付前
 
 - 纯文档修改按[维护约定](../README.md#维护这套文档)检查。修改检查脚本本身要跑完整 `npm run verify`。提交说明和历史区间按[协作流程](../../CONTRIBUTING.md#验证与提交)及[说明工具](develop-with-ai.md#工具怎样工作)核对。
 - 交付候选包时按[打包与验收步骤](deploy.md#构建和验收)运行 `npm run release`。[成品测试](../../game/tools/release-test.mjs)使用真实 ZIP 和断网单文件。另按[玩家指南](../player/guide.md)实走，覆盖完赛、主动退出、返回标题和刷新。常用尺寸为桌面 1440 × 850、手机竖屏 390 × 844 和横屏 844 × 390。另记实际设备覆盖范围。
-- [GitHub Actions](../../.github/workflows/verify.yml) 检查提交说明、依赖安装、校园网预览并运行 `npm run package:local`。随后用 Chromium 运行 `npm run test:privacy` 和 `node tools/release-test.mjs --smoke`，检查断网单文件及 ZIP 的各区启动。完整游玩验收仍需本地运行，CI 不部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。
+- [GitHub Actions](../../.github/workflows/verify.yml) 检查提交说明、依赖安装、本机预览并运行 `npm run package:local`。随后用 Chromium 运行 `npm run test:privacy` 和 `node tools/release-test.mjs --smoke`，检查断网单文件及 ZIP 的各区启动。完整游玩验收仍需本地运行，CI 不部署。到[运行历史](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)查看错误步骤。

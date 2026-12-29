@@ -5,11 +5,13 @@ import { createPaddler } from './paddling.js'
 import { TRACK_Y } from './stadium.js'
 import { WALK, incline, strideBlend, walkSpeed } from '../../../engine/physics/walking.ts'
 import { getControlScheme, moveAxes } from '../../../engine/controls.ts'
-import { interactionButtons, roamingControls } from '../../../engine/controls/roaming.ts'
+import { interactionButtons } from '../../../ui/hud/interaction'
+import { createRoamingPhoto } from '../../../ui/photo/roaming'
+import { bindRoamingActions } from '../../../ui/roaming/actions.js'
 import { RecoveryTrail } from '../../../engine/physics/recovery.ts'
 import { FixedClock } from '../../../engine/timing.ts'
 import { below, sameLevel, grade } from './garage.js'
-import { inDonghai } from './donghai.js'
+import { islandLand } from './navigation.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from '../../../ui/roaming/boost.js'
 import { createMissions } from './missions.js'
@@ -44,8 +46,7 @@ import { runScene } from '../../../ui/roaming/loop.js'
 import { trailStart } from './towerTrail.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from '../../../engine/scene/interiors.js'
-import { grounds, ground, inside, northCampusRoutes } from './grounds.js'
-import { inNorthPlaza } from './northGate.js'
+import { grounds, ground, northCampusRoutes } from './grounds.js'
 import { createBasketball } from '../../../ui/roaming/basketball.js'
 import { createSports } from '../../../engine/scene/sports.js'
 import { createWalker, moveWithCollisions } from '../../../engine/avatar/walker.js'
@@ -156,14 +157,14 @@ async function start() {
   let showedGateTip = false,
     speed = 0,
     run = false,
-    photo = false,
     lastMove = 0
   let selfie = null
   function endPortrait() {
-    if (!selfie) return
+    if (!selfie) return false
     selfie = null
     fill.intensity = 0
     $('#selfie').setAttribute('aria-pressed', 'false')
+    return true
   }
   $('#selfie').onclick = () => {
     if (leap.airborne) return
@@ -321,6 +322,10 @@ async function start() {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
+    return !!point
+  }, {
+    scene, colliders: kit.colliders, surfaceHeight, permitted,
+    read: () => ({ pos, vehicle: rides.vehicle, mode, room, deck, airborne: leap.airborne }),
   })
   function setPosition(p) {
     clearTraveller()
@@ -349,9 +354,6 @@ async function start() {
       if (kind === 'punch') velocity.multiplyScalar(0.1)
     }
   }
-  $('#wave').onclick = () => perform('wave')
-  $('#kick').onclick = () => perform('kick')
-  $('#punch').onclick = () => perform('punch')
   let vista = null
   const skipVista = $('#skipVista')
   function endVista() {
@@ -453,7 +455,6 @@ async function start() {
     if (leap.airborne) return
     if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
   }
-  rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
     let label = ''
     const allowed = mode !== 2 && !basketball.playing && !leap.airborne
@@ -490,13 +491,6 @@ async function start() {
       }
     })
   }
-  $('#full').onclick = async () => {
-    try {
-      await display.toggleFullscreen()
-    } catch {
-      notify('当前浏览器不支持全屏')
-    }
-  }
   $('#run').onclick = () => {
     $('#run').setAttribute('aria-pressed', (run = !run))
   }
@@ -510,8 +504,7 @@ async function start() {
     social.cancel()
     endPortrait()
   }
-  jumpButton.onclick = takeOff
-  $('#challenge').onclick = () => {
+  function challenge() {
     if (!rides.vehicle?.kayak || !active() || mode === 2) return
     clearInput()
     kayaking.challenge()
@@ -613,12 +606,7 @@ async function start() {
     return Math.max(0.1, max)
   }
   function permitted(x, z) {
-    return (
-      inside(x, z, data.boundary) ||
-      inDonghai(x, z) ||
-      inNorthPlaza(x, z) ||
-      (z >= 290 && z < 331 && x > -42 && x < 36)
-    )
+    return islandLand(data, x, z)
   }
   function update(dt, time, playing) {
     day.tick(playing ? dt : 0, missions.beaconActive || !!vista)
@@ -915,6 +903,7 @@ async function start() {
     basketball.draw(camera)
     kayaking.draw(camera, yaw)
     missions.update(dt, { pos, yaw, mode, room, near, deck, isNight, active: playing, airborne: leap.airborne })
+    map.mark(missions.goal, missions.active)
     if (vista) {
       vista.time += dt
       const t = vista.still ? .65 : T.MathUtils.smoothstep(vista.time, 0, 6)
@@ -987,62 +976,42 @@ async function start() {
     blocked: () => patrol.blocked(), stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
     setNight: () => day.tick(0, true), setBeacon: lighthouse.setBeacon,
   })
-  const apply = roamingControls({
-    active, keys, shortcuts, clear: clearInput,
+  const photo = createRoamingPhoto({
+    area, canvas, camera, hud, actor: walker.root, mode: () => mode, portrait: () => !!selfie,
+    stops, profile, clear: clearInput, notify,
+  })
+  const apply = bindRoamingActions({
+    active, keys, shortcuts, clear: clearInput, restoreView: endPortrait,
+    basketball, takeOff, perform, visitSide, interact, mount, recover,
+    boost, spawn, photo, display, challenge,
     mountTarget: () => {
       if (getControlScheme() !== 'legacy' || basketball.playing) return false
       rides.refresh(pos, mode, room)
       return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.canTalk(pos) && !near && !room
     },
-    intercept: (command) => {
-      if (vista && command !== 'photo') {
-        endVista()
-        return true
-      }
-      if (command === 'escape' && (selfie || hud.classList.contains('off'))) {
-        endPortrait()
-        hud.classList.remove('off')
-        return true
-      }
-      return false
-    },
-    release: () => basketball.release(),
-    commands: {
-      jump: () => basketball.playing ? basketball.press() : takeOff(),
-      boost: () => boost.activate(),
-      challenge: () => $('#challenge').click(),
-      pin: () => spawn.pin(),
-      wave: () => perform('wave'),
-      kick: () => perform('kick'),
-      punch: () => perform('punch'),
-      leftRoom: () => visitSide(0),
-      rightRoom: () => visitSide(1),
-      selfie: () => $('#selfie').click(),
-      interact, mount, reset: recover,
-      missions: () => $('#missionHub').click(),
-      map: () => $('#map').click(),
-      buildings: () => $('#buildings').click(),
-      garage: () => { $('#map').click(); $('#fleetTab').click() },
-      photo: () => { photo = true },
-      full: () => $('#full').click(),
-      hideHud: () => hud.classList.toggle('off'),
-      how: () => $('#help').click(),
+    intercept: command => {
+      if (!vista || command === 'photo') return false
+      endVista()
+      return true
     },
   })
-  $('#shot').onclick = () => apply('photo')
   const session = campusSession({
     area, anchors: { gate: 0, dock: 3, tower: 2 }, profile, spawn, missions, shortcuts, apply, day, stats,
-    clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map,
+    clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
     activity: () => basketball.playing ? '篮球将归还球场。' : kayaking.timing ? '出发将结束本次划艇计时。' : undefined,
   })
   if (import.meta.env.DEV && location.search.includes('inspect')) {
-    Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
+    Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, map, photo, apply, travelTo, mode: () => mode } })
   }
   runScene({
-    name: '舟山校区', clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
+    clock, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
+    render() {
+      map.assist(!hud.inert && !selfie && mode !== 2 && !vista)
+      render()
+    },
     update, drawMap, nearbyStop, stopped: () => stopped, entered: session.playing,
     cinematic: () => !!vista,
-    shutter() { const shot = photo; photo = false; return shot },
+    photo,
     ready() {
       const target = session.arrival()
       if (target !== null) return spawn.startAt(target)

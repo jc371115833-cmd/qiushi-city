@@ -1,3 +1,4 @@
+import { clickHud, expectMouse, releaseMouse } from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { startSession } from '../../../../tools/live.mjs'
@@ -62,7 +63,7 @@ async function play(browser,url,width,height,touch) {
   page.on('requestfailed',r=>logs.push(r.url()+' '+r.failure()?.errorText))
   page.on('response',r=>{ if (r.status()>=400) logs.push(r.url()+' '+r.status()) })
   page.setDefaultTimeout(90000)
-  const click = s => touch ? page.locator(s).tap() : page.locator(s).click()
+  const click = s => touch ? page.locator(s).tap() : clickHud(page.locator(s))
   const phase = name => page.locator('#kiteFlight[data-phase="'+name+'"]:visible').waitFor()
   const photo = async name => {
     if (!capture) return
@@ -99,14 +100,15 @@ async function play(browser,url,width,height,touch) {
     if (touch && width<height) await page.locator('#wide').uncheck()
     await click('#begin')
     await page.locator('#hud:not([inert])').waitFor()
+    if (!touch) await releaseMouse(page)
     const before = !touch && await passport()
     for (const site of touch ? [sites[width<height ? 0 : 1]] : sites) {
       if (!touch && site.key!=='bridge') await click('#time')
       await click('#map')
       assert.equal(await page.locator('#places button.kiteStop').count(),3)
-      const destination = '#places button:nth-child('+site.place+')'
+      const destination = '#places [data-row="'+(site.place-1)+'"]'
       assert.match(await page.locator(destination).getAttribute('title'),new RegExp(site.title))
-      await click(destination)
+      await click('#places [data-map-transfer="'+(site.place-1)+'"]')
       await page.locator('#kiteCue:not([hidden])').waitFor()
       await page.locator('#toast.show').waitFor({state:'hidden'})
       await photo(site.key+'-approach')
@@ -176,13 +178,19 @@ async function play(browser,url,width,height,touch) {
       await page.reload({waitUntil:'domcontentloaded'})
       await ready()
       await click('#begin')
+      await releaseMouse(page)
       await click('#map')
       assert.equal(await page.locator('#places button.kiteLit').count(),3)
-      assert.ok((await page.locator('#places button:nth-child(5)').getAttribute('title')).includes('Best '+completed.bridge))
-      await click('#places button:nth-child(5)')
+      assert.ok((await page.locator('#places [data-row="4"]').getAttribute('title')).includes('Best '+completed.bridge))
+      await click('#places [data-map-transfer="4"]')
       await walk(page,false,'w')
+      // Enter from a locked ground camera too. The modal flight must
+      // release it so pause, language and reel-in controls are reachable.
+      await page.keyboard.press('Backquote')
+      await expectMouse(page,true)
       await page.keyboard.press('e')
       await phase('ready')
+      await expectMouse(page,false)
       assert.equal(await page.locator('.kiteBrief strong').textContent(),'Best '+completed.bridge+' / 100')
       await page.keyboard.press('Escape')
       assert.deepEqual(await slot(),completed)

@@ -160,5 +160,5 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       model.rotation.set(0,Math.PI-g.facing,0,'YXZ')
     }
   }
-  return {animate,applyPortrait,staffAt}
+  return {animate,applyPortrait,model,staffAt}
 }

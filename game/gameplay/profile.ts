@@ -131,7 +131,7 @@ function migrate(get:typeof readLocal,home:Fields,journey:Journey,portrait:Portr
   }
 }
 
-function restore(raw:string|null|undefined,legacy:Portrait|null):PlayerState|undefined{
+function restore(raw:string|null|undefined,legacy:()=>Portrait|null):PlayerState|undefined{
   const data=decode(raw)
   if(data.version!==2||!index(data.revision,Number.MAX_SAFE_INTEGER-1))return
   const journey=readJourney(data.journey)
@@ -143,7 +143,7 @@ function restore(raw:string|null|undefined,legacy:Portrait|null):PlayerState|und
   return {
     version:2,revision:data.revision,choice:data.choice==='pending'||data.choice==='skipped'?data.choice:'shared',
     presets,...(readOutfit(data,journey)??outfit()),
-    portrait:Object.hasOwn(data,'portrait')?readPortrait(data.portrait):legacy,
+    portrait:Object.hasOwn(data,'portrait')?readPortrait(data.portrait):legacy(),
     ...preferences(data),journey,
   }
 }
@@ -180,13 +180,44 @@ function reconcile(base:PlayerState,local:PlayerState,remote:PlayerState,driftin
 }
 
 export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
-  let homeRaw=get('yuquan.v1.journal')
+  // Freeze successful first reads (including absent keys). Retrying a missed
+  // import must not turn an anchor created during play into an old outfit.
+  const sources=new Map<string,string|null>()
+  let incomplete=false
+  function first(key:string){
+    const seen=sources.get(key)
+    if(seen!==undefined)return seen
+    const value=get(key)
+    if(value===undefined)incomplete=true
+    else sources.set(key,value)
+    return value
+  }
+  let importedPortrait:Portrait|null|undefined
+  function legacy(){
+    if(importedPortrait!==undefined)return importedPortrait
+    const value=first(legacyPortraitKey)
+    if(value!==undefined)importedPortrait=decodeProfile(value)
+    return importedPortrait??null
+  }
+  let homeRaw=first('yuquan.v1.journal')
   const initial=decode(homeRaw)
   let home=homeReceipts(initial)
   const receipts=localReceipts(get,home)
   let previous=get(PROFILE_KEY)
-  const legacy=decodeProfile(get(legacyPortraitKey))
-  let base=restore(previous,legacy)??migrate(get,initial,receipts,legacy)
+  let base=restore(previous,legacy)??migrate(first,initial,receipts,legacy())
+  let pendingImport=incomplete
+  if(!pendingImport)sources.clear()
+  function snapshot(raw:string|null){
+    incomplete=false
+    if(raw!==null){
+      const stored=restore(raw,legacy)
+      if(stored&&pendingImport)stored.journey=mergeJourney(stored.journey,localReceipts(get))
+      return stored
+    }
+    if(!pendingImport)return base
+    const journal=decode(first('yuquan.v1.journal'))
+    return migrate(first,journal,localReceipts(get,homeReceipts(journal)),legacy())
+  }
   let state={...base,journey:mergeJourney(base.journey,receipts)}
   let drifting=false
   const listeners=new Set<()=>void>()
@@ -199,11 +230,11 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
   function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'='save'):SaveStatus{
     const write=operation!=='refresh'
     const raw=get(PROFILE_KEY)
-    if(raw===undefined){
+    const remote=raw===undefined?undefined:snapshot(raw)
+    if(raw===undefined||incomplete){
       state=candidate
       return 'blocked'
     }
-    const remote=raw===null?base:restore(raw,legacy)
     if(!remote||(previous!=null&&raw===null)||remote.revision<base.revision)return 'changed'
     if(operation==='choose'&&!sameOutfit(remote,base)&&!sameOutfit(remote,candidate))return 'changed'
     const next=reconcile(base,candidate,remote,drifting)
@@ -230,6 +261,12 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
     }else{
       previous=raw
       base=remote
+    }
+    // Until the import has been adopted, a rejected write must still
+    // retry it even if all its sources were readable on that attempt.
+    if(pendingImport){
+      pendingImport=false
+      sources.clear()
     }
     state=next
     if(write||state.clock===base.clock)drifting=false

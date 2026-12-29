@@ -87,7 +87,7 @@ export function bindLanguage(root) {
     field(el, 'title', title)
   }
   control('#clock', 'Time and weather')
-  control('#shot', 'Save photo (P)')
+  control('#shot', 'Camera (P)')
   control('#hudPause', 'Pause (Esc)')
   control('#personal', 'Character and starting point', 'Character and starting point ({character})')
   control('#full', 'Full screen')

@@ -1,3 +1,4 @@
+import {expectMouse,releaseMouse} from '../../../../tests/mouse.mjs'
 import {startSession} from '../../../../tools/live.mjs'
 import {readAreas} from '../../../../tools/areas.mjs'
 import {testEntrance} from '../../../../tests/campus-entrance.mjs'
@@ -19,10 +20,31 @@ async function checkDesktopInput({browser,base}){
       return [x,forward]
     })
     const yaw=()=>page.evaluate(()=>window.client.rig.yaw)
+    // Direct links can load before or after the browser's activation expires.
+    // In either case a free cursor must not steer the camera.
+    if(await page.evaluate(()=>!!document.pointerLockElement))await releaseMouse(page)
+    await expectMouse(page,false)
+    const initial=await yaw()
     await page.mouse.move(520,340)
+    await page.mouse.move(565,340)
+    assert.equal(await yaw(),initial)
+    await page.mouse.click(520,340)
+    await expectMouse(page,true)
     const before=await yaw()
     await page.mouse.move(690,365,{steps:7})
     assert.ok(Math.abs(await yaw()-before)>.1,'移动鼠标无需按住左键')
+    await page.keyboard.down('Alt')
+    await expectMouse(page,false)
+    const held=await yaw()
+    await page.mouse.move(610,330)
+    assert.equal(await yaw(),held)
+    await page.keyboard.up('Alt')
+    await expectMouse(page,true)
+    // A fast release can deliver both change notifications after re-lock.
+    await page.evaluate(()=>document.dispatchEvent(new Event('pointerlockchange')))
+    await expectMouse(page,true)
+    await page.keyboard.press('Alt')
+    await expectMouse(page,true)
     const after=await yaw()
     for(const [key,x,y] of [
       ['w',0,1],['a',-1,0],['s',0,-1],['d',1,0],
@@ -40,11 +62,30 @@ async function checkDesktopInput({browser,base}){
     await page.locator('#drive .gauge').waitFor({state:'hidden'})
     await page.keyboard.press('9')
     await page.locator('#life').waitFor()
+    await expectMouse(page,false)
     const paused=await yaw()
     await page.mouse.move(810,295)
     assert.equal(await yaw(),paused)
     await page.keyboard.press('Escape')
     await page.locator('#life').waitFor({state:'hidden'})
+    await page.mouse.click(650,340)
+    await releaseMouse(page)
+    const free=await yaw()
+    await page.mouse.move(720,340)
+    assert.equal(await yaw(),free)
+    // A denied request must leave the ordinary drag path usable.
+    await page.evaluate(()=>{
+      const canvas=document.getElementById('game')
+      canvas.requestPointerLock=()=>Promise.reject(new DOMException('Denied','NotAllowedError'))
+    })
+    await page.mouse.click(720,340)
+    await expectMouse(page,false)
+    await page.mouse.down()
+    await page.mouse.move(580,340,{steps:4})
+    await page.mouse.up()
+    assert.ok(Math.abs(await yaw()-free)>.1,'未获锁定许可时仍能按住拖动')
+    await expectMouse(page,false)
+    await page.evaluate(()=>{delete document.getElementById('game').requestPointerLock})
     await page.keyboard.press('u')
     await page.locator('#hud.hud-off').waitFor({state:'attached'})
     await page.keyboard.press('u')

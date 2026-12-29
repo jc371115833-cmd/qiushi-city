@@ -57,7 +57,7 @@
 }
 .passport h2 { margin-top: 2px }
 .passport section:focus { outline: none }
-.passport section button {
+.passport:where(:not(.task-modal)) section button {
   min-height: 41px;
   padding: 8px 14px;
   color: #185558;
@@ -66,12 +66,12 @@
   font-size: 13px;
   font-weight: 700;
 }
-.passport section button.primary {
+.passport:where(:not(.task-modal)) section button.primary {
   background: #11685f;
   color: white;
   box-shadow: 0 3px 6px #133a4a15;
 }
-.passport section button:disabled {
+.passport:where(:not(.task-modal)) section button:disabled {
   color: #526668;
   background: #f6f5ef;
   box-shadow: none;
@@ -80,9 +80,9 @@
   cursor: default;
 }
 @media (hover: hover) {
-  .passport section button:hover:enabled { color: white; background: #214d5f }
+  .passport:where(:not(.task-modal)) section button:hover:enabled { color: white; background: #214d5f }
 }
-.passport section button:focus-visible { outline: 3px solid #ed9d55; outline-offset: 1px }
+.passport:where(:not(.task-modal)) section button:focus-visible { outline: 3px solid #ed9d55; outline-offset: 1px }
 .passport p { color: #2b4c55; line-height: 1.6 }
 .passport small { font-size: 11px }
 .storyCover {
@@ -274,14 +274,49 @@
 .lightGrid .lit b { background: #fffce3; box-shadow: 0 0 12px 1px #fdbe42 }
 .lightTools { display: grid; gap: 10px; font-size: 14px }
 .lightTools output { color: #855323; font-size: 12px }
-#places b { text-align: left }
-#places em { display: block; font-size: 10px; font-style: normal; font-weight: 500; color: #416f77 }
-#places span { white-space: nowrap }
+/* Passport previews use the shared task layout. Preserve the original
+   paper cards and full ink stamps for each game and its result page. */
+.passport.task-modal [data-act="language"] {
+  background: #70e1bf14;
+  border-color: #70e1bf55;
+  color: var(--qs-mint);
+}
+.passport.task-modal [data-act="language"]:hover { background: #70e1bf29 }
+.passport .tb-cover > .globeArt {
+  inset: 50% 0 auto auto;
+  width: 37%;
+  height: auto;
+  z-index: 0;
+  opacity: .9;
+}
+.passport .tb-cover > div { max-width: 72% }
+.passport .tb-body .stamps li {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 9px 3px;
+  gap: 6px;
+  background: #ffffff06;
+  border-color: var(--qs-line);
+  text-align: center;
+}
+.passport .tb-body .stamps .collected {
+  background: #70e1bf10;
+  border-color: #70e1bf66;
+}
+.passport .tb-body .seal { grid-row: auto; margin: 0; height: 37px; width: 37px }
+.passport .tb-body .collected .seal { color: var(--qs-mint) }
+.passport .tb-body .stamps b { color: var(--qs-paper); font-size: 13px; overflow-wrap: anywhere }
+.passport .tb-body .stamps small { display: block; letter-spacing: 0; margin-top: 2px }
+.passport .tb-body .stamps small, .passport .tb-body .trial strong { color: var(--qs-muted) }
+.passport .tb-body .trial button { border-radius: 8px }
+@container tasks (max-width: 730px) {
+  .passport .tb-actions button { min-width: 0; padding-inline: 7px; font-size: 12px }
+  .passport .tb-actions button svg { display: none }
+}
 @media(max-width: 575px), (max-height: 520px) {
   .passport { padding: 13px 15px; border-radius: 15px }
   .passport .bar { margin-bottom: 8px }
   .passport h2 { font-size: 18px }
-  .passport section button { padding: 7px 9px; font-size: 12px; min-height: 37px }
+  .passport:where(:not(.task-modal)) section button { padding: 7px 9px; font-size: 12px; min-height: 37px }
   .passport p { font-size: 12px }
   .passport small { font-size: 10px }
   .passport .trial button { padding: 4px; font-size: 11px }
@@ -337,7 +372,7 @@
   .messageCard > small { float: right }
   .messageCard .sender { margin-bottom: 3px }
   .passport .bar small { display: none }
-  .passport section button { min-height: 32px }
+  .passport:where(:not(.task-modal)) section button { min-height: 32px }
   .stamps li { grid-template-columns: auto 1fr; padding: 7px }
   .stamps li .seal { grid-row: 1 / 3 }
   .stamps li strong { grid-column: 1 / 3; margin-top: 2px }
@@ -406,7 +441,7 @@
   }
 }
 /* Like the map, a native passport follows the logical play orientation. */
-#stage.rotated ~ .passport[open] {
+#stage.rotated ~ .passport:not(.task-modal)[open] {
   position: fixed;
   margin: 0;
   inset: 50% auto auto 50%;

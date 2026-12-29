@@ -130,11 +130,11 @@ async function check(browser,url,width,height,touch) {
         assert.equal(await saved(),null)
       }
       await respond()
-      await page.locator('#missionHub.walking b').filter({hasText:'2/2'}).waitFor()
+      await page.locator('#missionHub.walking time').filter({hasText:'2/2'}).waitFor()
       if (!touch && !i) {
         assert.deepEqual(await saved(),{pending:{hall:0},finished:{}})
         await press('m')
-        await click('#places button:nth-child(3)')
+        await click('#places [data-map-transfer="2"]')
         await page.locator('#missionHub:not(.walking)').waitFor()
         assert.deepEqual((await saved()).finished,{})
         await page.reload({waitUntil:'domcontentloaded'})
@@ -143,7 +143,7 @@ async function check(browser,url,width,height,touch) {
         await action('walks')
         assert.match(await page.locator(route(t.id)).textContent(),/Resume/)
         await click(route(t.id))
-        await page.locator('#missionHub.walking b').filter({hasText:'2/2'}).waitFor()
+        await page.locator('#missionHub.walking time').filter({hasText:'2/2'}).waitFor()
       } else await cue(t.id==='tower' ? /arches|wait right here/ : /windows|wait right here/)
       await walk(page,touch,'w',t.finish)
       await fits('#action')

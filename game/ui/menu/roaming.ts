@@ -1,3 +1,4 @@
+import {gameKey} from '../../platform/gameKeys'
 // The same SVG is a favicon. Always reuse the emitted asset, independent
 // of the order in which Vite processes HTML and the wardrobe preview.
 import tower from '../../assets/tower.svg?no-inline'
@@ -128,12 +129,13 @@ export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>voi
   }
   panel.addEventListener('keydown',event=>{
     if(!panel.hasAttribute('data-cover')||skipShortcut(event)||event.repeat)return
-    if(['Enter','NumpadEnter','Space'].includes(event.code)&&!(event.target instanceof HTMLButtonElement)){
+    const code=gameKey(event)
+    if(['Enter','NumpadEnter','Space'].includes(code)&&!(event.target instanceof HTMLButtonElement)){
       event.preventDefault()
       play.click()
       return
     }
-    const command=keyAction(event.code)
+    const command=keyAction(code)
     if(!command||!['character','travel','how','weather','full'].includes(command))return
     event.preventDefault()
     event.stopPropagation()

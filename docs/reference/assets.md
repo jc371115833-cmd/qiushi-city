@@ -8,18 +8,18 @@
 
 ## 海宁国际校区
 
-[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路预览](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁场景加载。新增书院庭院、湖桥、石面纹理、灯影、荷花、桥孔倒影、荷灯与地图为程序绘制。桥面复用 Concrete031 的法线和粗糙度，树木复用[近景树](../../game/engine/scene/landscape.js)与[远景林带](../../game/engine/scene/forest.js)。绘制依据和游戏化处理见[海宁分册](../map/haining.md)。
+[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路模型](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁场景加载。新增书院庭院、湖桥、石面纹理、灯影、荷花、桥孔倒影、荷灯与地图为程序绘制。桥面复用 Concrete031 的法线和粗糙度，树木复用[近景树](../../game/engine/scene/landscape.js)与[远景林带](../../game/engine/scene/forest.js)。绘制依据和游戏化处理见[海宁分册](../map/haining.md)。
 
 ## 随游戏使用的资源
 
-[sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行。网页版各校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
+[sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行，在 [PR #14](https://github.com/jc371115833-cmd/qiushi-city/pull/14) 和 [PR #15](https://github.com/jc371115833-cmd/qiushi-city/pull/15) 中接入海宁与七校拼景，扩展之江和义乌活动。网页版各校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
 
 | 资源 | 来源和处理 |
 | --- | --- |
 | [角色与头像](../../game/assets/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
 | [天空与地表纹理](../../game/assets/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 
-[选角界面](../../game/ui/world.ts)从十二张 JPEG 头像中选择预览。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。玉泉的[玩家角色](../../game/areas/yuquan/src/art/people/playerVisual.ts)在进入游戏后按需加载模型，轻量画质、加载失败或单文件版使用程序化人物。两种显示方式沿用同一份造型选择。
+[选角界面](../../game/ui/world.ts)从十二张 JPEG 头像中选择预览。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。玉泉的[玩家角色](../../game/areas/yuquan/src/art/people/playerVisual.ts)在进入游戏后按需加载模型，轻量画质、加载失败或单文件版使用程序化人物。两种显示方式沿用同一份造型选择。[形象工作室](../../game/ui/avatar/studio.ts)通过[五官参数](../../game/platform/faceFit.ts)调整人物，预设头像仍作基础面容预览。
 
 ### 玉泉校区
 

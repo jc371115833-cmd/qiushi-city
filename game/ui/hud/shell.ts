@@ -24,7 +24,7 @@ export function hudShell(slots: HudSlots) {
   const { map } = slots
   return `
     <div class="top-left">
-      ${slots.task}
+      <div class="hud-objectives">${slots.task}</div>
       ${slots.alerts ?? ''}
     </div>
     <header class="hud-tools">

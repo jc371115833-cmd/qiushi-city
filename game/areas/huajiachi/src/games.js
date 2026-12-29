@@ -1,3 +1,4 @@
+import { gameKey } from '../../../platform/gameKeys.ts'
 import { flight, pondGame } from './gameRules.js'
 
 const leaf = (x, y, angle, size, color) => `
@@ -183,7 +184,7 @@ export function playPond(area, level, story, finish) {
   }
   area.querySelector('.snap').onclick = area.querySelector('.lilyPond').onclick = snap
   area.onkeydown = (e) => {
-    if (e.code !== 'Space') return
+    if (gameKey(e) !== 'Space') return
     e.preventDefault()
     if (!e.repeat) snap()
   }

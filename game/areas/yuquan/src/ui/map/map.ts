@@ -1,6 +1,6 @@
 import {drawingContext} from '../../../../../platform/drawing'
 import {MapSurface} from '../../../../../ui/map/surface'
-import {bg,ink,paper,lime,line,marker,label,selection,miniNorth,destination,player} from '../../../../../ui/map/render'
+import {bg,ink,paper,lime,line,marker,label,selection,miniNorth,destination,player,routeLine} from '../../../../../ui/map/render'
 import {HOSPITAL,serviceBlock,inpatientBlock} from '../../world/buildings/clinic'
 import {atrium,flow,link} from '../../world/buildings/westLabs'
 import {cartMarkers,coverage} from './patrolRadar'
@@ -294,23 +294,8 @@ export class Cartography extends MapSurface{
     if(game.heatLevel)coverage(c,game,pt,k)
     const preview=!small&&this.select&&!game.active&&!game.parcels&&this.preview.length>1
     const route=preview?this.preview:game.route
-    if(route.length>1){
-      line(c,[pt(p),...route.slice(1).map(pt)]);c.strokeStyle='#263946';c.lineWidth=small?6:7;c.lineJoin='round';c.stroke()
-      if(preview)c.setLineDash([6.6,3.45])
-      c.strokeStyle='#ffdb55';c.lineWidth=small?3:3.1;c.stroke()
-      c.setLineDash([])
-    }
-    if(!small){
-      const walk=preview?this.previewWalk:game.changeAtGate?game.walkAfterGate:[]
-      if(walk.length>1){
-        line(c,walk.map(pt));c.strokeStyle=ink;c.lineWidth=6;c.stroke()
-        c.setLineDash([2.4,3.3]);c.strokeStyle=lime;c.lineWidth=3.3;c.stroke();c.setLineDash([])
-        const [x,z]=pt(walk[0])
-        marker(c,x,z,6.6,lime,ink,2)
-        label(c,'下车步行',x,z-18,'#93f9d5',12)
-        marker(c,...pt(walk[walk.length-1]),5.3,lime,ink,2)
-      }
-    }
+    const walk=preview?this.previewWalk:game.changeAtGate?game.walkAfterGate:[]
+    routeLine(c,pt,p,route,walk,small,!!preview)
     if(!small||!game.heatLevel)for(let i=0;i<SEALS.length;i++){
       const v=vec(SEALS[i])
       if(near(v)&&!game.journal.seals.includes(i)&&(small||k>1.26))marker(c,...pt(v),small?2.76:3.2,'#ffba3b',ink,1.16)

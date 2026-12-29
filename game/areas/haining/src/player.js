@@ -6,13 +6,37 @@ import { byId, distance, places } from './places.js'
 import { localPoint, streets } from './streets.js'
 import { metres } from './model.js'
 import { lamps } from './light.js'
+import { navigation, waypoint } from './navigation.js'
 
 export function visitor(scene, kit, ground, walker, profile, route, onVisit, notify) {
   const { social, cycles } = streets(scene, walker, kit, ground)
   const pos = walker.root.position, leap = createJump()
+  const navigator = navigation(route, (name) => notify('已到达 · ' + name))
   let vx = 0, vz = 0, facing = 0, speed = 0, signature = '', refresh = 0
   const p = {
-    x: 0, z: 0, yaw: 0, pitch: 0, view: 0, bike: null, goal: null, route: [], leap, social,
+    x: 0, z: 0, yaw: 0, pitch: 0, view: 0, bike: null, leap, social, navigator,
+    portrait: null, distance: 3, elevation: 52,
+    get goal() { return navigator.personal?.site ?? null },
+    selfie() {
+      if (p.portrait) { p.portrait = null; return }
+      if (p.bike || leap.airborne) return notify('下车站稳后再拍人像')
+      p.portrait = { angle: facing, tilt: 0.05, distance: 1.25 }
+    },
+    turn(dx, dy) {
+      if (p.portrait) {
+        p.portrait.angle += dx
+        p.portrait.tilt = T.MathUtils.clamp(p.portrait.tilt + dy, -0.42, 0.58)
+      } else {
+        p.yaw += dx
+        p.pitch = T.MathUtils.clamp(p.pitch - dy, -1.15, 0.83)
+      }
+    },
+    zoom(delta) {
+      const factor = Math.exp(T.MathUtils.clamp(delta * 0.0015, -0.45, 0.45))
+      if (p.portrait) p.portrait.distance = T.MathUtils.clamp(p.portrait.distance * factor, 0.65, 2.4)
+      else if (p.view === 2) p.elevation = T.MathUtils.clamp(p.elevation * factor, 18, 124)
+      else if (p.view === 0) p.distance = T.MathUtils.clamp(p.distance * factor, 0.85, 6.5)
+    },
     avatar() {
       const { look, face, portrait } = profile
       const next = JSON.stringify([look, face, portrait])
@@ -27,14 +51,13 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     stop() {
       if (p.bike) cycles.exit(p.bike, true)
       p.bike = null
-      p.goal = null
-      p.route = []
+      p.guide(null)
+      p.portrait = null
       leap.reset()
       p.freeze()
     },
     guide(target) {
-      p.goal = target
-      p.route = target ? route(p, target, !!p.bike) : []
+      navigator.set(target ? waypoint(target) : null)
     },
     travel(target) {
       p.stop()
@@ -74,7 +97,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         return
       }
       const bike = p.nearBike()
-      if (!bike || !cycles.enter(bike)) { notify('靠近单车，或在地图中选择「单车」'); return }
+      if (!bike || !cycles.enter(bike)) { notify('靠近单车，或在地图中选择「找车」'); return }
       const destination = p.goal?.bike === bike ? null : p.goal
       p.stop()
       p.bike = bike
@@ -106,6 +129,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         speed = 0
       } else {
         const power = Math.hypot(forward, x)
+        if (power > 0.04) p.portrait = null
         const angle = p.yaw + Math.atan2(x, forward)
         const dx = Math.sin(angle), dz = -Math.cos(angle)
         const grade = ground.height(p.x + dx * 0.5, p.z + dz * 0.5) - ground.height(p.x - dx * 0.5, p.z - dz * 0.5)
@@ -128,12 +152,6 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       refresh -= dt
       if (refresh > 0) return
       refresh = 0.32
-      if (p.goal && !leap.airborne && !p.route.some((step) => step.dismount) && distance(p, p.goal) < 1.7 && ground.clear(p, p.goal)) {
-        notify('已到达 · ' + p.goal.short)
-        p.goal = null
-        p.route = []
-      }
-      if (p.goal && (!p.route.length || distance(p.route[0], p) > 1.7)) p.guide(p.goal)
       if (!leap.airborne) {
         for (const stop of places) if (distance(p, stop) < 1.9 && ground.clear(p, stop)) onVisit(stop.id)
       }
@@ -142,13 +160,27 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       const horizontal = Math.cos(p.pitch)
       const dir = { x: Math.sin(p.yaw) * horizontal, y: Math.sin(p.pitch), z: -Math.cos(p.yaw) * horizontal }
       const eye = { x: p.x, z: p.z, y: (pos.y + 1.52 + leap.lift) / metres }
-      let first = p.view === 1
-      if (p.view === 2) {
-        const r = 24
-        camera.position.set(pos.x - dir.x * r, pos.y + 52, pos.z - dir.z * r)
+      let first = !p.portrait && p.view === 1
+      if (p.portrait) {
+        const { angle, tilt, distance } = p.portrait
+        const r = distance / metres
+        const goal = { x: p.x + Math.sin(angle) * r, z: p.z - Math.cos(angle) * r, y: eye.y + tilt * r }
+        const scale = ground.tether(eye, goal)
+        if (scale * distance < 0.45) {
+          p.portrait = null
+          notify('面前空间不足，请走到开阔处再拍人像')
+          return p.draw(dt, camera)
+        }
+        camera.position.set((p.x + (goal.x - p.x) * scale) * metres, (eye.y + tilt * r * scale) * metres,
+          (p.z + (goal.z - p.z) * scale) * metres)
+        camera.lookAt(pos.x, eye.y * metres, pos.z)
+      } else if (p.view === 2) {
+        const r = 24 * p.elevation / 52
+        camera.position.set(pos.x - dir.x * r, pos.y + p.elevation, pos.z - dir.z * r)
         camera.lookAt(pos.x, pos.y, pos.z)
       } else {
-        const goal = { x: p.x - dir.x * 3, z: p.z - dir.z * 3, y: eye.y + 0.75 - dir.y * 3 }
+        const r = p.distance
+        const goal = { x: p.x - dir.x * r, z: p.z - dir.z * r, y: eye.y + 0.75 - dir.y * r }
         const scale = first ? 0 : ground.tether(eye, goal)
         if (scale < 0.19) first = true
         const t = first ? 0 : scale
@@ -156,11 +188,13 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
           (eye.y + (goal.y - eye.y) * t) * metres, (p.z + (goal.z - p.z) * t) * metres)
         camera.lookAt((eye.x + dir.x * 2.35) * metres, (eye.y + dir.y * 2.35) * metres, (eye.z + dir.z * 2.35) * metres)
       }
+      const fov = p.portrait ? 31 : 56
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
       walker.update(dt, speed, facing, first, null, p.bike, null, null, leap)
       camera.updateMatrixWorld()
       social.update(dt, camera)
     },
-    jump() { if (!p.bike) leap.launch(pos.y, false) },
+    jump() { if (!p.bike) { p.portrait = null; leap.launch(pos.y, false) } },
     greet() {
       if (!social.canTalk(pos)) return false
       social.react(social.volunteer, 'wave', pos)

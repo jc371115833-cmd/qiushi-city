@@ -73,34 +73,3 @@ export function survey(camera, canvas, done) {
     get active() { return !!controls },
   }
 }
-
-export function trail(scene, ground) {
-  const dots = new T.InstancedMesh(new T.SphereGeometry(0.1, 7, 5),
-    new T.MeshBasicMaterial({ toneMapped: false }), 72)
-  dots.frustumCulled = false
-  scene.add(dots)
-  const matrix = new T.Matrix4(), walk = new T.Color(0xffcf53), ride = new T.Color(0x71e4ff)
-  let path, cycling
-  return (line, visible, riding = false) => {
-    dots.visible = visible && !!line.length
-    if (!dots.visible || line === path && cycling === riding) return
-    path = line
-    cycling = riding
-    let n = 0, step = 1, colour = riding ? ride : walk
-    for (let i = 1; i < line.length && n < 72; i++) {
-      const a = line[i - 1], b = line[i], dx = b.x - a.x, dz = b.z - a.z
-      if (a.dismount) colour = walk
-      const distance = Math.hypot(dx, dz)
-      while (step < distance && n < 72) {
-        const x = a.x + dx * step / distance, z = a.z + dz * step / distance
-        dots.setColorAt(n, colour)
-        dots.setMatrixAt(n++, matrix.makeTranslation(x * metres, ground.height(x, z) * metres + 0.19, z * metres))
-        step += 0.9
-      }
-      step -= distance
-    }
-    dots.count = n
-    dots.instanceMatrix.needsUpdate = true
-    if (dots.instanceColor) dots.instanceColor.needsUpdate = true
-  }
-}

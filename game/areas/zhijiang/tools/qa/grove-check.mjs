@@ -1,3 +1,4 @@
+import {clickHud} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 
@@ -11,7 +12,7 @@ async function visit(touch){
   page.on('console',m=>{
     if(/Shader Error|VALIDATE_STATUS|INVALID_FRAMEBUFFER|WebGL: INVALID_|GL_INVALID_/.test(m.text()))errors.push(m.text())
   })
-  const click=s=>touch?page.locator(s).tap():page.locator(s).click()
+  const click=s=>touch?page.locator(s).tap():clickHud(page.locator(s))
   const key=k=>page.keyboard.press(k)
   const screenshot=async name=>{
     if(process.env.QIUSHI_SCENERY==='1')await page.screenshot({path:'artifacts/zj-leaf-'+width+'-'+name+'.jpg',quality:94})
@@ -86,20 +87,20 @@ async function visit(touch){
     assert.equal(await percent(),beforeTurn)
     await page.setViewportSize({width:390,height:844})
   }
-  await click('.close')
+  await click('#panel .close')
   await board.waitFor({state:'detached',timeout:8000})
   assert.equal((await book()).leaves,undefined)
   await click('#action');await rub('sweetgum')
   assert.deepEqual((await book()).leaves,['sweetgum'])
   await click('#leafNext')
   assert.equal(await page.locator('#mapTheme').inputValue(),'古树寻访')
-  assert.equal(await page.locator('#places button:visible').count(),2)
+  assert.equal(await page.locator('#places button[data-row]:visible').count(),2)
   assert.match(await page.locator('#map-box strong').innerText(),/三号楼古樟/)
   await screenshot('route')
   await click('#pin')
-  await page.locator('#quest.guiding').filter({hasText:'三号楼古樟'}).waitFor()
+  await page.locator('.hud-route').filter({hasText:'三号楼古樟'}).waitFor()
   if(touch)await page.setViewportSize({width:844,height:390})
-  await click('#minimap')
+  await click('#map')
   await click('#places [data-id="camphor"]')
   await click('#travel')
   await label('香樟')
@@ -116,12 +117,13 @@ async function visit(touch){
   await click('#leafIndex')
   await screenshot('index')
   assert.equal(downloads,1)
-  await click('.close')
+  await click('#panel .close')
   await page.reload({waitUntil:'domcontentloaded'})
   await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
   await click('#begin')
   await key('j')
-  await page.locator('#grove').filter({hasText:'2 / 2'}).waitFor()
+  await page.locator('[data-task-pick=grove]').filter({hasText:'2 / 2'}).waitFor()
+  await click('[data-task-pick=grove]')
   await click('#grove')
   await page.locator('#saveTrees').waitFor()
   assert.equal(await page.locator('.pressed-leaf').count(),2)

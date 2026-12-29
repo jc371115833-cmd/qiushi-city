@@ -1,3 +1,4 @@
+import {releaseMouse} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {photographDragonfly} from '../pond.mjs'
 import {startSession} from '../../../../tools/live.mjs'
@@ -10,6 +11,7 @@ try{
   page.setDefaultTimeout(90000)
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.locator('#begin').click()
+  await releaseMouse(page)
   const action=name=>page.locator('#adventureBoard [data-act="'+name+'"]')
   assert.equal(await page.locator('#missionHub kbd').textContent(),'J')
   await page.locator('#missionHub').click()
@@ -30,6 +32,7 @@ try{
   // A new page must still show the collected stamps and allow card export.
   await page.reload({waitUntil:'domcontentloaded'})
   await page.locator('#begin').click()
+  await releaseMouse(page)
   await page.locator('#missionHub').click()
   const download=page.waitForEvent('download')
   await action('card').click()

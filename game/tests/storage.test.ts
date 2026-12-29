@@ -31,6 +31,22 @@ test('denied storage and invalid JSON are recoverable without writing a differen
   assert.equal(slot.save({x:1}),'ok')
 })
 
+test('首读受限后只允许在确认空键时补存，已有内容留给原页面',()=>{
+  for(const prior of [null,'','{"other":4}']){
+    let raw:string|null|undefined, writes=0
+    const record=openSlot('test',()=>raw,(_,next)=>{raw=next;writes++;return true})
+    assert.equal(record.initial,undefined)
+    assert.equal(record.save({n:1}),'blocked')
+    raw=prior
+    assert.equal(record.retry({n:2}),prior===null?'ok':'changed')
+    assert.equal(raw,prior??'{"n":2}')
+    assert.equal(writes,prior===null?1:0)
+    raw='{"peer":3}'
+    assert.equal(record.save({n:4}),'changed')
+    assert.equal(raw,'{"peer":3}')
+  }
+})
+
 test('a write must survive readback before a traveller may leave',()=>{
   let current:string|null=null
   const lost=openSlot('a',()=>current,()=>true)

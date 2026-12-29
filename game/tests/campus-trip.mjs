@@ -1,3 +1,4 @@
+import {releaseMouse} from './mouse.mjs'
 import {checkToolbar} from './compact-toolbar.mjs'
 import assert from 'node:assert/strict'
 import {chooseArea} from '../tools/live.mjs'
@@ -69,6 +70,7 @@ export async function testTrip(session){
   assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
   assert.equal(await journal(),before)
   await checkJump(page)
+  await releaseMouse(page)
   await page.locator('#personal').click()
   // A draft is not a committed change, even after a cached round trip.
   await page.locator('#faces [data-face="0"]').click()

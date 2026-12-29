@@ -1,3 +1,4 @@
+import {clickHud} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {startSession} from '../../../../tools/live.mjs'
@@ -15,7 +16,7 @@ async function visit(touch){
   page.on('console',m=>{
     if(/Shader Error|VALIDATE_STATUS|INVALID_FRAMEBUFFER|WebGL: INVALID_|GL_INVALID_/.test(m.text()))errors.push(m.text())
   })
-  const click=s=>touch?page.locator(s).tap():page.locator(s).click()
+  const click=s=>touch?page.locator(s).tap():clickHud(page.locator(s))
   const key=s=>page.keyboard.press(s)
   const paper=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zhijiang.journal.1')).paper)
   const screenshot=async name=>{
@@ -33,11 +34,12 @@ async function visit(touch){
     await click('[data-spawn="clock"]')
     if(touch)await page.uncheck('#wide')
     await click('#begin')
-    await page.locator('#quest').waitFor()
+    await page.locator('#missionHub').waitFor()
   }
   async function journal(){
-    if(touch)await click('#quest')
+    if(touch)await click('#missionHub')
     else await key('j')
+    await click('[data-task-pick=paper]')
     await click('#paper')
   }
   async function speak(name){
@@ -116,8 +118,8 @@ async function visit(touch){
     await start()
     await journal()
     await click('#paperGuide')
-    await page.locator('#quest.guiding').filter({hasText:'山窗报摊'}).waitFor()
-    await click('#minimap')
+    await page.locator('.hud-route').filter({hasText:'山窗报摊'}).waitFor()
+    await click('#map')
     await click('#places [data-id="press"]')
     await click('#travel')
     await speak('乔禾')
@@ -125,7 +127,7 @@ async function visit(touch){
     await click('#pitch-promptbook')
     await click('#paperMap')
     assert.equal(await page.locator('#mapTheme').inputValue(),'山窗校刊')
-    assert.equal(await page.locator('#places button:visible').count(),3)
+    assert.equal(await page.locator('#places button[data-row]:visible').count(),3)
     assert.match(await page.locator('#map-box strong').innerText(),/排练记录台/)
     await click('#travel')
     await speak('闻夏')
@@ -134,7 +136,7 @@ async function visit(touch){
     await click('#changeQuestion')
     await click('#ask-1')
     assert.deepEqual((await paper()).draft,{topic:'promptbook',reply:1})
-    if(touch)await click('.close')
+    if(touch)await click('#panel .close')
     else await key('Escape')
     await start()
     await journal()
@@ -158,7 +160,7 @@ async function visit(touch){
     await fit('archive')
     const both=await paper()
     assert.equal(both.issues.length,2)
-    await click('.close')
+    await click('#panel .close')
     await page.locator('#action').filter({hasText:'找乔禾'}).waitFor()
     await screenshot('rack')
     await start()
@@ -169,7 +171,7 @@ async function visit(touch){
     await click('#backPress')
     await click('#read-promptbook')
     assert.match(await page.locator('.press-sheet canvas').getAttribute('aria-label'),/最后一把折椅/)
-    await click('.close')
+    await click('#panel .close')
     await page.locator('#hud:not([inert])').waitFor()
     console.log(viewport.width,'报摊寻路、采访换题、草稿续编、取景、排版、付印、撤稿与双刊重读通过')
   }catch(error){

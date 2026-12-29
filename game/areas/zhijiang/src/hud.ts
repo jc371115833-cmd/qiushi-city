@@ -1,55 +1,161 @@
+import {keyLabel,type GameAction} from '../../../engine/controls'
+import {createTracker,showDirections} from '../../../ui/hud/directions'
+import {interactionButtons} from '../../../ui/hud/interaction'
+import {bindTouchHud,roamingHudSlots} from '../../../ui/hud/roaming'
+import {gauge,hudShell,updateClock} from '../../../ui/hud/shell'
 import {icon} from '../../../ui/icons'
-import {hudShell,updateClock} from '../../../ui/hud/shell'
-import {keyLabel} from '../../../engine/controls'
-import {times} from './campus'
+import {nearbyTree} from './grove'
+import {dist,nearConsole,places,race,times} from './campus'
 import type {Game} from './game'
-import './hud.css'
+import {goalIds} from './journal'
+import {atHouse} from './sketches'
+import type {Navigation} from './navigation'
 
 export function get<E extends HTMLElement=HTMLElement>(id:string){return document.getElementById(id) as E}
-const tool=(key:string,symbol:string,label:string)=>`<button class="tool" data-key="${key}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
+const write=(node:HTMLElement,text:string)=>{if(node.textContent!==text)node.textContent=text}
 
-export function makeHud(game:Game,mobile:boolean){
-  get('stage').classList.toggle('touch',mobile)
-  get('hud').innerHTML=hudShell({
-    task:`<button id="quest" class="hud-task"><i>${icon('flag',26)}</i>
-      <div><strong></strong><small></small><small id="rideInfo" aria-live="polite" hidden></small></div></button>`,
-    timeControl:`<button data-key="t" id="period"></button>`,
-    scoreLabel:'已到访的之江站点',
-    photo:'data-key="p"',pause:'data-key="escape"',
-    map:{button:'id="minimap"',canvas:'mini',caption:'id="location" data-key="m"',
-      credit:'<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>'},
-    scene:'<div id="keys"></div>',
-    interactions:`<div class="hud-context">
-      <div id="indoor" hidden><button id="toDesk" data-key="g"></button><button data-key="b">出楼</button></div>
-      <button id="action" hidden><kbd></kbd><span></span></button>
+function nearby(game:Game){
+  let closest=places[0]
+  for(const p of places)if(dist(p,game)<dist(closest,game))closest=p
+  return closest.name+'附近'
+}
+
+// Keep the same E priority as act(). When both targets are present the
+// separate F/touch button still reaches the bicycle.
+function interaction(game:Game){
+  if(game.inVehicle)return ''
+  if(game.atCounter)return game.atCounter.action
+  if(game.room)return '离开'+game.room.name
+  if(game.atStation)return game.station!.id==='clock'?'敲响钟楼':'拨准旧表'
+  if(game.nearDoor)return '进入'+game.nearDoor.name
+  const desk=game.pressDesk
+  if(desk)return '校刊 · 找'+desk.person
+  if(game.nearBasket)return '定点投篮'
+  if(nearConsole(game))return '钱塘巡桥 · 驾驶模型艇'
+  if(game.near?.id==='gallery')return '月轮桥廊 · 查看航线'
+  const tree=nearbyTree(game)
+  if(tree)return '叶拓 · '+tree.species
+  if(game.nearBike>=0)return ''
+  const house=atHouse(game)
+  if(house)return (game.journal.sketches.includes(house.id)?'查看速写 · ':'速写 · ')+game.near!.name
+  return game.near?'了解'+game.near.name:''
+}
+
+export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
+  const hud=get('hud')
+  bindTouchHud(get('stage'),mobile)
+  hud.innerHTML=hudShell({
+    ...roamingHudSlots(),scoreLabel:'探索地点',
+    scene:'',
+    interactions:`<div id="indoor" class="hud-context" hidden>
+      <button id="action" hidden></button>
+      <button id="toDesk" hidden><kbd>G</kbd><span></span></button>
+      <button id="floor" hidden><kbd>L</kbd><span></span></button>
+      <button id="leaveRoom" hidden><kbd data-binding="buildings"></kbd>出楼</button>
+    </div>
+    <div class="tip" id="prompt"><div class="prompt-card"><kbd>W A S D</kbd> 移动 · 鼠标环视</div>
+      <div class="prompt-card gesture">左手摇杆移动 · 右手拖动转视角</div></div>
+    <div id="social"><button id="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
+      ${icon('profile')}<span>人像</span><kbd>6</kbd>
+    </button></div>`,
+    drive:`<div id="rideStatus" hidden>
+      <div id="drive">${gauge(0,'','<b id="gear"></b>')}</div>
+      <button id="brake" class="touch-btn">${icon('brake')}<span>停车</span><kbd>空格</kbd></button>
     </div>`,
-    drive:`<div id="drive" hidden><div class="gauge"><span class="vehicle-name"></span>
-      <span class="speed"><strong id="speed">0</strong><i>KM/H</i></span></div></div>`,
-    stick:'<div class="hud-stick" id="stick"><span></span></div>',
-    actions:`<button id="jump" class="touch-btn jump">${icon('jump')}<span>跳</span></button>
-      <button id="dash" class="touch-btn sprint" aria-pressed="false">${icon('bolt')}<span>跑</span></button>
-      <button id="fp" class="touch-btn">${icon('eye')}<span>视角</span></button>`,
-    shortcuts:`<div id="viewBar" role="group" aria-label="镜头">
-      ${tool('1','walk','跟随')}${tool('2','eye','第一人称')}${tool('3','bird','俯瞰')}
-      </div>${tool('m','map','地图')}${tool('n','book','手记')}${tool('c','wardrobe','角色')}
-      ${tool('h','help','帮助')}<button id="fullscreen" class="tool" title="全屏" aria-label="全屏">${icon('full')}</button>`,
   })
-  const badge=get('quest'),hint=badge.querySelector('small')!,clock=get('clock')
-  const time=get('period'),score=get('score')
-  let phase=-1
-  return function readout(hour:number){
-    updateClock(clock,hour)
-    const i=game.journal.time,count=String(game.journal.visited.length)
-    if(score.textContent!==count)score.textContent=count
-    if(i!==phase){
-      phase=i
-      time.innerHTML=icon(['sun','sunset','moon'][i],16)+'<span>'+times[i]+'</span>'
-      time.title=times[i]+' · 点击切换时段，T 打开设置'
-      time.setAttribute('aria-label',time.title)
-    }
-    hint.hidden=!!game.tour
-    const text=game.checkpoint>=0?'穿过金色路标':
-      game.room?game.floors?'点此换层':'点此出楼':game.goal?'点此查看路线':keyLabel('missions')+' 手记　·　M 校园地图'
-    if(hint.textContent!==text)hint.textContent=text
+  const place=document.createElement('span')
+  place.id='place';get('openMap').append(place)
+  const mission=get('missionHub') as HTMLButtonElement
+  mission.dataset.bindingTitle='校园委托'
+  const tracker=createTracker(mission)
+  const choices=interactionButtons(get('action') as HTMLButtonElement,()=>act('e'),()=>act('f'))
+  const cameras=Array.from(get('modes').querySelectorAll('button'))
+  const period=get('time'),clock=get('clock'),speed=get('drive').querySelector('strong')!
+  const buttons:Record<string,string>={
+    missionHub:'n',map:'m',openMap:'m',time:'t',clock:'settings',hudPause:'escape',shot:'p',
+    buildings:'b',personal:'c',full:'full',help:'h',selfie:'6',jump:' ',brake:' ',
+    toDesk:'g',floor:'l',leaveRoom:'b',
   }
+  for(const [id,key] of Object.entries(buttons))get(id).onclick=()=>act(key)
+  cameras.forEach((button,i)=>button.onclick=()=>act(String(i+1)))
+  get('personal').dataset.bindingTitle='角色与穿搭'
+  get('personal').setAttribute('aria-label','角色与穿搭')
+  get('full').hidden=!document.fullscreenEnabled
+  let previous=''
+  function refreshKeys(){
+    previous=''
+    for(const node of hud.querySelectorAll<HTMLElement>('[data-binding]')){
+      const key=keyLabel(node.dataset.binding as GameAction)
+      if(node.dataset.bindingTitle)node.title=node.dataset.bindingTitle+(key?'（'+key+'）':'')
+      else write(node,key)
+    }
+  }
+  function update(guide:Navigation,hour:number,selfie:boolean){
+    const {near,station,inVehicle,checkpoint,room,tour,journal}=game
+    const door=room?undefined:game.nearDoor
+    write(place,room?game.interior+(game.lower?' · 负一层':' · 一层'):
+      door?door.name+'入口':near?.name??nearby(game))
+    write(get('score'),String(journal.visited.length))
+    updateClock(clock,hour)
+    const labelTime=times[journal.time]+' · 点击切换时段，T 打开设置'
+    if(period.title!==labelTime){
+      period.title=labelTime;period.setAttribute('aria-label',labelTime)
+      write(period.querySelector('span')!,times[journal.time])
+      period.querySelector('i')!.innerHTML=icon(['sun','sunset','moon'][journal.time],16)
+    }
+    const dialogue=interaction(game)
+    const ride=inVehicle?'下车':!room&&game.nearBike>=0?'骑上单车':''
+    if(previous!==dialogue+'|'+ride){
+      previous=dialogue+'|'+ride
+      choices(dialogue,ride)
+    }
+    const counter=game.counter
+    get('indoor').hidden=!dialogue&&!ride&&!counter
+    get('toDesk').hidden=!counter||!!game.atCounter
+    if(counter)write(get('toDesk').querySelector('span')!,'到'+counter.event.fixture)
+    get('floor').hidden=!game.floors
+    if(game.floors)write(get('floor').querySelector('span')!,game.lower?'↑ 一楼 · '+game.floors[0]:'↓ 负一楼 · '+game.floors[1])
+    get('leaveRoom').hidden=!game.atCounter
+    get('modes').hidden=!!room
+    get('social').hidden=!!room||inVehicle
+    get('selfie').setAttribute('aria-pressed',String(selfie))
+    if(hud.dataset.view!==String(game.view)){
+      hud.dataset.view=String(game.view)
+      cameras.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===game.view-1)))
+    }
+    hud.classList.toggle('driving',inVehicle)
+    get('rideStatus').hidden=!inVehicle
+    get('prompt').hidden=!!room||inVehicle
+    get('jump').hidden=!!room||inVehicle
+    get('run').hidden=!!room
+    write(get('run').querySelector('span')!,inVehicle?'加速':'跑')
+    if(inVehicle){
+      write(speed,String(Math.round(Math.abs(game.speed)*3.6)))
+      write(get('gear'),game.speed<-.05?'R':'')
+      write(hud.querySelector('.vehicle-name')!,tour?'山路观光车':'单车')
+      get('brake').hidden=!tour?.automatic||tour.arrived
+      write(get('brake').querySelector('span')!,tour?.stopped?'继续':'停车')
+    }
+    const timed=checkpoint>=0
+    const mission=!!station&&!game.goal
+    showDirections(guide.instruction(game,mission))
+    if(timed){
+      const next=race[checkpoint]
+      tracker({title:'骑上月轮山',hint:'穿过金色路标 · '+checkpoint+' / '+(race.length-1),
+        time:game.elapsed.toFixed(1)+' 秒',step:checkpoint-1,total:race.length-1,
+        bearing:Math.atan2(next.x-game.x,game.z-next.z)-game.yaw})
+    }else if(tour){
+      const title=tour.automatic?tour.arrived?'到达桥头 · 请下车':tour.stopped?'已停车 · 继续游览':'自动游览 · 山路观光车':'自由驾驶'
+      tracker({title,hint:tour.caption,local:true})
+    }else if(room){
+      tracker({title:game.interior??room.name,hint:counter?.event.action??'沿过道探索，按互动键出楼',local:true})
+    }else if(station&&mission){
+      const hint=game.atStation?interaction(game):station.name+' · '+Math.round(guide.metres||dist(game,station))+' m'
+      tracker({title:'之江校时 · '+(journal.next+1)+' / '+goalIds.length,hint,
+        step:journal.next,total:goalIds.length,local:game.atStation})
+    }else{
+      tracker({title:'之江手记',hint:station?'校时 · '+station.name:'探索 '+journal.visited.length+' / '+places.length+' 处地点'})
+    }
+  }
+  return {refreshKeys,update}
 }

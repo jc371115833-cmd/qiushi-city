@@ -23,8 +23,12 @@
 
 新功能先在[共用界面](../../game/ui/)里选入口。[标题](../../game/ui/menu/home.ts)、[游玩面板](../../game/ui/hud/shell.ts)、[导览地图](../../game/ui/map/atlas.ts)、[暂停菜单](../../game/ui/pause.ts)和[操作指南](../../game/ui/guide.ts)负责结构、按键提示和风格。校区传递地名、状态或活动按钮，视图切换时保留原有场景，不重复注册全局事件。
 
+- 玉泉、舟山、西溪、华家池和之江用同一套标题组件。义乌从[双语选角页](../../game/areas/yiwu/src/spawn.js)出发，保留语种和起点。按 Y 可在[世界手册](../../game/ui/world.ts)选站或返回校园大厅，按 K 进入[形象工作室](../../game/ui/avatar/studio.ts)。
 - 场景用[虚拟摇杆](../../game/engine/controls/pointer.ts)处理镜头和移动，地图用[地图手势](../../game/ui/map/gesture.ts)处理缩放与拖动。横屏和竖持旋转都要验收，切面板时释放输入。
-- 玉泉由[地图适配](../../game/areas/yuquan/src/ui/map/map.ts)和[地名搜索](../../game/areas/yuquan/src/ui/finder.ts)接入本区路网、楼层与收藏。另三区由[漫游地图](../../game/ui/map/roaming.js)接入地点、门厅与车队。坐标转换和筛选交互在[公共地图目录](../../game/ui/map/)。
+- 玉泉由[地图适配](../../game/areas/yuquan/src/ui/map/map.ts)和[地名搜索](../../game/areas/yuquan/src/ui/finder.ts)接入本区路网、楼层与收藏。舟山、西溪、华家池和义乌由[漫游地图](../../game/ui/map/roaming.js)接入地点、门厅与车队。之江的[地点目录](../../game/areas/zhijiang/src/directory.ts)和[山路计算](../../game/areas/zhijiang/src/route.ts)处理骑行转步行与楼门。地图共用[坐标变换](../../game/ui/map/surface.ts)和[列表检索](../../game/ui/map/directory.ts)。
+- [路网与转向](../../game/engine/navigation/)提供网格寻路、通行检测和转向计算。漫游地图通过[路线引导](../../game/gameplay/navigation/)协调任务目标和手动导航。校区提供边界、碰撞、楼层、通行条件和落点。区分选中、导航和快旅，只有确认快旅才调用位移逻辑。手动目标不写入档案。
+- [任务板](../../game/ui/tasks/board.ts)接收任务摘要、步骤和可用动作。[之江手记](../../game/areas/zhijiang/src/activities.ts)和[义乌护照](../../game/areas/yiwu/src/passportBoard.js)也用这套卡片。接取、放弃、奖励和存档均由各活动处理。切换预览不应启动活动或发出统计事件。
+- [相机](../../game/ui/photo/view.ts)共用取景、快门和预览。进入时清空移动输入、挂起模拟和活跃计时，离开时还原视角和人物可见性。玉泉的摄影收录与春樱判定保留在[玉泉摄影](../../game/areas/yuquan/src/ui/media/photo.ts)，其余六校由[漫游相机](../../game/ui/photo/roaming.ts)处理人像、第一人称与航拍。之江古建复拍和放映剧照仍由本区处理。图片只在本地生成和下载。
 - 菜单的「继续上次」只保存最近实际进入的校区标识。它只能打开当前构建列出的目标，不改变原有任务、照片和起点的存档格式。浏览器不能持久化时仍可进入游戏。
 
 ## 一次跨校旅行
@@ -55,7 +59,7 @@
 
 ## 浏览器和模拟共用一个校园
 
-[入口页面](../../game/areas/yuquan/index.html)提供载入画面和画布。[main.ts](../../game/areas/yuquan/src/main.ts) 挂载界面模板、恢复画质设置，调用 [createCity](../../game/areas/yuquan/src/art/city.ts) 创建 Three.js 场景和 [Campus](../../game/areas/yuquan/src/world/campus.ts)。随后用 `city.world`、本页进度和设置创建 [Game](../../game/areas/yuquan/src/game.ts)。模拟测试可以直接构造 `new Game(new Campus())`，省去整个渲染过程。
+[入口页面](../../game/areas/yuquan/index.html)提供载入画面和画布。[entry.ts](../../game/areas/yuquan/src/entry.ts)按地址选择校园大厅或游戏。`#home`、`#studio` 和 `#campuses` 可进入大厅，旅行与续玩参数优先进入游戏。进入场景后，[main.ts](../../game/areas/yuquan/src/main.ts) 挂载界面模板、恢复画质设置，调用 [createCity](../../game/areas/yuquan/src/art/city.ts) 创建 Three.js 场景和 [Campus](../../game/areas/yuquan/src/world/campus.ts)。随后用 `city.world`、本页进度和设置创建 [Game](../../game/areas/yuquan/src/game.ts)。模拟测试可以直接构造 `new Game(new Campus())`，省去整个渲染过程。
 
 渲染器成功创建后，[启动资源加载器](../../game/areas/yuquan/src/art/core/assets.ts)并行读取字体和地面纹理。贴图超时或解码失败时，网页包重试一次，再用近似颜色。字体可以退回系统字形。建筑图集和地图底图通过[画布分配函数](../../game/platform/drawing.ts)绘制。触屏设备会缩小大型静态画布的像素尺寸，用缩放变换保留绘制坐标。若直接操作像素或复制图集，应按画布实际宽高换算。排障步骤见[启动与显示](../how-to/testing.md#启动与显示排障)。
 

@@ -1,13 +1,11 @@
 """Exercise the opt-in preview on loopback only, with a synthetic game."""
 import gzip
-import ipaddress
 import os
 import tempfile
 import threading
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
-from unittest.mock import patch
 
 import campus_preview as preview
 
@@ -21,9 +19,6 @@ class PreviewTests(unittest.TestCase):
         self.path.write_bytes(self.page)
 
     def listen(self):
-        network = patch.object(preview, "NETWORK", ipaddress.ip_network("127.0.0.0/8"))
-        network.start()
-        self.addCleanup(network.stop)
         server = preview.Preview(("127.0.0.1", 0), self.path)
         self.addCleanup(server.server_close)
         worker = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
@@ -41,8 +36,10 @@ class PreviewTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_requires_campus_address(self):
-        for address in ["127.0.0.1", "0.0.0.0", "192.168.0.1"]:
+    def test_local_only(self):
+        self.listen()
+        self.assertEqual(self.address[0], "127.0.0.1")
+        for address in ["", "0.0.0.0", "10.42.0.1", "192.168.0.1", "::"]:
             with self.assertRaises(ValueError):
                 preview.Preview((address, 0), self.path)
 
@@ -55,6 +52,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.request("/game/src/main.ts")[0], 404)
         self.assertEqual(self.request("/.git/config")[0], 404)
         self.assertEqual(self.request(Host="example.org")[0], 403)
+        self.assertEqual(self.request(Host=f"10.42.0.1:{self.address[1]}")[0], 403)
         self.assertEqual(self.request(method="POST")[0], 501)
 
     def test_encoding_and_rebuild(self):

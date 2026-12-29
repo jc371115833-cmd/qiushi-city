@@ -1,3 +1,4 @@
+import {gameKey} from '../platform/gameKeys'
 import {asset} from '../assets/catalog.js'
 import {faces,looks,portraitPath} from '../engine/avatar/wardrobe.js'
 import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAction} from '../engine/controls'
@@ -586,7 +587,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       item.append(element('kbd','',key))
       table.append(item)
     }
-    body.append(bar,table,note('触屏可用摇杆移动，拖动画面环视。驾驶和活动期间请按现场提示操作。'))
+    body.append(bar,table,note('电脑默认锁定鼠标环视，按住 Alt 点按钮，反引号键切换锁定。触屏用摇杆移动，拖动画面环视。'))
   }
   const renderers={travel,character,journal,garage,settings,help}
   const navButtons=tabIds.map(id=>{
@@ -630,7 +631,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     e.stopPropagation()
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)backOrClose();return}
     if(pending||prompt||postOpen||skipShortcut(e)||e.repeat)return
-    const command=keyAction(e.code,false,profile.state.keys)
+    const command=keyAction(gameKey(e),false,profile.state.keys)
     let id=tabIds.find(name=>commands[name]===command)
     const index=tabIds.indexOf(tab)
     if(e.key==='ArrowLeft')id=tabIds[(index+tabIds.length-1)%tabIds.length]

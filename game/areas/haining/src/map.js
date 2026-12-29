@@ -1,10 +1,17 @@
+import { atlasView } from '../../../ui/map/atlas'
+import { MapDirectory, matches } from '../../../ui/map/directory'
 import { MapSurface } from '../../../ui/map/surface'
-import { legend } from '../../../ui/map/render'
+import { marker, player as drawPlayer, routeLine, destination } from '../../../ui/map/render'
+import { roadArrows } from '../../../engine/navigation/arrows'
+import { lengthOf } from '../../../gameplay/navigation/guidance'
+import { showDirections } from '../../../ui/hud/directions'
+import { icon } from '../../../ui/icons'
 import { metres } from './model.js'
 import { lamps } from './light.js'
-import { places, number, findPlaces, distance, nearest } from './places.js'
-import { routeLabel } from './routes.js'
-import { $ } from './hud.js'
+import { places, distance } from './places.js'
+import { localPoint } from './streets.js'
+import { directoryRows, groups, journey, position, waypoint } from './navigation.js'
+import { $, notify } from './hud.js'
 
 function basemap(model) {
   const map = document.createElement('canvas')
@@ -73,204 +80,203 @@ function basemap(model) {
   return map
 }
 
-function draw(c, base, k, pt, path, player) {
+function draw(c, base, k, pt, player, trip, preview, small = false) {
   const [x, y] = pt({ x: 0, z: 0 })
-  c.drawImage(base, x, y, k * base.width / 3, k * base.height / 3)
-  if (path.length) {
-    const at = path.findIndex((p) => p.dismount)
-    function leg(start, end, colour, dashed) {
-      if (end <= start) return
-      c.beginPath()
-      for (let i = start; i <= end; i++) c.lineTo(...pt(path[i]))
-      c.lineJoin = c.lineCap = 'round'
-      c.lineWidth = 6
-      c.strokeStyle = '#1a3749'
-      c.stroke()
-      c.lineWidth = 3.5
-      c.strokeStyle = colour
-      if (dashed) c.setLineDash([5, 6])
-      c.stroke()
-      c.setLineDash([])
-    }
-    if (at >= 0) {
-      leg(0, at, '#71e4ff', false)
-      leg(at, path.length - 1, '#ffdc5f', true)
-      const [x, y] = pt(path[at])
-      c.beginPath()
-      c.arc(x, y, 6.5, 0, 2 * Math.PI)
-      c.fillStyle = '#ffdc5f'
-      c.fill()
-      c.strokeStyle = '#163345'
-      c.lineWidth = 2.5
-      c.stroke()
-    } else leg(0, path.length - 1, player.bike ? '#71e4ff' : '#ffdc5f', false)
-  }
-  c.save()
-  c.translate(...pt(player))
-  c.rotate(player.yaw)
-  c.beginPath()
-  c.moveTo(0, -10)
-  c.lineTo(8, 8)
-  c.lineTo(0, 5)
-  c.lineTo(-8, 8)
-  c.closePath()
-  c.strokeStyle = '#173542'
-  c.lineWidth = 3
-  c.stroke()
-  c.fillStyle = '#fffce8'
-  c.fill()
-  c.restore()
+  c.drawImage(base, x, y, k * metres * base.width / 3, k * metres * base.height / 3)
+  const here = position(player)
+  if (trip?.complete) routeLine(c, pt, here, trip.ride, trip.walk, small, preview)
+  drawPlayer(c, ...pt(here), player.yaw)
 }
 
 class SchoolMap extends MapSurface {
   constructor(canvas, base, player, select) {
     super(canvas, {
-      x: 341, z: 341, width: 461, height: 456, north: 0,
-      limit: { left: 97, right: 590, back: 97, front: 586 },
+      x: 341 * metres, z: 341 * metres, width: 461 * metres, height: 456 * metres, north: 0,
+      limit: { left: 97 * metres, right: 590 * metres, back: 97 * metres, front: 586 * metres },
     })
     this.base = base
     this.player = player
     this.select = select
     this.stops = []
-    this.path = []
   }
   pick(point) {
     const [x, y] = this.projection.project(point)
-    const hit = this.labels.pick(x, y) ?? this.stops.reduce((best, p) => {
-      const d = distance(p, point)
-      return d * this.size < 18 && (!best || d < distance(best, point)) ? p : best
+    const hit = this.labels.pick(x, y) ?? this.stops.reduce((best, row) => {
+      const d = distance(row.at, point)
+      return d * this.size < 18 && (!best || d < distance(best.at, point)) ? row : best
     }, null)
     if (hit) this.select(hit, false)
+    else this.select({ at: point, section: 'pin', site: { ...localPoint(point), short: '自定义标记' } }, false)
   }
   render() {
     const layer = this.begin()
     if (!layer) return
-    const { c, k, pt } = layer
-    draw(c, this.base, k, pt, this.path, this.player)
+    const { c, k, pt, finish } = layer
+    const guide = this.player.navigator
+    draw(c, this.base, k, pt, this.player, this.preview ?? guide.route, !!this.preview)
     c.font = 'bold 12px system-ui'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    const ordered = [...this.stops].sort((a, b) => Number(b === this.chosen) - Number(a === this.chosen))
-    for (const p of ordered) {
-      const [x, y] = pt(p)
-      const chosen = p === this.chosen
-      c.beginPath()
-      c.arc(x, y, chosen ? 6 : 4.4, 0, 7)
-      c.fillStyle = chosen ? '#ffdc5f' : p.bike ? '#9bd6ff' : lamps.some((item) => item.place === p.id) ? '#ff8965' : '#91efd1'
-      c.fill()
-      c.strokeStyle = '#0d293d'
-      c.lineWidth = 1.6
-      c.stroke()
+    const chosen = (row) => row === this.selected
+    const ordered = [...this.stops].sort((a, b) => Number(chosen(b)) - Number(chosen(a)))
+    for (const row of ordered) {
+      const [x, y] = pt(row.at)
+      marker(c, x, y, chosen(row) ? 6 : 4.4, chosen(row) ? '#ffdc5f' : row.site.bike ? '#e0f1f7'
+        : row.symbol === 'stars' ? '#ff8965' : '#91efd1')
       this.labels.avoid(x, y, 5, 5)
     }
-    for (const p of ordered) {
-      const [x, y] = pt(p), w = c.measureText(p.short).width / 2 + 6
-      const box = this.labels.place(p, x, y, w, [0, 2])
+    for (const row of ordered) {
+      const [x, y] = pt(row.at), w = c.measureText(row.site.short).width / 2 + 6
+      const box = this.labels.place(row, x, y, w, [0, 2])
       if (!box) continue
-      c.fillStyle = p === this.chosen ? '#ffdc5f' : '#112c38ec'
+      c.fillStyle = chosen(row) ? '#ffdc5f' : '#112c38ec'
       c.beginPath()
       c.roundRect(box.x - w, box.y - 9, w * 2, 18, 5)
       c.fill()
-      c.fillStyle = p === this.chosen ? '#13263b' : '#fcfbef'
-      c.fillText(p.short, box.x, box.y)
+      c.fillStyle = chosen(row) ? '#13263b' : '#fcfbef'
+      c.fillText(row.site.short, box.x, box.y)
     }
-    legend(c, this.width, this.height, k / metres, 0)
+    const target = this.selected?.at ?? guide.target
+    if (target) destination(c, ...pt(target))
+    finish()
   }
 }
 
-export function campusMap(model, player, book, open, close, travel, route, world) {
-  const base = basemap(model)
+export function campusMap({ scene, ground, model, player, book, open, close, travel, action }) {
+  const base = basemap(model), guide = player.navigator
   const mini = $('#locator'), ctx = mini.getContext('2d')
   const panel = $('#atlas')
-  panel.innerHTML = `<div class="hn-atlas">
-    <header><strong>海宁导览</strong><button id="stops">地点</button><button id="vehicles">单车</button>
-      <button id="worldTravel">旅行</button><button data-close aria-label="关闭地图">×</button></header>
-    <div class="hn-mainmap"><canvas id="big-map" aria-label="海宁校园地图，拖动和缩放，点亮标记"></canvas>
-      <div id="map-tools"><button aria-label="放大">＋</button><button aria-label="缩小">−</button><button>全图</button></div>
-    </div>
-    <aside><input id="findPlace" type="search" placeholder="地点、编号或英文名" aria-label="查找地点" maxlength="48">
-      <div class="hn-stops"></div>
-      <div class="hn-target"><strong></strong><p></p><div><button id="plan">导航</button><button id="go" class="primary">快旅</button></div></div>
-    </aside>
-  </div>`
-  const list = $('.hn-stops'), search = $('#findPlace')
+  panel.innerHTML = atlasView('海宁国际校区', { preview: true, extraMarks: [['灯影', '#ff8965']] })
+  // This plan is drawn directly from the area's surveyed model.
+  panel.querySelector('.map-note').textContent = 'TanPass · 海宁校园模型 · 距离为游戏估算'
   const map = new SchoolMap($('#big-map'), base, player, select)
-  let bikes = false
-  function select(place, focus = true) {
-    map.chosen = place
-    map.path = place ? route(player, place, !!player.bike) : []
-    for (const item of list.children) item.setAttribute('aria-current', String(item.dataset.place === place?.id))
-    $('.hn-target strong').textContent = place?.name ?? '没有匹配的结果'
-    const change = map.path.some((p) => p.dismount)
-    const tip = map.path[0]?.dismount ? '当前位置转弯空间不足，请先下车。' : '在蓝线终点下车，沿黄线步行。'
-    $('.hn-target p').textContent = place
-      ? routeLabel(map.path, !!player.bike) + ' · ' + (change ? tip : place.note)
-      : '换一个关键词试试。'
-    $('#plan').textContent = place && place.id === player.goal?.id ? '取消导航' : '导航'
-    $('#plan').disabled = map.path.length === 0 && place?.id !== player.goal?.id || !place
-    $('#go').disabled = !place
-    if (place && focus) map.focus(place, Math.max(map.zoom, 2.2))
+  const arrows = roadArrows((x, z) => ground.height(x / metres, z / metres) * metres)
+  scene.add(arrows.mesh)
+  let rows, shown
+  const list = { landmark: '#places', building: '#entryList', fleet: '#fleet' }
+  const directory = new MapDirectory({
+    groups, position: () => position(player),
+    list: (section) => rows[section],
+    search(query, group) {
+      if (/^#?\d+$/.test(query.trim())) {
+        const n = Number(query.trim().replace('#', ''))
+        return rows[group].filter((r) => Number(r.number) === n)
+      }
+      return rows[group].filter((r) => matches(r, query))
+    },
+    choose: select,
+    transfer(row) { close(); travel(row.site) },
+    changed(section, visible) {
+      map.stops = visible
+      for (const button of $(list[section]).querySelectorAll('[data-row]')) {
+        button.dataset.id = visible[Number(button.dataset.row)].site.id
+      }
+      map.selected = map.preview = null
+      details()
+      map.render()
+    },
+  })
+  function details() {
+    const row = map.selected, trip = map.preview ?? guide.route, target = row?.at ?? guide.target
+    const box = $('#map-box')
+    panel.classList.toggle('selected-point', !!row)
+    $('#map-tools [data-act=fitTrip]').hidden = !target
+    const buttons = []
+    if (row) {
+      buttons.push('<button class="primary" data-act="route">' + icon('navigation', 16) + (trip.complete ? '导航' : '标记') + '</button>')
+      if (row.section !== 'pin') buttons.push('<button data-act="travel" data-map-transfer>' + icon('bolt', 16) + '快旅</button>')
+    } else if (guide.target) buttons.push('<button data-act="unpin">' + icon('close', 16) + '取消导航</button>')
+    box.innerHTML = '<div class="map-intro"><strong>' + icon(row?.symbol ?? 'pin', 17) + '<span></span></strong><small></small></div>' +
+      (buttons.length ? '<div class="button-row">' + buttons.join('') + '</div>' : '')
+    box.querySelector('strong span').textContent = row?.site.short ?? (guide.target ? '导航至 · ' + guide.target.label : '海宁国际校区')
+    const meters = (points) => Math.round(lengthOf(points)) + ' m'
+    let hint = '点地点预览路线，点空白处可放置标记'
+    if (target) {
+      hint = !trip?.complete ? (trip?.reason || '直线距离') + ' · ' + Math.round(distance(position(player), target)) + ' m'
+        : trip.walk.length ? (trip.ride.length < 2 ? '请下车' : '骑行 ' + meters(trip.ride)) + ' · 步行 ' + meters(trip.walk)
+        : (player.bike ? '骑行 ' : '步行 ') + meters(trip.ride)
+    }
+    box.querySelector('small').textContent = hint
+    for (const button of panel.querySelectorAll('.atlas-list [data-row]')) {
+      button.setAttribute('aria-selected', String(button.dataset.id === row?.site.id))
+    }
+  }
+  function fitTrip() {
+    const target = map.selected?.at ?? guide.target
+    const trip = map.preview ?? guide.route
+    if (target) map.fit(trip?.complete ? trip.path : [position(player), target])
+  }
+  function select(row, zoom = true) {
+    directory.hide()
+    if (row.section !== 'pin' && row.section !== directory.section) directory.reset(row.section)
+    map.selected = row
+    map.preview = guide.preview(journey(player), waypoint(row.site))
+    details()
+    if (zoom && lengthOf(map.preview.path) > 20) fitTrip()
+    else if (zoom) map.focus(row.at, 2.68)
     else map.render()
   }
-  function rows(selected) {
-    list.replaceChildren()
-    const found = bikes ? player.racks().filter((b) => b.name.includes(search.value.trim())) : findPlaces(search.value)
-    map.stops = found
-    for (const p of found) {
-      const item = document.createElement('button')
-      item.dataset.place = p.id
-      item.textContent = number(p) + '　' + p.name + (book.visited.includes(p.id) ? '　✓' : '')
-      item.onclick = () => select(p)
-      list.append(item)
+  panel.addEventListener('close', () => {
+    if (panel.open) return
+    map.full = false
+    directory.hide(true)
+  })
+  panel.addEventListener('click', (event) => {
+    const id = event.target.closest('button')?.dataset.act
+    switch (id) {
+      case 'back': return close()
+      case 'zoomIn': return map.changeZoom(1.38)
+      case 'zoomOut': return map.changeZoom(0.72)
+      case 'locate': return map.focus(position(player), 2.1)
+      case 'mapHome': map.selected = map.preview = null; details(); return map.home()
+      case 'fitTrip': return fitTrip()
+      case 'missions': case 'world.travel': case 'progress':
+        close()
+        return action(id === 'progress' ? 'world.journal' : id)
+      case 'route':
+        player.guide(map.selected.site)
+        notify((map.preview.complete ? '导航至 · ' : '仅显示方位 · ') + map.selected.site.short)
+        return close()
+      case 'unpin':
+        player.guide(null)
+        present()
+        details()
+        return map.render()
+      case 'travel': close(); return travel(map.selected.site)
     }
-    const p = found.find((p) => p.id === selected?.id) ?? found[0]
-    select(p, false)
-    list.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' })
+  })
+  function present() {
+    shown = guide.info
+    showDirections(shown)
+    arrows.place(guide.route?.ride ?? [], !!player.bike)
   }
-  function mode(next, chosen) {
-    bikes = next
-    search.value = ''
-    search.placeholder = bikes ? '查找停放的单车' : '地点、编号或英文名'
-    $('#vehicles').setAttribute('aria-pressed', String(bikes))
-    $('#stops').setAttribute('aria-pressed', String(!bikes))
-    rows(chosen)
-    map.home()
-  }
-  search.oninput = () => rows()
-  search.onkeydown = (e) => {
-    if (e.isComposing) return
-    if (e.key === 'Enter') { e.preventDefault(); if (map.chosen) select(map.chosen) }
-    if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('button')?.focus() }
-  }
-  $('#stops').onclick = () => mode(false, player.goal ?? nearest(player))
-  $('#vehicles').onclick = () => mode(true)
-  $('#worldTravel').onclick = () => { close(); world('travel') }
-  $('#go').onclick = () => { if (map.chosen) { close(); travel(map.chosen) } }
-  $('#plan').onclick = () => { if (map.chosen) { player.guide(map.chosen.id === player.goal?.id ? null : map.chosen); close() } }
-  const [plus, minus, home] = document.querySelectorAll('#map-tools button')
-  plus.onclick = () => map.changeZoom(1.35)
-  minus.onclick = () => map.changeZoom(1 / 1.35)
-  home.onclick = () => map.home()
-  panel.addEventListener('close', () => { map.full = panel.open })
   return {
-    show(chosen = player.goal ?? nearest(player), vehicles = false) {
+    show(point, section = 'landmark') {
+      rows = directoryRows(book, player.racks())
       open(panel)
       map.full = true
-      mode(vehicles, chosen)
+      directory.reset(section)
+      map.home()
+      if (point) select(rows.landmark.find((row) => row.site.id === point.id))
+      else if (guide.target) fitTrip()
     },
-    update() {
-      const k = 3.35, o = mini.width / 2
+    assist(visible) { arrows.mesh.visible = visible && !!arrows.mesh.count },
+    update(now) {
+      if (guide.tick(journey(player), now) || shown !== guide.info) present()
+      const k = 3.35 / metres, o = mini.width / 2, here = position(player)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.fillStyle = '#203d40'
       ctx.fillRect(0, 0, mini.width, mini.height)
-      const pt = (p) => [o + k * (p.x - player.x), o + k * (p.z - player.z)]
-      draw(ctx, base, k, pt, player.route, player)
+      const pt = (p) => [o + k * (p.x - here.x), o + k * (p.z - here.z)]
+      draw(ctx, base, k, pt, player, guide.route, false, true)
       for (const stop of places) {
         if (distance(stop, player) < 3) continue
-        ctx.fillStyle = lamps.some((item) => item.place === stop.id) ? '#ff9868' : '#a8f9de'
-        ctx.beginPath()
-        ctx.arc(...pt(stop), 6, 0, 7)
-        ctx.fill()
+        marker(ctx, ...pt(position(stop)), 6, lamps.some((item) => item.place === stop.id) ? '#ff9868' : '#a8f9de')
+      }
+      if (guide.target) {
+        const [x, y] = pt(guide.target)
+        const scale = Math.min(1, (o - 16) / Math.hypot(x - o, y - o))
+        marker(ctx, o + (x - o) * scale, o + (y - o) * scale, 10, '#ffda43')
       }
     },
   }

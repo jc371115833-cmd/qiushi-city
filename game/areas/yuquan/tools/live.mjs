@@ -1,3 +1,4 @@
+import {clickHud} from '../../../tests/mouse.mjs'
 import {mkdir} from 'node:fs/promises'
 import {strict as assert} from 'node:assert'
 import {startSession as start} from '../../../tools/live.mjs'
@@ -24,7 +25,7 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
   const requests=[]
   page.on('request',q=>{if(/^https?:/.test(q.url()))requests.push(q.url())})
   if(offline)await page.context().setOffline(true)
-  page.on('requestfailed',r=>console.log('Request failed',r.url().slice(0,90)))
+  page.on('requestfailed',r=>console.log('Request failed',r.failure()?.errorText,r.url().slice(0,90)))
   await mkdir('artifacts',{recursive:true})
   const t0=Date.now()
   await page.goto(url,{timeout:60000,waitUntil:'domcontentloaded'})
@@ -36,7 +37,11 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
     await page.waitForTimeout(ms)
     await page.screenshot({path:'artifacts/'+name+'.jpg',type:'jpeg',quality:94})
   }
-  const tap=async(name)=>{const btn=page.locator('[data-act="'+name+'"]:visible').first();if(touch)await btn.tap();else await btn.click()}
+  const tap=async name=>{
+    const btn=page.locator('[data-act="'+name+'"]:visible').first()
+    if(touch)await btn.tap()
+    else await clickHud(btn)
+  }
   // Suites requesting a portrait layout use the visible portrait entry.
   // The landscape suite exercises the default start button in both orientations.
   const enter=()=>tap(touch&&height>width?'portrait':'start')

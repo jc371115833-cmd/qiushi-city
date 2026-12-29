@@ -1,3 +1,4 @@
+import {clickHud} from '../../../../tests/mouse.mjs'
 import assert from 'node:assert/strict'
 import {startSession} from '../../../../tools/live.mjs'
 
@@ -8,7 +9,7 @@ try{
   page.setDefaultTimeout(60000)
   page.on('pageerror',e=>errors.push(e.message))
   const key=s=>page.keyboard.press(s)
-  const click=s=>page.locator(s).click()
+  const click=s=>clickHud(page.locator(s))
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zhijiang.journal.1')))
   const boot=()=>page.locator('[data-boot][hidden]').waitFor({state:'attached'})
   const turn=async(prefix,n)=>{
@@ -26,7 +27,7 @@ try{
       await page.locator('#resume').filter({hasText:'图书馆'}).waitFor()
       const anchor=(await read()).anchor
       await click('#resume')
-      await page.locator('#location').filter({hasText:'图书馆'}).waitFor()
+      await page.locator('#place').filter({hasText:'图书馆'}).waitFor()
       assert.equal((await read()).anchor,anchor)
     }
     if(i)await key('j')
@@ -53,7 +54,7 @@ try{
   assert.equal((await read()).next,-1)
   await key('Escape')
   await page.evaluate(()=>localStorage.setItem('zhijiang.journal.1','{"anchor":"gate"}'))
-  await click('[data-key="t"]')
+  await click('#time')
   await page.locator('#warning').filter({hasText:'另一页'}).waitFor()
   assert.deepEqual(await read(),{anchor:'gate'})
   await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}}))

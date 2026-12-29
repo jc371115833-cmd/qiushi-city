@@ -1,0 +1,115 @@
+#photo,#album{
+  --photo-padding:clamp(14px,2.1cqw,38px);
+  --safe-l:max(var(--photo-padding),var(--inset-l,0px));
+  --safe-r:max(var(--photo-padding),var(--inset-r,0px));
+  --safe-t:max(var(--photo-padding),var(--inset-t,0px));
+  --safe-b:max(var(--photo-padding),var(--inset-b,0px));
+  position:absolute;inset:0;z-index:15;color:var(--qs-paper);font:700 15px/1.4 var(--qs-font);
+}
+#photo[hidden],#photo [hidden],#album[hidden]{display:none!important}
+#photo{pointer-events:none;background:radial-gradient(ellipse at center,transparent 54%,#071c284f)}
+#photo button{pointer-events:auto}
+#photo :is(svg,i),#album svg{pointer-events:none;flex-shrink:0}
+#photo .viewfinder{
+  --frame-top:13cqh;position:absolute;inset:var(--frame-top) 10% 20%;border:1px solid #fff4;
+  background:
+    linear-gradient(90deg,transparent calc(33.333% - .5px),#fff5 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),#fff5 66.667%,transparent calc(66.667% + .5px)),
+    linear-gradient(0deg,transparent calc(33.333% - .5px),#fff5 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),#fff5 66.667%,transparent calc(66.667% + .5px));
+}
+#photo .viewfinder i{position:absolute;display:block;height:21px;width:21px;border-color:#fff;border-style:solid}
+#photo .viewfinder i:first-child{left:-1px;top:-1px;border-width:3px 0 0 3px}
+#photo .viewfinder i:nth-child(2){right:-1px;top:-1px;border-width:3px 3px 0 0}
+#photo .viewfinder i:nth-child(3){right:-1px;bottom:-1px;border-width:0 3px 3px 0}
+#photo .viewfinder i:nth-child(4){left:-1px;bottom:-1px;border-width:0 0 3px 3px}
+#photo .viewfinder b{
+  position:absolute;top:calc(50cqh - var(--frame-top));left:50%;transform:translate(-50%,-50%);
+  width:42px;height:42px;border:2px solid #fff9;border-radius:12px;box-shadow:0 1px 4px #122d3740;
+}
+#photo.recognized .viewfinder :is(b,i){border-color:var(--qs-mint)}
+#photo .lens-info,#photo-target,#photo-help{
+  position:absolute;display:flex;align-items:center;gap:9px;padding:10px 15px;
+  border-radius:12px;background:#102431db;backdrop-filter:blur(9px);font-size:14px;white-space:nowrap;
+}
+#photo .lens-info{top:var(--safe-t);left:var(--safe-l)}
+#photo .lens-info small{font:800 18px/1 Race,Arial;color:var(--qs-yellow);letter-spacing:0}
+#photo-target{top:var(--safe-t);left:50%;transform:translateX(-50%);max-width:calc(100cqw - 435px)}
+#photo-target span{overflow:hidden;text-overflow:ellipsis}
+#photo-target svg{vertical-align:middle;margin-right:6px}
+#photo.recognized #photo-target{color:var(--qs-mint)}
+#photo-help{bottom:var(--safe-b);left:var(--safe-l);font-size:13px}
+#photo .photo-exit{position:absolute;top:var(--safe-t);right:var(--safe-r)}
+#photo-tools{
+  position:absolute;left:50%;bottom:var(--safe-b);transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;
+}
+#photo-tools button,#photo .photo-exit button{
+  display:grid;place-items:center;border:1px solid #ffffff45;border-radius:50%;
+  background:#102431d9;color:var(--qs-paper);height:46px;width:46px;box-shadow:0 2px 9px #06162444;
+}
+#photo-tools button[aria-pressed=true]{color:var(--qs-mint);border-color:currentColor}
+#photo-tools .shutter{
+  width:68px;height:68px;margin-left:6px;background:var(--qs-paper);
+  box-shadow:inset 0 0 0 5px #162831c9,0 2px 7px #10263368;border:3px solid var(--qs-paper);
+}
+#photo-tools button:hover,#photo .photo-exit button:hover{background:var(--qs-yellow);color:var(--qs-ink)}
+#stage:has(#photo:not([hidden]),#album:not([hidden])) #skipVista{visibility:hidden}
+#stage:has(#photo:not([hidden]),#album:not([hidden])) #toast{z-index:16}
+#app:has(#photo:not([hidden])) #hint{bottom:calc(var(--safe-b) + 74px)}
+
+#album{
+  display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#06151dc9;backdrop-filter:blur(11px);
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+#album .photo-print{
+  display:flex;flex-direction:column;align-items:center;gap:15px;
+  min-width:0;max-width:calc(100% - var(--safe-l) - var(--safe-r));padding:var(--safe-t) 0 var(--safe-b);
+}
+#album img{
+  max-width:100%;object-fit:contain;max-height:calc(100cqh - var(--safe-t) - var(--safe-b) - 112px);
+  transform:rotate(-1deg);box-shadow:1px 9px 43px #04101d7d;
+  -webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;
+}
+#album .shot-info{
+  display:flex;align-items:center;gap:8px;max-width:100%;
+  font-size:16px;overflow-wrap:anywhere;text-shadow:0 1px 5px #0b1926;
+}
+#album .shot-info svg{color:var(--qs-mint)}
+#album .photo-actions{display:flex;align-items:center;justify-content:center;gap:9px}
+#album button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:0 16px;min-height:46px;border:1px solid var(--qs-line);border-radius:12px;
+  background:var(--qs-ink);color:var(--qs-paper);font:700 15px/1.25 var(--qs-font);white-space:nowrap;
+}
+#album button:hover{border-color:var(--qs-mint)}
+#album [data-act=savePicture]{background:var(--qs-yellow);color:var(--qs-ink);border-color:transparent}
+#album [data-act=savePicture]:hover{background:#ffe57d}
+@media (prefers-reduced-motion:no-preference){
+  #album .photo-print{animation:photo-review .2s ease-out}
+  @keyframes photo-review{from{opacity:.25;transform:translateY(8px)}}
+}
+@media (pointer:coarse){#photo-help{display:none}}
+.touch #photo-help{display:none}
+@container (max-width:960px) or (max-height:540px){
+  #photo-help{display:none}
+  #photo .lens-info,#photo-target{font-size:13px;padding:9px 11px}
+  #photo-tools{gap:9px}
+  #photo-tools button,#photo .photo-exit button{width:42px;height:42px}
+  #photo-tools .shutter{width:56px;height:56px}
+  #album .photo-print{gap:9px}
+  #album .shot-info{font-size:14px}
+  #album button{font-size:13px;min-height:40px;gap:5px;padding:0 11px}
+  #album img{max-height:calc(100cqh - var(--safe-t) - var(--safe-b) - 86px)}
+}
+@container (max-width:770px){
+  #photo .lens-info span{display:none}
+  #photo-target{max-width:calc(100cqw - 302px)}
+}
+@container (max-width:490px){
+  #photo-target{top:calc(var(--safe-t) + 50px);max-width:92cqw}
+  #photo .viewfinder{--frame-top:max(20cqh,110px);bottom:max(19%,82px)}
+  #album .photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  #album img{max-height:calc(100cqh - var(--safe-t) - var(--safe-b) - 136px)}
+}
+@container (max-height:400px){
+  #photo .viewfinder{--frame-top:18cqh;bottom:25%}
+}

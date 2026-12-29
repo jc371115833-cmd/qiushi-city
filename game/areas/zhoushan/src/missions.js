@@ -1,3 +1,5 @@
+import { createTaskDialog } from '../../../ui/tasks/dialog'
+import { createTracker } from '../../../ui/hud/directions'
 import { keyLabel } from '../../../engine/controls.ts'
 import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry } from 'three'
 import { openMissionJournal, missions } from './missionJournal.js'
@@ -5,6 +7,12 @@ import { trailStart } from './towerTrail.js'
 import { icon } from '../../../ui/roaming/widgets.js'
 import { faces } from '../../../engine/avatar/faces.js'
 import './missions.css'
+
+// A stable target identity lets the map cache a route between checkpoints.
+const targets = new Map(missions.map(job => [job, job.route.map((point, i) => ({
+  ...point, id: job.id, label: point.label ?? '浮标 ' + (i + 1),
+  kind: job.id === 'regatta' ? 'water' : job.id === 'beacon' && i === job.route.length - 1 ? 'tower' : undefined,
+}))]))
 
 function clock(seconds) {
   const tenths = Math.round(seconds * 10)
@@ -51,63 +59,83 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
   const hub = hud.querySelector('#missionHub')
   const score = hud.querySelector('#score')
   hub.dataset.bindingTitle = '舟山委托'
-  const arrow = hub.querySelector('i')
-  const title = hub.querySelector('b')
-  const hint = hub.querySelector('em')
-  const board = document.createElement('dialog')
-  board.className = 'panel'
-  board.dataset.dismissAction = 'missions'
-  board.id = 'missionBoard'
-  board.setAttribute('aria-labelledby', 'missionTitle')
-  document.body.append(board)
+  const track = createTracker(hub)
+  const { board, show, render } = createTaskDialog('missionBoard', 'missionTitle')
 
   function showHub() {
     const run = journal.run
-    hub.classList.toggle('tracking', !!run)
-    arrow.style.transform = ''
-    arrow.innerHTML = icon(run ? 'arrow' : 'book', 28)
-    title.textContent = run ? run.job.title : '舟山委托'
-    hint.textContent = run ? '' : `已完成 ${Object.keys(journal.best).length} / ${missions.length} 项委托`
+    track(run
+      ? { title: run.job.title, hint: run.job.route[run.next]?.label || '前往起点', step: run.next, total: run.job.route.length }
+      : { title: '舟山委托', hint: `已完成 ${Object.keys(journal.best).length} / ${missions.length} 项委托` })
     score.textContent = journal.score.toLocaleString('zh-CN')
     mark(null)
   }
   showHub()
 
+  let invited = false
   function open(welcome = false) {
     if (hud.inert || document.querySelector('dialog[open]')) return
+    invited = welcome
+    show(welcome ? '迎新志愿者 · 小潮' : '舟山委托', welcome ? '南门广场' : '舟山校区', true,
+      `${Object.keys(journal.best).length} / ${missions.length} 完成 · ${journal.score} 积分`)
+    draw(journal.run?.job ?? missions.find(job => !journal.best[job.id]) ?? missions[0])
+  }
+
+  function greeting(run) {
+    return `<section id="welcome">
+      <img alt="" src="${faces[2].thumb(2)}">
+      <div><h3>同学，欢迎来浙大舟山校区！</h3>
+      <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
+      <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
+      <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 ' + keyLabel('missions') + ' 或点「舟山委托」也能接。'}</p></div>
+    </section>`
+  }
+
+  function draw(job, focus = false) {
     const run = journal.run
-    board.innerHTML = `
-      <div class="bar">
-        <div><small>${welcome ? '南门广场' : 'ZHOUSHAN'}</small><h2 id="missionTitle">${welcome ? '迎新志愿者 · 小潮' : '舟山委托'}</h2></div>
-        <strong>${Object.keys(journal.best).length} / ${missions.length} 完成 · ${journal.score} 积分</strong>
-        <button class="close" aria-label="关闭委托册"><i>${icon('close')}</i></button>
-      </div>
-      ${welcome ? `<section id="welcome">
-        <img alt="" src="${faces[2].thumb(2)}">
-        <div><h3>同学，欢迎来浙大舟山校区！</h3>
-        <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
-        <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
-        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 ' + keyLabel('missions') + ' 或点「舟山委托」也能接。'}</p></div>
-      </section>` : ''}
-      <div class="mission-list">${missions.map((job) => {
-        const current = run?.job === job
-        const best = journal.best[job.id]
-        return `<article class="${current ? 'current' : ''}" data-job="${job.id}">
-          <h3><i>${icon(job.icon)}</i>${job.title}</h3>
-          <p>${job.detail.replace('{mount}', keyLabel('mount'))}</p>
-          <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
-          ${current
-            ? `<div class="mission-actions"><button id="missionAbort">放弃</button><button class="resume">继续 ${run.next}/${job.route.length}</button></div>`
-            : `<button data-mission="${job.id}" ${run ? 'disabled' : ''}>${best ? '再来一次' : '接取委托'}</button>`}
-        </article>`
-      }).join('')}</div>
-      <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}途中请勿传送。仅保留已完成的成绩。</footer>`
-    board.showModal()
+    const colors = { survey: '#70e1bf', courier: '#9cd2ff', regatta: '#71dfed', beacon: '#ffda43' }
+    const items = missions.map(entry => {
+      const active = entry === run?.job
+      const complete = !!journal.best[entry.id]
+      return {
+        id: entry.id, title: entry.title, icon: entry.icon, color: colors[entry.id],
+        subtitle: entry.reward + ' 积分', active, complete,
+        quick: active ? undefined : { label: complete ? '重玩' : '接取', disabled: !!run },
+      }
+    })
+    const item = items[missions.indexOf(job)]
+    const best = journal.best[job.id]
+    const steps = targets.get(job).map(point => ({
+      label: point.label, note: point.hold ? `停稳 ${point.hold} 秒` : undefined,
+    }))
+    render({
+      label: '完成委托', completed: Object.keys(journal.best).length, total: missions.length, items,
+      detail: {
+        item, category: '舟山委托', byline: steps[0].label + ' → ' + steps.at(-1).label,
+        intro: invited ? greeting(run) : '',
+        instructions: job.detail.replace('{mount}', keyLabel('mount')),
+        facts: `<span>${icon('trophy', 16)}${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</span>`,
+        steps, current: item.active ? run.next : undefined,
+        warning: run && !item.active
+          ? '请先完成或放弃「' + run.job.title + '」，再接取下一项。'
+          : (run ? '' : '接取后将前往起点。') + '途中请勿传送。仅保留已完成的成绩。',
+        actions: item.active ? [
+          { action: 'close', label: `继续 ${run.next} / ${steps.length}`, icon: 'play' },
+          { action: 'abort', label: '放弃委托', id: 'missionAbort' },
+        ] : [
+          { action: 'accept', label: best ? '再来一次' : '接取委托', disabled: !!run, icon: 'flag' },
+          ...(run ? [{ action: 'current', label: '查看当前委托' }] : []),
+        ],
+      },
+    }, focus)
   }
   hub.onclick = () => open()
   board.onclick = (e) => {
     const btn = e.target.closest('button')
     if (!btn || btn.disabled || hud.inert) return
+    if (btn.dataset.taskPick) return draw(missions.find(job => job.id === btn.dataset.taskPick), true)
+    if (btn.dataset.act === 'current') return draw(journal.run.job, true)
+    const id = btn.dataset.mission ?? (btn.dataset.act === 'accept' ? btn.closest('[data-job]').dataset.job : undefined)
     board.close()
     if (btn.id === 'missionAbort') {
       if (journal.run?.job.id === 'regatta' && rides.vehicle?.kayak &&
@@ -117,7 +145,6 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
       notify('已放弃委托')
       return
     }
-    const id = btn.dataset.mission
     if (!id || journal.run) return
     if (blocked()) return notify(blocked())
     if (id === 'beacon') return startBeacon()
@@ -180,8 +207,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     const dx = goal.x - frame.pos.x
     const dz = goal.z - frame.pos.z
     const distance = Math.hypot(dx, dz)
-    const angle = Math.atan2(dx, -dz) - frame.yaw - Math.PI / 2
-    let text = (goal.label ?? '浮标 ' + (next + 1)) + ' · ' + Math.round(distance) + ' m'
+    let text = ''
     if (frame.mode === 2) text = '切回跟随视角继续'
     else if (inTower && frame.deck && !frame.isNight) text = '按 T 或点「切换夜间」'
     else if (inTower && frame.deck) text = '按 E 或点「点亮灯塔」'
@@ -194,10 +220,12 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     else if (job.id === 'regatta' && race.next < 0) text = '按 Q 或点「计时挑战」'
     else if (goal.hold && distance <= goal.radius)
       text = (job.id === 'survey' ? '停稳采样 ' : '刹停交付 ') + Math.ceil((goal.hold - hold) * 10) / 10 + ' 秒'
-    arrow.style.transform = inTower ? 'rotate(-90deg)' : 'rotate(' + angle + 'rad)'
-    const line = job.title + ' ' + next + '/' + job.route.length + ' · ' + clock(elapsed)
-    if (title.textContent !== line) title.textContent = line
-    if (hint.textContent !== text) hint.textContent = text
+    track({
+      title: job.title, time: `${next}/${job.route.length} · ${clock(elapsed)}`,
+      hint: text || (goal.label ?? '浮标 ' + (next + 1)) + ' · ' + Math.round(distance) + ' m',
+      bearing: inTower ? 0 : Math.atan2(dx, -dz) - frame.yaw,
+      step: next, total: job.route.length, local: !!text,
+    })
   }
   function reset() {
     if (journal.run) stats?.job(journal.run.job.id, 'abort')
@@ -209,6 +237,10 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     update, reset, welcome: () => open(true), startBeacon, ignite,
     checkpoint: () => journal.checkpoint() && kayaking.checkpoint(),
     get active() { return !!journal.run },
+    get goal() {
+      const run = journal.run
+      return run ? targets.get(run.job)?.[run.next] ?? null : null
+    },
     get regattaActive() { return journal.run?.job.id === 'regatta' },
     get beaconActive() { return journal.run?.job.id === 'beacon' },
     get beaconReady() { return journal.beaconReady },

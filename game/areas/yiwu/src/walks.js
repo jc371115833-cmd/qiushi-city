@@ -198,7 +198,6 @@ export function createWalks({ scene, campus, slot, people, surfaceHeight, walls,
     get goal() { return trip?.goal() },
     get count() { return journal.count },
     get label() { return title() },
-    get invitation() { return title() + ' · '+journal.count+'/3' },
     start(id, restart = false) {
       const index = routes.findIndex(r => r.id === id)
       if (index !== -1) start(index,restart)

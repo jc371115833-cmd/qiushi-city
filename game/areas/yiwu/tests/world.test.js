@@ -1,106 +1,24 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { Mesh, Scene, Vector3, PerspectiveCamera, Raycaster, LinearMipmapLinearFilter } from 'three'
-import { yiwu } from '../src/yiwu.js'
+import { describe, test } from 'node:test'
+import { Scene, Vector3, PerspectiveCamera, Raycaster, LinearMipmapLinearFilter } from 'three'
 import { walkLens, walkRoutes } from '../src/walkRules.js'
 import { local } from '../../../engine/scene/kit.js'
 import { createFlight, launches, launchNear } from '../src/kiteRules.js'
 import { flightView } from '../src/kiteArt.js'
-import { prepareCampus } from '../../../engine/scene/campus.js'
-import { buildDistrict } from '../src/district.js'
 import { promenade, reeds } from '../src/promenade.js'
-import { branchGrounds } from '../src/gardens.js'
-import { branchTraffic, campusWalks, labelFleet } from '../src/routes.js'
-import { createTraffic } from '../../../gameplay/roaming/traffic.js'
-import { createBikes } from '../../../gameplay/roaming/bikes.js'
 import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { inside } from '../../../engine/scene/grounds.js'
 import { courtFor } from '../../../gameplay/roaming/court.js'
-import { campusNavigator } from '../src/navigator.js'
-import { fitRoom, furnishedRoom, insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
+import { campusWalks } from '../src/routes.js'
+import { insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
+import { story } from '../src/gameRules.js'
+import { campusScene } from './scene.js'
 
-const branches = [yiwu]
 const noop = () => {}
 
-// Keep actual landmark meshes, collision hulls and furnished-room coordinates.
-// Only labels and batched rendering need stand-ins when running without WebGL.
-function setup(source) {
-  const campus = prepareCampus(source)
-  const scene = new Scene()
-  const colliders = []
-  let lawn
-  const gallery = [], signs = []
-  const kit = {
-    colliders,
-    glass: { envMap: null },
-    tiles: null,
-    box: noop,
-    roof: noop,
-    grouped(g,material) {
-      if (g.type==='PlaneGeometry' && g.parameters.width===4200) lawn = new Mesh(g,material)
-    },
-    poster(x,y,z,w,h,rot,draw) {
-      const text = []
-      draw(new Proxy({fillText:s=>text.push(s)}, {get:(g,key)=>g[key] ?? (()=>ctx)}),512,512*h/w)
-      if (text[0]?.startsWith('#')) signs.push(text)
-    },
-    sign: noop,
-    cylinder: noop,
-    mesh: (g, m) => new Mesh(g, m),
-    obstacle(x, z, w, d, rot = 0, h = 20) {
-      colliders.push({ x, z, w, d, rot, h })
-    },
-  }
-  const routes = branchTraffic(campus)
-  let entries, terrain, festival
-  const previousImage = globalThis.Image
-  globalThis.Image = class {
-    set src(url) { this.onload() }
-  }
-  const previous = globalThis.document
-  const previousPath = globalThis.Path2D
-  globalThis.Path2D = class {}
-  const ctx = new Proxy({}, { get: () => () => ctx })
-  globalThis.document = {
-    createElement: () => ({ getContext: () => ctx }),
-    createElementNS: () => ({ addEventListener: noop, removeEventListener: noop }),
-  }
-  try {
-    const district = buildDistrict(kit, scene, campus)
-    entries = district.entries
-    festival = district.commons.festival
-    terrain = branchGrounds(scene, kit, campus, entries, routes)
-    for (const entry of entries) {
-      function roomKit(u, v) {
-        return {
-          ...kit,
-          grouped(plane,material) { gallery.push({id:entry.id,plane,material}) },
-          obstacle(x, z, w, d, rot = 0, h = 20) {
-            kit.obstacle(...pointAt(entry, x + u, z + v), w, d, entry.rot + rot, entry.base + h)
-          },
-        }
-      }
-      fitRoom(roomKit(0, 0), entry, {})
-      for (const side of [-1, 1]) furnishedRoom(roomKit(side * 6.4, -10.125), entry.kind, side)
-    }
-  } finally {
-    if (previousPath) globalThis.Path2D = previousPath
-    else delete globalThis.Path2D
-    if (previousImage) globalThis.Image = previousImage
-    else delete globalThis.Image
-    if (previous) globalThis.document = previous
-    else delete globalThis.document
-  }
-  const height = terrain.surfaceHeight
-  const cars = createTraffic(scene, kit, campus.data, height, routes)
-  const cycles = createBikes(scene, kit, campus.data, height, routes.bikes)
-  labelFleet(routes, cars, cycles)
-  return { campus, entries, colliders, routes, cars, cycles, height, festival, scene, lawn, gallery, signs, waterUpdate:terrain.waterUpdate }
-}
-
-
-for (const source of branches) {
-  const { campus, entries, colliders, routes, cars, cycles, height, festival, scene, lawn, gallery, signs, waterUpdate } = setup(source)
+describe('义乌实景与道路', () => {
+  const { campus, entries, network, colliders, routes, cars, cycles, height,
+    festival, scene, lawn, gallery, signs, waterUpdate } = campusScene()
   const { name, frame, data, stops, permitted } = campus
 
   test('环湖跑道接缝平齐，石岸低于平台，新增水生植物不侵入步道', () => {
@@ -379,22 +297,49 @@ for (const source of branches) {
     for (const p of routes.boosts) assert.ok(data.drivable(...p))
   })
 
-  test(name + '护照各站的步行线路绕过建筑，能经过湖心桥，金圈可达', () => {
-    const fixed = colliders.filter(b => !b.vehicle)
-    const trail = campusNavigator(campus,fixed,height)
-    for (const [i,j] of [[0,1],[1,2],[2,3]]) {
-      const [,x,z] = stops[i]
-      const [,gx,gz] = stops[j]
-      const points = trail(x,z,{x:gx,z:gz})
-      assert.ok(points.length > 2)
-      assert.deepEqual(points.at(-1),[gx,gz])
-      if (i === 1) assert.ok(points.some(([u,v])=>u>145 && u<175 && Math.abs(v)<5))
-      const p = new Vector3(x,0,z)
-      for (const [u,v] of points) {
-        assert.ok(campus.permitted(u,v))
-        moveWithCollisions(p,u-p.x,v-p.z,fixed)
-        assert.ok(Math.hypot(p.x-u,p.z-v) < 0.001, [i,j,u,v,p.x,p.z].join(' / '))
+  // Use the real walking solver between route nodes. Sampling the whole
+  // segment catches narrow walls, a missing deck or a path that clips the lake.
+  const sites = stops.map(([label, x, z, , y, , id]) => ({ label, x, z, y, id }))
+  function walkRoute(from, to) {
+    const trip = network.itinerary(from, to)
+    const label = from.label + ' → ' + to.label
+    assert.ok(trip.complete && trip.path.length >= 2, label)
+    assert.equal(trip.walk.length, 0)
+    const pos = new Vector3(from.x, height(from.x, from.z), from.z)
+    let bridge = false
+    for (let i = 1; i < trip.path.length; i++) {
+      const a = trip.path[i - 1], b = trip.path[i]
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5)
+      for (let j = 1; j <= steps; j++) {
+        const x = a.x + (b.x - a.x) * j / steps
+        const z = a.z + (b.z - a.z) * j / steps
+        assert.ok(permitted(x, z), label)
+        moveWithCollisions(pos, x - pos.x, z - pos.z, colliders)
+        assert.ok(Math.hypot(pos.x - x, pos.z - z) < 0.001, label + ' ' + [x, z])
+        if (x > 145 && x < 175 && Math.abs(z) < 5) bridge = true
       }
+    }
+    assert.ok(Math.hypot(pos.x - to.x, pos.z - to.z) < 0.001, label)
+    return bridge
+  }
+
+  test('迎新广场至其余 16 个地标和 13 处楼宇正门均可步行抵达', () => {
+    assert.equal(sites.length, 17)
+    assert.equal(entries.length, 13)
+    for (const site of sites.slice(1)) walkRoute(sites[0], site)
+    for (const entry of entries) {
+      const [x, z] = pointAt(entry, 0, 4.62)
+      walkRoute(sites[0], { label: entry.name, x, z })
+    }
+  })
+
+  test('护照各站共用导航，前往图书馆会经过湖心桥', () => {
+    let previous = sites[0]
+    for (const id of story.route) {
+      const goal = sites.find(site => site.id === id)
+      const bridge = walkRoute(previous, goal)
+      if (id === 'library') assert.ok(bridge)
+      previous = goal
     }
   })
 
@@ -512,4 +457,4 @@ for (const source of branches) {
       assert.ok(api.exit(v))
     }
   })
-}
+})

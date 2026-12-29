@@ -1,7 +1,8 @@
+import { createTaskDialog } from '../tasks/dialog'
+import { createTracker } from '../hud/directions'
 import { openSlot } from '../../platform/storage.ts'
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry } from 'three'
 import { icon } from '../roaming/widgets.js'
-import './missions.css'
 import './games.css'
 
 const radius = 4.5
@@ -49,21 +50,9 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   const hub = hud.querySelector('#missionHub')
   const score = hud.querySelector('#score')
   hub.dataset.bindingTitle = story.name
-  const arrow = hub.querySelector('i')
-  const hint = hub.querySelector('em')
-  const board = document.createElement('dialog')
-  board.className = 'panel ' + (poem ? 'poetry' : 'lakeside')
-  board.dataset.dismissAction = 'missions'
-  board.id = 'adventureBoard'
-  board.setAttribute('aria-labelledby', 'adventureTitle')
-  board.innerHTML = `
-    <div class="bar">
-      <div><small></small><h2 id="adventureTitle"></h2></div>
-      <button class="close" aria-label="回到校园"><i>${icon('close')}</i></button>
-    </div>
-    <section tabindex="-1"></section>`
-  document.body.append(board)
-  const page = board.querySelector('section')
+  const track = createTracker(hub)
+  const { board, page, show: present, render } =
+    createTaskDialog('adventureBoard', 'adventureTitle', poem ? 'poetry' : 'lakeside')
   const count = () => state.best.filter(Boolean).length
   let stopGame,
     lastPos,
@@ -76,11 +65,9 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     lastPos = null
     const goal = passport.goal
     mark(null)
-    hub.classList.toggle('tracking', !!goal)
-    arrow.innerHTML = icon(goal ? 'arrow' : 'book', 28)
-    arrow.style.transform = ''
-    hub.querySelector('b').textContent = story.name + (goal ? ` · ${state.next + 1}/3` : '')
-    hint.textContent = goal ? goal.label : `已收藏 ${count()} / 3 枚印章`
+    track(goal
+      ? { title: story.name, hint: goal.label, step: state.next, total: route.length, time: `${state.next + 1}/${route.length}` }
+      : { title: story.name, hint: `已收藏 ${count()} / ${route.length} 枚印章` })
     score.textContent = state.best.reduce((total, points) => total + points, 0).toLocaleString('zh-CN')
   }
   refresh()
@@ -92,11 +79,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   }
   function show(title, subtitle) {
     clearGame()
-    board.querySelector('small').textContent = subtitle
-    board.querySelector('h2').textContent = title
-    if (!board.open) board.showModal()
-    page.focus({ preventScroll: true })
-    board.scrollTop = 0
+    present(title, subtitle)
   }
   function stamps() {
     return `<ol>${route
@@ -109,43 +92,61 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       )
       .join('')}</ol>`
   }
+  let invited = false
   function open(welcome = false) {
     if (hud.inert || (!board.open && document.querySelector('dialog[open]'))) return
+    clearGame()
+    invited = welcome
+    present(story.name, welcome ? '迎新志愿者 · 小潮' : campus.name, true,
+      `已收藏 ${count()} / ${route.length} 枚印章`)
+    draw(passport.goal ? state.next : 0)
+  }
+
+  // Selecting an entry previews that stamp. Only the passport can advance
+  // the current station, including on replay with previously earned stamps.
+  function draw(index, focus = false) {
     const goal = passport.goal
-    show(story.name, welcome ? '迎新志愿者 · 小潮' : `校园支线   /   已收藏 ${count()} 枚印章`)
-    page.innerHTML = `
-      <div class="storyCover">
-        ${cover(poem)}
-        <h3>${story.title}</h3>
-        <p>${welcome ? '欢迎来' + campus.name + '！' : ''}${story.intro}</p>
-      </div>
-      ${stamps()}
-      <p class="guideText">${
-        goal
-          ? hold >= 0.6
-            ? '已抵达' + goal.label + '，可以开始挑战。'
-            : '跟随左上角箭头，进入' + goal.label + '的金圈后停稳。'
-          : '步行、骑车或开车到金圈内停稳，完成三站挑战可集齐手记。'
-      }</p>
-      <div class="journalActions">
-        ${!goal && count() === 3 ? '<button data-act="card">保存明信片</button>' : ''}
-        ${
-          goal
-            ? `
-          <button data-act="stop">停止引导</button>
-          <button data-act="close">继续探索</button>
-          ${
-            hold >= 0.6
-              ? '<button class="primary" data-act="play">开始挑战</button>'
-              : '<button class="primary" data-act="jump">直达此站</button>'
-          }`
-            : `<button class="primary" data-act="start">${count() === 3 ? '再走一遍' : '接取支线'}<i>${icon('arrow')}</i></button>`
-        }
-      </div>
-      <div class="trial">
-        <div><strong>${story.game}</strong><p>${state.practice ? '试玩最佳 ' + state.practice + ' 分' : '随时练习，单独计分'}</p></div>
-        <button data-act="practice">直接试玩</button>
-      </div>`
+    const collected = count() === route.length
+    const items = route.map(({ label }, i) => ({
+      id: String(i), title: story.pieces[i], subtitle: label, icon: poem ? 'book' : 'wave',
+      color: poem ? '#ffcc75' : '#70e1bf', active: i === state.next, complete: !!state.best[i],
+    }))
+    const steps = route.map(({ label }, i) => ({
+      label: label + ' · ' + story.pieces[i], complete: !!state.best[i],
+      note: state.best[i] ? '最佳 ' + state.best[i] + ' 分' : undefined,
+    }))
+    const instructions = goal
+      ? hold >= 0.6
+        ? '已抵达' + goal.label + '，可以开始挑战。'
+        : '跟随任务箭头，进入' + goal.label + '的金圈后停稳。'
+      : '从' + route[0].label + '出发，步行、骑车或开车到金圈内停稳，完成三站挑战可集齐手记。'
+    const actions = goal ? [
+      hold >= 0.6
+        ? { action: 'play', label: '开始挑战', icon: 'play' }
+        : { action: 'jump', label: '直达当前站', icon: 'pin' },
+      { action: 'close', label: '继续探索' },
+      { action: 'stop', label: '停止引导' },
+    ] : [
+      { action: 'start', label: collected ? '再走一遍' : '接取支线', icon: 'flag' },
+      ...(collected ? [{ action: 'card', label: '保存明信片', icon: 'download' }] : []),
+    ]
+
+    render({
+      label: '收藏印章', completed: count(), total: route.length, items,
+      detail: {
+        item: { ...items[index], title: story.title },
+        category: story.game,
+        byline: `第 ${index + 1} 站 · ${steps[index].label}`,
+        art: cover(poem),
+        quote: state.best[index] ? story.notes[index] : (invited ? '欢迎来' + campus.name + '！' : '') + story.intro,
+        instructions, actions, steps, current: goal ? state.next : undefined,
+        facts: `<span>${icon('medal', 16)}${steps[index].note ?? '完成本站收集「' + story.pieces[index] + '」'}</span>`,
+        extra: `<div class="trial">
+          <div><strong>${story.game}</strong><p>${state.practice ? '试玩最佳 ' + state.practice + ' 分' : '随时练习，单独计分'}</p></div>
+          <button data-act="practice">直接试玩</button>
+        </div>`,
+      },
+    }, focus)
   }
   function play(practice) {
     const level = practice ? 2 : state.next
@@ -181,6 +182,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   board.onclick = (e) => {
     const button = e.target.closest('button')
     if (!button || button.disabled || hud.inert) return
+    if (button.dataset.taskPick) return draw(Number(button.dataset.taskPick), true)
     if (button.classList.contains('close')) return board.close()
     switch (button.dataset.act) {
       case 'close':
@@ -218,8 +220,6 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     const dx = goal.x - pos.x,
       dz = goal.z - pos.z
     const distance = Math.hypot(dx, dz)
-    const angle = Math.atan2(dx, -dz) - yaw - Math.PI / 2
-    arrow.style.transform = `rotate(${angle}rad)`
     const stopped =
       lastPos &&
       Math.hypot(pos.x - lastPos.x, pos.z - lastPos.z) <= dt * 0.35 &&
@@ -236,7 +236,11 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
           : hold < 0.6
             ? '在金圈内停稳'
             : '已抵达 · 点击挑战'
-    if (hint.textContent !== text) hint.textContent = text
+    track({
+      title: story.name, hint: text, time: `${state.next + 1}/${route.length}`,
+      bearing: Math.atan2(dx, -dz) - yaw,
+      step: state.next, total: route.length, local: mode === 2 || inside,
+    })
     if (hold >= 0.6 && !prompted) {
       prompted = true
       play(false)

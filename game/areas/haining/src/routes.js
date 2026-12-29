@@ -141,7 +141,7 @@ function bicycleSearch(ground) {
     return true
   }
   const clear = (a, b) => ground.clear(a, b, 0, room)
-  return { room, find: createSearch({ height: ground.height, clear }) }
+  return { room, clear, find: createSearch({ height: ground.height, clear }) }
 }
 
 const northRamps = [{ x: 303, z: 258 }, { x: 311, z: 258 }]
@@ -158,7 +158,7 @@ const landings = {
 export function createRoutes(ground) {
   const walk = createSearch(ground)
   let bike
-  return function route(from, to, riding = false) {
+  function route(from, to, riding = false) {
     if (!riding) return walk(from, to)
     bike ??= bicycleSearch(ground)
     if (bike.room(from.x, from.z)) {
@@ -183,6 +183,9 @@ export function createRoutes(ground) {
     if (rest.length) rest[0].dismount = true
     return rest
   }
+  // Guidance may shorten a bend only if the same vehicle can take it.
+  route.clear = (a, b, riding) => riding ? (bike ??= bicycleSearch(ground)).clear(a, b) : ground.clear(a, b)
+  return route
 }
 
 export function routeLabel(path, riding) {

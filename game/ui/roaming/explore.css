@@ -705,13 +705,24 @@
   .startGrid {
     grid-template-columns: 100%;
     grid-template-rows: auto minmax(0,1fr);
-    min-height: 540px;
   }
   #chart { width: min(calc(100cqh - 12px), 40cqw) }
   #choices { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #choices b { display: none }
   #choices button { font-size: 11px; justify-content: center }
   #special button { font-size: 11px; padding: 7px 2px }
+}
+/* Small portrait webviews can leave less than 540px after browser chrome.
+   Keep both the portrait controls and the start button inside the dialog. */
+@container picker (max-height: 562px) and (orientation: portrait) {
+  #studio { height: min(216px, 45cqh) }
+  .wardrobe { padding-block: 3px }
+  .wardrobe > span { display: none }
+  #faces img { width: 29px }
+  .spawn-heading { margin-bottom: 4px }
+  #choose { padding: 5px 9px }
+  #choose #begin { padding-block: 7px }
+  #special { margin-block: 4px }
 }
 @container picker ((max-width: 670px) and (orientation: landscape)) or
                   ((max-width: 359px) and (orientation: portrait)) {

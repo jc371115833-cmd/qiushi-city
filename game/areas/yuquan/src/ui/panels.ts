@@ -1,6 +1,7 @@
 import {keyLabel,type GameAction} from '../../../../engine/controls'
 import {pauseSheet,leaveSheet,type PauseState} from '../../../../ui/pause'
 import {elevationChart} from '../navigation/gradient'
+import {remaining} from '../navigation/directions'
 import type {Game} from '../game'
 import {LibraryPanel} from './games/libraryUI'
 import type {Page} from '../activities/study/reading'
@@ -20,6 +21,8 @@ import {duration,meters,timeOfDay} from '../format'
 import {dist} from '../math'
 import {credits,manual,saveSources} from './handbook'
 import {icon} from '../../../../ui/icons'
+import {replaceBoard,taskDetail,taskBoard,type TaskItem} from '../../../../ui/tasks/board'
+import '../../../../ui/tasks/board.css'
 import {LattePanel} from './games/latteUI'
 import {designs,passed} from '../activities/dining/latte'
 import {shopCard} from './shopUI'
@@ -52,7 +55,6 @@ const sheet=(name:string,index:number,length:number)=>`<i class="sprite ${name}"
 const stars=(n:number)=>`<span class="rank">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`
 const plus=(score:number)=>`<span class="award">${icon('stars',16)} +${score}</span>`
 const subhead=(name:string,tail='')=>`<div class="subhead"><h3>${name}</h3><span>${tail}</span></div>`
-const pill=(sym:string,label:string,shade:string)=>`<span class="pill" style="--color:${shade}">${icon(sym,17)}${label}</span>`
 const storageNotes:Record<SaveStatus,string>={
   ok:'进度保存在此浏览器中，包含纪录、签名、收藏和衣橱。',
   blocked:'无法写入存档，本次进度只能保留至关闭页面。',
@@ -95,7 +97,7 @@ export class Panels{
     },()=>{
       if(!map.select)return
       map.select=null;map.home();this.mapBox()
-    })
+    },()=>this.action('travel'))
     map.onSelect=()=>{this.finder.hide();this.mapBox()}
     el('panel').addEventListener('input',e=>{
       const target=e.target
@@ -219,7 +221,9 @@ export class Panels{
     const split=map.split
     const legs=split?`<em class="by-road">${g.p.ride?.kind==='bike'||g.p.ride?.kind==='scooter'?'骑行':g.p.ride?.kind==='board'?'滑行':'乘车'} ${meters(split.road)}</em> · <em class="by-foot">步行 ${meters(split.foot)}</em>`:''
     if(!s){
-      box.innerHTML=`<div class="map-intro"><strong>${icon('pin',17)}${active?'当前委托 · '+active.job.title:g.waypoint?'导航至 '+g.waypoint.label:'玉泉校区'}</strong><small>${legs||'拖动浏览 · 缩放查看细节 · 点地图选目的地'}</small></div>${foot}`
+      const guidance=g.waypoint&&!active?g.route.length>1?'剩余路线 '+meters(remaining(g.p,g.route)):
+        '仅显示方位 · 直线 '+meters(dist(g.p,g.waypoint)):''
+      box.innerHTML=`<div class="map-intro"><strong>${icon('pin',17)}${active?'当前委托 · '+active.job.title:g.waypoint?'导航至 '+g.waypoint.label:'玉泉校区'}</strong><small>${legs||guidance||'拖动浏览 · 缩放查看细节 · 点地图选目的地'}</small></div>${foot}`
       return
     }
     const job=s.type==='job'?JOBS[s.index]:null
@@ -228,10 +232,11 @@ export class Panels{
     const region=selected&&estimatedPlots.find(p=>p===PINS[s.index])
     const next=selected&&s.index===59?canteenCard.find(stall=>!g.journal.canteen.includes(stall)):null
     const where=next?'食堂印章 '+g.canteen.progress+' · 去尝尝'+next:region?region.area+' · 约位（虚线范围）':selected?.zone
-    const how=legs||
-      (job?job.type:s.type==='place'?where:s.type==='photo'?(PHOTOS[s.index].night?'夜间拍摄 · 可在设置调时':'按 P 取景'):'地图标记')+' · '+meters(d)
+    const bearing=!profile&&!active&&!g.parcels
+    const how=legs||(bearing?'无安全路线 · 直线 '+meters(d):
+      (job?job.type:s.type==='place'?where:s.type==='photo'?(PHOTOS[s.index].night?'夜间拍摄 · 可在设置调时':'按 P 取景'):'地图标记')+' · '+meters(d))
     box.innerHTML=`<div><strong>${icon(job?.icon||(s.type==='photo'?'camera':'pin'),18)}${s.label}</strong><small>${how}</small></div>${profile?elevationChart(profile):''}
-      <div class="button-row">${job?btn('offer.'+job.id,'详情','book'):''}${!active?btn('route','导航','navigation','primary'):''}${!lock?btn('travel','快旅','bolt'):''}${active&&!job?btn('missions','查看委托','book'):''}</div>`
+      <div class="button-row">${job?btn('offer.'+job.id,'详情','book'):''}${!active?btn('route',bearing?'标记':'导航',bearing?'pin':'navigation','primary'):''}${!lock?btn('travel','快旅','bolt'):''}${active&&!job?btn('missions','查看委托','book'):''}</div>`
   }
   private task(job:Job){
     if(!this.hook.touch())return job.task
@@ -249,35 +254,46 @@ export class Panels{
     }
     return text[job.id]||job.task
   }
-  private jobDetail(job:Job,simple=false){
-    const {game:g}=this,record=g.journal.jobs[job.id],locked=g.isLocked(job)
-    // The portrait strip is keyed to the cast, so returning students can
-    // issue a second assignment without shifting everybody else's frame.
-    const i=portraitOrder.indexOf(job.face),again=g.active?.job===job
-    const start=again?'重新挑战':g.active?'换到这项委托':record?'再来一次':'接受委托'
-    return `<div class="job-detail ${simple?'compact':''}" style="--color:${job.color}">
-      <div class="cover-job">${sheet('actor',i,portraitOrder.length)}<div>${pill(job.icon,job.type,job.color)}<h2>${job.title}</h2><small>${job.name}　/　${job.spot}</small></div></div>
-      <div class="job-text"><p class="quote">“${job.intro}”</p><p>${this.task(job)}</p>${bikeInfo(job.id)}
-      <div class="job-values"><span>${icon('time',16)}${job.time?duration(job.id==='race'?48:job.time):'不限时'}</span>${plus(record?Math.round(job.prize*.33):job.prize)}${record?stars(record.medal):''}</div>
-      ${record?`<p class="muted">个人最佳 ${job.id==='downhill'?g.journal.hillPages+' 页 · ':''}${duration(record.best,true)}　·　已完成 ${record.count} 次</p>`:''}
-      ${locked?`<p class="unlock">${icon('lock',16)} 还需 ${JOB_TARGET-g.progress} 位同学的签名</p>`:''}
-      ${g.active&&!again?'<p class="unlock">开始后会离开当前委托</p>':''}
-      </div>
-      <div class="button-row">
-        ${btn('startJob.'+job.id,start,locked?'lock':again?'retry':'play','primary',locked)}
-        ${again?btn('abort','离开委托','close'):g.active?'':btn('navigate.'+job.id,'带我过去','navigation')}
-        ${simple?btn('back','返回'):''}
-      </div></div>`
+  private taskItem(job:Job):TaskItem{
+    const g=this.game,record=g.journal.jobs[job.id]
+    return {
+      id:job.id,title:job.title,icon:job.icon,color:job.color,
+      subtitle:job.type+' · '+job.spot,select:'pickJob.'+job.id,
+      active:g.active?.job===job,locked:g.isLocked(job),complete:!!record,
+      badge:record?stars(record.medal):undefined,
+    }
+  }
+  private jobDetail(job:Job,offer=false){
+    const g=this.game,record=g.journal.jobs[job.id],item=this.taskItem(job)
+    const {locked,active}=item
+    const missed=active?g.active?.descent?.missed:undefined
+    const start=active?'重新挑战':g.active?'换到这项委托':record?'再来一次':'接受委托'
+    // The portrait strip is keyed to the cast. Returning students may issue
+    // a second assignment without shifting everybody else's frame.
+    const art=sheet('actor',portraitOrder.indexOf(job.face),portraitOrder.length)
+    const time=job.time?duration(job.id==='race'?48:job.time):'不限时'
+    const best=record?`<p class="muted">个人最佳 ${job.id==='downhill'?g.journal.hillPages+' 页 · ':''}${duration(record.best,true)}　·　已完成 ${record.count} 次</p>`:''
+    return {
+      item,art,category:job.type,byline:job.name+'　/　'+job.spot,
+      quote:job.intro,instructions:this.task(job),
+      facts:`<span>${icon('time',16)}${time}</span>${plus(record?Math.round(job.prize*.33):job.prize)}${record?stars(record.medal):''}`,
+      extra:bikeInfo(job.id)+best,
+      warning:locked?`还需 ${JOB_TARGET-g.progress} 位同学的签名`:g.active&&!active?'开始后会离开当前委托':undefined,
+      steps:job.goals.map(({label},i)=>missed?.includes(i)?{label,complete:false,note:'漏收'}:{label}),
+      current:active?g.active?.index:undefined,
+      actions:[
+        {action:'startJob.'+job.id,label:start,icon:locked?'lock':active?'retry':'play',disabled:locked},
+        ...(active?[{action:'abort',label:'离开委托',icon:'close'}]:g.active?[]:
+          [{action:'navigate.'+job.id,label:'带我过去',icon:'navigation'}]),
+        ...(offer?[{action:'back',label:'返回'}]:[]),
+      ],
+    }
   }
   private missions(){
-    const {game:g}=this
-    const list=JOBS.map((job,i)=>{
-      const record=g.journal.jobs[job.id]
-      return `<button class="list-job ${this.job===job?'selected':''}" style="--color:${job.color}" data-act="pickJob.${job.id}">
-        <i>${icon(g.isLocked(job)?'lock':job.icon,21)}</i><span><b>${job.title}</b><small>${g.active?.job===job?'进行中':job.type} · ${job.spot}</small></span>${record?stars(record.medal):`<em>${('0'+(i+1)).slice(-2)}</em>`}
-      </button>`
-    }).join('')
-    return `<div class="jobs"><div class="job-column"><div class="job-heading"><b>毕业展签名</b><span>${Math.min(g.progress,JOB_TARGET)} / ${JOB_TARGET}</span></div><div class="job-list">${list}</div></div>${this.jobDetail(this.job)}</div>`
+    return taskBoard({
+      label:'毕业展签名',completed:this.game.progress,total:JOB_TARGET,
+      items:JOBS.map(job=>this.taskItem(job)),detail:this.jobDetail(this.job),
+    })
   }
   private garage(){
     const {game:g,section}=this,j=g.journal
@@ -376,7 +392,7 @@ export class Panels{
     ${this.toggle('music','玉泉电台','骑行曲和追逐曲随情境切换',o.music)}</div>
     <div>${subhead('操作与辅助')}
     ${this.toggle('arrowWalk','方向键移动','开启时方向键和 WASD 都能走路。关闭后方向键转视角。',o.arrowWalk)}
-    ${this.toggle('mouseLook','鼠标跟随','移动鼠标即可环视，按住 Alt 可暂时停转。关闭后按住鼠标拖动。',o.mouseLook)}
+    ${this.toggle('mouseLook','鼠标跟随','自动隐藏并锁定鼠标，按住 Alt 可点按钮。关闭后按住拖动环视。',o.mouseLook)}
     ${slider('sensitivity','镜头灵敏度',Math.round(o.sensitivity*100),210,35,5)}
     ${this.toggle('assist','路线辅助','地面指引、镜头跟随、单车爬坡和叉车对位',o.assist)}
     ${this.toggle('shake','镜头震动','撞击时轻微晃动',o.shake)}
@@ -431,7 +447,7 @@ export class Panels{
         case 'settings':return this.settings()
         case 'credits':return credits()
         case 'how':return manual(this.hook.touch())
-        case 'offer':return this.jobDetail(this.job,true)
+        case 'offer':return taskDetail(this.jobDetail(this.job,true))
         case 'result':return this.resultView()
         case 'keepsake':return `<img alt="两座科工楼和 302 门口的毕业合影"><div class="button-row">${btn('meetSave','保存合影','download','primary')}${btn('back','返回结算','close')}</div>`
         case 'pause':return this.pause()
@@ -560,7 +576,13 @@ export class Panels{
         if(g.isLocked(job)){hint('还需 '+(JOB_TARGET-g.progress)+' 枚签名');return}
         this.close();g.start(job.id);flash(true);return
       }
-      case 'pickJob':this.job=jobFor(param as JobId);break
+      case 'pickJob':{
+        const page=this.root.querySelector<HTMLElement>('.pages.tab-missions')
+        if(!page)return
+        this.job=jobFor(param as JobId)
+        replaceBoard(page,this.missions())
+        return
+      }
       case 'navigate':{
         const job=jobFor(param as JobId)
         this.close();g.showMapTarget(job.x,job.z,job.title);return

@@ -1,5 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {startSession,live} from '../live.mjs'
+import {clickHud} from '../../../../tests/mouse.mjs'
 const {browser,url,close}=await startSession()
 try{
   for(const [width,height] of [[1440,850],[390,844],[844,390]]){
@@ -54,7 +55,7 @@ try{
       await snap('turnRide')
     }
     if(touch)await card.tap()
-    else await card.click()
+    else await clickHud(card)
     await page.locator('#map-box').waitFor()
     assert.equal((await state()).mode,'panel')
     await page.evaluate(()=>client.panel.action('viewPlace.97'))

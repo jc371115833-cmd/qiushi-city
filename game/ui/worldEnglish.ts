@@ -97,11 +97,9 @@ const labels:Record<string,string>={
   '跳跃、制动或活动操作':'Jump, brake or play','奔跑':'Sprint',
   '航拍':'Aerial','远景或航拍':'Wide or aerial','楼宇入口':'Buildings','保存锚点':'Save location','挥拳':'Punch',
   '山路观光车':'Mountain shuttle',
+  '电脑默认锁定鼠标环视，按住 Alt 点按钮，反引号键切换锁定。触屏用摇杆移动，拖动画面环视。':'Mouse look locks the pointer. Hold Alt for buttons or press Backquote to toggle the lock. On touchscreens, move with the stick and drag to look around.',
   '海宁':'Haining','海宁国际':'Haining','海宁国际校区':'Haining · International Campus','南门':'South Gate',
   '启尔桥':"Qi'er Bridge",'惟学书院':'Weixue College','书院灯影':'College Lights','七校足迹':'All seven campuses',
-  '未能锁定鼠标，仍可直接移动鼠标环视':'Mouse lock is unavailable. Move the mouse to look around.',
-  '连续环视已开启 · 按反引号键释放鼠标':'Mouse locked · Press the backtick key to release it.',
-  '触屏可用摇杆移动，拖动画面环视。驾驶和活动期间请按现场提示操作。':'On touchscreens, move with the stick and drag to look around. Follow the prompts for driving and activities.',
 }
 export function worldEnglish(text:string){
   return Object.hasOwn(labels,text)?labels[text]:text

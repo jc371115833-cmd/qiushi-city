@@ -5,10 +5,9 @@ import {Game} from '../src/game'
 import {restore} from '../src/journal'
 import {designs,initialOffset,matchPair,shift,stamp} from '../src/plates'
 import {clear,route} from '../src/route'
-import {GameViewport} from '../../../platform/viewport'
-import {resetDragOnTurn} from '../src/gestures'
+import {GameViewport,resetDragOnTurn} from '../../../platform/viewport'
 
-test('转屏后不沿用套印拖动或地图触点，同方向调整尺寸和新手势仍然生效',()=>{
+test('转屏后不沿用套印触点，同方向调整尺寸和新手势仍然生效',()=>{
   const view=new GameViewport(),canvas=new EventTarget()
   view.resize(390,844,true)
   const held=new Set<number>(),accepted:number[]=[]
