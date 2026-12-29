@@ -50,14 +50,31 @@ export function floorPlan(canvas, { e, x, z }, heading, deck, programs, exit = '
         g.fillRect(s * 6.4 - 4.19, -depth, 8.38, depth - 15)
       }
       g.fillStyle = '#102f41'
-      g.fillText(roomPrograms[+(s > 0)], s * 6.4, -9.5, 7.55)
+      const code = roomPrograms.codes?.[+(s > 0)]
+      if (code) {
+        // Numbered doors can be read even on the smallest circular radar.
+        // Centre each code until the player is close, then give the arrow
+        // room on the opposite side without moving the other room's code.
+        const center = -10, gap = 3.35
+        let y = center
+        if (s * x > 1 && Math.abs(z - center) < gap) y = z < center ? z + gap : z - gap
+        g.save()
+        g.font = 'bold ' + 58 / scale + 'px Arial, sans-serif'
+        g.textBaseline = 'middle'
+        g.fillText(code, s * 6.4, y, 7.1)
+        g.restore()
+      } else g.fillText(roomPrograms[+(s > 0)], s * 6.4, -9.5, 7.55)
     }
   } else {
     g.fillStyle = '#184459'
     g.fillText(roomPrograms[deck ? 1 : 0], 0, -depth + 0.94)
   }
   g.fillStyle = '#fff'
-  g.fillText(exit, 0, 21 / scale)
+  if (roomPrograms.codes) {
+    g.font = 'bold ' + 49 / scale + 'px Arial, Microsoft YaHei, sans-serif'
+    g.textBaseline = 'middle'
+    g.fillText(exit, 0, 48 / scale, 8.5)
+  } else g.fillText(exit, 0, 21 / scale)
   g.translate(x, z)
   g.scale(2 / scale, 2 / scale)
   player(g, 0, 0, heading + e.rot)

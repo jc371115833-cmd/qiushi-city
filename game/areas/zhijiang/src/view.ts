@@ -5,13 +5,19 @@ import {Art,loadMaps,painted,pi} from './art'
 import {architecture} from './buildings'
 import {roomFloor} from './room-floor'
 import {landscape} from './landscape'
+import {modelBoat} from './boatyard'
+import {horizon} from './river-surface'
 import {actors} from './actors'
 import {shuttle} from './shuttle'
-import {buildings,obstructsCamera,clock,dist,ground,inBox,random,times,type Point,type Place} from './campus'
+import {buildings,obstructsCamera,clock,gallery,dist,ground,inBox,random,times,type Point,type Place} from './campus'
 import type {Game} from './game'
-import {Fidelity,pixelBudget} from './fidelity'
+import {Fidelity} from './fidelity'
+import {graphics,pixelBudget} from '../../../platform/graphics'
 import {arrows,type Navigation} from './navigation'
 import {ticket} from './folio'
+import {treeFraming} from './grove'
+import {newsstand} from './newsstand'
+import {focusOn,frameDesk,pressCamera,type PressView,type Framing} from './press-camera'
 
 function makeMarker(scene:T.Scene){
   const marker=new T.Group()
@@ -84,7 +90,9 @@ function drifting(scene:T.Scene){
 
 export type Shot={start:Point,target:Point,success:boolean,age:number}
 export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,guide:Navigation,profile:Profile,day:{readonly hour:number}){
-  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'})
+  const graphicsMode=graphics(),high=graphicsMode==='high'
+  document.documentElement.dataset.graphics=graphicsMode
+  const renderer=new T.WebGLRenderer({canvas,antialias:high||!mobile,powerPreference:'high-performance'})
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(57,1,.055,1100)
   async function phase(message:string){
@@ -97,9 +105,11 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   const art=new Art(scene,maps)
   await phase('正在铺设山路、球场与林荫…')
   const water=landscape(art,mobile)
+  const launch=modelBoat(scene,art)
   await phase('正在搭建同怀堂与红砖楼群…')
   const drive=shuttle(scene,maps)
   const clockTime=architecture(art)
+  const displayIssues=newsstand(art)
   art.flush()
   const marker=makeMarker(scene),leaves=drifting(scene),path=waymarks(scene)
   const light=new T.HemisphereLight(0xc5e7ff,0xffd3a5,1.8)
@@ -113,12 +123,13 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   sun.castShadow=true
-  const size=mobile?1024:2048
+  const size=Math.min(renderer.capabilities.maxTextureSize,(mobile?1024:2048)*(high?2:1))
   sun.shadow.mapSize.set(size,size)
   Object.assign(sun.shadow.camera,{near:1,far:218,left:-57,right:57,top:57,bottom:-57})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias=.042;sun.shadow.bias=-.00016
   const fog=scene.fog=new T.FogExp2(0xe9eee0,.0033)
+  const haze=horizon(scene,fog)
   const ball=new T.Mesh(new T.SphereGeometry(.123,20,16),new T.MeshLambertMaterial({color:'#d75d19'}))
   const projection=new T.Mesh(new T.PlaneGeometry(7.56,3.1),new T.MeshBasicMaterial())
   projection.position.set(125,ground(125,-44)+3.54,-56.31)
@@ -130,7 +141,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   let period=-1,lightMode=false,preferred=1,w=1,h=1,steadyY=0,clockAge=0
   function resize(width:number,height:number){
     w=width;h=height
-    preferred=pixelBudget(w,h,devicePixelRatio,mobile)
+    preferred=pixelBudget(w,h,devicePixelRatio,mobile,high)
     fidelity.reset()
     renderer.setPixelRatio(lightMode?Math.min(.73,preferred):preferred)
     renderer.setSize(w,h,false)
@@ -188,43 +199,51 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       camera.lookAt(x+Math.sin(yaw)*radius*.25,y,z-Math.cos(yaw)*radius*.25)
       return false
     }
-    let amount=0
+    let amount=0,side=0
     if(!fp){
       const length=g.tour?7.2:g.onBike?5.95:4.5
-      // Sample the segment to avoid pulling the camera through a wall.
+      const frame=g.inVehicle?0:treeFraming(g,yaw)
+      camera.fov+=frame*(camera.aspect<.91?6:10)
+      side=frame*Math.min(1.46,2.3*camera.aspect)/length
+      // Use the same shoulder offset for collision probes and rendering.
       for(let d=.15;d<=length;d+=.15){
-        const u=x-d*forward.x,v=z-d*forward.z
+        const u=x+d*(side*Math.cos(yaw)-forward.x),v=z+d*(side*Math.sin(yaw)-forward.z)
         if(obstructsCamera(u,v))break
         amount=d
       }
     }
     camera.position.copy(eye).addScaledVector(forward,-amount)
     if(!fp){
+      camera.position.x+=amount*side*Math.cos(yaw)
+      camera.position.z+=amount*side*Math.sin(yaw)
       camera.position.y+=amount*.214
       camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.52)
       if(inBox(clock,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(x,z)+3.12)
+      if(inBox(gallery,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(gallery.x,gallery.z)+2.64)
     }
     camera.lookAt(eye.addScaledVector(forward,10))
     return amount<1
   }
-  function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place){
-    const frame=g.film?.frame()
+  function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place,press?:PressView){
+    const frame=g.film?.frame(),boat=g.voyage
+    if(boat)t=boat.elapsed
     if(g.film){
       t=g.film.sceneTime
       if(g.film.paused||g.film.still)dt=0
     }
-    const scenic=mode!=='walk'||!!frame||!!study
+    const meeting=press&&'desk' in press?press.desk:undefined
+    const scenic=mode!=='walk'||!!frame||!!study||!!press
     const inside=!!frame?g.film?.index===0:!scenic&&!!g.room
-    time(study?0:frame?.hours??g.journal.time,inside)
+    time(study||(press&&!meeting)?0:frame?.hours??g.journal.time,inside)
     floor(g,inside)
     if(inside&&g.room){
       const tall=g.room.room==='chapel'
       bounce.position.set(g.room.x,g.height+(tall?5.4:2.7),g.room.z)
       bounce.intensity=tall?45:13
     }else bounce.intensity=0
-    const focus=study??frame??(scenic?{x:82,z:107}:g)
+    const focus=boat??study??frame??(press?focusOn(press):scenic?{x:82,z:107}:g)
     const running=g.journal.complete&&g.journal.next<0
-    if(!frame)clockAge=running?clockAge+dt:0
+    if(!frame&&!press)clockAge=running?clockAge+dt:0
     const wind=1-(1-Math.min(1,clockAge/3.5))**3
     const minutes=day.hour*60
     clockTime(610+wind*((minutes-610+1080)%720-360))
@@ -238,7 +257,10 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       projection.material.map=picture
       projection.material.needsUpdate=true
     }
-    if(study){
+    launch(boat,camera,clean)
+    if(boat)hide=true
+    else if(press)frameDesk(camera,press,w,h)
+    else if(study){
       // A fixed close-up keeps the detail and colour visible even after a
       // player walks in at night, facing away, or from the overhead camera.
       const b=buildings.find(b=>b.name===study.name)!
@@ -259,7 +281,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       const opening=mode==='title'
       const offset=opening&&!narrow?Math.min(12,5.6*camera.aspect):0
       const zoom=mode==='postcard'&&!clean?1-wind:0
-      const y=narrow&&opening?18.1:27.6+zoom*8.6
+      const y=narrow&&opening?26.5:27.6+zoom*8.6
       camera.fov=narrow?64:47
       camera.position.set(85+offset*.47-zoom*2,18.42+zoom*16,(narrow?78:83)+zoom*31)
       camera.lookAt(82+offset,y,127)
@@ -269,15 +291,18 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     }
     camera.updateProjectionMatrix()
     const targetX=Math.round(focus.x),targetZ=Math.round(focus.z)
-    sun.target.position.set(targetX,ground(targetX,targetZ),targetZ)
+    sun.target.position.set(targetX,boat?0:ground(targetX,targetZ),targetZ)
     sun.position.copy(sun.target.position).add(new T.Vector3(period===1?-77:-42,period===1?27:84,period===1?-19:54))
     person.animate(dt,t,hide,drive(scenic?undefined:g.tour,dt))
-    marker(scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)
-    path(scenic||g.room||g.lens||g.inVehicle&&!g.onBike||clean||g.checkpoint>=0?undefined:guide.line)
+    person.staffAt(dt,meeting,scenic||!!g.lens)
+    displayIssues(g.journal.paper?.issues??[])
+    marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)
+    path(boat||scenic||g.room||g.lens||g.inVehicle&&!g.onBike||clean||g.checkpoint>=0?undefined:guide.line)
     const climate=scenic?'sun':profile.state.weather
-    leaves(t,focus,inside||period===2||climate!=='sun')
-    weather.update(dt,camera,climate,period===2,!scenic&&g.view===3&&!g.lens,inside)
-    water(t,period)
+    leaves(t,focus,!!boat||inside||period===2||climate!=='sun')
+    weather.update(dt,camera,climate,period===2,!boat&&!scenic&&g.view===3&&!g.lens,inside)
+    haze.position.copy(camera.position)
+    water(t,period,climate,boat?.traffic)
     ball.visible=!!shot
     if(shot){
       const u=shot.age/1.38
@@ -289,7 +314,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
         start.z+(dz+dx*miss)*u)
     }
     renderer.render(scene,camera)
-    if(study)camera.clearViewOffset()
+    if(study||meeting)camera.clearViewOffset()
   }
   function capture(title:string,mode:'walk'|'postcard'){
     draw(0,performance.now()/1000,mode,undefined,true)
@@ -311,7 +336,11 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function nearest(){
     return g.room?.name??[...buildings,{...clock,name:'钟楼'}].sort((a,b)=>dist(a,g)-dist(b,g))[0].name
   }
-  return {draw,resize,sample,postcard,capture,nearest,applyPortrait:person.applyPortrait,
+  const expose=pressCamera(renderer,camera,shot=>draw(0,0,'walk',undefined,true,undefined,shot))
+  function speak(framing:Framing,dt:number){
+    draw(dt,performance.now()/1000,'walk',undefined,true,undefined,framing)
+  }
+  return {draw,resize,sample,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,
     setLight(low:boolean){
       lightMode=low;renderer.shadowMap.enabled=!low
       // A material compiled with the shadow sampler must also be valid

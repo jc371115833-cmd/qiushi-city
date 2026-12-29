@@ -26,7 +26,9 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
   }
   function save(value:unknown):SaveStatus{
     const state=check()
-    if(state!=='ok')return state
+    // A failed comparison also leaves unsaved data. Reading again is not
+    // enough to clear it. The original snapshot still guards every retry.
+    if(state!=='ok'){failed=true;return state}
     try{
       const raw=JSON.stringify(value)
       if(typeof raw!=='string'||(raw!==previous&&!set(key,raw)))throw new Error('write failed')
@@ -41,5 +43,8 @@ export function openSlot(key:string,get=readLocal,set=writeLocal){
       return 'ok'
     }catch{failed=true;return 'blocked'}
   }
-  return {initial,status,save}
+  function retry(value:unknown):SaveStatus{
+    return failed?save(value):'ok'
+  }
+  return {initial,status,save,retry}
 }

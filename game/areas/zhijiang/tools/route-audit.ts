@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {byId,entrance,ground,passable,places,race,rentals,roads,rooms,walks,type Point} from '../src/campus'
+import {entrance,ground,passable,places,race,rentals,roads,rooms,walks,type Point} from '../src/campus'
 import {clear,route} from '../src/route'
 
 function check(line:Point[],bike:boolean,name:string){
@@ -17,12 +17,19 @@ check(race,true,'骑上月轮山')
 for(const stop of [...places,...rentals,...race]){
   assert.ok(passable(stop.x,stop.z,.57,true)&&Number.isFinite(ground(stop.x,stop.z)),JSON.stringify(stop))
 }
+const doors=rooms.map(b=>entrance(b.room!))
 for(const bike of [false,true]){
-  for(const stop of places)check(route(byId('gate'),stop,bike),bike,stop.name)
-  for(const b of rooms){
-    const p=entrance(b.room!)
-    check(route(byId(b.room!),bike&&p.cycleEnd||p,bike),bike,b.name+'入口')
+  const targets=[...places,...doors.map(p=>bike&&p.cycleEnd||p)]
+  let count=0
+  for(const from of places)for(const to of targets){
+    const name=from.name+' → '+to.name
+    const path=route(from,to,bike)
+    check(path,bike,name)
+    assert.equal(path[0],from,name+' 起点错误')
+    assert.equal(path.at(-1),to,name+' 终点错误')
+    count++
   }
+  console.log('之江'+(bike?'骑行':'步行')+'路线通过 '+count+' 条')
 }
 console.log('之江通过 | 车道 '+roads.length+' · 步道 '+walks.length+' · 快旅 '+places.length+
   ' · 入口 '+rooms.length+' · 单车 '+rentals.length+' · 上山路标 '+(race.length-1))

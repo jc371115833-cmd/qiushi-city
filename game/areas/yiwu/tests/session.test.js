@@ -11,7 +11,8 @@ import { cuts, measurements, preset, profileKey, shapeGroups } from '../../../pl
 import { worldEnglish } from '../../../ui/worldEnglish.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { createPassport } from '../src/gameRules.js'
-import { keyHints, language, wardrobeName } from '../src/language.js'
+import { gameKey } from '../../../platform/gameKeys.ts'
+import { daytimeName, keyHints, language, wardrobeName } from '../src/language.js'
 import { anchors, campus, stops } from '../src/locations.js'
 
 const journalKey = 'yiwu.adventure.1'
@@ -149,11 +150,58 @@ test('旅行时重试本页未落盘的护照，另一标签页抢先保存后�
   assert.deepEqual([departures,visits],[1,1])
 })
 
+test('大厅的 36 项捏脸、昵称与天气随访义乌，换装与本地旧起点互不覆盖', () => {
+  const local = { look:2,face:1,anchor:'4' }
+  const { get, save, read } = memory({ [anchorKey]:local })
+  const lobby = openProfile('yuquan',get,save)
+  const fields = Object.keys(measurements)
+  assert.equal(fields.length,36)
+  const portrait = { ...preset(1), name:'Aki' }
+  fields.forEach((k,i)=>{ portrait[k]=i*4-70 })
+  assert.equal(lobby.sculpt(portrait,6,lobby.state),'ok')
+  assert.equal(lobby.update({weather:'spring'}),'ok')
+  const student = openProfile('yiwu',get,save)
+  assert.equal(student.look,6)
+  assert.equal(student.face,1)
+  assert.deepEqual(student.portrait,portrait)
+  assert.equal(student.state.weather,'spring')
+  assert.equal(student.choose(3,1),'ok')
+  assert.deepEqual(student.portrait,portrait)
+  assert.equal(student.choose(3,2),'ok')
+  assert.equal(student.portrait,null)
+  assert.equal(student.choose(3,1),'ok')
+  assert.deepEqual(openProfile('yiwu',get,save).portrait,portrait)
+  assert.deepEqual(read(anchorKey),local)
+})
+
+test('标题换语言时读取暂时失败，换校前重试原来未写入的选择', () => {
+  const { get, save, read } = memory()
+  let readable = true
+  const passport = createPassport(campus, openSlot(journalKey, key => readable ? get(key) : undefined, save))
+  readable = false
+  assert.equal(passport.toggleLanguage(), false)
+  assert.equal(passport.checkpoint(), 'blocked')
+  assert.equal(get(journalKey), null)
+  readable = true
+  assert.equal(passport.checkpoint(), 'ok')
+  assert.equal(read(journalKey).language, 'en')
+})
+
 test('两套键位的指南、标题和 HUD 跟随偏好，英文包含四张面孔和十一件衣服', () => {
   const { get, save } = memory()
   const passport = createPassport(campus,openSlot(journalKey,get,save))
   language.connect(passport)
   const html = readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  const weather = ['sun','rain','mist','spring','fall']
+  assert.deepEqual(weather.map(daytimeName),['晴昼','阵雨','薄雾','春日','金秋'])
+  language.toggle()
+  assert.deepEqual(weather.map(daytimeName),['Day','Rain','Mist','Spring','Autumn'])
+  language.toggle()
+  assert.match(html,/Alt.*backtick/)
+  assert.match(html,/\{mount\} or 0/)
+  assert.equal(gameKey({code:'Unidentified',key:'l'}),'KeyL')
+  assert.equal(gameKey({code:'Process',keyCode:39}),'ArrowRight')
+  assert.equal(gameKey({key:'0',location:3}),'Numpad0')
   const sample = '{missions} {character} {mount} {garage} {buildings} {punch} {how} {perspective} {pin} {hideHud}'
   try {
     for (const [layout,labels] of [['unified','J K F B I Z H C O U'],['legacy','N C E I B J / V K H']]) {

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {chooseArea} from '../tools/live.mjs'
+import {collectGate,collectLeaf,collectStation,collectSurvey} from './circuit-stops.mjs'
 
 // Play on the packaged site, using real navigation links and one origin.
 // Leaving while a stamp or clock is pending must not reset another area.
@@ -20,7 +22,7 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
       await click('[data-switch-area]')
       const picker=page.locator('[data-area-picker][open]')
       await picker.waitFor()
-      for(const [width,height] of [[568,320],[844,390],[390,844]]){
+      for(const [width,height] of [[568,320],[844,390],[390,844],[320,480]]){
         await page.setViewportSize({width,height})
         const clipped=await picker.evaluate(dialog=>{
           const box=dialog.getBoundingClientRect()
@@ -44,6 +46,7 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
   }
   const menu=page.locator('dialog[data-world-menu][open]')
   const profile=async()=>JSON.parse(await stored('qiushi.profile.2'))
+  let savedFace
   const closeMenu=async()=>{
     await key('Escape')
     await menu.waitFor({state:'detached'})
@@ -55,9 +58,9 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await card.locator('[data-world-anchor="'+anchor+'"]').click()
     await menu.locator('[data-world-depart]').waitFor()
   }
-  async function go(area,anchor,name,fromMap=false){
+  async function go(area,anchor,name,fromMap=false,planned=false){
     const href=await page.locator('[data-boot] [data-destination="'+area+'"]').evaluate(a=>a.href)
-    await plan(area,anchor,fromMap)
+    if(!planned)await plan(area,anchor,fromMap)
     const url=new URL(href)
     url.searchParams.set('travel',area)
     url.searchParams.set('anchor',anchor)
@@ -69,10 +72,11 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await page.waitForURL(href,{waitUntil:'commit'})
     assert.equal(await page.locator('dialog[data-world-menu][open],#start[open],#title:visible').count(),0)
     if(area==='yuquan')await page.locator('#hud').waitFor()
-    else await page.locator(area==='zhijiang'?'#location':'#place').filter({hasText:name}).waitFor()
+    else await page.locator(area==='haining'?'#openMap':area==='zhijiang'?'#location':'#place').filter({hasText:name}).waitFor()
     const p=await profile()
     assert.deepEqual([p.look,p.face,p.clock,p.autoTime,p.weather],['maple-red','muqing',18,false,'rain'])
     assert(p.journey.visited.includes(area))
+    assert.deepEqual(p.portrait,savedFace,area+' 保留捏脸和昵称')
     assert.deepEqual(errors,[])
   }
   try{
@@ -90,6 +94,12 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     })
     await page.goto(hosted+'xixi/index.html',{waitUntil:'domcontentloaded'})
     await page.locator('#start[open]').waitFor()
+    const seven=await page.locator('[data-boot] [data-destination=haining]').count()===1
+    if(seven){
+      await visit('haining')
+      await checkShortPicker('haining')
+      assert.equal(await stored('haining.adventure.1'),null)
+    }
     await visit('yiwu')
     const statsID=await stored('qiushi.stats.id')
     await click('#chooseLanguage')
@@ -101,7 +111,8 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await checkShortPicker('zhijiang')
     assert.equal(await stored(book),null)
     assert.equal(await stored('qiushi.profile.2'),null)
-    await page.locator('#spawn').selectOption('main')
+    await click('[data-home-setup]')
+    await click('[data-spawn="main"]')
     await click('#begin')
     await page.locator('#location').filter({hasText:'慎思堂'}).waitFor()
     if(analytics)await events(e=>e.area==='zhijiang'&&e.event==='place'&&e.place===2)
@@ -109,10 +120,27 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await click('[data-world-look="6"]')
     await click('[data-world-face="3"]')
     await click('[data-world-wear]')
+    await click('[data-world-studio]')
+    await page.locator('#q-avatar #q-progress[hidden]').waitFor({state:'attached'})
+    await click('#q-avatar [data-tab="3"]')
+    await page.locator('#q-avatar [data-shape=bridgeWidth]').press('End')
+    await page.fill('#q-avatar #q-name','Lin')
+    await click('#q-avatar #q-save')
+    await page.locator('#q-avatar').waitFor({state:'detached'})
+    savedFace=(await profile()).portrait
+    assert.equal(savedFace.name,'Lin')
+    assert.equal(savedFace.bridgeWidth,100)
     await closeMenu()
+    assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('dialog:not([open])')),false)
     await key('t')
     for(const name of ['黄昏','阵雨'])await menu.getByRole('button',{name,exact:true}).click()
     await closeMenu()
+    await key('y');await click('[data-world-tab="journal"]')
+    await click('[data-wind-stop="sweetgum"]')
+    assert.equal(await page.locator('#mapTheme').inputValue(),'古树寻访')
+    assert.match(await page.locator('#map-box strong').innerText(),/坡道枫香/)
+    await key('Escape')
+    await page.locator('#location').filter({hasText:'慎思堂'}).waitFor()
     await key('o');await key('j');await click('#start');await click('#jumpTo')
     await key('e')
     for(let i=0;i<4;i++)await click('#hourDown')
@@ -133,6 +161,20 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
       assert.equal(race[0].attempt,race[1].attempt)
       assert.equal(race[0].visitor,race[1].visitor)
     }
+    await key('k');await click('[data-world-studio]')
+    const studio=page.locator('#q-avatar[open][lang=en]')
+    await studio.locator('#q-progress[hidden]').waitFor({state:'attached'})
+    assert.equal(await studio.locator('[data-shape]').count(),36)
+    await click('#q-avatar [data-tab="3"]')
+    const bridge=studio.locator('[data-shape=bridgeWidth]')
+    assert.equal(await bridge.inputValue(),'100')
+    assert.equal(await studio.locator('#q-name').inputValue(),'Lin')
+    assert.doesNotMatch(await studio.textContent(),/[\u3400-\u9fff]/)
+    await bridge.press('Home')
+    await key('Escape')
+    await menu.locator('[data-world-studio]').waitFor()
+    assert.deepEqual((await profile()).portrait,savedFace,'取消编辑保留之江的角色')
+    await closeMenu()
     const journal=await stored(book)
     assert.equal(JSON.parse(journal).next,1)
     assert.ok(JSON.parse(journal).bookmark)
@@ -151,20 +193,28 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await click('.qs-pause [data-act="world.journal"]')
     await menu.locator('.qw-book').filter({hasText:'Passport 1 / 3'}).waitFor()
     assert.doesNotMatch(await menu.innerText(),/[\u3400-\u9fff]/)
-    await closeMenu()
+    await click('[data-wind-stop="bridge"]')
+    await page.locator('#map-box small').filter({hasText:'Sunrise Pier'}).waitFor()
+    await key('Escape')
+    await page.locator('#atlas[open]').waitFor({state:'detached'})
     await go('zhijiang','clock','钟楼')
-    assert.equal(await page.locator('#spawn').inputValue(),'main')
+    assert.equal(JSON.parse(await stored(book)).anchor,'main')
     assert.equal(JSON.parse(await stored(book)).next,1)
     await key('j');await click('#jumpTo')
     await page.locator('#location').filter({hasText:'图书馆'}).waitFor()
     await key('r')
     await page.locator('#location').filter({hasText:'慎思堂'}).waitFor()
     assert.equal(await stored(passport),stamps)
+    if(seven)await collectLeaf(page)
     await go('zhoushan','dock','皮划艇码头')
+    if(seven)await collectSurvey(page)
     const returned=await stored(book)
     await go('xixi','light','世纪之光')
+    if(seven)await collectStation(page,'xixi')
     await go('huajiachi','garden','植物园')
+    if(seven)await collectStation(page,'huajiachi')
     await go('yuquan','gate')
+    if(seven)await collectGate(page)
     await go('yiwu','library','Library')
     if(analytics)await events(e=>e.area==='yiwu'&&e.event==='place'&&e.place===2)
     await key('j')
@@ -176,15 +226,92 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await menu.locator('.qw-body').filter({hasText:'All six campuses'}).waitFor()
     assert.equal(await stored(book),returned)
     assert.equal(await stored(passport),stamps)
+    const puzzle='qiushi.postcards.1'
+    if(seven){
+      // A border stamp alone should neither colour Haining nor unlock a print.
+      assert.doesNotMatch(await menu.innerText(),/All seven campuses/)
+      await click('[data-post-open]')
+      assert.equal(await menu.locator('[data-scene]').count(),7)
+      assert.equal(await menu.locator('[data-post-save]').isVisible(),false)
+      await click('[data-edition=sunset]')
+      await menu.locator('.qw-post[data-colours="6"]').waitFor()
+      const solve=async()=>{
+        for(let i=0;i<7&&await menu.locator('[data-post-hint]').isVisible();i++)await click('[data-post-hint]')
+        await menu.locator('.qw-post[data-solved=true]').waitFor()
+      }
+      await solve()
+      assert.equal(await menu.locator('[data-post-save]').isVisible(),false,'接通环线还需要七校活动上色')
+      await click('[data-scene=haining]')
+      const turn=await stored(puzzle)
+      assert.equal(JSON.parse(turn).edition,'sunset')
+      assert.doesNotMatch(await menu.innerText(),/[\u3400-\u9fff]/)
+      await click('[data-post-visit]')
+      await menu.locator('.qw-ticket').filter({hasText:"Qi'er Bridge"}).waitFor()
+      await key('Escape')
+      await menu.locator('[data-scene=haining][aria-pressed=true]').waitFor()
+      assert.equal(await stored(puzzle),turn)
+      await click('[data-post-visit]')
+      await go('haining','bridge','启尔桥',false,true)
+      assert.equal(await stored(puzzle),turn)
+      await key('y');await click('[data-world-tab=journal]')
+      await click('[data-post-open]')
+      await menu.locator('[data-edition=sunset][aria-pressed=true]').waitFor()
+      await menu.locator('[data-post-visit]').filter({hasText:'查看本校任务'}).click()
+      await click('#activity [data-light="0"]')
+      for(const n of [0,2])await click('[data-mirror="'+n+'"]')
+      await page.locator('#nextLamp').waitFor()
+      await click('#activity [data-close]')
+      assert.equal(JSON.parse(await stored('haining.adventure.1')).best[0],100)
+      await go('yiwu','library','Library',true)
+      await key('y');await click('[data-world-tab=journal]')
+      await menu.locator('.qw-body').filter({hasText:'All seven campuses'}).waitFor()
+      await menu.locator('.qw-places .collected').filter({hasText:'Haining'}).waitFor()
+      assert.equal(await stored(puzzle),turn)
+      assert.equal(await stored(passport),stamps)
+      assert.equal(await stored(book),returned)
+      await click('[data-post-open]')
+      await menu.locator('.qw-post[data-solved=true][data-colours="7"]').waitFor()
+      assert.doesNotMatch(await menu.innerText(),/[\u3400-\u9fff]/)
+      for(const edition of ['Sunset','Night','Dawn']){
+        await click('[data-edition='+edition.toLowerCase()+']')
+        await solve()
+        const [file]=await Promise.all([page.waitForEvent('download'),click('[data-post-save]')])
+        assert.equal(file.suggestedFilename(),'Campus Circuit - '+edition+'.png')
+        const image=await readFile(await file.path())
+        assert.equal(image.subarray(1,4).toString(),'PNG')
+        assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[1920,1240])
+      }
+      await key('Escape')
+      await menu.locator('[data-post-open]').waitFor()
+      assert.deepEqual((await profile()).portrait,savedFace)
+      console.log('Seven activities from a clean save, travel cancellation and three editions passed.')
+    }
+    await closeMenu()
+    // Import old, separate local collections after both campaigns. The
+    // canvas is unlocked by five receipts, with no new remote event.
+    await page.evaluate(key=>{
+      const old=JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key,JSON.stringify({...old,leaves:['camphor','sweetgum']}))
+      localStorage.setItem('yiwu.kites.1',JSON.stringify({bridge:48,shore:78,tower:100}))
+    },book)
+    await key('y');await click('[data-world-tab="journal"]')
+    await menu.locator('.qw-wind').filter({hasText:'5 / 5'}).waitFor()
+    assert.match(await menu.innerText(),/Leaf prints 2\/2/)
+    assert.match(await menu.innerText(),/Kites 3\/3/)
+    assert.doesNotMatch(await menu.innerText(),/[\u3400-\u9fff]/)
+    const print=page.waitForEvent('download')
+    await click('[data-wind-save]')
+    assert.equal((await print).suggestedFilename(),'Wind and Leaves.png')
+    assert.equal(await stored(passport),stamps)
     assert.deepEqual(errors,[])
     if(analytics){
-      const reports=collected.slice(start).filter(e=>e.area==='zhijiang'||e.area==='yiwu')
+      const reports=collected.slice(start).filter(e=>e.area==='zhijiang'||e.area==='yiwu'||e.area==='haining')
       const keys=new Set(['visitor','page','event','area','play','seconds','seq','place','job','attempt'])
       assert.ok(reports.every(e=>Object.keys(e).every(key=>keys.has(key))))
-      assert.ok(reports.every(e=>e.area!=='yiwu'||!e.job),'义乌护照仅保存在本地')
+      assert.ok(reports.every(e=>e.area==='zhijiang'||!e.job),'义乌护照和海宁灯影仅保存在本地')
       console.log('Analytics OK: Zhijiang ride attempt, Yiwu landmarks and private journal fields')
     }
-    console.log('Six-campus trip passed. Preserved shared outfit, weather, Zhijiang bookmark, clock progress, Yiwu language and stamp.')
+    console.log('Exchange trip passed. Preserved the custom face, shared outfit, weather, Zhijiang bookmark, clock progress, Yiwu language and stamp.')
   }finally{
     await page.close()
   }

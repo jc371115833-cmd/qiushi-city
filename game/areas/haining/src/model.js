@@ -1,4 +1,9 @@
+import { buildBridge, lakeFinish } from './bridge.js'
+import { buildGround, surfaceSamples } from './ground.js'
+export { archCentres, bridgeHeight } from './bridge.js'
+
 // Campus11 local coordinates: x east, z south, y up. Five floats per vertex.
+export const metres = 57 / 27.5
 export function buildCampus() {
   const P = Math.PI,
     S = Math.sin,
@@ -17,6 +22,21 @@ export function buildCampus() {
     A = new Float32Array(2000000),
     N = 0,
     groups = []
+  // Register footprints before tessellation. The bridge is a raised surface
+  // with rails, not a row of impassable piers on the pedestrian layer.
+  const solids = [], buildings = [], saplings = [], lamps = [], flagRuns = []
+  function obstacle(x, z, a, b, y, h, radial = false) {
+    if (y > 1 || y + h < 0.24 || !a || !b || !h || (radial && a > 10 && y + h <= 0.38)) return
+    const group = groups.at(-1).name
+    if (group === '求真湖 · 启尔桥') return
+    if (group === '钟楼' || group === 'Clock_Dress') {
+      x = 382 + (x - 382) * 0.72
+      z = 324 + (z - 324) * 0.72
+      a *= 0.72
+      b *= 0.72
+    }
+    solids.push({ x, z, a, b, y, top: y + h, radial })
+  }
   function group(name, x, z, h, info) {
     groups.push({ name, start: N / 5, x, z, h, info })
   }
@@ -62,6 +82,7 @@ export function buildCampus() {
     )
   }
   function box(x, z, w, l, y, h, c, m = 0, t = 1, u = t) {
+    obstacle(x, z, w / 2, l / 2, y, h)
     let r = (a, b, d) =>
         [
           [-1, -1],
@@ -80,6 +101,7 @@ export function buildCampus() {
     face = 0
   }
   function disc(x, z, w, l, y, h, c, t = 1, n = 32, m = 0, phi = 0) {
+    obstacle(x, z, w, l, y, h, true)
     for (let i = 0; i < n; i++) {
       let p = (j, r, v) => [x + w * r * C((j * 2 * P) / n + phi), v, z + l * r * S((j * 2 * P) / n + phi)],
         a = p(i, t, y + h),
@@ -115,7 +137,25 @@ export function buildCampus() {
     365, 365, 378, 340, 381, 326, 379, 307, 383, 282, 384, 262, 376, 254, 360, 250, 349, 239, 343, 242, 316,
     249, 303, 260, 298,
   ]
-  path(lake, 5, stone, -0.053)
+  path(lake, 5, stone, -0.053, 9)
+  // Small stands of reeds follow the shore in short, irregular patches.
+  // Their feet stay on the water side, clear of the paved walking line.
+  for (let j = 0; j + 3 < lake.length; j += 2) {
+    const dx = lake[j + 2] - lake[j], dz = lake[j + 3] - lake[j + 1]
+    const size = Math.hypot(dx, dz)
+    for (let i = 0; i < size * 2; i++) {
+      const t = i / (size * 2)
+      const x = lake[j] + dx * t, z = lake[j + 1] + dz * t
+      if (Math.abs(x - 307) < 7 || S(x * 0.53 + z * 0.47) < 0.18) continue
+      for (let k = 0; k < 6; k++) {
+        const a = k * 2.39 + j * 1.75 + i * 0.39, shift = 0.35 + 0.27 * C(3 * a)
+        const bx = x - dz / size * shift, bz = z + dx / size * shift
+        const p = (s) => [bx - s * S(a), -0.03, bz + s * C(a)]
+        tri(p(-0.047), p(0.047), [bx + 0.23 * C(a), 0.32 + 0.21 * S(a) ** 2, bz + 0.22 * S(a)],
+          [0x658844, 0x92ac53, 0x7c963d][k % 3])
+      }
+    }
+  }
   poly(lake, 306, 323, 0, water, 4)
   path(
     [
@@ -147,42 +187,14 @@ export function buildCampus() {
       box(a[0], a[2], axis ? depth : 0.32, axis ? 0.32 : depth, y, top - y, c)
     }
   }
-  group('求是湖 · 求是桥', 307, 321, 5, '南北向湖桥，南端连接大讲堂。拱跨数与坡度按航拍近似。')
-  box(307, 266, 4.4, 12.01, 0, 0.289, stone)
-  box(307, 380, 4.4, 16.01, 0, 0.289, stone)
-  for (let i = -6; i <= 6; i++) {
-    let z = 322 + i * 5.4,
-      h = 5.16 - 0.00209 * (z - 322) ** 2
-    arch(307, z, 0, h * 0.49, h * 0.46, h, 3.9, cream, 1)
-    for (let s of [-1, 1]) box(307, z + s * (1.35 + h * 0.245), 3.94, 2.704 - h * 0.49, 0, h - 0.022, cream)
-  }
-  for (let i = -50; i < 50; i++) {
-    let z = 322 + i,
-      H = (t) => 0.29 + 5.1 * Math.max(0, 1 - (t / 50) ** 2)
-    for (let [x, w, o] of [
-      [307, 4.4, 0],
-      [305, 0.23, 0.63],
-      [309, 0.23, 0.63],
-    ]) {
-      q(
-        [x - w / 2, H(i) + o, z],
-        [x + w / 2, H(i) + o, z],
-        [x + w / 2, H(i + 1) + o, z + 1],
-        [x - w / 2, H(i + 1) + o, z + 1],
-        o ? cream : stone,
-      )
-      if (o) box(x, z, 0.16, 0.16, H(i), 0.67, cream)
-    }
-    for (let s of [-1, 1])
-      q(
-        [307 + s * 2.1, H(i), z],
-        [307 + s * 2.1, H(i + 1), z + 1],
-        [307 + s * 2.1, H(i + 1) - 0.5, z + 1],
-        [307 + s * 2.1, H(i) - 0.5, z],
-        cream,
-      )
-    if (Math.abs(i) > 34) box(307, z + 0.5, 4, 1.002, 0, Math.min(H(i), H(i + 1)) - 0.075, stone)
-  }
+  group('求真湖 · 启尔桥', 307, 322, 5, '南北向十五孔桥，南端连接学术大讲堂。拱形与坡度按游戏比例估算。')
+  // Stepped aprons soften the drop from the bridge deck to the lakeside.
+  flat(307, 254, 6.8, 20, 0.012, stone, lakeFinish.deck)
+  flat(307, 259, 6, 10, 0.113, stone, lakeFinish.deck)
+  flat(307, 261, 5.2, 7, 0.204, stone, lakeFinish.deck)
+  box(307, 266, 4.4, 12.01, 0, 0.289, stone, lakeFinish.deck)
+  box(307, 380, 4.4, 16.01, 0, 0.289, stone, lakeFinish.deck)
+  buildBridge(q, box)
   group('南门', 307, 548, 7, '五跨拱门与南北景观轴。中间拱门较宽，浅色石材包边。')
   for (let i = -2; i <= 2; i++) {
     let x = 307 + i * 6.35,
@@ -197,9 +209,12 @@ export function buildCampus() {
   function hall(x, z, w, l, f = 4, kind = 0) {
     let h = f * 1.91 + 0.28,
       col = kind === 3 ? cream : brick
+    buildings.push({ x, z, w, l })
     flat(x, z, w + 1, l + 1, 0.082, stone)
     box(x, z, w, l, 0.08, h, col, 1)
-    box(x, z, w + 0.16, l + 0.16, 0, kind === 1 ? 2.14 : 0.52, stone)
+    box(x, z, w + 0.16, l + 0.16, 0, kind === 1 ? 2.14 : 0.52, stone, 9)
+    box(x, z, w + 0.25, l + 0.25, 0.12, 0.13, 0xb8ac96)
+    box(x, z, w + 0.23, l + 0.23, kind === 1 ? 2.11 : 0.49, 0.068, cream)
     box(x, z, w + 0.25, l + 0.25, h - 0.11, 0.28, cream)
     box(
       x,
@@ -284,11 +299,38 @@ export function buildCampus() {
         }
       }
   }
+  // Keep a walkable lane between the residential wings.
+  // North and south portals line up with the interior lantern workshop.
+  function opening(x, z, width, depth, floors) {
+    const wing = width / 2 - 1.95
+    for (const s of [-1, 1]) hall(x + s * (1.95 + wing / 2), z, wing, depth, floors, 1)
+    if (floors === 1) {
+      box(x, z, 4.1, depth, 2.12, 0.26, cream)
+      box(x, z, 4.5, depth + 0.65, 2.38, 0.42, tile, 5, 0.87, 0.72)
+    } else {
+      box(x, z, 3.9, depth, 2.34, 5.65, brick, 1)
+      box(x, z, 4.2, depth + 0.4, 8, 0.3, cream)
+      box(x, z, 4.4, depth + 0.65, 8.3, 1.15, tile, 5, 0.85, 0.18)
+      for (const side of [-1, 1]) {
+        for (let i = -1; i <= 1; i++)
+          for (let h = 2.87; h < 7.2; h += 1.9) {
+            box(x + i, z + side * (depth / 2 + 0.05), 0.61, 0.13, h, 1.2, glass, 6)
+            box(x + i, z + side * (depth / 2 + 0.13), 0.79, 0.24, h - 0.08, 0.11, cream)
+          }
+      }
+    }
+    for (const s of [-1, 1]) {
+      box(x + s * 1.75, z, 0.35, depth, 0.08, 2.34, cream)
+      box(x + s * 1.73, z, 0.43, depth + 0.05, 0.08, 0.36, stone)
+      lamps.push([x, z + s * (depth / 2 - 0.49), 1.96])
+    }
+  }
   function court(x, z, w, l, f = 4, k = 0, b = 6) {
     flat(x, z, w, l, 0.09, 0xbfb6a6)
     flat(x, z, w - 2 * b - 2, l - 2 * b - 2, 0.1, grass, 3)
     for (let s of [-1, 1]) {
-      hall(x, z + (s * (l - b)) / 2, w, b, f, k)
+      if (b === 7) opening(x, z + (s * (l - b)) / 2, w, b, f)
+      else hall(x, z + (s * (l - b)) / 2, w, b, f, k)
       hall(x + (s * (w - b)) / 2, z, b, l - 2 * b, f, k)
     }
   }
@@ -324,7 +366,7 @@ export function buildCampus() {
   for (let s of [-1, 1]) {
     let x = 307 + s * 45
     group(
-      s < 0 ? '浙大伊利诺伊大学厄巴纳香槟校区联合学院' : '浙大爱丁堡大学联合学院',
+      s < 0 ? '浙江大学伊利诺伊大学厄巴纳香槟校区联合学院' : '浙江大学爱丁堡大学联合学院',
       x,
       493,
       12,
@@ -370,11 +412,56 @@ export function buildCampus() {
     ['惟学书院', 458, 281, 40, 51],
     ['来同书院', 515, 281, 40, 51],
     ['观通书院', 500, 353, 55, 55],
-    ['4 号书院', 474, 419, 56, 45],
+    ['书院组团（南）', 474, 419, 56, 45],
   ]) {
     group(name, x, z, 10, '红砖与浅色石材基座、灰色坡顶和双院落。院内分隔按同类书院近似。')
     court(x, z, w, l, 4, 1, 7)
-    hall(x, z, w - 14, 4, 1, 1)
+    opening(x, z, w - 14, 4, 1)
+    flat(x, z, 2.48, l + 11, 0.117, stone, 8)
+    for (const side of [-1, 1]) {
+      const lane = z + side * (l / 2 - 5) / 2
+      if (name !== '书院组团（南）') {
+        // Choose a mullion between two windows. The bronze mounts overlap
+        // the inner wall and project 0.32 units into the court.
+        const wallLength = l - 14
+        const step = wallLength / Math.round(wallLength / 1.8)
+        const nearest = Math.round((wallLength / 2 + 7) / step)
+        const lineZ = z + side * (nearest * step - wallLength / 2)
+        const offset = w / 2 - 7, reach = 0.32
+        for (const wing of [-1, 1]) {
+          const edge = x + wing * offset
+          box(edge - wing * 0.072, lineZ, 0.244, 0.32, 4.45, 0.47, 0x574235)
+          box(edge - wing * 0.235, lineZ, 0.261, 0.076, 4.655, 0.09, 0xc19a60)
+        }
+        flagRuns.push({ x, z: lineZ, span: offset - reach, y: 4.7 })
+      }
+      flat(x, lane, w - 14, 1.72, 0.114, stone, 8)
+      for (const wing of [-1, 1]) {
+        const px = x + wing * (w / 2 - 7) / 2
+        for (const t of [-1, 1]) {
+          box(px, lane + t * 2.7, w * 0.19, 2.82, 0.09, 0.23, stone)
+          box(px, lane + t * 2.7, w * 0.184, 2.66, 0.29, 0.34, 0x457455, 7)
+          for (let i = -3; i <= 3; i++) {
+            const u = px + i * w * 0.021
+            const v = lane + t * 2.7
+            for (let k = 0; k < 6; k++) {
+              const phase = (i + wing + t * 2 + k) * 2.39996
+              const cx = u + C(phase) * 0.29, cz = v + S(phase) * (0.63 + 0.28 * C(phase * 7))
+              const h = 0.704 + S(phase * 3) * 0.05
+              const tint = [0xcc4f54, 0xffb895, 0xf4af38, 0xffe9c0][(i + 4 + k) % 4]
+              for (let n = 0; n < 5; n++) {
+                const a = phase + n * 2 * P / 5
+                const b = (side) => [cx + C(a + side) * 0.19, h + 0.083, cz + S(a + side) * 0.19]
+                tri([cx, h, cz], b(-0.42), b(0.42), tint)
+                tri([cx, h, cz], [cx - S(a) * 0.18, 0.625, cz + C(a) * 0.18],
+                  [cx + C(a) * 0.31, 0.635, cz + S(a) * 0.31], n % 2 ? 0x609142 : 0x3d753e)
+              }
+            }
+          }
+        }
+        lamps.push([px, lane, 2.13])
+      }
+    }
     for (let s of [-1, 1]) {
       hall(x + s * 6, z - l / 2, 8, 9, 4, 1)
       hall(x + s * 6, z + l / 2, 8, 9, 4, 1)
@@ -414,6 +501,8 @@ export function buildCampus() {
   ])
     hall(x, z, w, l, 2, 3)
   group('学术大讲堂', 307, 397, 13, '圆形阶梯体量，外倾红砖肋墙、石材基座与环形屋面。')
+  for (const [radius, h] of [[15.2, 0.025], [14.72, 0.142], [14.27, 0.258]])
+    disc(307, 397, radius, radius, 0, h, stone)
   disc(307, 397, 13.8, 13.8, 0.09, 0.28, stone)
   disc(307, 397, 10, 10, 0.37, 2.8, glass)
   disc(307, 397, 12, 12, 3.16, 0.42, cream)
@@ -437,23 +526,16 @@ export function buildCampus() {
       for (let k = 0; k < 48; k++) {
         let a = (k * P) / 24,
           b = a + P / 24
-        tri(p(0, 16.81), p(1.2 * C(a), 16.81 + 1.2 * S(a)), p(1.2 * C(b), 16.81 + 1.2 * S(b)), 0x1e2d39)
+        tri(p(0, 16.81), p(1.2 * C(a), 16.81 + 1.2 * S(a)), p(1.2 * C(b), 16.81 + 1.2 * S(b)), 0x1e2d39, lakeFinish.dial)
         if (k % 4 === 0)
           q(
             p(0.88 * C(a), 16.81 + 0.88 * S(a), 2.86),
             p(1.11 * C(a), 16.81 + 1.11 * S(a), 2.86),
             p(1.11 * C(a + 0.08), 16.81 + 1.11 * S(a + 0.08), 2.86),
             p(0.88 * C(a + 0.08), 16.81 + 0.88 * S(a + 0.08), 2.86),
-            cream,
+            cream, lakeFinish.indices,
           )
       }
-      for (let angle of [0.4, 1.86])
-        tri(
-          p(-0.1, 16.81, 2.88),
-          p(0.1, 16.81, 2.88),
-          p(0.95 * C(angle), 16.81 + 0.95 * S(angle), 2.88),
-          white,
-        )
       for (let h = 2; h < 15; h += 2.4)
         q(p(-0.18, h), p(0.18, h), p(0.18, h + 0.72), p(-0.18, h + 0.72), glass)
       for (let j = -1; j <= 1; j++) {
@@ -466,9 +548,12 @@ export function buildCampus() {
         if (!i) box(382 + j * 2.69, 324 + s * 2.69, 0.73, 0.73, 21.9, 2.12, cream, 0, 0)
       }
     }
+  // The bell chamber stays open in daylight. A recessed light only
+  // appears after dusk, behind the arches and clear of the footpath.
+  box(382, 324, 2.42, 2.42, 18.95, 3, cream, lakeFinish.lantern)
   for (let h of [0.1, 14.9, 18.56, 21.92]) box(382, 324, 6, 6, h, 0.35, cream)
   box(382, 324, 4.48, 4.48, 22.25, 5.25, 0xb38844, 0, 0)
-  group('图书馆', 377, 301, 10, '三层八角形馆舍，浅色石材、二层拱窗与红色坡顶。侧栏可进入原有三层室内模型。')
+  group('图书馆', 377, 301, 10, '三层八角形馆舍，浅色石材、二层拱窗与红色坡顶。')
   disc(377, 301, 14.9, 14.9, 0, 6.85, cream, 1, 8, 0, P / 8)
   for (let y of [0.13, 2.18, 2.33, 4.63, 4.79, 6.68, 6.87])
     disc(377, 301, 15.1, 15.1, y, 0.09, stone, 1, 8, 0, P / 8)
@@ -552,21 +637,10 @@ export function buildCampus() {
     let h = (2.2 + R() * 2.95) * k,
       r = h * (0.28 + R() * 0.15),
       c = [0x547334, 0x38643c, 0x698441, 0x415f32, 0x73924b, 0x547c36][Math.floor(R() * 6)]
-    box(x, z, 0.23, 0.23, 0, h * 0.68, 0x664635)
-    let p = (i, j) => {
-      let a = (i * P) / 3 + j * 0.34,
-        b = (j * P) / 4,
-        t = r * S(b) * (1 + R() * 0.25)
-      return [x + t * C(a), 0.69 * h - r * 1.24 * C(b), z + t * S(a)]
-    }
-    let a = Array.from({ length: 5 }, (_, j) => Array.from({ length: 6 }, (_, i) => p(i, j)))
-    for (let j = 1; j < 5; j++)
-      for (let i = 0; i < 6; i++) {
-        let t = (i + 1) % 6
-        face = -1
-        q(a[j - 1][i], a[j - 1][t], a[j][t], a[j][i], c, 7)
-        face = 0
-      }
+    saplings.push([x, z, r, h, c])
+    // Preserve the deterministic layout after moving the original 5 × 6
+    // crown samples out of the terrain mesh and into instanced vegetation.
+    for (let i = 0; i < 30; i++) R()
   }
   function row(x, z, X, Z, d = 5, k = 1) {
     let n = Math.ceil(Math.hypot(x - X, z - Z) / d)
@@ -588,11 +662,11 @@ export function buildCampus() {
     [427, 235, 553, 235],
     [303, 249, 482, 249],
     [436, 325, 436, 385],
-    [433, 394, 514, 394],
-    [420, 253, 420, 380],
-    [348, 149, 348, 235],
+    [433, 392.1, 514, 392.1],
+    [423, 253, 423, 380],
+    [346, 149, 346, 235],
     [300, 137, 300, 222],
-    [487, 143, 487, 230],
+    [487.5, 143, 487.5, 230],
     [552, 159, 552, 328],
     [320, 128, 546, 145],
     [133, 257, 118, 328],
@@ -605,10 +679,10 @@ export function buildCampus() {
     [244, 363, 264, 383],
     [342, 384, 368, 377],
     [385, 342, 386, 384],
-    [355, 275, 352, 272],
+    [345, 271, 342, 268],
     [284, 266, 333, 262],
     [187, 250, 252, 250],
-    [217, 352, 217, 428],
+    [213, 352, 213, 428],
   ])
     row(...a)
   for (let [x, z, w, l, n] of [
@@ -630,7 +704,8 @@ export function buildCampus() {
   for (let x of [291, 323])
     for (let z = 455; z < 535; z += 10) {
       box(x, z, 0.1, 0.1, 0, 2.65, glass)
-      disc(x, z, 0.25, 0.25, 2.62, 0.38, white, 0.68, 7)
+      lamps.push([x, z, 2.7])
+      disc(x, z, 0.25, 0.25, 2.62, 0.38, white, 0.68, 7, 10)
     }
 
   for (let [n, x, z] of [
@@ -651,23 +726,23 @@ export function buildCampus() {
     [375, 336, 384, 336],
     [397, 330, 418, 330],
     [402, 380, 420, 380],
-    [352, 269, 359, 272],
+    [341, 264, 348, 267],
     [368, 315, 377, 319],
     [375, 339, 376, 350],
     [265, 292, 277, 289],
     [278, 284, 283, 275],
     [260, 380, 281, 386],
     [319, 385, 332, 385],
-    [288, 386, 298, 386],
-    [391, 262, 391, 303],
+    [288, 385.4, 298, 385.4],
+    [394, 262, 394, 303],
     [431, 257, 431, 310],
     [446, 313, 482, 313],
     [495, 313, 531, 313],
-    [522, 331, 522, 373],
+    [530, 331, 530, 373],
     [471, 333, 471, 375],
     [446, 380, 464, 380],
     [503, 407, 503, 437],
-    [407, 373, 417, 373],
+    [407, 376, 417, 376],
     [239, 374, 255, 382],
     [238, 399, 238, 430],
     [236, 456, 236, 527],
@@ -685,7 +760,7 @@ export function buildCampus() {
     [340, 450, 372, 450],
     [288, 129, 284, 208],
     [364, 234, 429, 234],
-    [437, 129, 481, 129],
+    [437, 136, 481, 136],
     [530, 152, 530, 222],
     [545, 154, 545, 232],
     [141, 382, 169, 425],
@@ -700,7 +775,7 @@ export function buildCampus() {
     [372, 319],
     [339, 278],
     [319, 256],
-    [356, 274],
+    [356, 253],
     [244, 326],
     [257, 365],
     [362, 377],
@@ -709,7 +784,7 @@ export function buildCampus() {
     [376, 349],
     [385, 367],
     [402, 376],
-    [281, 433],
+    [275, 432],
     [337, 435],
     [277, 451],
     [338, 451],
@@ -733,7 +808,8 @@ export function buildCampus() {
       let x = 360 + i * 31,
         z = 288 + 6 * j
       box(x, z, 0.13, 0.13, 0, 2.1, glass)
-      disc(x, z, 0.21, 0.21, 2.1, 0.34, cream, 0.75, 6)
+      lamps.push([x, z, 2.3])
+      disc(x, z, 0.21, 0.21, 2.1, 0.34, cream, 0.75, 6, 10)
     }
 
   group('Clock_Dress')
@@ -776,8 +852,6 @@ export function buildCampus() {
         beam(polar(1.255, k, 2.88), polar(1.255, k + 1, 2.88), 0.092, bronze)
         beam(polar(k % 5 ? 1.09 : 0.94, k, 2.91), polar(1.166, k, 2.91), k % 5 ? 0.018 : 0.043, gold)
       }
-      for (let t of [0.4, 1.86])
-        beam(p(0, 16.81), p(C(t) * (t > 1 ? 0.79 : 1.01), 16.81 + S(t) * (t > 1 ? 0.79 : 1.01)), 0.055, gold)
       for (let j of [-1, 1])
         for (let k = 0; k < 3; k++) {
           let [x, , z] = p(j * (2.43 - 0.18 * k), 0, 2.854)
@@ -818,7 +892,7 @@ export function buildCampus() {
       beam(p(x, y, d), p(X, Y, d), w, k)
     }
     function win(u, y, w, h, cut = 1) {
-      panel(u, y, w, h, 0x293f50)
+      panel(u, y, w, h, glass)
       for (let t of [-1, 1]) bar(u + (t * w) / 2, y, u + (t * w) / 2, y + h)
       if (cut) bar(u, y, u, y + h)
       for (let j = 0; j <= 3; j++) bar(u - w / 2, y + (h * j) / 3, u + w / 2, y + (h * j) / 3)
@@ -827,7 +901,7 @@ export function buildCampus() {
     for (let t of [-1, 1]) {
       for (let k = 2; k <= 4; k++) {
         let u = t * k * 1.23
-        panel(u, 0.12, 0.76, 1.64, 0x172532)
+        panel(u, 0.12, 0.76, 1.64, k === 3 ? 0x172532 : glass)
         for (let j of [-1, 1]) bar(u + j * 0.405, 0.12, u + j * 0.405, 1.82, 0.088, stone)
         bar(u - 0.48, 1.85, u + 0.48, 1.85, 0.102, cream)
       }
@@ -886,18 +960,6 @@ export function buildCampus() {
   for (let i = 0; i < 3; i++)
     box(377, 315.04 + i * 0.23, 5.2 + i * 0.18, 0.24, 0.064, 0.111 - i * 0.036, stone)
 
-  group('Bridge_Dress')
-  for (let s of [-1, 1])
-    for (let i = -50; i < 50; i++) {
-      let p = (t, h) => [307 + s * 2, h + 0.29 + 5.1 * Math.max(0, 1 - (t / 50) ** 2), 322 + t]
-      for (let h of [0.17, 0.38, 0.65]) beam(p(i, h), p(i + 1, h), h > 0.5 ? 0.135 : 0.059, cream)
-      if (!(i % 5)) {
-        let [x, y, z] = p(i, 0)
-        box(x, z, 0.245, 0.245, y, 0.84, stone)
-        box(x, z, 0.325, 0.325, y + 0.81, 0.105, cream)
-        disc(x, z, 0.12, 0.12, y + 0.915, 0.18, cream, 0.25, 8)
-      }
-    }
   group('Street_Furniture')
   function seat(x, z) {
     for (let i = 0; i < 5; i++) box(x, z + i * 0.063, 1.14, 0.054, 0.285, 0.036, oak)
@@ -913,11 +975,12 @@ export function buildCampus() {
   for (let x of [293, 321])
     for (let i = 0; i < 10; i++) {
       let z = 451 + i * 9
+      lamps.push([x, z, 3.1])
       disc(x, z, 0.145, 0.145, 0.06, 0.32, metal, 0.76, 8)
       disc(x, z, 0.067, 0.067, 0.38, 2.51, metal, 0.68, 8)
       for (let t of [-1, 1]) {
         beam([x, 2.57, z], [x + 0.34 * t, 2.9, z], 0.053, metal)
-        disc(x + 0.34 * t, z, 0.18, 0.18, 2.9, 0.34, white, 0.83, 8)
+        disc(x + 0.34 * t, z, 0.18, 0.18, 2.9, 0.34, white, 0.83, 8, 10)
         disc(x + 0.34 * t, z, 0.207, 0.207, 3.24, 0.145, metal, 0.11, 8)
       }
     }
@@ -978,6 +1041,13 @@ export function buildCampus() {
                 : 20.238 + ((h - 22.25) * (27.5 - 20.238)) / 5.25
       }
     }
+  // Lamp stands sit off the walking line. The bridge lantern is fixed
+  // to the existing parapet, so it has no separate footprint on the deck.
+  for (const [x, z] of [[388.5, 343], [456.5, 290]]) {
+    box(x, z, 0.68, 0.68, 0.05, 0.3, stone)
+    box(x + (x < 400 ? 0.32 : -0.32), z, 0.095, 0.095, 0.34, 1.51, bronze)
+    box(x, z, 0.9, 0.36, 1.83, 0.13, bronze)
+  }
   const roadStart = N / 5
   const routes = []
   function route(width, coords, r = 8) {
@@ -1252,12 +1322,12 @@ export function buildCampus() {
   group('Paths')
   function ramp(z, Z, y, Y) {
     let f = (x, t) => [307 + x * 2.2, y + (Y - y) * t, z + (Z - z) * t]
-    q(f(-1, 0), f(1, 0), f(1, 1), f(-1, 1), stone)
+    q(f(-1, 0), f(1, 0), f(1, 1), f(-1, 1), stone, lakeFinish.deck)
   }
   ramp(244.35, 260, 0.064, 0.289)
   for (let s of [-1, 1]) {
     let corner = (d, j) => [307 + s * (2.19 + 4.6 * d), 0.29 - 0.2 * d, 385 + j * 1.25]
-    q(corner(0, -1), corner(0, 1), corner(1, 1), corner(1, -1), stone)
+    q(corner(0, -1), corner(0, 1), corner(1, 1), corner(1, -1), stone, lakeFinish.deck)
   }
   for (let s of [-1, 1])
     path(
@@ -1290,10 +1360,18 @@ export function buildCampus() {
     [407, 244.4, 407, 257],
     [390.1, 416, 375, 416],
     [228.8, 418, 241, 418],
+    [458, 247, 458, 316, 428, 316],
+    [458, 316, 515, 316, 515, 310],
+    [500, 316, 500, 325],
+    [473, 389, 474, 398],
+    [382, 330, 386, 330],
+    [434, 248, 458, 247, 515, 247, 515, 253],
   ]
   flat(307, 418, 47, 50, 0.034, stone)
   flat(307, 492, 33, 80, 0.039, 0x89a44b, 3)
-  flat(381, 323, 18, 20, 0.045, stone)
+  flat(381, 323, 18, 20, 0.045, stone, 8)
+  // A small paved apron joins the clock lantern to the existing east path.
+  box(387.75, 341.25, 4.92, 16.54, -0.12, 0.178, stone, 8)
   flat(376, 302, 32, 32, 0.043, stone)
   for (let s of [-1, 1]) {
     let x = 307 + 16 * s
@@ -1348,5 +1426,35 @@ export function buildCampus() {
       line(x - r, z + i * 0.04, x + r, z + i * 0.04, 0.012, 0x34373b, 0.086)
     }
   }
-  return { vertices: A.subarray(0, N), groups, roadStart, routes }
+  const vertices = A.subarray(0, N)
+  const cells = surfaceSamples(vertices)
+  const ground = buildGround({ solids, cells })
+  // Keep the survey's planted rows, but screen the final positions against
+  // the finished lake, new courtyards, seats and curved roadway. Use one
+  // list for the rendering, map and collisions. Never re-roll random rows.
+  // Leave a turning pocket beside the bicycle at the college crossing.
+  const lanes = [[[422, 316.5], [425, 316.5], 1]]
+  for (const { width, p } of routes) {
+    for (let i = 1; i < p.length; i++) lanes.push([p[i - 1], p[i], width / 2 + 0.27])
+  }
+  for (const p of walks) {
+    for (let i = 2; i < p.length; i += 2) lanes.push([p.slice(i - 2, i), p.slice(i, i + 2), 0.57])
+  }
+  const trees = []
+  for (const tree of saplings) {
+    const [x, z, , h] = tree
+    if (!ground.can(x, z, 0.19) || lanes.some((line) => onLane(x, z, line))) continue
+    if (trees.some((t) => (x - t[0]) ** 2 + (z - t[1]) ** 2 < 0.25)) continue
+    trees.push(tree)
+    obstacle(x, z, 0.115, 0.115, 0, h * 0.68)
+  }
+  return { vertices, cells, groups, roadStart, routes, lake, walks, solids, buildings, trees, lamps, flagRuns }
+}
+
+function onLane(x, z, [[a, b], [X, Z], margin]) {
+  if (x < Math.min(a, X) - margin || x > Math.max(a, X) + margin ||
+      z < Math.min(b, Z) - margin || z > Math.max(b, Z) + margin) return false
+  const dx = X - a, dz = Z - b
+  const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
+  return (x - a - t * dx) ** 2 + (z - b - t * dz) ** 2 < margin * margin
 }

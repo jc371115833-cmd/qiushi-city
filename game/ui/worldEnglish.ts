@@ -78,7 +78,7 @@ const labels:Record<string,string>={
   '每站完成后，在当地打开履历盖章。已有成绩也有效，集齐四章获得「四校信使」。':'Collect each stamp on site. Previous results count too. Earn all four to become a Campus Courier.',
   '四站集齐！你的明信片已经送达。':'All four stamps collected! Your postcard has arrived.',
   '旅途成就':'Achievements','四校足迹':'Four campuses','四校信使':'Campus Courier','海岛向导':'Island Guide','诗与荷':'Poetry and Lotus',
-  '毕业快乐':'Happy Graduation','六校足迹':'All six campuses','月轮钟声':'Moon Hill Chimes','四城笔友':'Four-city Pen Pals',
+  '毕业快乐':'Happy Graduation','六校足迹':'All six campuses','月轮钟声':'Moon Hill Chimes','四城笔友':'Four-city Pen Pals','风与叶':'Wind and Leaves',
   '继续漫游，收集你的第一枚成就。':'Keep exploring to earn your first achievement.',
   '东海观测':'Sea survey','骑行送件':'Bike delivery','六门挑战':'Six Gates','点亮灯塔':'Light the tower','自由计时':'Time trial',
   '我的车库':'My garage','本校用车':'Browse vehicles','车辆在本地借还，试驾记录随你旅行。':'Vehicles stay on campus. Your driving history travels with you.',
@@ -97,6 +97,10 @@ const labels:Record<string,string>={
   '跳跃、制动或活动操作':'Jump, brake or play','奔跑':'Sprint',
   '航拍':'Aerial','远景或航拍':'Wide or aerial','楼宇入口':'Buildings','保存锚点':'Save location','挥拳':'Punch',
   '山路观光车':'Mountain shuttle',
+  '海宁':'Haining','海宁国际':'Haining','海宁国际校区':'Haining · International Campus','南门':'South Gate',
+  '启尔桥':"Qi'er Bridge",'惟学书院':'Weixue College','书院灯影':'College Lights','七校足迹':'All seven campuses',
+  '未能锁定鼠标，仍可直接移动鼠标环视':'Mouse lock is unavailable. Move the mouse to look around.',
+  '连续环视已开启 · 按反引号键释放鼠标':'Mouse locked · Press the backtick key to release it.',
   '触屏可用摇杆移动，拖动画面环视。驾驶和活动期间请按现场提示操作。':'On touchscreens, move with the stick and drag to look around. Follow the prompts for driving and activities.',
 }
 export function worldEnglish(text:string){

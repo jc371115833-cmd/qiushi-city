@@ -1,12 +1,6 @@
 import {RenderPace} from '../../../platform/renderPace'
 import {clamp} from './campus'
 
-// Screen pixels and CSS coordinates stay independent. Allow a little extra
-// resolution for thin railings on high-density displays, within a pixel cap.
-export function pixelBudget(w:number,h:number,dpr:number,mobile:boolean){
-  return Math.min(dpr||1,1.52,Math.sqrt((mobile?1250000:2304000)/Math.max(1,w*h)))
-}
-
 export class Fidelity{
   private pace=new RenderPace()
   private seconds=0

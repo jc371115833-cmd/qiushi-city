@@ -1,10 +1,14 @@
-import {boundary,bridge,walls,clamp,clock,dist,lanes,pitch,places,race,riverside,roads,track,trees,walks,type Point} from './campus'
+import {staff} from './gazette'
+import {boundary,bridge,walls,terrain,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
 import type {Game} from './game'
+import {grove} from './grove'
 import {route} from './route'
 import {Navigation} from './navigation'
 import {callouts,hit,type Pin} from './callouts'
 import {excursion} from './tour'
-import {viewport} from '../../../platform/viewport'
+import {MapSurface} from '../../../ui/map/surface'
+import {along,crossing,piers,promenade,shipping,spanLength} from './river-route'
+import {berth,covered,gauge,pickSpan,slip,trialRoute,wharves} from './voyage'
 import {resetDragOnTurn} from './gestures'
 
 const left=-596,top=-208,width=1100,height=472
@@ -19,6 +23,27 @@ function path(c:CanvasRenderingContext2D,line:number[][],w:number,color:string){
   for(const [x,z] of line)c.lineTo(x,z)
   c.lineWidth=w;c.strokeStyle=color;c.lineCap=c.lineJoin='round';c.stroke()
 }
+// The relief and the profile in the directory use the walkable game's
+// terrain. Heights are relative to the river path, not survey elevations.
+function relief(c:CanvasRenderingContext2D){
+  c.save();c.clip()
+  const step=3
+  const levels=new Float32Array(Math.ceil(width/step)+1)
+  c.fillStyle='#f3e9b926'
+  for(let z=top;z<riverBank;z+=step){
+    let previous=0
+    for(let x=left,i=0;x<left+width;x+=step,++i){
+      const y=terrain(x,z),band=Math.floor(y/4),above=levels[i]
+      c.fillStyle=band%2?'#b8d7950c':'#385d5c17'
+      c.fillRect(x,z,step,step)
+      c.fillStyle='#efeab333'
+      if(band!==Math.floor(above/4))c.fillRect(x,z,step,.6)
+      if(band!==Math.floor(previous/4))c.fillRect(x,z,.6,step)
+      previous=levels[i]=y
+    }
+  }
+  c.restore()
+}
 function base(){
   const map=document.createElement('canvas')
   map.width=width*2;map.height=height*2
@@ -30,13 +55,27 @@ function base(){
   c.beginPath()
   boundary.forEach(([x,z])=>c.lineTo(x,z))
   c.closePath();c.strokeStyle='#101e1b';c.lineWidth=9;c.stroke()
-  path(c,boundary,3,'#9fba92');c.fillStyle='#54735b';c.fill()
+  path(c,boundary,3,'#9fba92');c.fillStyle='#54735b';c.fill();relief(c)
   for(const tree of trees)circle(c,tree,5*tree.size,'#34594388')
   c.fillStyle='#2e8892';c.beginPath();c.ellipse(316,55,30,51,0,0,tau);c.fill()
-  c.fillRect(left,239,width,30)
+  c.fillRect(left,riverBank,width,30)
   path(c,riverside,15,'#718585');path(c,riverside,1,'#e8cc85')
   for(const line of roads)path(c,line,8,'#b1b59c')
   for(const line of walks)path(c,line,3.3,'#e0d6af')
+  for(const t of grove){
+    circle(c,t,t.spread/2,t.id==='camphor'?'#206641a6':'#bf6830bf')
+    circle(c,t,1.56,'#573e2b')
+  }
+  for(const deck of [gallery,terrace]){
+    const x=deck.x-deck.w/2,z=deck.z-deck.d/2
+    c.fillStyle='#deb47b';c.fillRect(x,z,deck.w,deck.d)
+    c.strokeStyle='#865f39';c.lineWidth=1.2;c.strokeRect(x,z,deck.w,deck.d)
+  }
+  for(let i=-3;i<=3;i++)path(c,[[gallery.x+i*4,gallery.z-2],[gallery.x+i*4,gallery.z+2]],.75,'#37605a')
+  for(const s of staff){
+    c.fillStyle='#a4442b';c.fillRect(s.x-s.w/2,s.z-s.d/2,s.w,s.d)
+  }
+  circle(c,consoleDesk,1.8,'#284847')
   c.fillStyle='#dfc089';c.fillRect(282,bridge.z-3,68,6)
   c.strokeStyle='#cc8d67';c.lineWidth=9;c.beginPath()
   c.roundRect(track.x-44,track.z-23,88,46,23);c.stroke()
@@ -57,176 +96,241 @@ function base(){
   }
   c.fillStyle='#13322f';c.fillRect(79,121,6,12)
   c.font='bold 16px sans-serif';c.fillStyle='#bfe8e0';c.fillText('钱  塘  江',-75,252)
-  c.save();c.translate(454,-155);c.rotate(.665)
-  path(c,[[0,16],[0,-13],[-6,-3],[0,-13],[6,-3]],3,'#fce5b2')
-  c.restore();c.fillStyle='#ffedbf';c.fillText('N',469,-165)
   return map
 }
 
-export function campusMap(g:Game,mini:HTMLCanvasElement){
-  const backdrop=base()
-  const guide=new Navigation()
-  const centre={x:left+width/2,z:top+height/2}
-  let zoom=1,origin={x:left,z:top},preview:Point[]=[]
-  let pins:Pin[]=[]
-  const pointer=(x:number,z:number)=>({x:origin.x+x*width/zoom,z:origin.z+z*height/zoom})
-  function limit(){
-    origin.x=clamp(origin.x,left,left+width-width/zoom)
-    origin.z=clamp(origin.z,top,top+height-height/zoom)
+function player(c:CanvasRenderingContext2D,g:Game,scale:number){
+  c.save()
+  c.translate(g.x,g.z);c.rotate(g.yaw)
+  c.scale(scale,scale)
+  path(c,[[0,-11],[8,10],[0,6],[-8,10],[0,-11]],3,'#0a3538')
+  c.fillStyle='#70e1bf';c.fill();c.restore()
+}
+function bookmark(c:CanvasRenderingContext2D,g:Game,r:number){
+  const p=g.journal.bookmark
+  if(!p)return
+  c.save();c.translate(p.x,p.z);c.rotate(Math.PI/4)
+  c.fillStyle='#fa9554';c.fillRect(-r,-r,2*r,2*r)
+  c.strokeStyle='#31251f';c.lineWidth=r*.24;c.strokeRect(-r,-r,2*r,2*r);c.restore()
+}
+const points=(path:Point[])=>path.map(p=>[p.x,p.z])
+function itinerary(g:Game){
+  if(g.tour?.automatic)return excursion
+  if(g.checkpoint>=0)return [g,...race.slice(g.checkpoint)]
+  return undefined
+}
+
+function drawRiver(c:CanvasRenderingContext2D,g:Game,k:number,planning=false){
+  const {north,south}=crossing
+  c.save()
+  const wash=c.createLinearGradient(0,north.z,0,south.z)
+  wash.addColorStop(0,'#347973');wash.addColorStop(.47,'#23617a');wash.addColorStop(1,'#337f82')
+  c.fillStyle=wash;c.fillRect(-2600,north.z,5200,south.z-north.z)
+  c.fillStyle='#324f44';c.fillRect(-2600,south.z,5200,420)
+  for(const z of [north.z,south.z])path(c,[[-600,z],[800,z]],2,'#d7bf8b')
+  const {start,end,z}=promenade
+  path(c,[[start,z],[end,z]],2.8,'#72c8ae')
+  if(planning){
+    c.setLineDash([6/k,6/k])
+    for(const z of shipping)path(c,[[-600,z],[800,z]],1.2/k,'#f8f3d247')
+    c.setLineDash([])
+    c.strokeStyle='#c3fbf932';c.lineWidth=.87/k
+    c.beginPath()
+    for(let i=0;i<72;i++){
+      const x=5+i*73%642,z=north.z+12+(i*37)%208
+      c.moveTo(x,z)
+      for(let j=0;j<3;j++)c.quadraticCurveTo(x+3+6*j,z+2.5,x+6+6*j,z)
+    }
+    c.stroke()
   }
-  function paint(canvas:HTMLCanvasElement,active?:Point){
-    const c=canvas.getContext('2d')!,small=canvas===mini
-    const {line:trail,destination}=guide
-    const factor=small?2.3:canvas.width/width*zoom
-    c.setTransform(factor,0,0,factor,small?canvas.width/2-g.x*factor:-origin.x*factor,
-      small?canvas.height/2-g.z*factor:-origin.z*factor)
-    c.fillStyle='#1a3735';c.fillRect(left-140,top-140,width+280,height+280)
-    c.drawImage(backdrop,left,top,width,height)
-    if(g.tour?.automatic)path(c,excursion.map(p=>[p.x,p.z]),3,'#ffe058')
-    else if(g.checkpoint>=0)path(c,[[g.x,g.z],...race.slice(g.checkpoint).map(p=>[p.x,p.z])],4,'#ffe058')
-    else if(!small&&preview.length>1)path(c,preview.map(p=>[p.x,p.z]),4/zoom,'#ffda4d')
-    else if(trail.length>1&&!g.room)path(c,trail.map(p=>[p.x,p.z]),small?2:4/zoom,'#ffda4d')
-    const size=small?1:1/zoom
-    c.textAlign='center';c.textBaseline='middle'
-    if(g.journal.bookmark){
-      const p=g.journal.bookmark
-      c.save();c.translate(p.x,p.z);c.rotate(Math.PI/4)
-      const r=small?3.3:7*size
-      c.fillStyle='#fa9554';c.fillRect(-r,-r,2*r,2*r)
-      c.strokeStyle='#31251f';c.lineWidth=1.7*size;c.strokeRect(-r,-r,2*r,2*r);c.restore()
+  const line=points([north,south])
+  path(c,line,11,'#14302d');path(c,line,6,'#d5bf90')
+  for(const p of piers)circle(c,p,3.8,'#14302d')
+  c.fillStyle='#d2a278'
+  for(const p of wharves)c.fillRect(p.x-p.w/2,p.z-p.d/2,p.w,p.d)
+  const log=g.journal.voyage,choice=planning?g.plannedSpan:0
+  const trial=planning&&(choice||!log)
+  if(trial){
+    c.setLineDash([6/k,5/k])
+    path(c,points(trialRoute(choice)),2.3/k,'#ffdf83')
+    c.setLineDash([])
+  }else if(log){
+    path(c,log.track,4.6/k,'#254545');path(c,log.track,2.4/k,'#ffdb6a')
+  }
+  c.textBaseline='middle'
+  if(planning){
+    const visited=covered(log)
+    const radius=Math.min(10.5,spanLength*k*.44)/k
+    c.textAlign='center';c.font='bold '+Math.min(11/k,spanLength*.48)+'px sans-serif'
+    for(let i=1;i<=crossing.spans;i++){
+      const p=along((i-.5)*spanLength),active=i===choice
+      if(k<.74&&!active&&!visited.includes(i))continue
+      if(active)circle(c,p,radius+3/k,'#fffce7')
+      circle(c,p,radius,active?'#ffc552':visited.includes(i)?'#8be5c2':'#132f37')
+      c.fillStyle=active||visited.includes(i)?'#173b3a':'#fff7db'
+      if(k>=.74||active)c.fillText(String(i),p.x,p.z+.5/k)
     }
-    for(const b of g.bikes)circle(c,b,small?1.8:4*size,'#40efe4','#126f6b')
-    if(small){
-      for(const p of places){
-        const selected=p===destination,visited=g.journal.visited.includes(p.id)
-        circle(c,p,selected?5:2.7,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#2c4038')
-      }
-    }else{
-      const {items,font,radius}=callouts(origin,zoom,width,height,canvas.clientWidth,g,active)
-      pins=items
-      c.save();c.setTransform(2,0,0,2,0,0)
-      for(const p of items){
-        const a=p.anchor
-        if(dist(a,p)<1)continue
-        const line=[[p.x,p.z],[a.x,a.z]]
-        path(c,line,5,'#102e29');path(c,line,2,'#ffe8ab')
-        circle(c,a,3,'#ffeaac','#102e29')
-      }
-      for(const p of items){
-        const selected=active===p.place,visited=g.journal.visited.includes(p.place.id)
-        if(selected)circle(c,p,radius+4,'#ffce4a88')
-        circle(c,p,radius,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#163832')
-        c.font='bold '+radius*1.13+'px sans-serif'
-        c.fillStyle='#173633';c.fillText(String(places.indexOf(p.place)+1),p.x,p.z+1)
-        if(p.label){
-          const {x,z,w,d}=p.label
-          c.beginPath();c.roundRect(x-w/2,z-d/2,w,d,5)
-          c.fillStyle='#0a2621de';c.fill()
-          c.font='bold '+font+'px sans-serif'
-          c.fillStyle=selected?'#ffd55c':'#fff3d6';c.fillText(p.place.name,x,z+1)
-        }
-      }
-      c.restore()
+    if(k>=.9){
+      c.fillStyle='#e8ffed';c.font='bold '+16/k+'px serif'
+      c.fillText('钱  塘  江',181,345)
+      c.font='bold '+12/k+'px sans-serif';c.fillStyle='#ffde82'
+      c.fillText(choice?'试航 · 第 '+choice+' 孔':log?'最佳 · 第 '+log.span+' 孔':'试航示意',181,345+20/k)
+      c.fillStyle='#c2e7db'
+      c.font='bold '+11/k+'px sans-serif'
+      c.fillText('已巡 '+visited.length+' / '+crossing.spans,181,345+38/k)
     }
-    if(g.target&&small)circle(c,g.target,4,'#ffdb52','#785621')
-    if(active&&!places.some(p=>p===active))circle(c,active,8*size,'#ffdb52','#785621')
+  }
+  c.textAlign='left'
+  const pins=[slip,gauge,berth]
+  pins.forEach((p,i)=>{
+    circle(c,p,5/k,'#163b3e')
+    circle(c,p,3.2/k,i===1?'#fd9265':'#fed785')
+    if(k>.84){
+      const y=p.z+(i===1?-12:0)/k
+      c.fillStyle='#103638e0';c.beginPath()
+      c.roundRect(p.x+7/k,y-9/k,34/k,18/k,4/k);c.fill()
+      c.fillStyle='#ecffec';c.font='bold '+12/k+'px sans-serif'
+      c.fillText(['北埠','水尺','南埠'][i],p.x+12/k,y+.7/k)
+    }
+  })
+  c.restore()
+}
+
+// Keep stations at their true coordinates. The screen-space numbers slide
+// out of dense clusters, with short leaders back to the road or viewpoint.
+class HillsideMap extends MapSurface<Place>{
+  private active?:Point
+  private station?:Place
+  private visible=places
+  private pins:Pin[]=[]
+  plan?:(span:number)=>void
+  private unit=1
+  private trail:Point[]=[]
+  constructor(private canvas:HTMLCanvasElement,private game:Game,private image:HTMLCanvasElement,private select:(p:Place)=>void){
+    super(canvas,{x:left+width/2,z:top+height/2,width,height,north:.665,
+      limit:{left,right:550,back:top,front:crossing.south.z}})
+    resetDragOnTurn(canvas,()=>this.cancelGesture())
+  }
+  highlight(p:Point|undefined,place:Place|undefined,visible:Place[],focus=false){
+    const g=this.game
+    this.active=p;this.station=place;this.visible=visible
+    this.trail=!p||g.room||g.tour||g.checkpoint>=0?[]:route({x:g.x,z:g.z},p,g.onBike)
+    if(focus&&p)this.focus(p,Math.max(this.zoom,2.24))
+    else if(this.zoom>1&&p)this.focus(p)
+    else this.render()
+    return this.trail
+  }
+  fitTrip(){
+    const travel=itinerary(this.game)??this.trail
+    if(travel.length)this.fit(travel)
+    else this.home()
+  }
+  river(){
+    this.fit([{x:112,z:103},{x:480,z:485}])
+  }
+  pick(p:Point){
+    if(this.plan){
+      const n=pickSpan(p,this.size)
+      if(n){this.plan(n);return}
+    }
+    const [x,y]=this.projection.project(p)
+    const selected=hit(this.pins,{x:x*this.unit,z:y*this.unit})
+    if(selected){this.select(selected);return}
+    const nearest=[...this.visible].sort((a,b)=>dist(p,a)-dist(p,b))[0]
+    if(nearest&&dist(nearest,p)*this.size<18)this.select(nearest)
+  }
+  render(){
+    const surface=this.begin()
+    if(!surface)return
+    const {c,k,pt,finish}=surface
+    const g=this.game,[u,v]=pt({x:0,z:0})
+    const span=g.plannedSpan
+    const hint=this.plan?' · 点桥面选孔 · '+(span?'第 '+span+' 孔':'自动选孔'):''
+    this.canvas.setAttribute('aria-label','之江校区地图 · 缩放 '+Math.round(this.zoom*100)+'% · 点编号选择地点，可拖动和缩放'+hint)
     c.save()
-    c.translate(g.x,g.z);c.rotate(g.yaw)
-    const scale=small?.75:size*clamp(width/canvas.clientWidth,1,2)
-    c.scale(scale,scale)
-    path(c,[[0,-11],[8,10],[0,6],[-8,10],[0,-11]],3,'#0a3538')
-    c.fillStyle='#fff';c.fill();c.restore()
-    if(small&&destination){
-      const next=trail.find(p=>dist(g,p)>63)??destination
+    c.fillStyle='#1a3735';c.fillRect(0,0,this.width,this.height)
+    c.translate(u,v);c.scale(k,k)
+    c.drawImage(this.image,left,top,width,height)
+    drawRiver(c,g,k,!!this.plan)
+    const trail=itinerary(g)??this.trail
+    if(trail.length>1){
+      path(c,points(trail),6/k,'#1b39339e')
+      path(c,points(trail),3.4/k,'#ffda4d')
+    }
+    for(const b of g.bikes)circle(c,b,3.4/k,'#e0f1f7')
+    bookmark(c,g,5.2/k)
+    if(this.active&&this.active!==this.station)circle(c,this.active,6/k,'#ffdb52')
+    player(c,g,.91/k)
+    c.restore()
+    const unit=this.unit=width/this.width
+    const avoid=Array.from(this.canvas.parentElement!.querySelectorAll<HTMLElement>('#legend,#map-tools,.map-note,.trail-actions'),el=>({
+      x:(el.offsetLeft+el.offsetWidth/2)*unit,z:(el.offsetTop+el.offsetHeight/2)*unit,w:el.offsetWidth*unit,d:el.offsetHeight*unit
+    }))
+    avoid.push({x:65*unit,z:(this.height-19)*unit,w:125*unit,d:37*unit},
+      {x:(this.width-37)*unit,z:(this.height-36)*unit,w:62*unit,d:65*unit})
+    const origin=this.projection.unproject({x:0,y:0})
+    const {items,font,radius}=callouts(origin,k*unit,width,this.height*unit,this.width,g,this.station,this.visible,avoid,this.zoom)
+    this.pins=items
+    c.save();c.scale(1/unit,1/unit);c.textAlign='center';c.textBaseline='middle'
+    for(const p of items){
+      const a=p.anchor
+      if(dist(a,p)<1)continue
+      const line=[[p.x,p.z],[a.x,a.z]]
+      path(c,line,5,'#102e29');path(c,line,2,'#ffe8ab')
+      circle(c,a,3,'#ffeaac','#102e29')
+    }
+    for(const p of items){
+      const selected=this.station===p.place,visited=this.game.journal.visited.includes(p.place.id)
+      if(selected)circle(c,p,radius+4,'#ffce4a88')
+      circle(c,p,radius,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#163832')
+      c.font='bold '+radius*1.13+'px sans-serif'
+      c.fillStyle='#173633';c.fillText(String(places.indexOf(p.place)+1),p.x,p.z+1)
+      if(p.label){
+        const {x,z,w,d}=p.label
+        c.beginPath();c.roundRect(x-w/2,z-d/2,w,d,5)
+        c.fillStyle='#0a2621de';c.fill()
+        c.font='bold '+font+'px sans-serif'
+        c.fillStyle=selected?'#ffd55c':'#fff3d6';c.fillText(p.place.name,x,z+1)
+      }
+    }
+    c.restore()
+    finish()
+  }
+}
+
+export function campusMap(g:Game,mini:HTMLCanvasElement){
+  const image=base(),guide=new Navigation()
+  function preview(canvas:HTMLCanvasElement,p:Place){
+    const c=canvas.getContext('2d')!
+    c.save();c.drawImage(image,0,0,width,height);c.translate(-left,-top)
+    for(const stop of places)circle(c,stop,6,g.journal.visited.includes(stop.id)?'#9de7c5':'#ffefca','#173633')
+    circle(c,p,33,'#ffd54455','#ffda43')
+    circle(c,p,15,'#ffda43','#143d38')
+    c.restore()
+  }
+  function update(){
+    const target=g.tour||g.room||g.checkpoint>=0?undefined:g.target??g.station
+    guide.update(g,target,g.onBike)
+    const c=mini.getContext('2d')!,factor=mini.width/155
+    c.setTransform(factor,0,0,factor,mini.width/2-g.x*factor,mini.height/2-g.z*factor)
+    c.fillStyle='#1a3735';c.fillRect(g.x-80,g.z-80,160,160)
+    c.drawImage(image,left,top,width,height)
+    if(g.z>riverBank-80)drawRiver(c,g,factor)
+    const trail=itinerary(g)??guide.line
+    if(trail.length>1&&!g.room)path(c,points(trail),2,'#ffda4d')
+    bookmark(c,g,3.3)
+    for(const b of g.bikes)circle(c,b,1.8,'#40efe4','#126f6b')
+    for(const p of places){
+      const selected=p===target,visited=g.journal.visited.includes(p.id)
+      circle(c,p,selected?5:2.7,selected?'#ffd55c':visited?'#9de7c5':'#ffefca','#2c4038')
+    }
+    if(g.target)circle(c,g.target,4,'#ffdb52','#785621')
+    player(c,g,.75)
+    if(target){
+      const next=trail.find(p=>dist(g,p)>63)??target
       const u=next.x-g.x,v=next.z-g.z,r=Math.hypot(u,v)
       if(r>63)circle(c,{x:g.x+u*67/r,z:g.z+v*67/r},5,'#ffd447','#603e21')
     }
   }
-
-  // Coordinates below are normalized to the canvas after GameDisplay's
-  // optional landscape transform. Pinching keeps the terrain under the
-  // fingers, and a drag must not also select a new stop on release.
-  function attach(canvas:HTMLCanvasElement,select:(p:typeof places[number])=>void){
-    zoom=1;origin={x:left,z:top}
-    canvas.width=width*2;canvas.height=height*2
-    let active:Point|undefined
-    const frame=canvas.parentElement!
-    const fingers=new Map<number,Point>()
-    resetDragOnTurn(canvas,()=>fingers.clear())
-    const redraw=()=>{
-      canvas.setAttribute('aria-label','之江校区地图 · 缩放 '+Math.round(zoom*100)+'% · 点编号选择地点，可拖动和缩放')
-      paint(canvas,active)
-    }
-    function setZoom(next:number,at:Point,center={x:.5,z:.5}){
-      zoom=clamp(next,1,5)
-      origin={x:at.x-center.x*width/zoom,z:at.z-center.z*height/zoom}
-      limit();redraw()
-    }
-    function local(e:PointerEvent|WheelEvent){
-      const p=viewport.point(e),b=viewport.box(canvas)
-      return {x:(p.x-b.left)/b.width,z:(p.y-b.top)/b.height}
-    }
-    function midpoint(){
-      const [a,b]=fingers.values()
-      return b?{x:(a.x+b.x)/2,z:(a.z+b.z)/2}:a
-    }
-    function gap(){
-      if(fingers.size<2)return 1
-      const [a,b]=fingers.values()
-      return Math.max(.01,Math.hypot((b.x-a.x)*width/height,b.z-a.z))
-    }
-    let dragging=false,start={x:0,z:0}
-    canvas.addEventListener('pointerdown',e=>{
-      if(e.button!==0||fingers.size>=2)return
-      e.preventDefault()
-      start=local(e);dragging=!!fingers.size
-      fingers.set(e.pointerId,start);canvas.setPointerCapture(e.pointerId)
-    })
-    canvas.addEventListener('pointermove',e=>{
-      if(!fingers.has(e.pointerId))return
-      const p=local(e)
-      if(dist(start,p)>.014)dragging=true
-      if(!dragging)return
-      const mid=midpoint(),here=pointer(mid.x,mid.z),before=gap()
-      fingers.set(e.pointerId,p)
-      setZoom(zoom*gap()/before,here,midpoint())
-    })
-    canvas.addEventListener('pointerup',e=>{
-      if(!fingers.delete(e.pointerId)||dragging)return
-      const p=local(e),pos=pointer(p.x,p.z)
-      const selected=hit(pins,{x:p.x*width,z:p.z*height})
-      if(selected){select(selected);return}
-      const nearby=[...places].sort((a,b)=>dist(pos,a)-dist(pos,b))[0]
-      if(dist(nearby,pos)*zoom<34)select(nearby)
-    })
-    for(const key of ['pointercancel','lostpointercapture'] as const)
-      canvas.addEventListener(key,e=>{fingers.delete(e.pointerId)})
-    canvas.addEventListener('wheel',e=>{
-      e.preventDefault()
-      const p=local(e)
-      setZoom(zoom*(e.deltaY<0?1.22:.82),pointer(p.x,p.z),p)
-    },{passive:false})
-    for(const b of frame.querySelectorAll<HTMLButtonElement>('[data-zoom]')){
-      b.onclick=()=>{
-        const action=b.dataset.zoom
-        if(action==='reset')setZoom(1,centre)
-        else setZoom(action==='in'?zoom*1.65:zoom/1.65,zoom===1&&active?active:pointer(.5,.5))
-      }
-    }
-    return (p:Point)=>{
-      active=p
-      preview=g.room||g.tour||g.checkpoint>=0?[]:route({x:g.x,z:g.z},p,g.onBike)
-      if(zoom>1)setZoom(zoom,p)
-      else redraw()
-      return preview
-    }
-  }
-  return {
-    update(){
-      const target=g.tour||g.room||g.checkpoint>=0?undefined:g.target??g.station
-      guide.update(g,target,g.onBike)
-      paint(mini)
-    },
-    attach,guide
-  }
+  return {update,guide,preview,attach:(canvas:HTMLCanvasElement,select:(p:Place)=>void)=>new HillsideMap(canvas,g,image,select)}
 }

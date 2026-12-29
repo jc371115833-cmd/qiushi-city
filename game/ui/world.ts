@@ -1,13 +1,15 @@
 import {asset} from '../assets/catalog.js'
 import {faces,looks,portraitPath} from '../engine/avatar/wardrobe.js'
 import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAction} from '../engine/controls'
-import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,yuquanCount} from '../gameplay/journey'
+import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,windAndLeaves,windStops,yuquanCount} from '../gameplay/journey'
 import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
 import {openStudio} from './avatar/studio'
 import type {SaveStatus} from '../platform/storage'
 import {campusMark,vehicleMark} from './worldArt'
 import './theme.css'
+import {postcards} from './postcards'
+import {windPrint} from './wind'
 import {worldEnglish} from './worldEnglish'
 import './world.css'
 
@@ -22,6 +24,7 @@ export interface WorldHooks extends TravelHooks {
   apply?:()=>void
   applyPortrait?:()=>void
   map?:()=>void
+  explore?:(stop:string)=>void
   garage?:()=>void
   tasks?:()=>void
   anchor?:()=>void
@@ -39,7 +42,7 @@ export interface WorldMenu {
   destroy():void
 }
 
-const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池',zhijiang:'之江',yiwu:'义乌'}
+const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池',zhijiang:'之江',yiwu:'义乌',haining:'海宁'}
 const tabs:Record<WorldTab,string>={travel:'旅行',character:'角色',journal:'履历',garage:'车库',settings:'设置',help:'帮助'}
 const commands:Record<WorldTab,GameAction>={
   travel:'travel',character:'character',journal:'missions',garage:'garage',settings:'weather',help:'how',
@@ -104,6 +107,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   // A background checkpoint can merge another tab's avatar even while the
   // wardrobe stays open. Keep the snapshot that produced the visible draft.
   let outfitAtOpen=profile.state
+  let postOpen=false
   let prompt=false,pending:{destination:Destination;anchor:string;abandon?:string}|undefined
   let last:HTMLElement|null=null,deferredSync=false
   let closeStudio:(()=>void)|undefined
@@ -116,6 +120,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     hooks.apply?.()
   })
   function changed(event:StorageEvent){
+    if(album?.changed(event.key)&&event.key!==null){
+      if(panel.open&&postOpen&&!pending)render()
+      return
+    }
     if(event.key!==null&&event.key!==PROFILE_KEY)return
     // Keep the version which the user is editing. A simultaneous outfit
     // change must be compared with that version, not silently overwritten.
@@ -145,7 +153,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     closeStudio?.()
     if(!panel.open)return
     if(prompt&&profile.needsChoice)profile.skip()
-    prompt=false
+    prompt=false;postOpen=false
     pending=undefined
     // If the opener was in a pause panel that is now hidden, Chrome can
     // leave focus on a closed dialog until the next paint. Release it now
@@ -161,11 +169,20 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     last?.focus({preventScroll:true})
   }
   function backOrClose(){
-    if(!pending)return close()
-    pending=undefined
-    render()
+    if(pending){pending=undefined;render();return}
+    if(postOpen){
+      postOpen=false;render()
+      body.querySelector<HTMLButtonElement>('[data-post-open]')?.focus({preventScroll:true})
+      return
+    }
+    close()
   }
   const playing=()=>hooks.playing?.()??true
+  const album=postcards({
+    area,links,english,playing,name:areaName,journey:()=>profile.state.journey,
+    play:hooks.tasks?()=>{close();hooks.tasks?.()}:undefined,
+    open:()=>{postOpen=true;render()},back:backOrClose,go:plan,notify,
+  })
   function local(label:string,run:()=>void){
     return button(label,()=>{close();run()},'qw-link')
   }
@@ -173,7 +190,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     notify(status==='ok'?success:notes[status],status!=='ok')
   }
   function show(tabName:WorldTab){
-    tab=tabName
+    tab=tabName;postOpen=false
     pending=undefined
     outfitAtOpen=profile.state
     look=profile.look
@@ -217,7 +234,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         if(target.origin!==location.origin||target.protocol!==location.protocol)return notify(notes.unavailable,true)
       }catch{return notify(notes.unavailable,true)}
       go.disabled=true
-      const outcome=depart(hooks,profile.save,abandon,()=>location.assign(href))
+      const outcome=depart(hooks,()=>{
+        const saved=album?.checkpoint()??'ok'
+        return saved==='ok'?profile.save():saved
+      },abandon,()=>location.assign(href))
       if(outcome==='ok')return
       go.disabled=false
       if(outcome==='cancelled')backOrClose()
@@ -357,12 +377,51 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     if(!profile.unlocked(10))body.append(note('在玉泉完成毕业巡游，可解锁毕业纪念外套。'))
     preview()
   }
+  function windCard(){
+    if((area!=='zhijiang'&&area!=='yiwu')||!hooks.explore)return
+    const hill=area==='zhijiang',other=links.find(d=>d.area===(hill?'yiwu':'zhijiang'))
+    if(!other)return
+    const {leaves,kites,complete}=windAndLeaves(profile.state.journey)
+    const next=(hill?leaves:kites).indexOf(false)
+    const card=element('section','qw-relay qw-wind'),bar=row()
+    const tick=(marks:boolean[],labels:string[])=>marks.map((done,i)=>(done?'✓ ':'○ ')+labels[i]).join('　')
+    const trees=tick(leaves,[tr('枫香','Sweetgum'),tr('香樟','Camphor')])
+    const piers=tick(kites,[tr('朝阳','First Light'),tr('星窗','Star Window'),tr('雨鳍','Rainfin')])
+    bar.append(heading(tr('风与叶')+'　'+[...leaves,...kites].filter(Boolean).length+' / 5'))
+    if(complete){
+      const save=button(tr('保存双校纪念画','Save art print'),()=>{
+        try{
+          const link=document.createElement('a')
+          link.href=windPrint().toDataURL('image/png')
+          if(link.href==='data:,')throw Error('Canvas unavailable')
+          link.download=tr('风与叶','Wind and Leaves')+'.png'
+          link.click()
+        }catch{notify(tr('无法生成纪念画，请关闭其他页面后重试。','Close other tabs and try saving the print again.'),true)}
+      },'qw-primary')
+      save.dataset.windSave=''
+      bar.append(save)
+    }else if(next>=0&&playing()){
+      const stop=windStops[area][next]
+      const find=local(tr('地图看下一站','Show next stop'),()=>hooks.explore?.(stop))
+      find.dataset.windStop=stop
+      bar.append(find)
+    }else if(next===-1){
+      const anchor=hill?'tower':leaves[0]?'library':'gate'
+      bar.append(button(tr('前往','Go to ')+areaName(other.area)+' · '+tr(anchorNames(other.area)[anchor]),()=>plan(other,anchor),'qw-link'))
+    }
+    card.append(bar,note(areaName('zhijiang')+'　'+trees),note(areaName('yiwu')+'　'+piers))
+    if(!complete)card.append(note(tr('在之江收两张叶拓，在义乌各穿过三环点亮三座展台。集齐后可保存纪念画。',
+      'Collect both leaf prints at Zhijiang and fly through three rings at each Yiwu pier to earn an art print.')))
+    body.append(card)
+  }
   function journal(){
     const j=profile.state.journey
     const header=row()
     header.append(heading('校园履历'))
     if(playing()&&hooks.tasks)header.append(local('本校任务',hooks.tasks))
     body.append(header)
+    if(album)body.append(album.card())
+    windCard()
     if(links.length){
       const n=relayProgress(j),next=relay[n]
       const ticket=element('div','qw-relay')
@@ -409,14 +468,15 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const mountain=[
       j.collections.includes('zhijiang.chime')?tr('已敲钟','Bell rung'):tr('待校时','Clocks to set'),
       tr('复拍 ','Photos ')+count('zhijiang.photos')+'/6',tr('速写 ','Sketches ')+count('zhijiang.sketches')+'/5',
+      tr('叶拓 ','Leaf prints ')+count('zhijiang.leaves')+'/2',
       tr('藏书票 ','Bookplates ')+count('zhijiang.prints')+'/3',tr('放映筹备 ','Film tasks ')+count('zhijiang.clips')+'/5',
     ]
     if(best)mountain.push(tr('骑行 ','Ride ')+best.toFixed(2)+tr(' 秒',' s'))
-    const titles:Record<string,string>={xixi:tr('拾遗','Poetry'),huajiachi:tr('寻荷','Lotus'),yiwu:tr('交流护照','Passport')}
+    const titles:Record<string,string>={xixi:tr('拾遗','Poetry'),huajiachi:tr('寻荷','Lotus'),yiwu:tr('交流护照','Passport'),haining:tr('书院灯影','College Lights')}
     display('zhijiang',mountain.join(' · '))
     for(const [id,stations] of Object.entries(notebooks)){
       const results=stations.map(s=>j.scores[id+'.'+s]??0)
-      const letters=id==='yiwu'?' · '+tr('回信 ','Replies ')+count('yiwu.reply')+'/3':''
+      const letters=id==='yiwu'?' · '+tr('回信 ','Replies ')+count('yiwu.reply')+'/3 · '+tr('风筝 ','Kites ')+count('yiwu.kite')+'/3':''
       display(id,titles[id]+' '+results.filter(Boolean).length+' / 3'+tr(' 站 · 各站最高 ',' stops · Best ')+results.join(' / ')+tr(' 分','')+letters)
     }
     const awards=honours(j)
@@ -544,7 +604,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     panel.lang=english()?'en':'zh-CN'
     panel.setAttribute('aria-label',tr('求是之城 · 校园手册'))
     nav.setAttribute('aria-label',tr('手册栏目'))
-    back.setAttribute('aria-label',tr('关闭手册'))
+    back.setAttribute('aria-label',pending||postOpen?tr('返回','Back'):tr('关闭手册'))
     brand.textContent=tr('求是之城')
     locationLabel.textContent=areaName(area)+tr('校区',' campus')
     body.replaceChildren()
@@ -559,8 +619,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       b.firstChild!.textContent=caption
       b.title=caption+' ('+key+')'
     }
-    nav.hidden=prompt||!!pending
+    nav.hidden=prompt||!!pending||postOpen
     if(pending)confirmTravel()
+    else if(postOpen&&album)album.show(body)
     else renderers[tab]()
     if(panel.open&&!panel.contains(document.activeElement))back.focus({preventScroll:true})
   }
@@ -568,7 +629,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)backOrClose();return}
-    if(pending||prompt||skipShortcut(e)||e.repeat)return
+    if(pending||prompt||postOpen||skipShortcut(e)||e.repeat)return
     const command=keyAction(e.code,false,profile.state.keys)
     let id=tabIds.find(name=>commands[name]===command)
     const index=tabIds.indexOf(tab)

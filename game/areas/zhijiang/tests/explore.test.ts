@@ -3,15 +3,17 @@ import assert from 'node:assert/strict'
 import {openSlot} from '../../../platform/storage'
 import {benches,byId,buildings,obstructsCamera,projectingBays,corridor,dist,entrance,ground,hoops,nets,onField,passable,places,race,rooms,stairs,librarySteps,terrain,walkers} from '../src/campus'
 import {atHouse,houses,nextHouse,sketch} from '../src/sketches'
-import {Fidelity,pixelBudget} from '../src/fidelity'
+import {Fidelity} from '../src/fidelity'
+import {pixelBudget} from '../../../platform/graphics'
 import {Game,furniture,parcelPosts} from '../src/game'
 import {calibrate,finish,restore,saveKey,stations} from '../src/journal'
 import {clear,route} from '../src/route'
-import {arrows,Navigation,pathLength} from '../src/navigation'
+import {arrows,Navigation,pathLength,reliefProfile} from '../src/navigation'
 import {aim,collect,subjects} from '../src/photography'
 import {cartFits,tourLength} from '../src/tour'
 import {makeBicycle} from '../src/bicycle'
 import {callouts,hit} from '../src/callouts'
+import {findPlaces,themes} from '../src/directory'
 import {Cinema,cuts} from '../src/cinema'
 import {tasks,allActivities,address,award,questions,ready} from '../src/screening'
 
@@ -22,7 +24,8 @@ const play=()=>new Game(restore(null))
 test('高分屏像素预算、30 Hz 稳定刷新、低帧降级和恢复',()=>{
   for(const [width,height,dpr] of [[390,844,3],[1440,900,1],[3840,2160,2]]){
     for(const mobile of [false,true]){
-      const ratio=pixelBudget(width,height,dpr,mobile)
+      const ratio=pixelBudget(width,height,dpr,mobile,false)
+      assert.ok(pixelBudget(width,height,dpr,mobile,true)>=ratio)
       assert.ok(ratio<=Math.min(dpr,1.52))
       assert.ok(width*height*ratio*ratio<=(mobile?1250000:2304000)+1e-6)
     }
@@ -138,6 +141,61 @@ test('楼基、门槛和球场与坡地相接，旧存档的地点编号保持�
     const p=onField(u,v)
     assert.equal(terrain(p.x,p.z),5)
   }
+})
+
+test('导览检索区分站号、真实楼号、旧称与活动地点，筛选不重排站号',()=>{
+  const ids=(term:string,source=places)=>findPlaces(term,source).map(p=>p.id)
+  const doors=rooms.map(r=>byId(r.room!))
+  assert.deepEqual(ids(' '),places.map(p=>p.id))
+  assert.deepEqual(ids('',doors),doors.map(p=>p.id))
+  places.forEach((p,i)=>{
+    assert.deepEqual(ids(String(i+1)),[p.id])
+    assert.ok(ids(p.name).includes(p.id))
+  })
+  for(const [term,id] of [
+    ['05','east'],['5号楼','seminar'],['＃２６','seminar'],['第 26 站','seminar'],['２号楼','west'],
+    ['同怀堂','clock'],['经济学馆','clock'],['邓祖询纪念馆','clock'],['罗马字钟','clock'],['severance hall','main'],['裘德生','science'],
+    ['外文馆','science'],['邮递站','market'],['文创店','visitor'],['放映机','chapel'],
+    ['印刷台','seminar'],['上红房','villa'],...houses.map(h=>[h.old,h.id])
+  ])assert.deepEqual(ids(term),[id],term)
+  assert.deepEqual(ids('红房'),['villa','lower'])
+  assert.deepEqual(ids('红房',doors),[])
+  assert.deepEqual(ids('图版架',doors),['science'])
+  for(const term of ['0','#33','第99站','<test>'])assert.deepEqual(ids(term),[])
+  const filtered=findPlaces('红房',places)
+  const {items}=callouts({x:-596,z:-208},1,1100,472,320,byId('clock'),byId('lower'),filtered)
+  assert.deepEqual(items.map(p=>p.place.id),['villa','lower'])
+  for(const pin of items)assert.equal(hit(items,pin),pin.place)
+})
+
+test('八组导览只读手记，按活动进度提示下一处，楼层共用一个站号',()=>{
+  const fresh=restore(null), before=JSON.stringify(fresh)
+  const [time,album,homes,river,prints,film]=themes
+  const doors=rooms.map(b=>byId(b.room!))
+  for(const t of themes){
+    const found=findPlaces('',t.doors?doors:places,t)
+    assert.deepEqual(found.map(p=>p.id).sort(),[...t.stops].sort())
+    assert.deepEqual(findPlaces(t.title,places).map(p=>p.id).sort(),[...t.stops].sort())
+    assert.ok(found.some(p=>p.id===t.suggest(fresh)))
+  }
+  assert.equal(JSON.stringify(fresh),before)
+  assert.deepEqual(findPlaces('红房',places,album).map(p=>p.id),['villa'])
+  assert.deepEqual(findPlaces('红房',places,homes).map(p=>p.id),['villa','lower'])
+  assert.deepEqual(findPlaces('20',doors,film).map(p=>p.id),['market'])
+  assert.deepEqual(findPlaces('写生',places,prints),[])
+  assert.equal(time.suggest({...fresh,next:3}),'clock')
+  assert.equal(time.suggest({...fresh,complete:true}),undefined)
+  assert.equal(album.suggest({...fresh,photos:['gate']}),'clock')
+  assert.equal(album.suggest({...fresh,photos:album.stops}),undefined)
+  assert.equal(homes.suggest({...fresh,sketches:['green']}),'white')
+  assert.equal(homes.suggest({...fresh,sketches:homes.stops}),undefined)
+  assert.equal(river.suggest(fresh),'gallery')
+  assert.equal(river.suggest({...fresh,visited:['gallery']}),'river')
+  assert.equal(river.suggest({...fresh,visited:['river']}),'river')
+  assert.equal(prints.suggest({...fresh,loan:'main'}),'seminar')
+  assert.equal(prints.suggest({...fresh,prints:['main','clock','library']}),undefined)
+  assert.equal(film.suggest({...fresh,clips:['main','library','market']}),'market')
+  assert.equal(film.suggest({...fresh,clips:tasks.map(t=>t.id)}),'chapel')
 })
 
 test('全图编号在小屏也不相叠，缩放后点击偏移的编号和文字仍选原地点',()=>{
@@ -455,6 +513,24 @@ test('沿山路以实际骑行输入通过每一处计时点，重跑不抹去�
   }
 })
 
+test('同一个路口交替步行和骑行，缓存保留两种通行规则并重新接驳实际站位',()=>{
+  const start={x:82,z:176},end={x:82,z:115}
+  const foot=route(start,end)
+  assert.ok(foot.some(p=>p.x===stairs.x&&p.z===stairs.z))
+  for(const bike of [true,false,true,false]){
+    const line=route(start,end,bike)
+    assert.ok(line.length>2)
+    for(let i=1;i<line.length;i++)assert.ok(clear(line[i-1],line[i],bike))
+    if(bike)assert.ok(pathLength(line)>pathLength(foot))
+    else assert.deepEqual(line,foot)
+    const here={x:82.25,z:176.12},there={x:82.25,z:114.75}
+    const shifted=route(here,there,bike)
+    assert.deepEqual(shifted[0],here)
+    assert.deepEqual(shifted.at(-1),there)
+    assert.ok(clear(here,shifted[1],bike)&&clear(shifted.at(-2)!,there,bike))
+  }
+})
+
 test('从钟楼到手记三站步行和骑行导航均连续可达',()=>{
   for(const bike of [true,false])for(const p of stations){
     const path=route(byId('clock'),byId(p.id),bike)
@@ -552,5 +628,61 @@ test('跟随镜头避开两斋门廊，曾宪梓教学楼门前的凹院可走',
   for(const x of [-43,-19]){
     assert.ok(!passable(x,157.5))
     assert.ok(obstructsCamera(x,157.5))
+  }
+})
+
+test('地图找车按实际车辆上车、落地，车辆被堵时保留当前位置与校时进度',()=>{
+  const g=play()
+  g.journal.next=1
+  const before=JSON.stringify(g.journal)
+  for(const [i,b] of g.bikes.entries()){
+    g.travel('chapel',true)
+    assert.ok(g.enter())
+    assert.ok(g.borrow(i))
+    assert.ok(!g.room&&g.onBike)
+    assert.equal(g.riding,i)
+    assert.equal(dist(b,g),0)
+    assert.equal(g.yaw,b.yaw)
+    assert.equal(g.ride(),'foot')
+    assert.ok(passable(g.x,g.z))
+  }
+  const position=[g.x,g.z,g.yaw]
+  Object.assign(g.bikes[1],stairs)
+  for(const i of [1,-1,999]){
+    assert.equal(g.borrow(i),false)
+    assert.deepEqual([g.x,g.z,g.yaw],position)
+  }
+  assert.equal(JSON.stringify(g.journal),before)
+})
+
+test('坡度图按沿线距离取样，阶梯上下行分别累计，空路线与平地不产生落差',()=>{
+  assert.deepEqual(reliefProfile([]),{rise:0,fall:0,metres:0,samples:[]})
+  const flat=reliefProfile([{x:120,z:136},{x:149,z:136}])
+  assert.equal(flat.rise+flat.fall,0)
+  assert.ok(Math.abs(flat.metres-29)<1e-8)
+  const foot={x:82,z:173},landing={x:82,z:137}
+  const trip=reliefProfile([foot,landing,foot])
+  assert.ok(Math.abs(trip.rise-16)<1e-8)
+  assert.ok(Math.abs(trip.fall-16)<1e-8)
+  assert.ok(trip.metres>72&&trip.samples.length>=49)
+  for(let i=1;i<trip.samples.length;i++)assert.ok(trip.samples[i].metres>trip.samples[i-1].metres)
+  const path=route(byId('gate'),byId('library'),false)
+  const {rise,fall,metres,samples}=reliefProfile(path)
+  assert.ok(metres>=pathLength(path)-1e-6)
+  assert.ok(Math.abs(rise-fall-samples.at(-1)!.height+samples[0].height)<1e-5)
+})
+
+test('导览图为图例和触控按钮留位，选中站点先避让，再按目录顺序绘制',()=>{
+  const avoid=[{x:118,z:58,w:220,d:90},{x:1020,z:182,w:116,d:342},{x:541,z:411,w:380,d:76}]
+  for(const p of places){
+    const {items,radius}=callouts({x:-596,z:-208},1,1100,472,570,p,p,places,avoid)
+    assert.ok(items.some(pin=>pin.place===p))
+    assert.deepEqual(items.map(pin=>pin.place),places.filter(q=>items.some(pin=>pin.place===q)))
+    for(const pin of items)for(const rect of avoid){
+      const outside=(x:number,z:number,w:number,d:number)=>Math.abs(rect.x-x)>rect.w/2+w||Math.abs(rect.z-z)>rect.d/2+d
+      assert.ok(outside(pin.x,pin.z,radius,radius))
+      const b=pin.label
+      if(b)assert.ok(outside(b.x,b.z,b.w/2,b.d/2))
+    }
   }
 })

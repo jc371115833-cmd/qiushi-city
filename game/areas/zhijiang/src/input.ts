@@ -1,20 +1,21 @@
 import {skipShortcut,moveAxes} from '../../../engine/controls'
-import {gameKey} from '../../../platform/gameKeys'
 import {shortcut} from './session'
 import {viewport} from '../../../platform/viewport'
+import {focusGame,gameKey} from '../../../platform/gameKeys'
+import {bindGameMouse} from '../../../platform/gameScreen'
 import {clamp} from './campus'
 import type {Game} from './game'
 
-export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sensitivity:()=>number){
+export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sensitivity:()=>number,notify:(text:string)=>void){
   const keys=new Set<string>()
   const stick=document.getElementById('stick')!,thumb=stick.querySelector('span')!
-  const canvas=document.getElementById('world')!
+  const canvas=document.getElementById('world') as HTMLCanvasElement
   const dash=document.getElementById('dash')!
   let finger=-1,look=-1,boost=-1,forward=0,right=0,origin={x:0,y:0}
   function reset(){
     keys.clear();finger=look=boost=-1
     forward=right=0;thumb.style.transform=''
-    dash.classList.remove('gold')
+    dash.setAttribute('aria-pressed','false')
   }
   document.addEventListener('keydown',e=>{
     if(skipShortcut(e)||document.querySelector('dialog[open]'))return
@@ -33,9 +34,9 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
     if(e.pointerId!==finger)return
     const {x,y}=viewport.point(e),b=viewport.box(stick)
     const u=x-b.left-b.width/2,v=y-b.top-b.height/2
-    const k=Math.max(1,Math.hypot(u,v)/42)
+    const reach=b.width*.31,k=Math.max(1,Math.hypot(u,v)/reach)
     thumb.style.transform='translate('+u/k+'px,'+v/k+'px)'
-    right=u/k/42;forward=-v/k/42
+    right=u/k/reach;forward=-v/k/reach
   }
   function capture(el:HTMLElement,begin:(e:PointerEvent)=>boolean,end:(id:number)=>void){
     el.addEventListener('pointerdown',e=>{
@@ -54,18 +55,24 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
   stick.addEventListener('pointermove',steer)
   capture(dash,e=>{
     if(boost!==-1)return false
-    boost=e.pointerId;dash.classList.add('gold');return true
-  },id=>{if(id===boost){boost=-1;dash.classList.remove('gold')}})
+    boost=e.pointerId;dash.setAttribute('aria-pressed','true');return true
+  },id=>{if(id===boost){boost=-1;dash.setAttribute('aria-pressed','false')}})
+  function turn(dx:number,dy:number,touch=false){
+    const factor=(g.lens?.0022:touch?.008:.005)*sensitivity()
+    if(g.inVehicle)g.glance=1.8
+    g.yaw-=dx*factor
+    g.pitch=clamp(g.pitch-dy*factor,-.87,.88)
+  }
+  bindGameMouse(canvas,()=>playing()&&!g.voyage&&!g.lens,turn,notify,()=>look===-1)
   capture(canvas,e=>{
-    if(look!==-1)return false
+    if(g.voyage||look!==-1||document.pointerLockElement===canvas)return false
+    if(e.pointerType==='mouse')focusGame(canvas)
     look=e.pointerId;origin=viewport.point(e);return true
   },id=>{if(id===look)look=-1})
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerId!==look||!playing())return
-    const p=viewport.point(e),factor=(g.lens?.0022:e.pointerType==='mouse'?.005:.008)*sensitivity()
-    if(g.inVehicle)g.glance=1.8
-    g.yaw-=(p.x-origin.x)*factor
-    g.pitch=clamp(g.pitch-(p.y-origin.y)*factor,-.87,.88)
+    const p=viewport.point(e)
+    turn(p.x-origin.x,p.y-origin.y,e.pointerType!=='mouse')
     origin=p
   })
   const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
@@ -77,5 +84,12 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
     const axes=moveAxes(keys,right,forward,g.inVehicle,false)
     return {right:axes.x,forward:axes.forward,run:boost!==-1||axes.fast}
   }
-  return {reset,sample}
+  function helm(){
+    return {
+      throttle:axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown'),
+      turn:axis('KeyD','KeyA')+axis('ArrowRight','ArrowLeft'),
+      brake:keys.has('Space')
+    }
+  }
+  return {reset,sample,helm}
 }

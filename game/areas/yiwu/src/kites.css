@@ -1,0 +1,232 @@
+#hud.flyingKite { visibility: hidden }
+#stage:has(#toast.show) #kiteCue { opacity: 0 }
+#kiteFlight[hidden], #kiteFlight [hidden], #kiteCue[hidden] { display: none }
+#kiteCue {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 24px;
+  padding: 5px 11px 5px 5px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #103747ee;
+  color: white;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#kiteCue i {
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  font-style: normal;
+  font-size: 18px;
+  background: #fcd280;
+  color: #163745;
+}
+#places .kiteStop small::before { content: '◆ '; color: #ffbf54 }
+#places .kiteLit small::before { content: none }
+#kiteFlight {
+  --gold: #ffda85;
+  --panel: #0d2d3ced;
+  --margin: clamp(12px,2.3cqw,38px);
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  color: #fff;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  touch-action: none;
+  background: linear-gradient(180deg,#05243b33,transparent 25%,transparent 70%,#05243b33);
+}
+#kiteFlight header {
+  position: absolute;
+  top: var(--margin);
+  left: var(--margin);
+  right: var(--margin);
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 6px;
+}
+.kiteName, #kiteFlight nav, .kiteBrief footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kiteName, #kiteFlight nav, .kiteStats, .kiteBrief, #kitePad {
+  border-radius: 15px;
+  box-shadow: 0 5px 22px #0a202e32;
+  background: var(--panel);
+  border: 1px solid #c6f9ff3d;
+}
+.kiteName {
+  min-width: 0;
+  padding: 10px 16px;
+  line-height: 1.38;
+}
+.kiteName i, .kiteDot {
+  width: 21px;
+  height: 21px;
+  background: conic-gradient(var(--kite-trim) 25%,var(--kite-ink) 25% 50%,var(--kite-trim) 50% 75%,var(--kite-ink) 75%);
+  border: 2px solid #fff6d6;
+  transform: rotate(45deg);
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.kiteName small, .kiteBrief small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+  color: var(--gold);
+}
+#kiteFlight nav { gap: 3px; padding: 4px; flex-shrink: 0 }
+#kiteFlight nav button, .kiteBrief button {
+  background: #e2fcff1f;
+  font-weight: 650;
+  padding: 0 15px;
+  min-height: 41px;
+  border-radius: 11px;
+}
+#kiteFlight nav button:hover { background: #e2fcff42 }
+#kiteFlight [data-kite-exit] { background: #f2f7ed; color: #123441 }
+#kiteFlight [data-kite-exit]:hover { background: #ffdf9a }
+.kiteBrief {
+  position: absolute;
+  left: var(--margin);
+  bottom: var(--margin);
+  width: min(38cqw,380px);
+  padding: 18px 21px;
+  line-height: 1.5;
+  touch-action: pan-y;
+  overflow-y: auto;
+  max-height: calc(100cqh - 112px);
+}
+.kiteBrief h2 { margin: 3px 0 8px; font-size: 24px; letter-spacing: 0 }
+.kiteBrief .kiteHow { color: #c5ecde; margin-top: 8px }
+.kiteBrief .kiteWarning:not(:empty) { font-size: 13px; color: #ffc48e; margin-top: 5px }
+.kiteBrief footer {
+  margin-top: 14px;
+  border-top: 1px solid #cae8ef40;
+  padding-top: 12px;
+  justify-content: space-between;
+  font-size: 14px;
+  color: white;
+}
+.kiteBrief button { color: #17313c; background: var(--gold); min-width: 96px }
+.kiteBrief button:hover { background: #ffeabf }
+.kiteInstruments {
+  position: absolute;
+  bottom: var(--margin);
+  left: var(--margin);
+  right: var(--margin);
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+#kitePad {
+  position: relative;
+  width: min(238px,44cqw,49cqh);
+  aspect-ratio: 14 / 11;
+  background:
+    linear-gradient(90deg,transparent 49.7%,#abcadd45 49.7% 50.3%,transparent 50.3%),
+    linear-gradient(transparent 49.7%,#abcadd45 49.7% 50.3%,transparent 50.3%),
+    repeating-linear-gradient(90deg,transparent 0 12%,#bedbf316 12% 12.5%),
+    repeating-linear-gradient(transparent 0 12%,#bedbf316 12% 12.5%),
+    var(--panel);
+  border: 2px solid #faefd2be;
+  touch-action: none;
+  cursor: crosshair;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+#kitePad > * { position: absolute; transform: translate(-50%,-50%); border-radius: 50% }
+#kitePad [data-kite-gate] {
+  width: 29%;
+  aspect-ratio: 1;
+  border: 3px solid #ffd56b;
+  background: #ffd16b26;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 1px #5c2c19, 0 0 0 1px #57341c;
+}
+#kitePad .kiteAim {
+  width: 21px;
+  aspect-ratio: 1;
+  border: 2px dashed #ffdba1;
+  pointer-events: none;
+}
+#kitePad .kiteDot {
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  transform: translate(-50%,-50%) rotate(45deg);
+  pointer-events: none;
+  box-shadow: 1px 1px 5px #072235;
+}
+.kiteStats {
+  display: grid;
+  gap: 6px;
+  min-width: 212px;
+  padding: 13px 16px;
+}
+.kiteStats strong, .kiteStats p { color: var(--gold) }
+.kiteStats p { font-weight: 700 }
+.kiteStats b { text-wrap: balance }
+.kiteStats small { color: #c5ecde; font-size: 12px; letter-spacing: 0 }
+.kiteChecks { display: flex; gap: 4px }
+.kiteChecks i { flex: 1; height: 6px; background: #aac7d34d; border-radius: 3px }
+.kiteChecks i.current { background: #ffca5a }
+.kiteChecks i.hit { background: #75f4c5 }
+.kiteChecks i.miss { background: #f28a75 }
+
+@container stage (max-width: 770px) or (max-height: 520px) {
+  #kiteFlight { --margin: 11px; font-size: 13px }
+  .kiteName, .kiteStats { padding: 8px 11px; gap: 5px }
+  .kiteName small, .kiteBrief small { font-size: 10px }
+  .kiteStats small { font-size: 11px }
+  .kiteName i { width: 16px; height: 16px }
+  #kiteFlight nav button, .kiteBrief button { padding: 0 12px; font-size: 12px; min-height: 36px }
+  .kiteBrief { width: min(43cqw,332px); max-height: calc(100cqh - 84px); padding: 12px 15px; line-height: 1.38 }
+  .kiteBrief h2 { font-size: 18px; margin-bottom: 4px }
+  .kiteBrief footer { margin-top: 9px; padding-top: 7px; font-size: 12px }
+  .kiteStats { min-width: 0; max-width: 44cqw }
+}
+@container stage (orientation: portrait) and (max-width: 640px) {
+  #kiteCue { top: 37%; font-size: 11px }
+  .kiteBrief { width: calc(100% - var(--margin)*2); max-height: 39cqh }
+  #kiteFlight nav button { padding: 0 9px }
+  .kiteName { line-height: 1.26 }
+  .kiteName i { display: none }
+  .kiteName small { letter-spacing: 0 }
+  .kiteStats { font-size: 12px; width: 45cqw }
+}
+@container stage (orientation: landscape) and (max-height: 520px) {
+  #kiteCue { top: 27%; font-size: 11px; padding-block: 3px }
+  .kiteBrief { max-height: calc(100cqh - 78px); font-size: 12px }
+  .kiteStats { font-size: 12px; gap: 4px }
+  #kitePad { width: min(36cqh,185px) }
+}
+/* Preserve the primary action if translated story text has to scroll. */
+@container stage (max-width: 650px) and (max-height: 660px) {
+  .kiteBrief footer {
+    position: sticky;
+    bottom: -12px;
+    margin-inline: -15px;
+    padding: 7px 15px 9px;
+    background: #0d2d3c;
+  }
+  .kiteBrief { overscroll-behavior: contain }
+}
+@container stage (max-width: 355px) {
+  #kiteFlight nav button { font-size: 11px; padding: 0 6px }
+  .kiteName { font-size: 11px; padding: 6px }
+  .kiteStats { font-size: 11px; padding-inline: 6px }
+  .kiteStats small { font-size: 10px }
+}

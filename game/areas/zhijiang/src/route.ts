@@ -53,6 +53,11 @@ class Queue{
   }
 }
 const directions=[1,-1,stride,-stride,1+stride,1-stride,-1+stride,-1-stride]
+const diagonal=Math.hypot(2,2)
+// Grid obstacles are static. Keep one lazy row per mode, never caching a
+// join from the player's actual position, a bicycle or a door. Each cell
+// has eight "checked" bits and eight "clear" bits in direction order.
+const walking:Uint16Array[]=[],cycling:Uint16Array[]=[]
 function nearest(p:Point,bike:boolean){
   const middle=cell(p.x,p.z)
   const candidates=[middle,...directions.map(d=>d+middle)]
@@ -63,6 +68,7 @@ export function route(start:Point,end:Point,bike=false):Point[]{
   if(dist(start,end)<24&&clear(start,end,bike))return [start,end]
   const source=nearest(start,bike),target=nearest(end,bike)
   if(source===undefined||target===undefined)return []
+  const grid=bike?cycling:walking
   const queue=new Queue(),cost=new Map([[source,0]]),prev=new Map<number,number>()
   queue.push({id:source,cost:0,rank:0})
   while(queue.list.length){
@@ -75,14 +81,25 @@ export function route(start:Point,end:Point,bike=false):Point[]{
       return path.reverse()
     }
     const a=point(entry.id)
-    for(const step of directions){
-      const id=entry.id+step,b=point(id)
-      const next=entry.cost+dist(a,b)*(pavement.has(id)?1:1.65)
-      if((cost.get(id)??Infinity)<=next||!clear(a,b,bike))continue
+    const row=grid[Math.floor(entry.id/stride)]??=new Uint16Array(stride)
+    const column=entry.id%stride
+    let flags=row[column]
+    for(let i=0;i<directions.length;i++){
+      const id=entry.id+directions[i]
+      const next=entry.cost+(i<4?2:diagonal)*(pavement.has(id)?1:1.65)
+      if((cost.get(id)??Infinity)<=next)continue
+      const checked=1<<i,open=checked<<8
+      const b=point(id)
+      if(!(flags&checked)){
+        flags|=checked
+        if(clear(a,b,bike))flags|=open
+      }
+      if(!(flags&open))continue
       cost.set(id,next)
       prev.set(id,entry.id)
       queue.push({id,cost:next,rank:next+dist(b,end)*1.12})
     }
+    row[column]=flags
   }
   return []
 }

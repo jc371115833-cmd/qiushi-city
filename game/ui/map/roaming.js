@@ -144,7 +144,7 @@ class RoamingMap extends MapSurface {
     if (this.selected) {
       const [x, y] = pt(this.selected.at)
       this.labels.avoid(x, y, 18)
-      this.labels.avoid(x, y - 30, this.selected.name.length * 7)
+      this.labels.avoid(x, y - 30, (this.selected.caption ?? this.selected.name).length * 7)
     }
     for (const row of this.rows) this.labels.avoid(...pt(row.at), 4, 4)
     for (const row of this.rows) {
@@ -154,14 +154,15 @@ class RoamingMap extends MapSurface {
       marker(c, x, y, 4, color, ink, 1.5)
       if (this.selected?.section === row.section && this.selected.index === row.index) continue
       const size = k < 0.7 ? 11 : 13
-      const w = row.name.length * size / 2 + 4
+      const caption = row.caption ?? row.name
+      const w = caption.length * size / 2 + 4
       const spot = this.labels.place(row, x, y, w)
-      if (spot) label(c, row.name, spot.x, spot.y, '#e2efed', size)
+      if (spot) label(c, caption, spot.x, spot.y, '#e2efed', size)
     }
     if (this.pin) destination(c, ...pt(this.pin.at))
     if (this.goal) destination(c, ...pt(this.goal))
     player(c, px, py, this.state.heading)
-    if (this.selected) selection(c, ...pt(this.selected.at), this.selected.name)
+    if (this.selected) selection(c, ...pt(this.selected.at), this.selected.caption ?? this.selected.name)
     finish()
   }
 
@@ -211,7 +212,7 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   const landmarks = stops.map(([title, x, z], index) => ({
     section: 'landmark', index, name: title, at: { x, z }, symbol: symbol(title), hint: name,
   }))
-  const buildings = entries.map((e, index) => ({
+  const buildings = campus.buildingRows ?? entries.map((e, index) => ({
     section: 'building', index, name: buildingName(e.name), at: e, symbol: 'gate',
     hint: campus.programs[e.kind].slice(0, 2).filter(Boolean).join(' · '),
     terms: (campus.entryTerms?.(e) ?? [e.name, ...campus.programs[e.kind].slice(0, 3)]).join(' '),
@@ -224,6 +225,7 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   })
   let last = ''
   function transfer(row, porch = false) {
+    if (row.reference) return
     // The pursuit guard runs in the capture phase. Only approved quick
     // transfers replace the personal pin, never the notebook objective.
     map.pin = null
@@ -235,17 +237,23 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   }
   const directory = new MapDirectory({
     groups: ['全部', '地点', '楼宇', '载具'], translate,
+    matchesEntry: campus.matchesEntry,
     position: () => map.state,
     search(query, group) {
       const rows = []
       if (group === '全部' || group === '地点') rows.push(...landmarks)
       if (group === '全部' || group === '楼宇') rows.push(...buildings)
       if (group === '载具' || (group === '全部' && query)) rows.push(...fleet())
-      return rows.filter(row => matches(row, query))
+      return rows.filter(row => row.section === 'building' && campus.matchesEntry
+        ? campus.matchesEntry(row, query)
+        : matches(row, query))
     },
-    list: section => section === 'building' ? buildings : section === 'fleet' ? fleet() : landmarks,
+    list: (section, query = '') => section === 'building'
+      ? campus.buildingRows && !query.trim() ? buildings.filter(row => !row.reference) : buildings
+      : section === 'fleet' ? fleet() : landmarks,
     choose: row => map.choose(row, true),
     changed(section, rows) {
+      campus.onRows?.(section, rows)
       map.rows = rows
       map.selected = null
       map.home()
@@ -253,21 +261,25 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     },
     transfer,
   })
+  // The local programme may update its score while the atlas is closed.
+  function refreshLabels() {
+    if (campus.landmarkLabels) landmarks.forEach((row, i) => {
+      Object.assign(row, campus.landmarkLabels(stops[i], i))
+    })
+  }
   // A change of language updates the current journey without rebuilding the
   // map, replacing its controls, or moving an existing pin.
   campus.bindLabels?.(atlas, () => {
     last = ''
-    landmarks.forEach((row, i) => {
-      Object.assign(row, campus.landmarkLabels(stops[i]))
-    })
-    buildings.forEach((row, i) => {
+    refreshLabels()
+    if (!campus.buildingRows) buildings.forEach((row, i) => {
       row.name = buildingName(entries[i].name)
       row.hint = campus.programs[entries[i].kind].slice(0, 2).filter(Boolean).join(' · ')
     })
     if (map.pin?.source) {
       const { section, index } = map.pin.source
       map.pin.name = section === 'pin' ? translate('自定义标记') :
-        section === 'fleet' ? fleet()[index].name : (section === 'building' ? buildings : landmarks)[index].name
+        section === 'fleet' ? fleet()[index].name : map.pin.source.caption ?? map.pin.source.name
     }
   })
   function details() {
@@ -282,11 +294,11 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     if (!row && map.pin) actions = button('unpin', '取消标记', 'close')
     if (row) {
       actions = button('route', '标记', 'pin', 'class="primary"')
-      if (row.section !== 'pin') actions += button('travel', row.section === 'building' ? '进楼' : '快旅', 'bolt', 'data-map-transfer')
-      if (row.section === 'building') actions += button('porch', '门口', 'door', 'data-map-transfer')
+      if (!row.reference && row.section !== 'pin') actions += button('travel', row.section === 'building' ? '进楼' : '快旅', 'bolt', 'data-map-transfer')
+      if (!row.reference && row.section === 'building') actions += button('porch', '门口', 'door', 'data-map-transfer')
     }
     box.innerHTML = `<div class="map-intro"><strong>${icon(row?.symbol ?? 'pin', 17)}<span></span></strong><small></small></div>${actions ? `<div class="button-row">${actions}</div>` : ''}`
-    box.querySelector('strong span').textContent = row?.name ?? map.pin?.name ?? (map.goal ? translate('手记目标') : translate(name))
+    box.querySelector('strong span').textContent = row?.caption ?? row?.name ?? map.pin?.name ?? (map.goal ? translate('手记目标') : translate(name))
     box.querySelector('small').textContent = target
       ? [row?.hint, translate('直线距离') + ' ' + Math.round(distance(target)) + ' m'].filter(Boolean).join(' · ')
       : translate('拖动浏览 · 缩放查看细节 · 点地图选目的地')
@@ -299,6 +311,7 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     details()
   }
   function open(section) {
+    refreshLabels()
     atlas.showModal()
     map.full = true
     directory.reset(section)
@@ -319,7 +332,8 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
       case 'fitTrip': map.fit([map.state, map.selected?.at ?? map.pin?.at ?? map.goal]); break
       case 'mapHome': map.selected = null; map.home(); details(); break
       case 'route': {
-        const { name, at: { x, z } } = map.selected
+        const { at: { x, z } } = map.selected
+        const name = map.selected.caption ?? map.selected.name
         map.pin = { name, at: { x, z }, source: map.selected }
         last = ''
         atlas.close()
@@ -334,18 +348,19 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   $('#buildings').onclick = () => open('building')
   $('#map').onclick = $('#openMap').onclick = () => open('landmark')
   function update(x, z, heading, force = false, room = null, deck = false, course = null, under = false) {
-    const key = [Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck, course?.next, under].join()
+    const key = [campus.compact?.(), Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck, course?.next, under].join()
     if (last === key && !force) return
     last = key
     map.state = { x, z, heading, course, under }
-    if (room) floorPlan(mini, room, heading, deck, campus.programs, translate('出口'))
+    const roomLabels = room && (campus.roomPrograms?.() ?? campus.programs)
+    if (room) floorPlan(mini, room, heading, deck, roomLabels, translate('出口'))
     else map.small(mini)
     if (atlas.open) map.render()
     const place = $('#place')
     if (room) {
       const label = roomName(room.e, room.x, room.z, deck)
       place.title = buildingName(room.e.name) + ' · ' + label
-      place.textContent = campus.compact?.() ? label : place.title
+      place.textContent = campus.compact?.() || roomLabels[room.e.kind].codes ? label : place.title
       return
     }
     let best = Infinity, title = name, short
@@ -360,6 +375,10 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     }
     place.title = campus.location?.(map.state) ?? title
     place.textContent = short && campus.compact?.() ? short : place.title
+  }
+  update.showLandmark = index => {
+    open('landmark')
+    if (landmarks[index]) map.choose(landmarks[index], true)
   }
   update.clearPin = () => {
     map.pin = map.selected = null

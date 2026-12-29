@@ -1,0 +1,130 @@
+#helm {
+  position:absolute;
+  inset:0;
+  container:helm / size;
+  --edge:clamp(12px,2.5vw,34px);
+  --glass:#0b2c2def;
+  --foam:#cff3df;
+  outline:0;
+  pointer-events:none;
+  font-variant-numeric:tabular-nums;
+}
+#helm button { pointer-events:auto; background:var(--glass); min-height:40px; font-weight:700 }
+.pilot-top,.pilot-switches,.pilot-wheel,.pilot-engine {
+  position:absolute;
+  display:flex;
+  gap:7px;
+  align-items:flex-start;
+}
+.pilot-top { top:var(--edge); left:var(--edge); right:var(--edge); justify-content:space-between }
+.pilot-instruments,#courseMap,#moored {
+  border-radius:16px;
+  border:1px solid #fdecca5c;
+  background:var(--glass);
+  box-shadow:0 5px 24px #061c2238;
+  overflow:hidden;
+}
+.pilot-instruments { position:relative; min-width:310px; padding:13px 17px }
+.pilot-meter,.pilot-range { display:flex; align-items:center; gap:10px; color:var(--foam) }
+.pilot-meter b { color:var(--gold); font-size:17px }
+#sailTimer,#boatSpeed { margin-left:auto }
+#pilotUnsaved { background:#833b31; color:#fff3cd; border-radius:4px; padding:1px 4px; font-size:12px; white-space:nowrap }
+#stage:has(#warning[hidden]) #pilotUnsaved,#helm:not([hidden]) ~ #warning { display:none }
+#helm[data-paused="true"] { pointer-events:auto; touch-action:none; cursor:grab }
+#helm[data-paused="true"]:active { cursor:grabbing }
+#helm[data-paused="true"] :is(.pilot-top,.pilot-switches,.pilot-wheel,.pilot-engine) { display:none }
+#courseHint { margin:4px 0; font-size:15px }
+#bearing { display:inline-block; font:bold 24px/1 sans-serif; color:var(--gold) }
+.moor-meter { position:absolute; left:0; bottom:0; width:100%; height:5px }
+#moorLevel { display:block; background:var(--gold); height:100% }
+#courseMap { width:222px; max-width:32%; height:auto }
+.pilot-switches { top:var(--edge); left:50%; transform:translateX(-50%) }
+#helm .pilot-switches button { font-size:14px; white-space:nowrap; padding:7px 12px }
+#helm .pilot-switches [aria-pressed="true"] { color:var(--gold); border-color:var(--gold) }
+#helm .pilot-switches [aria-pressed="true"]::before { content:'✓ ' }
+.pilot-wheel,.pilot-engine { bottom:var(--edge); gap:9px }
+.pilot-wheel { left:var(--edge) }
+.pilot-engine { right:var(--edge) }
+#helm [data-helm] {
+  display:grid;
+  place-content:center;
+  min-width:70px;
+  min-height:66px;
+  padding:6px;
+  touch-action:none;
+  border-radius:16px;
+  font-size:17px;
+}
+#helm small { display:block; font:12px/1.35 sans-serif; margin-top:1px }
+#helm [data-helm=forward],#helm .gold { background:var(--gold); color:#193b36 }
+#helm [data-helm=brake] { background:#963e2c; border-color:#fca693 }
+#helm [data-helm].pressed { background:#def3e7; color:#173732; transform:scale(.95) }
+#moored {
+  position:absolute; bottom:var(--edge); left:50%; cursor:default;
+  transform:translateX(-50%);
+  text-align:center; padding:12px;
+  width:min(348px,96%);
+}
+#moored strong { display:block; margin-bottom:7px; font-size:15px }
+#moored button { margin:0 2px; padding:7px 10px; min-width:22% }
+@media (pointer:coarse) { #helm small { display:none } }
+@container helm (max-width: 1070px) {
+  .pilot-switches { top:146px; left:var(--edge); transform:none }
+  #helm .pilot-switches button { padding:5px 8px; font-size:13px }
+}
+@container helm (max-width: 630px) {
+  .pilot-instruments { flex:1; min-width:0; padding:10px; font-size:12px }
+  #courseHint { font-size:13px; line-height:1.4 }
+  .pilot-meter b { font-size:14px }
+  .pilot-range { gap:6px }
+  #bearing { font-size:19px }
+  .pilot-switches { top:128px; left:var(--edge); right:var(--edge); gap:4px }
+  #helm .pilot-switches button { flex:1; font-size:12px; padding:5px }
+  #helm [data-helm] { min-width:clamp(44px,15cqw,63px); min-height:54px; font-size:14px; border-radius:13px }
+  .pilot-wheel,.pilot-engine { gap:4px }
+  #courseMap { max-width:31% }
+}
+@container helm (max-height: 550px) and (orientation: landscape) {
+  .pilot-instruments { padding:6px 10px; min-width:205px; flex:0 1 251px; font-size:12px }
+  .pilot-meter b { font-size:14px }
+  #courseHint { margin:0; font-size:12px }
+  #bearing { font-size:17px }
+  #courseMap { width:134px }
+  .pilot-switches { top:auto; bottom:var(--edge); left:50%; right:auto; transform:translateX(-50%); gap:4px }
+  #helm .pilot-switches button { padding:4px 7px; font-size:12px; min-height:34px }
+  #helm [data-helm] { min-width:48px; min-height:46px; font-size:14px }
+  #helm small { display:none }
+  .pilot-wheel,.pilot-engine { gap:4px }
+  #moored { padding:7px }
+  #moored strong { margin-bottom:4px; font-size:13px }
+  #moored button { padding:4px 8px; font-size:13px }
+}
+@container helm (max-height: 550px) and (max-width: 720px) and (orientation: landscape) {
+  .pilot-switches { display:grid; grid-template-columns:repeat(2,1fr); left:45% }
+  #helm .pilot-switches button { min-height:30px; padding:3px 5px }
+}
+#panel.voyage-panel { width:min(650px,100%) }
+.voyage-panel p { margin:9px 0; line-height:1.55 }
+.voyage-panel .trip-data { color:var(--gold); font-size:16px }
+.voyage-panel canvas {
+  display:block;
+  margin:auto;
+  border-radius:7px;
+  width:min(100%,54dvh);
+  height:auto;
+}
+#panel #survey { color:#fff0cc; border-color:#e9be7361 }
+.bridge-record {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:6px; margin:7px 2px; clear:both; font-size:14px;
+}
+#coverage { color:var(--gold); font-weight:700 }
+#pilotTarget {
+  font:inherit; min-height:38px; color:#fdf6e6; background:#214744;
+  border-radius:7px; border:1px solid #b6cfb98a; padding:4px 7px
+}
+@media (orientation:landscape) and (max-height:510px){
+  .voyage-panel canvas { float:left; margin:0 16px 8px 0; width:41% }
+  .voyage-panel p { font-size:13px }
+  #panel.voyage-panel button:not(.close) { padding:6px 10px; font-size:13px }
+}

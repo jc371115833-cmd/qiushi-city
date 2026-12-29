@@ -23,8 +23,11 @@ try{
     if(i===1){
       await page.reload({waitUntil:'domcontentloaded'})
       await boot()
-      assert.match(await page.locator('#resume').innerText(),/图书馆/)
-      await click('#begin')
+      await page.locator('#resume').filter({hasText:'图书馆'}).waitFor()
+      const anchor=(await read()).anchor
+      await click('#resume')
+      await page.locator('#location').filter({hasText:'图书馆'}).waitFor()
+      assert.equal((await read()).anchor,anchor)
     }
     if(i)await key('j')
     await click('#jumpTo')

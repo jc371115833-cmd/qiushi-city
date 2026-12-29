@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {availableVehicles,honours,localReceipts,mergeJourney,readJourney,relay,relayProgress,seaScore,stamp,yuquanCount} from '../gameplay/journey'
+import {availableVehicles,honours,localReceipts,mergeJourney,readJourney,relay,relayProgress,seaScore,stamp,windAndLeaves,yuquanCount} from '../gameplay/journey'
 import {openProfile,PROFILE_KEY} from '../gameplay/profile'
 import {anchorNames,arrival,consumeArrival,depart,stops,travelURL} from '../gameplay/travel'
 
@@ -116,6 +116,32 @@ test('the four-stop relay resumes after each reload and cannot be claimed twice 
   assert.equal(seaScore(j),100)
 })
 
+test('Wind and Leaves recognises only real leaves and lit piers in either order',()=>{
+  const journal='zhijiang.journal.1',flight='yiwu.kites.1'
+  const {data,open}=archive({
+    [journal]:{leaves:['camphor','camphor','rose',false]},
+    [flight]:{bridge:48,shore:40,tower:61,other:96},
+  })
+  const start=open('yiwu')
+  assert.deepEqual(windAndLeaves(start.state.journey),{leaves:[false,true],kites:[true,false,false],complete:false})
+  assert.equal(start.save(),'ok')
+  data.set(journal,JSON.stringify({leaves:['sweetgum']}))
+  data.set(flight,JSON.stringify({shore:64,tower:100}))
+  const next=open('zhijiang')
+  assert.equal(next.save(),'ok')
+  data.delete(journal);data.delete(flight)
+  const saved=open('yuquan').state.journey
+  assert.deepEqual(windAndLeaves(saved),{leaves:[true,true],kites:[true,true,true],complete:true})
+  assert.deepEqual(honours(saved),['风与叶'])
+  assert.deepEqual(saved.scores,{})
+  assert.equal(saved.collections.length,5)
+  assert.deepEqual(readJourney({collections:['zhijiang.leaves.other','yiwu.kite.other']}).collections,[])
+  for(const score of [0,40,47,48.5,61,62,63,101,'80',true,null]){
+    const j=localReceipts(archive({[flight]:{tower:score}}).get)
+    assert.deepEqual(j.collections,[])
+  }
+})
+
 test('untrusted or damaged receipts cannot silently unlock the challenge',()=>{
   const j=readJourney({
     visited:['__proto__','xixi','xixi'],rides:['constructor','bike','bike'],
@@ -150,7 +176,8 @@ test('两站各自保留脚印和纪念品，读档不重复写入，不更改�
   assert.equal(guest.look,2)
   assert.equal(guest.face,3)
   assert.equal(guest.choose(5,0),'ok')
-  for(const id of Object.keys(stops))assert.equal(open(id).visit(),'ok')
+  // Simulate the six-campus save before Haining's first visit.
+  for(const id of Object.keys(stops))if(id!=='haining')assert.equal(open(id).visit(),'ok')
   const other=open('yuquan')
   assert.equal(other.look,5)
   const j=other.state.journey
@@ -162,6 +189,7 @@ test('两站各自保留脚印和纪念品，读档不重复写入，不更改�
     'zhijiang.clips.post','yiwu.reply.sw','yiwu.reply.uz','yiwu.reply.th']))
   assert.deepEqual(honours(j),['四校足迹','诗与荷','六校足迹','月轮钟声','四城笔友'])
   assert.deepEqual(availableVehicles('zhijiang',j),['bike','bus'])
+  assert.deepEqual(availableVehicles('haining',j),['bike'])
   assert.deepEqual(availableVehicles('yiwu',j),availableVehicles('xixi',j))
   const before=data.get(PROFILE_KEY)
   assert.equal(other.save(),'ok')
@@ -170,6 +198,8 @@ test('两站各自保留脚印和纪念品，读档不重复写入，不更改�
   assert.equal(other.refresh(),'ok')
   assert.equal(other.state.journey.times['zhijiang.ascent'],71.22)
   assert(other.state.journey.collections.includes('zhijiang.chime'))
+  assert.equal(open('haining').visit(),'ok')
+  assert.deepEqual(honours(open('yiwu').state.journey),['四校足迹','诗与荷','六校足迹','七校足迹','月轮钟声','四城笔友'])
 })
 
 test('无效的借版、缺少前序站的回信和练习成绩不能进入履历',()=>{

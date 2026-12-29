@@ -1,9 +1,11 @@
 import * as T from 'three'
-import {Art,pi} from './art'
-import {along,bridgeLength,coaches,coachRoof,crossing,heading,piers,shipping,spanLength,trainAt} from './river-route'
-import {random,riverBank,riverside,roadside} from './campus'
+import {Art,painted,pi} from './art'
+import {along,bridgeLength,coaches,coachRoof,crossing,heading,piers,ferryAt,spanLength,trainAt} from './river-route'
+import {random,riverBank,riverside,roadside,type Point} from './campus'
+import {landings} from './boatyard'
+import {embankment,gangways,northSteps,southSteps} from './embankment'
 
-// These are distant scenery, outside the playable river-side boundary.
+// Shore traffic and model ferries stay outside the walking boundary.
 // A road segment supplies its own normal to keep the traffic in its lane.
 function transport(a:Art,boat:boolean,color:string){
   const group=new T.Group(),b=new Art(group,a.maps)
@@ -46,7 +48,34 @@ function transport(a:Art,boat:boolean,color:string){
 
 // The lower steel chords are just above the tops of the concrete piers.
 // The repeating triangular web is visible between the road and the train.
+// All 32 span numbers share one texture and one draw call.
+function spanNumbers(a:Art){
+  const texture=painted(768,512,c=>{
+    c.textAlign='center';c.textBaseline='middle'
+    c.font='bold 86px sans-serif'
+    for(let n=0;n<crossing.spans;n++){
+      const x=(n%4)*192,y=Math.floor(n/4)*128
+      c.fillStyle='#194140';c.fillRect(x,y,192,128)
+      c.fillStyle=c.strokeStyle='#ffecc4';c.lineWidth=5;c.strokeRect(x+9,y+9,174,110)
+      c.fillText(String(n+1).padStart(2,'0'),x+96,y+65)
+    }
+  })
+  const coords:number[]=[],uv:number[]=[]
+  for(let i=0;i<crossing.spans;i++)for(const side of [-1,1]){
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      const p=along((i+.5)*spanLength+side*(u-.5)*1.62,side*2.51)
+      coords.push(p.x,crossing.rail+(v-.5)*1.08,p.z)
+      uv.push((i%4+u)/4,1-(Math.floor(i/4)+1-v)/4)
+    }
+  }
+  const signs=new T.BufferGeometry()
+  signs.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  signs.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  a.scene.add(new T.Mesh(signs,new T.MeshBasicMaterial({map:texture})))
+}
+
 function railBridge(a:Art){
+  spanNumbers(a)
   const {spans,rail,deck,pierDepth,pierWidth,capWidth,capDepth,column,columnWidth}=crossing
   const steel='#254c50',light='#b4b9aa'
   const box=(u:number,h:number,v:number,w:number,height:number,depth:number,tint:string,mat?:T.Material)=>{
@@ -65,6 +94,15 @@ function railBridge(a:Art){
   for(let j=0;j<spans;j++){
     const u=j*spanLength,mid=u+spanLength/2
     box(mid,rail-.28,0,spanLength,.62,4.14,steel)
+    // The bottom chords and diagonal bracing are visible from the boat.
+    for(const side of [-1,1]){
+      box(mid,rail-.71,side*1.81,spanLength,.21,.29,steel)
+      for(let k=0;k<4;k++){
+        const p=u+spanLength*k/4
+        a.rod(point(p,rail-.73,side*1.78),point(p+spanLength/4,rail-.73,-side*1.78),.129,'#477276')
+        if(side>0)box(p,rail-.69,0,.26,.25,4.36,steel)
+      }
+    }
     box(mid,deck-.37,0,spanLength,.74,6.59,'#687475')
     for(const s of [-1,1]){
       box(mid,rail-.12,s*2.19,spanLength-.11,.748,.452,steel)
@@ -162,12 +200,22 @@ function oppositeBank(a:Art){
   // The south abutment stands on this wall, not in front of the last pier.
   for(let i=-48;i<48;i++){
     const x=i*20
-    a.box(x,-.471,crossing.south.z+8,20,5.11,16,'#637575')
-    a.box(x,.847,crossing.south.z+58,20,2.6,111,'#506740')
-    a.box(x,2.21,crossing.south.z+.12,20,.467,.57,'#b6a897')
+    const bank=crossing.south.z
+    a.box(x,-.471,bank+8,20,5.11,16,i%3?'#b7afa3':'#beb6ac',a.stone)
+    a.box(x,.847,bank+58,20,2.6,111,'#506740')
+    a.box(x,-1.48,bank-.09,20,1.39,.26,'#58645b',a.stone)
+    a.box(x,2.14,bank+.15,20,.322,.81,'#ddc49f',a.stone)
+    a.box(x-9.86,.61,bank-.053,.148,2.83,.131,'#746d62')
+    if(x>=200&&x<=650){
+      for(let k=-8;k<=8;k+=2){
+        if(Math.abs(x+k-southSteps)<1.5)continue
+        a.box(x+k,1.41,bank-.112,.302,.234,.127,'#434a49')
+      }
+    }
     for(let j=0;j<5;j++){
       const h=4+rand()*11
-      a.part('rock',x+j*4-8,h*.29+2,476+rand()*6,h*1.16,h,h*.87,
+      const back=x>=200&&x<=650
+      a.part('rock',x+j*4-8,h*(back?.21:.29)+2,(back?488:476)+rand()*6,h*1.16,h,h*.87,
         ['#29513a','#5a743b','#316748','#345a43'][j%4])
     }
   }
@@ -189,8 +237,9 @@ function oppositeBank(a:Art){
   }
 }
 
-export function waterfront(a:Art){
+export function waterfront(a:Art,canopy:T.MeshLambertMaterial){
   const cross=railBridge(a)
+  landings(a);gangways(a)
   const rand=random(42)
   const curb='#b3a997'
   for(let i=1;i<riverside.length;i++){
@@ -215,8 +264,10 @@ export function waterfront(a:Art){
     const x=-600+i*8
     a.box(x,-1.82,riverBank,8,4,.9,curb,a.stone)
     a.box(x,.25,riverBank,8,.25,1.12,'#cebfa7',a.stone)
-    a.box(x,1.12,riverBank,8,.16,.21,'#a69985')
-    for(let j=-4;j<4;j+=2)a.box(x+j,.74,riverBank,.19,1.02,.19,curb)
+    if(x===northSteps){
+      for(const s of [-1,1])a.box(x+s*2.52,1.12,riverBank,2.96,.16,.21,'#a69985')
+    }else a.box(x,1.12,riverBank,8,.16,.21,'#a69985')
+    for(let j=-4;j<4;j+=2)if(x+j!==northSteps)a.box(x+j,.74,riverBank,.19,1.02,.19,curb)
     if(rand()<.75){
       const {z}=roadside(x)
       const v=z+11+rand()*(riverBank-z-12)
@@ -224,10 +275,11 @@ export function waterfront(a:Art){
     }
   }
   oppositeBank(a)
+  const season=embankment(a,canopy)
   const ferries=[transport(a,true,'#b04028'),transport(a,true,'#33718e')]
   const buses=['#c43221','#279493','#edeadd','#d68d29'].map(c=>transport(a,false,c))
-  return (t:number)=>{
-    cross(t)
+  return (t:number,climate:string,traffic?:Point[])=>{
+    season(climate);cross(t)
     buses.forEach((bus,i)=>{
       const side=i%2?1:-1
       const x=side*(((t*11+i*271)%1090)-545)
@@ -236,7 +288,8 @@ export function waterfront(a:Art){
     })
     ferries.forEach((ferry,i)=>{
       const side=i?1:-1
-      ferry.position.set(side*((t*4.3+327+i*260)%970-485),-1.93+.07*Math.sin(t*1.34+i),shipping[i])
+      const {x,z}=traffic?.[i]??ferryAt(t,i)
+      ferry.position.set(x,-1.93+.07*Math.sin(t*1.34+i),z)
       ferry.rotation.set(.025*Math.sin(t+i),side===1?0:pi,.018*Math.cos(t*1.3))
     })
   }

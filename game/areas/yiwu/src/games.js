@@ -1,5 +1,6 @@
+import { gameKey } from '../../../platform/gameKeys.ts'
 import { drawingContext } from '../../../platform/drawing.ts'
-import { partners, welcomeDesk, timetable, available, lightTable, trace, turn, assist, ports } from './gameRules.js'
+import { partners, startChallenge, available, adjacentTile, ports } from './gameRules.js'
 
 // Small bespoke SVG icons double as rubber stamps on the passport.
 export function seal(i) {
@@ -32,155 +33,175 @@ function portrait(index, t) {
     <strong>${greeting}</strong></div>`
 }
 
-function desk(host, round, t, finish) {
-  const { letters, cards } = welcomeDesk(round)
-  let count = 0, mistakes = 0
-  const used = new Set()
-  function render() {
-    const { text, cn, name, id } = letters[count]
-    host.innerHTML = `<div class="messageCard">
-        <small>${t('留言','Message')}   /   ${count + 1} OF 3</small>${portrait(count,t)}
-        <p lang="en">${text}</p><p lang="zh">${cn}</p>
-      </div>
-      <div class="addressCards">${cards.map(c => `
-        <button data-site="${c.id}" ${used.has(c.id) ? 'disabled' : ''}>
-          <b>${used.has(c.id) ? '✓ ' : ''}${t(c.title,c.en)}</b><small lang="${t('en','zh')}">${t(c.en,c.title)}</small>
-        </button>`).join('')}
-      </div>
-      <p class="feedback" role="status">${t('为 ' + name + ' 选择目的地','Choose a destination for ' + name)}</p>`
-    for (const btn of host.querySelectorAll('[data-site]')) btn.onclick = () => {
-      if (+btn.dataset.site !== id) {
-        mistakes++
-        btn.disabled = true
-        host.querySelector('.feedback').textContent = t('这里没有伙伴需要的活动，换一站试试。','Try a different place for this activity.')
-        return
-      }
-      used.add(id)
-      if (++count === letters.length) return finish(Math.max(40,100 - mistakes * 10))
-      render()
-      host.querySelector('button:enabled').focus({ preventScroll: true })
+function desk(host, game, t) {
+  const { letters, cards, sent, rejected } = game
+  host.innerHTML = `<div class="messageCard"></div>
+    <div class="addressCards">${cards.map(c => `<button data-site="${c.id}"></button>`).join('')}</div>
+    <p class="feedback" role="status" aria-atomic="true"></p>`
+  const buttons = [...host.querySelectorAll('[data-site]')]
+  for (const button of buttons) {
+    button.onclick = () => {
+      game.choose(+button.dataset.site)
+      if (sent.size === letters.length) return
+      draw()
+      buttons.find(b => !b.disabled).focus({ preventScroll: true })
     }
   }
-  render()
+  function draw() {
+    const { text, cn, name } = letters[sent.size]
+    host.querySelector('.messageCard').innerHTML = `
+      <small>${t('留言','Message')}   /   ${sent.size + 1} OF 3</small>${portrait(sent.size,t)}
+      <p lang="en">${text}</p><p lang="zh">${cn}</p>`
+    buttons.forEach((button, i) => {
+      const {id, title, en} = cards[i]
+      button.disabled = sent.has(id) || rejected.has(id)
+      button.innerHTML = `<b>${sent.has(id) ? '✓ ' : rejected.has(id) ? '× ' : ''}${t(title,en)}</b>
+        <small lang="${t('en','zh')}">${t(en,title)}</small>`
+    })
+    host.querySelector('.feedback').textContent = rejected.size
+      ? t('这里没有伙伴需要的活动，换一站试试。','Try a different place for this activity.')
+      : t('为 ' + name + ' 选择目的地','Choose a destination for ' + name)
+  }
+  return draw
 }
 
 const clock = (h) => String(h).padStart(2, '0') + ':00'
-function calls(host, round, t, finish) {
-  const cities = timetable(round)
-  let mistakes = 0
+function calls(host, game, t) {
+  const { cities } = game
   host.innerHTML = `<div class="clockDesk">
-    <div><b>${t('义乌','Yiwu')} · UTC+8</b><output></output></div>
-    <input type="range" min="12" max="21" step="1" value="12" aria-label="${t('义乌连线开始时间','Start time in Yiwu')}">
+    <div><b></b><output></output></div>
+    <input type="range" min="12" max="21" step="1" value="12">
     <div class="ticks"><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span></div>
     <div class="cities"></div>
-    <div class="submitLine"><p class="feedback" role="status"></p><button class="primary" data-call>${t('发出邀请','Send invite')}</button></div>
+    <div class="submitLine"><p class="feedback" role="status"></p><button class="primary" data-call></button></div>
   </div>`
   const range = host.querySelector('input')
-  const status = host.querySelector('.feedback')
+  const invite = host.querySelector('[data-call]')
   function draw() {
-    const h = +range.value
-    host.querySelector('output').textContent = clock(h) + ' – ' + clock(h + 1)
+    const h = game.hour
+    const time = clock(h) + ' – ' + clock(h + 1)
+    host.querySelector('b').textContent = t('义乌','Yiwu') + ' · UTC+8'
+    host.querySelector('output').textContent = time
+    range.setAttribute('aria-label', t('义乌连线开始时间','Start time in Yiwu'))
+    range.setAttribute('aria-valuetext', time)
+    invite.textContent = t('发出邀请','Send invite')
     const ready = cities.filter(c => available(h,c))
     host.querySelector('.cities').innerHTML = cities.map(c => `
       <div class="cityClock ${available(h,c) ? 'ready' : ''}">
         <b>${t(c.city,c.cityEn)} <small>UTC+${8+c.offset}</small></b>
         <small lang="${t('en','zh')}">${t(c.cityEn,c.city)}</small>
         <strong>${clock(h + c.offset)}</strong>
-        <span>${t('空闲','Free')} ${clock(c.from)} – ${clock(c.to)}</span>
+        <span>${t('空闲','Free')} <span class="window">${clock(c.from)} – ${clock(c.to)}</span></span>
         <em>${available(h,c) ? t('✓ 可以参加','✓ Available') : t('时间冲突','Busy')}</em>
       </div>`).join('')
-    status.textContent = t('连线 1 小时 · ' + ready.length + ' / 3 城可参加', '1 hour · ' + ready.length + ' of 3 cities free')
+    host.querySelector('.feedback').textContent = game.busy
+      ? t('还有伙伴没空，试着拖动义乌的时间轴。','Some partners are busy. Move the slider and try again.')
+      : t('连线 1 小时 · ' + ready.length + ' / 3 城可参加', '1 hour · ' + ready.length + ' of 3 cities free')
   }
-  range.oninput = draw
-  host.querySelector('[data-call]').onclick = () => {
-    if (cities.every(c => available(+range.value,c))) finish(Math.max(40,100 - mistakes * 8))
-    else {
-      mistakes++
-      status.textContent = t('还有伙伴没空，试着拖动义乌的时间轴。','Some partners are busy. Move the slider and try again.')
-    }
+  range.oninput = () => {
+    game.schedule(range.valueAsNumber)
+    draw()
   }
-  draw()
+  invite.onclick = () => {
+    game.invite()
+    if (game.busy) draw()
+  }
+  return draw
 }
 
-function lights(host, round, t, finish) {
-  const table = lightTable(round)
-  let moves = 0, hints = 0, complete = false
+function lights(host, game, t) {
   host.innerHTML = `<div class="lightDesk">
     <div class="installation">
-      <span class="inPort" aria-label="${t('从左侧出发','Start on the left')}">▶</span>
-      <div class="lightGrid"></div>
-      <span class="outPort" aria-label="${t('终点','Finish')}">★</span>
+      <span class="inPort" aria-hidden="true">▶</span>
+      <div class="lightGrid" role="group"></div>
+      <span class="outPort" aria-hidden="true">★</span>
     </div>
     <div class="lightTools">
-      <b>${t('跨城光带','Light trails')}</b>
-      <p>${t('先找左侧三角，再沿亮线旋转下一个方格。','Follow the light and rotate the next tile.')}</p>
-      <output aria-live="polite"></output>
-      <button data-assist>${t('协作 · 对齐一格','Ask for help')}</button>
-      <button data-launch class="primary" disabled>${t('点亮展台','Light the exhibit')}</button>
+      <b></b><p></p>
+      <output aria-live="polite" aria-atomic="true"></output>
+      <button data-assist></button>
+      <button data-launch class="primary" disabled></button>
     </div>
   </div>`
   const launch = host.querySelector('[data-launch]')
   const hint = host.querySelector('[data-assist]')
   const grid = host.querySelector('.lightGrid')
-  const buttons = table.tiles.map((_, i) => {
+  // Tab enters at the first tile on the path or the last one visited.
+  let current = 4
+  const buttons = game.tiles.map((_, i) => {
     const button = document.createElement('button')
     button.dataset.tile = i
+    button.tabIndex = i === current ? 0 : -1
+    button.onfocus = () => {
+      buttons[current].tabIndex = -1
+      current = i
+      button.tabIndex = 0
+    }
     button.onclick = () => {
-      if (complete) return
-      moves++
-      table.tiles[i] = turn(table.tiles[i])
+      if (game.path.won) return
+      game.rotate(i)
       draw()
+      if (game.path.won) launch.focus()
     }
     button.onkeydown = (e) => {
-      const dir = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-4, ArrowDown:4}[e.key]
-      if (dir === undefined) return
+      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return
+      const next = adjacentTile(i, gameKey(e))
+      if (next === undefined) return
       e.preventDefault()
-      buttons[(i + dir + 16) % 16].focus()
+      buttons[next].focus()
     }
     grid.append(button)
     return button
   })
   function draw() {
-    const { lit, won } = trace(table.tiles)
-    complete = won
+    const { lit, won } = game.path
+    grid.setAttribute('aria-label', t('光带从第 5 格通往第 12 格。用方向键移动，按回车旋转。',
+      'Connect tile 5 to tile 12. Use arrow keys to move and Enter to rotate.'))
+    const names = t({1:'上',2:'右',4:'下',8:'左'},{1:'up',2:'right',4:'down',8:'left'})
     buttons.forEach((btn, i) => {
-      const connected = ports.filter(port => table.tiles[i] & port)
-      const names = t({1:'上',2:'右',4:'下',8:'左'},{1:'up',2:'right',4:'down',8:'left'})
+      const connected = ports.filter(port => game.tiles[i] & port)
       btn.classList.toggle('lit', lit.has(i))
+      btn.setAttribute('aria-disabled', String(won))
       btn.setAttribute('aria-label', t('第' + (i + 1) + '格，','Tile ' + (i + 1) + ', ') +
         connected.map(p=>names[p]).join(t('连',' to ')) + (lit.has(i) ? t('，已亮',', lit') : ''))
       btn.innerHTML = connected.map(p => `<i class="port${p}"></i>`).join('') + '<b></b>'
     })
     host.querySelector('.outPort').classList.toggle('lit',won)
-    host.querySelector('output').textContent = won ? t('已接通展台！','Connected!') :
-      t('旋转 ' + moves + ' 次 · 协作 ' + hints + ' 次', 'Turns ' + moves + ' · Hints ' + hints)
+    host.querySelector('.lightTools b').textContent = t('跨城光带','Light trails')
+    host.querySelector('.lightTools p').textContent = t('先找左侧三角，再沿亮线旋转下一个方格。','Follow the light and rotate the next tile.')
+    host.querySelector('output').textContent = (won ? t('已接通展台！','Connected! ') : '') +
+      t('旋转 ' + game.moves + ' 次 · 协作 ' + game.hints + ' 次', 'Turns ' + game.moves + ' · Hints ' + game.hints)
+    hint.textContent = t('协作 · 对齐一格','Ask for help')
+    launch.textContent = t('点亮展台','Light the exhibit')
     hint.disabled = won
     launch.disabled = !won
-    if (won) launch.focus({ preventScroll: true })
   }
   hint.onclick = () => {
-    if (complete) return
-    assist(table)
-    hints++
+    game.help()
     draw()
+    if (game.path.won) launch.focus()
   }
-  launch.onclick = () => {
-    if (complete) finish(Math.max(30, 100 - hints * 6 - Math.max(0, moves - 17)))
-  }
-  draw()
+  launch.onclick = game.launch
+  return draw
 }
 
 export function play(page, level, round, t, finish) {
   const p = partners[level]
   page.innerHTML = `<div class="partnerNote">
      <div class="miniSeal">${seal(level)}</div>
-     <div><b>${p.greeting} ${p.name} · ${t(p.city,p.cityEn)}</b>
-       <small lang="en">${p.quote}</small>
-       <p>${t(p.introduction,p.introEn)}</p></div>
+     <div><b></b><small lang="en">${p.quote}</small><p></p></div>
    </div><div class="activity"></div>
-   <div class="journalActions"><button data-act="journal">${t('返回护照','Back to passport')}</button></div>`
-  const host = page.querySelector('.activity')
-  ;[desk, calls, lights][level](host, round, t, finish)
+   <div class="journalActions"><button data-act="journal"></button></div>`
+  const game = startChallenge(level, round, finish)
+  const draw = [desk, calls, lights][level](page.querySelector('.activity'), game, t)
+  function translate() {
+    page.querySelector('.partnerNote b').textContent = p.greeting + ' ' + p.name + ' · ' + t(p.city,p.cityEn)
+    page.querySelector('.partnerNote p').textContent = t(p.introduction,p.introEn)
+    page.querySelector('[data-act="journal"]').textContent = t('返回护照','Back to passport')
+    draw()
+  }
+  translate()
+  return translate
 }
 
 // Vector artwork is drawn locally at postcard resolution. No external

@@ -42,3 +42,24 @@ test('a write must survive readback before a traveller may leave',()=>{
   assert.equal(raced.save({n:3}),'changed')
   assert.equal(current,'{"n":2}')
 })
+
+test('a denied comparison keeps the pending save blocked after reads recover',()=>{
+  let readable=true
+  let raw='{"n":1}'
+  const slot=openSlot('a',()=>readable?raw:undefined,(_,value)=>{raw=value;return true})
+  readable=false
+  assert.equal(slot.save({n:2}),'blocked')
+  readable=true
+  assert.equal(slot.status(),'blocked')
+  assert.equal(raw,'{"n":1}')
+  assert.equal(slot.save({n:2}),'ok')
+  assert.equal(slot.status(),'ok')
+  assert.equal(raw,'{"n":2}')
+  readable=false
+  assert.equal(slot.save({n:3}),'blocked')
+  raw='{"n":4}'
+  readable=true
+  assert.equal(slot.status(),'changed')
+  assert.equal(slot.save({n:3}),'changed')
+  assert.equal(raw,'{"n":4}')
+})

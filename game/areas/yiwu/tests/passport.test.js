@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { openSlot } from '../../../platform/storage.ts'
 import { yiwu } from '../src/yiwu.js'
-import { createPassport, welcomeDesk, timetable, available, lightTable, trace, turn, assist } from '../src/gameRules.js'
+import { createPassport, welcomeDesk, timetable, available, lightTable, trace, turn, assist, startChallenge, adjacentTile } from '../src/gameRules.js'
 
 const key = 'yiwu.adventure.1'
 function slot(initial = null) {
@@ -142,5 +142,91 @@ test('光带不跨行抄近道，所有题面手动旋转可解，协作提示�
     for (let i = 0; i < table.path.length; i++) assist(table)
     assert.equal(trace(table.tiles).won,true)
     assert.equal(assist(table),undefined)
+  }
+})
+
+test('三站中途换语言保留投递、邀请反馈和光带进度，引导与练习均只计一次分', () => {
+  for (const practice of [false,true]) for (const bilingual of [false,true]) {
+    const save = slot(), p = save.passport()
+    if (!practice) p.guide(true)
+    const scores = []
+    const start = level => startChallenge(level,p.state.rounds[level],points => {
+      scores.push(points)
+      assert.ok(p.win(points,level,practice))
+    })
+    const switchLanguage = () => { if (bilingual) assert.ok(p.toggleLanguage()) }
+
+    const desk = start(0)
+    desk.choose(2)
+    switchLanguage()
+    desk.choose(2) // An already disabled choice cannot add another penalty.
+    assert.deepEqual([...desk.rejected],[2])
+    desk.choose(0)
+    switchLanguage()
+    assert.deepEqual([...desk.sent],[0])
+    assert.equal(desk.rejected.size,0)
+    assert.equal(desk.letters[desk.sent.size].name,'Dilnoza')
+    desk.choose(0)
+    desk.choose(2)
+    desk.choose(4)
+    desk.choose(4)
+    assert.deepEqual(scores,[90])
+
+    const calls = start(1)
+    calls.schedule(16)
+    calls.invite()
+    switchLanguage()
+    assert.equal(calls.hour,16)
+    assert.equal(calls.busy,true)
+    assert.equal(calls.cities.filter(c => available(calls.hour,c)).length,2)
+    calls.schedule(17)
+    switchLanguage()
+    assert.equal(calls.hour,17)
+    assert.equal(calls.busy,false)
+    assert.ok(calls.cities.every(c => available(calls.hour,c)))
+    calls.invite()
+    calls.invite()
+    assert.deepEqual(scores,[90,92])
+
+    const lights = start(2)
+    lights.launch()
+    for (let i = 0; i < 17; i++) lights.rotate(15)
+    lights.rotate(4)
+    lights.help()
+    const partial = [...lights.tiles]
+    switchLanguage()
+    assert.deepEqual(lights.tiles,partial)
+    assert.deepEqual([...lights.path.lit],[4,0])
+    assert.equal(lights.moves,18)
+    assert.equal(lights.hints,1)
+    assert.equal(scores.length,2)
+    for (let i = 0; i < 16 && !lights.path.won; i++) lights.help()
+    const solved = [...lights.tiles]
+    switchLanguage()
+    lights.rotate(4)
+    lights.help()
+    assert.equal(lights.path.won,true)
+    assert.deepEqual(lights.tiles,solved)
+    assert.equal(lights.hints,6)
+    lights.launch()
+    switchLanguage()
+    lights.launch()
+    assert.deepEqual(scores,[90,92,63])
+    const reloaded = save.passport().state
+    assert.deepEqual(reloaded.rounds,[1,1,1])
+    assert.deepEqual(reloaded.best,practice ? [0,0,0] : scores)
+    assert.deepEqual(reloaded.practice,practice ? scores : [0,0,0])
+    assert.equal(reloaded.next,-1)
+  }
+})
+
+test('光带的方向键按行列移动，四边不会跳到另一行或另一端', () => {
+  for (let i = 0; i < 16; i++) {
+    const row = Math.floor(i / 4), col = i % 4
+    assert.equal(adjacentTile(i,'ArrowLeft'),row * 4 + Math.max(0,col - 1))
+    assert.equal(adjacentTile(i,'ArrowRight'),row * 4 + Math.min(3,col + 1))
+    assert.equal(adjacentTile(i,'ArrowUp'),Math.max(0,row - 1) * 4 + col)
+    assert.equal(adjacentTile(i,'ArrowDown'),Math.min(3,row + 1) * 4 + col)
+    assert.equal(adjacentTile(i,'Enter'),undefined)
   }
 })

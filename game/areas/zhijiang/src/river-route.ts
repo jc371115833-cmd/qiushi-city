@@ -1,11 +1,22 @@
 import {riverBank} from './campus'
 
-// A compressed diorama beyond the boundary. The upper road and lower single
+// A compressed model beyond the walking boundary. The upper road and lower single
 // track share the same span. Distances are game units, not survey values.
 export const crossing={
   north:{x:440,z:riverBank},south:{x:192,z:471},spans:16,
   rail:7.2,deck:12.1,pierWidth:2.3,pierDepth:6.4,
   capWidth:3.06,capDepth:6.92,column:2.36,columnWidth:.89
+}
+// A short scenic representation of the cherry-lined riverside track.
+// Root positions and the painted lanes use one cross-section.
+export const promenade={start:208,end:640,z:crossing.south.z+2.6,y:2.31,offset:.61}
+export function bankRunner(i:number,t:number){
+  const {start,end,z,y,offset:r}=promenade
+  const length=end-start,half=length+Math.PI*r,distance=t*(3.15+.13*i)
+  const p=(distance+i*half/4+71)%(2*half)
+  const v=p%half,sign=p<half?1:-1,theta=Math.max(0,(v-length)/r)
+  const x=(sign>0?start:end)+sign*(Math.min(v,length)+Math.sin(theta)*r)
+  return {x,y,z:z-sign*Math.cos(theta)*r,distance,yaw:sign*Math.PI/2-theta}
 }
 const {north,south,spans}=crossing
 const dx=south.x-north.x,dz=south.z-north.z
@@ -18,6 +29,13 @@ export function along(metres:number,side=0){
 export const piers=Array.from({length:spans-1},(_,i)=>along(spanLength*(i+1)))
 // Both ferries pass through the centre of a clear opening in either direction.
 export const shipping=[5.5,9.5].map(index=>along(spanLength*index).z)
+export function ferryAt(t:number,i:number){
+  return {x:(i?1:-1)*((t*4.3+327+i*260)%970-485),z:shipping[i]}
+}
+export function bridgeCoordinates(x:number,z:number){
+  x-=north.x;z-=north.z
+  return {u:(dx*x+dz*z)/bridgeLength,v:(dx*z-dz*x)/bridgeLength}
+}
 
 // Carriages disappear separately inside the wooded approaches. The gap
 // between trains leaves enough space for the tail to leave the last span.

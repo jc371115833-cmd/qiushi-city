@@ -117,3 +117,23 @@
 @media (max-width:760px) and (orientation:landscape){
   #welcome .q-open[data-grid=wide]{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+/* Seven destinations share two complete rows. Keep the long medical school
+   name in the wider lower row and the lake panorama full-width on phones. */
+@media (orientation:landscape) and (min-width:640px){
+  #welcome .q-open[data-count="7"]{grid-template-columns:repeat(12,minmax(0,1fr))}
+  #welcome .q-open[data-count="7"] a{grid-column:span 3}
+  #welcome .q-open[data-count="7"] a:nth-child(n+5){grid-column:span 4}
+}
+@media (orientation:landscape) and (max-width:639px){
+  #welcome .q-open[data-count="7"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #welcome .q-open[data-count="7"] a{grid-column:span 2}
+  #welcome .q-open[data-count="7"] a:nth-child(n+4){grid-column:span 3}
+}
+@media (orientation:portrait){
+  #welcome .q-open[data-count="7"] a{height:clamp(157px,calc(25svh - 49px),235px)}
+  #welcome .q-open[data-count="7"] a:last-child{grid-column:1/-1}
+  #welcome .q-open[data-count="7"] h2{font-size:clamp(16px,4.7vw,20px);line-height:1.23;text-wrap:balance}
+  #welcome .q-open[data-count="7"] a>div{max-width:100%;line-height:1.2}
+  #welcome .q-open[data-count="7"] a[data-campus=yiwu] h2{word-break:keep-all}
+  #welcome .q-open[data-count="7"] span{text-wrap:balance}
+}

@@ -164,6 +164,12 @@ function walkBack(p, dt, player, vehicles, surfaceHeight, next) {
 function advance(p, dt, player, vehicles, surfaceHeight, next) {
   p.idleTime += dt
   const pos = p.position
+  if (p.companion) {
+    // The active guide has already taken a collision-checked step with the
+    // player. Keep the pooled skeleton and its original outfit and gait.
+    turnToward(p,p.heading,dt,10)
+    return
+  }
   const act = p.action
   if (act?.kind === 'fall') {
     turnToward(p, act.yaw, dt, 18)
@@ -219,6 +225,38 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
   if (p.floor === undefined && (act || p.speed)) pos.y = surfaceHeight(pos.x, pos.z) + 0.004
 }
 
+// Indicate the actual chosen projection. Aim the upper arm and forearm
+// independently, preserving the clip's roll and restoring it before reuse.
+function pointToward(root) {
+  const arm = ['upperarm_R','forearm_R'].map(name=>root.getObjectByName(name))
+  const previous = arm.map(()=>new THREE.Quaternion())
+  const inverse = new THREE.Quaternion(), turn = new THREE.Quaternion()
+  const axis = new THREE.Vector3(), goal = new THREE.Vector3()
+  let blend = 0, applied = false
+  return {
+    reset() {
+      if (applied) arm.forEach((bone,i)=>bone.quaternion.copy(previous[i]))
+      applied = false
+    },
+    aim(point,dt) {
+      if (!point) { blend = 0; return }
+      blend = Math.min(1,blend+dt*4)
+      arm.forEach((bone,i)=>{
+        previous[i].copy(bone.quaternion)
+        bone.parent.getWorldQuaternion(inverse).invert()
+        axis.set(0,1,0).applyQuaternion(bone.quaternion)
+        goal.set(point.x-root.position.x,0,point.z-root.position.z)
+        const lift = point.height ? Math.min(point.height*.23,goal.length()*.72) : 0
+        goal.y = lift + (i ? .62 : -.75)
+        goal.normalize().applyQuaternion(inverse)
+        turn.setFromUnitVectors(axis,goal).multiply(previous[i])
+        bone.quaternion.slerp(turn,blend)
+      })
+      applied = true
+    },
+  }
+}
+
 function makeActor(scene, walker) {
   const root = clone(walker.root)
   root.name = '校园行人'
@@ -235,6 +273,7 @@ function makeActor(scene, walker) {
   const walk = action('walk'),
     run = action('run')
   const gesture = createGesture(root)
+  const indication = pointToward(root)
   const fall = createFallPose(root)
   function pose(p, dt) {
     if (this.person !== p) {
@@ -250,7 +289,7 @@ function makeActor(scene, walker) {
     // Author the full rotation to avoid mirroring the NPC's heading.
     root.rotation.set(0, p.yaw, 0)
     const running = p.speed > 2 && !p.rejoin.length
-    const look = p.action ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
+    const look = p.action || p.companion ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
     idle.time = p.idleTime % idle.getClip().duration
     glance.time = p.idleTime % glance.getClip().duration
     idle.setEffectiveWeight(1 - p.motion - look)
@@ -262,9 +301,13 @@ function makeActor(scene, walker) {
     cycle.time = ((p.distance / stride) % 1) * cycle.getClip().duration
     fall.reset()
     gesture.reset()
+    indication.reset()
     mixer.update(0)
-    updatePortrait(root, dt, p.action?.kind === 'wave')
+    const salute = p.companion?.wave
+    updatePortrait(root, dt, !!salute || p.action?.kind === 'wave')
+    indication.aim(p.companion?.point, dt)
     if (p.action?.kind === 'fall') fall.apply(p)
+    else if (salute) gesture.apply('wave', 1.65-salute)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
   return { root, pose, person: null }
@@ -276,7 +319,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   let greeted = null
   for (const p of people) {
     if (p.floor === undefined) p.position.y = surfaceHeight(p.position.x, p.position.z) + 0.004
-    p.carImpact = (car, probe) => launch(p, probe, car, colliders, surfaceHeight)
+    p.carImpact = (car, probe) => !p.companion && launch(p, probe, car, colliders, surfaceHeight)
   }
   const actors = [],
     nearby = [],
@@ -288,7 +331,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   const budget = globalThis.matchMedia?.('(pointer:coarse)').matches ? 9 : 13
 
   function react(p, kind, playerPos) {
-    if (!p || p.airborne || p.action?.kind === 'fall' || !['wave', 'hit', 'kick'].includes(kind)) return false
+    if (!p || p.companion || p.airborne || p.action?.kind === 'fall' || !['wave', 'hit', 'kick'].includes(kind)) return false
     if (Math.abs(p.position.y - playerPos.y) > 0.85 || !clearPath(playerPos, p.position, colliders))
       return false
     if (kind === 'kick' || kind === 'hit') {
@@ -307,7 +350,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   }
 
   function guide(pos, range = 3.6) {
-    return guides.find(p => !p.airborne && !p.rejoin.length && (!p.action || p.action.kind === 'wave') &&
+    return guides.find(p => !p.companion && !p.airborne && !p.rejoin.length && (!p.action || p.action.kind === 'wave') &&
       Math.abs(pos.y - p.position.y) < 0.85 && p.position.distanceToSquared(pos) <= range ** 2 &&
       clearPath(pos, p.position, colliders))
   }
@@ -337,7 +380,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       bounds.center.copy(p.position).y += 0.91
       const close = player.distanceToSquared(p.position) < 6.2 ** 2
       if (!close && !view.intersectsSphere(bounds)) continue
-      p.priority = dist - (close ? 220 : 0) - (p.action ? 440 : 0) - (p.rendered ? 16 : 0)
+      p.priority = dist - (p.companion ? 1200 : 0) - (close ? 220 : 0) - (p.action ? 440 : 0) - (p.rendered ? 16 : 0)
       nearby.push(p)
     }
     nearby.sort((a, b) => a.priority - b.priority)
