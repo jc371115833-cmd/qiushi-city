@@ -6,6 +6,7 @@ import {readPrints,type PlateId} from './plates'
 import {restoreClips} from './screening'
 import {readVoyage,type VoyageLog} from './voyage'
 import {grove,leafRecords,type LeafId} from './grove'
+import {deskStop,readGazette,staff,type Gazette} from './gazette'
 
 export const saveKey='zhijiang.journal.1'
 export const stations=[
@@ -19,13 +20,20 @@ export type View=1|2|3
 export type Bookmark={x:number,z:number,yaw:number,pitch:number,view:View}
 export type Journal={
   anchor:string,look:number,time:number,visited:string[],next:number,complete:boolean,
-  loan?:PlateId,prints?:PlateId[],voyage?:VoyageLog,leaves?:LeafId[],
+  paper?:Gazette,loan?:PlateId,prints?:PlateId[],voyage?:VoyageLog,leaves?:LeafId[],
   best:number,baskets:number,sketches:string[],photos:string[],clips:string[],cover?:string,bookmark?:Bookmark
 }
 function readBookmark(p?:Bookmark){
   if(!p||![p.x,p.z,p.yaw,p.pitch].every(Number.isFinite)||Math.abs(p.pitch)>.88||![1,2,3].includes(p.view))return
   const {x,z,yaw,pitch,view}=p
   if(passable(x,z))return {x,z,yaw,pitch,view}
+  // A new stand may now occupy a personal pin. Move it to the visitor's
+  // side without changing the saved yaw or the chosen start.
+  for(const s of staff){
+    if(Math.abs(x-s.x)>=s.w/2+.37||Math.abs(z-s.z)>=s.d/2+.37)continue
+    const stop=deskStop(s)
+    if(passable(stop.x,stop.z))return {...stop,yaw,pitch,view}
+  }
   // A previously clear spot may be inside the newly widened trunk. Move
   // only this case just outside the trunk and retain the camera pose.
   for(const t of grove){
@@ -48,10 +56,10 @@ export function restore(raw:string|null|undefined):Journal{
     return typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<length?value:fallback
   }
   const known=(id:string)=>places.some(p=>p.id===id)
-  const bookmark=readBookmark(data.bookmark)
+  const bookmark=readBookmark(data.bookmark),paper=readGazette(data.paper)
   const voyage=readVoyage(data.voyage),leaves=leafRecords(data.leaves)
   return {
-    ...(bookmark?{bookmark}:{}),
+    ...(bookmark?{bookmark}:{}),...(paper?{paper}:{}),
     anchor:data.anchor&&known(data.anchor)?data.anchor:places[0].id,
     look:index(data.look,mountainLooks.length),time:index(data.time,times.length),
     visited:Array.isArray(data.visited)?Array.from(new Set(data.visited.filter(known))):[],

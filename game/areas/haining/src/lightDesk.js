@@ -111,7 +111,9 @@ function beamMap(game) {
   }).join('')
 }
 
-export function desk(index, open, solved, next) {
+const response = ['桥心五孔泛起金光。', '表盘亮起，北端五孔染成珊瑚色。', '旗绳上亮起青灯，南端五孔也亮了。']
+
+export function desk(index, open, solved, next, watch) {
   const game = startLights(index), { board, angles } = game
   const cols = board.columns + 2, rows = board.rows + 2
   open(board.name, `<div class="hn-desk">
@@ -121,7 +123,8 @@ export function desk(index, open, solved, next) {
     <div class="hn-notes"><small>书院灯影　/　0${index + 1}</small>
       <h3>${byId(board.place).name}</h3><p>${board.clue}</p>
       <output aria-live="polite"></output><button id="hint">提示下一面镜子</button>
-      <div class="hn-result" hidden><p></p><button class="primary" id="nextLamp"></button></div>
+      <div class="hn-result" hidden><p></p><button class="primary" id="nextLamp"></button>
+        <button id="afterLights" hidden>去看湖桥映灯</button></div>
     </div></div>`, 'game')
   const field = $('.hn-board'), result = $('.hn-result'), feedback = $('.hn-notes output')
   const buttons = board.mirrors.map(([x, y], slot) => {
@@ -155,11 +158,15 @@ export function desk(index, open, solved, next) {
       const { remaining, message } = solved(game.points)
       $('#hint').hidden = true
       result.hidden = false
-      $('.hn-result p').textContent = board.fact + message
+      $('.hn-result p').textContent = board.fact + response[index] + message
       feedback.textContent = '点亮成功　' + game.points + ' 分'
       const proceed = $('#nextLamp')
       proceed.textContent = remaining < 0 ? '保存纪念卡' : '去下一站'
       proceed.onclick = () => next(remaining)
+      if (remaining < 0) {
+        $('#afterLights').hidden = false
+        $('#afterLights').onclick = watch
+      }
       proceed.focus({ preventScroll: true })
       $('.hn-notes').scrollTop = $('.hn-notes').scrollHeight
     }

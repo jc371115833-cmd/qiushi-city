@@ -1,5 +1,6 @@
 import data from './zhijiang.json'
 import {grove} from './grove'
+import {staff,deskStop} from './gazette'
 
 export type Point={x:number,z:number}
 export type Rect=Point & {w:number,d:number}
@@ -346,7 +347,13 @@ for(const t of grove){
 // The gallery crosses the existing clearing. Keep the original seeded
 // tree positions elsewhere on the hill when adding this new footpath.
 walks.push([[116,gallery.z],[159,gallery.z]],[[-35,126],[-36,137],[-29,137]])
-solids.push(...furnishings,...galleryRails,consoleDesk,...trunks)
+// The three temporary stands use existing clearings. Register them after
+// tree placement so they do not change the seeded woods or stop numbers.
+for(const s of staff){
+  places.push({id:s.id,name:s.name,...deskStop(s),view:s.face>0?0:Math.PI,note:s.note})
+}
+walks.push([[82,99.06],[91.5,99.06]],[[125,-23.36],[120,-23.36]],[[178.7,2],[178.7,-5.77]])
+solids.push(...furnishings,...galleryRails,consoleDesk,...trunks,...staff)
 
 // Spatial bins keep collision cost independent of the number of forest trees.
 const bins=new Map<number,Rect[]>()
@@ -361,7 +368,7 @@ for(const b of solids){
 }
 // Only opaque, tall obstacles draw the follow camera toward the player.
 // Benches, low rails and the far side of the bridge should not cause a jump.
-const tall=new Set<Rect>([...walls,...projectingBays,chapelTower,...galleryRails,...trunks,
+const tall=new Set<Rect>([...walls,...projectingBays,chapelTower,...galleryRails,...trunks,...staff,
   ...furnishings.filter(b=>b.w<=.75&&b.w>.35)])
 export function obstructsCamera(x:number,z:number){
   return inBox(clock,x,z,.4)&&Math.abs(x-clock.x)>2.67||

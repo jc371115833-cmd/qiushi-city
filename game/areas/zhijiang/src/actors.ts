@@ -11,6 +11,7 @@ import {ground,dist,track,walkers,type Point} from './campus'
 import {runnerAt,runners} from './track'
 import {bankRunner} from './river-route'
 import type {Game} from './game'
+import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
   const [{scene:model,animations}]=await Promise.all([
@@ -38,6 +39,34 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     run.paused=true
     return {root,mixer,walk,run,hat,bag}
   })
+  // Use a stationary character for each local desk, independent of the
+  // moving crowd. Only people within earshot need to turn toward the reader.
+  const editors=staff.map((desk,i)=>{
+    const root=clone(model),at=reporter(desk)
+    dress(root,[5,6,7][i],{npc:true,face:[3,2,0][i],gear:i===1?'cap':i===2?'bag':''})
+    root.scale.setScalar([.978,.961,1][i])
+    root.position.set(at.x,ground(desk.x,desk.z)+.041,at.z)
+    const forward=desk.face===1?0:Math.PI
+    root.rotation.y=forward
+    root.visible=false;scene.add(root)
+    const rig=new T.AnimationMixer(root)
+    rig.clipAction(T.AnimationClip.findByName(animations,'idle')!).play()
+    rig.update(1.91*i)
+    return {desk,at,root,rig,forward}
+  })
+  function staffAt(dt:number,interview?:Desk,quiet=false){
+    for(const {root,desk,at,forward,rig} of editors){
+      const here=desk===interview
+      root.visible=here||!quiet&&!g.room&&!g.voyage&&dist(g,at)<55
+      if(!root.visible)continue
+      const meet=dist(g,at)<5&&(g.z-desk.z)*desk.face>.24
+      const facing=here?forward-.17:meet?Math.atan2(g.x-at.x,g.z-at.z):forward
+      const turn=facing-root.rotation.y
+      root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(here?1:1-Math.exp(-6*dt))
+      rig.update(dt)
+      updatePortrait(root,dt,here||meet)
+    }
+  }
   const mixer=new T.AnimationMixer(model)
   const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
   const walk=motion('walk'),idle=motion('idle'),run=motion('run')
@@ -131,5 +160,5 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       model.rotation.set(0,Math.PI-g.facing,0,'YXZ')
     }
   }
-  return {animate,applyPortrait}
+  return {animate,applyPortrait,staffAt}
 }

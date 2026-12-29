@@ -12,6 +12,8 @@ import {houses} from './sketches'
 import {sketchbook} from './sketchbook'
 import {leafBook} from './leaf-book'
 import {screeningClub} from './club'
+import {newsroom} from './newsroom'
+import type {createView} from './view'
 import {tasks} from './screening'
 import {covered,type VoyageLog} from './voyage'
 import {crossing} from './river-route'
@@ -20,7 +22,7 @@ import type {campusMap} from './map'
 
 const num=(n:number)=>String(n).padStart(2,'0')
 const timeText=(hour:number,min:number)=>num(hour)+':'+num(min)
-type Events={
+type Events=Pick<Awaited<ReturnType<typeof createView>>,'speak'|'expose'>&{
   openTravel:()=>void,openJournal:()=>void,ride:(i:number)=>void,observe:()=>void,pause:()=>void,travel:(place:Place,toDoor?:boolean)=>void,save:()=>void,notify:(s:string)=>void,
   start:()=>void,abandon:()=>void,startRace:()=>void,stopRace:()=>void,
   card:()=>void,ring:()=>void,shot:(hit:boolean)=>void,quality:()=>boolean,
@@ -57,6 +59,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
   const studies=sketchbook(panel,game,{show,close,journal,map:locationMenu,observe:events.observe,save:events.save,travel:events.travel})
   const leaves=leafBook(panel,game,{show,close,journal,map:locationMenu,save:events.save,travel:events.travel,download})
   const atlas=hillsideAtlas(game,map,{...events,missions:journal})
+  const paper=newsroom(panel,game,{...events,show,close,journal,map:locationMenu,download})
   function locationMenu(initial?:Place,buildings=false,topic=''){
     if(!shade.hidden)close()
     atlas.show(initial,buildings,topic)
@@ -76,6 +79,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
           ['P','拍摄江景，Esc 结束试航']],
         ['旅行与履历',['Y','跨校旅行，选择校区与到达地点'],['Esc','暂停、查看履历或关闭面板'],[keyLabel('garage'),'打开车库']],
         ['之江手记',[keyLabel('missions'),'校时、速写、复拍、印书票、巡桥与放映'],
+          ['山窗校刊','到 30 山窗报摊找乔禾，采访同学、选择实景照片并编排头版'],
           ['印书票','到四号楼借一对图版，去五号楼套印两道颜色'],
           ['放映会','收集素材后到小礼堂放映，空格暂停，方向键切镜，P 存剧照，Esc 退出']],
       ])}</div>
@@ -160,6 +164,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
         <button id="prints">藏书票　${book.prints?.length??0} / 3</button>
         <button id="survey">钱塘巡桥　${book.voyage?book.voyage.seconds.toFixed(1)+' 秒':'试航'}</button>
         <button id="grove">古树寻访　${book.leaves?.length??0} / 2</button>
+        <button id="paper">山窗校刊　${book.paper?.draft?'在编':(book.paper?.issues.length??0)+' / 2'}</button>
         <button id="album">古建复拍　${book.photos.length} / ${subjects.length}</button>
       </div>
       <button id="program" class="admit">月轮放映会　${book.clips.length} / ${tasks.length}<span>筹备短片　›</span></button>
@@ -181,6 +186,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
       get('giveUp').onclick=()=>{events.abandon();journal()}
     }else get('start').onclick=()=>{events.start();journal()}
     if(book.complete)get('card').onclick=events.card
+    get('paper').onclick=paper.index
     get('grove').onclick=leaves.index
     get('album').onclick=album
     get('sketchbook').onclick=studies.index
@@ -290,10 +296,11 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
     }
   }
   function update(dt:number){
+    if(!shade.hidden)paper.update(dt)
     if(timing){
       timing.age+=dt
       timing.position.style.left=(50+49*Math.sin(timing.age*2.7))+'%'
     }
   }
-  return {journal,album,review,voyage,locationMenu,fleet:()=>atlas.show(undefined,false,'',true),clock,guide,basketball,interact:club.interact,drawHouse:studies.start,rubLeaf:leaves.study,close,update,get open(){return !shade.hidden||atlas.active}}
+  return {journal,paper:paper.index,album,review,voyage,locationMenu,fleet:()=>atlas.show(undefined,false,'',true),clock,guide,basketball,interact:club.interact,drawHouse:studies.start,rubLeaf:leaves.study,close,update,get open(){return !shade.hidden||atlas.active}}
 }

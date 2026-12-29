@@ -5,6 +5,7 @@ import {goalIds,type Journal} from './journal'
 import {subjects} from './photography'
 import {designs} from './plates'
 import {grove} from './grove'
+import {nextDesk,staff} from './gazette'
 
 // A suggestion is only a highlight. Opening the map cannot start an
 // activity, visit a place or write to the journal.
@@ -25,6 +26,7 @@ export const themes:Theme[]=[
     suggest:b=>address(tasks.find(t=>!b.clips.includes(t.id))?.id??'chapel').room},
   {title:'古树寻访',doors:false,stops:grove.map(t=>t.id),
     suggest:b=>grove.find(t=>!b.leaves?.includes(t.id))?.id},
+  {title:'山窗校刊',doors:false,stops:staff.map(s=>s.id),suggest:nextDesk},
 ]
 
 // A map number identifies a viewpoint, not a building. In particular,
@@ -43,6 +45,7 @@ const names=new Map(places.map(p=>{
   const id=p.id
   const captions=[p.name,...(aliases[id]??[]),...(serviceFloors[id]??[])]
   if(collection[id])captions.push(collection[id])
+  for(const s of staff)if(s.id===id)captions.push(s.person,s.role,'采访','报纸',s.id==='press'?'编辑部':'外采')
   for(const t of grove)if(t.id===id)captions.push(t.species,t.latin,t.site,'叶脉','叶拓')
   for(const h of headings)if(h.id===id)captions.push(h.before)
   for(const h of houses)if(h.id===id)captions.push(h.old,'山居写生')

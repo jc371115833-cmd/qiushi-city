@@ -16,7 +16,7 @@ async function open(touch=false){
   })
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
-  assert.equal(await page.locator('#choices button[data-point]').count(),29)
+  assert.equal(await page.locator('#choices button[data-point]').count(),32)
   return page
 }
 try{
@@ -58,7 +58,7 @@ try{
   assert.equal(await stations.count(),2)
   assert.match(await page.locator('#map-box strong').innerText(),/科学馆入口/)
   await theme.selectOption({label:'全部主题'})
-  assert.equal(await stations.count(),29)
+  assert.equal(await stations.count(),32)
   await key('/')
   await page.locator('[data-kind="山居速写"]').click()
   assert.equal(await results.count(),5)

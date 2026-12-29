@@ -10,9 +10,15 @@ export const lakeFinish = { deck: 11, vault: 12, dial: 13, indices: 14, lantern:
 const stone = 0xc4bdb7, light = 0xe2dbd1, shade = 0xa69e97
 const height = (z) => bridgeHeight(z - 322)
 
-function span(q, z) {
+// The light strand and its reflection follow the same stones, including
+// the two smaller openings at the ends of the bridge.
+export function archProfile(z) {
   const h = 5.16 - 0.00209 * (z - 322) ** 2
-  const radius = h * 0.49, spring = h * 0.46, half = 1.95
+  return { radius: h * 0.49, spring: h * 0.46, half: 1.95 }
+}
+
+function span(q, z) {
+  const { radius, spring, half } = archProfile(z)
   // Follow the longitudinal curve at the top of each spandrel. Flat-topped
   // piers at the steeper end spans would poke up through the sloping deck.
   const edge = (x, u) => [x, height(u) - 0.075, u]

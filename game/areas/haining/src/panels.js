@@ -32,15 +32,18 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       <button data-close aria-label="关闭">×</button></header>${body}</section>`
     open(panel)
   }
+  function watch() { close(); action('show') }
   function play(index) {
     desk(index, show, (points) => finish(index, points), (next) => {
       if (next < 0) return savePrint(book)
       close()
       go(byId(lamps[next].place))
-    })
+    }, watch)
   }
   function journal() {
-    show('书院灯影', `${player.goal ? '<button id="stopRoute">取消导航</button>' : ''}<p>从启尔桥到惟学书院，给三盏灯找回光路。在每站按 ${keyLabel('interact')} 转动斜镜，集齐后制作纪念卡。</p>
+    show('书院灯影', `${player.goal ? '<button id="stopRoute">取消导航</button>' : ''}<p>在灯旁按 ${keyLabel('interact')} 开始翻镜。每点亮一站，启尔桥便亮起五孔。</p>
+      ${book.best.every(Boolean) ? '<button class="primary" id="watchLake">去看湖桥映灯</button>　<small>放灯、拍照，可随时返回原地。</small>'
+        : '<p>集齐三盏后，在这里或 11 站求真湖西岸看「湖桥映灯」，也可保存纪念卡。</p>'}
       <div class="hn-chapters">${lamps.map((lamp, i) => `<article>
         <small>0${i + 1}　${byId(lamp.place).name}</small><h3>${lamp.name}</h3>
         <p>${book.best[i] ? '✓　最高 ' + book.best[i] + ' 分' : '等待点亮'}</p>
@@ -65,6 +68,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
     $('[data-atlas]').onclick = () => { close(); action('map') }
     $('[data-journal]').onclick = () => { close(); action('world.journal') }
     if ($('#card')) $('#card').onclick = () => savePrint(book)
+    if ($('#watchLake')) $('#watchLake').onclick = watch
   }
   function setup() {
     show('选择起点', `<div class="hn-places">${places.map((place) =>
@@ -92,12 +96,15 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       手机用左下方摇杆移动，右侧滑动环视。</p>
       <p>按 ${keyLabel('map')} 选地点、步行导航或快速旅行。在南门附近按 ${keyLabel('mount')} 或数字 0 上下单车，骑车时空格刹车。上启尔桥请先下车。</p>
       <p>${keyLabel('missions')} 打开书院灯影，到灯旁按 ${keyLabel('interact')}。斜镜可用手指点按，也可按方向键选镜、回车翻镜。</p>
+      <p>三站点亮后，从任务页或 11 站求真湖西岸看「湖桥映灯」。点桥孔、拖动滑杆或按左右键，
+      让荷灯落在亮弧的倒影上。Q 换岸，E 放灯。两岸看到的南北顺序相反。</p>
+      <p>R 直接看全景，E 暂停，拖动滑杆取景。P 保存照片，R 重新放灯，Esc 返回原地。放灯不计分。</p>
       <p>${keyLabel('character')} 打开角色，${keyLabel('pin')} 保存步行位置，${keyLabel('reset')} 回到个人存点或起点。Y 跨校旅行。
       1 / 2 / 3 切换镜头，P 拍照，${keyLabel('hideHud')} 隐藏界面，Esc 暂停。</p>`)
   }
   function credits() {
     show('制作与来源', `<h3>求是之城　v${version}</h3>
-      <p>TanPass 提供海宁校园程序化模型与道路。灯影活动、院落通道、照明和距离为游戏设计，不用于现实导航。</p>
+      <p>TanPass 提供海宁校园程序化模型与道路。荷花参考<a href="https://zulg.zju.edu.cn/info/1021/90667.htm" target="_blank" rel="noopener noreferrer">校方荷花池报道</a>。花丛位置、灯影活动、院落通道、照明和距离为游戏设计，不用于现实导航。</p>
       <p>道路表面来自 ambientCG，采用 CC0 1.0。<a href="https://www.intl.zju.edu.cn/zh-hans/about/campus-map" target="_blank" rel="noopener noreferrer">校方校园图</a></p>
       <button id="licence">保存许可全文</button>`)
     $('#licence').onclick = () => {

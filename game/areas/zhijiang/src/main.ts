@@ -147,6 +147,7 @@ async function launch(){
     }
   })
   const ui=panels(game,map,{
+    speak:view.speak,expose:view.expose,
     sail(span){
       game.resetMotion();simulation.reset()
       get('hud').hidden=get('toast').hidden=true
@@ -324,6 +325,8 @@ async function launch(){
     if(game.room)return '离开'+game.room.name
     if(game.atStation)return game.station!.id==='clock'?'敲响钟楼':'拨准旧表'
     if(game.nearDoor)return '进入'+game.nearDoor.name
+    const desk=game.pressDesk
+    if(desk)return '校刊 · 找'+desk.person
     if(game.nearBasket)return '定点投篮'
     if(nearConsole(game))return '钱塘巡桥 · 驾驶模型艇'
     if(game.near?.id==='gallery')return '月轮桥廊 · 查看航线'
@@ -449,6 +452,7 @@ async function launch(){
         else if(game.room)act('b')
         else if(game.atStation)ui.clock()
         else if(game.nearDoor)act('b')
+        else if(game.pressDesk)ui.paper()
         else if(game.nearBasket)ui.basketball()
         else if(nearConsole(game)||game.near?.id==='gallery')ui.voyage()
         else if(nearbyTree(game))ui.rubLeaf()

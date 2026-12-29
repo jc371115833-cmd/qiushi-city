@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Mesh, Scene, Vector3, PerspectiveCamera, Raycaster, LinearMipmapLinearFilter } from 'three'
 import { yiwu } from '../src/yiwu.js'
+import { walkLens, walkRoutes } from '../src/walkRules.js'
 import { local } from '../../../engine/scene/kit.js'
 import { createFlight, launches, launchNear } from '../src/kiteRules.js'
 import { flightView } from '../src/kiteArt.js'
@@ -207,6 +208,55 @@ for (const source of branches) {
     moveWithCollisions(pos, 0, 0, colliders)
     assert.ok(Math.hypot(pos.x - x, pos.z - z) < 0.001, label)
   }
+
+  test('三位伙伴同行的玩家双侧路线、步态轴、返程与投影不穿墙、不落水',()=>{
+    const { ambassadors } = campusWalks(campus,colliders)
+    for (const route of walkRoutes(stops)) {
+      const { id, guide, point, stand } = route
+      const [first,final] = route.stops
+      for (let i=0; i<=final*5+10; i++) {
+        const d = i/5
+        for (const p of [point(d),point(d,-1),point(d,1),guide(d)]) {
+          clear(id+' / '+d,p.x,p.z)
+          assert.ok(!data.water.some(a=>inside(p.x,p.z,a.points)))
+          assert.ok(Number.isFinite(height(p.x,p.z)))
+        }
+      }
+      clear(id+' · 展示',stand.x,stand.z)
+      for (const side of [-1,1]) {
+        const panel = point(first+3.7,1.37*side)
+        clear(id+' · 选择',panel.x,panel.z)
+      }
+      const [x,z] = ambassadors[route.station].pose
+      const end = guide(final+1.65)
+      for (let i=0; i<=140; i++) clear(id+' · 返程',end.x+(x-end.x)*i/140,end.z+(z-end.z)*i/140)
+    }
+  })
+
+  test('桌面和横竖手机跟随视角能同时看到伙伴和两处作品',()=>{
+    for (const r of walkRoutes(stops)) for (const aspect of [1366/820,390/844,844/390,320/720]) {
+      const camera = new PerspectiveCamera(walkLens(aspect),aspect,.19,1600)
+      const pitch = -.142
+      for (const [i,d] of r.stops.entries()) {
+        const view = r.point(d-5.85*Math.cos(pitch))
+        camera.position.set(view.x,2.12-5.85*Math.sin(pitch),view.z)
+        camera.rotation.set(pitch,-r.yaw,0,'YXZ')
+        camera.updateMatrixWorld()
+        const inside = (p,y) => {
+          const ndc = new Vector3(p.x,y,p.z).project(camera)
+          assert.ok(Math.abs(ndc.x)<.98 && Math.abs(ndc.y)<.93 && Math.abs(ndc.z)<1,r.id+' / '+aspect+' / '+ndc.toArray())
+        }
+        inside(r.guide(d+1.65),1.85)
+        inside(r.guide(d+1.65),.1)
+        if (!i) for(const side of [-1,1]) inside(r.point(d+3.7,2.65*side),1.4)
+        else {
+          for (const h of [1.7,4.2]) inside(r.stand,h)
+          const width = r.station === 1 ? 1.8 : 1.5
+          for (const side of [-1,1]) inside(r.point(d+2.5,side*width-r.side*1.66),3)
+        }
+      }
+    }
+  })
 
   test(name + '地图边界、球场与全部直达点共用米制坐标，出生时不穿墙、不落水', () => {
     assert.equal(data.meta.unit, 'm')

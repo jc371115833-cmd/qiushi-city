@@ -18,10 +18,12 @@ import { buildCampus, metres } from './model.js'
 import { buildGround } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
-import { places, nearest, byId } from './places.js'
+import { distance, nearest, byId } from './places.js'
 import { lamps } from './light.js'
 import { landscape } from './landscape.js'
 import { landmarks } from './landmarks.js'
+import { illuminateLake } from './reflections.js'
+import { showcase } from './showcase.js'
 import { survey, trail } from './camera.js'
 import { visitor } from './player.js'
 import { controls } from './input.js'
@@ -67,6 +69,7 @@ async function start() {
   if (stopped || document.documentElement.classList.contains('failed')) return
 
   const ornaments = landmarks(land.district, land.kit, model.flagRuns)
+  const illuminate = illuminateLake(land.district, land.water)
   const day = campusDay({ scene, ...land, sun, ambient, mobile, profile })
   const lights = trail(scene, ground)
   const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify)
@@ -78,7 +81,21 @@ async function start() {
   const update = hud(book, player, prompt)
   let title = true, hidden = false, last = performance.now(), previousHud = -1, elapsed = 0
   let ui, map, input, pause, menu, resized = false
-  const active = () => !title && !surveyor.active && !menu.active && !pause.active && !$('#atlas').open && !$('#activity').open
+  const lake = showcase({
+    stage, camera, book, photograph,
+    enter() {
+      freeze()
+      $('#hud').hidden = true
+    },
+    leave() {
+      previousHud = -1
+      $('#hud').hidden = hidden
+      if (stopped || document.hidden) day.tick(0, false)
+      else { paint(0, false); focusGame(canvas) }
+    },
+  })
+  const active = () => !title && !surveyor.active && !lake.show.active &&
+    !menu.active && !pause.active && !$('#atlas').open && !$('#activity').open
   function freeze() {
     input.clear()
     player.freeze()
@@ -159,24 +176,35 @@ async function start() {
     const shared = profile.save()
     return { remaining: book.best.findIndex((value) => !value), message: saveWarning(status) || saveWarning(shared) }
   }
+  function atLake() {
+    const shore = byId('lakeside')
+    return !player.bike && !player.leap.airborne && book.best.every(Boolean) &&
+      distance(player, shore) < 2.8 && ground.clear(player, shore)
+  }
   function prompt() {
     if (player.bike) return { key: 'mount', label: '下车' }
     const lamp = player.lamp()
     if (lamp >= 0) return { key: 'interact', label: lamps[lamp].name }
+    if (atLake()) return { key: 'interact', label: '湖桥映灯' }
     if (player.canTalk()) return { key: 'interact', label: '和志愿者聊聊' }
     if (player.nearBike()) return { key: 'mount', label: '骑上单车' }
     return null
   }
-  function photograph() {
+  function photograph(label = '') {
     try {
-      lights(player.route, false)
-      render()
+      // A bank cut or a seek may have happened since the last frame.
+      if (lake.show.active) paint(0, false)
+      else { lights(player.route, false); render() }
       const link = document.createElement('a')
       link.href = canvas.toDataURL('image/jpeg', 0.94)
       if (link.href === 'data:,') throw Error('empty frame')
-      link.download = '海宁-' + nearest(player).short + '.jpg'
+      link.download = '海宁-' + (label || nearest(player).short) + '.jpg'
       link.click()
-    } catch { notify('拍照失败，请稍后再试。') }
+      return true
+    } catch {
+      if (!lake.show.active) notify('拍照失败，请稍后再试。')
+      return false
+    }
   }
   function action(id, view) {
     if (id.startsWith('world.')) return world(id.slice(6))
@@ -205,6 +233,7 @@ async function start() {
       case 'garage': return map.show(undefined, true)
       case 'buildings': case 'map': return map.show()
       case 'photo': return photograph()
+      case 'show': if (active()) lake.start(); return
       case 'perspective': case 'view0': case 'view1': case 'view2':
         player.view = id === 'perspective' ? (player.view + 1) % 3 : Number(id.at(-1))
         profile.update({ camera: player.view })
@@ -214,6 +243,7 @@ async function start() {
       case 'interact': {
         const site = player.lamp()
         if (site >= 0) return ui.play(site)
+        if (atLake()) return lake.start()
         if (player.greet()) return ui.journal()
         if (player.bike || player.nearBike()) return player.mount()
         return
@@ -261,8 +291,11 @@ async function start() {
     freeze()
     if (!title && !menu.active) { save(); profile.save() }
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend() })
-  window.addEventListener('pagehide', suspend)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspend()
+    else last = performance.now()
+  })
+  window.addEventListener('pagehide', () => { lake.close(); suspend() })
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return
     pause.close()
@@ -283,28 +316,34 @@ async function start() {
       clock.advance(dt, (step) => player.tick(step, input.read(step)))
     }
     // A resize clears the backing buffer even when a modal pauses play.
-    if (!title && !moving && !surveyor.active && !menu.active && !resized) return
+    if (!title && !moving && !surveyor.active && !menu.active && !resized && !lake.show.active) return
     resized = false
-    const tick = moving || title ? dt : 0
+    paint(dt, moving, now)
+  }
+  function paint(dt, moving, now = performance.now()) {
+    const screening = lake.show.active
+    const tick = moving || title || (screening && !lake.show.paused) ? dt : 0
     elapsed += tick
-    const overview = title || surveyor.active
-    day.tick(moving ? dt : 0, false)
+    const overview = title || surveyor.active || screening
+    day.tick(moving ? dt : 0, screening)
     if (overview) {
-      if (!surveyor.active) surveyor.home(elapsed)
+      if (screening) lake.draw(tick)
+      else if (!surveyor.active) surveyor.home(elapsed)
       walker.root.visible = false
     } else {
       player.draw(tick, camera)
       if (now - previousHud >= 90 || previousHud < 0) { update(); map.update(); previousHud = now }
     }
     lights(player.route, !overview && !hidden, !!player.bike)
-    const focus = surveyor.focus
+    const focus = screening ? lake.focus : surveyor.focus
     const x = focus ? focus.x / metres : title ? 321 : player.x
     const z = focus ? focus.z / metres : title ? 322 : player.z
     sun.target.position.set(Math.round(x * metres), 0, Math.round(z * metres))
     sun.position.copy(sun.target.position).add(new T.Vector3(-75, day.evening ? 37 : 102, 68))
     day.draw(tick, camera, overview || player.view === 2, false)
-    land.update(camera, sun, elapsed, day.isNight, day.evening)
+    land.update(camera, sun, elapsed, day.isNight, day.evening, screening)
     ornaments(Number($('#clock').dataset.minute), elapsed, book.best, day.isNight)
+    illuminate(lake.show, camera, book.best, day.isNight, elapsed)
     // The shared fog is tuned for eye height. At the 1.26 km overhead
     // survey position it would otherwise hide nearly the entire plan.
     const near = surveyor.active ? Math.max(eyeNear, (camera.position.y - 60) / 16) : eyeNear

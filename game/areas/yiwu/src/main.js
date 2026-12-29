@@ -44,6 +44,8 @@ import { grandTourers } from '../../../engine/vehicles/drivetrain.js'
 import { sceneryReady, sceneryTexture } from '../../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
 import { enableStats } from '../../../platform/analytics.ts'
+import { createWalks } from './walks.js'
+import { walkLens } from './walkRules.js'
 import { createPedestrians } from './pedestrians.js'
 import { makeKit } from '../../../engine/scene/kit.js'
 import { createInteriors } from '../../../engine/scene/interiors.js'
@@ -132,7 +134,7 @@ async function start() {
   labelFleet(routes, traffic, cycles)
   const boost = createBoost(scene, surfaceHeight, routes.boosts, language)
   const rides = transport(traffic, cycles, kit.colliders, undefined, undefined, language)
-  let patrol, social,
+  let patrol, social, walks,
     spawn,
     lastDrag = 0
   kit.finish()
@@ -226,6 +228,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    walks?.leave(true)
     kites.close()
     clearInput()
     recovery.clear()
@@ -345,6 +348,14 @@ async function start() {
       return
     }
     if (patrol.active) return notify(patrol.blocked())
+    if (walks.active) {
+      if (walks.respond()) {
+        clearInput()
+        endPortrait()
+        social.waveTo(walks.pin()?.position ?? walks.goal)
+      }
+      return
+    }
     const guide = pedestrians.guide(pos)
     if (guide) {
       clearInput()
@@ -402,6 +413,7 @@ async function start() {
   }
   const showActions = interactionButtons(action, interact, mount)
   $('#hostPin').onclick = () => {
+    if (walks.active) return walks.action() ? interact() : $('#missionHub').click()
     if (pedestrians.guide(pos) && !rides.vehicle) interact()
     else notify(tr('请走近伙伴，再按 E 交流','Move closer and press E to talk.'))
   }
@@ -418,6 +430,10 @@ async function start() {
     const vehicle = allowed ? rides.label : ''
     if (allowed && !rides.vehicle) {
       if (basketball.label) label = basketball.label
+      else if (walks.active) {
+        label = walks.action()
+        speaking = !!label
+      }
       else if (guide) {
         speaking = true
         label = tr('和' + guide.name + '聊聊','Talk to ' + (guide.profile ? guide.name : 'Xiaoyi'))
@@ -614,7 +630,8 @@ async function start() {
     const fast = axes.fast || run || boosted
     const hill = mode !== 2 && !leap.airborne && !room && n > 0.01
       ? incline(pos, yaw + Math.atan2(u, v), surfaceHeight) : 0
-    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : boosted ? 15.5 : walkSpeed(fast, hill)
+    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : boosted ? 15.5
+      : walks.active && !fast ? 2.6 : walkSpeed(fast, hill)
     const t = maxSpeed / Math.max(1, n)
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     velocity.lerp(desired, mode === 2 ? 1 - Math.exp(-25 * dt) : strideBlend(n, leap.airborne, dt))
@@ -661,9 +678,10 @@ async function start() {
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, WALK.speed, WALK.sprint) : 0, 7, dt)
     // A portrait display needs a wider lens for both halves of the bilingual lobby sign.
     const indoorFov = T.MathUtils.lerp(96, 67, T.MathUtils.smoothstep(camera.aspect, 0.46, 0.97))
+    const walking = mode === 0 && !vehicle && !room ? walks.framing : 0
+    const lens = walking ? T.MathUtils.lerp(normalFov, walkLens(camera.aspect), walking) : normalFov
     const nextFov =
-      normalFov +
-      (mode === 0 ? tight * (indoorFov - normalFov) : 0) +
+      lens + (mode === 0 ? tight * (indoorFov - lens) : 0) +
       runBlend * 3.2 +
       (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, WALK.sprint, 15.5) : 0) +
       (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
@@ -691,8 +709,12 @@ async function start() {
       }
     }
     basketball.step(dt, yaw, bodyAngle, speed)
+    walks.update(dt, {
+      playing, away: !!room || !!vehicle || basketball.playing || patrol.active,
+      paused: mode === 2 || !!selfie || leap.airborne,
+    })
     refreshAction()
-    kites.guide(pos,yaw,playing && !vehicle && !room && !selfie && !basketball.playing && mode !== 2 && !patrol.active)
+    kites.guide(pos,yaw,playing && !walks.active && !vehicle && !room && !selfie && !basketball.playing && mode !== 2 && !patrol.active)
     const target = mode === 2 ? fly : pos
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
@@ -719,7 +741,7 @@ async function start() {
         camera.position.x += Math.sin(bodyAngle) * 0.1
         camera.position.z -= Math.cos(bodyAngle) * 0.1
       }
-      if (social.action) {
+      if (social.action && !walks.active) {
         const turn = social.action.angle - yaw
         yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12))
       }
@@ -825,7 +847,7 @@ async function start() {
     pedestrians.update(dt, camera)
     traffic.update(dt, pos, camera, pedestrians.people)
     cycles.update(dt, pos, camera, pedestrians.people)
-    social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
+    social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, walks.pin())
     basketball.draw(camera)
     missions.update(dt, { pos, yaw, mode, room, active: playing, airborne: leap.airborne })
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
@@ -895,13 +917,30 @@ async function start() {
       }
     },
   })
-  const missions = createAdventures({ passport, hud, travelTo, rides, notify, scene, surfaceHeight, campus, walls: kit.colliders })
+  walks = createWalks({
+    scene, campus, people: pedestrians.people, surfaceHeight, walls: kit.colliders, player: pos,
+    slot: openSlot(campus.id + '.walks.1'), notify, changed: () => missions.reset(),
+    meet(route, origin) {
+      if (patrol.active) { notify(patrol.blocked()); return false }
+      travelTo(route.index)
+      // A meeting uses the station's full heading, including on phones.
+      // Resume at the last design choice, never at the final display.
+      pos.set(origin.x, surfaceHeight(origin.x,origin.z)+.005, origin.z)
+      yaw = bodyAngle = route.yaw
+      pitch = -.142
+      distance = 5.85
+      stopFrame = null
+      map(pos.x,pos.z,yaw,true)
+      return true
+    },
+  })
+  const missions = createAdventures({ passport, hud, travelTo, rides, notify, scene, surfaceHeight, campus, walls: kit.colliders, walks })
   const apply = roamingControls({
     active, keys, shortcuts, clear: clearInput,
     mountTarget: () => {
       if (getControlScheme() !== 'legacy' || basketball.playing) return false
       rides.refresh(pos, mode, room)
-      return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.guide(pos) && !atExhibit(pos) && !launchNear(pos) && !near && !room
+      return !!rides.vehicle || !!rides.label && !walks.active && !basketball.label && !pedestrians.guide(pos) && !atExhibit(pos) && !launchNear(pos) && !near && !room
     },
     intercept: (command) => {
       if (command === 'escape' && (selfie || hud.classList.contains('off'))) {
@@ -939,7 +978,8 @@ async function start() {
     english, explore: id => map.showLandmark(stops.findIndex(pt => pt[6] === id)),
     clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map,
     // The guided passport tour resumes from its checkpoint after a trip.
-    activity: () => basketball.playing ? tr('篮球将归还球场。', 'The ball will return to the court.') : undefined,
+    activity: () => walks.active ? tr('将结束本次同行，已选的图案会保留。','This walk will end. Your design will be kept.')
+      : basketball.playing ? tr('篮球将归还球场。', 'The ball will return to the court.') : undefined,
   })
   if (import.meta.env.DEV && location.search.includes('inspect')) {
     Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })

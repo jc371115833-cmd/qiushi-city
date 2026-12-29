@@ -1,3 +1,4 @@
+import {staff} from './gazette'
 import {boundary,bridge,walls,terrain,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
 import type {Game} from './game'
 import {grove} from './grove'
@@ -71,6 +72,9 @@ function base(){
     c.strokeStyle='#865f39';c.lineWidth=1.2;c.strokeRect(x,z,deck.w,deck.d)
   }
   for(let i=-3;i<=3;i++)path(c,[[gallery.x+i*4,gallery.z-2],[gallery.x+i*4,gallery.z+2]],.75,'#37605a')
+  for(const s of staff){
+    c.fillStyle='#a4442b';c.fillRect(s.x-s.w/2,s.z-s.d/2,s.w,s.d)
+  }
   circle(c,consoleDesk,1.8,'#284847')
   c.fillStyle='#dfc089';c.fillRect(282,bridge.z-3,68,6)
   c.strokeStyle='#cc8d67';c.lineWidth=9;c.beginPath()

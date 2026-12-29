@@ -48,7 +48,7 @@ export function hud(book, player, nextAction) {
     const completed = book.best.filter(Boolean).length
     const next = lamps.find((_, i) => !book.best[i])
     text(task, player.goal ? '前往' + player.goal.short : '书院灯影　' + completed + ' / 3')
-    text(hint, player.goal ? routeLabel(player.route, !!player.bike) : next ? '下一盏 · ' + next.name : '收齐三盏灯 · 保存湖桥纪念卡')
+    text(hint, player.goal ? routeLabel(player.route, !!player.bike) : next ? '下一盏 · ' + next.name : '看湖桥映灯 · 保存纪念卡')
     text(button, keyLabel('missions'))
     text(score, String(book.best.reduce((a, b) => a + b, 0)))
     text(location, nearest(player).short)

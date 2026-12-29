@@ -6,6 +6,7 @@ import type {Subject} from './photography'
 import {Tour} from './tour'
 import {clear} from './route'
 import {nearbyTree} from './grove'
+import {staff} from './gazette'
 import {desk} from './screening'
 import type {Cinema} from './cinema'
 import type {Voyage} from './voyage'
@@ -94,6 +95,8 @@ export class Game{
   get inVehicle(){return this.onBike||!!this.tour}
   get near(){
     if(this.room)return
+    const desk=this.pressDesk
+    if(desk)return byId(desk.id)
     const stop=places.find(p=>dist(this,p)<6)
     if(stop)return stop
     const tree=nearbyTree(this)
@@ -119,6 +122,10 @@ export class Game{
   // turns away. Only finish on the same walkable or rideable surface.
   private reached(point:Point,radius:number){
     return !this.room&&!this.lift&&dist(this,point)<radius&&clear(this,point,this.onBike)
+  }
+  get pressDesk(){
+    if(this.inVehicle||this.room||this.lift||this.checkpoint>=0)return
+    return staff.find(s=>this.reached(byId(s.id),2.38))
   }
   get atStation(){
     const station=this.station
@@ -153,7 +160,7 @@ export class Game{
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.view
     const pitch:Record<string,number>={clock:-.256,library:-.38,chapel:-.22,main:-.085,villa:-.22,
       dorm:-.255,west:-.135,science:-.237,seminar:-.18,zeng:-.258,green:-.176,grey:-.167,white:-.288,lower:-.23,gym:-.116,market:-.18,visitor:-.095,
-      east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04,sweetgum:-.48,camphor:-.335}
+      east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04,sweetgum:-.48,camphor:-.335,press:.035,promptbook:0,bookcart:-.305}
     this.pitch=pitch[id]??.02;this.firstPerson=false
     if(toDoor){
       const target=entrance(id)

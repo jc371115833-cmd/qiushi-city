@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { canvasMap } from '../../../engine/scene/kit.js'
 import { bridgeHeight, metres } from './model.js'
+import { verses } from './festival.js'
+import { byId } from './places.js'
 
 function nameplate(parent, x, y, z, width, zh, en) {
   const map = canvasMap(1024, 168, (c) => {
@@ -24,11 +26,16 @@ function nameplate(parent, x, y, z, width, zh, en) {
 function hands(parent) {
   const lit = new T.MeshBasicMaterial({ color: 0xffddb0 })
   const clocks = []
+  // The bronze rim of Clock_Dress has radius 1.255 × 0.72. Keep the
+  // inner tick marks and both moving hands clear of the light.
+  const trim = new T.RingGeometry(0.879, 0.926, 60)
+  const rim = new T.MeshBasicMaterial({ color: verses[1].color, toneMapped: false })
   for (let i = 0; i < 4; i++) {
     const face = new T.Group()
     face.rotation.y = i * Math.PI / 2
     face.position.set(382, 12.94 + (16.81 - 14.9) * 0.92, 324)
     face.translateZ(2.13)
+    face.add(new T.Mesh(trim, rim))
     parent.add(face)
     clocks.push([0.49, 0.71].map((length, index) => {
       const hand = new T.Mesh(new T.BoxGeometry(index ? 0.036 : 0.056, length, 0.018).translate(0, length * 0.4, 0), lit)
@@ -38,7 +45,8 @@ function hands(parent) {
     }))
   }
   let last = -1
-  return (minute, night) => {
+  return (minute, night, solved) => {
+    rim.visible = solved
     lit.color.set(night ? 0x26323c : 0xffddb0)
     if (!Number.isFinite(minute) || last === minute) return
     last = minute
@@ -126,7 +134,8 @@ function bridgeChain(parent) {
 
 function celebration(parent, runs) {
   const colors = [0xeff2cb, 0xdd714b, 0x60adac, 0xe1af43]
-  const positions = [], tints = [], strings = []
+  const positions = [], tints = [], strings = [], bulbs = []
+  const college = byId('college')
   for (const { x, z, span, y } of runs) {
     const line = (u, dip = 0) => [x + u * span, y - 1.84 * (1 - u * u) - dip, z]
     const count = Math.round(span * 2)
@@ -134,6 +143,7 @@ function celebration(parent, runs) {
       const a = j * 2 / count - 1, b = (j + 1) * 2 / count - 1
       positions.push(...line(a), ...line(b), ...line((a + b) / 2, 0.64))
       strings.push(...line(a), ...line(b))
+      if (x === college.x && j % 2 === 1) bulbs.push(line(a))
       const tint = new T.Color(colors[j % colors.length])
       for (let k = 0; k < 3; k++) tints.push(tint.r, tint.g, tint.b)
     }
@@ -145,9 +155,14 @@ function celebration(parent, runs) {
   const flags = new T.Mesh(geometry, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
   const cord = new T.BufferGeometry()
   cord.setAttribute('position', new T.Float32BufferAttribute(strings, 3))
-  parent.add(flags, new T.LineSegments(cord, new T.LineBasicMaterial({ color: 0x583e2e })))
+  const lights = new T.InstancedMesh(new T.SphereGeometry(0.072, 8, 6),
+    new T.MeshBasicMaterial({ color: verses[2].color, toneMapped: false }), bulbs.length)
+  const matrix = new T.Matrix4()
+  bulbs.forEach(([x, y, z], i) => lights.setMatrixAt(i, matrix.makeTranslation(x, y, z)))
+  parent.add(lights, flags, new T.LineSegments(cord, new T.LineBasicMaterial({ color: 0x583e2e })))
   // Keep the two upper corners of every pennant attached to the cord.
-  return (t) => {
+  return (t, solved) => {
+    lights.visible = solved
     if (!flags.visible) return
     for (let i = 2; i < cloth.count; i += 3) {
       cloth.setZ(i, positions[i * 3 + 2] + 0.14 * Math.sin(2.6 * t + i * 0.24))
@@ -163,13 +178,13 @@ export function landmarks(parent, kit, runs) {
   }
   const clock = hands(parent), chain = bridgeChain(parent), lamps = lanterns(parent, kit), flags = celebration(parent, runs)
   return (minute, t, best, night) => {
-    clock(minute, night)
-    const complete = best.every(Boolean)
-    chain.visible = complete
-    flags(t)
+    clock(minute, night, !!best[1])
+    chain.visible = best.every(Boolean)
+    flags(t, !!best[2])
     for (const [i, { group, silk }] of lamps.entries()) {
       group.rotation.z = Math.sin(t * 1.6 + i) * 0.077
-      silk.color.set(best[i] ? 0xffc14d : 0xdb4529)
+      silk.color.set(best[i] ? verses[i].color : 0xdb4529)
+      silk.emissive.set(best[i] ? verses[i].color : 0xff5d15)
       silk.emissiveIntensity = best[i] ? 1.25 : night ? 0.73 : 0.23
     }
   }

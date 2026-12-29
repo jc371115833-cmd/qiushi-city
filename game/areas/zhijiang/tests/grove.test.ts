@@ -9,7 +9,7 @@ import {clear} from '../src/route'
 
 test('新增两棵古树保持旧站号，导览点朝向树牌，树干参与行走与相机碰撞',()=>{
   assert.equal(places[26].id,'gallery')
-  assert.deepEqual(places.slice(27).map(t=>t.id),grove.map(t=>t.id))
+  assert.deepEqual(places.slice(27,29).map(t=>t.id),grove.map(t=>t.id))
   for(const t of grove){
     const stop=byId(t.id)
     assert.equal(nearbyTree(stop),t)

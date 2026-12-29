@@ -8,6 +8,9 @@ https://ambientcg.com/view?id=Asphalt015
 https://ambientcg.com/view?id=Concrete031
 https://ambientcg.com/view?id=PavingStones036
 https://docs.ambientcg.com/license/
+湖桥映灯的拱光、水面投影、荷灯和岸边荷花由项目贡献者编写程序生成，采用项目 MIT 许可。
+求真湖荷花池参考浙江大学后勤集团 2025 年 6 月 13 日报道《这个夏天，“荷”你相约在海宁》。
+https://zulg.zju.edu.cn/info/1021/90667.htm
 桥面石纹由程序生成，复用 Concrete031 的法线和粗糙度。公共人物、天空、树木、草地、砖面及引擎署名见游戏许可全文。
-校园示意图、校方公开资料、照片及卫星影像只作校核参考，未随代码分发。
-灯影社、书院灯会、通行范围和快旅站号为游戏设计。
+启尔桥夜景的两张文档对照图取自本项目实机画面。校园示意图、校方公开资料、照片及卫星影像只作校核参考，未随代码分发。
+灯影社、书院灯会、湖桥映灯、荷花分布、通行范围和快旅站号为游戏设计。

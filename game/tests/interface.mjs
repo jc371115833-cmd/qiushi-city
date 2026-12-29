@@ -45,7 +45,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await at(lake?'[data-boot][hidden]':'[data-boot].done').waitFor({state:'attached',timeout:90000})
       await visible(title)
       if(passport)assert.equal(await at('#choices [data-point]').count(),17)
-      else if(mountain)assert.equal(await at('#choices [data-point]').count(),29)
+      else if(mountain)assert.equal(await at('#choices [data-point]').count(),32)
       else assert.ok((await at('#title .seal').textContent()).includes(area.name.replace(/校区$/,'')))
       if(analytics){
         await reports('view')

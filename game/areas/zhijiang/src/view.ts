@@ -16,6 +16,8 @@ import {graphics,pixelBudget} from '../../../platform/graphics'
 import {arrows,type Navigation} from './navigation'
 import {ticket} from './folio'
 import {treeFraming} from './grove'
+import {newsstand} from './newsstand'
+import {focusOn,frameDesk,pressCamera,type PressView,type Framing} from './press-camera'
 
 function makeMarker(scene:T.Scene){
   const marker=new T.Group()
@@ -107,6 +109,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   await phase('正在搭建同怀堂与红砖楼群…')
   const drive=shuttle(scene,maps)
   const clockTime=architecture(art)
+  const displayIssues=newsstand(art)
   art.flush()
   const marker=makeMarker(scene),leaves=drifting(scene),path=waymarks(scene)
   const light=new T.HemisphereLight(0xc5e7ff,0xffd3a5,1.8)
@@ -221,25 +224,26 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     camera.lookAt(eye.addScaledVector(forward,10))
     return amount<1
   }
-  function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place){
+  function draw(dt:number,t:number,mode:'title'|'walk'|'postcard',shot?:Shot,clean=false,study?:Place,press?:PressView){
     const frame=g.film?.frame(),boat=g.voyage
     if(boat)t=boat.elapsed
     if(g.film){
       t=g.film.sceneTime
       if(g.film.paused||g.film.still)dt=0
     }
-    const scenic=mode!=='walk'||!!frame||!!study
+    const meeting=press&&'desk' in press?press.desk:undefined
+    const scenic=mode!=='walk'||!!frame||!!study||!!press
     const inside=!!frame?g.film?.index===0:!scenic&&!!g.room
-    time(study?0:frame?.hours??g.journal.time,inside)
+    time(study||(press&&!meeting)?0:frame?.hours??g.journal.time,inside)
     floor(g,inside)
     if(inside&&g.room){
       const tall=g.room.room==='chapel'
       bounce.position.set(g.room.x,g.height+(tall?5.4:2.7),g.room.z)
       bounce.intensity=tall?45:13
     }else bounce.intensity=0
-    const focus=boat??study??frame??(scenic?{x:82,z:107}:g)
+    const focus=boat??study??frame??(press?focusOn(press):scenic?{x:82,z:107}:g)
     const running=g.journal.complete&&g.journal.next<0
-    if(!frame)clockAge=running?clockAge+dt:0
+    if(!frame&&!press)clockAge=running?clockAge+dt:0
     const wind=1-(1-Math.min(1,clockAge/3.5))**3
     const minutes=day.hour*60
     clockTime(610+wind*((minutes-610+1080)%720-360))
@@ -255,6 +259,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     }
     launch(boat,camera,clean)
     if(boat)hide=true
+    else if(press)frameDesk(camera,press,w,h)
     else if(study){
       // A fixed close-up keeps the detail and colour visible even after a
       // player walks in at night, facing away, or from the overhead camera.
@@ -289,6 +294,8 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     sun.target.position.set(targetX,boat?0:ground(targetX,targetZ),targetZ)
     sun.position.copy(sun.target.position).add(new T.Vector3(period===1?-77:-42,period===1?27:84,period===1?-19:54))
     person.animate(dt,t,hide,drive(scenic?undefined:g.tour,dt))
+    person.staffAt(dt,meeting,scenic||!!g.lens)
+    displayIssues(g.journal.paper?.issues??[])
     marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)
     path(boat||scenic||g.room||g.lens||g.inVehicle&&!g.onBike||clean||g.checkpoint>=0?undefined:guide.line)
     const climate=scenic?'sun':profile.state.weather
@@ -307,7 +314,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
         start.z+(dz+dx*miss)*u)
     }
     renderer.render(scene,camera)
-    if(study)camera.clearViewOffset()
+    if(study||meeting)camera.clearViewOffset()
   }
   function capture(title:string,mode:'walk'|'postcard'){
     draw(0,performance.now()/1000,mode,undefined,true)
@@ -329,7 +336,11 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function nearest(){
     return g.room?.name??[...buildings,{...clock,name:'钟楼'}].sort((a,b)=>dist(a,g)-dist(b,g))[0].name
   }
-  return {draw,resize,sample,postcard,capture,nearest,applyPortrait:person.applyPortrait,
+  const expose=pressCamera(renderer,camera,shot=>draw(0,0,'walk',undefined,true,undefined,shot))
+  function speak(framing:Framing,dt:number){
+    draw(dt,performance.now()/1000,'walk',undefined,true,undefined,framing)
+  }
+  return {draw,resize,sample,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,
     setLight(low:boolean){
       lightMode=low;renderer.shadowMap.enabled=!low
       // A material compiled with the shadow sampler must also be valid

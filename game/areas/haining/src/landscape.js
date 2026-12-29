@@ -5,6 +5,7 @@ import { sceneryTexture } from '../../../engine/scene/scenery.js'
 import { canvasMap, random } from '../../../engine/scene/kit.js'
 import { lakeFinish } from './bridge.js'
 import { metres } from './model.js'
+import { plantLotus } from './lotus.js'
 import { plantGroves } from './groves.js'
 
 const materials = import.meta.glob('../assets/*.jpg', { eager: true, import: 'default', query: '?url' })
@@ -240,6 +241,7 @@ export async function landscape(scene, model, mobile) {
     if (batch.fine) detail.push(mesh)
   }
   const updateTrees = plantGroves(scene, model.trees, mobile)
+  const updateLotus = plantLotus(district, mobile)
   const lake = lakeSurface(model.lake, mobile)
   district.add(lake.water)
   const trailLights = model.lamps.map(([x, z, h]) => ({
@@ -248,10 +250,11 @@ export async function landscape(scene, model, mobile) {
   const kit = { glass, colliders: [], trailLights }
   const local = new T.Vector3()
   return {
-    district, kit, sky, dusk,
-    update(camera, sun, time, night, evening) {
+    district, kit, sky, dusk, water: lake.water,
+    update(camera, sun, time, night, evening, screening) {
       updateTrees(time, camera)
       local.copy(camera.position).divideScalar(metres)
+      updateLotus(local)
       for (const mesh of detail) {
         const bounds = mesh.geometry.boundingSphere
         mesh.visible = local.distanceTo(bounds.center) - bounds.radius < (mobile ? 22 : 37)
@@ -260,8 +263,10 @@ export async function landscape(scene, model, mobile) {
       glass.envMap = evening || night ? dusk : sky
       glass.reflectivity = night ? 0.1 : 0.54
       surfaces.bulb.emissive.set(night || evening ? 0xffbd5d : 0x000000)
-      surfaces.trim.emissive.set(night ? 0xc57532 : evening ? 0x82461d : 0x000000)
-      surfaces.vault.emissive.set(night ? 0xffffff : evening ? 0xd3ccc3 : 0x000000)
+      // Keep the unlit arches distinguishable during the three clues.
+      // Ordinary night walks retain the warm lighting of the actual bridge.
+      surfaces.trim.emissive.set(screening ? 0x342d42 : night ? 0xc57532 : evening ? 0x82461d : 0x000000)
+      surfaces.vault.emissive.set(screening ? 0x50496a : night ? 0xffffff : evening ? 0xd3ccc3 : 0x000000)
       surfaces.tower.emissive.set(night ? 0x936335 : evening ? 0x4a341d : 0x000000)
       surfaces.dial.emissive.set(night ? 0xfff8de : 0x000000)
       surfaces.indices.color.set(night ? 0x1e2d39 : 0xede0c7)

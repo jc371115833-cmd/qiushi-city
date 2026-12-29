@@ -161,14 +161,14 @@ test('导览检索区分站号、真实楼号、旧称与活动地点，筛选�
   assert.deepEqual(ids('红房'),['villa','lower'])
   assert.deepEqual(ids('红房',doors),[])
   assert.deepEqual(ids('图版架',doors),['science'])
-  for(const term of ['0','#30','第99站','<test>'])assert.deepEqual(ids(term),[])
+  for(const term of ['0','#33','第99站','<test>'])assert.deepEqual(ids(term),[])
   const filtered=findPlaces('红房',places)
   const {items}=callouts({x:-596,z:-208},1,1100,472,320,byId('clock'),byId('lower'),filtered)
   assert.deepEqual(items.map(p=>p.place.id),['villa','lower'])
   for(const pin of items)assert.equal(hit(items,pin),pin.place)
 })
 
-test('七组导览只读手记，按活动进度提示下一处，楼层共用一个站号',()=>{
+test('八组导览只读手记，按活动进度提示下一处，楼层共用一个站号',()=>{
   const fresh=restore(null), before=JSON.stringify(fresh)
   const [time,album,homes,river,prints,film]=themes
   const doors=rooms.map(b=>byId(b.room!))

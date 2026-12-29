@@ -10,6 +10,8 @@ Open **City letters** from your passport or press **E** at the globe. Choose a c
 
 During any challenge or practice round, press **L** or tap **English** / **中文** at the top to switch languages. Your deliveries, feedback, chosen time, tile positions, lights and score penalties stay in place. On the light board, use the arrow keys to move and **Enter** to rotate. Returning to the passport, closing the activity or reloading ends the current attempt.
 
+Choose **Campus walks** in **Global Passport** to meet Amani, Dilnoza or Mali. Use **W** or the left stick to follow your friend. Step left or right at the two lights, then press **E** or tap the action to choose. Walk on and respond again to light a lantern, set two clocks or release a flying fish. Your friend waits if you stop. Reopen the walk with **J** to switch languages, start over or end the walk. **Resume** takes you back to your last choice. Your stamps stay with you.
+
 For **Kite Fest**, choose Lake Bridge, Lakeside Walk or Research Lab C on the map. Follow the arrow on foot to the launch pad and press **E** or tap **Fly a kite**. Launch with **E**. Use the arrow keys or drag on the lower-left pad to steer the diamond through five gold rings. Aim slightly against the wind. **Space** pauses, **L** switches languages, and **Esc** takes you back to shore. A check in the Places list marks a course where you hit at least three rings. Complete all three courses to unlock gold ribbons. The piers, stories and kites were designed for the game.
 
 Use **M** for the 17 numbered places. Use the search box or press **/** inside the map to find a place, a building or a kite partner’s city. **I** opens Buildings. The **#** prefix marks a number on the school’s campus map. For example, place **16** is the Administrative Center, while building **#16** is International Hall. Search by building or room name in English or Chinese, or try `#16` for International Hall, `19` for Research Lab C or `20` for Science Gallery. Full-width input such as `＃１６` also works. All 22 buildings are searchable. Press **Enter** in the Buildings search box to focus the first result. **Esc** clears the search. For the 13 buildings with rooms, choose **Door** for the entrance or the building name to go inside. Nine other buildings, such as `#11` for Student Residence A, are exterior views. Select a result to see it on the map and choose **Mark** to mark it. The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
@@ -43,6 +45,19 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 三站的楼牌、门厅和查楼页沿用同一组校图编号。在门厅按 W 直行到走廊，转动视角看两侧展板。国际馆（`#16`）左侧是四城问候与致谢，右侧是地球上的城市连线。图书馆（`#01`）用四个钟面演示义乌 17 时的当地时间。科研楼 C（`#19`）展示风筝图样和 M 地图对应的放飞站。展板只供参观，交流挑战在楼外进行。
 
 每枚印章点亮一条光环和一条通往伙伴城市的弧线。在地球旁按 E，或在护照里看「四城来信」，对照当地时间、读信并给三封信盖章。集齐后，可在护照内保存原创纪念卡。自由练习进度独立，可重玩不同题面。角色、社团与活动时间均属虚构，22 处楼名对照校方[英文地图第一页](https://ism.zju.edu.cn/CampusMaps/list.htm)和[第二页](https://ism.zju.edu.cn/CampusMaps/list2.htm)，统一英文标题大小写。在[英文互动图](https://ism.zju.edu.cn/88855/list.htm)点开 Student Square 和 Science Gallery，按位置、用途、层数和高度复核了学生街与公共科研街。房间和游戏站点另配导览译名。连线使用固定 UTC 时差。首轮选择[义乌使用的北京时间](https://www.timeanddate.com/time/zone/china) 17 时，[内罗毕](https://www.timeanddate.com/time/zone/kenya/nairobi)、[塔什干](https://www.timeanddate.com/time/zone/uzbekistan/tashkent)和[曼谷](https://www.timeanddate.com/time/zone/thailand/bangkok)分别为 12、14、16 时。测试用浏览器与 Node 通用的 `Intl.DateTimeFormat` 对照四个时区，检验会议从开始至结束都在空闲时段内。
+
+## 伙伴同行
+
+在广场按 E 找小义，或按 J 打开「国际交流护照」，点「伙伴同行」，选一位伙伴去会合。手机上可直接点护照按钮。无需先领护照。会合后沿初始朝向按 W 或向前推左摇杆，伙伴会指向沿途的地标。停下时，伙伴会回头等你。走到两道投影前，左右移动挑一个，按 E 或点动作键回应。继续同行到终点，再回应一次。
+
+| 伙伴和会合站 | 去哪里 | 两个人一起做什么 |
+| --- | --- | --- |
+| Amani · 内罗毕，M 第 01 站 | 从迎新广场沿地球旁的步道到国际馆前 | 选一句问候放在上方，挥手点亮写着 Jambo! 和「你好」的迎新灯 |
+| Dilnoza · 塔什干，M 第 03 站 | 到图书馆的高窗前 | 选先亮起哪座城的书钟，看塔什干 14 时和义乌 17 时的指针先后就位 |
+| Mali · 曼谷，M 第 04 站 | 到科研楼 C 的拱廊前 | 选金鳞或蓝鳍，和 Mali 一起放线，看鱼鸢摆尾升空 |
+
+- 途中按 J 可以切换中英文、继续同行、从头出发或结束同行。原分校键位用 N。快旅、乘车或走得太远会结束当前同行。离开后，已在第一处确认的选择能从中途继续。跳过一段路时请沿箭头折返，和伙伴一起走完。
+- 点亮的作品留在原地，重游时可以换一种设计。图书馆的书钟把地名和数字印在表盘外，书签标出先亮起的一页。竖屏同行时会拉宽视角，结束后再走几步就能恢复原来的视角。中途离开会保留上次完成的作品。同行期间暂时收起护照的引导，结束后恢复。三站任务和四城风筝会的进度与同行互相独立。
 
 ## 四城风筝会
 
@@ -84,6 +99,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 - [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[会话](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
 - [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[景观](src/gardens.js)、[室内](src/rooms.js)、[楼牌与四城画廊](src/wayfinding.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
 - [任务规则](src/gameRules.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
+- [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[行人动作](src/pedestrians.js)。
 - [湖面与浅岸](src/lake.js)、[环湖慢跑带与石岸](src/promenade.js)、[湖岸放飞台](src/festival.js)、[风力和计分](src/kiteRules.js)、[风筝与跟拍](src/kiteArt.js)、[交互控制](src/kiteFlight.js)、[触屏布局](src/kites.css)。
 - [四城来信](src/letters.js)、[排版](src/letters.css)、[经纬度、问候与时钟](src/cities.js)、[地球与海岸](src/earth.js)。只在更新公开陆地轮廓时需要用[转换工具](tools/land.mjs)，详见[素材清单](../../../docs/reference/assets.md#之江与义乌)。
 
@@ -94,6 +110,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 - [本区起点](../../gameplay/explorer.js) `yiwu.explorer.3` 保存起点、自定义锚点及旧版能读取的造型和面孔。已有存档可迁入共享衣柜。
 - [共享档案](../../gameplay/profile.ts) `qiushi.profile.2` 保存共享造型、面孔、自定义脸型、昵称、键位、时段、天气和旅程。义乌三站的有效最高分与对应回信会计入[旅程](../../gameplay/journey.ts)。三站集章并回复三封信可获得「四城笔友」。自由练习不计入旅程。
 - [本区护照](src/gameRules.js) `yiwu.adventure.1` 保存当前站、印章、各站最佳分、独立练习分与题面轮次。`replies` 仅保留对应站已集章的语言代码。语言偏好 `language` 沿用护照中的 `zh` 或 `en`，无此字段的旧档使用中文。拒绝存储时切换语言仍在当前页面生效。读取坏档时逐项校验，存档冲突时保留其他页结果并提示。
+- [伙伴同行](src/walkRules.js) `yiwu.walks.1` 分开保存 `pending` 中途选择和 `finished` 已完成作品。路线键为 `hall`、`library`、`tower`，值为左侧 0 或右侧 1。没有此档时三条路线都可直接开始。存储被禁用、写入失败或其他标签页抢先保存时，当前页仍可完成与重访。
 - [风筝会](src/kiteRules.js) `yiwu.kites.1` 只保存 `bridge`、`shore` 和 `tower` 三条航线的本地最高分。原有护照、回信、出生点和四校接力均不依赖此档。履历只汇总已点亮的展台标识，不跨校保存风筝得分。禁用存储或另一个标签页先保存时，本页成绩仍然可用。
 
 ## 复测
@@ -104,6 +121,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，标记后再清除。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。按 3 航拍、6 人像、P 保存照片。
 3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。在已登记版本运行 `npm run test:interface -- yiwu` 与 `npm run test:browser -- yiwu:adventure`。专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。设置环境变量 `YIWU_CAPTURE=1` 可复拍至本地 `artifacts/yiwu/`，`registered-1366-gallery-` 开头的是三站走廊视角。
 4. `npm run test:browser -- yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `kites-` 开头的照片。
+5. `npm run test:browser -- yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `walks-` 开头的照片。
 
 ## 地图和通行复查
 
@@ -113,4 +131,4 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 ## 统计范围
 
-本区只在公共匿名统计开启时报告访问、进入、时长、退出和到访地点。每十帧从 12 米内的快旅点选最近的一处，每次进入只计一次。交流护照的语言、任务、印章、分数、纪念卡和风筝会成绩都留在本机。
+本区只在公共匿名统计开启时报告访问、进入、时长、退出和到访地点。每十帧从 12 米内的快旅点选最近的一处，每次进入只计一次。交流护照的语言、任务、印章、分数、纪念卡、同行选择和风筝会成绩都留在本机。
