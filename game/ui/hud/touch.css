@@ -1,0 +1,151 @@
+/* Keep the stick usable when a minigame temporarily reparents it.
+   Floating-stick input replaces left/top only, in logical pixels. */
+#touch { display: none }
+.touch #touch { display: block }
+.touch .map-key, .touch #tips, .touch #hud kbd { display: none }
+.hud-stick {
+  position: absolute;
+  bottom: calc(var(--safe-b) + 10px);
+  left: calc(var(--safe-l) + 16px);
+  width: var(--stick-size, clamp(108px, 18cqmin, 154px));
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  border: 2px solid #ffffffa6;
+  box-shadow: 0 4px 14px #0b202b2e, inset 0 2px 15px #07172366;
+  background: #0b23334d;
+  border-radius: 50%;
+  z-index: 3;
+}
+.hud-stick > * {
+  display: block;
+  width: 42%;
+  aspect-ratio: 1;
+  background: #fffcf0db;
+  border-radius: 50%;
+  box-shadow: 0 3px 7px #162f4241;
+  pointer-events: none;
+}
+.hud-stick.active > * { background: var(--qs-yellow) }
+.hud-stick.active { border-color: var(--qs-yellow) }
+#actions {
+  position: absolute;
+  right: var(--safe-r);
+  bottom: var(--safe-b);
+  width: calc(var(--t) * 3.6);
+  height: calc(var(--t) * 2.9);
+  pointer-events: none;
+  z-index: 3;
+}
+.touch-btn {
+  position: absolute;
+  width: var(--t);
+  height: var(--t);
+  border: 1px solid #ffffff96;
+  background: #102533bb;
+  box-shadow: 0 3px 10px #15303d40;
+  color: white;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.touch-btn span { pointer-events: none }
+.touch-btn[data-key=KeyF] { bottom: 3%; left: 3% }
+.touch-btn.jump { bottom: 0; left: 39%; width: calc(var(--t) * 1.18); height: calc(var(--t) * 1.18) }
+.touch-btn.sprint {
+  bottom: 36%;
+  right: 0;
+  background: var(--qs-yellow);
+  color: var(--qs-ink);
+  border-color: var(--qs-yellow);
+  width: calc(var(--t) * 1.28);
+  height: calc(var(--t) * 1.28);
+}
+.touch-btn[data-key=KeyQ] { bottom: 47%; left: 18% }
+.touch-btn[data-key=KeyG] { bottom: 87%; left: 42% }
+.touch-btn:is(.held, .applied, :disabled, [aria-pressed=true]) { background: #f5fdf1fa; color: var(--qs-ink); transform: scale(.93) }
+.touch #hud {
+  --stick-size: clamp(108px, 18cqmin, 154px);
+  --radar: clamp(102px, 18cqmin, 153px);
+  --radar-stroke: 3px;
+}
+.touch #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 40px) }
+.touch .hud-place { font-size: 13px }
+.touch #drive { bottom: calc(var(--safe-b) + 4px); right: 50%; transform: translateX(50%) }
+.touch .gauge { min-width: 0; background: #0a1a25c7; border-radius: 10px; padding: 8px 15px }
+.touch .gauge::before, .touch .gauge .vehicle-name { display: none }
+.touch .gauge .speed { justify-content: center; gap: 9px }
+.touch .gauge .speed strong { font-size: 35px }
+.touch .gauge .speed i { font-size: 13px }
+.touch .gauge > p { margin-top: 1px }
+.touch .gauge .fuel { width: 91px }
+.touch .gauge .fuel i { height: 5px }
+.touch .hud-context { bottom: calc(var(--safe-b) + 38px) }
+.touch .hud-context button { background: var(--qs-yellow); color: var(--qs-ink); font-size: 15px; padding: 11px 17px }
+.touch #prompt { bottom: calc(var(--safe-b) + 108px) }
+.touch #prompt .prompt-card { font-size: 13px }
+.touch #hud.driving .hud-context {
+  bottom: calc(var(--safe-b) + 89px);
+}
+.touch #hud.driving #prompt { bottom: calc(var(--safe-b) + 143px) }
+@container (orientation: landscape) {
+  .touch .hud-context {
+    max-width: min(54cqw, 100cqw - (var(--safe-r) + var(--t) * 3.6) * 2);
+  }
+}
+@container (max-height: 596px) and (orientation: landscape) {
+  .touch #hud {
+    --stick-size: clamp(88px, 26cqh, 120px);
+    --radar: clamp(72px, 21.6cqh, 112px);
+    --radar-stroke: 2px;
+  }
+  .touch #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 33px) }
+  .touch .hud-place { font-size: 11px }
+  .touch .hud-context { bottom: calc(var(--safe-b) + 8px) }
+  .touch #prompt { bottom: calc(var(--safe-b) + 55px) }
+  .touch .hud-context button, .touch #prompt .prompt-card { padding: 7px 10px; font-size: 12px }
+  .touch .hud-context button { min-height: 38px }
+  .touch #hud.driving .hud-context {
+    bottom: calc(var(--safe-b) + 71px);
+  }
+  .touch #hud.driving #prompt { bottom: calc(var(--safe-b) + 77px) }
+  .touch #hud.driving .hud-context:not(:empty) + #prompt { display: none }
+}
+@container (max-width: 610px) and (orientation: landscape) {
+  #hud { --t: 44px }
+  .touch .hud-context { max-width: max(120px, 100cqw - 344px) }
+  .touch-btn { font-size: 11px }
+  .touch-btn svg { width: 18px; height: 18px }
+}
+@container (orientation: portrait) {
+  .touch #hud {
+    --stick-size: clamp(101px, 29cqw, 149px);
+    --radar: clamp(85px, 21cqw, 123px);
+    --radar-stroke: 2px;
+    --t: clamp(44px, 12.1cqw, 64px);
+  }
+  .touch #lower-left { bottom: auto }
+  .touch .hud-place { font-size: 11px; padding: 4px 7px }
+  .hud-stick { left: var(--safe-l) }
+  .touch-btn { font-size: 11px }
+  .touch-btn svg { width: 17px; height: 17px }
+  .touch .hud-context, .touch #hud.driving .hud-context {
+    bottom: calc(var(--safe-b) + var(--t) * 2.5 + 42px);
+  }
+  .touch .hud-context button { font-size: 14px; padding: 9px 16px }
+  .touch #prompt, .touch #hud.driving #prompt { bottom: calc(var(--safe-b) + var(--t) * 2.5 + 96px) }
+  .touch #prompt .prompt-card { padding: 8px 11px; font-size: 12px }
+  .touch #hud.driving .hud-context:empty + #prompt { bottom: calc(var(--safe-b) + 188px) }
+  .touch #drive { bottom: calc(var(--safe-b) + var(--t) * 2.5) }
+  .touch .gauge { padding: 4px 10px }
+  .touch .gauge .speed strong { font-size: 24px }
+  .touch .gauge .speed i { font-size: 10px }
+  .touch .gauge p { display: none }
+}

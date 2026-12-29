@@ -9,7 +9,12 @@ export function transport(traffic, cycles, walls, paddling, gateHint) {
     nearby = null,
     brake = false,
     preferred = null
-  const status = $('#rideStatus'),
+  const hud = $('#hud'),
+    social = $('#social'),
+    run = $('#run'),
+    status = $('#rideStatus'),
+    speed = status.querySelector('.speed strong'),
+    vehicleName = status.querySelector('.vehicle-name'),
     gear = $('#gear'),
     stop = $('#brake')
   const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
@@ -31,15 +36,21 @@ export function transport(traffic, cycles, walls, paddling, gateHint) {
   }
   stop.onlostpointercapture = releaseBrake
   function refresh(pos, mode, indoor) {
-    status.hidden = !mount || mode === 2
-    $('#social').hidden = !!mount || mode === 2
-    $('#run').hidden = !!mount
+    const driving = !!mount && mode !== 2
+    if (status.hidden === driving) {
+      status.hidden = !driving
+      hud.classList.toggle('driving', driving)
+    }
+    const hideSocial = !!mount || mode === 2
+    if (social.hidden !== hideSocial) social.hidden = hideSocial
+    if (run.hidden !== !!mount) run.hidden = !!mount
     nearby = null
     if (mount) {
-      gear.hidden = !!(mount.bike || mount.kayak)
+      const hideGear = !!(mount.bike || mount.kayak)
+      if (gear.hidden !== hideGear) gear.hidden = hideGear
       const text = ((gear.hidden ? mount.speed : Math.abs(mount.speed)) * 3.6).toFixed(mount.kayak ? 1 : 0)
       if (!gear.hidden && gear.textContent !== gearFor(mount)) gear.textContent = gearFor(mount)
-      if (status.firstElementChild.textContent !== text) status.firstElementChild.textContent = text
+      if (speed.textContent !== text) speed.textContent = text
       stop.classList.toggle('applied', mount.brake === true)
     } else if (!indoor && mode !== 2) {
       if (
@@ -114,6 +125,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint) {
       preferred = null
       mount = nearby
       nearby = null
+      vehicleName.textContent = mount.name
       stop.querySelector('span').textContent = mount.kayak ? '停艇' : '刹车'
       const nearGate = gateHint?.(mount)
       if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name +

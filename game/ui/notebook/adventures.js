@@ -46,14 +46,9 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   )
   const { story, state, route } = passport
   const mark = flowerMarker(scene, surfaceHeight)
-  const hub = document.createElement('button')
-  hub.id = 'missionHub'
-  hub.className = 'glass'
-  hub.dataset.binding = 'missions'
+  const hub = hud.querySelector('#missionHub')
+  const score = hud.querySelector('#score')
   hub.dataset.bindingTitle = story.name
-  hub.setAttribute('aria-haspopup', 'dialog')
-  hub.innerHTML = '<i></i><span><b></b><em></em></span><kbd data-binding="missions">J</kbd>'
-  hud.append(hub)
   const arrow = hub.querySelector('i')
   const hint = hub.querySelector('em')
   const board = document.createElement('dialog')
@@ -82,10 +77,11 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     const goal = passport.goal
     mark(null)
     hub.classList.toggle('tracking', !!goal)
-    arrow.innerHTML = icon(goal ? 'arrow' : 'map')
+    arrow.innerHTML = icon(goal ? 'arrow' : 'book', 28)
     arrow.style.transform = ''
     hub.querySelector('b').textContent = story.name + (goal ? ` · ${state.next + 1}/3` : '')
-    hint.textContent = goal ? goal.label : ''
+    hint.textContent = goal ? goal.label : `已收藏 ${count()} / 3 枚印章`
+    score.textContent = state.best.reduce((total, points) => total + points, 0).toLocaleString('zh-CN')
   }
   refresh()
 

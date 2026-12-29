@@ -3,7 +3,7 @@ import {roasts} from '../../activities/delivery/errands'
 import {viewport} from '../../../../../platform/viewport'
 import type {Game} from '../../game'
 import {coffeeBase,drawCup,saveLatte,center,radius,size} from '../media/latteCup'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 const labels=[...designs.map(d=>d.name),'自由画']
 const moves:Record<string,Drop>={Up:{x:0,y:-1},Down:{x:0,y:1},Left:{x:-1,y:0},Right:{x:1,y:0}}

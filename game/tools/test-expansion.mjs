@@ -168,6 +168,7 @@ try{
   await write(draft+'/src/draft.ts','const invalid:string=42')
   await run('tools/check-types.mjs')
   const first=await build(false)
+  if(values.keep)await writeFile(join(temp,'baseline.zip'),first.bundle)
   await rm(join(root,draft,'src/draft.ts'))
   console.log('未登记区域可预览与单测，草稿未进入成品或统计字典')
   await write('areas.json',JSON.stringify({...registry,published:[...registry.published,{id,name:'临时校区'}]}))
@@ -181,7 +182,13 @@ try{
   console.log('只登记一项后，网页包、菜单、静态资源、署名和词典同步更新，单文件版不变')
   await write('areas.json',JSON.stringify(registry))
   const last=await build(false)
-  assert.ok(last.page.equals(first.page)&&last.bundle.equals(first.bundle),'移除后未恢复原成品')
+  assert.ok(last.page.equals(first.page),'移除后未恢复原单文件版')
+  if(!last.bundle.equals(first.bundle)){
+    const names=new Set([...Object.keys(first.files),...Object.keys(last.files)])
+    const changed=[...names].filter(name=>!last.files[name]||!first.files[name]||
+      !Buffer.from(first.files[name]).equals(last.files[name]))
+    assert.fail('移除后未恢复原网页包。差异文件 '+(changed.join(', ')||'ZIP 元数据'))
+  }
   console.log('移除登记后，两个成品均与登记前逐字节相同')
 }finally{
   assert.equal(dirname(temp),resolve(gameDir))

@@ -1,5 +1,5 @@
 import {flavors,roasts,supplies,TEA_TIME,PARCEL_TIME} from '../activities/delivery/errands'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 import {duration} from '../format'
 import type {Journal} from '../save'
 function espresso(index:number,house:boolean){

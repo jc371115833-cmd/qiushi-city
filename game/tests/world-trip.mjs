@@ -1,4 +1,18 @@
 import assert from 'node:assert/strict'
+import {photographDragonfly} from '../areas/huajiachi/tools/pond.mjs'
+
+// These native dialogs sit above the CSS-rotated canvas. Check their local
+// x-axis and their visible bounds on a device that cannot lock orientation.
+async function checkLandscape(dialog) {
+  await dialog.waitFor()
+  const aligned=await dialog.evaluate(el=>{
+    const css=getComputedStyle(el),box=el.getBoundingClientRect()
+    const direction=css.transform==='none'?0:new DOMMatrixReadOnly(css.transform).b
+    return {width:innerWidth,height:innerHeight,rotated:direction>.99||css.rotate==='90deg',
+      inside:box.left>=-1&&box.top>=-1&&box.right<=innerWidth+1&&box.bottom<=innerHeight+1}
+  })
+  assert.ok(aligned.width<aligned.height&&aligned.rotated&&aligned.inside,JSON.stringify(aligned))
+}
 
 // A clean mobile-capable context lets the same player switch between keyboard,
 // mouse and touch. Observe public controls and persisted records only. Nothing
@@ -84,21 +98,27 @@ export async function testWorldTrip(session){
     }
     const firstStation=async area=>{
       const board=page.locator('#adventureBoard[open]')
+      await page.setViewportSize({width:390,height:844})
+      await page.locator('#stage.rotated').waitFor()
       await page.locator('#missionHub').tap()
+      await checkLandscape(board)
       await board.locator('[data-act="start"]').tap()
       // Arrival is already inside the first ring. The game opens the activity
       // after stopping, without a second teleport or a timing assumption.
       await board.locator('.gameTools .clue').tap()
+      await checkLandscape(board)
       if(area==='xixi'){
         const letters=await board.locator('.verse span').allInnerTexts()
         assert.ok(letters.length)
         for(const letter of letters)await board.locator('[data-tile]').filter({hasText:letter}).tap()
       }else{
-        await board.locator('.aim[fill="#ffdf698a"]').waitFor()
-        await key('Space')
+        await photographDragonfly(page)
       }
       await board.locator('[data-act="journal"]').waitFor()
+      await checkLandscape(board)
       await board.locator('[data-act="close"]').tap()
+      await page.setViewportSize({width:844,height:390})
+      await page.locator('#stage.rotated').waitFor({state:'detached'})
       const record=await stored(area+'.adventure.1')
       assert.equal(record.next,1)
       assert.ok(record.best[0]>0)
@@ -153,6 +173,20 @@ export async function testWorldTrip(session){
     await page.locator('#missionHub.tracking').waitFor()
     await key('f')
     await page.locator('#boatCard').waitFor()
+    // Abandon an unconfirmed local picker draft on cache restoration. An
+    // active boat, task and play session must all survive that dismissal.
+    await page.setViewportSize({width:390,height:844})
+    await page.locator('#stage.rotated').waitFor()
+    await page.locator('#hudPause').tap()
+    await page.locator('.qs-pause [data-act=anchor]').tap()
+    await checkLandscape(page.locator('#start[open]'))
+    await page.locator('#choices [data-point="0"]').tap()
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await page.locator('#start[open]').waitFor({state:'detached'})
+    await page.locator('#boatCard').waitFor()
+    await page.locator('#missionHub.tracking').waitFor()
+    await page.setViewportSize({width:844,height:390})
+    await page.locator('#stage.rotated').waitFor({state:'detached'})
     await pick('xixi','light')
     await menu.locator('.qw-ticket .qw-warning').waitFor()
     await menu.getByRole('button',{name:'取消',exact:true}).tap()
@@ -222,6 +256,11 @@ export async function testLegacyTrip(session){
     assert.equal(home.page.url(),session.hosted+'?retain=1#demo')
     const first=await home.profile()
     assert.equal(first.choice,'pending')
+    // Playwright may disable native BFCache. Exercise the persisted pageshow
+    // handler explicitly as well as the real history trip above.
+    await home.page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await home.selected(10,0)
+    assert.equal((await home.profile()).choice,'pending','恢复页面不应替玩家跳过旧形象选择')
     assert.ok(await home.menu.locator('[data-world-look="10"]').isEnabled())
     await home.menu.getByRole('button',{name:/舟山、西溪/}).tap()
     await home.selected(1,3)

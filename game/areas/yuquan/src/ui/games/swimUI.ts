@@ -1,7 +1,7 @@
 import {events,heatNames,poolTime,type SwimMeet,type SwimTimes} from '../../activities/sports/swim'
 import type {Game} from '../../game'
 import {btn,el,update} from '../ui'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 const waves=`<svg viewBox="0 0 65 19" width="65" fill="none" stroke="currentColor" stroke-width="3.5">
   <path d="M1 6q8-7 16 0t16 0 16 0 15 0M1 14q8-7 16 0t16 0 16 0 15 0"/></svg>`

@@ -1,7 +1,6 @@
 import './ui/styles/style.css'
 import './ui/styles/panels.css'
 import './ui/styles/guide.css'
-import './ui/styles/finder.css'
 import './ui/styles/photo.css'
 import './ui/styles/flight.css'
 import './ui/styles/mobile.css'
@@ -30,10 +29,9 @@ import {saveReport} from './ui/media/defenseCard'
 import './ui/styles/downhill.css'
 import './ui/styles/fork.css'
 import './ui/styles/cycling.css'
-import {enableStats} from '../../../platform/analytics'
+import {bindHome,chooseAnchor,consumeResume,refreshHome,rememberArea} from '../../../ui/menu/home'
 import {CanvasCapacityError} from '../../../platform/drawing'
 import {RenderPace} from '../../../platform/renderPace'
-import {bindSwitcher} from '../../../platform/switcher'
 import {CargoCard} from './ui/media/cargoCard'
 import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
@@ -60,16 +58,14 @@ import {meetupCard} from './ui/media/meetupCard'
 import {FlightStudio} from './ui/media/flightStudio'
 import {PhotoStudio} from './ui/media/photo'
 import {Graduation,SCREEN_TIME,PHOTO_AT} from './ui/media/graduation'
-import {el,hint,flash,update} from './ui/ui'
-import {icon} from './ui/icons'
+import {el,hint,flash} from './ui/ui'
 import {SAVE,openJournal,openOptions,type SaveStatus} from './save'
 import {shell} from './ui/templates'
 import {type Result} from './state'
 import {min,max,PI} from './math'
 
 el('app').insertAdjacentHTML('beforeend',shell)
-bindSwitcher(document.querySelector('[data-switch-area]'))
-const stats=enableStats(document.querySelector('.home-foot button'))
+const stats=bindHome()
 function progress(f:number){
   if(el('load').classList.contains('error'))return
   const message=f<.22?'校对建筑轮廓':f<.41?'铺好求是路的地砖':f<.58?'搭起教学楼的大屋顶':f<.71?'修整操场和车棚':f<.79?'种下林荫道':f<.88?'叫醒校园里的猫':'准备放学'
@@ -138,7 +134,7 @@ async function begin(){
     panel.open(tab)
   }
   const worldMenu=createWorldMenu({
-    area:'yuquan',profile,apply:()=>{applyProfile();saveOptions()},
+    area:'yuquan',profile,playing:()=>!home,apply:()=>{applyProfile();saveOptions()},
     pause:open=>{
       input.clear();simulation.reset();look=false;last=performance.now()
       if(open)stats?.update(last,false)
@@ -158,11 +154,8 @@ async function begin(){
   }
   progress(.94)
   const display=new GameDisplay(el('viewport'))
-  const startButton=el('title').querySelector('.start b span')!
-  const muteButton=el('title').querySelector<HTMLElement>('[data-act=mute]')!
   function titleControls(){
-    el('portrait-start').hidden=!display.portraitMenu
-    startButton.textContent=(display.portraitMenu?'横屏':'')+(g.hasRecord?'继续探索':'进入校园')
+    refreshHome(g.hasRecord||profile.state.journey.visited.includes('yuquan'),display.portraitMenu,options.volume)
   }
   const onResize=()=>{
     if(display.resize())input.clear()
@@ -203,9 +196,7 @@ async function begin(){
       quality=options.quality;detail=quality;city.configure(quality);onResize()
     }
     input.refresh()
-    update(muteButton,icon(options.volume?'speaker':'mute'))
-    muteButton.title=options.volume?'静音':'开启声音'
-    muteButton.setAttribute('aria-label',muteButton.title)
+    if(home)titleControls()
     if(persist){
       const {weather,volume,music,sensitivity,autoTime}=options
       const status=profile.update({weather,volume,music,sensitivity,autoTime,clock:g.hour})
@@ -235,7 +226,10 @@ async function begin(){
     rig.zoom=1;hud.reset()
     save();flash(true)
   }
-  function start(landscape=true){
+  // Embedded browsers may reject replaceState. Consume the travel link only
+  // on the first start, never over a later choice on the title screen.
+  let checkedArrival=false
+  function start(landscape=true,anchor?:string){
     if(!home)return
     home=false
     display.enter(landscape);onResize()
@@ -243,7 +237,9 @@ async function begin(){
     profile.visit()
     applyProfile()
     g.begin()
-    const stop=consumeArrival('yuquan')
+    rememberArea('yuquan')
+    const stop=(checkedArrival?null:consumeArrival('yuquan'))??anchor
+    checkedArrival=true
     const i=stop==='library'?4:stop==='stadium'?8:0
     if(i)g.travel(PLACES[i],PLACES[i].yaw,false,approachPitch[i])
     worldMenu.prompt()
@@ -320,6 +316,7 @@ async function begin(){
     if(!ready||worldMenu.active)return
     const state=mode()
     if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','settings','progress','how'].includes(panel.current!))){
+      if(panel.current==='pause'||panel.current==='map')panel.close()
       handbook(name.slice(6) as WorldTab);return
     }
     if(state==='title'&&name==='character'){handbook('character');return}
@@ -348,7 +345,10 @@ async function begin(){
     if(state==='title'){
       if(['enter','start'].includes(name))start()
       else if(name==='portrait')start(false)
-      else if(['how','settings','credits'].includes(name))panel.open(name as Tab)
+      else if(name==='setup')chooseAnchor('yuquan',(key,wide)=>start(wide,key))
+      else if(name==='how')handbook('help')
+      else if(name==='weather'||name==='settings')handbook('settings')
+      else if(name==='credits')panel.open('credits')
       else if(name==='mute'){
         if(options.volume){wasVolume=options.volume;options.volume=0}
         else{options.volume=wasVolume;sound.play('tap')}
@@ -391,13 +391,17 @@ async function begin(){
       else if(g.hoops.end&&(name==='enter'||name==='hoopsAgain'))g.beginCourt(HALF_COURTS.indexOf(g.hoops.hoop))
       events();return
     }
-    if(name==='escape'||name==='pause')panel.open('pause')
+    if(name==='escape'&&el('hud').classList.contains('hud-off'))el('hud').classList.remove('hud-off')
+    else if(name==='escape'||name==='pause')panel.open('pause')
     else if(g.active?.meetup?.greeting)return
     else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
     else if(name==='character')handbook('character')
     else if(name==='travel')handbook('travel')
     else if(name==='hideHud')el('hud').classList.toggle('hud-off')
-    else if(name==='buildings')panel.open('map')
+    else if(name==='buildings'){
+      panel.open('map')
+      el('buildingTab')?.click()
+    }
     else if(name==='photo')openPhoto()
     else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
     else if(name==='reset')g.rescue()
@@ -566,7 +570,7 @@ async function begin(){
   window.addEventListener('pagehide',checkpoint)
   window.addEventListener('pageshow',event=>{
     if(!event.persisted)return
-    worldMenu.close();profile.refresh()
+    profile.refresh();worldMenu.restore()
     if(home){panel.close();applyProfile();resume()}
     last=performance.now();simulation.reset()
   })
@@ -581,7 +585,7 @@ async function begin(){
     window.dispatchEvent(new Event('campus-ready'))
     el('load').classList.add('done')
     ready=true;last=performance.now()
-    if(arrival('yuquan'))start()
+    if(consumeResume('yuquan')||arrival('yuquan'))start()
     reportStorage(journal.status())
     window.setTimeout(()=>{if(!stopped)el('load').hidden=true},510)
     requestAnimationFrame(frame)

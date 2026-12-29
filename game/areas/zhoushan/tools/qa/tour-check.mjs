@@ -141,6 +141,7 @@ try{
   // An ordinary visit must offer the saved anchor, without a direct-start URL.
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.locator('#start[open]').waitFor()
+  await page.locator('[data-home-setup]').click()
   assert.equal(await page.locator('#choices [aria-pressed=true]').getAttribute('data-point'),'17')
   await page.locator('#begin').click()
   await place('大学精神石')

@@ -27,7 +27,7 @@
 | [场景模型](../../game/areas/yuquan/src/art/)和[题字数据](../../game/areas/yuquan/src/data/inscription.json) | 项目以代码构建楼体、树木、标牌、轻量人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
 | [纹理](../../game/areas/yuquan/src/textures/) | `asphalt`、`bark`、`brick`、`granite`、`grass`、`paving`、`plaster` 和 `sky` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。`faces.webp`、`kittens.webp`、`garage.webp` 和 `outfits.webp` 分别由项目中的人物、猫、载具和服装模型渲染 |
 | [音频](../../game/areas/yuquan/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/areas/yuquan/src/client/sound.ts) 实时合成 |
-| [字体](../../game/areas/yuquan/src/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/areas/yuquan/licenses/brush-lic.txt)和 [Barlow 许可](../../game/areas/yuquan/licenses/race-lic.txt)，均为 SIL OFL 1.1 |
+| [字体](../../game/assets/fonts/) | Ma Shan Zheng 用于题字，Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/assets/fonts/brush-lic.txt)和 [Barlow 许可](../../game/assets/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
 
 ### 渲染依赖与文档图片
 

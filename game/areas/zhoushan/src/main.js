@@ -1,3 +1,5 @@
+import '../../../ui/hud/roaming'
+import { scenePointers } from '../../../engine/controls/pointer.ts'
 import * as roomModel from './rooms.js'
 import { createPaddler } from './paddling.js'
 import { TRACK_Y } from './stadium.js'
@@ -13,10 +15,8 @@ import { createBoost } from '../../../ui/roaming/boost.js'
 import { createMissions } from './missions.js'
 import { createDisplay, loadCampus } from '../../../ui/roaming/display.js'
 import { RenderPace } from '../../../platform/renderPace.ts'
-import { bindSwitcher } from '../../../platform/switcher.ts'
-import '../../../ui/roaming/boost.css'
+import { mountRoamingHome } from '../../../ui/menu/roaming'
 import { createJump } from '../../../engine/physics/jump.js'
-import '../../../ui/roaming/jump.css'
 import * as T from 'three'
 import { dress } from '../../../engine/avatar/appearance.js'
 import { loadPortraits } from '../../../engine/avatar/faces.js'
@@ -30,7 +30,6 @@ import { grandTourers } from '../../../engine/vehicles/drivetrain.js'
 import { hallViews } from './halls.js'
 import { sceneryReady, sceneryTexture } from '../../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
-import { enableStats } from '../../../platform/analytics.ts'
 import { createPedestrians } from './pedestrians.js'
 import osm from './osm.json' with { type: 'json' }
 import { buildSpiritStone } from './spiritStone.js'
@@ -59,8 +58,7 @@ const clamp = T.MathUtils.clamp
 const canvas = $('#world')
 const hud = $('#hud')
 const loading = $('#loading')
-bindSwitcher($('[data-switch-area]'))
-const stats = enableStats($('#preferences label'))
+const stats = mountRoamingHome('zhoushan')
 $('#mapData').href = import.meta.env.DEV ? '/areas/zhoushan/src/osm.json' : '../zhoushan-osm-odbl.json'
 function failed(message) {
   canvas.inert = hud.inert = true
@@ -148,8 +146,7 @@ async function start() {
   const pos = walker.root.position,
     fly = new T.Vector3(),
     focus = new T.Vector3()
-  const keys = new Set(),
-    joy = new T.Vector2()
+  const keys = new Set()
   let yaw = 0,
     pitch = 0,
     distance = 5.65,
@@ -505,14 +502,7 @@ async function start() {
   }
   // Window shortcuts bypass inert elements. Keep them locked with the HUD.
   const active = () => !hud.inert && !document.querySelector('dialog[open]')
-  const jumpButton = document.createElement('button')
-  jumpButton.id = 'jump'
-  jumpButton.className = 'glass'
-  jumpButton.textContent = '跳'
-  jumpButton.setAttribute('aria-label', '跳跃')
-  jumpButton.title = '跳跃（空格）'
-  jumpButton.hidden = true
-  hud.append(jumpButton)
+  const jumpButton = $('#jump')
   const canJump = () => !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
   function takeOff() {
     if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
@@ -527,42 +517,27 @@ async function start() {
     kayaking.challenge()
     if (kayaking.race.next === 0) setMode(mode)
   }
-  const stick = $('#joystick')
-  function handleStick(e) {
-    const rect = viewport.box(stick)
-    const point = viewport.point(e)
-    joy
-      .set((point.x - rect.left - rect.width / 2) / 39, (point.y - rect.top - rect.height / 2) / 39)
-      .clampLength(0, 1)
-    stick.firstElementChild.style.transform = 'translate(' + joy.x * 32 + 'px,' + joy.y * 32 + 'px)'
-  }
-  let stickPointer = null
-  stick.onpointerdown = (e) => {
-    if (!active() || stickPointer !== null) return
-    stickPointer = e.pointerId
-    stick.setPointerCapture(e.pointerId)
-    handleStick(e)
-  }
-  stick.onpointermove = (e) => {
-    if (e.pointerId === stickPointer && stick.hasPointerCapture(e.pointerId)) handleStick(e)
-  }
-  function centerStick() {
-    stickPointer = null
-    joy.set(0, 0)
-    const knob = stick.firstElementChild
-    if (knob.style.transform) knob.style.transform = ''
-  }
-  stick.onlostpointercapture = (e) => {
-    if (e.pointerId === stickPointer) centerStick()
-  }
-  const touches = new Map()
+  const pointers = scenePointers({
+    canvas, stick: $('#joystick'), active, walk: () => true,
+    zoom: delta => zoom(delta * 0.00125),
+    turn(dx, dy) {
+      if (selfie) {
+        selfie.orbit += dx * 0.007
+        selfie.tilt = clamp(selfie.tilt - dy * 0.004, -0.65, 0.36)
+        return
+      }
+      lastDrag = performance.now()
+      const scale = 0.0043 * profile.state.sensitivity
+      yaw += dx * scale
+      pitch = clamp(pitch - dy * scale, mode === 2 ? -1.54 : -1.21, mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31)
+    },
+  })
   // A tab change or a modal can swallow the final pointer-up event.
   function clearInput() {
     basketball.cancel()
     keys.clear()
     velocity.set(0, 0)
-    touches.clear()
-    centerStick()
+    pointers.clear()
     rides.releaseBrake()
   }
   function recover() {
@@ -599,44 +574,6 @@ async function start() {
     }
     if (mode === 2) drone = clamp(drone * Math.exp(delta), 86, 945)
     if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
-  }
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      zoom(e.deltaY * 0.00125)
-    },
-    { passive: false },
-  )
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId)
-    const { x, y } = viewport.point(e)
-    touches.set(e.pointerId, new T.Vector2(x, y))
-  }
-  canvas.onlostpointercapture = (e) => touches.delete(e.pointerId)
-  canvas.onpointermove = (e) => {
-    const p = touches.get(e.pointerId)
-    if (!p) return
-    const { x, y } = viewport.point(e)
-    if (touches.size > 1) {
-      const q = Array.from(touches.values()).find((point) => point !== p)
-      const prev = q.distanceTo(p)
-      p.set(x, y)
-      zoom((prev - q.distanceTo(p)) * 0.006)
-    } else if (selfie) {
-      selfie.orbit += (x - p.x) * 0.007
-      selfie.tilt = clamp(selfie.tilt - (y - p.y) * 0.004, -0.65, 0.36)
-      p.set(x, y)
-    } else {
-      lastDrag = performance.now()
-      yaw += (x - p.x) * (mobile ? 0.0065 : 0.0042) * profile.state.sensitivity
-      pitch = clamp(
-        pitch - (y - p.y) * 0.0039 * profile.state.sensitivity,
-        mode === 2 ? -1.54 : -1.21,
-        mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31,
-      )
-      p.set(x, y)
-    }
   }
   // Shorten the camera boom before a wall, gatepost or slope hides the player.
   function boomLength(sz, co, tilt = pitch) {
@@ -686,7 +623,7 @@ async function start() {
   function update(dt, time, playing) {
     day.tick(playing ? dt : 0, missions.beaconActive || !!vista)
     const { evening, isNight } = day
-    const axes = moveAxes(keys, joy.x, -joy.y, !!rides.vehicle && mode !== 2, true)
+    const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
     let u = axes.x, v = axes.forward
     if (!playing || patrol.stopped) {
       clearInput()
@@ -704,7 +641,7 @@ async function start() {
       rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people)
       pos.copy(vehicle.position)
       bodyAngle = vehicle.yaw
-      if (performance.now() - lastDrag > 1200 && !touches.size) {
+      if (performance.now() - lastDrag > 1200 && !pointers.dragging) {
         const turn = bodyAngle - yaw
         yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8))
       }
@@ -1007,17 +944,6 @@ async function start() {
   }
   await Promise.all([loader.finish(), sceneryReady()])
   if (stopped || document.documentElement.classList.contains('failed')) return
-  let entered = false
-  function beginPlay() {
-    if (mobile) {
-      if ($('#wide').checked) display.enter(true)
-      else display.leave()
-      resize()
-    }
-    stats?.enter(performance.now())
-    entered = true
-    session.enter()
-  }
   const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)
   const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
@@ -1028,7 +954,7 @@ async function start() {
     area, profile, stops, extra: [{ key: 'pool', label: '圆池馆' }],
     blocked: () => patrol.blocked(),
     arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
-    beginPlay,
+    beginPlay: () => session.enter(),
     jump: travelTo,
     restore: setPosition,
     capture: () =>
@@ -1106,33 +1032,15 @@ async function start() {
   $('#shot').onclick = () => apply('photo')
   const session = campusSession({
     area, anchors: { gate: 0, dock: 3, tower: 2 }, profile, spawn, missions, shortcuts, apply, day, stats,
-    clock, clear: clearInput, setMode, mode: () => mode, playing: () => entered,
-    blocked: () => patrol.blocked(),
+    clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map,
     activity: () => basketball.playing ? '篮球将归还球场。' : kayaking.timing ? '出发将结束本次划艇计时。' : undefined,
-    leave() {
-      clearTraveller()
-      missions.reset()
-      stats?.exit(performance.now())
-      entered = false
-    },
   })
   if (import.meta.env.DEV && location.search.includes('inspect')) {
     Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
   }
-  // A restored WebGL scene can still contain an unconfirmed outfit or a
-  // partially completed route. Reopen the picker from the committed choices.
-  window.addEventListener('pageshow', (event) => {
-    if (!event.persisted || (entered && !$('#start').open)) return
-    clearTraveller()
-    missions.reset()
-    stats?.exit(performance.now())
-    entered = false
-    hud.classList.remove('off')
-    spawn.reopen()
-  })
   runScene({
     name: '舟山校区', clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,
-    update, drawMap, nearbyStop, stopped: () => stopped, entered: () => entered,
+    update, drawMap, nearbyStop, stopped: () => stopped, entered: session.playing,
     cinematic: () => !!vista,
     shutter() { const shot = photo; photo = false; return shot },
     ready() {

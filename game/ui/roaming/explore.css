@@ -1,22 +1,59 @@
 #start {
-  width: min(980px, 95vw);
-  max-width: 96vw;
-  max-height: 96dvh;
-  border: 0;
-  border-radius: 23px;
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   padding: 0;
-  box-shadow: 0 30px 100px #01172470;
-  color: #13364b;
-  background: #f6f9f9;
-  scrollbar-width: thin;
+  border: 0;
+  color: var(--qs-paper);
+  background: transparent;
+  overflow: hidden;
+}
+#stage.rotated ~ #start[data-playing] {
+  width: 100dvh;
+  height: 100dvw;
+}
+/* Size the picker against the logical display, including when the screen
+   rotates with the dialog still open. Only its card paints a background. */
+#start[open]:not([data-cover]) {
+  container: picker / size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l);
 }
 #start::backdrop {
   background: #061c30a8;
   backdrop-filter: blur(9px);
 }
+#start[data-cover]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#start[data-cover] .startGrid,
+#choose #begin kbd {
+  display: none;
+}
+#choose #begin b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .startGrid {
   display: grid;
   grid-template-columns: 39% 61%;
+  width: min(980px, 95cqw);
+  max-width: 96cqw;
+  max-height: 96cqh;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 23px;
+  box-shadow: 0 30px 100px #01172470;
+  background: var(--qs-panel);
 }
 #studio {
   position: relative;
@@ -109,11 +146,11 @@
   gap: 12px;
   padding: 15px 19px 19px;
   position: relative;
-  background: #11354bf5;
-  border-top: 1px solid #d7f6ff35;
+  background: var(--qs-ink);
+  border-top: 1px solid var(--qs-line);
 }
 .wardrobe > span {
-  color: #bad7e3;
+  color: var(--qs-muted);
   font-size: 12px;
   letter-spacing: 1px;
 }
@@ -146,7 +183,7 @@
   color: white;
 }
 #faces button[aria-pressed='true'] img {
-  border-color: #98ebff;
+  border-color: var(--qs-yellow);
 }
 #looks {
   display: flex;
@@ -166,8 +203,8 @@
   background: #ffffff24;
 }
 #looks button[aria-pressed='true'] {
-  background: white;
-  color: #123c52;
+  background: var(--qs-yellow);
+  color: var(--qs-ink);
   font-weight: 700;
 }
 #looks i {
@@ -180,49 +217,47 @@
   padding: 28px 32px 17px;
   min-width: 0;
 }
-.welcome,
+.spawn-heading,
 .pointGrid,
 #special,
 #again,
-#begin,
-#social,
-#rideStatus {
+#choose #begin {
   display: flex;
   align-items: center;
 }
-.welcome {
+.spawn-heading {
   justify-content: space-between;
   margin-bottom: 20px;
 }
-.welcome small {
-  color: #327689;
+.spawn-heading small {
+  color: var(--qs-mint);
   font-size: 10px;
   letter-spacing: 2.8px;
 }
-.welcome h2 {
+.spawn-heading h2 {
   font-size: 24px;
   margin-top: 3px;
 }
-.welcome [data-switch-area] {
+.spawn-heading [data-switch-area] {
   margin-left: auto;
   padding: 9px 12px;
-  color: #194f68;
-  background: #e2edf1;
+  color: var(--qs-paper);
+  background: #ffffff17;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   border-radius: 18px;
 }
-.welcome [data-switch-area]:hover {
-  background: #cce6eb;
+.spawn-heading [data-switch-area]:hover {
+  background: #ffffff28;
 }
 #back {
   margin-left: 8px;
   height: 34px;
   width: 34px;
   border-radius: 50%;
-  background: #e2edf1;
-  color: #204251;
+  background: #ffffff17;
+  color: var(--qs-paper);
   font-size: 23px;
 }
 .pointGrid {
@@ -253,8 +288,9 @@
   font: 600 11px Arial;
 }
 #chart button[aria-pressed='true'] {
-  background: #ed7739;
-  outline: 4px solid #f085484c;
+  background: var(--qs-yellow);
+  color: var(--qs-ink);
+  outline: 4px solid #ffda434d;
   z-index: 2;
 }
 #choices {
@@ -271,27 +307,27 @@
 }
 #choices b {
   font: 600 11px Arial;
-  color: #69909c;
+  color: var(--qs-muted);
 }
 #choices button:hover,
 #special button:hover,
 #back:hover {
-  background: #dcebf0;
+  background: #ffffff1f;
 }
 #choices button[aria-pressed='true'],
 #special button[aria-pressed='true'] {
-  background: #194f68;
-  color: white;
+  background: #ffda4321;
+  color: var(--qs-yellow);
 }
 #choices button[aria-pressed='true'] b {
-  color: #abdeeb;
+  color: var(--qs-yellow);
 }
 #special {
   gap: 8px;
   margin: 18px 0;
 }
 #special button {
-  border: 1px solid #c9dadf;
+  border: 1px solid var(--qs-line);
   border-radius: 12px;
   flex: 1;
   gap: 6px;
@@ -315,77 +351,35 @@
 #again button {
   min-height: 28px;
   font-size: 13px;
-  color: #1a637e;
+  color: var(--qs-mint);
 }
 #again button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-#begin {
+#choose #begin {
   width: 100%;
-  color: white;
-  background: #12617a;
+  color: var(--qs-ink);
+  background: var(--qs-yellow);
   border-radius: 13px;
   padding: 15px 20px;
   font-size: 16px;
   letter-spacing: 1px;
-  font-weight: 600;
-  justify-content: space-between;
+  font-weight: 700;
+  justify-content: center;
 }
-#begin:hover {
-  background: #154960;
+#choose #begin:hover {
+  background: #ffe875;
 }
-#begin:focus-visible {
+#choose #begin:focus-visible {
   outline-offset: 2px;
-  outline-color: #73b5cd;
+  outline-color: var(--qs-paper);
 }
 #choose p {
-  color: #617a89;
+  color: var(--qs-muted);
   font-size: 11px;
   text-align: center;
   margin-top: 13px;
-}
-#social,
-#rideStatus {
-  position: absolute;
-  right: var(--edge);
-  top: calc(var(--edge) + 66px);
-  border-radius: 32px;
-  gap: 2px;
-  padding: 4px;
-}
-#social button,
-#rideStatus button {
-  font-size: 13px;
-  padding: 10px 13px;
-  gap: 6px;
-  border-radius: 26px;
-}
-#social button:hover,
-#rideStatus button:hover,
-#social button:active,
-#social button[aria-pressed='true'],
-#rideStatus button.applied {
-  background: #f5fcff;
-  color: #143749;
-}
-#social kbd,
-#rideStatus kbd {
-  font-size: 10px;
-  min-width: 17px;
-  height: 19px;
-}
-#rideStatus {
-  padding-left: 18px;
-  font: 12px Arial;
-  gap: 7px;
-}
-#rideStatus strong {
-  font-size: 22px;
-}
-#brake {
-  touch-action: none;
-  background: #fff2;
 }
 #callout,
 #vehiclePin {
@@ -430,7 +424,7 @@
 #guide dl {
   row-gap: 11px;
 }
-@media (max-width: 960px) {
+@container picker (max-width: 960px) {
   #choose {
     padding: 19px 20px 15px;
   }
@@ -461,7 +455,7 @@
     gap: 4px;
   }
 }
-@media (max-width: 760px) {
+@container picker (max-width: 760px) {
   .studioTitle img {
     display: none;
   }
@@ -472,51 +466,16 @@
     letter-spacing: 1px;
   }
 }
-@media (max-width: 840px), (pointer: coarse), (max-height: 520px) and (max-width: 1030px) {
-  #social,
-  #rideStatus {
-    top: auto;
-    bottom: calc(148px + env(safe-area-inset-bottom));
-    right: 18px;
-    padding: 4px;
-    flex-direction: column;
-    gap: 3px;
-  }
-  #social button,
-  #rideStatus button {
-    gap: 3px;
-    font-size: 11px;
-    padding: 9px 7px;
-  }
-  #social kbd,
-  #rideStatus kbd {
-    display: none;
-  }
-  #rideStatus {
-    padding: 10px 7px;
-    bottom: calc(121px + env(safe-area-inset-bottom));
-  }
-  #rideStatus button {
-    padding: 11px;
-  }
-  #social svg {
-    width: 16px;
-    height: 16px;
-  }
-}
-@media (max-width: 650px) and (orientation: portrait) {
-  #start {
-    width: 94vw;
-    border-radius: 17px;
-  }
+@container picker (max-width: 650px) and (orientation: portrait) {
   .startGrid {
-    display: block;
+    width: 94cqw;
+    border-radius: 17px;
   }
   #studio {
     min-height: 0;
     grid-template-columns: 59% 41%;
     grid-template-rows: auto;
-    height: clamp(268px, 34dvh, 330px);
+    height: clamp(246px, 33cqh, 310px);
   }
   #preview,
   .rotateHint {
@@ -556,28 +515,31 @@
     font-size: 11px;
   }
   #faces img {
-    width: clamp(36px, 4.5dvh, 46px);
+    width: clamp(36px, 4.5cqh, 46px);
   }
   #looks {
-    flex-direction: column;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: max(59px, calc((100% - 1px) / 2));
     padding: 3px;
     border-radius: 14px;
   }
   #looks button {
-    font-size: 13px;
+    font-size: 11px;
     padding: 6px 0;
-    gap: 7px;
+    gap: 3px;
   }
   #choose {
     padding: 12px 14px;
   }
-  .welcome {
+  .spawn-heading {
     margin-bottom: 9px;
   }
-  .welcome h2 {
+  .spawn-heading h2 {
     font-size: 17px;
   }
-  .welcome small {
+  .spawn-heading small {
     display: none;
   }
   #special {
@@ -606,7 +568,7 @@
   .pointGrid {
     gap: 7px;
   }
-  #begin {
+  #choose #begin {
     font-size: 14px;
     padding: 11px 14px;
   }
@@ -618,58 +580,21 @@
     margin-bottom: 9px;
   }
 }
-@media (max-width: 570px) {
-  #social {
-    bottom: calc(189px + env(safe-area-inset-bottom));
-    right: 24px;
-  }
-  .tools {
-    padding: 3px;
-  }
-  .tools button {
-    width: 28px;
-  }
-  .brand small {
-    letter-spacing: 0.3px;
-  }
-  .brand img {
-    width: 26px;
-  }
-  h1 {
-    font-size: 14px;
-    letter-spacing: 0.5px;
-  }
-  .brand {
-    gap: 3px;
-  }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  #social,
-  #rideStatus {
-    top: 47%;
-    bottom: auto;
-    right: 14px;
-    flex-direction: row;
-  }
-  #social button {
-    width: 39px;
-    height: 39px;
-    font-size: 0;
-  }
-  #start {
-    width: min(99vw, 820px);
+@container picker (max-height: 520px) and (orientation: landscape) {
+  .startGrid {
+    width: min(99cqw, 820px);
   }
   #choose {
     padding: 12px;
   }
-  .welcome {
+  .spawn-heading {
     margin-bottom: 6px;
   }
-  .welcome small,
+  .spawn-heading small,
   #choose p {
     display: none;
   }
-  .welcome h2 {
+  .spawn-heading h2 {
     font-size: 17px;
   }
   #choices button {
@@ -680,11 +605,11 @@
     margin: 6px 0;
   }
   #special button,
-  #begin {
+  #choose #begin {
     padding: 7px 3px;
     font-size: 12px;
   }
-  #begin {
+  #choose #begin {
     padding: 9px 13px;
   }
   #studio {
@@ -723,11 +648,11 @@
 }
 /* Keep the primary actions in view. Only the list of stops scrolls when
    there is not enough room for all the rows. */
-@media (max-height: 680px) and (orientation: landscape),
-       (max-width: 650px) and (orientation: portrait) {
+@container picker ((max-height: 680px) and (orientation: landscape)) or
+                  ((max-width: 650px) and (orientation: portrait)) {
   .startGrid {
     display: grid;
-    height: min(96dvh, 860px);
+    height: min(96cqh, 860px);
     min-height: 300px;
     grid-template-rows: minmax(0, 1fr);
   }
@@ -747,7 +672,7 @@
   }
   #chart {
     width: 39%;
-    width: min(96cqh, 42cqw);
+    width: min(calc(100cqh - 12px), 42cqw);
   }
   #chart button {
     height: 17px;
@@ -769,137 +694,37 @@
     font-size: 12px;
   }
   #choices button:focus-visible { outline-offset: -3px }
-  #begin span { overflow: hidden; text-overflow: ellipsis }
+  #choose #begin span { overflow: hidden; text-overflow: ellipsis }
   #again { min-height: 26px; margin: 0 0 4px }
   #again button { font-size: 12px }
   #special { margin: 6px 0 }
   #preferences { flex-wrap: wrap; row-gap: 0 }
   #choose p { margin-top: 2px }
 }
-@media (max-width: 650px) and (orientation: portrait) {
+@container picker (max-width: 650px) and (orientation: portrait) {
   .startGrid {
     grid-template-columns: 100%;
     grid-template-rows: auto minmax(0,1fr);
     min-height: 540px;
   }
-  #studio { height: clamp(246px, 33dvh, 310px) }
-  #chart { width: min(95cqh, 40cqw) }
+  #chart { width: min(calc(100cqh - 12px), 40cqw) }
   #choices { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #choices b { display: none }
   #choices button { font-size: 11px; justify-content: center }
   #special button { font-size: 11px; padding: 7px 2px }
 }
-@media (max-width: 670px) and (orientation: landscape),
-       (max-width: 359px) and (orientation: portrait) {
+@container picker ((max-width: 670px) and (orientation: landscape)) or
+                  ((max-width: 359px) and (orientation: portrait)) {
   #chart, #special svg, .wardrobe > span { display: none }
   #choices { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   #choices button { font-size: 11px }
   #choices b { display: none }
   .wardrobe { grid-template-columns: minmax(0, 1fr) }
-  .welcome h2 { font-size: 15px }
+  .spawn-heading h2 { font-size: 15px }
   .studioTitle { font-size: 11px }
   #looks button { font-size: 11px; gap: 2px }
   #looks i { width: 8px; height: 8px }
   #special { gap: 4px }
-}
-#fleetPanel {
-  display: flex;
-  flex-direction: column;
-  height: min(55vw, 66vh, 620px);
-  min-height: 0;
-}
-#fleetPanel p {
-  font-size: 12px;
-  padding: 5px 0;
-}
-#fleet {
-  overflow: auto;
-  scrollbar-width: thin;
-  counter-reset: vehicle;
-}
-#fleet button {
-  counter-increment: vehicle;
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
-  padding: 12px 5px;
-  gap: 6px;
-  border-bottom: 1px solid #dce8ed;
-  font-size: 13px;
-}
-#fleet button:before {
-  content: counter(vehicle, decimal-leading-zero);
-  font: 600 10px Arial;
-  color: #528399;
-}
-#fleet button:hover {
-  background: #dcebf0;
-}
-#fleet button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#fleet b {
-  color: #628294;
-  margin-left: auto;
-  font-size: 10px;
-}
-#fleetPins {
-  position: absolute;
-  inset: 0;
-}
-#fleetPins button {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  height: 21px;
-  width: 21px;
-  background: #145775;
-  color: white;
-  font: 600 10px Arial;
-  border-radius: 50%;
-  border: 1px solid white;
-  box-shadow: 0 2px 5px #203e5255;
-}
-#fleetPins .bike {
-  background: #168667;
-}
-#fleetPins button.selected,
-#fleetPins button:hover {
-  background: #d1652c;
-  z-index: 3;
-  scale: 1.15;
-}
-@media (max-width: 840px), (pointer: coarse) {
-  #fleetPanel {
-    height: min(49vw, 62vh);
-  }
-  #fleet button {
-    font-size: 11px;
-    gap: 4px;
-  }
-  #fleet button i {
-    display: none;
-  }
-  #fleetPins button {
-    width: 16px;
-    height: 16px;
-    font-size: 8px;
-  }
-}
-@media (max-width: 570px) {
-  #fleetPanel {
-    height: 31dvh;
-  }
-  #fleet button i {
-    display: inline-flex;
-  }
-  .tabs {
-    gap: 13px;
-  }
-  .tabs button {
-    font-size: 14px;
-    letter-spacing: 0;
-  }
 }
 
 /* Keep a full row of three choices on phones, with the other outfits in reach. */

@@ -158,7 +158,10 @@ export async function testRelease({browser,hosted,analytics,data}){
   }
   assert.equal(await page.locator('[data-stats]').count(),analytics?1:0)
   assert.ok(requests.some(r=>/\/qizhen-[\w-]+\.glb$/.test(r)))
-  assert.ok(!requests.some(r=>/\.(?:mp3|webp|ttf|woff2)$/.test(r)))
+  assert.ok(!requests.some(r=>/\.(?:mp3|webp)$/.test(r)))
+  for(const r of requests.filter(r=>/\.(?:ttf|woff2)$/.test(r))){
+    assert.match(r,/\/assets\/(?:brush-[\w-]+\.woff2|race-[\w-]+\.ttf)$/)
+  }
   assert.equal(await page.evaluate(()=>localStorage.getItem('yuquan.v1.journal')),null)
   if(analytics){
     assert.ok(events.length>0&&events.every(e=>e.area==='zhoushan'))

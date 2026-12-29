@@ -1,0 +1,356 @@
+import { drawingContext } from '../../platform/drawing'
+import { icon } from '../icons'
+import { $, notify } from '../roaming/widgets.js'
+import { atlasView } from './atlas'
+import { separatePins } from './chart.js'
+import { MapDirectory, matches } from './directory'
+import { floorPlan } from './indoor.js'
+import { MapSurface } from './surface'
+import { bg, ink, paper, lime, yellow, line, marker, label, selection, destination, player, miniNorth } from './render'
+
+function paths(g) {
+  return (points, color, width = 0) => {
+    line(g, points, !width)
+    if (width) {
+      g.strokeStyle = color
+      g.lineWidth = width
+      g.stroke()
+    } else {
+      g.fillStyle = color
+      g.fill()
+    }
+  }
+}
+
+// Bake the OSM geometry once. The large map, circular radar and spawn chart
+// reference the same image and frame, with overlays added in world units.
+function mapLayer(data, campus, buildings) {
+  const { x, z, size } = campus.frame
+  const pixels = Math.min(2600, Math.round(size * 2))
+  const g = drawingContext(pixels, pixels)
+  g.scale(pixels / size, pixels / size)
+  g.translate(size / 2 - x, size / 2 - z)
+  const path = paths(g)
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  g.fillStyle = bg
+  g.fillRect(x - size / 2, z - size / 2, size, size)
+  for (const border of data.boundaries ?? [data.boundary]) {
+    path(border, '#294842')
+    path([...border, border[0]], '#578078', 1.4)
+  }
+  for (const a of data.green) path(a.points, '#417458')
+  for (const a of data.water) path(a.points, '#1c617b')
+  for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#ad7352' : '#855d50')
+  for (const a of data.roads) path(a.points, a.width >= 6 ? '#82999c' : '#617c7d', a.width + 1)
+  campus.roads?.(path)
+  for (const a of buildings) {
+    path(a.points, '#556d73')
+    g.save()
+    g.translate(0, -2.2)
+    path(a.points, '#748588')
+    path([...a.points, a.points[0]], '#889d9f', 1)
+    g.restore()
+  }
+  campus.landmarks?.(g, path)
+  return g.canvas
+}
+
+class RoamingMap extends MapSurface {
+  constructor(data, campus) {
+    const { x, z, size } = campus.frame
+    const half = size / 2
+    super($('#big-map'), {
+      x, z, width: size, height: size,
+      north: -(data.meta.rotationDegrees || 0) * Math.PI / 180,
+      limit: { left: x - half, right: x + half, back: z - half, front: z + half },
+    })
+    this.campus = campus
+    this.state = { x, z, heading: 0 }
+    this.buildings = [...data.buildings, ...(campus.footprints ?? [])]
+    this.layer = mapLayer(data, campus, this.buildings)
+    this.rows = []
+    this.goal = this.pin = this.selected = null
+  }
+
+  drawLayer(g, x, z, scale) {
+    g.save()
+    g.scale(scale, scale)
+    g.translate(-x, -z)
+    const { left, back } = this.frame.limit
+    g.drawImage(this.layer, left, back, this.frame.width, this.frame.height)
+    this.campus.overlay?.(g, paths(g), this.state)
+    g.restore()
+  }
+
+  small(canvas) {
+    const g = canvas.getContext('2d')
+    const { x, z, heading } = this.state
+    const scale = 1.07
+    g.setTransform(canvas.width / 190, 0, 0, canvas.height / 190, 0, 0)
+    g.fillStyle = bg
+    g.fillRect(0, 0, 190, 190)
+    g.save()
+    g.translate(95, 95)
+    g.rotate(-heading)
+    this.drawLayer(g, x, z, scale)
+    const pt = p => [(p.x - x) * scale, (p.z - z) * scale]
+    const names = [...(this.campus.labels ?? []), ...this.buildings]
+    const used = []
+    for (const b of names) {
+      if (!b.name || b.w < 22) continue
+      const [u, v] = pt(b)
+      if (Math.hypot(u, v) > 74) continue
+      const name = this.campus.buildingName?.(b.name) ?? b.name
+      const w = Math.min(name.length * 5, 33)
+      const dx = u * Math.cos(heading) + v * Math.sin(heading)
+      const dy = v * Math.cos(heading) - u * Math.sin(heading)
+      if (Math.abs(dx) < 12 + w && Math.abs(dy) < 16) continue
+      if (used.some(t => Math.abs(dx - t.dx) < w + t.w && Math.abs(dy - t.dy) < 13)) continue
+      used.push({ dx, dy, w })
+      g.save()
+      g.translate(u, v)
+      g.rotate(heading)
+      label(g, name.length > 7 ? name.slice(0, 6) + '…' : name, 0, 0, paper, 9)
+      g.restore()
+    }
+    for (const v of this.vehicles) {
+      if (!v.body.driven && Math.hypot(v.position.x - x, v.position.z - z) < 96) {
+        marker(g, ...pt(v.position), 2, '#e0f1f7', ink, 1)
+      }
+    }
+    if (this.pin) destination(g, ...pt(this.pin.at), true)
+    if (this.goal) destination(g, ...pt(this.goal), true)
+    player(g, 0, 0, heading)
+    g.restore()
+    miniNorth(g, this.frame.north - heading)
+  }
+
+  render() {
+    const surface = this.begin()
+    if (!surface) return
+    const { c, k, pt, finish } = surface
+    c.save()
+    c.translate(this.width / 2, this.centerY)
+    this.drawLayer(c, this.center.x, this.center.z, k)
+    c.restore()
+    const [px, py] = pt(this.state)
+    this.labels.avoid(px, py, 14, 11)
+    if (this.selected) {
+      const [x, y] = pt(this.selected.at)
+      this.labels.avoid(x, y, 18)
+      this.labels.avoid(x, y - 30, this.selected.name.length * 7)
+    }
+    for (const row of this.rows) this.labels.avoid(...pt(row.at), 4, 4)
+    for (const row of this.rows) {
+      const [x, y] = pt(row.at)
+      if (x < 0 || x > this.width || y < 0 || y > this.height) continue
+      const color = row.section === 'fleet' ? '#e0f1f7' : row.section === 'building' ? lime : '#caf0ed'
+      marker(c, x, y, 4, color, ink, 1.5)
+      if (this.selected?.section === row.section && this.selected.index === row.index) continue
+      const size = k < 0.7 ? 11 : 13
+      const w = row.name.length * size / 2 + 4
+      const spot = this.labels.place(row, x, y, w)
+      if (spot) label(c, row.name, spot.x, spot.y, '#e2efed', size)
+    }
+    if (this.pin) destination(c, ...pt(this.pin.at))
+    if (this.goal) destination(c, ...pt(this.goal))
+    player(c, px, py, this.state.heading)
+    if (this.selected) selection(c, ...pt(this.selected.at), this.selected.name)
+    finish()
+  }
+
+  pick(v) {
+    const hit = this.labels.pick(...this.projection.project(v))
+    if (hit) return this.choose(hit)
+    let nearest, distance = 20 / this.size
+    for (const row of this.rows) {
+      const d = Math.hypot(row.at.x - v.x, row.at.z - v.z)
+      if (d < distance) { distance = d; nearest = row }
+    }
+    const { left, right, back, front } = this.frame.limit
+    const at = { x: Math.max(left, Math.min(right, v.x)), z: Math.max(back, Math.min(front, v.z)) }
+    this.choose(nearest ?? { section: 'pin', name: '自定义标记', symbol: 'pin', at })
+  }
+}
+
+function symbol(name) {
+  if (/门|入口/.test(name)) return 'gate'
+  if (/医院|医务/.test(name)) return 'hospital'
+  if (/食堂|餐厅|知味/.test(name)) return 'bowl'
+  if (/宿舍/.test(name)) return 'home'
+  if (/图书馆|教学|学院|书院/.test(name)) return 'book'
+  if (/篮球场|体育场|运动场/.test(name)) return 'basketball'
+  if (/停车/.test(name)) return 'car'
+  if (/码头/.test(name)) return 'kayak'
+  if (/市场|超市/.test(name)) return 'shop'
+  return 'pin'
+}
+
+function fleetRow(v, index) {
+  const status = v.body.driven ? '驾驶中' : v.body.fallen ? '已倒地' :
+    v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+  return {
+    section: 'fleet', index, at: v.position, name: v.name, hint: status, status,
+    symbol: v.bike ? 'bike' : 'car', model: v.drawExotic ? v.type : undefined,
+  }
+}
+
+export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVehicle }, campus) {
+  const { name, stops, frame, programs, roomName, buildingName = s => s } = campus
+  const atlas = $('#atlas'), mini = $('#locator')
+  atlas.innerHTML = atlasView(name)
+  const map = new RoamingMap(data, campus)
+  map.vehicles = vehicles
+  const distance = p => Math.hypot(p.x - map.state.x, p.z - map.state.z)
+  const landmarks = stops.map(([title, x, z], index) => ({
+    section: 'landmark', index, name: title, at: { x, z }, symbol: symbol(title), hint: name,
+  }))
+  const buildings = entries.map((e, index) => ({
+    section: 'building', index, name: buildingName(e.name), at: e, symbol: 'gate',
+    hint: programs[e.kind].slice(0, 2).filter(Boolean).join(' · '),
+    terms: [e.name, ...programs[e.kind].slice(0, 3)].join(' '),
+  }))
+  let last = ''
+  function transfer(row, porch = false) {
+    // The pursuit guard runs in the capture phase. Only approved quick
+    // transfers replace the personal pin, never the notebook objective.
+    map.pin = null
+    last = ''
+    atlas.close()
+    if (row.section === 'landmark') jump(row.index)
+    if (row.section === 'building') visit(entries[row.index], porch ? 'outside' : 'inside')
+    if (row.section === 'fleet') locateVehicle(vehicles[row.index])
+  }
+  const directory = new MapDirectory({
+    groups: ['全部', '地点', '楼宇', '载具'],
+    position: () => map.state,
+    search(query, group) {
+      const rows = []
+      if (group === '全部' || group === '地点') rows.push(...landmarks)
+      if (group === '全部' || group === '楼宇') rows.push(...buildings)
+      if (group === '载具' || (group === '全部' && query)) rows.push(...vehicles.map(fleetRow))
+      return rows.filter(row => matches(row, query))
+    },
+    list: section => section === 'building' ? buildings : section === 'fleet' ? vehicles.map(fleetRow) : landmarks,
+    choose: row => map.choose(row, true),
+    changed(section, rows) {
+      map.rows = rows
+      map.selected = null
+      map.home()
+      details()
+    },
+    transfer,
+  })
+  function details() {
+    const row = map.selected
+    const target = row?.at ?? map.pin?.at ?? map.goal
+    const box = $('#map-box')
+    atlas.classList.toggle('selected-point', !!row)
+    $('#map-tools [data-act=fitTrip]').hidden = !target
+    const button = (act, text, sym, extra = '') =>
+      `<button data-act="${act}" ${extra}>${icon(sym, 16)}${text}</button>`
+    let actions = ''
+    if (!row && map.pin) actions = button('unpin', '取消标记', 'close')
+    if (row) {
+      actions = button('route', '标记', 'pin', 'class="primary"')
+      if (row.section !== 'pin') actions += button('travel', row.section === 'building' ? '进楼' : '快旅', 'bolt', 'data-map-transfer')
+      if (row.section === 'building') actions += button('porch', '门口', 'door', 'data-map-transfer')
+    }
+    box.innerHTML = `<div class="map-intro"><strong>${icon(row?.symbol ?? 'pin', 17)}<span></span></strong><small></small></div>${actions ? `<div class="button-row">${actions}</div>` : ''}`
+    box.querySelector('strong span').textContent = row?.name ?? map.pin?.name ?? (map.goal ? '手记目标' : name)
+    box.querySelector('small').textContent = target
+      ? [row?.hint, '直线距离 ' + Math.round(distance(target)) + ' m'].filter(Boolean).join(' · ')
+      : '拖动浏览 · 缩放查看细节 · 点地图选目的地'
+  }
+  map.choose = (row, zoom) => {
+    directory.hide()
+    map.selected = row
+    if (zoom) map.focus(row.at, 2.68)
+    else map.render()
+    details()
+  }
+  function open(section) {
+    atlas.showModal()
+    map.full = true
+    directory.reset(section)
+  }
+  atlas.addEventListener('close', () => {
+    if (atlas.open) return
+    map.full = false
+    directory.hide(true)
+  })
+  atlas.addEventListener('click', e => {
+    if (e.target === atlas && !atlas.matches(':hover')) { atlas.close(); return }
+    const action = e.target.closest('button')?.dataset.act
+    switch (action) {
+      case 'back': atlas.close(); break
+      case 'zoomIn': map.changeZoom(1.38); break
+      case 'zoomOut': map.changeZoom(0.72); break
+      case 'locate': map.focus(map.state, 2.1); break
+      case 'fitTrip': map.fit([map.state, map.selected?.at ?? map.pin?.at ?? map.goal]); break
+      case 'mapHome': map.selected = null; map.home(); details(); break
+      case 'route': {
+        const { name, at: { x, z } } = map.selected
+        map.pin = { name, at: { x, z } }
+        last = ''
+        atlas.close()
+        notify('已标记 ' + name + ' · ' + Math.round(distance(map.pin.at)) + ' m')
+        break
+      }
+      case 'unpin': map.pin = null; last = ''; map.render(); details(); break
+      case 'porch':
+      case 'travel': transfer(map.selected, action === 'porch'); break
+    }
+  })
+  $('#buildings').onclick = () => open('building')
+  $('#map').onclick = $('#openMap').onclick = () => open('landmark')
+  function update(x, z, heading, force = false, room = null, deck = false, course = null, under = false) {
+    const key = [Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck, course?.next, under].join()
+    if (last === key && !force) return
+    last = key
+    map.state = { x, z, heading, course, under }
+    if (room) floorPlan(mini, room, heading, deck, programs)
+    else map.small(mini)
+    if (atlas.open) map.render()
+    const place = $('#place')
+    if (room) {
+      place.textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
+      return
+    }
+    let best = Infinity, title = name
+    for (const point of landmarks) {
+      const d = distance(point.at)
+      if (d < best) { best = d; title = point.name }
+    }
+    for (const b of map.buildings) {
+      if (!b.name || b.w <= 22) continue
+      const d = distance(b)
+      if (d < best) { best = d; title = buildingName(b.name) }
+    }
+    place.textContent = campus.location?.(map.state) ?? title
+  }
+  update.clearPin = () => {
+    map.pin = map.selected = null
+    last = ''
+  }
+  update.placePin = (pin, x, z) => {
+    pin.style.left = 50 + (100 * (x - frame.x)) / frame.size + '%'
+    pin.style.top = 50 + (100 * (z - frame.z)) / frame.size + '%'
+  }
+  update.mark = point => {
+    if (map.goal?.x === point?.x && map.goal?.z === point?.z) return
+    map.goal = point
+    last = ''
+    for (const row of landmarks) {
+      row.objective = !!point && Math.hypot(row.at.x - point.x, row.at.z - point.z) < 3
+      $('#chart')?.querySelector('[data-point="' + row.index + '"]')?.classList.toggle('objective', row.objective)
+    }
+  }
+  update.drawBase = canvas => {
+    const g = canvas.getContext('2d')
+    g.drawImage(map.layer, 0, 0, canvas.width, canvas.height)
+    separatePins($('#chart'))
+  }
+  return update
+}

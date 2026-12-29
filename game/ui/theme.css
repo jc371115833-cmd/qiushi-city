@@ -1,0 +1,26 @@
+:root {
+  --qs-ink: #102431;
+  --qs-panel: #102431f2;
+  --qs-paper: #fffdf4;
+  --qs-yellow: #ffda43;
+  --qs-mint: #70e1bf;
+  --qs-muted: #a9c2cd;
+  --qs-line: #ffffff26;
+  --qs-font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --qs-focus: 2px solid var(--qs-yellow);
+}
+
+:is([data-world-menu], [data-qs-ui]) :is(button, a, input, select):focus-visible {
+  outline: var(--qs-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-world-menu], [data-qs-ui]) *,
+  :is([data-world-menu], [data-qs-ui]) *::before,
+  :is([data-world-menu], [data-qs-ui]) *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

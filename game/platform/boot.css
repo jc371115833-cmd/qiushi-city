@@ -1,8 +1,5 @@
-/* All destinations must opt in together, including newly registered areas. */
-@media (prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-group(root){animation-duration:.18s}
-}
+/* Each campus fades out its loader. A browser snapshot across documents
+   can arrive after the next WebGL scene has already been revealed. */
 /* Available even if the external styles fail. */
 [data-boot] [data-areas]{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:88vw;max-height:25vh;overflow:auto;margin:12px auto 0}
 [data-areas] a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #b3d5de66;border-radius:24px;color:#f3ffff;background:#174052;padding:9px 17px;font:600 14px system-ui;letter-spacing:1px;text-decoration:none}

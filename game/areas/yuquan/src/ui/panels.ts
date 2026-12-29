@@ -1,3 +1,5 @@
+import {keyLabel,type GameAction} from '../../../../engine/controls'
+import {pauseSheet,leaveSheet,type PauseState} from '../../../../ui/pause'
 import {elevationChart} from '../navigation/gradient'
 import type {Game} from '../game'
 import {LibraryPanel} from './games/libraryUI'
@@ -17,7 +19,7 @@ import {bar,btn,el,hint,flash,download} from './ui'
 import {duration,meters,timeOfDay} from '../format'
 import {dist} from '../math'
 import {credits,manual,saveSources} from './handbook'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
 import {LattePanel} from './games/latteUI'
 import {designs,passed} from '../activities/dining/latte'
 import {shopCard} from './shopUI'
@@ -43,8 +45,8 @@ type PanelHooks={
   meetupCard:(result:Result)=>string
   home:()=>boolean;resume:()=>void;exit:()=>void;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
 }
-const tabs:[Tab,string,string,string][]=[
-  ['map','地图','map','M'],['missions','委托','book','J'],['garage','装备','bag','B'],['progress','足迹','medal',''],['how','操作','gamepad','H'],['settings','设置','gear','']
+const tabs:[Tab,string,string,GameAction?][]=[
+  ['map','地图','map','map'],['missions','委托','book','missions'],['garage','装备','bag','garage'],['progress','足迹','medal'],['how','操作','gamepad','how'],['settings','设置','gear']
 ]
 const sheet=(name:string,index:number,length:number)=>`<i class="sprite ${name}" style="background-position:${100*index/(length-1)}% center"></i>`
 const stars=(n:number)=>`<span class="rank">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`
@@ -82,7 +84,18 @@ export class Panels{
   constructor(public game:Game,private map:Cartography,private hook:PanelHooks){
     this.eagle=new EaglePanel(game)
     this.lunch=new LunchPanel(game)
-    this.finder=new PlaceFinder(game,i=>this.action('viewPlace.'+i))
+    this.finder=new PlaceFinder(game,row=>{
+      if(row.section!=='fleet'){this.action('viewPlace.'+row.index);return}
+      const ride=game.crowd.parked[row.index]
+      if(!ride)return
+      // Aim beside a parked vehicle, so quick travel never places the player in its chassis.
+      const at=game.world.clearSpot(ride.x+Math.cos(ride.yaw)*1.8,ride.z+Math.sin(ride.yaw)*1.8,.67)
+      map.select={type:'pin',index:-1,at,label:row.name}
+      map.focus(at,4.5);this.mapBox()
+    },()=>{
+      if(!map.select)return
+      map.select=null;map.home();this.mapBox()
+    })
     map.onSelect=()=>{this.finder.hide();this.mapBox()}
     el('panel').addEventListener('input',e=>{
       const target=e.target
@@ -114,7 +127,7 @@ export class Panels{
       const r=this.game.p.ride
       if(r)this.selectedRide=rideOrder.indexOf(r.kind)
     }
-    if(tab==='map')this.map.select=null
+    if(tab==='map'){this.map.select=null;this.finder.reset()}
     if(tab==='latte')this.latte=new LattePanel(this.game,this.selection)
     else this.latte=undefined
     if(tab==='print')this.print=new PrintPanel(this.game)
@@ -196,6 +209,7 @@ export class Panels{
   private mapBox(){
     const {game:g,map}=this,s=map.select
     const box=el('map-box')
+    el('atlas').classList.toggle('selected-point',!!s)
     const active=g.active,lock=active||!!g.parcels||g.heatLevel>0
     const foot=g.waypoint&&!active?btn('unpin','取消导航','close'):''
     const profile=map.profile()
@@ -216,9 +230,6 @@ export class Panels{
       (job?job.type:s.type==='place'?where:s.type==='photo'?(PHOTOS[s.index].night?'夜间拍摄 · 可在设置调时':'按 P 取景'):'地图标记')+' · '+meters(d)
     box.innerHTML=`<div><strong>${icon(job?.icon||(s.type==='photo'?'camera':'pin'),18)}${s.label}</strong><small>${how}</small></div>${profile?elevationChart(profile):''}
       <div class="button-row">${job?btn('offer.'+job.id,'详情','book'):''}${!active?btn('route','导航','navigation','primary'):''}${!lock?btn('travel','快旅','bolt'):''}${active&&!job?btn('missions','查看委托','book'):''}</div>`
-  }
-  private mapView(){
-    return `<div id="legend"><span><i style="--dot:var(--mint)"></i>我</span><span><i style="--dot:#ffa55a"></i>委托</span><span><i style="--dot:#ffba3b"></i>纪念章</span><span><i style="--dot:#ffa4d1"></i>猫</span><span><i style="--dot:#e0f1f7"></i>载具</span><span><i style="--dot:#ffda90;border:1px dashed var(--dot);background:none"></i>约位</span></div>`
   }
   private task(job:Job){
     if(!this.hook.touch())return job.task
@@ -394,20 +405,21 @@ export class Panels{
   }
   private pause(){
     const g=this.game,a=g.active
-    return `<div class="pause-body"><div class="pause-heading"><i>${icon('pause',24)}</i><div><small>${PLACES[g.place].name} · ${timeOfDay(g.overrideHour??g.hour)}</small><h2>暂停一下</h2></div></div>
-    ${a?`<div class="current-task"><b>${a.job.title}</b><small>${this.task(a.job)}</small></div>`:''}
-    ${btn('back','继续游戏','play','primary')}
-    ${a?btn('startJob.'+a.job.id,'重新挑战','retry')+btn('abort','离开委托','close'):''}
-    ${g.parcels?btn('stopParcels','结束取件','close'):''}
-    <div class="pause-grid">${btn('world.character','角色','person')}${btn('world.journal','旅途手记','book')}${import.meta.env.MODE==='portable'?'':btn('world.travel','跨校旅行','plane')}${btn('world.settings','通用设置','gear')}${tabs.map(([k,label,sym])=>btn(k,label,sym)).join('')}</div>
-    <button data-act="leave" class="return-title">返回标题画面</button></div>`
+    const activity:NonNullable<PauseState['activity']>=[]
+    if(a)activity.push(['startJob.'+a.job.id,'重新挑战','retry'],['abort','离开委托','close'])
+    if(g.parcels)activity.push(['stopParcels','结束取件','close'])
+    return pauseSheet({
+      place:PLACES[g.place].name+' · '+timeOfDay(g.overrideHour??g.hour),
+      task:a?{name:a.job.title,detail:this.task(a.job)}:undefined,
+      activity,extras:[['progress','本校足迹','medal'],['settings','本校设置','gear']],
+    })
   }
   private draw(){
     const tab=this.current!,home=this.hook.home()
     const old=this.root.querySelector('.pages')?.scrollTop||0
     const contents=()=>{
       switch(tab){
-        case 'map':return this.mapView()
+        case 'map':return ''
         case 'missions':return this.missions()
         case 'garage':return this.garage()
         case 'progress':return this.profile()
@@ -427,15 +439,20 @@ export class Panels{
         case 'eagle':return this.eagle.html()
         case 'lunch':return this.lunch.html()
         case 'talk':return `<div class="conversation"><h3>${icon('person')}${this.talk!.name}</h3><p>${this.talk!.text}</p><div class="button-row">${btn('back','回头见','check','primary')}</div></div>`
-        case 'leave':return `<div class="conversation"><h2>回到标题画面？</h2><p>成就和收藏将保留。下次从正大门开始，当前委托和导航会结束。</p><div class="button-row">${btn('exit','返回标题','home','primary')}${btn('back','取消')}</div></div>`
+        case 'leave':return leaveSheet('成就和收藏将保留。下次从正大门开始，当前委托和导航会结束。')
       }
     }
     const modal=['offer','result','keepsake','talk','leave','pause','print','eagle','lunch','season','shop','latte','street','library'].includes(tab)
     const header=home||tab==='credits'?`<strong>${tab==='credits'?'制作与来源':tab==='settings'?'游戏设置':'操作指南'}</strong>`:
-      `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${key}</kbd>`:''}</button>`).join('')}</nav>`
+      `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${keyLabel(key)}</kbd>`:''}</button>`).join('')}</nav>`
     this.root.className=modal?'dialog '+tab:'book'
-    this.root.innerHTML=modal?contents():`<header>${header}<button class="close-book" data-act="back" aria-label="返回">${icon('close',21)}</button></header>
+    this.root.hidden=tab==='map'
+    this.root.innerHTML=tab==='map'?'':modal?contents():`<header>${header}<button class="close-book" data-act="back" aria-label="返回">${icon('close',21)}</button></header>
        <div class="pages tab-${tab}">${contents()}</div>`
+    if(tab==='pause'||tab==='leave'){
+      this.root.scrollTop=0
+      this.root.querySelector<HTMLButtonElement>('[data-act="back"]')!.focus({preventScroll:true})
+    }
     el('panel').dataset.tab=tab
     if(tab==='keepsake')this.root.querySelector('img')!.src=this.keepsake
     if(tab==='latte')this.latte!.paint(this.root)
@@ -543,7 +560,7 @@ export class Panels{
       case 'zoomOut':map.changeZoom(.72);return
       case 'fitTrip':map.fitTrip();return
       case 'locate':map.focus(g.p,2.1);return
-      case 'mapHome':map.home();map.select=null;map.render();this.mapBox();return
+      case 'mapHome':map.select=null;map.home();this.mapBox();return
       case 'route':case 'travel':{
         const s=map.select
         if(!s)return
@@ -560,7 +577,8 @@ export class Panels{
       case 'viewPlace':case 'viewPhoto':{
         const i=+param,isPlace=op==='viewPlace'
         const pt=isPlace?PINS[i]:PHOTOS[i].from
-        this.open('map');map.select={type:isPlace?'place':'photo',index:i,at:pt,label:isPlace?PLACES[i].name:PHOTOS[i].name+'取景点'}
+        if(this.current!=='map')this.open('map')
+        map.select={type:isPlace?'place':'photo',index:i,at:pt,label:isPlace?PLACES[i].name:PHOTOS[i].name+'取景点'}
         map.focus(pt,isPlace&&'plot' in PLACES[i]?4.9:2.68);this.mapBox()
         if(map.split)map.fitTrip()
         return

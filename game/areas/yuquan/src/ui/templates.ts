@@ -1,62 +1,38 @@
+import {hudShell} from '../../../../ui/hud/shell'
+import {atlasView} from '../../../../ui/map/atlas'
 import {airMarkup} from './games/airUI'
 import {remoteMarkup} from './games/remoteUI'
 import {defenseMarkup} from './games/defenseUI'
 import {swimMarkup} from './games/swimUI'
 import {courtMarkup} from './games/courtUI'
-import {icon} from './icons'
+import {icon} from '../../../../ui/icons'
+import {homeMarkup} from '../../../../ui/menu/home'
 
 const action=(key:string,label:string,ic:string)=>`<button data-act="${key}" class="tool" title="${label}" aria-label="${label}">${icon(ic,20)}</button>`
-export const brand=`<svg class="swash" viewBox="0 0 630 88" aria-hidden="true"><path fill="#ffda43" d="M3 50Q100 8 323 15L306 17Q481 10 623 42L586 41 608 47Q418 28 272 39L336 32Q124 41 0 78L25 61 5 64 49 43Z"/><path fill="#ffda43" d="M78 67Q137 40 304 43Q151 48 55 77ZM128 20Q304 -5 470 10Q308 1 150 22Z"/></svg>`
-export const brandPlane=`<svg aria-hidden="true" class="brand-plane" viewBox="0 0 115 97"><path fill="#ffdb43" d="M1 29 114 2 58 96 42 54 100 12 34 47Z"/><path fill="#f1a430" d="m43 54-6 27 13-12zM33 47l68-36-58 44-5 21Z"/></svg>`
 export const shell=`
   <div id="shade"></div>
-  <section id="title" class="layer">
-    <div class="title-wash"></div>
-    <div class="home-tools">
-      ${import.meta.env.MODE==='portable'?'':`<button data-switch-area hidden>${icon('plane',17)}<span></span></button>`}
-      ${action('world.character','角色与穿搭 K','person')}<button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>${action('mute','声音','speaker')}${action('full','全屏','full')}
-    </div>
-    <div class="home-main">
-      <div class="mark">
-        <h1 class="game-logo"><span>GTA：</span>求是之城</h1>
-        ${brand}${brandPlane}
-        <div class="roman">AFTER CLASS <i></i> YUQUAN</div>
-        <div class="seal">玉泉</div>
-      </div>
-      <div class="home-nav">
-        <button data-act="start" class="start cut"><b>${icon('play',21)}<span>进入校园</span></b><kbd>Enter</kbd></button>
-        <div><button data-act="how">${icon('gamepad',21)}操作指南</button><b></b><button data-act="settings">${icon('gear',19)}游戏设置</button></div>
-      </div>
-    </div>
-    <div class="home-foot"><button data-act="credits">非官方校园游戏&nbsp; · &nbsp;制作与来源</button><div>${icon('pin',17)} 杭州&nbsp; / &nbsp;浙江大学玉泉校区</div></div>
-  </section>
-  <section id="hud" class="layer" hidden>
-    <div class="top-left">
-      <button id="task" data-act="missions"></button>
-      <div id="heat"></div>
-    </div>
-    <div class="hud-tools"><div class="top-readout"><span id="clock"></span><i></i><span class="points">${icon('stars',16)}<b id="score">0</b></span></div>
-      ${action('photo','拍照 P','camera')}${action('pause','暂停 Esc','pause')}
-    </div>
-    <div id="projected"></div>
-    <div id="lower-left"><button id="mini-hit" data-act="map" aria-label="校园地图 M"><canvas id="mini" width="430" height="430"></canvas><span class="map-key">M</span></button><button data-act="map" id="district"></button></div>
-    <div id="context"></div><div id="prompt"></div>
-    <div id="drive"></div><div id="tips"></div>
-    <div id="approach" aria-hidden="true" hidden></div><div id="combo"></div><div id="lane-guide"></div>
-    <div id="countdown"></div>
-    <div id="locality"></div>
-    <div id="messages"></div>
-    <div id="touch">
-      <div id="stick"><i></i></div>
-      <div id="actions">
-        <button class="touch-btn" data-key="KeyF"></button>
-        <button class="touch-btn" data-key="Space"></button>
-        <button class="touch-btn" data-key="ShiftLeft"></button>
+  ${homeMarkup('yuquan','玉泉','杭州')}
+  <section id="hud" class="layer" data-qs-ui hidden>
+    ${hudShell({
+      task:'<button id="task" class="hud-task" data-act="missions"></button>',
+      alerts:'<div id="heat"></div>',
+      scoreLabel:'灵感',
+      photo:'data-act="photo"',
+      pause:'data-act="pause"',
+      map:{button:'id="mini-hit" data-act="map"',canvas:'mini',caption:'id="district" data-act="map"'},
+      scene:`<div id="projected"></div><div id="approach" aria-hidden="true" hidden></div>
+        <div id="combo"></div><div id="lane-guide"></div><div id="countdown"></div>
+        <div id="locality"></div><div id="messages"></div>`,
+      interactions:'<div id="context" class="hud-context"></div><div id="prompt"></div>',
+      drive:'<div id="drive"></div><div id="tips"></div>',
+      stick:'<div id="stick" class="hud-stick"><i></i></div>',
+      actions:`<button class="touch-btn" data-key="KeyF"></button>
+        <button class="touch-btn jump" data-key="Space"></button>
+        <button class="touch-btn sprint" data-key="ShiftLeft"></button>
         <button class="touch-btn" data-key="KeyQ"></button>
-        <button class="touch-btn" data-key="KeyG"></button>
-      </div>
-      <div id="touch-bar">${action('perspective','切换视角','eye')}${action('garage','装备','bag')}${action('reset','脱困','retry')}</div>
-    </div>
+        <button class="touch-btn" data-key="KeyG"></button>`,
+      shortcuts:action('perspective','切换视角','eye')+action('garage','装备','bag')+action('reset','脱困','retry'),
+    })}
   </section>
   ${courtMarkup}
   ${swimMarkup}
@@ -66,13 +42,9 @@ export const shell=`
   <section id="panel" class="layer" hidden>
     <div class="overlay-shade"></div>
     <div id="panel-root"></div>
-    <div id="atlas" hidden>
-      <canvas id="big-map"></canvas>
-      <div id="place-finder"></div>
-      <div id="map-tools">${import.meta.env.MODE==='portable'?'':action('world.travel','跨校区旅行 Y','plane')}${action('zoomIn','放大','plus')}${action('zoomOut','缩小','minus')}${action('locate','定位','target')}${action('mapHome','全图','map')}${action('fitTrip','查看全程','route')}</div>
-      <div id="map-box"></div>
-      <div class="map-note"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
-    </div>
+    <div id="atlas" hidden role="dialog" aria-label="校园地图">${atlasView('玉泉校区',{
+      preview:true,extraMarks:[['委托','#ffa55a'],['纪念章','#ffba3b'],['猫','#ffa4d1'],['约位','#ffda90']]
+    })}</div>
   </section>
   <section id="photo" class="layer" hidden>
     <div class="viewfinder"><i></i><i></i><i></i><i></i><b></b></div>

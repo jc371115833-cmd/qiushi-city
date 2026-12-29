@@ -1,13 +1,4 @@
 /* 操作手册与设置 */
-.welcome{border-radius:13px;padding:23px 28px;background:linear-gradient(115deg,#ffc64c,#ffe758);color:#132933;display:flex;align-items:center;gap:25px}
-.welcome>i{width:65px;height:65px;display:grid;place-items:center;background:#192e37;border-radius:16px;transform:rotate(-8deg);color:var(--sun);flex-shrink:0}
-#panel .welcome p{font-size:15px;line-height:1.72;margin-top:6px}
-.guide{margin-top:18px;columns:2;column-gap:16px}
-.key-card{break-inside:avoid;border:1px solid var(--line);padding:19px 21px;border-radius:14px;background:#ffffff05;margin-bottom:16px}
-.key-card h3{color:var(--mint);margin-bottom:14px}
-.key-card>div{display:grid;grid-template-columns:78px 1fr;gap:14px;font-size:14px;margin:11px 0}
-.key-card kbd{min-height:24px;border:1px solid #ffffff33;color:#ffdc67;background:#0e1b22}
-#panel .key-card p{font-size:14px;color:#d9e4e8;margin-bottom:8px;line-height:1.8}
 .configuration{display:grid;grid-template-columns:1fr 1fr;gap:clamp(31px,4.15cqw,72px);max-width:970px;margin:6px auto;padding-bottom:25px}
 .quality{display:flex;align-items:stretch;gap:6px;margin-top:15px}
 .quality button{font-size:15px;color:#d8e4e8;padding:9px 5px;flex:1;border-radius:9px;background:#ffffff0c}
@@ -79,32 +70,13 @@ button.setting:hover{color:var(--sun)}
   .postmarks{grid-template-columns:repeat(3,1fr)}
   .badge{padding:12px;gap:9px}
   .badge b{font-size:14px}
-  .key-card{padding:14px}
-  .key-card>div{grid-template-columns:61px 1fr;gap:12px}
-  #panel .key-card p,.key-card>div,.key-card kbd{font-size:13px}
   .setting b{font-size:15px}
   .setting{gap:9px}
-  #map-box{padding:10px 14px;bottom:19px;gap:12px}
-  #map-box:has(>.map-intro:only-child){left:14px;bottom:6px;transform:none;background:none;padding:0;text-shadow:0 1px 3px #111;border:0;box-shadow:none}
-  #map-box .map-intro strong{display:none}
-  #map-box .map-intro small{font-size:11px}
-  #map-box:has(>.map-intro:only-child) .map-intro small{display:block}
-  .map-note{font-size:10px}
-  #map-tools{top:8px;right:9px;gap:6px}
-  #map-tools .tool{width:35px;height:35px}
-  #legend{left:calc((100% - var(--book-w))/2 + 9px);top:calc((100% - var(--book-h))/2 + var(--head) + 9px);font-size:11px}
 }
 @container (max-height:580px) and (orientation:landscape){
-  #panel-root.pause{width:min(570px,90cqw)}
   .ride-preview .button-row,.job-detail .button-row{position:sticky;bottom:0;z-index:2;background:#1c3441;box-shadow:0 -8px 9px #122c3729}
   .ride-preview .button-row{padding:9px 0 0;margin:0 -3px -4px}
   .job-detail .button-row{padding:10px 17px 12px}
-  .pause-body{grid-template-columns:1fr 1fr;align-items:center;padding:16px 20px}
-  .pause-heading{padding-bottom:2px;gap:9px}
-  .pause-heading i{height:37px;width:37px}
-  .pause-body .pause-grid{grid-template-columns:repeat(3,1fr);grid-column:1/-1}
-  .pause-body>.return-title{grid-column:1/-1}
-  .current-task{display:none}
   .finish{padding:16px 21px}
   .finish>b{height:49px;width:49px}
   .result-body{padding:16px 21px;font-size:15px}
@@ -116,11 +88,6 @@ button.setting:hover{color:var(--sun)}
   .book nav{gap:0;justify-content:space-between;flex:1;margin-right:13px}
   .book nav button{font-size:14px;font-weight:800;white-space:nowrap}
   .configuration,.badges{grid-template-columns:1fr}
-  .guide{columns:1}
-  .welcome{padding:16px;gap:9px}
-  .welcome>i{display:none}
-  .welcome h2{font-size:19px!important}
-  #panel .welcome p{font-size:14px}
   .subnav{overflow:auto;gap:5px;touch-action:pan-x}
   .subnav button{padding:9px 13px;font-size:14px}
   .subnav svg{display:none}
@@ -154,15 +121,6 @@ button.setting:hover{color:var(--sun)}
   .finish{padding:20px}
   .result-body{padding:19px 20px 24px}
   .sandbox{padding:16px}
-  #map-box{bottom:23px;flex-direction:column;padding:11px 14px;gap:9px;min-width:min(260px,84%);text-align:center}
-  #map-box strong{font-size:15px;justify-content:center}
-  #map-box:has(>.map-intro:only-child){left:50%;transform:translateX(-50%);bottom:13%}
-  #map-box small{font-size:12px}
-  #map-box .btn{padding:8px 11px;min-height:34px}
-  #map-box .btn svg{width:14px}
-  #legend{gap:9px;font-size:10px}
-  #legend span{gap:3px}
-  #legend i{height:6px;width:6px}
   #panel .credits p{font-size:14px}
 }
 @container (max-width:350px){

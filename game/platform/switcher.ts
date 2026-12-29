@@ -70,4 +70,5 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   document.body.append(picker)
   button.setAttribute('aria-haspopup','dialog')
   button.onclick=()=>picker.showModal()
+  return picker
 }

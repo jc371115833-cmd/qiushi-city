@@ -1,6 +1,6 @@
 import {HOOPS_TARGET,SHOTS,type Hoops} from '../../activities/sports/hoops'
 import {el,update,btn} from '../ui'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 export const courtMarkup=`<section id="court" class="layer" hidden>
   <div class="court-head"><div class="court-brand">${icon('basketball',26)}<div><b>课后七球</b><small id="court-best"></small></div></div>

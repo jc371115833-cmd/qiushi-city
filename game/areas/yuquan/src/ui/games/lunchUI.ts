@@ -1,5 +1,5 @@
 import {LunchRound,LUNCH_LIMIT,LUNCH_TARGET,dishes} from '../../activities/dining/lunch'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {btn,el,update} from '../ui'
 import {type Game} from '../../game'
 

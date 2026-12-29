@@ -1,7 +1,7 @@
 import {frames,exposures,flightCount} from '../../activities/flight/shots'
 import type {Flight} from '../../activities/flight/flight'
 import {PI,clamp} from '../../math'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 import {el,update} from '../ui'
 
 const pick=(index:number,place:string)=>`<button data-act="airGo.${index}" aria-label="飞往${place}" title="${index+1} · ${place}">

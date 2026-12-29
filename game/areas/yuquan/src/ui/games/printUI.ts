@@ -2,7 +2,7 @@ import {CampusPrint,fewestMoves,printPieces,printColumns,printRows} from '../../
 import {campusPortrait} from '../../art/teaching/yuquanPrint'
 import type {Game} from '../../game'
 import {saveCampusCard} from '../media/printCard'
-import {icon} from '../icons'
+import {icon} from '../../../../../ui/icons'
 
 export class PrintPanel{
   private round?:CampusPrint

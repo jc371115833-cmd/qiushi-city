@@ -13,6 +13,7 @@ try{
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
   assert.deepEqual(await savedKeys(),[null,null])
   await tap('settings')
+  await page.locator('[data-world-menu][open]').getByRole('button',{name:'本校设置'}).click()
   const note=page.locator('#storage-note')
   assert.match(await note.innerText(),/保存在此浏览器/)
 
@@ -37,6 +38,7 @@ try{
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
   assert.equal(await page.evaluate(()=>client.g.journal.outfit),3)
   await tap('settings')
+  await page.locator('[data-world-menu][open]').getByRole('button',{name:'本校设置'}).click()
   assert.match(await note.innerText(),/保存在此浏览器/)
   assert.deepEqual(errors,[])
   await other.close()

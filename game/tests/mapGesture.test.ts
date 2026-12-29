@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {MapGesture} from '../src/ui/map/gesture'
+import {MapGesture} from '../ui/map/gesture'
 
 const at=(x:number,y=0)=>({x,y})
 
@@ -22,7 +22,9 @@ test('pinch starts with the first move and returns to panning without dropping a
   g.start(1,at(0))
   g.start(2,at(20))
   assert.deepEqual(g.move(2,at(30)),{zoom:1.5})
+  assert.deepEqual(g.anchor,at(0))
   assert.deepEqual(g.move(1,at(15)),{zoom:.5})
+  assert.deepEqual(g.anchor,at(30))
   assert.equal(g.end(2,at(30)),false)
   assert.deepEqual(g.move(1,at(17)),{dx:2,dy:0})
   assert.equal(g.end(1,at(17)),false)

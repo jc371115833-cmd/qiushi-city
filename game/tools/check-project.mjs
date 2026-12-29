@@ -5,7 +5,7 @@ import {existsSync,readFileSync,readdirSync,lstatSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkDocs} from './check-docs.mjs'
-import {readAreas} from './areas.mjs'
+import {readAreas,sharedLicenses} from './areas.mjs'
 import {checkGraph,references,layers} from './runtime-graph.mjs'
 import {suites} from './browser-suites.mjs'
 
@@ -50,7 +50,7 @@ const docFiles=files('docs')
 const runtime=layers.flatMap(dir=>files('game/'+dir))
 const areaFiles=catalog.areas.flatMap(area=>files('game/'+area.dir))
 const sources=areaFiles.filter(f=>/^game\/areas\/[^/]+\/(?:src\/|assets\/|index\.html$)/.test(f))
-const entries=['game/platform/boot.js','game/platform/boot.css',...catalog.areas.map(a=>'game/'+a.source)]
+const entries=['game/platform/boot.js','game/platform/boot.css',...sharedLicenses.map(file=>'game/'+file),...catalog.areas.map(a=>'game/'+a.source)]
 const seen=checkGraph([...runtime,...sources],entries,Object.keys(pkg.dependencies),checkPath)
 const docs=[...readdirSync('.'),...docFiles,...files('.github'),...files('.cursor/rules'),
   ...readdirSync('game').map(f=>'game/'+f),...runtime,...areaFiles].filter(f=>/\.mdc?$/i.test(f))
