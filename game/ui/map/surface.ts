@@ -30,6 +30,7 @@ export abstract class MapSurface<T=number>{
     this.gesture.clear()
     this.opened=open
   }
+  protected cancelGesture(){this.gesture.clear()}
   abstract render():void
   abstract pick(point:Position):void
   constructor(private big:HTMLCanvasElement,protected frame:MapFrame){

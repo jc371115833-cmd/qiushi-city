@@ -10,12 +10,13 @@ import {studio} from '../../../../ui/avatar/studio'
 import {enterGameFullscreen,exitGameFullscreen} from '../../../../platform/gameScreen'
 import zhijiang from '../../../../assets/gallery/zhijiang.jpg'
 import yiwu from '../../../../assets/gallery/yiwu.jpg'
+import haining from '../../../../assets/gallery/haining.jpg'
 import yuquan from './yuquan.webp'
 import xixi from './xixi.webp'
 import huajiachi from './huajiachi.webp'
 import zhoushan from './zhoushan.webp'
 
-const photos:Record<string,string>={yuquan,xixi,huajiachi,zhoushan,zhijiang,yiwu}
+const photos:Record<string,string>={yuquan,xixi,huajiachi,zhoushan,zhijiang,yiwu,haining}
 const activities=[
   ['free','自由探索','从正大门出发，骑上门口的小电驴。'],
   ['letter','一封来信','和同学约好碰面，决定信的去向。'],
@@ -108,9 +109,9 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     root.innerHTML=header(previous('#home','首页'))+`<section class="q-directory">
       <div class="q-overline">CAMPUS GUIDE <i></i> ${String(open.length).padStart(2,'0')} / ${String(cards.length).padStart(2,'0')}</div>
       <h1 tabindex="-1">选择校区</h1>
-      <div class="q-open" data-grid="${open.length>=5?'wide':'normal'}">${open.map((c,i)=>`<a data-campus="${c.id}" href="${c.id==='yuquan'?'#campuses/yuquan':esc(c.href!)}">
+      <div class="q-open" data-grid="${open.length>=5?'wide':'normal'}" data-count="${open.length}">${open.map((c,i)=>`<a data-campus="${c.id}" href="${c.id==='yuquan'?'#campuses/yuquan':esc(c.href!)}">
         ${photos[c.id]?`<img alt="" src="${photos[c.id]}">`:''}
-        <b>0${i+1}</b><div><small>${c.en}</small><h2>${esc(c.name)}</h2><span>${esc(c.intro)}</span></div>${icon('arrow')}</a>`).join('')}</div>
+        <b>0${i+1}</b><div><small>${c.en}</small><h2>${esc(c.name).replace('一带一路国际医学院','一带一路<wbr>国际医学院')}</h2><span>${esc(c.intro)}</span></div>${icon('arrow')}</a>`).join('')}</div>
       <div class="q-future">${pending.map(c=>`<a data-campus="${c.id}" href="#campuses/${c.id}">
         ${icon('lock')}<b>${c.name}</b><span>${c.state==='web'?'网页版开放':'暂未开放'}</span>${icon('arrow')}</a>`).join('')}</div>
       <div class="q-note">${icon('info')} ${status||'角色外观和画质通用，各校区分别保存游戏进度。'}</div>

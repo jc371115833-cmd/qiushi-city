@@ -1,11 +1,15 @@
 import * as T from 'three'
 import {Art,painted,pi} from './art'
-import {benches,buildings,clock,ground,lamps,librarySteps,random,riverBank,riverside,roads,
-  roadside,stairs,terrace,terrain,track,trees,walks} from './campus'
+import {benches,buildings,clock,ground,lamps,librarySteps,random,riverside,roads,
+  roadside,stairs,terrace,terrain,track,trees,walks,type Point} from './campus'
 import {waterfront} from './waterfront'
+import {riverSurface} from './river-surface'
 import {oval} from './track'
 import {courts} from './courts'
 import {boardwalk,pond} from './pond'
+import {bridgeGallery} from './gallery'
+import {grove} from './grove'
+import {heritageTrees} from './heritage-trees'
 
 function groundMesh(a:Art,mobile:boolean){
   // R is grass, G is paving, B is road. Shadows are multiplied into all
@@ -43,7 +47,7 @@ function groundMesh(a:Art,mobile:boolean){
       c.fillStyle='#0001'
       for(let j=0;j<6;j++)c.fillRect(x-w/2-j,z-d/2-j,w+j*2,d+j*2)
     }
-    for(const {x,z,size} of trees){
+    for(const {x,z,size} of [...trees,...grove.map(t=>({...t,size:t.spread/14}))]){
       const r=size*7
       const grad=c.createRadialGradient(x,z,0,x,z,r)
       grad.addColorStop(0,'#0009');grad.addColorStop(.2,'#0005');grad.addColorStop(1,'#0000')
@@ -178,35 +182,12 @@ function woods(a:Art){
         ['#fe6940','#c92e2d','#ffbe3e','#f6e6cc','#f59849'][i%5])
     }
   }
+  return canopy
 }
 
 function water(a:Art,mobile:boolean){
   const lake=pond(a,mobile)
-  const tick={value:0},night={value:0}
-  const m=new T.MeshPhongMaterial({color:'#2baba0',specular:'#c6f6ec',shininess:30})
-  m.onBeforeCompile=s=>{
-    s.uniforms.elapsed=tick;s.uniforms.dark=night
-    s.vertexShader='varying vec3 world;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nworld=(modelMatrix*vec4(position,1.)).xyz;')
-    s.fragmentShader='varying vec3 world; uniform float elapsed,dark;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 p=world.xz;
-      float t=elapsed*.92;
-      vec2 distortion=vec2(sin(p.y*.65+t),cos(p.x*.9+p.y*.14-t))*.37;
-      p+=distortion;
-      float wave=sin(p.x*3.+p.y*8.+t)+sin(p.x*2.3-p.y*11.+t*1.5)+sin(p.y*19.+t*.6);
-      float fres=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-      vec3 glint=vec3(.23,.65,.76)*(1.-dark*.84);
-      outgoingLight=mix(outgoingLight,glint,fres*.58);
-      outgoingLight += (smoothstep(2.56,3.,wave)*.26+wave*.006)*(1.-dark*.73);
-      #include <opaque_fragment>
-    `)
-  }
-  {
-    const [x,y,z,w,d]=[0,-1.9,riverBank+250,2400,503]
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,d),m)
-    mesh.rotation.x=-pi/2;mesh.position.set(x,y,z);mesh.receiveShadow=true
-    a.scene.add(mesh)
-  }
+  const river=riverSurface(a,mobile)
   const rand=random(261)
   for(let i=0;i<145;i++){
     const t=rand()*2*pi
@@ -234,7 +215,7 @@ function water(a:Art,mobile:boolean){
   a.rod([570,96,68],[570,103,68],.65,'#ad8542')
   a.part('rock',570,1,68,190,92,202,'#497353')
   boardwalk(a)
-  return (time:number,period:number)=>{tick.value=time;night.value=period===2?1:0;lake(time,period)}
+  return (time:number,period:number)=>{river(time,period);lake(time,period)}
 }
 
 function lookout(a:Art){
@@ -371,7 +352,11 @@ function sports(a:Art){
   }))
 }
 export function landscape(a:Art,mobile:boolean){
-  groundMesh(a,mobile);woods(a);details(a);sports(a)
-  const surface=water(a,mobile),traffic=waterfront(a)
-  return (time:number,period:number)=>{surface(time,period);traffic(time)}
+  groundMesh(a,mobile)
+  const canopy=woods(a),season=heritageTrees(a,canopy)
+  details(a);sports(a);bridgeGallery(a)
+  const surface=water(a,mobile),traffic=waterfront(a,canopy)
+  return (time:number,period:number,climate:string,boats?:Point[])=>{
+    season(climate);surface(time,period);traffic(time,climate,boats)
+  }
 }

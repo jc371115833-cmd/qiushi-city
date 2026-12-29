@@ -137,11 +137,10 @@ test('预留校区没有假入口，注册真实链接后沿用同一张卡和�
   const links=[{id:'yuquan',name:'玉泉校区',href:'?campus=yuquan'}]
   const draft=destinations(links,true)
   assert.equal(draft.find(c=>c.id==='yuquan')?.href,links[0].href)
-  for(const id of ['zhoushan','xixi','huajiachi','zhijiang','yiwu']){
+  for(const id of ['zhoushan','xixi','huajiachi','zhijiang','yiwu','haining']){
     assert.equal(draft.find(c=>c.id===id)?.state,'web')
   }
   const ids=draft.map(c=>c.id)
-  assert.ok(!ids.includes('haining'))
   assert.equal(draft.find(c=>c.id==='zijingang')?.state,'planned')
   assert.equal(new Set(ids).size,draft.length)
   for(const [i,{name,id,state,href}] of draft.entries()){

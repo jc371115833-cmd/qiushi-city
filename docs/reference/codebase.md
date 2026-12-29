@@ -16,8 +16,9 @@
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
 | [game/areas/huajiachi/](../../game/areas/huajiachi/) | [华家池入口](../../game/areas/huajiachi/src/main.js)、[沿湖地标](../../game/areas/huajiachi/src/huajiachi.js)、[寻荷手记](../../game/ui/notebook/adventures.js)与[蜻蜓点水](../../game/areas/huajiachi/src/games.js)。见[华家池校核](../map/huajiachi.md) |
-| [game/areas/zhijiang/](../../game/areas/zhijiang/) | [之江入口](../../game/areas/zhijiang/src/main.ts)、[山地路网](../../game/areas/zhijiang/src/route.ts)、[手记](../../game/areas/zhijiang/src/journal.ts)、[放映镜头](../../game/areas/zhijiang/src/cinema.ts)和[地图校核](../map/zhijiang.md) |
-| [game/areas/yiwu/](../../game/areas/yiwu/) | [义乌入口](../../game/areas/yiwu/src/main.js)、[双语界面](../../game/areas/yiwu/src/language.js)、[四城来信](../../game/areas/yiwu/src/letters.js)、[建筑](../../game/areas/yiwu/src/district.js)和[地图校核](../map/yiwu.md) |
+| [game/areas/zhijiang/](../../game/areas/zhijiang/) | [之江入口](../../game/areas/zhijiang/src/main.ts)、[山地路网](../../game/areas/zhijiang/src/route.ts)、[手记](../../game/areas/zhijiang/src/journal.ts)、[放映镜头](../../game/areas/zhijiang/src/cinema.ts)、[叶拓](../../game/areas/zhijiang/src/leaf-book.ts)、[巡桥](../../game/areas/zhijiang/src/voyage.ts)和[地图校核](../map/zhijiang.md) |
+| [game/areas/yiwu/](../../game/areas/yiwu/) | [义乌入口](../../game/areas/yiwu/src/main.js)、[双语界面](../../game/areas/yiwu/src/language.js)、[四城来信](../../game/areas/yiwu/src/letters.js)、[风筝](../../game/areas/yiwu/src/kiteFlight.js)、[建筑](../../game/areas/yiwu/src/district.js)和[地图校核](../map/yiwu.md) |
+| [game/areas/haining/](../../game/areas/haining/) | [海宁入口](../../game/areas/haining/src/main.js)、[可走地面](../../game/areas/haining/src/ground.js)、[灯影](../../game/areas/haining/src/light.js)和[地图校核](../map/haining.md) |
 | [game/tests/](../../game/tests/) 与 [game/tools/](../../game/tools/) | 公共测试、[跨区往返](../../game/tests/campus-trip.mjs)、构建、打包与文档校验。区域内的 `tests/` 与 `tools/` 存放各自的模拟测试、浏览器用例和专用工具。命令见[测试指南](../how-to/testing.md) |
 | [deploy/](../../deploy/) | 静态站点的容器模板、代理示例和发布工具。[analytics/](../../deploy/analytics/) 是独立的可选统计服务 |
 | [docs/](../README.md) 与 [.github/](../../.github/) | 文档索引、地图依据和项目图片，以及协作模板和 CI 工作流 |
@@ -50,7 +51,7 @@
 默认构建可独立运行。统计启用后，访问、进入校园和前台时长由 [main.ts](../../game/areas/yuquan/src/main.ts) 与 [analytics.ts](../../game/platform/analytics.ts) 记录。地标和委托沿 `Game` → [事件类型](../../game/areas/yuquan/src/state.ts)（`place`、`jobState`）→ `events()` 传递。不要在模拟循环里直接发网络请求。
 
 - 客户端只向同源 `/_qiushi` 上报。[接收服务](../../deploy/analytics/server.mjs)负责请求和权限，[活动库](../../deploy/analytics/activity.mjs)负责校验、去重和聚合，[报表](../../deploy/analytics/dashboard.html)呈现结果。统计库不承担存档恢复。
-- 上报校区 ID 与区内编号。玉泉地标用 `PLACES` 下标，委托用 `JobId`。舟山用 [stops](../../game/areas/zhoushan/src/locations.js) 下标（平面距离小于 12 米时只记最近一处）、[舟山委托](../../game/areas/zhoushan/src/missionJournal.js)的字符串 ID 和独立 [kayak](../../game/areas/zhoushan/src/kayakHud.js) 计时。接取六门挑战后，划艇结果只计入对应委托。[西溪](../../game/areas/xixi/tools/labels.ts)和[华家池](../../game/areas/huajiachi/tools/labels.ts)各登记十处地点，同样只记 12 米以内最近的一处。两区的手记成绩保存在本地，未列入统计活动。[之江](../../game/areas/zhijiang/tools/labels.ts)登记 26 处地点、校时和骑行，[义乌](../../game/areas/yiwu/tools/labels.ts)登记 17 处地点。语言、来信、印章和借版内容仅存本地。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
+- 上报校区 ID 与区内编号。玉泉地标用 `PLACES` 下标，委托用 `JobId`。舟山用 [stops](../../game/areas/zhoushan/src/locations.js) 下标（平面距离小于 12 米时只记最近一处）、[舟山委托](../../game/areas/zhoushan/src/missionJournal.js)的字符串 ID 和独立 [kayak](../../game/areas/zhoushan/src/kayakHud.js) 计时。接取六门挑战后，划艇结果只计入对应委托。[西溪](../../game/areas/xixi/tools/labels.ts)和[华家池](../../game/areas/huajiachi/tools/labels.ts)各登记十处地点，同样只记 12 米以内最近的一处。两区的手记成绩保存在本地，未列入统计活动。[之江](../../game/areas/zhijiang/tools/labels.ts)登记 29 处地点、校时和骑行，[义乌](../../game/areas/yiwu/tools/labels.ts)和海宁各登记 17 处地点。语言、来信、印章、拼景方向、航迹、借版和灯影成绩仅存本地。新增、改名或更改显示标题后，在 `game/` 执行 `npm run analytics:labels`，由[名称表工具](../../game/tools/analytics-labels.ts)从同一版本生成 `deploy/analytics/labels.json`。部署统计服务时用新名称表重建镜像。不要手改生成文件或把它、运行凭据、数据库加入版本库。
 - 变更事件时运行[统计与隐私专项](../how-to/testing.md#统计与隐私)，核对[指标与隐私](../how-to/deploy.md#指标与隐私)。在已有站点更新两端时要能处理仍在运行的旧页面。
 
 ## 存档兼容
@@ -64,7 +65,7 @@
 | `keys`、`camera`、`clock`、`autoTime`、`weather`、`season`、`sensitivity`、`volume`、`music` | 镜头在世界档为跟随 0、第一人称 1、远景 2。玉泉在入口换算原来的 0、2、1。自动时钟在保存点采样，点灯临时入夜不写入 |
 | `journey` | [mergeJourney](../../game/gameplay/journey.ts) 合并到访、试驾、收藏及印章。时间取最快，分数取最高。下坡赛先比讲义页数，再比对应局用时。只汇总成绩与索引，照片和回放留在本区 |
 
-[档案测试](../../game/tests/profile.test.ts)覆盖多窗口、旧档和不可写状态。[旅行测试](../../game/tests/world-trip.mjs)检查换区、取消、写入失败、照片与手记。[六校旅行](../../game/tests/campus-exchange.mjs)还检查之江存点、校时、义乌语言与护照。回退到 v1.6.0 时保留所有键。旧版看不到新印章，仍可读取各区旧键。
+[档案测试](../../game/tests/profile.test.ts)覆盖多窗口、旧档和不可写状态。[旅行测试](../../game/tests/world-trip.mjs)检查换区、取消、写入失败、照片与手记。[跨校往返](../../game/tests/campus-exchange.mjs)还检查自定义脸型、之江存点、校时、义乌语言与护照。回退到 v1.6.0 时保留所有键。旧版看不到新印章，仍可读取各区旧键。
 
 标题菜单单独存储 `qiushi.last-area.1`，值为最后实际进入的校区标识。未登记的标识、当前校区与单文件版都不显示跨区续玩入口。删除这一个偏好不会删除游戏进度。
 
@@ -78,9 +79,13 @@
 
 西溪与华家池保留兼容旧版的造型编号，出生锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
 
-之江用 [zhijiang.journal.1](../../game/areas/zhijiang/src/journal.ts) 保存出生点、自定存点、校时、骑行、复拍、山居、借版、压印与放映筹备。保留预览版三色编号。松青、朱砂和靛蓝分别对应公共衣柜的松风、枫叶红和求是蓝。之江只汇总有效的收藏编号和骑行纪录，临时观光车、借入的图版和个人坐标不跨区。
+之江用 [zhijiang.journal.1](../../game/areas/zhijiang/src/journal.ts) 保存出生点、自定存点、校时、骑行、复拍、山居、借版、压印与放映筹备。可选的 `leaves` 只收 `sweetgum` 和 `camphor` 两项，不保存笔迹。读到落在新树干内的旧存点时，移到旁边的安全位置，保留视角。可选的 [voyage](../../game/areas/zhijiang/src/voyage.ts) 记录最快完航的秒数、里程、桥孔和最多 180 个游戏坐标点。`surveyed` 至多保存 16 个成功靠泊的桥孔编号。读到旧档或损坏的航迹时，其他记录照常读取。保留预览版三色编号。松青、朱砂和靛蓝分别对应公共衣柜的松风、枫叶红和求是蓝。之江只汇总有效的收藏编号和骑行纪录，临时观光车、借入的图版和个人坐标不跨区。
 
-[义乌](../../game/areas/yiwu/README.md#存档兼容)保留 `yiwu.explorer.3` 的出生点和旧造型，`yiwu.adventure.1` 保存语种、护照、分数与回信。正式成绩和关联回信进入履历，自由练习不影响「四城笔友」。原四校接力与「诗与荷」的条件保持不变。
+[义乌](../../game/areas/yiwu/README.md#存档兼容)保留 `yiwu.explorer.3` 的出生点和旧造型，`yiwu.adventure.1` 保存语种、护照、分数与回信。正式成绩和关联回信进入履历，自由练习不影响「四城笔友」。[四城风筝会](../../game/areas/yiwu/src/kiteRules.js)另用 `yiwu.kites.1` 保存 `bridge`、`shore`、`tower` 三处的最高分，每项 0 至 100 分。旧档不必转换。原四校接力与「诗与荷」的条件保持不变。
+
+[海宁](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存出发点、到访、个人存点和灯影三站的最高分。按启尔桥、钟楼、惟学书院的顺序读取 `best`，40 到 100 之间且为 4 的倍数才是正式成绩。零表示未完成。其他区域只读取有效的最高分。
+
+[七校拼景](../../game/gameplay/postcards.ts)按有效任务与收集记录决定上色。独立键 `qiushi.postcards.1` 只存所选时段和晨光、晚霞、夜色三套环线各七块景片的方向，按校区 ID 读取 0 至 5 的整数。逐块回退异常值，重新计算连通性和可下载状态。没有七张可达地图时隐藏入口。跨页冲突优先保留另一页的拼景，禁用存储时仅在当前标签页继续。见[拼景回归](../../game/tests/postcards.test.ts)。
 
 玉泉的 [save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
 

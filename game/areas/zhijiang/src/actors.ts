@@ -9,6 +9,7 @@ import {loadPortraits,updatePortrait} from '../../../engine/avatar/faces.js'
 import type {Profile} from '../../../gameplay/profile'
 import {ground,dist,track,walkers,type Point} from './campus'
 import {runnerAt,runners} from './track'
+import {bankRunner} from './river-route'
 import type {Game} from './game'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
@@ -76,16 +77,24 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     let n=0
     // Reuse the walking rig pool. The western sports field and the busy
     // paths around the clock tower are never simultaneously in view.
-    if(!g.room&&dist(g,track)<116)for(const r of runners){
-      const {x,z,yaw,distance}=runnerAt(r,time)
+    const runner=(x:number,y:number,z:number,yaw:number,distance:number,phase:number)=>{
       const {root,mixer,walk,run,bag,hat}=crowd[n++]
       root.visible=true;bag.visible=false;hat.visible=n===2
-      root.position.set(x,ground(x,z)+.035,z);root.rotation.y=yaw
+      root.position.set(x,y+.035,z);root.rotation.y=yaw
       walk.setEffectiveWeight(0);run.setEffectiveWeight(1)
-      run.time=run.getClip().duration*((distance/3.12+r.phase)%1)
+      run.time=run.getClip().duration*((distance/3.12+phase)%1)
       mixer.update(dt)
     }
-    for(const {a,b} of walkers){
+    if(g.voyage){
+      for(let i=0;i<8&&n<crowd.length;i++){
+        const p=bankRunner(i,g.voyage.elapsed)
+        if(dist(p,g.voyage)<96)runner(p.x,p.y,p.z,p.yaw,p.distance,i*.27)
+      }
+    }else if(!g.room&&dist(g,track)<116)for(const r of runners){
+      const {x,z,yaw,distance}=runnerAt(r,time)
+      runner(x,ground(x,z),z,yaw,distance,r.phase)
+    }
+    if(!g.voyage)for(const {a,b} of walkers){
       const t=(time*1.32/dist(a,b)+Math.abs(a.x)*.214)%2
       const x=a.x+(b.x-a.x)*(1-Math.abs(t-1)),z=a.z+(b.z-a.z)*(1-Math.abs(t-1))
       if(Math.hypot(x-g.x,z-g.z)>60||g.room)continue

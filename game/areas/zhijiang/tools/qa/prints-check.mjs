@@ -18,7 +18,7 @@ async function run(touch){
   const ready=text=>page.locator('#action').filter({hasText:text}).waitFor()
   const start=async()=>{
     await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
-    await click(touch?'#portrait':'#begin')
+    await click(touch?'#portrait-start':'#begin')
   }
   const index=async()=>{
     await click('[data-key="n"]')
@@ -32,7 +32,7 @@ async function run(touch){
   await start()
   if(!touch&&capture){
     for(let i=0;i<3;i++){
-      if(i){await key('k');await click('.qw-body button:text-is("出生点")');await click('#looks button:nth-child('+(i+1)+')');await click('#begin')}
+      if(i){await key('k');await page.getByRole('button',{name:'出生点',exact:true}).click();await click('#looks [data-look="'+[1,6,3][i]+'"]');await click('#begin')}
       await page.waitForTimeout(380)
       await photo('coat'+i)
     }

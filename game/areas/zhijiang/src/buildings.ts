@@ -477,7 +477,8 @@ function hall(a:Art,b:Building){
     }
     f.box(0,h+.24,.1,12,.48,.89,sand)
     pediment(a,x,y+h+.27,front-.45,12,2.17,.63,'#ad6548')
-    a.box(x,y+h-.1,z,w+.6,.2,d+.6,slate)
+    // The stepped entry gable projects in front of the library's hip roof.
+    roof(a,{...b,w:w-1.04,d:d-1.34},y+h,3.48,'#843f30')
     for(const s of [-1,1]){
       a.box(x+3*s,y+h+1.34,front,6.64,.51,.85,sand,a.stone,tilt(0,-s*.35))
       a.part('orb',x+5.7*s,y+2.25,front+1,.72,.72,.72,cream,a.lantern)

@@ -21,15 +21,17 @@
 
 ## 多校区变更
 
-修改标题、摇杆、地图、暂停或键位时，运行 `npm run test:interface`。[四校界面回归](../../game/tests/interface.mjs)用同一流程打开四校，模拟竖持手机默认横屏，检查地图楼宇和车辆、零结果搜索与键盘选点、旅行入口、暂停菜单和返回标题。调试时可在命令末尾追加 `-- zhoushan xixi` 限定校区。完整发布测试会在成品上重跑。
+修改标题、摇杆、地图、暂停或键位时，运行 `npm run test:interface`。[各校界面回归](../../game/tests/interface.mjs)逐一打开已登记校区，模拟竖持手机默认横屏，检查地图楼宇和车辆、零结果搜索与键盘选点、旅行入口、暂停菜单和返回标题。调试时可在命令末尾追加 `-- zhoushan xixi` 限定校区。完整发布测试会在成品上重跑。
 
 改入口、平台或构建时，在常规验证外执行 `npm run test:expansion`。[演练脚本](../../game/tools/test-expansion.mjs)在临时目录模拟新增校区，检查预览、独立测试、打包、登记和移除。临时区域加入前和移除后的成品必须逐字节一致。带 `-- --browser` 时还实测校区切换菜单。临时区域不会进入本地 `release/` 或正式词典。具体接入方式见[新增校区](add-area.md)。
 
 改校园手记或通行路线时，分别运行 `npm run test:area -- xixi` 和 `npm run test:area -- huajiachi`，检查直达点、门厅及房间、驾驶与骑行、支线续玩和小游戏规则。运行 `npm run test:browser -- xixi:adventure huajiachi:adventure` 检查三站通关、刷新读档和明信片下载。按[西溪](../../game/areas/xixi/README.md#最短复测)和[华家池](../../game/areas/huajiachi/README.md#最短复测)的路线手动复查触控、夜景和跨校区存档。舟山灯塔另按[登塔路线](../map/zhoushan.md)核对步道、夜间照明与任务结算。
 
-[之江](../../game/areas/zhijiang/README.md#最短复测)用 `npm run test:area -- zhijiang` 核对坡道、26 个地点、楼门、家具、画面构图和旧档。运行 `npm run test:browser -- zhijiang:smoke zhijiang:adventure zhijiang:photos zhijiang:cinema zhijiang:prints` 检查两种键位、骑行、校时、复拍、压印及放映。`zhijiang:cinema` 在本地拦截测试请求，检查影片暂停和继续时活跃计时是否同步。设置 `QIUSHI_SCENERY=1` 可保存机位截图。
+[之江](../../game/areas/zhijiang/README.md#最短复测)用 `npm run test:area -- zhijiang` 核对坡道、29 个地点、楼门、家具、画面构图和旧档。运行 `npm run test:browser -- zhijiang:smoke zhijiang:adventure zhijiang:photos zhijiang:cinema zhijiang:prints zhijiang:grove zhijiang:voyage` 检查两种键位、骑行、校时、复拍、压印、放映、转屏中断叶拓、模型艇过桥与航迹导出。`zhijiang:cinema` 在本地拦截测试请求，检查影片暂停和继续时活跃计时是否同步。设置 `QIUSHI_SCENERY=1` 可保存机位截图。
 
-[义乌](../../game/areas/yiwu/README.md)用 `npm run test:area -- yiwu` 检查校园边界、路网、楼宇、小游戏和跨日时差。运行 `npm run test:browser -- yiwu:adventure` 走完双语护照、四城来信和横竖屏路线。
+[义乌](../../game/areas/yiwu/README.md)用 `npm run test:area -- yiwu` 检查校园边界、路网、楼宇、小游戏和跨日时差。运行 `npm run test:browser -- yiwu:adventure yiwu:kites` 走完双语护照、四城来信、三处风筝台和横竖屏路线。
+
+[海宁](../../game/areas/haining/README.md)用 `npm run test:area -- haining` 检查桥面、书院、站间步行、170 条骑行路线的车身净空与下车位置，以及灯影成绩。用 `npm run test:browser -- haining:smoke` 检查取景、骑行、三站灯影和纪念卡。跨校拼景另用 `node --import tsx --test tests/postcards.test.ts tests/journey.test.ts` 检查旧档、错误分值、错位、换版和多窗口写入。
 
 ## 浏览器实测
 
@@ -44,7 +46,7 @@ npm run test:browser -- --all
 
 默认跑玉泉 `smoke`、`touch`、`landscape`、`end` 和其他已登记 `smoke` 的公开区域。直接指定可用 `npm run test:browser -- yuquan:smoke zhoushan:smoke`。`--list` 只列组名，也可用[专项表](../reference/test-suites.md)挑选场景。`--all` 包含长时间演出、竞速和触控测试。每组单独输出 PASS 或 FAIL，任一失败整轮返回非零。避免多组同时争用同一块显卡。仅重跑失败组时保留首轮结果。
 
-多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。[六校旅行](../../game/tests/campus-exchange.mjs)从窄屏菜单开始，取消一次骑行中出发，在英文版义乌完成一站，经过其他校区再核对角色、天气、之江校时与存点、义乌护照和语言。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。[窄屏点按检查](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验收 480、550、551、568、844 像素宽和旋转视图，实际打开帮助。统计版另核对各校区开关、暂停演出、重新同意后的会话及委托与自由计时的独立记录。六校旅行会检查骑行中止与开始使用同一次计时编号、义乌到访点和上报字段，确保语言和信件留在本地。浏览器仿真通过后仍需单独记录真机体验。
+多校区发布前运行 `npm run release`。[成品验收](../../game/tools/release-test.mjs) 在子路径加载 ZIP。[跨区测试](../../game/tests/campus-trip.mjs)阻塞角色模型请求检查返回入口与键盘，再往返检查照片、服装和出生点，试驾冰蓝跑车并切换驾驶舱。[四校旅行](../../game/tests/world-trip.mjs)用公开界面换装、拍照、调时，验证存储拒绝和取消出发，实玩两地手记，在手机竖持、游戏横屏的条件下通过手记关卡，再后退、前进核对照片与分数。另模拟带缓存标志的页面恢复，核对旧形象选择、未完成任务和艇上状态。是否命中浏览器往返缓存以输出为准。[跨校往返](../../game/tests/campus-exchange.mjs)从窄屏菜单和空白档出发，取消一次骑行中的旅行，复核捏脸、天气、校时、书签与语言。用[玩家操作](../../game/tests/circuit-stops.mjs)完成义乌护照第一站、之江叶拓、舟山观测、西溪拾遗、华家池寻荷、玉泉正门照和海宁灯影。先在六校上色时接好金线，确认不能提前导出。再通过拼景前往海宁，验收三套纪念画。最后导入两张叶拓和三站放鸢成绩，复核「风与叶」。[舟山触屏与容错](../../game/areas/zhoushan/tools/release.mjs) 检查小潮迎新、直达上艇、摇杆加速、失焦解除刹车、退出计时、六门挑战、横竖屏、跨窗口更新、存储不可用、贴图重试以及模块、样式、模型和 WebGL 故障。[窄屏点按检查](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验收 480、550、551、568、844 像素宽和旋转视图，实际打开帮助。统计版另核对各校区开关、暂停演出、重新同意后的会话及委托与自由计时的独立记录。跨校往返会检查骑行中止与开始使用同一次计时编号、义乌到访点和上报字段，确保语言和信件留在本地。浏览器仿真通过后仍需单独记录真机体验。
 
 ## 启动与显示排障
 

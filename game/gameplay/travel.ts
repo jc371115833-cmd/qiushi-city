@@ -10,6 +10,7 @@ export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>={
   xixi:{gate:'天目山路南门',light:'世纪之光',library:'图书馆北楼'},
   huajiachi:{gate:'凯旋路西门',garden:'植物园',island:'和平岛'},
   zhijiang:{gate:'之江正门',clock:'钟楼',library:'之江图书馆',bridge:'情人桥'},
+  haining:{gate:'南门',bridge:'启尔桥',clock:'钟楼',college:'惟学书院'},
   yiwu:{gate:'国际迎新广场',hall:'国际馆',library:'图书馆',tower:'科研楼 C'},
 }
 

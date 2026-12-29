@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { canvasMap, local, PI } from '../../../engine/scene/kit.js'
 import { buildCommons } from './commons.js'
+import { buildingPanel } from './wayfinding.js'
 
 const ink = 0x253f4e
 const brass = 0xc19b62
@@ -121,7 +122,7 @@ function library(f, b) {
   block(0, 22.74, 0, 24.4, 0.3, 24.4, cream)
   block(0, 22.99, 0, 22.9, 0.28, 22.9, kit.glass)
   for (let i = -5; i <= 5; i++) block(i * 2.01, 23.21, 0, 0.17, 0.26, 22.6, 0x3e555d)
-  f.label('图书馆', 'Library', 5.15, d * 0.5 + 3.19, 10.75, 1.91)
+  f.poster(0, 5.15, d * 0.5 + 3.19, 10.75, 1.91, buildingPanel(b))
 }
 
 function libraryFace(f, w, v) {
@@ -143,21 +144,41 @@ function libraryFace(f, w, v) {
   }
 }
 
-// Ring of windows, with arched lower bays and a faceted gold lantern.
-function tower(f, b) {
+// The lake elevation has a tapered gold cap, recessed balcony and a round
+// detail. Use a glazed oculus, not a replica of the college's insignia.
+function tower(f, b, {lamps,arch,rib}) {
   const { block, kit } = f
   const { x, z, w, d } = b
   block(0, 46.5, 0, w - 1, 84.8, d - 1, ink)
   block(0, 11.4, 0, w + 1.7, 1.04, d + 1.7, 0xefdbba)
   block(0, 88.71, 0, w + 1.84, 0.67, d + 1.84, 0xe4be81)
-  for (let i = 0; i < 3; i++) {
-    const width = w * 0.68 - i * 0.59
-    kit.cylinder(x, 89.8 + i * 1.3, z, width - 0.57, width, 1.36, 0xe1d4b5, 8)
+  const edge = Math.cos(PI/8)
+  for (const [y,h,lower,upper,mat] of [
+    [90.9,3.8,17.6,14.4,arch],[92.89,.22,14.55,14.55,rib],
+  ]) {
+    const body = new T.CylinderGeometry(upper/edge,lower/edge,h,8).rotateY(PI/8)
+    kit.grouped(body.translate(x,y,z),mat)
   }
-  kit.cylinder(x, 93.3, z, 18.41, 18.41, 0.47, 0xf2dfc2, 8)
+  const tilt = -Math.atan2(3.2,3.8)
+  for (let n=0;n<8;n++) {
+    const angle = PI*n/4
+    const place = (shape,u,v,mat) => {
+      const [a,c] = local(x,z,angle,u,v)
+      kit.grouped(shape.rotateX(tilt).rotateY(angle).translate(a,90.9,c),mat,false)
+    }
+    for (let i=-4;i<=4;i++) {
+      if (n%4===0 && Math.abs(i)<2) continue
+      place(new T.BoxGeometry(.16,4.97,.21),i*1.45,16.08,lamps)
+    }
+    if (n%4===0) {
+      place(new T.CircleGeometry(1.84,32),0,16.18,rib)
+      place(new T.TorusGeometry(1.89,.19,6,32),0,16.3,lamps)
+      for (let i=0;i<4;i++) place(new T.BoxGeometry(.11,3.56,.09).rotateZ(i*PI/4),0,16.32,lamps)
+    }
+  }
   for (const s of both) block(s * 3.45, 7.54, d * 0.5 + 1.07, 0.21, 1.68, 1.16, brass)
   block(0, 7.54, d * 0.5 + 1.57, 10.16, 2.01, 0.16, ink)
-  f.label(b.name, b.en, 7.54, d * 0.5 + 1.66, 10.1, 1.95)
+  f.poster(0, 7.54, d * 0.5 + 1.66, 10.1, 1.95, buildingPanel(b))
 }
 
 function arches(f, w, v, y, material, count) {
@@ -169,15 +190,24 @@ function arches(f, w, v, y, material, count) {
   }
 }
 
-function towerFace(f, w, v, material) {
+function towerFace(f, w, v, material, lamps) {
   const { block, kit } = f
   const n = 10
   block(0, 7.8, v - 0.29, w - 0.5, 7.43, 0.52, kit.glass)
   arches(f, w, v, 6.4, material, 5)
+  block(0, 88.27, v + .72, w + .8, .22, .32, lamps)
+  block(0, 10.92, v + .69, w + .8, .18, .33, lamps)
   for (let i = 0; i <= n; i++) {
     const span = (w - 0.75) / n
     const x = (i - n / 2) * span
-    if (i % 2 === 0) block(x, 6.78, v + 0.205, 0.76, 5.69, 1.34, cream)
+    if (i % 2 === 0) {
+      block(x, 5.25, v + .205, .83, 2.65, 1.34, cream)
+      block(x, 6.39, v + .28, 1.09, .28, 1.46, brass)
+    } else {
+      for (const s of both) block(x+s*1.34,6.45,v+.11,.12,4.92,.21,ink)
+      block(x,6.42,v+.12,5.4,.16,.27,ink)
+      block(x,8.22,v+.12,.12,3.6,.27,ink)
+    }
     block(x, 50.48, v, 0.51, 77.53, 1.64, kit.stone, 0xf5e5c5)
     block(x - 0.14, 50.48, v + 0.87, 0.22, 77.45, 0.19, brass)
     if (i === n) continue
@@ -194,6 +224,13 @@ function towerFace(f, w, v, material) {
 function upper(f, b, h, rib) {
   const { block, kit } = f
   const { type, w, d } = b
+  if (type === 'admin') {
+    // The three upper floors project over a sheltered red-brick base.
+    block(0, (h+4.15)/2, 0, w+3.16, h-4.15, d+3.16, kit.glass)
+    for (const y of [4.29,h-.06]) block(0, y, 0, w+4.21, .55, d+4.21, cream)
+    block(0, h+.3, 0, w-1.32, .23, d-1.32, 0x606a6e)
+    return
+  }
   if (type === 'market') {
     block(0, 4.8, 0, w + 0.62, 1.32, d + 0.63, kit.stone, 0xe8e0d2)
     block(0, 5.63, 0, w + 0.94, 0.41, d + 0.94, cream)
@@ -250,7 +287,7 @@ function upper(f, b, h, rib) {
     block(0, h + 0.06, 0, w + 0.44, 0.27, d + 0.44, 0x404855)
     return
   }
-  block(0, h + 0.11, 0, w + 1.68, 0.48, d + 1.68, type === 'street' ? rust : cream)
+  block(0, h + 0.11, 0, w + 1.68, 0.48, d + 1.68, type === 'street' ? 0x422f2c : cream)
   block(0, h + 0.38, 0, w + 0.92, 0.14, d + 0.92, 0x637578)
   if (type === 'academy') return
   block(2, h + 1.47, -3, w * 0.26, 2.16, d * 0.32, 0x9eaaa8)
@@ -317,11 +354,68 @@ function brickScreen() {
   return new T.MeshLambertMaterial({ map })
 }
 
+function administrativeFace(f,w,v,h,door) {
+  const {block,kit} = f
+  const piers = Math.round(w/10.4)*2
+  for (let i=0;i<piers;i++) {
+    const span = (w-.58)/piers
+    const u = span*(i-(piers-1)/2)
+    if (door && Math.abs(u)<12) continue
+    for (const side of both) {
+      block(u+span*.347*side,2.03,v+.08,span*.223,4.06,.2,kit.brick,0xbc7057)
+      block(u+span*.218*side,2.03,v+.16,.14,4.06,.24,0x573c33)
+    }
+    block(u,3.73,v+.19,span-.46,.65,.42,0x692d25)
+  }
+  const n = Math.round((w+3)/3.56)
+  const span = (w+3.45)/n
+  for (let i=0;i<=n;i++) {
+    const u = span*(i-n/2)
+    block(u,(h+4.1)/2,v+1.69,.13,h-4.1,.41,0x83909a)
+    for (let j=0;j<3;j++) {
+      const height = (h-4.25)/3
+      const shift = j%2 && i<n ? span*.36 : 0
+      block(u+shift,4.24+(j+.5)*height,v+1.88,.19,height*.88,.34,cream)
+    }
+  }
+  for (let j=1;j<3;j++) {
+    const y = 4.2+j*(h-4.2)/3
+    block(0,y,v+1.7,w+3.74,.18,.31,0x556479)
+    block(0,y+.17,v+1.77,w+3.81,.12,.33,cream)
+  }
+}
+
+// Long recessed ribbons of glass, interrupted by offset bronze screens.
+// The solid ground floor still uses the existing colonnade and room door.
+function galleryFace(f,w,v,h) {
+  const {block} = f
+  const n = Math.round(w/18)
+  const span = (w+1.2)/n
+  for (let i=0;i<n;i++) {
+    const u = span*(i-(n-1)/2)
+    const offset = [0,.82,-.25,.44][i%4]
+    const a = 7.26+offset, b = 12.7-offset*.8
+    for (const [low,high,tint] of [[4.15,a-.7,0x533a33],[a+.7,b-.7,0x76554a],[b+.7,h,0x4a3731]]) {
+      block(u,(low+high)/2,v+.32,span,high-low,.87,tint)
+      block(u,low+.08,v+.63,span,.16,.35,0x392f2d)
+      block(u,high-.06,v+.65,span,.11,.29,0xad7952)
+    }
+    const panels = Math.round(span/2.36)
+    for (let j=0;j<panels;j++) {
+      const x = u + span*((j+.5)/panels-.5)
+      block(x, (4.15+h)/2, v+.12, .15, h-4.15, .36, ink)
+      block(x, (a+b)/2, v+.76, .08, b-a-1.55, .12, 0x573b33)
+    }
+  }
+}
+
 function facade(f, w, v, type, floors, h, materials, door) {
   const { arch, screen, rib } = materials
   const { block, kit } = f
   if (type === 'hall') return
-  if (type === 'tower') return towerFace(f, w, v, arch)
+  if (type === 'admin') return administrativeFace(f,w,v,h,door)
+  if (type === 'street') return galleryFace(f,w,v,h)
+  if (type === 'tower') return towerFace(f, w, v, arch, materials.lamps)
   if (type === 'library') return libraryFace(f, w, v)
   if (type === 'arena') return arenaFace(f, w, v, rib, door)
   if (type === 'market') {
@@ -393,30 +487,28 @@ function facade(f, w, v, type, floors, h, materials, door) {
   }
   for (let j = 1; j < floors; j++) {
     block(0, 4.54 + (j - 1) * (h - 4.15) / (floors - 1), v + 0.31, w + 0.6, 0.55, 0.81, cream)
-    if (type !== 'street') continue
-    for (let i = 0; i < 5; i++)
-      block(0, 4.98 + (j - 1) * (h - 4.15) / (floors - 1) + i * 0.31, v + 0.4, w + 0.81, 0.256, 0.99, rust)
   }
 }
 
 function doorway(f, b) {
-  const { w, d, name, en, type } = b
+  const { w, d, en, type } = b
   const v = d / 2
   const { block, solid } = f
   const span = Math.min(26, w - 1.2)
-  block(0, 4.31, v + 1.36, span, 0.45, 3.54, type === 'street' ? rust : ink)
+  block(0, 4.31, v + 1.36, span, 0.45, 3.54, type === 'street' ? 0x533d35 : ink)
   block(0, 4.57, v + 1.38, span + 0.09, 0.12, 3.56, brass)
   for (const side of both) {
     block(side * (span / 2 - 0.71), 2.13, v + 2.26, 0.38, 4.26, 0.38, ink)
     solid(side * (span / 2 - 0.71), v + 2.26, 0.44, 0.44, 4.26)
   }
   if (['library', 'tower'].includes(type)) return
-  f.label(name, en, 5.11, v + 3.19, Math.max(9, en.length * 0.61), 1.9)
+  f.poster(0, 5.11, v + 3.19, Math.max(10.2, en.length*.61+1.8), type==='hall' ? 1.68 : 1.9, buildingPanel(b))
 }
 
 export function buildDistrict(kit, scene, campus) {
   const entries = []
   const materials = {
+    lamps: new T.MeshPhongMaterial({ color: 0xfffae1, emissive: 0xffbd5c }),
     arch: new T.MeshLambertMaterial({ color: 0xe8d7b5 }),
     rib: new T.MeshLambertMaterial({ color: 0xc0cbd0 }),
     screen: brickScreen(),
@@ -429,7 +521,7 @@ export function buildDistrict(kit, scene, campus) {
     plinth(f, b, height, entries)
     if (type === 'hall') internationalHall(f, b)
     else if (type === 'library') library(f, b)
-    else if (type === 'tower') tower(f, b)
+    else if (type === 'tower') tower(f, b, materials)
     else upper(f, b, cornice, materials.rib)
     for (let i = 0; i < 4; i++) {
       if (extension && i === 2) continue
@@ -457,6 +549,6 @@ export function buildDistrict(kit, scene, campus) {
       wing({ ...b, x, z, kind: null, w: width, d: recess }, true)
     }
   }
-  const commons = buildCommons(kit, scene, campus, frame)
+  const commons = buildCommons(kit, scene, campus, frame, materials.lamps)
   return { entries, commons }
 }

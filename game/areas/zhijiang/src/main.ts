@@ -1,26 +1,28 @@
-import {createPauseDialog} from '../../../ui/pause'
-import {icon} from '../../../ui/icons'
+import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume,rememberArea} from '../../../ui/menu/home'
-import {bindSwitcher} from '../../../platform/switcher'
+import {createPauseDialog} from '../../../ui/pause'
 import {GameDisplay,viewport} from '../../../platform/viewport'
-import {enableStats} from '../../../platform/analytics'
 import {openSlot,type SaveStatus} from '../../../platform/storage'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
 import {keyLabel,setControlScheme} from '../../../engine/controls'
-import {looks} from '../../../engine/avatar/wardrobe.js'
 import {FixedClock} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
-import {dist,places,times,race,type Place} from './campus'
-import {arrivalPoint,mountainTime,starters} from './session'
+import {byId,dist,nearConsole,places,race,type Place} from './campus'
+import {arrivalPoint,mountainTime} from './session'
 import {finish,restore,saveKey} from './journal'
 import {Game} from './game'
 import {atHouse} from './sketches'
+import {nearbyTree} from './grove'
 import {aim,collect,subjects} from './photography'
 import {createView,type Shot} from './view'
-import {panels,get} from './panels'
+import {panels} from './panels'
+import {hillsideHome} from './home'
+import {get,makeHud} from './hud'
 import {campusMap} from './map'
 import {bindInput} from './input'
 import {Cinema,cuts} from './cinema'
+import {helmPanel} from './helm'
+import {recordVoyage} from './voyage'
 
 // One struck bell, with exponentially decaying inharmonic partials.
 function bell(){
@@ -48,40 +50,28 @@ async function launch(){
   const day=mountainTime(game,profile),simulation=new FixedClock()
   setControlScheme(profile.state.keys)
   const display=new GameDisplay(get('stage'))
-  const spawn=get<HTMLSelectElement>('spawn')
-  places.forEach((p,i)=>spawn.add(new Option(String(i+1).padStart(2,'0')+'　'+p.name,p.id)))
-  spawn.value=journal.anchor
-  let picked:number|undefined
-  function select(look:number){
-    get('lookLabel').textContent=looks[look].name
-    get('looks').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(starters[i]===look)))
-  }
-  starters.forEach((look,i)=>{
-    const b=document.createElement('button'),item=looks[look]
-    b.setAttribute('aria-label',item.name);b.style.setProperty('--tint',item.color)
-    b.title=item.name
-    b.onclick=()=>{picked=look;journal.look=i;select(look)}
-    get('looks').append(b)
-  })
-  select(profile.look)
+  const readout=makeHud(game,display.mobile)
   const canvas=get<HTMLCanvasElement>('world')
   const map=campusMap(game,get('mini'))
   const view=await createView(canvas,game,display.mobile,map.guide,profile,day)
   if(document.documentElement.classList.contains('failed'))return
-  bindSwitcher(document.querySelector('[data-switch-area]'))
-  const stats=enableStats(get('help'))
+  const home=hillsideHome(game,profile,{
+    portrait:()=>display.portraitMenu,open:world,full:()=>get('fullscreen').click(),
+    start:(wide,point)=>begin(wide,undefined,point),resume:point=>begin(true,point),
+    preview:map.preview,apply:applyProfile,
+  })
+  const stats=home.stats
   const strike=bell(),chime=()=>strike(profile.state.volume)
   let title=true,low=false,muted=false,toastUntil=0,celebrate=0
   let shot:Shot|undefined
   let previousView=game.view,previousPitch=0
   let centering=false,hideHud=false
-  const input=bindInput(game,()=>!title&&!ui.open&&!menu.active&&!paused.active&&!shot&&!celebrate,act,()=>profile.state.sensitivity)
+  const input=bindInput(game,()=>!title&&!ui.open&&!menu.active&&!pause.active&&!shot&&!celebrate,act,()=>profile.state.sensitivity,notify)
   function resize(){
-    display.resize();input.reset()
+    display.resize();helm.reset()
     view.resize(viewport.width,viewport.height)
     if(!get('shade').hidden&&get('panel').classList.contains('drawing'))observe()
-    get('portrait').hidden=!display.portraitMenu
-    get('begin').textContent=display.portraitMenu?'横屏进入校园':'进入校园'
+    if(title)home.refresh()
   }
   function observe(){
     if(game.near)view.draw(0,performance.now()/1000,'walk',undefined,true,game.near)
@@ -98,7 +88,7 @@ async function launch(){
   function save(){if(!title)checkpoint()}
   function notify(text:string){
     toastUntil=performance.now()+2550
-    get('toast').textContent=text;get('toast').hidden=false
+    get('toast').textContent=text;get('toast').hidden=hideHud
   }
   function stopRace(){
     if(game.checkpoint<0)return
@@ -144,9 +134,26 @@ async function launch(){
     celebrate=3.8;input.reset()
     notify('之江校时完成　·　钟声明信片已收入手记')
   }
+  const helm=helmPanel(game,{
+    reset:input.reset,read:input.helm,photo:()=>view.postcard('钱塘巡桥','walk'),
+    leave(log){
+      simulation.reset()
+      get('hud').hidden=hideHud
+      if(!log)return
+      const record=recordVoyage(journal.voyage,log)
+      if(journal.voyage!==record){journal.voyage=record;save()}
+      view.draw(0,performance.now()/1000,'walk')
+      ui.voyage(log)
+    }
+  })
   const ui=panels(game,map,{
+    sail(span){
+      game.resetMotion();simulation.reset()
+      get('hud').hidden=get('toast').hidden=true
+      helm.start(span)
+    },
     pause(){input.reset();game.resetMotion();get('toast').hidden=true},
-    notify,save,travel,observe,openTravel:()=>world('travel'),
+    notify,save,travel,observe,openTravel:()=>world('travel'),openJournal:()=>world('journal'),
     watch(){
       input.reset()
       get('hud').hidden=true;cinema.hidden=false
@@ -169,6 +176,14 @@ async function launch(){
       notify('穿过金色路标　·　前进加速，左右转向')
     },
     stopRace,ring,
+    ride(index){
+      if(game.riding===index){notify('你已在这辆单车上');return}
+      stopRace()
+      if(game.borrow(index)){
+        applyCamera();profile.ride('bike')
+        notify('已骑上单车 · 留意台阶和狭窄山路')
+      }else notify('此处无法骑行，请选择另一辆单车')
+    },
     tour(){
       stopRace()
       game.startTour()
@@ -211,15 +226,17 @@ async function launch(){
   function applyProfile(){
     view.applyPortrait()
     day.apply();applyCamera()
+    document.documentElement.dataset.sky=profile.state.weather
     setControlScheme(profile.state.keys)
-    if(title&&picked===undefined)select(profile.look)
+    if(title)home.refresh()
     for(const [id,command,label] of [['n','missions','手记'],['h','how','帮助'],['c','character','角色']] as const){
       const button=document.querySelector<HTMLButtonElement>('[data-key="'+id+'"]')!
       button.title=label+' ('+keyLabel(command)+')'
     }
   }
   const menu=createWorldMenu({
-    area:'zhijiang',profile,playing:()=>!title,apply:applyProfile,applyPortrait:view.applyPortrait,
+    area:'zhijiang',profile,apply:applyProfile,applyPortrait:view.applyPortrait,playing:()=>!title,
+    recallKey:scheme=>keyLabel('reset',scheme),
     pause(open){
       input.reset();simulation.reset()
       if(open){get('toast').hidden=true;stats?.update(performance.now(),false)}
@@ -230,61 +247,65 @@ async function launch(){
       if(game.checkpoint>=0)stopRace()
       game.travel(journal.anchor)
     },
-    recallKey:scheme=>keyLabel('reset',scheme),
-    map:()=>ui.locationMenu(),garage:()=>ui.locationMenu(),help:ui.guide,
-    tasks:ui.journal,anchor:titlePage,
+    map:()=>ui.locationMenu(),garage:ui.fleet,help:ui.guide,
+    explore:id=>ui.locationMenu(byId(id),false,'古树寻访'),
+    tasks:ui.journal,anchor:()=>titlePage(true),
   })
-  const paused=createPauseDialog(get('stage'),()=>({
-    place:get('location').textContent??'之江校区',
-    task:{name:get('quest').textContent??'之江手记'},
-  }),id=>{
-    if(id==='exit')titlePage()
-    else if(id==='map')ui.locationMenu()
-    else if(id==='missions')ui.journal()
-    else if(id==='how')ui.guide()
-    else if(id==='garage')world('garage')
-    else if(id==='world.travel')world('travel')
-    else if(id==='world.settings')world('settings')
-    else if(id==='world.journal')world('journal')
-    else if(id==='world.character')world('character')
-  },()=>{
-    day.stage()
-    const local=checkpoint(),shared=profile.save()
-    if(local==='changed'||shared==='changed')return '另一页面更新了档案，请刷新后再试。'
-    return undefined
-  })
-  get('hudPause').innerHTML=icon('pause',18)
   function world(tab:WorldTab){
     day.stage()
     menu.open(tab)
   }
   function suspend(){
-    input.reset();simulation.reset()
+    helm.pause();input.reset();simulation.reset()
     if(title||menu.active)return
     day.stage()
     profile.save()
   }
-  function titlePage(){
+  function titlePage(setup=false){
     if(!title)suspend()
-    stopRace()
-    picked=undefined;hideHud=false
-    select(profile.look)
-    if(!title)stats?.exit(performance.now())
+    hideHud=false
+    stats?.update(performance.now(),false)
     title=true;ui.close();input.reset();game.resetMotion()
-    get('title').hidden=false;get('hud').hidden=true;get('toast').hidden=true
-    get('resume').textContent=game.station?'校时进度已记录　·　下一站 '+game.station.name:
-      journal.complete?'已解锁　·　月轮钟声明信片':''
-    display.leave();resize()
+    get('hud').hidden=true;get('toast').hidden=true
+    display.leave();home.show(setup);resize()
     showStatus(slot.status())
   }
-  function begin(wide:boolean,arrival?:Place){
-    if(!title||ui.open)return
-    get('title').hidden=true;get('hud').hidden=false
+  const pause=createPauseDialog(get('stage'),()=>({
+    place:'之江 · '+get('location').textContent,
+    task:{name:get('quest').querySelector('strong')!.textContent!,detail:game.tour?.caption??game.near?.note},
+    activity:game.checkpoint>=0?[['stop','结束骑行计时','flag']]:
+      game.tour?[['dismount','离开观光车','door']]:[['river','钱塘巡桥','route'],['album','古建复拍','camera']],
+    extras:[['full','全屏','full']],
+  }),id=>{
+    switch(id){
+      case 'map':ui.locationMenu();break
+      case 'garage':ui.fleet();break
+      case 'missions':ui.journal();break
+      case 'how':ui.guide();break
+      case 'exit':titlePage();break
+      case 'stop':stopRace();break
+      case 'dismount':act('f');break
+      case 'river':ui.voyage();break
+      case 'album':ui.album();break
+      case 'full':act('full');break
+      default:if(id.startsWith('world.'))world(id.slice(6) as WorldTab)
+    }
+  },()=>{
+    day.stage()
+    const local=checkpoint(),shared=profile.save()
+    if(local==='changed'||shared==='changed')return '另一页已更新，请刷新后再试。'
+    stopRace();game.travel(journal.anchor)
+    stats?.exit(performance.now())
+    return undefined
+  })
+  function begin(wide:boolean,arrival?:Place,point=byId(journal.anchor)){
+    if(!title||ui.open||menu.active)return
+    get('home').hidden=true;get('hud').hidden=false
+    focusGame(canvas)
+    stopRace()
     title=false;display.enter(wide);resize()
-    if(!arrival)journal.anchor=spawn.value
-    game.travel(arrival?.id??spawn.value)
-    if(picked!==undefined&&profile.choose(picked,profile.face)==='changed')
-      notify('另一页已修改角色，已保留原有档案')
+    if(!arrival)journal.anchor=point.id
+    game.travel(arrival?.id??point.id)
     rememberArea('zhijiang')
     const status=profile.visit()
     profile.refresh()
@@ -304,6 +325,10 @@ async function launch(){
     if(game.atStation)return game.station!.id==='clock'?'敲响钟楼':'拨准旧表'
     if(game.nearDoor)return '进入'+game.nearDoor.name
     if(game.nearBasket)return '定点投篮'
+    if(nearConsole(game))return '钱塘巡桥 · 驾驶模型艇'
+    if(game.near?.id==='gallery')return '月轮桥廊 · 查看航线'
+    const tree=nearbyTree(game)
+    if(tree)return '叶拓 · '+tree.species
     if(game.nearBike>=0)return '骑上单车'
     const house=atHouse(game)
     if(house)return (journal.sketches.includes(house.id)?'查看速写 · ':'速写 · ')+game.near!.name
@@ -327,14 +352,15 @@ async function launch(){
     input.reset()
   }
   function act(key:string){
-    if(menu.active||paused.active)return
+    if(menu.active||pause.active)return
     if(ui.open){if(key==='escape')ui.close();return}
     if(title){
-      if(key==='enter'&&!document.querySelector('button:focus'))begin(true)
+      if(key==='enter'&&!document.querySelector('button:focus'))home.play.click()
       return
     }
     if(celebrate){if(key==='escape')celebrate=0;return}
     if(shot)return
+    if(game.voyage){helm.act(key);return}
     if(game.film){
       const film=game.film
       if(key==='escape'){leaveCinema();return}
@@ -360,13 +386,15 @@ async function launch(){
       case 'h':ui.guide();break
       case 'escape':
         if(hideHud){hideHud=false;break}
-        input.reset();simulation.reset()
-        stats?.update(performance.now(),false)
-        paused.open()
-        break
+        input.reset();simulation.reset();get('toast').hidden=true
+        stats?.update(performance.now(),false);pause.open();break
       case 'c':world('character');break
-      case 'garage':case 'travel':case 'settings':world(key);break
-      case 'hide':hideHud=!hideHud;break
+      case 'garage':ui.fleet();break
+      case 'travel':case 'settings':world(key);break
+      case 'hide':
+        hideHud=!hideHud
+        if(hideHud)get('toast').hidden=true
+        break
       case 'full':get('fullscreen').click();break
       case 'v':case '1':case '2':case '3':
         if(!game.room){
@@ -410,7 +438,7 @@ async function launch(){
         break
       case 'f':{
         const change=game.ride()
-        if(!change)notify(game.onBike?'请移到开阔处再下车':'按 M 打开地图，选择「找车」')
+        if(!change)notify(game.onBike?'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
         else if(change==='aborted')reportRaceExit()
         else if(change==='bike')profile.ride('bike')
         break
@@ -422,6 +450,8 @@ async function launch(){
         else if(game.atStation)ui.clock()
         else if(game.nearDoor)act('b')
         else if(game.nearBasket)ui.basketball()
+        else if(nearConsole(game)||game.near?.id==='gallery')ui.voyage()
+        else if(nearbyTree(game))ui.rubLeaf()
         else if(game.nearBike>=0)act('f')
         else if(atHouse(game))ui.drawHouse()
         else if(game.near)notify(game.near.note)
@@ -430,8 +460,7 @@ async function launch(){
     }
   }
   const cameras=Array.from(get('viewBar').querySelectorAll('button'))
-  const periodSwitch=document.querySelector<HTMLElement>('[data-key="t"]')!
-  const taskText=get('quest').querySelector('span')!
+  const taskText=get('quest').querySelector('strong')!
   function write(el:HTMLElement,s:string){
     if(el.textContent!==s)el.textContent=s
   }
@@ -440,9 +469,15 @@ async function launch(){
     const doorway=room?undefined:game.nearDoor
     write(get('location'),room?game.interior+(game.lower?' · 负一层':' · 一层'):
       doorway?doorway.name+'入口':near?.name??nearestName())
-    get('speed').textContent=inVehicle?Math.round(Math.abs(game.speed)*3.6)+' km/h':''
+    readout(day.hour)
+    get('drive').hidden=!inVehicle
+    get('hud').classList.toggle('driving',inVehicle)
+    if(inVehicle){
+      write(get('speed'),String(Math.round(Math.abs(game.speed)*3.6)))
+      write(get('drive').querySelector<HTMLElement>('.vehicle-name')!,tour?'山路观光车':'单车')
+    }
     get('rideInfo').hidden=!tour
-    if(tour)get('rideInfo').textContent=tour.caption
+    if(tour)write(get('rideInfo'),tour.caption)
     const counter=game.counter
     get('indoor').hidden=!counter
     if(counter){
@@ -453,8 +488,8 @@ async function launch(){
       button.nextElementSibling!.toggleAttribute('hidden',!game.floors)
     }
     get('jump').hidden=!!room||inVehicle&&(!tour?.automatic||tour.arrived)
-    get('jump').textContent=tour?tour.stopped?'继续':'停车':'跳'
-    get('dash').textContent=inVehicle?'加速':'跑'
+    write(get('jump').querySelector('span')!,tour?tour.stopped?'继续':'停车':'跳')
+    write(get('dash').querySelector('span')!,inVehicle?'加速':'跑')
     get('keys').textContent=room?'WASD 移动　拖动转向　'+(game.floors?'L 换层　':'') +keyLabel('buildings')+' 出楼':tour?tour.automatic?'空格 停车 / 继续　Shift 加速　WASD 接管驾驶　2 车内视角':
       'W / S 前进倒车　A / D 转向　E 下车　2 车内视角':game.onBike?
       'W / S 前进倒车　A / D 转向　Shift 加速　'+keyLabel('mount')+' 下车':
@@ -467,7 +502,8 @@ async function launch(){
     }
     get('dash').hidden=!!room
     const label=actionLabel()
-    get('action').textContent=(display.mobile?'':keyLabel(game.inVehicle||label==='骑上单车'?'mount':'interact')+'　')+label
+    write(get('action').querySelector('kbd')!,keyLabel(game.inVehicle||label==='骑上单车'?'mount':'interact'))
+    write(get('action').querySelector('span')!,label)
     get('action').hidden=!label
     map.update()
     const dest=target??station
@@ -483,30 +519,17 @@ async function launch(){
     badge.classList.toggle('guiding',turn!==undefined)
     if(turn!==undefined)badge.style.setProperty('--turn',turn+'rad')
     badge.onclick=()=>act(tour?tour.automatic&&!tour.arrived?' ':'e':game.floors?'l':room?'b':game.goal?'m':'n')
-    write(periodSwitch.querySelector('span')!,times[journal.time])
-    const labelTime=times[journal.time]+' · 点击切换时段，T 打开设置'
-    if(periodSwitch.title!==labelTime){
-      periodSwitch.title=labelTime
-      periodSwitch.setAttribute('aria-label',labelTime)
-      periodSwitch.querySelector('path')!.setAttribute('d',[
-        'M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
-        'M1 17h22M4 21h16M6 17a6 6 0 0 1 12 0M12 3v4M4 7l2 2M18 9l2-2',
-        'M21 14A9.5 9.5 0 1 1 10 3A8.5 8.5 0 0 0 21 14Z M17 3v5m-2.5-2.5h5'
-      ][journal.time])
-    }
   }
   function nearestName(){
     let closest=places[0]
     for(const p of places)if(dist(p,game)<dist(closest,game))closest=p
     return closest.name+'附近'
   }
-  get('begin').onclick=()=>begin(true)
+  get('clock').onclick=()=>act('settings')
   get('leaveLens').onclick=()=>act('escape')
   get('centerLens').onclick=()=>{centering=true}
   get('shutter').onclick=()=>act('p')
   get('changeLight').onclick=()=>act('t')
-  get('portrait').onclick=()=>begin(false)
-  get('help').onclick=ui.guide
   get('fullscreen').hidden=!document.fullscreenEnabled
   get('fullscreen').onclick=()=>void display.toggleFullscreen().catch(()=>notify('浏览器暂不支持全屏'))
   get('minimap').onclick=()=>act('m')
@@ -518,7 +541,7 @@ async function launch(){
   window.addEventListener('storage',()=>showStatus(slot.status()))
   window.addEventListener('pageshow',event=>{
     if(event.persisted){
-      paused.close();profile.refresh();menu.restore();applyProfile()
+      pause.close();profile.refresh();menu.restore();applyProfile()
       input.reset();simulation.reset()
     }
     showStatus(slot.status())
@@ -540,14 +563,20 @@ async function launch(){
     if(document.documentElement.classList.contains('failed'))return
     requestAnimationFrame(render)
     if(document.hidden)return
-    view.sample(now,(now-last)/1000,!title&&!ui.open&&!menu.active&&!paused.active&&!celebrate&&!game.lens&&!game.film)
+    view.sample(now,(now-last)/1000,!title&&!ui.open&&!menu.active&&!pause.active&&!celebrate&&!game.lens&&!game.film&&!game.voyage?.paused)
     if(now-last<(title?42:low?32:0))return
     const dt=Math.min(.1,Math.max(.0001,(now-last)/1000))
     last=now
     if(now>toastUntil)get('toast').hidden=true
-    if(!title)stats?.update(now,!ui.open&&!menu.active&&!paused.active&&!game.film?.paused)
-    if(menu.active||paused.active)return
+    const blocked=menu.active||pause.active
+    if(!title)stats?.update(now,!ui.open&&!blocked&&!game.film?.paused&&!game.voyage?.paused)
+    if(blocked)return
     if(ui.open){ui.update(dt);return}
+    if(game.voyage){
+      helm.step(dt)
+      if(game.voyage)view.draw(game.voyage.paused?0:dt,now/1000,'walk')
+      return
+    }
     if(game.film){
       const movie=game.film
       movie.step(dt)

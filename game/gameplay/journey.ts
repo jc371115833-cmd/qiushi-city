@@ -27,6 +27,7 @@ export function availableVehicles(area:string,j:Journey){
   if(area==='zhoushan')return [...tourers,'kayak']
   if(area==='xixi'||area==='huajiachi'||area==='yiwu')return tourers.slice()
   if(area==='zhijiang')return ['bike','bus']
+  if(area==='haining')return ['bike']
   return []
 }
 
@@ -41,6 +42,7 @@ export const notebooks={
   xixi:['light','academy','library'],
   huajiachi:['garden','wisteria','island'],
   yiwu:['hall','library','tower'],
+  haining:['bridge','clock','college'],
 }
 // The local books keep the images, borrowed plates, practice runs and live
 // state. Only recognised permanent receipts travel with a player.
@@ -49,11 +51,16 @@ const albums={
   sketches:['green','white','lower','villa','grey'],
   prints:['clock','main','library'],
   clips:['main','library','market','post','dining'],
+  leaves:['sweetgum','camphor'],
 }
 const replies=['sw','uz','th']
+const kitePiers=['bridge','shore','tower']
+export const windStops={zhijiang:albums.leaves,yiwu:kitePiers} as const
+const leafStamps=albums.leaves.map(id=>'zhijiang.leaves.'+id)
+const kiteStamps=kitePiers.map(id=>'yiwu.kite.'+id)
 const souvenirs=new Set(['zhijiang.chime',
   ...Object.entries(albums).flatMap(([book,ids])=>ids.map(id=>'zhijiang.'+book+'.'+id)),
-  ...replies.map(id=>'yiwu.reply.'+id)])
+  ...kiteStamps,...replies.map(id=>'yiwu.reply.'+id)])
 
 export type Fields=Record<string,unknown>
 export const fields=(value:unknown):Fields=>value&&typeof value==='object'&&!Array.isArray(value)?value as Fields:{}
@@ -65,10 +72,13 @@ const union=(a:string[],b:string[])=>Array.from(new Set([...a,...b]))
 const validId=(id:string)=>/^[a-z][a-z0-9-]{0,48}$/.test(id)
 const valid=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER
 const points=(n:unknown):n is number=>valid(n)&&Number.isInteger(n)&&n>0&&n<=100
+// Lantern puzzles award 100 points minus four per extra turn, down to 40.
+const stationPoints=(id:string,n:unknown):n is number=>points(n)&&(!id.startsWith('haining.')||n>=40&&n%4===0)
 const hillPages=(n:unknown):n is number=>points(n)&&n<=17
 const timedJobs=new Set([...yuquanJobs.map(id=>'yuquan.'+id),...seaJobs.map(m=>'zhoushan.'+m.id),'zhoushan.paddle','zhijiang.ascent'])
+const usesPractice=(area:string)=>area==='xixi'||area==='huajiachi'
 const scoredStops=new Set(Object.entries(notebooks).flatMap(([area,ids])=>
-  (area==='yiwu'?ids:[...ids,'practice']).map(id=>area+'.'+id)))
+  (usesPractice(area)?[...ids,'practice']:ids).map(id=>area+'.'+id)))
 
 export function readJourney(value?:unknown):Journey{
   const data=fields(value)
@@ -76,7 +86,7 @@ export function readJourney(value?:unknown):Journey{
   for(const [id,v] of Object.entries(fields(data.times)))
     if(timedJobs.has(id)&&valid(v)&&(id.startsWith('yuquan.')||v>0))times[id]=v
   for(const [id,v] of Object.entries(fields(data.scores))){
-    if((scoredStops.has(id)&&points(v))||(id==='yuquan.score'&&valid(v)&&Number.isInteger(v)))scores[id]=v
+    if((scoredStops.has(id)&&stationPoints(id,v))||(id==='yuquan.score'&&valid(v)&&Number.isInteger(v)))scores[id]=v
     if(id==='yuquan.hillPages'&&hillPages(v)&&Object.hasOwn(times,'yuquan.downhill'))scores[id]=v
   }
   return {
@@ -127,6 +137,13 @@ export function localReceipts(get:(key:string)=>string|null|undefined,home=homeR
       if(entries.includes(id))result.collections.push('zhijiang.'+book+'.'+id)
     }
   }
+  // A lit pier means at least three hits out of five. Each hit earns
+  // 16–20 points, so an apparent total such as 61 cannot be a real score.
+  const flight=decode(get('yiwu.kites.1'))
+  kitePiers.forEach((id,i)=>{
+    const score=flight[id]
+    if(points(score)&&score>=48&&score>=16*Math.ceil(score/20))result.collections.push(kiteStamps[i])
+  })
   for(const [area,ids] of Object.entries(notebooks)){
     const {best,practice,replies:letters}=decode(get(area+'.adventure.1'))
     if(Array.isArray(best))for(const [index,id] of ids.entries()){
@@ -135,9 +152,9 @@ export function localReceipts(get:(key:string)=>string|null|undefined,home=homeR
         if(!points(best[index]))break
         if(strings(letters).includes(replies[index]))result.collections.push('yiwu.reply.'+replies[index])
       }
-      if(points(best[index]))result.scores[area+'.'+id]=best[index]
+      if(stationPoints(area+'.'+id,best[index]))result.scores[area+'.'+id]=best[index]
     }
-    if(area!=='yiwu'&&points(practice))result.scores[area+'.practice']=practice
+    if(usesPractice(area)&&points(practice))result.scores[area+'.practice']=practice
   }
   return result
 }
@@ -187,6 +204,12 @@ export function stamp(j:Journey,area:string){
   return true
 }
 
+export function windAndLeaves(j:Journey){
+  const earned=(stamp:string)=>j.collections.includes(stamp)
+  const leaves=leafStamps.map(earned),kites=kiteStamps.map(earned)
+  return {leaves,kites,complete:leaves.every(Boolean)&&kites.every(Boolean)}
+}
+
 export function honours(j:Journey){
   const names:string[]=[]
   if(relay.every(s=>j.visited.includes(s.area)))names.push('四校足迹')
@@ -194,8 +217,12 @@ export function honours(j:Journey){
   if(seaScore(j)===360)names.push('海岛向导')
   if((['xixi','huajiachi'] as const).every(area=>notebooks[area].every(id=>j.scores[area+'.'+id])))names.push('诗与荷')
   if(Object.hasOwn(j.times,'yuquan.finale'))names.push('毕业快乐')
-  if(relay.every(s=>j.visited.includes(s.area))&&j.visited.includes('zhijiang')&&j.visited.includes('yiwu'))names.push('六校足迹')
+  const six=relay.every(s=>j.visited.includes(s.area))&&j.visited.includes('zhijiang')&&j.visited.includes('yiwu')
+  if(six)names.push('六校足迹')
+  if(six&&j.visited.includes('haining'))names.push('七校足迹')
+  if(notebooks.haining.every(id=>j.scores['haining.'+id]))names.push('书院灯影')
   if(j.collections.includes('zhijiang.chime'))names.push('月轮钟声')
   if(notebooks.yiwu.every(id=>j.scores['yiwu.'+id])&&replies.every(id=>j.collections.includes('yiwu.reply.'+id)))names.push('四城笔友')
+  if(windAndLeaves(j).complete)names.push('风与叶')
   return names
 }

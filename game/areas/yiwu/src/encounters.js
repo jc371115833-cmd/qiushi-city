@@ -16,8 +16,15 @@ export function encounters(peds, pos, walls, notify) {
   function pin(el, p, offset, camera) {
     projection.copy(p).addScaledVector(up, offset).project(camera)
     el.hidden = Math.abs(projection.x) > 0.94 || Math.abs(projection.y) > 0.93 || Math.abs(projection.z) > 1
-    el.style.left = 50 * (1 + projection.x) + '%'
-    el.style.top = 50 * (1 - projection.y) + '%'
+    if (el.hidden) return
+    const x = 50 * (1 + projection.x), y = 50 * (1 - projection.y)
+    if (el === hostPin) {
+      el.style.setProperty('--pin-x',x + 'cqw')
+      el.style.top = 'max(38px, ' + y + '%)'
+    } else {
+      el.style.left = x + '%'
+      el.style.top = y + '%'
+    }
   }
   const up = new Vector3(0, 1, 0)
   function begin(kind, yaw) {
@@ -105,7 +112,10 @@ export function encounters(peds, pos, walls, notify) {
       const en = language.english
       const name = host.profile ? host.name + ' · ' + (en ? host.profile.cityEn : host.profile.city)
         : en ? 'Xiaoyi · Welcome team' : '迎新志愿者 · 小义'
-      if (hostPin.lastChild.textContent !== name) hostPin.lastChild.textContent = name
+      if (hostPin.lastChild.textContent !== name) {
+        hostPin.lastChild.textContent = name
+        hostPin.setAttribute('aria-label',tr('与' + name + '交流','Talk to ' + name))
+      }
       pin(hostPin, host.position, camera.aspect < 0.85 ? 1.89 : 2.01, camera)
     }
     const p = clock > 0 ? subject : targetFor(pos, yaw, peds.people, walls)

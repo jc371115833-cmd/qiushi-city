@@ -1,9 +1,13 @@
-海宁校区预览
+海宁国际校区
+
 TanPass 提供校园程序化建模源稿及道路定义，按仓库 MIT 许可贡献。
+求是之城项目贡献者补充书院门廊、通行表面、桥孔石栏、钟楼灯光、导览、灯影活动与纪念卡，采用项目 MIT 许可。
 assets 内三组 1K JPG 来自 ambientCG，采用 CC0 1.0。
 每组包含 Color、NormalDX、Roughness。网页加载时反转法线贴图的绿色通道方向。
 https://ambientcg.com/view?id=Asphalt015
 https://ambientcg.com/view?id=Concrete031
 https://ambientcg.com/view?id=PavingStones036
 https://docs.ambientcg.com/license/
-校园示意图及卫星影像只作位置参考，未随代码分发。
+桥面石纹由程序生成，复用 Concrete031 的法线和粗糙度。公共人物、天空、树木、草地、砖面及引擎署名见游戏许可全文。
+校园示意图、校方公开资料、照片及卫星影像只作校核参考，未随代码分发。
+灯影社、书院灯会、通行范围和快旅站号为游戏设计。

@@ -15,11 +15,17 @@ export interface MapRow{
   seen?:boolean
   distance?:number
   objective?:boolean
+  reference?:boolean
+  number?:string
+  prefix?:string
+  caption?:string
+  title?:string
 }
 interface DirectorySource{
   translate?:(label:string)=>string
   groups:readonly string[]
-  list:(section:Section)=>MapRow[]
+  list:(section:Section,query?:string)=>MapRow[]
+  matchesEntry?:(row:MapRow,query:string)=>boolean
   search:(query:string,group:string)=>MapRow[]
   choose:(row:MapRow)=>void
   position:()=>Position
@@ -96,6 +102,11 @@ export class MapDirectory{
       if(this.visible&&!this.root.contains(e.target as HTMLElement))this.hide()
     },true)
     this.entry.oninput=()=>this.drawList()
+    if(source.matchesEntry)this.entry.onkeydown=e=>{
+      if(e.isComposing||e.keyCode===229||e.key!=='Enter')return
+      e.preventDefault()
+      byId('entryList').querySelector<HTMLButtonElement>('button')?.focus()
+    }
     for(const section of sections)byId(section+'Tab').onclick=()=>this.reset(section)
   }
   reset(section:Section='landmark'){
@@ -118,16 +129,20 @@ export class MapDirectory{
   private details(row:MapRow){
     const p=this.source.position()
     const d=row.distance??Math.hypot(p.x-row.at.x,p.z-row.at.z)
-    return `<i>${icon(row.symbol,18)}</i><span><b>${escapeText(row.name)}${row.seen?icon('check',13):''}</b><small>${escapeText(row.hint)}</small></span><em>${Math.round(d)} m</em>`
+    const number=row.number?`<span class="map-number">${escapeText((row.prefix??'')+row.number)}</span> `:''
+    return `<i>${icon(row.symbol,18)}</i><span><b>${number}${escapeText(row.name)}${row.seen?icon('check',13):''}</b><small>${escapeText(row.hint)}</small></span><em>${Math.round(d)} m</em>`
   }
   private drawList(){
     const {section,source}=this
     const list=byId(container[section])
-    let rows=source.list(section)
-    if(section==='building'&&this.entry.value)rows=rows.filter(row=>matches(row,this.entry.value))
+    let rows=source.list(section,this.entry.value)
+    if(section==='building'&&this.entry.value)rows=rows.filter(row=>(source.matchesEntry??matches)(row,this.entry.value))
     const transfer=source.transfer?' data-map-transfer':''
     list.innerHTML=rows.map((row,i)=>{
-      const attrs=(row.model?` data-model="${escapeText(row.model)}"`:'')+(row.status?` data-status="${escapeText(row.status)}"`:'')
+      const number=row.number?` data-number="${escapeText(row.number)}"`:''
+      const label=row.title?` title="${escapeText(row.title)}"`:''
+      const attrs=number+label+(row.model?` data-model="${escapeText(row.model)}"`:'')+(row.status?` data-status="${escapeText(row.status)}"`:'')
+      if(row.reference)return `<button class="reference" data-row="${i}"${attrs}>${this.details(row)}</button>`
       const button=`<button class="${section==='building'?'enter ':''}${row.objective?'objective':''}" data-row="${i}"${attrs}${transfer}>${this.details(row)}</button>`
       return section==='building'&&source.transfer?`<div>${button}<button class="porch" data-row="${i}" data-map-transfer>${this.label('门口')}</button></div>`:button
     }).join('')||`<div class="find-empty">${this.label('没有匹配的结果')}</div>`
@@ -136,7 +151,7 @@ export class MapDirectory{
       const button=(e.target as HTMLElement).closest('button')
       if(!button?.dataset.row)return
       const row=rows[+button.dataset.row]
-      if(source.transfer)source.transfer(row,button.classList.contains('porch'))
+      if(source.transfer&&!row.reference)source.transfer(row,button.classList.contains('porch'))
       else this.choose(row)
     }
     source.changed?.(section,rows)

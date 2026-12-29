@@ -2,6 +2,9 @@ import * as T from 'three'
 import { canvasMap, local, PI } from '../../../engine/scene/kit.js'
 import { exhibit, destinations, yiwu } from './cities.js'
 import { exchangeSphere } from './earth.js'
+import { buildFestival } from './festival.js'
+import { partners } from './gameRules.js'
+import { trailStuds } from './promenade.js'
 
 const both = [-1, 1]
 const navy = 0x173b4c
@@ -171,12 +174,17 @@ function bridge(kit, deck, lamps) {
     kit.box(x + i - 81.5, y - 0.035, z, 0.982, 0.07, d, i % 5 ? 0x997156 : 0xb08662, 0, undefined, false)
   for (const side of both) {
     const v = z + side * (d / 2 - 0.19)
-    kit.box(x, y + 0.13, v, w, 0.29, 0.38, cream)
-    kit.box(x, y + 1.02, v, w, 0.12, 0.17, navy)
-    kit.obstacle(x, v, w, 0.38, 0, 1.35)
-    for (let i = 1; i <= 4; i++) kit.box(x, y + 0.19 + i * 0.155, v, w, 0.027, 0.025, gold)
+    // Split both the collision wall and its balustrade at the wing.
+    const spans = side < 0 ? [[x,w]] : [[78.5,13],[171.5,129]]
+    for (const [u,width] of spans) {
+      kit.box(u, y + 0.13, v, width, 0.29, 0.38, cream)
+      kit.box(u, y + 1.02, v, width, 0.12, 0.17, navy)
+      kit.obstacle(u, v, width, 0.38, 0, 1.35)
+      for (let i = 1; i <= 4; i++) kit.box(u, y + 0.19 + i * 0.155, v, width, 0.027, 0.025, gold)
+    }
     for (let i = 0; i <= 41; i++) {
       const u = x + i * 4 - 82
+      if (side > 0 && u > 85 && u < 107) continue
       kit.box(u, y + 0.54, v, 0.17, 1.1, 0.22, navy)
       if (i % 4 !== 1) continue
       kit.box(u, y + 1.26, v, 0.28, 0.34, 0.28, lamps)
@@ -220,13 +228,14 @@ function waterside(kit, frame, lamps) {
   }
 }
 
-export function buildCommons(kit, scene, campus, frame) {
-  const lamps = new T.MeshPhongMaterial({ color: 0xfffae1, emissive: 0xffbd5c })
+export function buildCommons(kit, scene, campus, frame, lamps) {
   const rotate = globe(kit, scene)
   welcomeGarden(kit, frame, lamps)
   roadEntry(kit, frame, lamps)
   bridge(kit, campus.decks[0], lamps)
   waterside(kit, frame, lamps)
+  trailStuds(kit,campus.data,lamps)
+  const festival = buildFestival(kit, scene, frame, lamps, campus.data.water)
   // A sheltered walk on the lake side of the central lawn.
   for (const side of both) {
     const x = side * 39
@@ -243,21 +252,28 @@ export function buildCommons(kit, scene, campus, frame) {
     }
   }
   // Bilingual wayfinding on the three passport stops and at each approach.
-  for (const [x, z, a, name, en, color] of [
-    [335, -72.95, PI / 2, '01   迎新同行', 'Welcome desk', jade],
-    [7.9, -22.7, 0, '02   跨城连线', 'Across time zones', 0xbe613f],
-    [206, 70.2, PI, '03   联合光展', 'Joint light exhibition', 0x315a8b],
-    [242, -8, PI / 2, '湖心桥', 'Lake Bridge', jade],
-    [56, 9, -PI / 2, '国际馆', 'International Hall', jade],
-    [-172, -9, -PI / 2, '学生街', 'Student Square', 0xbe613f],
-    [62, 185, PI, '田径场', 'Running Track', 0xbe613f],
+  for (const [x, z, a, slug, color, index] of [
+    [335, -72.95, PI / 2, 'hall', jade, 0],
+    [7.9, -22.7, 0, 'library', 0xbe613f, 1],
+    [206, 70.2, PI, 'tower', 0x315a8b, 2],
+    [242, -8, PI / 2, 'bridge', jade],
+    [56, 9, -PI / 2, 'hall', jade],
+    [-172, -9, -PI / 2, 'street', 0xbe613f],
+    [62, 185, PI, 'track', 0xbe613f],
   ]) {
     const f = frame(kit, x, z, a)
     f.block(0, 1.63, 0, 2.53, 3.26, 0.31, color)
     f.block(0, 3.22, 0, 2.54, 0.12, 0.33, lamps)
     f.solid(0, 0, 2.53, 0.31, 3.3)
-    f.label(name, en, 2.49, 0.171, 2.38, 1.12)
-    f.label('义乌', 'YIWU  ·  ZJU', 0.68, 0.171, 2.38, 0.78, true)
+    const i = campus.stops.findIndex(s=>s[6]===slug)
+    if (index===undefined) {
+      f.label(campus.stops[i][0], campus.stops[i][7], 2.49, .171, 2.38, 1.12)
+      f.label('校园地图 '+String(i+1).padStart(2,'0'), 'Campus map', .68, .171, 2.38, .78, true)
+    } else {
+      const partner = partners[index]
+      f.label('0'+(index+1)+'   '+partner.task, partner.en, 2.49, .171, 2.38, 1.12)
+      f.label(partner.greeting, partner.name+' · '+partner.cityEn, .98, .171, 2.38, 1.24, true)
+    }
   }
   const ribbons = signal.slice(0,3).map((color) => new T.MeshStandardMaterial({ color, emissive: color }))
   kit.box(0, 22.52, -87, 65, 0.21, 56.42, ribbons[1])
@@ -266,7 +282,9 @@ export function buildCommons(kit, scene, campus, frame) {
     kit.box(190 + s * 17.86, 50.04, 82.63, 0.27, 78.26, 0.28, ribbons[2])
   }
   return {
+    festival,
     update(time, night, stamps) {
+      festival.update(time)
       lamps.emissiveIntensity = night ? 1.22 : 0.09
       ribbons.forEach((m, i) => {
         m.emissiveIntensity = stamps[i] ? 1.29 + 0.19 * Math.sin(2 * time) : 0.08

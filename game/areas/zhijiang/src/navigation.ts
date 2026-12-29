@@ -10,6 +10,25 @@ export function pathLength(line:Point[]){
   return sum
 }
 
+// Sample long, straight joins too. The ends of a path may be at the
+// same height even though it crosses a ravine or a stair landing.
+export function reliefProfile(path:Point[]){
+  const samples:{metres:number,height:number}[]=[]
+  let rise=0,fall=0,metres=0
+  for(let i=0;i<path.length;i++){
+    const a=path[i-1]??path[i],b=path[i]
+    const steps=Math.max(1,Math.ceil(dist(a,b)/1.5))
+    for(let j=1;j<=steps;j++){
+      const height=ground(a.x+(b.x-a.x)*j/steps,a.z+(b.z-a.z)*j/steps)
+      const delta=height-(samples.at(-1)?.height??height)
+      rise+=Math.max(delta,0);fall+=Math.max(-delta,0)
+      metres+=Math.hypot(dist(a,b)/steps,delta)
+      samples.push({metres,height})
+    }
+  }
+  return {samples,rise,fall,metres}
+}
+
 // A short straight join lets a walker cut a bend. Check the join against
 // exactly the same obstacles as walking or riding before trimming the route.
 export class Navigation{

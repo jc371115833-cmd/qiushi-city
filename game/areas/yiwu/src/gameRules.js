@@ -193,3 +193,88 @@ export function assist(table) {
   if (i !== undefined) table.tiles[i] = table.goal[i]
   return i
 }
+
+/** One in-memory attempt. Only its actions can advance or score the round.
+ * Changing the language reads the same state, including failed attempts. */
+export function startChallenge(level, round, finish) {
+  let settled = false
+  function award(points) {
+    if (settled) return
+    settled = true
+    finish(points)
+  }
+
+  if (level === 0) {
+    const { letters, cards } = welcomeDesk(round)
+    const sent = new Set(), rejected = new Set()
+    let mistakes = 0
+    return {
+      letters, cards, sent, rejected,
+      choose(id) {
+        if (settled || sent.has(id) || rejected.has(id) || !cards.some(c => c.id === id)) return
+        if (id !== letters[sent.size].id) {
+          rejected.add(id)
+          mistakes++
+          return
+        }
+        sent.add(id)
+        rejected.clear()
+        if (sent.size === letters.length) award(Math.max(40, 100 - mistakes * 10))
+      },
+    }
+  }
+
+  if (level === 1) {
+    const cities = timetable(round)
+    let hour = 12, busy = false, mistakes = 0
+    return {
+      cities,
+      get hour() { return hour },
+      get busy() { return busy },
+      schedule(value) {
+        if (settled || !Number.isInteger(value) || value < 12 || value > 21 || value === hour) return
+        hour = value
+        busy = false
+      },
+      invite() {
+        if (settled) return
+        busy = !cities.every(city => available(hour, city))
+        if (busy) mistakes++
+        else award(Math.max(40, 100 - mistakes * 8))
+      },
+    }
+  }
+
+  const table = lightTable(round)
+  let moves = 0, hints = 0, path = trace(table.tiles)
+  return {
+    tiles: table.tiles,
+    get path() { return path },
+    get moves() { return moves },
+    get hints() { return hints },
+    rotate(i) {
+      if (path.won || !Number.isInteger(i) || !table.tiles[i]) return
+      table.tiles[i] = turn(table.tiles[i])
+      moves++
+      path = trace(table.tiles)
+    },
+    help() {
+      if (path.won || assist(table) === undefined) return
+      hints++
+      path = trace(table.tiles)
+    },
+    launch() {
+      if (path.won) award(Math.max(30, 100 - hints * 6 - Math.max(0, moves - 17)))
+    },
+  }
+}
+
+// Arrow keys stop at the same boundaries as the light paths.
+export function adjacentTile(i, key) {
+  switch (key) {
+    case 'ArrowLeft': return i % 4 === 0 ? i : i - 1
+    case 'ArrowRight': return i % 4 === 3 ? i : i + 1
+    case 'ArrowUp': return i < 4 ? i : i - 4
+    case 'ArrowDown': return i >= 12 ? i : i + 4
+  }
+}

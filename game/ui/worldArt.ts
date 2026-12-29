@@ -30,6 +30,16 @@ const illustrations:Record<string,string>={
     'M81 24a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M74 19v5l4 2 M63 35h22',
     'M22 39v7m9-7v7m9-7v7m9-7v7m51-7v7m9-7v7m9-7v7m9-7v7',
   ].join(' '),
+  haining:[
+    'M5 46Q74 18 143 46 M5 51h138 M22 56h20m25 0h18m20 0h18',
+    // The fifteen openings of Qi'er Bridge rise towards the middle.
+    ...Array.from({length:15},(_,i)=>{
+      const height=12-Math.round((i-7)**2*.22)
+      return `M${8+9*i} 51v-${height}a3 3 0 0 1 6 0v${height}`
+    }),
+    'M89 31V13h20v20 M87 13l12-9 12 9z M105 22a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M99 18v4l3 2',
+    'M18 25l6-10 6 10m-6 0v11m9-13 7-12 7 12m-7 0v9',
+  ].join(' '),
   yiwu:[
     'M5 51h138 M11 51V35h25v16 M15 40h16m-16 5h16 M109 51V14l5-6 6 4 7-4 5 6v37',
     'M114 17v26m6-26v26m7-26v26 M92 27a19 19 0 1 1-38 0 19 19 0 1 1 38 0',

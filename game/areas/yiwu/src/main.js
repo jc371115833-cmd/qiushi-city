@@ -14,12 +14,15 @@ import { runScene } from '../../../ui/roaming/loop.js'
 import { $, notify } from '../../../ui/roaming/widgets.js'
 import { setupMap } from './ui.js'
 import * as roomModel from './rooms.js'
-import { language, bindLanguage, stationName, objectName, tr } from './language.js'
+import { language, bindLanguage, stationName, objectName, daytimeName, tr } from './language.js'
+import { worldEnglish } from '../../../ui/worldEnglish.ts'
 import { openSlot } from '../../../platform/storage.ts'
 import { createPassport } from './gameRules.js'
 import { createAdventures } from './adventures.js'
 import { atExhibit } from './cities.js'
 import { plazaLamp } from './commons.js'
+import { launchNear } from './kiteRules.js'
+import { createKites } from './kiteFlight.js'
 import { createBoost } from '../../../ui/roaming/boost.js'
 import { buildDistrict } from './district.js'
 import { branchGrounds } from './gardens.js'
@@ -105,8 +108,9 @@ async function start() {
   })
   function timeLabels() {
     const { evening, isNight } = day
-    const current = isNight ? tr('夜间', 'Night') : evening ? tr('黄昏', 'Dusk') : tr('晴昼', 'Day')
-    const next = isNight ? tr('晴昼', 'Day') : evening ? tr('夜间', 'Night') : tr('黄昏', 'Dusk')
+    const daylight = daytimeName(profile.state.weather)
+    const current = isNight ? tr('夜间', 'Night') : evening ? tr('黄昏', 'Dusk') : daylight
+    const next = isNight ? daylight : evening ? tr('夜间', 'Night') : tr('黄昏', 'Dusk')
     $('#time span').textContent = current
     $('#time').title = tr('切换至' + next + '，按 T 打开天气设置', 'Switch to ' + next + '. Press T for weather settings.')
     $('#time').setAttribute('aria-label', current + tr('，',', ') + $('#time').title)
@@ -145,6 +149,10 @@ async function start() {
   const shortcuts = {}
   const clock = new FixedClock()
   const recovery = new RecoveryTrail()
+  const kites = createKites({
+    scene, camera, hud, canvas, festival: commons.festival,
+    slot: openSlot(campus.id + '.kites.1'), clear: clearInput,
+  })
   const pos = walker.root.position,
     fly = new T.Vector3(),
     focus = new T.Vector3()
@@ -218,6 +226,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    kites.close()
     clearInput()
     recovery.clear()
     clock.reset()
@@ -301,6 +310,7 @@ async function start() {
       else notify(tr('车旁空间不足，请选择其他车辆', 'No room to board here. Try another vehicle.'))
     },
     campus,
+    kites.best,
   )
   function setPosition(p) {
     clearTraveller()
@@ -349,6 +359,13 @@ async function start() {
       endPortrait()
       social.cancel()
       missions.letters()
+      return
+    }
+    const course = !room && launchNear(pos)
+    if (course) {
+      endPortrait()
+      social.cancel()
+      kites.open(course)
       return
     }
     if (room) visit(room.e, 'outside')
@@ -407,11 +424,12 @@ async function start() {
       }
       else if (room) label = tr('回到楼外', 'Go outside')
       else if (atExhibit(pos)) label = tr('看四城来信','City letters')
+      else if (launchNear(pos)) label = tr('放风筝','Fly a kite')
       else if (near) label = tr('进入','Enter ') + objectName(near)
     }
     const pair = mode !== 2 && room?.e.half > 10
     const side = pair && room.z < -5 && Math.abs(room.x) > 2.3 ? Number(room.x > 0) : -1
-    const key = language.code + getControlScheme() + label + vehicle + (room?.e.kind || '') + side
+    const key = language.code + getControlScheme() + label + vehicle + (pair ? room.e.id : '-') + ':' + side
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', speaking)
@@ -422,7 +440,9 @@ async function start() {
     rooms.forEach((btn, i) => {
       btn.hidden = !pair
       if (pair) {
-        btn.querySelector('span').textContent = roomLabels(room.e.kind)[i]
+        const name = roomLabels(room.e.kind)[i]
+        btn.querySelector('span').textContent = name
+        btn.setAttribute('aria-label', roomModel.doorNumbers[i] + ' · ' + name)
         btn.setAttribute('aria-pressed', i === side)
       }
     })
@@ -449,7 +469,11 @@ async function start() {
   }
   jumpButton.onclick = takeOff
   const pointers = scenePointers({
-    canvas, stick: $('#joystick'), active, walk: () => true, mouse: { enabled: () => !selfie, notify },
+    canvas, stick: $('#joystick'), active, walk: () => true,
+    mouse: {
+      enabled: () => !selfie && !kites.active,
+      notify: message => notify(language.english ? worldEnglish(message) : message),
+    },
     zoom: delta => zoom(delta * 0.00125),
     turn(dx, dy) {
       if (selfie) {
@@ -545,6 +569,13 @@ async function start() {
   function update(dt, time, playing) {
     day.tick(playing ? dt : 0, false)
     const { evening, isNight } = day
+    if (kites.active) {
+      kites.update(dt)
+      commons.update(time, isNight, missions.stamps)
+      waterUpdate(time, camera)
+      day.draw(dt, camera, false, false)
+      return
+    }
     const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
     let u = axes.x, v = axes.forward
     if (!playing || patrol.stopped) {
@@ -661,6 +692,7 @@ async function start() {
     }
     basketball.step(dt, yaw, bodyAngle, speed)
     refreshAction()
+    kites.guide(pos,yaw,playing && !vehicle && !room && !selfie && !basketball.playing && mode !== 2 && !patrol.active)
     const target = mode === 2 ? fly : pos
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
@@ -869,7 +901,7 @@ async function start() {
     mountTarget: () => {
       if (getControlScheme() !== 'legacy' || basketball.playing) return false
       rides.refresh(pos, mode, room)
-      return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.guide(pos) && !atExhibit(pos) && !near && !room
+      return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.guide(pos) && !atExhibit(pos) && !launchNear(pos) && !near && !room
     },
     intercept: (command) => {
       if (command === 'escape' && (selfie || hud.classList.contains('off'))) {
@@ -904,7 +936,7 @@ async function start() {
   $('#shot').onclick = () => apply('photo')
   const session = campusSession({
     area, anchors, profile, spawn, missions, shortcuts, apply, day, stats,
-    english,
+    english, explore: id => map.showLandmark(stops.findIndex(pt => pt[6] === id)),
     clock, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map,
     // The guided passport tour resumes from its checkpoint after a trip.
     activity: () => basketball.playing ? tr('篮球将归还球场。', 'The ball will return to the court.') : undefined,

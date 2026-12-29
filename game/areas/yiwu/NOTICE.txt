@@ -1,6 +1,6 @@
 一带一路国际医学院 · International School of Medicine, Zhejiang University · Yiwu
 校区贡献者 ljy6978，https://github.com/jc371115833-cmd/qiushi-city/pull/9
-本区由求是之城项目组维护。义乌的建筑、校园布置、双语导视、地球图标、护照游戏与文档按项目 MIT 许可提供。
+本区由求是之城项目组维护。义乌的建筑、校园布置、湖面效果、环湖跑道、双语导视、四城展板、地球图标、跨校纪念画「风与叶」、护照游戏与文档按项目 MIT 许可提供。
 本区复用求是之城的共用角色、头像、纹理、载具、运动与场景模块。校园漫游原作及角色改编贡献来自 sadlywo。
 原作者与项目 https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e
 校园相对布局及建筑造型参考浙江大学“一带一路”国际医学院公开校园图、图文和浙大 E 校园。
@@ -8,7 +8,8 @@ https://gjyxy.zju.edu.cn/89489/list.htm
 https://ism.zju.edu.cn/88855/list.htm
 https://map.zju.edu.cn/index.html
 未分发校方校园图和原始照片。校区布局独立手工建模。
-迎新地球和四城来信的陆地轮廓简化自 Natural Earth 1:110m Land 公共领域数据。
+四城风筝会的三处放飞台、风筝图样、翼面、尾带、风环和飞行控制由项目组以代码原创，按项目 MIT 许可提供。各城市伙伴的故事、图样和活动现场属于游戏虚构。
+迎新地球、国际馆四城展板和四城来信的陆地轮廓简化自 Natural Earth 1:110m Land 公共领域数据。
 Made with Natural Earth. Public domain. https://www.naturalearthdata.com/about/terms-of-use/
 https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson
 角色、活动、广场旗帜、地球装置、交流护照及纪念卡均为虚构游戏内容，与真实证件或校方活动无关。
