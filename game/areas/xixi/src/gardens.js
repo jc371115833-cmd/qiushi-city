@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roadSurface } from '../../../platform/atmosphere.ts'
 import { canvasMap, local, masonry, random, texture } from './kit.js'
 import { createWater, inside, makeSurfaceIndex } from './grounds.js'
 import { forestMaterial } from './forest.js'
@@ -120,6 +121,8 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
   const lawn = flat(new T.Color(0.6, 1, 0.42), texture('leafy_grass', 5.7))
   const walk = flat(new T.Color(1.73, 1.73, 1.59), texture('pavement_01', 3.2))
   const asphalt = flat(0x86888a, texture('asphalt_04', 6.2))
+  roadSurface(walk)
+  roadSurface(asphalt)
   const curb = flat(0xb6b4a9),
     paint = flat(0xeae9da)
   function slab(g, mat, record = true) {

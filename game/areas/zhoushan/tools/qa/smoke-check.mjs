@@ -18,7 +18,12 @@ try{
   await page.locator('#personal').tap()
   await page.locator('#start[open]').waitFor()
   assert.equal(await page.locator('#start [data-switch-area]').isVisible(),true)
-  assert.equal(await page.locator('#loading [data-destination]').first().evaluate(a=>a.href),base+'index.html')
+  assert.equal(await page.locator('#loading [data-destination=yuquan]').evaluate(a=>a.href),base+'index.html?campus=yuquan')
+  if(await page.locator('#loading [data-destination]').count()>1){
+    await page.locator('#start [data-switch-area]').tap()
+    assert.equal(await page.locator('[data-area-picker][open] [data-lobby]').evaluate(a=>a.href),base+'index.html#campuses')
+    await page.locator('[data-area-picker][open] button').tap()
+  }
   assert.ok(!requests.some(r=>r.includes('/areas/yuquan/')))
   assert.deepEqual(errors,[])
   console.log('舟山直达、横屏、计时、返岸、选角与切换入口通过')

@@ -7,7 +7,7 @@
 | 路径 | 维护内容 |
 | --- | --- |
 | [game/](../../game/) | npm 工作目录。[package.json](../../game/package.json) 记录版本、引擎与脚本，[锁文件](../../game/package-lock.json) 固定依赖。[areas.json](../../game/areas.json) 确定正式入口，新增区域按[接入指南](../how-to/add-area.md)操作 |
-| [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
+| [game/platform/](../../game/platform/) | 共用的[启动恢复](../../game/platform/boot.js)、[校区切换](../../game/platform/switcher.ts)、[视口](../../game/platform/viewport.ts)、[按键识别](../../game/platform/gameKeys.ts)、[全屏与环视](../../game/platform/gameScreen.ts)、[存储](../../game/platform/storage.ts)和[统计客户端](../../game/platform/analytics.ts) |
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/index.html)。 TypeScript、样式、已处理的地图和媒体资源。改模型、功能和数据都从源码开始 |
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、独立 JavaScript 模拟与场景、角色模型和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/areas/xixi/src/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
@@ -60,6 +60,10 @@
 | --- | --- | --- |
 | `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
 | `yuquan.v1.options` | `Options`、`defaults()` | `restore(OPTIONS, defaults())` 读取，`persistOptions()` 返回写入是否成功 |
+| `qiushi.avatar.v1` | [角色参数](../../game/platform/identity.ts) | 保存昵称和造型，不存人脸图片。通过 `openSlot` 检查并发修改，坏数据回到预设 |
+| `qiushi.graphics.v1`、`qiushi.sky.v1` | [画面偏好](../../game/platform/graphics.ts) | 两档画质和入校天气。标准档可自动调节渲染预算。玉泉特有的金秋和春樱仍在本区设置中 |
+
+玉泉的 [校园生活](../../game/areas/yuquan/src/activities/campusLife.ts) 保存在 `yuquan.v1.journal.life`。旧存档缺少该字段时从自由探索开始。故事和校园一日有独立进度，结局与社团用固定字符串记录。原有地点、委托、照片和成就的编号不变。
 
 进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。存储空间不足时，后续写入可重试。设置单独写入，不使用进度的原文比对。
 

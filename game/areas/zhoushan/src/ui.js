@@ -23,6 +23,8 @@ const icons = {
   bird: '<path d="m2 10 10-6 10 6-10 6ZM3 15l9 5 9-5"/>',
   sun: '<circle cx="12" cy="12" r="4.3"/><path d="M2 12h2m16 0h2M12 2v2m0 16v2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   sunset: '<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 2v5m-3-3 3 3 3-3M2 10l2 1m18-1-2 1"/>',
+  rain: '<path d="M5 15a4 4 0 0 1 .2-8A6 6 0 0 1 17 8a3.5 3.5 0 1 1 1 7M8 14l-2 5m6-4-2 6m6-7-2 5"/>',
+  mist: '<path d="M7 5h11M3 9h11m4 0h2M6 13h15M3 17h3m4 0h8M7 21h9"/>',
   camera: '<path d="M3 7h4l2-3h6l2 3h4l1 2v9l-1 2H3l-1-2V9Z"/><circle cx="12" cy="13" r="4"/>',
   full: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.7 2.7 0 1 1 4 2.4Q12 12 12 14m0 3v.2"/>',

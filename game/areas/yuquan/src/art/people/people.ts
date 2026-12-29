@@ -4,8 +4,9 @@ import {holdItem} from './handheld'
 import {openUmbrella} from './umbrella'
 import { makeHead } from './peopleFaces'
 import { clothes, dressArm, dressLeg, dressTorso, type Limb } from './peopleClothes'
-import { Rig, TAU, PI, clamp, sin, cos, max } from './peopleMesh'
+import { Rig, TAU, PI, clamp, sin, cos, max, editFace } from './peopleMesh'
 import type { Group, SkinnedMesh } from 'three'
+import {complexions,dyes,readProfile,type Profile} from '../../../../../platform/identity'
 
 export { createCat } from './peopleCat'
 
@@ -17,7 +18,7 @@ export interface Person {
   rightHand: import('three').Bone
   /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
   pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
-  /** Release only this skeleton. Body geometry and cloth material are pooled. */
+  /** Release the skeleton and any custom geometry. Shared bodies and fabric stay pooled. */
   dispose(): void
 }
 
@@ -46,9 +47,28 @@ function seated(mode: PersonMode) {
   return mode === 'ride' || mode === 'sit' || mode === 'read' || mode === 'ask' || mode === 'listen' || mode === 'bench' || mode === 'dine' || mode === 'scooter' || mode === 'drive'
 }
 
+/** Reuse the rig on slider edits. A different haircut, colour or accessory needs a new mesh. */
+export function updateFace(actor: Person, profile: Profile) {
+  const previous = actor.root.userData.appearance as Profile | undefined
+  if (!previous || previous.base !== profile.base || previous.hair !== profile.hair ||
+      previous.glasses !== profile.glasses || previous.skin !== profile.skin || previous.dye !== profile.dye) return false
+  const mesh = actor.root.children[0] as SkinnedMesh
+  if (!editFace(mesh.geometry, profile)) return false
+  actor.root.userData.appearance = {...profile}
+  return true
+}
+
 /** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
-export function createPerson(seed: number, hero = false, outfit = 0): Person {
+export function createPerson(seed: number, hero = false, outfit = 0, profile:Profile|null=hero?readProfile():null): Person {
   const { person, key } = clothes(seed, hero, outfit)
+  if(hero&&profile){
+    person.profile=profile
+    person.female=profile.base>=2
+    person.skin=Number.parseInt(complexions[profile.skin].slice(1),16)
+    person.hair=Number.parseInt(dyes[profile.dye].slice(1),16)
+    person.style=profile.hair
+    person.glasses=profile.glasses
+  }
   const rig = new Rig()
   const hip = rig.joint('Hips', null, 0, .935)
   const spine = rig.joint('Spine', hip, 0, .993)
@@ -76,7 +96,8 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
       dressArm(s, limb, spine, person)
       dressLeg(s, limb, hip, person)
     }
-  })
+  },!person.profile)
+  if(person.profile)root.userData.appearance={...person.profile}
   if (!hero) {
     const height = (person.female ? .9 : .958) + .033 * sin(seed * 13.4)
     const width = height * (1.02 + .078 * cos(seed * 2.5))
@@ -494,5 +515,9 @@ export function createPerson(seed: number, hero = false, outfit = 0): Person {
   }
   pose('idle', 0)
   state = undefined
-  return { root, rightHand:bones[limbs[0].hand], pose, dispose: () => (root.children[0] as SkinnedMesh).skeleton.dispose() }
+  return { root, rightHand:bones[limbs[0].hand], pose, dispose: () => {
+    const mesh=root.children[0] as SkinnedMesh
+    mesh.skeleton.dispose()
+    if(person.profile)mesh.geometry.dispose()
+  }}
 }

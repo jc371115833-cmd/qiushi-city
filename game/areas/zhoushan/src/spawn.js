@@ -5,6 +5,7 @@ import { faces, defaultFace, updatePortrait } from './faces.js'
 import { $, icon, notify } from './ui.js'
 import { stops } from './locations.js'
 import { openExplorer } from './progress.js'
+import { readProfile } from '../../../platform/identity.ts'
 
 function portrait(walker) {
   const canvas = $('#preview')
@@ -107,9 +108,12 @@ function portrait(walker) {
 
 export function createSpawn(walker, map, handlers) {
   const { profile: pref, save } = openExplorer()
+  const profile = readProfile()
+  const origin = profile && JSON.stringify({ ...profile, name: '' })
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = Number.isInteger(pref.look) && looks[pref.look] ? pref.look : 0,
-    face = Number.isInteger(pref.face) && faces[pref.face] ? pref.face : defaultFace(selected),
+    face = profile && pref.origin !== origin ? profile.base :
+      Number.isInteger(pref.face) && faces[pref.face] ? pref.face : defaultFace(selected),
     anchor = pref.anchor ?? '0'
   let draft,
     choice,
@@ -201,7 +205,7 @@ export function createSpawn(walker, map, handlers) {
     $('#begin').focus({ preventScroll: true })
   }
   function persist() {
-    const result = save({ look: selected, face, anchor, custom })
+    const result = save({ look: selected, face, anchor, custom, ...(origin ? { origin } : {}) })
     if (result === 'ok') return true
     notify(result === 'changed' ? '其他页面更新了存档。请刷新后再保存' : '浏览器未允许保存，本次漫游中仍可使用')
     return false

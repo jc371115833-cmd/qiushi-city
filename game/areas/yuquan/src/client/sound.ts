@@ -2,15 +2,13 @@ import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
 import {jade} from '../world/scenery/jadePond'
 import {abovePad} from '../world/grades'
 import {indoors} from '../world/shelter'
-import breeze from '../audio/garden.mp3'
-import ride from '../audio/summer.mp3'
-import rush from '../audio/rush.mp3'
+import {recording} from '../audio/recordings'
 import type {Game} from '../game'
 import type {Sfx} from '../state'
 import {clamp,sin,cos,heading,lerp,dist,min,max} from '../math'
 type Loop={el:HTMLAudioElement,level:number}
 function track(url:string):Loop{
-  const el=new Audio(url)
+  const el=url?new Audio(url):new Audio()
   el.loop=true;el.volume=0;el.preload='none'
   return {el,level:0}
 }
@@ -26,9 +24,9 @@ export class AudioBus{
   private road?:GainNode
   private skid?:GainNode
   private drizzle?:GainNode
-  private radio=track(ride)
-  private fast=track(rush)
-  private wind=track(breeze)
+  private radio=track(recording('summer'))
+  private fast=track(recording('rush'))
+  private wind=track(recording('garden'))
   private unlocked=false
   private alarm?:{level:GainNode,panner:StereoPannerNode,osc:OscillatorNode,filter:BiquadFilterNode}
   private lastImpact=-1
@@ -68,7 +66,7 @@ export class AudioBus{
     if(this.ctx?.state==='suspended')void this.ctx.resume().catch(()=>{})
     if(this.unlocked)return
     this.unlocked=true
-    for(const t of [this.wind,this.fast,this.radio])void t.el.play().catch(()=>{})
+    for(const t of [this.wind,this.fast,this.radio])if(t.el.src)void t.el.play().catch(()=>{})
   }
   private noiseLoop(hz:number,type:BiquadFilterType){
     const c=this.ctx!,src=c.createBufferSource(),filter=c.createBiquadFilter(),level=c.createGain()
@@ -139,7 +137,7 @@ export class AudioBus{
     this.quiet=quiet
     for(const t of [this.radio,this.fast,this.wind]){
       if(quiet)t.el.pause()
-      else if(this.unlocked)void t.el.play().catch(()=>{})
+      else if(this.unlocked&&t.el.src)void t.el.play().catch(()=>{})
     }
     if(quiet)this.ctx?.suspend().catch(()=>{})
     else this.ctx?.resume().catch(()=>{})

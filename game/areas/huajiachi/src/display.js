@@ -1,10 +1,10 @@
 import * as T from 'three'
+import { graphics, pixelBudget } from '../../../platform/graphics.ts'
 
 // Match Yuquan's automatic pixel budgets. The CSS size of controls and the
 // projection stay independent of the resolution of the WebGL drawing buffer.
 export function pixelRatio(width, height, dpr, mobile) {
-  const budget = mobile ? 1250000 : 2304000
-  return Math.min(dpr || 1, 1.52, Math.sqrt(budget / (width * height)))
+  return pixelBudget(width, height, dpr, mobile, false)
 }
 
 export function resolutionScale(scale, fps, rate) {
@@ -26,7 +26,7 @@ export function createDisplay(canvas, pace, size) {
   let preferred, scale, settle, seconds, frames
   function resize() {
     const { width: w, height: h } = size()
-    preferred = pixelRatio(w, h, devicePixelRatio, mobile)
+    preferred = pixelBudget(w, h, devicePixelRatio, mobile, graphics() === 'high')
     scale = 1
     settle = 2
     frames = seconds = 0
@@ -60,7 +60,7 @@ export function createDisplay(canvas, pace, size) {
   function render() {
     renderer.render(scene, camera)
   }
-  return { scene, camera, mobile, sample, render, resize }
+  return { scene, camera, mobile, sample, render, resize, maxTextureSize: renderer.capabilities.maxTextureSize }
 }
 
 // Geometry is built in batches. Keep the loading manager open between batches

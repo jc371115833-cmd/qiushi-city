@@ -21,6 +21,9 @@ import {RadioClub} from './activities/remote/remote'
 import {Seminar} from './activities/study/seminar'
 import {passMark} from './activities/study/defense'
 import {insideLibrary} from './world/buildings/library'
+import {insideStudy,studyFloor,studyLocal,studyPoint,type StudyHall} from './world/buildings/studyHalls'
+import {studyCourses,studyName} from './world/buildings/studyDesks'
+import {roomSeats,wingAt} from './world/buildings/studyWings'
 import {Climb,isClimb} from './activities/sports/cycling'
 import {Downhill,PAGE_TARGET,rollMap} from './activities/sports/downhill'
 import {guideposts,nearbyGuide} from './navigation/wayfinding'
@@ -36,6 +39,7 @@ import {ParcelRun,PARCEL_TIME,TEA_TIME,atCounter,zoneName,activityLabels,drinks,
 import {TowerWalk,onTower,lakeHeading} from './world/buildings/towerWalk'
 import {Hike} from './activities/sports/hike'
 import {groundY} from './world/relief'
+import {acceptPhoto,countSteps} from './activities/campusLife'
 import {Campus,benchSites} from './world/campus'
 import {Navigator} from './navigation/navigation'
 import {walkGate,transferToTrail} from './navigation/trailMap'
@@ -74,6 +78,8 @@ export class Game{
   readonly rc=new RadioClub(this)
   readonly seminar=new Seminar(this)
   readonly books=new Reading(this)
+  private studyExit?:{x:number,y:number,z:number,yaw:number}
+  get studying(){return this.p.action==='bench'&&!!this.studyExit}
   readonly canteen=new Canteen(this)
   readonly hike=new Hike()
   readonly tower=new TowerWalk()
@@ -88,7 +94,7 @@ export class Game{
   active:Season|null=null
   place=0
   route:V2[]=[]
-  waypoint:(V2&{label:string})|null=null
+  waypoint:(V2&{label:string;life?:boolean})|null=null
   private afterGate:{to:V2,path:V2[]}|null=null
   get walkAfterGate(){
     const to=this.waypoint
@@ -256,7 +262,7 @@ export class Game{
   get canTakeOff(){return this.unlockedFlight||this.brew===5||this.ridgeLaunch||(!this.active&&onTower(this.p))}
   get unlockedFlight(){return !!this.journal.jobs.flight}
   isLocked(j:Job){return j.id==='finale'&&this.progress<JOB_TARGET}
-  get hasRecord(){return this.journal.score>0||this.journal.km>.015||this.progress>0}
+  get hasRecord(){return this.journal.score>0||this.journal.km>.015||this.progress>0||this.journal.life.plan!=='free'}
   sfx(name:Sfx,vol=1){this.send({type:'sfx',name,vol})}
   toast(title:string,comment?:string,tone:'ok'|'bad'|'plain'|'gold'='plain'){this.send({type:'toast',title,comment,tone})}
   fx(kind:'confetti'|'spark'|'air'|'paper'|'heart'|'smoke'|'firework'|'dust',at:V2=this.p,y=1,size=1){
@@ -283,7 +289,7 @@ export class Game{
     return changed
   }
   begin(){
-    this.send({type:'camera',yaw:0})
+    this.send({type:'camera',yaw:0,pitch:.042})
     this.send({type:'place',placeId:0,name:'正大门',zone:'浙大路 38 号',first:false})
     if(!this.journal.intro){
       this.introTime=60
@@ -403,11 +409,12 @@ export class Game{
     this.sfx('whoosh');this.toast('纸翼已展开',this.touch?'左右转向 · 下拉抬头 · 按住爬升':'A / D 转弯 · W 俯冲 · S 抬头 · Shift 爬升')
     this.face(p.yaw)
   }
-  showMapTarget(x:number,z:number,label:string){
+  showMapTarget(x:number,z:number,label:string,life=false){
     if(this.active){this.toast('当前正在追踪委托','先完成委托，或从暂停菜单退出');return}
     if(this.books.available)this.books.pause()
     const pt=this.world.clearSpot(x,z,1.35)
     this.waypoint={...pt,label}
+    if(life)this.waypoint.life=true
     this.marked='';this.routeCheck=0;this.introTime=0
     this.updateRoute()
     this.sfx('tap')
@@ -415,6 +422,7 @@ export class Game{
   // Travel and returning to the menu both leave any activity tied to a
   // location. Pause reading before replacing the player so its bookmark lives.
   private leaveLocation(){
+    this.studyExit=undefined
     this.exitCourt();this.leaveSwim();this.leaveConcert();this.leaveWave();this.leaveFlight();this.rc.leave()
     this.seminar.leave();this.seminar.stand();this.books.pause(false);this.canteen.reset()
     this.hike.reset();this.tower.reset();this.parcels=null
@@ -658,6 +666,7 @@ export class Game{
   }
   photograph(ref:number){
     this.sfx('shutter')
+    if(!this.active&&acceptPhoto(this.journal.life,ref))this.finishClub()
     if(ref<0){
       if(this.active?.job.id==='photo')this.toast('还没有拍到目标','把目标地标对准画面中央，试着拉远一点')
       return
@@ -666,6 +675,12 @@ export class Game{
       this.journal.score+=50;this.toast('影集 · '+PHOTOS[ref].name,'首次拍摄 +50 灵感','gold');this.save()
     }
     if(this.active?.job.id==='photo'&&this.goal?.ref===ref)this.advance()
+  }
+  private finishClub(){
+    const dorm=PLACES[10]
+    this.showMapTarget(dorm.x,dorm.z,'一舍 · 回宿舍',true)
+    this.toast('社团活动完成','回一舍，找室友写下今天的日记。','gold')
+    this.sfx('success');this.save()
   }
   private activities(dt:number,impact:number){
     const a=this.active,g=this.goal,p=this.p
@@ -921,6 +936,23 @@ export class Game{
     this.sfx(round.right>=EAGLE_TARGET?'success':'bell')
     this.save()
   }
+  private studySeat(hall:StudyHall):Action|null{
+    const p=this.p,level=studyFloor(hall,p),{u,d}=studyLocal(hall,p)
+    // Stay inside the classroom. Never select through a wall or across a desk.
+    if(d<3.88||abs(p.y-hall.datum-hall.levels[level-1])>.12)return null
+    const wing=wingAt(hall.no,level,u),lounge=hall.no>=3&&d>14.63
+    if(!wing&&!lounge&&(abs(u)<2.23||d>11.82))return null
+    const seats=roomSeats(hall.no,level)
+    let best=1.52,index=-1
+    for(const [i,seat] of seats.entries()){
+      if((seat.d>14.55)!==lounge||wing!==wingAt(hall.no,level,seat.u))continue
+      if(d>seat.d+.08)continue
+      const distance=hypot(u-seat.u,d-(seat.d-.45))
+      if(distance<best){best=distance;index=i}
+    }
+    if(index<0)return null
+    return {kind:'studySeat',ref:index,label:seats[index].study?'坐下自习':'坐下听课 · '+(wing?.title??studyCourses[hall.no][level-1])}
+  }
   action():Action|null{
     const p=this.p,a=this.active
     if(p.action==='bench')return {kind:'stand',ref:0,label:this.canteen.eating?'吃完起身':'起身'}
@@ -958,6 +990,8 @@ export class Game{
     }
     if(insideScience(p))return this.seminar.action()
     if(insideLibrary(p))return this.books.action()
+    const hall=insideStudy(p)
+    if(hall&&!a&&!this.heatLevel&&!p.ride&&!this.hike.running)return this.studySeat(hall)
     const shop=this.shop
     if(shop>=0)return {kind:'shop',ref:shop,label:activityLabels[shop]}
     const q=this.crowd
@@ -1111,6 +1145,21 @@ export class Game{
         break
       }
       case 'readingChair':this.books.sit(r);break
+      case 'studySeat':{
+        const hall=insideStudy(p)
+        if(!hall)return
+        const level=studyFloor(hall,p),seat=roomSeats(hall.no,level)[r]
+        const name=wingAt(hall.no,level,seat.u)?.title??(seat.d>14.55?'智慧自习室':seat.study?'自习室':studyCourses[hall.no][level-1])
+        this.studyExit={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
+        stopPlayer(p);this.park.charge=0
+        Object.assign(p,studyPoint(hall,seat.u,seat.d-.45))
+        p.y=hall.datum+hall.levels[level-1];p.action='bench';p.motion=999999
+        this.face(-hall.yaw,.03)
+        const room=studyName(hall.no)+' · '+level+'F'
+        this.toast(room+' · '+name,
+          this.touch?'点「起身」或推动摇杆离座':'按 E 或移动起身','ok')
+        break
+      }
       case 'street':this.send({type:'street',post:r});break
       case 'shop':this.send({type:'shop',counter:r});break
       case 'parcel':this.pickParcel();break
@@ -1187,6 +1236,11 @@ export class Game{
   private leaveSeat(){
     const p=this.p
     if(p.action!=='bench'||this.seminar.stand()||this.books.stand()||this.canteen.stand())return
+    if(this.studyExit){
+      Object.assign(p,this.studyExit,{action:'none',motion:0})
+      this.studyExit=undefined;this.face(p.yaw,.1)
+      return
+    }
     const seat=oldFoyer.seat(p)??spectator(p)
     if(seat)Object.assign(p,seat.leave)
     else{Object.assign(p,move(p,p.yaw,1.14));p.y=groundY(p.x,p.z)}
@@ -1330,6 +1384,8 @@ export class Game{
   tick(dt:number,input:Controls){
     if(this.wave||this.aerial||this.concert||this.swim?.paused)return
     const p=this.p,a=this.active
+    const walking=!a&&!this.lockedIn&&!p.ride&&!p.gliding&&p.grounded&&this.journal.life.plan==='day'&&this.journal.life.day==='run'
+    const startX=p.x,startZ=p.z
     this.clock+=dt
     this.journal.hours+=dt/3600
     this.canteen.tick(dt)
@@ -1503,7 +1559,7 @@ export class Game{
     this.crowd.update(p,dt,this.send,false,a?.job.id==='cats'?-1:this.journal.buddy)
     if(p.ride?.kind==='fork')this.fork.follow(p)
     const match=a?.job.id==='football'
-    const goal=this.park.update(p,this.seminar.seated?{...input,aim:false,release:false}:input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)
+    const goal=this.park.update(p,this.seminar.seated||this.studying?{...input,aim:false,release:false}:input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)
     if(goal==='goal'&&(!match||!a.ballTime)){
       this.journal.goals++;this.fx('confetti',this.park.ball,groundY(this.park.ball.x,this.park.ball.z)+1.71,2.43);this.stunt('球进了',125)
       if(match){this.advance();if(this.active)this.active.ballTime=1.25}
@@ -1524,6 +1580,8 @@ export class Game{
     }
     this.books.update(dt)
     this.chase(dt)
+    if(walking&&!p.ride&&!p.gliding&&p.grounded&&(input.forward||input.x)&&
+       countSteps(this.journal.life,hypot(p.x-startX,p.z-startZ),dt))this.finishClub()
     if(this.active)this.activities(dt,impact)
     if(this.nearCheck<=0){this.nearCheck=.11;this.nearby()}
     if(this.routeCheck<=0){this.routeCheck=a?.climb?.12:.61;this.updateRoute()}

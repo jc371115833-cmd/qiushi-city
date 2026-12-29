@@ -7,6 +7,10 @@ import { branchTraffic, campusWalks } from './routes.js'
 import './selection.css'
 import { createDisplay, loadCampus } from './display.js'
 import { RenderPace } from '../../../platform/renderPace.ts'
+import { graphics, readSky } from '../../../platform/graphics.ts'
+import { precipitation, skyLight, weatherFog } from '../../../platform/atmosphere.ts'
+import { gameKey, typingIn, focusGame } from '../../../platform/gameKeys.ts'
+import { bindGameMouse, enterGameFullscreen, exitGameFullscreen } from '../../../platform/gameScreen.ts'
 import { bindSwitcher } from '../../../platform/switcher.ts'
 import './boost.css'
 import { createJump } from './jump.js'
@@ -49,7 +53,7 @@ function failed(message) {
 }
 async function start() {
   const display = new GameDisplay($('#stage'))
-  const { scene, camera, mobile, sample, render, resize } = createDisplay(canvas, new RenderPace(), () => {
+  const { scene, camera, mobile, sample, render, resize, maxTextureSize } = createDisplay(canvas, new RenderPace(), () => {
     display.resize()
     return viewport
   })
@@ -70,7 +74,12 @@ async function start() {
   const sun = new T.DirectionalLight(),
     ambient = new T.HemisphereLight()
   sun.castShadow = true
-  const resolution = mobile ? 1536 : 3072
+  const high = graphics() === 'high'
+  document.documentElement.dataset.graphics = graphics()
+  const climate = readSky() ?? 'sun'
+  document.documentElement.dataset.sky = climate
+  const resolution = Math.min(maxTextureSize, high ? (mobile ? 2048 : 4096) : (mobile ? 1536 : 3072))
+  const drizzle = precipitation(scene, camera)
   sun.shadow.mapSize.set(resolution, resolution)
   sun.shadow.normalBias = 0.032
   sun.shadow.bias = -0.000075
@@ -93,10 +102,13 @@ async function start() {
     scene.backgroundRotation.y = evening ? 1.75 : 2.78
     scene.backgroundIntensity = evening ? 1.12 : 1.13
     night.set(isNight)
-    const current = isNight ? '夜间' : evening ? '黄昏' : '晴昼'
-    const next = isNight ? '晴昼' : evening ? '夜间' : '黄昏'
+    skyLight(scene, sun, ambient, isNight)
+    kit.glass.reflectivity = high ? (isNight ? 0.32 : 0.41) : 0.28
+    const day = climate === 'rain' ? '阵雨' : climate === 'mist' ? '薄雾' : '晴昼'
+    const current = isNight ? '夜间' : evening ? '黄昏' : day
+    const next = isNight ? day : evening ? '夜间' : '黄昏'
     $('#time').innerHTML =
-      '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
+      '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : climate) + '</i><span>' + current + '</span>'
     $('#time').title = '切换至' + next + '（T）'
     $('#time').setAttribute('aria-label', current + '，' + $('#time').title)
   }
@@ -418,10 +430,17 @@ async function start() {
   }
   jumpButton.onclick = takeOff
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return
+    const code = gameKey(e)
+    if (!code) return
+    if (!mobile && code === 'Escape' && exitGameFullscreen()) {
+      e.preventDefault()
+      return
+    }
+    if (e.target.closest?.('[data-boot], [data-area-picker]')) return
     if (!active()) {
       if (
-        (e.code === 'KeyM' || e.code === 'KeyB') &&
+        (code === 'KeyM' || code === 'KeyB') &&
         !e.repeat &&
         $('#atlas').open &&
         e.target.tagName !== 'INPUT'
@@ -429,10 +448,14 @@ async function start() {
         $('#atlas').close()
       return
     }
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+    // Handle play controls before document shortcuts, never inside a dialog.
+    if (/^Key[WASDEF]$/.test(code)) {
+      e.preventDefault()
+      e.stopPropagation()
+    } else if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
-    keys.add(e.code)
-    switch (e.code) {
+    keys.add(code)
+    switch (code) {
       case 'Space':
         if (basketball.playing) basketball.press()
         else takeOff()
@@ -462,11 +485,11 @@ async function start() {
       case 'Digit1':
       case 'Digit2':
       case 'Digit3':
-        setMode(Number(e.code.at(-1)) - 1)
+        setMode(Number(code.at(-1)) - 1)
         break
       case 'Digit4':
       case 'Digit5':
-        visitSide(e.code === 'Digit4' ? 0 : 1)
+        visitSide(code === 'Digit4' ? 0 : 1)
         break
       case 'Digit6':
         $('#selfie').click()
@@ -503,12 +526,13 @@ async function start() {
         hud.classList.remove('off')
         break
     }
-  })
+  }, { capture: true })
   window.addEventListener('keyup', (e) => {
     if (hud.inert) return
-    keys.delete(e.code)
-    if (e.code === 'Space') active() ? basketball.release() : basketball.cancel()
-  })
+    const code = gameKey(e)
+    keys.delete(code)
+    if (code === 'Space') active() ? basketball.release() : basketball.cancel()
+  }, { capture: true })
   const stick = $('#joystick')
   function handleStick(e) {
     const rect = viewport.box(stick)
@@ -563,11 +587,19 @@ async function start() {
     { passive: false },
   )
   canvas.onpointerdown = (e) => {
+    if (document.pointerLockElement === canvas) return
+    if (e.pointerType === 'mouse' && active()) focusGame(canvas)
     canvas.setPointerCapture(e.pointerId)
     const { x, y } = viewport.point(e)
     touches.set(e.pointerId, new T.Vector2(x, y))
   }
   canvas.onlostpointercapture = (e) => touches.delete(e.pointerId)
+  function look(dx, dy) {
+    lastDrag = performance.now()
+    yaw += dx * (mobile ? 0.0065 : 0.0042)
+    pitch = clamp(pitch - dy * 0.0039, mode === 2 ? -1.54 : -1.21, mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31)
+  }
+  bindGameMouse(canvas, () => !selfie && active(), look, notify, () => !touches.size)
   canvas.onpointermove = (e) => {
     const p = touches.get(e.pointerId)
     if (!p) return
@@ -582,13 +614,7 @@ async function start() {
       selfie.tilt = clamp(selfie.tilt - (y - p.y) * 0.004, -0.65, 0.36)
       p.set(x, y)
     } else {
-      lastDrag = performance.now()
-      yaw += (x - p.x) * (mobile ? 0.0065 : 0.0042)
-      pitch = clamp(
-        pitch - (y - p.y) * 0.0039,
-        mode === 2 ? -1.54 : -1.21,
-        mode === 2 ? -0.31 : mode === 0 ? 0.51 : 1.31,
-      )
+      look(x - p.x, y - p.y)
       p.set(x, y)
     }
   }
@@ -872,7 +898,9 @@ async function start() {
     missions.update(dt, { pos, yaw, mode, room, active: playing, airborne: leap.airborne })
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
+    drizzle(time, !!room || mode === 2)
     night.update(camera)
+    weatherFog(scene.fog, climate, camera.position.y)
     map.mark(missions.goal)
     drawMap()
     $('.tip').classList.toggle(
@@ -899,6 +927,9 @@ async function start() {
       if ($('#wide').checked) display.enter(true)
       else display.leave()
       resize()
+    } else {
+      if (!entered) enterGameFullscreen()
+      focusGame(canvas)
     }
     if (!entered) stats?.enter(performance.now())
     entered = true

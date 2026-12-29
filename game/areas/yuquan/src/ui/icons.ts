@@ -1,4 +1,7 @@
 export const icons:Record<string,string>={
+  lift:'<rect x="2.5" y="2.5" width="19" height="19" rx="3"/><path d="M8 16V8m-3 3 3-3 3 3m5-3v8m-3-3 3 3 3-3"/>',
+  stairs:'<path d="M2 20h5v-5h5v-5h5V5h5M3 11l7-7M4 4h6v6"/>',
+  chevron:'<path d="m9 5 7 7-7 7"/>',
   phone:'<path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-2.5l-5-2-2 2a16 16 0 0 1-7.5-7.4l2-2-2-5Z"/><path d="M14 3a8 8 0 0 1 7 7m-7-3a4 4 0 0 1 3 3"/>',
   fork:'<circle cx="6" cy="18" r="2.5"/><circle cx="14" cy="18" r="2.5"/><path d="M3 17V9h5V4h5l1.5 6H17M8 9l1.5 5h5V9m-6 9h3M18 3v16h4"/>',
   search:'<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',

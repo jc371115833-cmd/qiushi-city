@@ -2,7 +2,9 @@
 
 [文档索引](../../../docs/README.md) · [玩法与按键](../../../docs/player/guide.md) · [地图依据](../../../docs/map/README.md#玉泉分册) · [来源和许可](NOTICE.txt)
 
-本项目的初始校区。网页版根路径 `/` 和离线 HTML 都从正大门开始。网页标题页可切换校区。玉泉的玩法和地形归此目录，浏览器通用能力在 [platform](../../platform/)。
+本项目的初始校区。网页根路径和离线 HTML 首先由 [entry.ts](src/entry.ts) 加载[校园大厅](src/entrance/welcome.ts)。`#studio` 编辑角色，`#campuses` 选择校区，`#campuses/yuquan` 选择玩法。原玉泉标题页地址为 `?campus=yuquan`。启动三维场景后按 Y 打开[校园生活](src/ui/life.ts)，两个新玩法的进度和结算在 [campusLife.ts](src/activities/campusLife.ts)。共用造型和画面偏好在 [platform](../../platform/)。
+
+在 `game/` 下运行 `npm run test:browser -- entrance` 检查首次进入、角色编辑、预留页、分支剧情和社团。离线版只载入玉泉，`node tools/release-test.mjs --smoke` 可复查打包后的网页版和单文件版。
 
 ## 从哪里改
 

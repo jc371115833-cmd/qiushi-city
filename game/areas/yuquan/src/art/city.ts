@@ -6,6 +6,8 @@ import {insideTheatre,theatreDoorVisible,hallLocal,baseY as theatreBase,hallPos,
 import {oldFoyer} from '../world/buildings/gateHalls'
 import {insideScience,SX,SZ} from '../world/buildings/scienceHall'
 import {insideLibrary,localLibrary,LIB_X,LIB_Z} from '../world/buildings/library'
+import {insideStudy,studyLocal} from '../world/buildings/studyHalls'
+import {studyInteriors} from './teaching/studyInteriors'
 import {padY} from '../world/grades'
 import {placeOnGrades} from './core/grading'
 import {staticDetail} from './core/detail'
@@ -73,6 +75,8 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   const blossom=blossomWalk(s)
   outside.add(blossom.root)
   const theatre=theatreHall(),ping=pingHall(s)
+  const study=studyInteriors()
+  scene.add(study.root)
   scene.add(outside,blocks.library,blocks.gateFoyer,blocks.shaw.root,theatre.root,ping.root)
   outside.add(terrain.root,entry.root,ponds.root,lawn.root,blocks.root,props.root,forest.root,groundCover.root)
   const visible=new T.Frustum(),clip=new T.Matrix4(),base=padY(LIB_X,LIB_Z)
@@ -124,6 +128,18 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   }
   function showCampus(){
     const p=camera.position
+    const hall=insideStudy(p)
+    if(hall){
+      const {u,d}=studyLocal(hall,p)
+      // The central stairwell blocks sightlines from both rear lounges.
+      // Side rooms open onto a corridor, never directly onto the street.
+      if(d>14.55||Math.abs(u)>7.45&&d>3.9||d>.55&&p.y-hall.datum>hall.levels[1])return false
+      if(d>.55){
+        camera.updateMatrixWorld()
+        visible.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        return visible.intersectsSphere(study.entries.get(hall)!)
+      }
+    }
     if(oldFoyer.inside(p)&&oldFoyer.f.toLocal(p.x,p.z).d<-.66){
       camera.updateMatrixWorld()
       visible.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -169,6 +185,7 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   function configure(q:Quality){
     if(current!==q)light.reset()
     current=q;sky.configure(q)
+    s.finish(q==='high',renderer.capabilities.getMaxAnisotropy(),entry.facing)
   }
   function update(hour:number,time:number,dt:number,menu=false,mode:Weather='sun',spray=false,trafficClock=time,budget:Quality=current,visitor?:import('./core/doorStrips').Visitor,lecture=false,concert?:import('../activities/concert/encore').Encore|null,outfit=0){
     weather=mode
@@ -187,6 +204,7 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     detail(camera.position,budget,camera.fov)
     windowWeather(weather==='rain'?.92:weather==='mist'?.67:0)
     blocks.update(x,z,sky.night,dt,visitor,camera.position.y,hour,lecture)
+    study.update(camera.position,sky.night,hour,mode)
     props.update(x,z,sky.night,trafficClock)
     ponds.update(time,sky.night,camera.position,spray,dt,mode==='rain',hour,visitor)
     entry.update(x,z,dt,menu,trafficClock,sky.night)

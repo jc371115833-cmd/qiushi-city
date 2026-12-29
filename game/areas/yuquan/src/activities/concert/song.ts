@@ -1,5 +1,5 @@
 import {encoreLength} from './encore'
-import recording from '../../audio/theatre.mp3'
+import {recording} from '../../audio/recordings'
 import {clamp,max,min} from '../../math'
 
 // Current playback time drives the judgement clock as well as the band.
@@ -13,8 +13,8 @@ export class ConcertAudio{
   silent=false
   muted=false
   prepare(){
-    if(this.player)return
-    const el=this.player=new Audio(recording)
+    if(this.player||!recording('theatre'))return
+    const el=this.player=new Audio(recording('theatre'))
     el.preload='auto'
     el.load()
   }
@@ -25,12 +25,12 @@ export class ConcertAudio{
   }
   play(t:number,volume:number){
     this.prepare()
-    const player=this.player!,n=++this.generation
+    const player=this.player,n=++this.generation
     this.mix(volume)
-    this.silent=!!player.error
+    this.silent=!player||!!player.error
     this.began=performance.now()
     this.anchor=this.offset=t
-    if(!this.silent){
+    if(player&&!this.silent){
       try{
         player.currentTime=t
         player.play().catch(()=>{
@@ -47,8 +47,8 @@ export class ConcertAudio{
   }
   get time(){
     const player=this.player
-    if(!player)return 0
     if(this.silent)return this.offset+(performance.now()-this.began)*.001
+    if(!player)return 0
     if(player.ended)return encoreLength
     if(player.currentTime>this.anchor+.0001){this.anchor=player.currentTime;this.began=performance.now()}
     else if(player.error||performance.now()-this.began>2900)this.fallback()

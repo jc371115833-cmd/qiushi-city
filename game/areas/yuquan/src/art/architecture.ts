@@ -314,7 +314,7 @@ export function architecture(s:Surfaces){
   opticalWorks(shops)
   const stores=shops.finish()
   root.add(stores.root,names,gym(s),lib.root,shaw.root,center.root,dorm.root,diner.root,first.root,quarters.root,third.root,ethnic.root,fourth.root)
-  for(let i=1;i<=6;i++)root.add(createHall(i))
+  for(let i=1;i<=6;i++)root.add(createHall(i,s.facing))
   return {root,library:lib.root,gateFoyer:gateFoyer.root,shaw,exposure:math.exposure,update(x:number,z:number,night:number,dt:number,visitor?:import('./core/doorStrips').Visitor,cameraY=0,hour=9.3,closed=false){
     clock(hour,night)
     hospital(x,z,dt,visitor)

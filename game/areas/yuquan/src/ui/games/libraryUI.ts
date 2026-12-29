@@ -26,6 +26,11 @@ export class LibraryPanel{
   action(op:string,arg:string):'draw'|'close'|'keep'{
     const g=this.g,b=g.books,v=this.view
     if(op==='back')return 'close'
+    if(op==='bookFloors'){
+      if(v==='lift')return 'close'
+      if(v==='guide'&&b.express){this.view='lift';return 'draw'}
+      return 'keep'
+    }
     if(op==='bookKey'){
       const n=+arg
       if(v==='lift')return this.action('bookLift',arg)
@@ -43,7 +48,7 @@ export class LibraryPanel{
     if(op==='bookGuide'){this.view=b.active?'progress':'guide';return 'draw'}
     if(op==='bookClear'){b.pause();return 'close'}
     if(op==='bookGo'&&v==='guide'&&b.direct(+arg))return 'close'
-    if(op==='bookLift'&&v==='lift'&&b.lift(+arg))return 'close'
+    if(op==='bookLift'&&v==='lift'&&b.lift(+arg,true))return 'close'
     if(op==='bookBegin'&&v==='desk'&&b.begin(this.pick,arg==='restart'))return 'close'
     if(op==='bookTake'&&v==='volume'&&!this.wrong.has(+arg)){
       const action=b.take(+arg)
@@ -67,8 +72,9 @@ export class LibraryPanel{
   html(touch:boolean){
     const b=this.g.books,v=this.view,reading=v==='volume'||v==='progress',display=v==='leaf'||v==='finish'
     const story=stories[display?this.leaf!.chapter:reading?b.chapter:this.pick]
-    const header=`<header>${icon(v==='lift'?'navigation':'book',29)}
-      <div><small>玉 泉 分 馆　 /　${b.level} F</small><h2>${labels[v]}</h2></div>
+    const header=`<header>${icon(v==='lift'?'lift':'book',29)}
+      <div><small>玉 泉 分 馆　 /　${v==='lift'?'电 梯':b.level+' F'}</small><h2 id="lib-title">${labels[v]}</h2></div>
+      ${v==='lift'?`<span class="lib-display">当前 <b>${b.level}F</b></span>`:''}
       <button aria-label="合上" data-act="back">${icon('close',22)}</button></header>`
     let body=''
     const {bookBest,bookNotes}=this.g.journal
@@ -78,7 +84,7 @@ export class LibraryPanel{
         <i>${pad(i+1)}</i><div><b>${s.name}</b><small>${s.subtitle}</small></div>
         <strong>${bookNotes[i][0]?bookNotes[i][0]+' / 5':bookBest[i]?bookBest[i].toFixed(1)+' s':icon('book',21)}</strong>
       </button>`)
-      body=`<div class="lib-cards"><p>跟着架号走，核对书脊上的索书号。每本书里都有一张夹页。</p>
+      body=`<div class="lib-cards"><p>按架号找书，核对索书号。计时寻书期间须走到电梯口乘梯。</p>
         ${rows.join('')}</div>`+this.footer(`已集齐 ${completed(bookBest)} / 3${touch?'':'　数字选卡，回车出发'}`,
         (done?btn('bookPrint','保存卡片'):'')+(current?btn('bookBegin.restart','重找'):'')+btn('bookBegin',current?'继续找书':done?'再找一次':'领取借书卡','book','primary'))
     }else if(v==='volume'){
@@ -102,18 +108,20 @@ export class LibraryPanel{
           </div></article>`
       if(v==='finish')body+=this.footer('已收入收藏',btn('bookPrint','保存借书卡','camera')+btn('back','合上','check','primary'))
       else if(v==='leaf')body+=this.footer('已自动夹好书签',btn('back','去下一站','navigation','primary'))
-      else body+=this.footer('离馆后可回借还书台继续',btn('bookClear','收起借书卡')+btn('back','继续','check','primary'))
+      else body+=this.footer('计时中需到电梯口乘梯，离馆保留书签',btn('bookClear','收起借书卡')+btn('back','继续','check','primary'))
     }else if(v==='lift'){
       const hint=b.request
-      body=`<div class="lib-lift">${floors.slice().reverse().map(f=>
-        `<button data-act="bookLift.${f}" ${f===b.level?'disabled':''} class="${f===hint&&f!==b.level?'next':''}">
-        <b>${f}</b><span>${roomLabels[f]}</span>${f===b.level?'本层':f===hint?'前往':'↗'}</button>`).join('')}</div>`+
-        this.footer(touch?'点楼层乘梯':'按 1 至 5 选楼层','<span>下层书库从二楼后梯进入</span>')
+      body=`<div class="lib-lift">${floors.slice().reverse().map(f=>{
+        const here=f===b.level,next=f===hint&&!here
+        const label=here?'本层':next?(b.active?'寻书':b.destination||this.g.waypoint?'导航':'借书'):''
+        return `<button data-act="bookLift.${f}" aria-keyshortcuts="${f}" ${here?'disabled aria-current="true"':''} class="${next?'next':''}">
+          <b>${f}F</b><span>${roomLabels[f]}</span><em>${label||icon('chevron',17)}</em></button>`
+      }).join('')}</div>`+this.footer(touch?'点楼层直达':'按 1–5 直达 · ↑↓ 选择，回车确认','<span>去下层书库请走二楼后梯</span>')
     }else{
       body=`<div class="lib-directory">${rooms.map((v,i)=>`<button data-act="bookGo.${i}">
         <i>${v.level}F</i><div><b>${v.room}</b><small>${v.name}</small></div>${icon('navigation',17)}</button>`).join('')}</div>`+
-        this.footer(touch?'点地点开启馆内导览':'按 1 至 8 开始导览',b.destination?btn('bookClear','结束导览'):btn('back','收起'))
+        this.footer(touch?'点地点开启馆内导览':'按 1 至 8 开始导览',(b.express?btn('bookFloors','电梯选层','lift','primary'):'')+(b.destination?btn('bookClear','结束导览'):btn('back','收起')))
     }
-    return `<div class="library-sheet v-${v}" style="--ink:${reading||display?story.ink:'#174d50'}">${header}${body}</div>`
+    return `<div class="library-sheet v-${v}" role="dialog" aria-modal="true" aria-labelledby="lib-title" style="--ink:${reading||display?story.ink:'#174d50'}">${header}${body}</div>`
   }
 }

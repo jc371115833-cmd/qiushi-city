@@ -153,6 +153,14 @@ function lampInstances(s:Surfaces,world:Campus){
   g.pole(0,6.04,0,.154,.31,.44,'#ffefca',8)
   g.pole(0,6.47,0,.37,.17,.225,'#475052',8)
   g.pole(0,6.69,0,.081,.018,.14,'#545d5e',6)
+  g.pole(0,.022,0,.211,.202,.078,'#39464b',8)
+  g.pole(0,.49,0,.157,.111,.105,'#36474c',8)
+  g.pole(0,5.998,0,.172,.183,.055,'#b79661',8)
+  g.pole(0,6.456,0,.344,.365,.038,'#273f45',8)
+  for(let i=0;i<4;i++){
+    const u=cos(i*PI/2),v=sin(i*PI/2)
+    g.rod([.156*u,6.04,.156*v],[.31*u,6.467,.31*v],.016,.013,'#475657',4,false)
+  }
   const lamp=new T.InstancedMesh(g.geometry(),s.plain,world.lamps.length)
   const glow=new T.MeshBasicMaterial({
     map:canvasMap(128,128,c=>{

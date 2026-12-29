@@ -1,4 +1,6 @@
 import { type Sculpt, type Loop, type Path, type V, PI, clamp, cos, sin, abs, max, tone, blend, curve } from './peopleMesh'
+import type {Profile} from '../../../../../platform/identity'
+import {portraitSkin,portraitHair,portraitFeatures,portraitGlasses} from './portraitSculpt'
 
 export type Look = {
   hero: boolean
@@ -8,14 +10,16 @@ export type Look = {
   style: number
   glasses: boolean
   cap: number
+  profile?: Profile
 }
 
 /** Sculpt a face with its own jawline, cheek planes and orbital sockets. */
 export function makeHead(s: Sculpt, head: number, eyes: number, look: Look) {
+  const start=s.mark
   const { hero, skin, hair, female } = look
   const lip = blend(skin, 0x8a3033, female ? .58 : .45)
   const ear = blend(skin, 0xb94e45, .3)
-  const jaw = (female ? .87 : 1) + (hero ? 0 : (look.style - 1) * .06)
+  const jaw = (female ? (look.profile ? .94 : .87) : 1) + (hero ? 0 : (look.style - 1) * .06)
   const rings: Loop[] = [
     [1.554, .02, .018, .049, 0, tone(skin, .62)],
     [1.562, .032 * jaw, .042, .039, 0, tone(skin, .77)],
@@ -31,6 +35,16 @@ export function makeHead(s: Sculpt, head: number, eyes: number, look: Look) {
     [1.775, .054, .065, -.006, 0, tone(skin, .8)],
     [1.79, .028, .027, -.006],
   ]
+  if (look.profile) {
+    portraitSkin(s, head, skin, rings, female)
+    portraitFeatures(s, head, eyes, skin, hair, female)
+    s.reshapeFace(start, look.profile)
+    portraitHair(s, head, hair, look.profile.hair)
+    // Hard frames should not stretch with the eyes or eyebrows.
+    if (look.glasses) portraitGlasses(s, head)
+    return
+  }
+
   s.loft(head, skin, rings, hero ? 32 : 16, 1, (p, a, j) => {
     if (cos(a) <= 0) return .84
     const x = abs(p.x)

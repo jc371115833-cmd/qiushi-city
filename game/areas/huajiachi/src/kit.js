@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishMasonry } from '../../../platform/atmosphere.ts'
 import { sceneryTexture } from './scenery.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -33,6 +34,7 @@ export function texture(file, size = 1) {
 // Per-face repeat in metres, even when the building envelope is instanced.
 export function masonry(map, color) {
   const mat = new T.MeshLambertMaterial({ map, color })
+  finishMasonry(mat)
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
@@ -42,6 +44,9 @@ export function masonry(map, color) {
         vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vec2 faceSize=abs(normal.x)>0.5 ? dims.zy : (abs(normal.y)>0.5 ? dims.xz : dims.xy);
         vMapUv=(mapTransform * vec3(uv*faceSize,1.)).xy;
+        #ifdef USE_BUMPMAP
+          vBumpMapUv = vMapUv;
+        #endif
       #endif
     `,
     )

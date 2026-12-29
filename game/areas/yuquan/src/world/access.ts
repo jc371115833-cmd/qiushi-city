@@ -3,6 +3,8 @@ import {oldFoyer} from './buildings/gateHalls'
 import {byWorksStair} from './buildings/worksStair'
 import {inFlights} from './buildings/hillHalls'
 import {libPoint} from './buildings/library'
+import {insideStudy,inStudyApproach} from './buildings/studyHalls'
+import {studyName,studyPlace} from './buildings/studyDesks'
 import {onMathTerrace} from './buildings/mathCentre'
 import {atTerrace} from './buildings/scienceHall'
 import {ethnicVisit} from './dining/ethnic'
@@ -29,6 +31,7 @@ const buildings:Record<NonNullable<ReturnType<typeof indoorSpace>>,Access>={
   math:{walk:['数学楼内和露台请步行'],exit:doorway(PLACES[142],'永谦数学大楼门前')},
   bme:{walk:['生仪楼内请步行','走出门厅再取车'],exit:doorway(PLACES[139],'生仪楼门前')},
   library:{walk:['图书馆内请步行','到门外再取车'],exit:doorway({...libPoint(0,-7.2),yaw:PI},'图书馆门前')},
+  study:{walk:['教学楼内请步行','下台阶后再取车']},
   shop:{walk:['到门外再取车']}
 }
 
@@ -40,5 +43,10 @@ export function pedestrianArea(p:V3):Access|null{
   if(onMathTerrace(p))return buildings.math
   if(atTerrace(p))return buildings.science
   const room=indoorSpace(p)
+  if(room==='study'){
+    const {no}=insideStudy(p)!
+    return {walk:buildings.study.walk,exit:doorway(PLACES[studyPlace[no]],studyName(no)+'门前')}
+  }
+  if(inStudyApproach(p.x,p.z))return buildings.study
   return room?buildings[room]:null
 }

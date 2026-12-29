@@ -100,6 +100,8 @@ npm run test:area -- zijingang
 
 ## 4. 登记和撤回
 
+大厅保留了 `zijingang`（紫金港）、`zhijiang`（之江）、`haining`（海宁）三个固定 ID。地图接入时沿用这些 ID。大厅的[目录](../../game/areas/yuquan/src/entrance/directory.ts)只用构建生成的 `data-destination` 目标判断是否开放。登记后同一位置会自动显示入口，撤回后恢复预览。新校区也可以在 [welcome.ts](../../game/areas/yuquan/src/entrance/welcome.ts) 的 `photos` 中补充实机缩略图。没有入口的预览页不应向服务器请求虚构的路径。
+
 在 [areas.json](../../game/areas.json) 的 `published` 数组末尾添加 `{"id":"zijingang","name":"紫金港校区"}`。ID 用小写英文字母开头，只含小写字母、数字和连字符，最长 32 位。ID 和名称各自唯一，保留字见[登记检查](../../game/tools/areas.mjs)。保留 `default` 和 `offline` 为 `yuquan`，维持旧链接和单文件版。重启开发服务。
 
 1. 从[文档索引](../README.md)链接新区域的交接页，更新玩家路线、版本记录和署名。核对原有校区的代码无需改动。

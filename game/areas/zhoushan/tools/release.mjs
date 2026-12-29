@@ -264,7 +264,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     const retry=target.getByRole('button',{name:'重新载入'})
     await retry.waitFor({timeout:30000})
     assert.ok(await retry.isEnabled())
-    assert.equal(await target.locator('#loading [data-destination=yuquan]').evaluate(a=>a.href),hosted+'index.html')
+    assert.equal(await target.locator('#loading [data-destination=yuquan]').evaluate(a=>a.href),hosted+'index.html?campus=yuquan')
     await target.locator('#loading [data-destination=yuquan]').tap({trial:true})
     await target.close()
     console.log('Zhoushan recovery',fault)

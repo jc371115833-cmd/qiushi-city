@@ -27,7 +27,9 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
   page.on('requestfailed',r=>console.log('Request failed',r.url().slice(0,90)))
   await mkdir('artifacts',{recursive:true})
   const t0=Date.now()
-  await page.goto(url,{timeout:60000,waitUntil:'domcontentloaded'})
+  const target=new URL(url)
+  if(!target.searchParams.has('inspect'))target.searchParams.set('campus','yuquan')
+  await page.goto(target.href,{timeout:60000,waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>document.getElementById('load')?.className,null,{timeout:90000})
   assert.equal(await page.locator('#load').getAttribute('class'),'done')
   await page.locator('#load').waitFor({state:'hidden'})
@@ -36,7 +38,19 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
     await page.waitForTimeout(ms)
     await page.screenshot({path:'artifacts/'+name+'.jpg',type:'jpeg',quality:94})
   }
-  const tap=async(name)=>{const btn=page.locator('[data-act="'+name+'"]:visible').first();if(touch)await btn.tap();else await btn.click()}
+  const tap=async(name)=>{
+    const btn=page.locator('[data-act="'+name+'"]:visible').first()
+    if(touch)await btn.tap()
+    else await btn.click()
+    if(!touch&&name==='start'&&await page.evaluate(()=>document.fullscreenEnabled&&!!document.documentElement.requestFullscreen)){
+      // These suites use Escape for pause/back. First exercise and leave the
+      // desktop fullscreen started by the title button.
+      await page.waitForFunction(()=>!!document.fullscreenElement)
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(()=>!document.fullscreenElement)
+      await page.locator('#hud').waitFor()
+    }
+  }
   // Suites requesting a portrait layout use the visible portrait entry.
   // The landscape suite exercises the default start button in both orientations.
   const enter=()=>tap(touch&&height>width?'portrait':'start')

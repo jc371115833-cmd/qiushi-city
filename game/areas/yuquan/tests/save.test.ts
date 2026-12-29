@@ -18,6 +18,16 @@ function storage(run:(items:Map<string,string>)=>void,blocked=false){
     else Reflect.deleteProperty(globalThis,'localStorage')
   }
 }
+test('旧预览默认恢复方向键行走，设置里的新选择可独立保存',()=>storage(items=>{
+  items.set(OPTIONS,JSON.stringify({arrowWalk:false,sensitivity:1.4,volume:0}))
+  const o=restore(OPTIONS,defaults())
+  assert.deepEqual(o,{...defaults(),arrowWalk:true,mouseLook:true,sensitivity:1.4,volume:0})
+  for(const arrowWalk of [true,false])for(const mouseLook of [true,false]){
+    const selected={...o,arrowWalk,mouseLook}
+    assert.ok(persistOptions(selected))
+    assert.deepEqual(restore(OPTIONS,defaults()),selected)
+  }
+}))
 test('only three bounded latte marks survive migration while existing tea stickers remain untouched',()=>storage(items=>{
   for(const [raw,expected] of [[undefined,[0,0,0]],[[98,100,-1,59],[98,100,0]],[[88.8,'99',101],[0,0,0]],[{},[0,0,0]]]){
     items.set(SAVE,JSON.stringify({latte:raw,teas:[0,1],score:351}))

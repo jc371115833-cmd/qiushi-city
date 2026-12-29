@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { faces, defaultFace, wearFace } from './faces.js'
+import { readProfile, complexions } from '../../../platform/identity.ts'
+import { tintHair } from '../../../platform/faceFit.ts'
 
 export const looks = [
   { name: '晴海', color: '#3982b9' },
@@ -288,20 +290,25 @@ export function dress(root, index, options = {}) {
   cap.visible = !!hat
   bag.visible = !options.npc || ['bag', 'both'].includes(options.gear)
   const face = Number.isInteger(options.face) && faces[options.face] ? options.face : defaultFace(look)
-  const tone = faces[face].tone
+  const profile = options.npc ? null : readProfile()
+  const tone = profile ? complexions[profile.skin] : faces[face].tone
   outfit(body, look, options.shirt, tone)
-  const key = look + ':' + face
+  const key = look + ':' + face + ':' + tone
   let set = collections.get(key)
   if (!set) {
     set = collection(look, tone)
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
-  wearFace(root, head, face)
+  wearFace(root, head, face, profile)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
-  const hairKey = look + (hat ? 3 : 0)
-  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(look, hat)), hairMaterial())
-  attach(head, 'Jewellery', set.detail, set.solid).visible = look !== 0
+  const cut = profile?.hair ?? look
+  const hairKey = cut + (hat ? 3 : 0)
+  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(cut, hat)), tintHair(hairMaterial(), profile, styles[cut].hair))
+  const gear = profile ? (profile.glasses ? 1 : look === 2 ? 2 : 0) : look
+  const detailKey = 'accessory:' + gear
+  if (gear && !collections.has(detailKey)) collections.set(detailKey, collection(gear, tone))
+  attach(head, 'Jewellery', collections.get(detailKey)?.detail ?? set.detail, set.solid).visible = gear !== 0
   luggage(bag, cap, look)
 }
 

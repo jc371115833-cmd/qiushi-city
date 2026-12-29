@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roadSurface } from '../../../platform/atmosphere.ts'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
@@ -136,6 +137,7 @@ export function grounds(scene, kit, data) {
   const paving = flat(new T.Color(1.68, 1.83, 2), texture('pavement_01', 3.1))
   const sidewalk = flat(0xd98877, texture('pavement_01', 2.7))
   const asphalt = flat(0x85858a, texture('asphalt_04', 6))
+  ;[paving, sidewalk, asphalt].forEach(roadSurface)
   const stripe = flat(0xeeeae2),
     sand = flat(0xeed8ad, texture('pavement_01', 3.5))
   const curb = flat(0xbab9ae)

@@ -126,11 +126,16 @@ export function palaceRoof(m: HallMesh, x: number, z: number, width: number, dep
         const inside = (v: XYZ): XYZ => [x + (v[0] - x) * .78, h - .47, z + (v[2] - z) * .78]
         m.quad(d, c, b, a, white, Cell.tiles)
         m.quad(d, c, inside(c), inside(d), white, Cell.eave, .9, .36)
+        if (m.mid && fn === surface) m.beam(d, c, .071, 0x35443d, 6)
         if (m.near) {
-          const count = Math.ceil(world / n / .56)
+          const count = Math.ceil(world / n / .412)
           for (let j = 0; j < count; j++) {
-            const pt = fn(u0 + (j + .5) / count * (u1 - u0), 1, f, -.31)
-            m.beam(inside(pt), pt, .075, rafter, 4)
+            const pt = fn(u0 + (j + .5) / count * (u1 - u0), 1, f, -.367)
+            m.beam(inside(pt), pt, .099, rafter, 4)
+            const [x, y, z] = pt
+            const end = new Plane(m, x, z, fn === surface ? -f : 0, fn === surface ? 0 : f)
+            end.m.quad(end.p(-.079, y, .003), end.p(0, y - .079, .003),
+              end.p(.079, y, .003), end.p(0, y + .079, .003), 0xe0c5a1)
           }
         }
       }
@@ -163,13 +168,26 @@ export function towerRoof(m: HallMesh, x: number, z: number, base: number) {
     for (const i of [-1, 0, 1]) {
       const u = i * 3.2
       p.face(u, base + 1.78, half + .04, 2.65, 2.1, 0xe3ecec, Cell.glass + 8 + (3 + i + m.no) % 8)
+      if (m.mid) p.slab(u, base + .694, half + .121, 2.74, .097, .32, 0xc7bdad)
     }
     for (const i of [-1.5, -.5, .5, 1.5]) {
-      p.face(i * 3.2, base + 1.65, half + .055, .57, 3.35, white, Cell.paleBrick)
-      if (m.mid) p.slab(i * 3.2, h - .26, half + .4, .17, .32, 1.6, rafter, Cell.smooth, true)
+      const u = i * 3.2
+      p.face(u, base + 1.65, half + .055, .57, 3.35, 0xffe1ca, Cell.paleBrick)
+      if (m.mid) {
+        p.slab(u, h - .26, half + .4, .17, .32, 1.6, rafter, Cell.smooth, true)
+        p.slab(u, h - .31, half + .817, .299, .167, 1.168, 0x823c2b, Cell.smooth, true)
+        p.slab(u, h - .509, half + .445, .261, .251, .79, 0x663427, Cell.smooth, true)
+        p.face(u, h - .306, half + 1.411, .185, .094, 0xc7af87)
+        m.beam(p.p(u, h - .809, half + .006), p.p(u, h - .355, half + 1.058), .095, rafter, 5)
+      }
     }
-    p.horizontal(0, h - .11, half, 2 * eave, 2.7, 0x958b7b)
-    p.slab(0, h, eave, 2 * eave + .08, .22, .2, 0x39595a)
+    p.horizontal(0, h - .11, half, 2 * eave, 2.7, 0xc8bca4)
+    p.slab(0, h, eave, 2 * eave + .08, .22, .2, m.no === 3 ? 0x345f5a : 0x4d4c47)
+    if (m.mid) {
+      p.slab(0, h - .137, eave - .08, 2 * eave, .08, .19, 0x613a2a)
+      p.slab(0, h + .089, eave, 2 * eave + .14, .098, .254, 0x3d3a36)
+      p.tiled(0, h + .085, eave + .136, 2 * eave, .096, white, Cell.tiles, 1.092, .096)
+    }
     const a = p.p(-eave, h, eave)
     // Maintain the barrel-tile scale on a tapering slope. Each course sheds
     // two tilesheets, while the pitch remains continuous across the hips.

@@ -23,7 +23,7 @@ async function enterWhileLoading(page,errors,{hosted,holdModels}){
     assert.equal(await page.locator('[data-mode="0"]').getAttribute('aria-pressed'),'true')
     await page.keyboard.press('Tab')
     assert.ok(await back.evaluate(link=>link===document.activeElement))
-    assert.equal(await back.evaluate(link=>link.href),hosted+'index.html')
+    assert.equal(await back.evaluate(link=>link.href),hosted+'index.html?campus=yuquan')
     await back.click({trial:true})
   }finally{
     release()
@@ -67,7 +67,7 @@ export async function testTrip(session){
   await page.locator('#choices [data-point="0"]').click()
   await chooseArea(page,'yuquan')
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
-  assert.ok([url,url+'index.html'].includes(page.url()))
+  assert.ok([url,url+'index.html'].map(path=>path+'?campus=yuquan').includes(page.url()))
   assert.match(await page.locator('[data-act=start]').textContent(),/继续探索/)
   // Verify the restored game state through the UI, not just storage.
   await tap('start')

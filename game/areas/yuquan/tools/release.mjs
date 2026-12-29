@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {live} from './live.mjs'
 
 export async function testRelease({browser,catalog,hosted,offlineUrl,origin,analytics,collected,data,offlineNotice,webNotice}){
   const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
+  const recording=name=>existsSync(new URL('../src/audio/'+name+'.mp3',import.meta.url))
+  const expected=['summer','rush','garden'].filter(recording).length
+  assert.ok(recording('garden'))
   assert.deepEqual(database.levels,JSON.parse(await readFile(new URL('../src/data/levels.json',import.meta.url),'utf8')))
   for(const offline of [true,false]){
     const url=offline?offlineUrl:hosted
@@ -30,8 +34,8 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await tap('back')
     await tap('start')
     await page.locator('#hud').waitFor({state:'visible'})
-    await page.waitForFunction(()=>loops.length>=3&&loops.every(t=>t.currentTime>0&&!t.paused&&t.readyState>1))
-    const info=await page.evaluate(()=>({fonts:document.fonts.check('24px Brush')&&document.fonts.check('800 24px Race'),duration:loops.map(t=>Math.round(t.duration))}))
+    await page.waitForFunction(n=>loops.length===3&&loops.filter(t=>t.src).length===n&&loops.every(t=>!t.src||t.currentTime>0&&!t.paused&&t.readyState>1),expected)
+    const info=await page.evaluate(()=>({fonts:document.fonts.check('24px Brush')&&document.fonts.check('800 24px Race'),duration:loops.filter(t=>t.src).map(t=>Math.round(t.duration))}))
     assert.ok(info.fonts&&info.duration.every(n=>n>30))
     console.log('Media loaded',info)
     await key('p')
@@ -61,12 +65,17 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await key('h');await tap('progress');await tap('viewPlace.9');await tap('travel')
     await page.locator('#context [data-act=interact]').waitFor({state:'visible'})
     await key('e');await tap('concertStart')
-    await page.waitForFunction(()=>loops.length===4&&loops[3].currentTime>.45&&!loops[3].paused)
-    const dur=await page.evaluate(()=>loops[3].duration)
-    assert.ok(Math.abs(dur-58.4)<.2)
+    if(recording('theatre')){
+      await page.waitForFunction(()=>loops.length===4&&loops[3].currentTime>.45&&!loops[3].paused)
+      const dur=await page.evaluate(()=>loops[3].duration)
+      assert.ok(Math.abs(dur-58.4)<.2)
+      console.log('Theatre audio',dur.toFixed(2),'seconds')
+    }else{
+      await page.getByText(/音频不可用/).waitFor()
+      assert.equal(await page.evaluate(()=>loops.length),3)
+    }
     await key('Escape');await tap('concertLeave')
-    await page.waitForFunction(()=>loops[3].paused&&document.querySelector('#gig').hidden)
-    console.log('Theatre audio',dur.toFixed(2),'seconds, paused and left at the plaza')
+    await page.waitForFunction(()=>loops.every(t=>!t.src||t!==loops[3]||t.paused)&&document.querySelector('#gig').hidden)
     await page.reload({waitUntil:'domcontentloaded'})
     await page.locator('#load.done').waitFor({state:'hidden',timeout:60000})
     await page.waitForFunction(()=>document.querySelector('#load').matches('.done[hidden]'),null,{timeout:60000})
@@ -129,7 +138,7 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
       }
       return route.continue()
     })
-    await page.goto(hosted,{waitUntil:'domcontentloaded'})
+    await page.goto(hosted+'?campus=yuquan',{waitUntil:'domcontentloaded'})
     await page.locator('#load.done').waitFor({state:'attached',timeout:90000})
     await page.locator('[data-act=start]').tap()
     await page.locator('#hud').waitFor()
@@ -158,7 +167,7 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
       }
       return type===fault?route.abort():route.continue()
     })
-    await page.goto(hosted,{waitUntil:'domcontentloaded'})
+    await page.goto(hosted+'?campus=yuquan',{waitUntil:'domcontentloaded'})
     const error=page.locator('#load.error')
     await error.waitFor({timeout:30000})
     assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:fault==='canvas'?/内存/:fault==='execution'?/浏览器/:/assets/)

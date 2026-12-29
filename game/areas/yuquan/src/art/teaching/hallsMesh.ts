@@ -19,6 +19,8 @@ export class HallMesh {
   normals: number[] = []
   rgb: number[] = []
   idx: number[] = []
+  private fired: number[] = []
+  private limestone: number[] = []
   constructor(public no: number, public detail: Quality) {}
   get near() { return this.detail === 2 }
   get mid() { return this.detail > 0 }
@@ -32,16 +34,29 @@ export class HallMesh {
     const range = (1 - inset * 2) * tileSize
     this.pos.push(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2])
     this.uv.push(u, v, u + range, v, u + (s ? range : range * apexU), v + range)
-    this.idx.push(i, i + 1, i + 2)
+    // Project the masonry in metres so adjacent bays share the same bed
+    // joints. Keep the original distant atlas and all its lit window cells.
+    const brick = this.mid && (slot === Cell.brick || slot === Cell.paleBrick)
+    const stone = this.mid && (slot === Cell.stone || slot === Cell.stoneBase)
+    const indices = brick ? this.fired : stone ? this.limestone : this.idx
+    indices.push(i, i + 1, i + 2)
     if (s) {
       this.pos.push(s[0], s[1], s[2])
       this.uv.push(u, v + range)
-      this.idx.push(i, i + 2, i + 3)
+      indices.push(i, i + 2, i + 3)
     }
     a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2])
     b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])
     normal.crossVectors(a, b).normalize()
+    if (brick || stone) {
+      const metres = brick ? 2.56 : slot === Cell.stoneBase ? 2.39 : 4.12
+      for (let k = i; k < this.pos.length / 3; k++) {
+        this.uv[k * 2] = (this.pos[k * 3] * normal.z - this.pos[k * 3 + 2] * normal.x) / metres
+        this.uv[k * 2 + 1] = this.pos[k * 3 + 1] / metres
+      }
+    }
     tint.setHex(color)
+    if (brick && slot === Cell.paleBrick) tint.multiplyScalar(1.23)
     for (let k = 0; k < (s ? 4 : 3); k++) {
       const v = k < 2 ? baseShade : topShade
       this.normals.push(normal.x, normal.y, normal.z)
@@ -73,7 +88,12 @@ export class HallMesh {
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     g.setAttribute('color', new T.Uint8BufferAttribute(this.rgb, 3, true))
-    g.setIndex(this.idx)
+    if (this.mid) {
+      g.setIndex(this.idx.concat(this.fired, this.limestone))
+      g.addGroup(0, this.idx.length, 0)
+      if (this.fired.length) g.addGroup(this.idx.length, this.fired.length, 1)
+      if (this.limestone.length) g.addGroup(this.idx.length + this.fired.length, this.limestone.length, 2)
+    } else g.setIndex(this.idx)
     g.translate(-x, 0, -z)
     g.computeBoundingSphere(); g.computeBoundingBox()
     return g
@@ -82,6 +102,7 @@ export class HallMesh {
 
 /** Local façade coordinates, u to the viewer's right and d toward the viewer. */
 export class Plane {
+  open = false
   constructor(public m: HallMesh, public x: number, public z: number, public sin: number, public cos: number) {}
   p(u: number, y: number, d: number): XYZ { return [this.x + this.cos * u + this.sin * d, y, this.z - this.sin * u + this.cos * d] }
   at(u: number, d = 0) {
@@ -90,6 +111,15 @@ export class Plane {
   }
   face(u: number, y: number, d: number, width: number, height: number, color: number, slot: number = Cell.smooth, bot = 1, top = 1) {
     const l = u - width / 2, r = u + width / 2, b = y - height / 2, t = y + height / 2
+    // Cut only the front cladding, including the recessed timber backing.
+    // The two leaves are parked inside the vestibule, leaving 2.56 m clear.
+    if (this.open && d < .18 && b < 3.8239 && l < 1.2799 && r > -1.2799 && t > .48) {
+      if (l < -1.28) this.face((l - 1.28) / 2, y, d, -1.28 - l, height, color, slot, bot, top)
+      if (r > 1.28) this.face((r + 1.28) / 2, y, d, r - 1.28, height, color, slot, bot, top)
+      const a = Math.max(l, -1.28), z = Math.min(r, 1.28)
+      if (t > 3.824) this.face((a + z) / 2, (3.824 + t) / 2, d, z - a, t - 3.824, color, slot, bot, top)
+      return
+    }
     this.m.quad(this.p(l, b, d), this.p(r, b, d), this.p(r, t, d), this.p(l, t, d), color, slot, bot, top)
   }
   horizontal(u: number, y: number, d: number, w: number, depth: number, col: number, slot: number = Cell.smooth) {

@@ -64,7 +64,12 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   cancel.textContent='留在这里'
   cancel.onclick=()=>picker.close()
   bind(list,()=>picker.close())
-  picker.append(list,cancel)
+  const lobby=document.createElement('a')
+  const home=links.find(a=>new URL(a.href).searchParams.get('campus')==='yuquan')
+  lobby.href=(home?.href??location.href).split(/[?#]/)[0]+'#campuses'
+  lobby.dataset.lobby=''
+  lobby.textContent='返回校园大厅 · 编辑角色'
+  picker.append(list,lobby,cancel)
   // Prevent game-level shortcuts from reaching a covered title or picker.
   picker.addEventListener('keydown',event=>event.stopPropagation())
   document.body.append(picker)

@@ -96,7 +96,7 @@ export function byId(catalog,id){
 /** @param {Area} area @param {Catalog} catalog */
 export function linksFor(area,catalog){
   return catalog.areas.filter(a=>a.id!==area.id).map(a=>{
-    const path=posix.relative(posix.dirname(area.entry),a.entry)
+    const path=posix.relative(posix.dirname(area.entry),a.entry)+(a.id===catalog.home&&a.id==='yuquan'?'?campus=yuquan':'')
     return {id:a.id,name:a.name,href:path.startsWith('.')?path:'./'+path,home:a.id===catalog.home}
   })
 }

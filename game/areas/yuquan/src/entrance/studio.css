@@ -1,0 +1,192 @@
+#q-studio-slot{display:flex;margin:auto;width:min(1160px,90vw);flex:0 0 auto;padding:10px 0 max(36px,env(safe-area-inset-bottom))}
+#welcome .q-studio{background:#fff;flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;border-radius:26px;box-shadow:0 23px 90px #17383016;overflow:hidden}
+#welcome .q-preview{background:radial-gradient(ellipse at 42% 42%,#ffffffad,transparent 66%),linear-gradient(140deg,#a0c7bd,#e2e7d8 87%);position:relative;isolation:isolate}
+#welcome .q-preview:before{content:'';position:absolute;inset:0;z-index:-1;opacity:.3;background-image:linear-gradient(#fff6 1px,transparent 1px),linear-gradient(90deg,#fff6 1px,transparent 1px);background-size:36px 36px;mask-image:radial-gradient(ellipse at 50% 50%,transparent 27%,black 95%)}
+#welcome .q-crosshair{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);width:85%;aspect-ratio:1;border-radius:50%;border:1px solid #ffffffbc;box-shadow:0 0 0 24px #ffffff12;z-index:-1}
+#welcome .q-preview-name{color:#285047;position:absolute;left:28px;top:25px;display:flex;gap:10px;align-items:center;font-size:12px;line-height:1.1;pointer-events:none}
+#welcome .q-preview-name span:first-child{font-size:37px;letter-spacing:0}
+#q-figure{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#q-figure:active{cursor:grabbing}
+#q-progress{position:absolute;inset:40% 10% auto;text-align:center}
+#welcome .q-preview-tools{position:absolute;inset:auto 7% 5%;display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:6px;pointer-events:none}
+#welcome .q-preview-tools span{color:white;text-shadow:0 1px 4px #081d1dd6}
+#welcome .q-preview-tools button{pointer-events:auto;background:#ffffffe8;backdrop-filter:blur(9px);padding:10px 15px;border-radius:22px}
+#welcome .q-editor{padding:clamp(26px,3.4vw,52px);min-width:0;display:flex;flex-direction:column}
+#welcome .q-nickname{font-size:14px;display:flex;align-items:center;background:#f0f4f1;border-radius:11px;padding:0 16px;gap:17px}
+#welcome .q-nickname input{background:none;border:0;padding:13px 0;flex:1;min-width:0;font-size:15px;font-weight:600;user-select:text;-webkit-user-select:text}
+#welcome .q-tabs{display:flex;border-bottom:1px solid #dce7e3;margin-top:16px}
+#welcome .q-tabs button{font-size:16px;flex:1;padding:12px 0;color:#506661;border-bottom:3px solid transparent}
+#welcome .q-tabs button[aria-pressed=true]{color:var(--jade);border-color:var(--jade)}
+#welcome .q-editor-fields{margin:15px 0;min-height:288px;flex:1}
+#welcome .q-field{display:flex;align-items:center;gap:12px;min-height:55px;font-size:14px}
+#welcome .q-field>span{min-width:4.4em}
+#welcome .q-field>div{display:flex;flex:1;gap:8px}
+#welcome .q-field button{flex:1;padding:9px 3px;border:1px solid #59756a33;border-radius:9px;font-size:14px}
+#welcome .q-field button[aria-pressed=true]{background:#154c47;color:white;border-color:#154c47}
+#welcome .q-field .q-swatch{border-radius:50%;flex:none;width:32px;height:32px;background:var(--tone);color:white;border:1px solid #0b312517;padding:7px}
+#welcome .q-field button.q-swatch[aria-pressed=true]{background:var(--tone);outline:2px solid var(--jade);outline-offset:2px}
+#welcome .q-swatch svg{opacity:0;filter:drop-shadow(0 0 2px #17251faa)}
+#welcome .q-swatch[aria-pressed=true] svg{opacity:1}
+#welcome .q-slide{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;gap:4px;min-height:52px}
+#welcome .q-slide output{color:#246858;font-weight:800;font-variant-numeric:tabular-nums}
+#welcome .q-slide input:focus-visible{outline:2px solid #187368;outline-offset:-1px;border-radius:8px}
+#welcome .q-slide input{appearance:none;cursor:pointer;margin:0;width:100%;height:21px;grid-column:1 / -1;background:linear-gradient(to right,#176459 var(--pct),#dee6e1 var(--pct)) no-repeat left center/100% 4px}
+#welcome .q-slide input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;background:white;box-shadow:0 2px 5px #10292029;border:3px solid #176459;border-radius:50%}
+#welcome .q-plain{margin-top:9px}
+#welcome #q-warning:not(:empty){font-size:13px;color:#9a4722;margin:0 0 9px}
+#welcome #q-save{width:100%;font-size:16px}
+@media (pointer:coarse){#welcome .q-portrait-setting{display:inline-block}}
+@media (max-height:760px) and (min-width:761px){
+  #welcome .q-header{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:6px}
+  #welcome .q-editor{padding:20px 30px}
+  #welcome .q-field{min-height:46px}
+  #welcome .q-slide{min-height:44px;gap:0}
+  #welcome .q-editor-fields{min-height:245px;margin:8px 0}
+  #welcome .q-title{margin-bottom:10px}
+  #welcome .q-tabs{margin-top:4px}
+  #welcome .q-preview-tools{inset:auto 4% 4%}
+  #welcome .q-primary{min-height:46px;padding-block:12px}
+  #q-studio-slot{padding-bottom:18px}
+}
+@media (max-width:1050px){
+  #welcome .q-future a{font-size:14px;gap:8px;padding:16px 10px}
+  #welcome .q-future a span{font-size:12px}
+  #welcome .q-open a{padding:13px}
+  #welcome .q-open svg{right:12px;top:14px}
+  #welcome .q-open h2{font-size:21px}
+  #welcome .q-open span{font-size:11px}
+  #welcome .q-field>div{gap:6px}
+  #welcome .q-field button{font-size:13px}
+  #welcome .q-field{gap:6px}
+}
+@media (max-width:760px),(orientation:portrait){
+  #welcome .q-header{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:8px}
+  #welcome .q-tools{gap:7px}
+  #welcome .q-tools>*{padding:8px 12px;font-size:12px;min-height:38px;min-width:38px}
+  #welcome .q-tools a span{max-width:6em}
+  #welcome .q-brand{font-size:13px;gap:6px;letter-spacing:.14em}
+  #welcome .q-brand svg{width:22px;height:22px}
+  #welcome.q-home .q-tools a span{display:none}
+  #welcome .q-footer{font-size:11px;letter-spacing:0;padding-bottom:max(17px,env(safe-area-inset-bottom))}
+  #welcome .q-footer span{gap:4px}
+  #welcome.q-landscape:before{background-position:62% 45%}
+  #welcome.q-zhijiang:before,#welcome.q-haining:before{background-position:76% 40%}
+  #welcome.q-yuquan:before{background-size:auto min(100%,146vw);background-position:calc(68% - 16.5vw) 0;mask-image:linear-gradient(to bottom,black min(58%,102vw),transparent min(100%,146vw))}
+  #welcome.q-landscape:after{background:linear-gradient(0deg,#071f23e0 0%,#051e22aa 22%,transparent 60%,transparent 84%,#071a1d77)}
+  #welcome.q-preview-area:after{background:linear-gradient(0deg,#061d22e6 0%,#03191ac7 35%,transparent 69%,#071a1d55)}
+  #welcome .q-home-copy,#welcome .q-area-copy{margin:auto var(--edge) 0;max-width:calc(100% - 2 * var(--edge));padding:20px 0 6vh}
+  #welcome.q-landscape h1{font-size:clamp(65px,16.5vw,114px);margin:9px 0}
+  #welcome .q-caption{font-size:13px}
+  #welcome #q-enter{margin-top:26px;min-height:52px}
+  #welcome .q-activities button{font-size:13px;padding:10px 11px}
+  #welcome .q-area-copy p{font-size:14px;margin:12px 0 20px}
+  #welcome .q-directory{width:min(660px,100% - 2 * var(--edge));padding-top:15px}
+  #welcome .q-directory h1{font-size:30px;margin:6px 0 17px}
+  #welcome .q-open{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #welcome .q-open a{height:clamp(175px,25vh,324px);border-radius:13px;padding:12px}
+  #welcome .q-open small{font-size:11px}
+  #welcome .q-open h2{font-size:20px;margin:3px 0}
+  #welcome .q-open b{font-size:14px;padding:4px 7px}
+  #welcome .q-open svg{width:25px;height:25px;top:12px;right:10px;padding:5px}
+  #welcome .q-open a:after{background:linear-gradient(0deg,#071f26ee,#071f2650 47%,transparent 79%)}
+  #welcome .q-future{gap:6px;margin-top:12px}
+  #welcome .q-future a{flex-direction:column;gap:4px;align-items:center;padding:11px 0;font-size:13px}
+  #welcome .q-future a svg:last-child{display:none}
+  #welcome .q-note{font-size:12px;margin-top:16px}
+  #welcome .q-studio{display:block;border-radius:17px}
+  #q-studio-slot{width:min(570px,100% - 2 * var(--edge));padding:5px 0 24px}
+  #welcome .q-preview{height:clamp(210px,34dvh,390px)}
+  #welcome .q-crosshair{height:92%;width:auto}
+  #welcome .q-preview-name{top:11px;left:16px;font-size:8px;gap:6px}
+  #welcome .q-preview-name span:first-child{font-size:24px}
+  #welcome .q-preview-tools{font-size:11px;inset:auto 4% 4%}
+  #welcome .q-preview-tools button{padding:8px 11px}
+  #welcome .q-editor{padding:15px 19px}
+  #welcome .q-title{margin-bottom:8px}
+  #welcome .q-title h1{font-size:21px}
+  #welcome .q-title button{font-size:13px}
+  #welcome .q-nickname input{padding:9px 0;font-size:16px}
+  #welcome .q-field{min-height:44px;font-size:13px;gap:5px}
+  #welcome .q-field button{font-size:12px;padding:7px 0}
+  #welcome .q-field .q-swatch{width:27px;height:27px}
+  #welcome .q-field>div{gap:7px}
+  #welcome .q-tabs{margin-top:5px}
+  #welcome .q-tabs button{font-size:14px;padding:8px 0}
+  #welcome .q-editor-fields{min-height:222px;margin:6px 0}
+  #welcome .q-slide{font-size:12px;min-height:39px;gap:0}
+  #welcome #q-save{min-height:45px;padding:12px}
+}
+@media (max-height:560px) and (orientation:landscape){
+  #welcome{--edge:4vw}
+  #welcome .q-header{padding-block:8px 1px}
+  #welcome .q-home-copy,#welcome .q-area-copy{margin:auto 5vw;padding:8px 0 13px}
+  #welcome.q-landscape h1{font-size:clamp(52px,8vw,72px);margin:5px 0 10px}
+  #welcome.q-landscape:after{background:linear-gradient(90deg,#021716bd,transparent 75%),linear-gradient(0deg,#08262391,transparent 26%)}
+  #welcome.q-yuquan:before{background-size:cover;mask-image:none}
+  #welcome .q-activities{gap:4px}
+  #welcome .q-activities button{padding:7px 10px;font-size:12px}
+  #welcome .q-area-copy p{margin:6px 0 13px;font-size:13px}
+  #welcome #q-enter,#welcome .q-primary{min-height:42px;padding:10px 19px;font-size:16px}
+  #welcome #q-enter{margin-top:17px}
+  #welcome .q-footer{padding-block:2px 9px;font-size:11px}
+  #welcome .q-studio{display:grid;grid-template-columns:40% 60%}
+  #q-studio-slot{width:90vw;padding-bottom:8px;margin:0 auto}
+  #welcome .q-preview{height:calc(100dvh - 73px);min-height:267px}
+  #welcome .q-preview-tools span{display:none}
+  #welcome .q-editor{padding:10px 18px;min-height:0;max-height:max(267px,100dvh - 73px)}
+  #welcome .q-title{margin-bottom:3px}
+  #welcome .q-title h1{font-size:18px}
+  #welcome .q-nickname input{padding:5px 0}
+  #welcome .q-tabs button{font-size:14px;padding:4px 0}
+  #welcome .q-editor-fields{overflow:auto;min-height:0;margin:4px 0}
+  #welcome .q-field{min-height:39px}
+  #welcome .q-field button{padding:6px 3px;font-size:13px}
+  #welcome #q-save{min-height:37px;padding:7px}
+  #welcome .q-directory{padding:10px 0}
+  #welcome .q-directory h1{font-size:24px;margin:0 0 10px}
+  #welcome .q-directory .q-overline{display:none}
+  #welcome .q-open{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #welcome .q-open a{height:clamp(132px,43vh,210px)}
+  #welcome .q-open span,#welcome .q-future svg{display:none}
+  #welcome .q-open h2{font-size:16px}
+  #welcome .q-future a{flex-direction:row;justify-content:center;padding:9px 4px}
+  #welcome .q-note{margin-top:8px}
+}
+@media(max-width:365px){
+  #welcome .q-open span{display:none}
+  #welcome .q-open a{height:clamp(130px,23vh,195px)}
+  #welcome .q-tools a span{max-width:4em}
+  #welcome .q-field>div{gap:4px}
+  #welcome .q-field{gap:3px}
+  #welcome .q-field>span{min-width:4em}
+  #welcome .q-editor{padding:12px}
+  #welcome .q-future a{gap:3px;font-size:12px}
+  #welcome .q-footer{font-size:10px}
+}
+@media (max-width:389px) and (orientation:portrait){
+  #welcome.q-preview-area .q-tools a span{display:none}
+  #welcome .q-header .q-back,#welcome .q-header #q-settings{white-space:nowrap}
+  #welcome .q-activities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #welcome .q-activities button{width:100%;font-size:12px;padding:11px 0}
+  #welcome #q-play{padding-inline:18px;gap:18px;min-height:48px;font-size:16px}
+  #welcome .q-portrait-setting{margin-left:9px}
+}
+@media (max-height:785px) and (orientation:portrait){
+  #welcome.q-edit .q-header{padding-block:max(7px,env(safe-area-inset-top)) 4px}
+  #q-studio-slot{padding:3px 0 max(7px,env(safe-area-inset-bottom));min-height:0;flex:1}
+  #welcome .q-studio{display:grid;grid-template-columns:100%;grid-template-rows:clamp(150px,calc(52dvh - 159px),252px) minmax(0,1fr);min-height:458px}
+  #welcome .q-preview{height:100%}
+  #welcome .q-editor{padding:9px 12px 12px;min-height:0}
+  #welcome .q-title{margin-bottom:4px}
+  #welcome .q-title h1{font-size:19px}
+  #welcome .q-nickname input{padding:6px 0}
+  #welcome .q-tabs{margin-top:2px}
+  #welcome .q-tabs button{padding:6px 0}
+  #welcome .q-editor-fields{overflow:auto;min-height:0;margin:5px 0}
+  #welcome .q-field{min-height:clamp(39px,6.2dvh,45px)}
+  #welcome .q-slide{min-height:36px}
+  #welcome .q-slide input{height:18px}
+  #welcome .q-plain{margin-top:4px;font-size:13px}
+  #welcome #q-save{min-height:41px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){#welcome *{transition:none!important}}

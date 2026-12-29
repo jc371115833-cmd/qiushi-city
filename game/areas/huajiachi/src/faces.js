@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from './assets.js'
+import { fitPart } from '../../../platform/faceFit.ts'
 
 const url = (name) => asset('character/' + name)
 export const faces = [
@@ -83,10 +84,13 @@ export async function loadPortraits() {
 
 // The geometry and materials are shared. Morph weights and timing belong to
 // the actor, so the preview, player and each passer-by can blink independently.
-export function wearFace(root, head, index) {
+export function wearFace(root, head, index, profile = null) {
   const state = animation.get(root)
-  if (state?.index === index) return
-  const parts = atlas[index].map(({ name, geometry, material }) => {
+  const signature = JSON.stringify(profile)
+  if (state?.index === index && state.signature === signature) return
+  const parts = atlas[index].map((part) => {
+    const { name } = part
+    const { geometry, material } = fitPart(part, profile, faces[index].tone)
     let mesh = head.children.find((child) => child.name === name)
     if (!mesh) {
       mesh = new T.Mesh(geometry, material)
@@ -102,7 +106,7 @@ export function wearFace(root, head, index) {
     }
     return mesh
   })
-  animation.set(root, { index, lids: [parts[0], parts[3]], next: 2.4 + Math.random() * 3, smile: 0 })
+  animation.set(root, { index, signature, lids: [parts[0], parts[3]], next: 2.4 + Math.random() * 3, smile: 0 })
 }
 
 export function updatePortrait(root, dt, greeting = false) {

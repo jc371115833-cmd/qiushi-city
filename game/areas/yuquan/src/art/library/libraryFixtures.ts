@@ -81,6 +81,44 @@ function directory(k:Kit,v:Layout){
   }
 }
 
+function elevator(k:Kit,v:Layout){
+  const {u,d,base:y,w,l,h,level}=v
+  // The ground floor opens into the entrance hall. Upper storeys open
+  // the other way, with the call panel on the reader's right on each.
+  const dir=level===1?-1:1,face=d+dir*l*.5,angle=level===1?0:PI
+  const call=u-dir*1.403,marker=u+dir*1.404
+  k.box(u,y+h*.5,d,w,h,l,'#c5b7a4')
+  k.box(u,y+1.111,face+dir*.014,2.169,2.222,.039,'#2f383b')
+  for(const side of [-1,1]){
+    const x=u+side*.506
+    // Separate door leaves, a dark centre seam and folded metal jambs.
+    k.box(x,y+1.107,face+dir*.037,.994,2.171,.032,'#9da6a7')
+    k.box(x+side*.465,y+1.107,face+dir*.056,.05,2.17,.009,'#b6c0bf')
+    k.box(x-side*.475,y+1.107,face+dir*.056,.018,2.17,.009,'#778488')
+    k.box(x,y+.111,face+dir*.059,.986,.119,.018,'#7a8386')
+    k.box(u+side*1.084,y+1.12,face+dir*.066,.103,2.24,.144,ash)
+    k.box(u+side*1.081,y+1.12,face+dir*.141,.091,2.24,.016,'#b0b2aa')
+    k.box(u+side*1.16,y+1.126,face+dir*.032,.017,2.25,.068,brass)
+  }
+  k.box(u,y+.014,face+dir*.089,2.161,.026,.194,'#636867')
+  k.box(u,y+2.232,face+dir*.077,2.289,.091,.16,'#a8adac')
+  k.light(u,y+2.183,face+dir*.106,1.992,.025,.075,'#fff2c9')
+  k.box(u,y+2.405,face+dir*.023,1.311,.244,.058,ink)
+  k.print(u,y+2.405,face+dir*.058,1.272,.231,'电梯  1–5F','#c0fff4',ink,angle)
+  k.box(marker,y+1.68,face+dir*.032,.701,.437,.072,brass)
+  k.print(marker,y+1.68,face+dir*.075,.664,.39,level+'F',pale,jade,angle)
+  k.box(call,y+1.212,face+dir*.033,.213,.573,.079,ash)
+  k.box(call,y+1.212,face+dir*.076,.178,.537,.015,'#9da6a7')
+  k.light(call,y+1.391,face+dir*.089,.106,.052,.015,'#75ffeb')
+  for(const side of [-1,1]){
+    if(level===1&&side<0||level===5&&side>0)continue
+    const button=y+1.158+.079*side
+    k.box(call,button,face+dir*.091,.116,.11,.024,ink)
+    k.light(call,button,face+dir*.107,.069,.059,.011,'#fff7d3')
+  }
+  k.glowPatch(u,y+.019,face+dir*.683,2.712,1.317,'#ffead3')
+}
+
 export function fitting(k:Kit,v:Layout){
   const {u,d,level,w,l,h,base:y,kind,id}=v
   const near=d-l*.5,front=near-.026
@@ -141,19 +179,7 @@ export function fitting(k:Kit,v:Layout){
     for(let i=-3;i<=3;i++)textbook(k,u+i*.392,y+h*.626,d,Math.abs(i+id),i*.121)
     k.print(u,y+.369,front,1.486,.262,level===1?'玉 泉 记 忆':'馆 藏 推 荐',pale,teak)
   }
-  if(kind==='lift'){
-    const dir=level===1?-1:1,face=d+dir*l*.5,angle=level===1?0:PI
-    k.box(u,y+h*.5,d,w,h,l,'#c6beb1')
-    for(const sign of [-1,1]){
-      k.box(u+.554*sign,y+1.147,face+dir*.013,1.091,2.29,.033,'#8c9190')
-      k.box(u+.982*sign,y+1.147,face+dir*.033,.074,2.29,.055,ash)
-    }
-    k.box(u,y+2.295,face+dir*.032,2.044,.088,.071,ash)
-    k.box(u-1.341*dir,y+1.218,face+dir*.032,.221,.54,.084,ash)
-    k.light(u-1.341*dir,y+1.209,face+dir*.078,.082,.121,.015,'#91e7db')
-    k.print(u,y+2.404,face+dir*.081,.841,.173,level+'F　电梯','#c0fff4',ink,angle)
-    k.print(u+1.398*dir,y+1.676,face+dir*.079,.561,.394,'0'+level,pale,jade,angle)
-  }
+  if(kind==='lift')elevator(k,v)
   if(kind==='printer'||kind==='catalogue'){
     const printer=kind==='printer'
     k.box(u,y+.489,d,w,.957,l-.104,printer?'#cfceca':'#a69885')

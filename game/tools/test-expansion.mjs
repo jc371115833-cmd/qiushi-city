@@ -92,7 +92,14 @@ async function checkMenu(files,reducedMotion){
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
-    await page.goto(server.hosted)
+    if(initial.home==='yuquan'){
+      await page.goto(server.hosted+'#campuses')
+      const tile=page.locator('.q-open [data-campus="'+id+'"]')
+      await tile.waitFor()
+      assert.equal(await tile.evaluate(el=>el.href),server.hosted+id+'/index.html')
+      assert.equal(await page.locator('.q-future [data-campus="'+id+'"]').count(),0)
+    }
+    await page.goto(server.hosted+'?campus=yuquan')
     await page.locator('[data-switch-area]').tap()
     await page.locator('[data-area-picker] button').tap()
     assert.equal(await page.locator('[data-area-picker][open]').count(),0)

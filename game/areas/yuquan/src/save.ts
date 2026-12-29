@@ -1,4 +1,5 @@
 import {openSlot,readLocal,writeLocal} from '../../../platform/storage'
+import {newLife,restoreLife,type Life} from './activities/campusLife'
 import {swimTimes,type SwimTimes} from './activities/sports/swim'
 import {fewestMoves} from './activities/study/campusPrint'
 import {validRC,type Notebook} from './activities/remote/rcCourse'
@@ -18,6 +19,7 @@ import {canteenCard} from './activities/dining/tables'
 import {achievements} from './progress'
 export type RecordBook=Partial<Record<JobId,{time:number,best:number,medal:number,count:number}>>
 export interface Journal {
+  life:Life
   score:number
   jobs:RecordBook
   seals:number[]
@@ -62,11 +64,12 @@ export interface Journal {
   lap:number[][]
 }
 export const fresh=():Journal=>({
+  life:newLife(),
   score:0,jobs:{},teas:[],parcelBest:0,dishes:[],canteen:[],latte:designs.map(()=>0),seals:[],cats:[],places:[0],photos:[],aerial:[],outfit:0,buddy:-1,intro:false,achievements:[],
   km:0,jumps:0,longJump:0,topSpeed:0,bestCombo:0,escaped:0,goals:0,lunchBest:0,eagleBest:0,printBest:0,waveBest:0,gigs:validGig(null),paperBest:0,bookBest:validBest([]),bookNotes:validNotes([]),hoopsBest:0,swimBest:swimTimes(null),hikeBest:0,hours:0,talk:0,rides:[],rc:{},bikeRuns:{},hillPages:0,hillLap:[],lap:[]
 })
-export type Options={stunts:boolean,weather:Weather,volume:number,music:boolean,quality:Quality,sensitivity:number,autoTime:boolean,clock:number,shake:boolean,assist:boolean,touch:boolean}
-export const defaults=():Options=>({stunts:false,weather:'sun',volume:.58,music:true,quality:'auto',sensitivity:1,autoTime:true,clock:9.3,shake:true,assist:true,touch:false})
+export type Options={stunts:boolean,weather:Weather,volume:number,music:boolean,quality:Quality,sensitivity:number,autoTime:boolean,clock:number,shake:boolean,assist:boolean,touch:boolean,arrowWalk:boolean,mouseLook:boolean}
+export const defaults=():Options=>({stunts:false,weather:'sun',volume:.58,music:true,quality:'auto',sensitivity:1,autoTime:true,clock:9.3,shake:true,assist:true,touch:false,arrowWalk:true,mouseLook:true})
 export const SAVE='yuquan.v1.journal',OPTIONS='yuquan.v1.options'
 type Fields=Record<string,unknown>
 const object=(v:unknown):v is Fields=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -98,6 +101,7 @@ function replay(v:unknown,seconds:number):number[][]{
   return v.every(f=>Array.isArray(f)&&f.length===4&&f.every(x=>valid(x,-2048,2048)))?v:[]
 }
 function journal(data:Fields,j:Journal){
+  j.life=restoreLife(data.life)
   for(const name of ['score','jumps','bestCombo','escaped','goals','lunchBest','eagleBest','hoopsBest','talk'] as const)
     j[name]=integer(data[name])
   for(const name of ['km','longJump','topSpeed','hikeBest','hours','parcelBest'] as const){
@@ -135,10 +139,13 @@ function journal(data:Fields,j:Journal){
   return j
 }
 function settings(data:Fields,o:Options){
-  for(const key of ['stunts','music','autoTime','shake','assist','touch'] as const){
+  for(const key of ['stunts','music','autoTime','shake','assist','touch','mouseLook'] as const){
     const v=data[key]
     if(typeof v==='boolean')o[key]=v
   }
+  // Earlier previews saved arrowWalk=false implicitly. Apply the new walking
+  // default once, then respect either choice from the updated controls menu.
+  if(typeof data.mouseLook==='boolean'&&typeof data.arrowWalk==='boolean')o.arrowWalk=data.arrowWalk
   const {volume,sensitivity,weather,clock,quality}=data
   if(valid(volume,0,1))o.volume=volume
   if(valid(sensitivity,.35,2.1))o.sensitivity=sensitivity
@@ -168,7 +175,7 @@ export function openJournal(){
   const slot=openSlot(SAVE)
   const data=decode(slot.initial)
   const state=data?journal(data,fresh()):fresh()
-  return {state,status:slot.status,save:()=>slot.save(state)}
+  return {state,hasLife:object(data?.life),status:slot.status,save:()=>slot.save(state)}
 }
 export function persistOptions(options:Options){
   try{return writeLocal(OPTIONS,JSON.stringify(options))}catch{return false}

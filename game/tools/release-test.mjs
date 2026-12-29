@@ -8,6 +8,7 @@ import {startBrowser} from './live.mjs'
 import {readRelease,releaseDir,single} from './release-files.mjs'
 import {serveSite} from './serve-site.mjs'
 import {verifySite} from './site.mjs'
+import {testEntrance} from '../tests/campus-entrance.mjs'
 
 const args=process.argv.slice(2)
 assert.ok(!args.length||args.length===1&&args[0]==='--smoke','用法 node tools/release-test.mjs [--smoke]')
@@ -38,13 +39,14 @@ async function checkEntry({browser,hosted,origin},area,offline=false){
     return route.abort()
   })
   await page.addInitScript(()=>window.addEventListener('campus-ready',()=>{window.booted=true},{once:true}))
-  await page.goto(offline?offlineUrl:hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
+  const url=offline?offlineUrl:hosted+area.path.slice(1)
+  await page.goto(url+(area.id==='yuquan'?'?campus=yuquan':''),{waitUntil:'domcontentloaded',timeout:90000})
   await page.waitForFunction(()=>window.booted||document.querySelector('[data-boot].error'),null,{timeout:100000})
   assert.deepEqual(errors,[])
   assert.ok(await page.evaluate(()=>window.booted),await page.locator('[data-boot-status]').textContent())
   assert.equal(await page.locator('html').getAttribute('data-area'),area.id)
   const destinations=offline?[]:catalog.areas.filter(a=>a.id!==area.id)
-  const expected=destinations.map(a=>[a.id,hosted+a.entry])
+  const expected=destinations.map(a=>[a.id,hosted+a.entry+(a.id==='yuquan'&&a.id===catalog.home?'?campus=yuquan':'')])
   const links=selector=>page.locator(selector+' [data-destination]').evaluateAll(
     anchors=>anchors.map(a=>[a.dataset.destination,a.href]))
   assert.deepEqual(await links('[data-boot]'),expected,area.id+' 启动时的校区链接')
@@ -77,6 +79,10 @@ try{
   browser=await startBrowser()
   const session={...server,browser,analytics,catalog,data,offlineUrl,
     webNotice:notices(catalog),offlineNotice:notices(portable)}
+  if(catalog.home==='yuquan'){
+    await testEntrance(session,false,!smoke)
+    await testEntrance(session,true)
+  }
   if(smoke)await checkEntry(session,portable.areas[0],true)
   for(const area of catalog.areas){
     const url=new URL('../'+area.dir+'/tools/release.mjs',import.meta.url)
