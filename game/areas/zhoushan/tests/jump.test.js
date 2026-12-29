@@ -11,7 +11,9 @@ import { B1 } from '../src/garage.js'
 test('跳跃高度与刷新率无关，空中和落地缓冲期不能连跳，重生清除腾空状态', () => {
   for (const fps of [10, 30, 60, 144]) {
     const leap = createJump()
+    assert(leap.ready())
     assert(leap.launch(12))
+    assert(!leap.ready())
     assert(!leap.launch(12))
     let top = 0
     for (let frame = 1; frame <= fps * 0.8; frame++) {
@@ -22,11 +24,14 @@ test('跳跃高度与刷新率无关，空中和落地缓冲期不能连跳，�
       assert(!leap.launch(12))
     }
     assert(!leap.airborne && top > 1.11 && top < 1.13)
+    assert(!leap.ready())
     leap.step(0.2, 12)
+    assert(leap.ready())
     assert(leap.launch(12))
     leap.step(0.16, 12)
     leap.reset()
     assert(!leap.airborne && leap.lift === 0 && leap.compression === 0)
+    assert(leap.ready())
     assert(leap.launch(0))
   }
 })

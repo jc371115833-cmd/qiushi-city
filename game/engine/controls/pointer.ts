@@ -1,3 +1,5 @@
+import {focusGame} from '../../platform/gameKeys'
+import {bindGameMouse} from '../../platform/gameScreen'
 import {viewport} from '../../platform/viewport'
 
 type ScenePointers = {
@@ -7,6 +9,7 @@ type ScenePointers = {
   walk: () => boolean
   turn: (dx:number,dy:number) => void
   zoom: (delta:number) => void
+  mouse?:{enabled:()=>boolean,notify:(message:string)=>void}
 }
 
 /** Use the same radial dead zone and physical screen coordinates on every campus. */
@@ -19,9 +22,10 @@ export function stickAxes(dx:number,dy:number,radius:number) {
 
 // Pointer IDs stay bound to their original role, including when a thumb crosses
 // the centre of a rotated screen. A cancelled pinch never moves the stick.
-export function scenePointers({canvas,stick,active,walk,turn,zoom}:ScenePointers) {
+export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePointers) {
   const thumb=stick.firstElementChild as HTMLElement
   const fingers=new Map<number,{x:number,y:number}>()
+  if(mouse)bindGameMouse(canvas,()=>active()&&mouse.enabled(),turn,mouse.notify,()=>!fingers.size)
   let pivot:{id:number,x:number,y:number,r:number}|undefined
   let x=0,forward=0,separation=0
   function move(e:PointerEvent) {
@@ -71,7 +75,8 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom}:ScenePointers
   stick.addEventListener('pointermove',move)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('pointerdown',e=>{
-    if(!active())return
+    if(document.pointerLockElement===canvas||!active())return
+    if(e.pointerType==='mouse')focusGame(canvas)
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)
     const p=viewport.point(e)

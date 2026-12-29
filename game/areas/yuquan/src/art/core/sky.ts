@@ -96,10 +96,13 @@ export class Sky {
   configure(quality:Quality){
     if(quality===this.oldQuality)return
     this.oldQuality=quality
+    this.oldHour=-99
     const res=quality==='high'?3072:quality==='balanced'?1408:quality==='light'?896:1792
     const range=quality==='high'?53:quality==='light'?25:38
     const shadow=this.sun.shadow
-    shadow.mapSize.set(res,res);shadow.map?.dispose();shadow.map=null
+    const size=Math.min(this.renderer.capabilities.maxTextureSize,res)
+    shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null
+    shadow.radius=quality==='high'?1.7:1.18
     const cam=shadow.camera
     cam.left=cam.bottom=-range;cam.top=cam.right=range;cam.updateProjectionMatrix()
     shadow.bias=quality==='light'?-.00037:-.00019
@@ -131,6 +134,13 @@ export class Sky {
       this.fog.color.set('#bdddf1').lerp(color('#ffcb9b'),dusk).lerp(color('#203454'),night)
       this.s.windowLight.color.set('#8c9da8').lerp(color('#ffdb88'),night)
       const cover=weather==='rain'?.98:weather==='mist'?.623:0
+      if(this.oldQuality==='high'){
+        const day=(1-night)*(1-cover)
+        this.sun.intensity*=1+.092*day
+        this.hemi.intensity*=1-.051*day
+        this.hemi.groundColor.lerp(color('#d3ae81'),.21*day)
+        this.sun.color.lerp(color('#ffdfa7'),.16*day)
+      }
       u.cloudsCover.value=cover
       if(cover){
         this.fog.color.lerp(color(weather==='rain'?'#a8becb':'#e8eee8'),cover*(1-.96*night))

@@ -68,8 +68,9 @@ const leaves = field + `
   }
 `
 
-function makeField(raining, mobile) {
-  const count = raining ? (mobile ? 1152 : 2432) : (mobile ? 284 : 576)
+function makeField(raining, mobile, high) {
+  const rainCount = high ? (mobile ? 1536 : 3100) : (mobile ? 1152 : 2432)
+  const count = raining ? rainCount : (mobile ? 284 : 576)
   const geometry = new InstancedBufferGeometry()
   const seeds = new Float32Array(count * 4)
   let state = 18437
@@ -114,8 +115,16 @@ function makeField(raining, mobile) {
   return object
 }
 
+// The camera rises through the low layer of mist when entering aerial view.
+// Seasonal leaves and blossoms keep the current daylight or night preset.
+export function weatherFog(fog, weather, height) {
+  if (weather !== 'rain' && weather !== 'mist') return
+  const falloff = Math.max(.36, Math.min(1, 300 / Math.max(1, height)))
+  fog.density = (weather === 'rain' ? .0031 : .0074) * falloff
+}
+
 /** Apply after the area sets the current time of day's base fog density. */
-export function createWeather(scene, mobile) {
+export function createWeather(scene, mobile, high = false) {
   let drops, petals, active, disposed = false
   let fog, baseDensity, adjustedDensity, sky, baseIntensity, adjustedIntensity
 
@@ -137,21 +146,21 @@ export function createWeather(scene, mobile) {
       if (scene.fog?.isFogExp2) {
         fog = scene.fog
         baseDensity = fog.density
-        const factor = mist ? (isNight ? 3.7 : 5.2) : (isNight ? 1.6 : 2.3)
-        adjustedDensity = baseDensity * (aerial ? 1 + (factor - 1) * .18 : factor)
+        weatherFog(fog, weather, camera.position.y)
+        adjustedDensity = aerial ? baseDensity + (fog.density - baseDensity) * .18 : fog.density
         fog.density = adjustedDensity
       }
       if (scene.background) {
         sky = scene.background
         baseIntensity = scene.backgroundIntensity
-        adjustedIntensity = baseIntensity * (raining ? .72 : .86)
+        adjustedIntensity = baseIntensity * (raining ? .57 : .81)
         scene.backgroundIntensity = adjustedIntensity
       }
     }
     let next
     if (!aerial && !indoors && (raining || weather === 'spring' || weather === 'fall')) {
-      if (raining) next = drops ??= makeField(true, mobile)
-      else next = petals ??= makeField(false, mobile)
+      if (raining) next = drops ??= makeField(true, mobile, high)
+      else next = petals ??= makeField(false, mobile, high)
     }
     if (next !== active) {
       active?.removeFromParent()

@@ -1,5 +1,7 @@
 import type {SaveStatus} from '../platform/storage'
 
+export const lastArea='qiushi.last-area.1'
+
 // These are public stop names, never world coordinates or deployment URLs.
 // Each destination resolves the ID against its own checked walkable points.
 export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>={
@@ -61,8 +63,10 @@ export function depart(hooks:TravelHooks,saveProfile:()=>SaveStatus,confirmed:st
     if(shared!=='ok')return shared
   }catch{return 'blocked'}
   try{
-    hooks.leave?.()
+    // A webview can reject location.assign synchronously. Release the play
+    // only once the request is accepted, before this task yields to pagehide.
     navigate()
+    hooks.leave?.()
     return 'ok'
   }catch{return 'unavailable'}
 }

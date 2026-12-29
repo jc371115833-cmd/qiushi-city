@@ -36,6 +36,10 @@ function pottedPlants(g:Geo,side:number){
   g.pole(x,.09,z,.32,.46,.64,'#372e29',16)
   g.pole(x,.68,z,.48,.48,.085,'#51423c',16)
   g.pole(x,.73,z,.44,.44,.045,'#392f22',16)
+  for(const h of [.19,.55,.63]){
+    const radius=.32+(h-.09)*.219
+    g.pole(x,h,z,radius+.012,radius+.015,.026,'#90694a',16)
+  }
   g.pole(x,.74,z,.103,.115,.67,'#755032')
   for(let i=0;i<27;i++){
     const a=i*2.4,len=.65+.28*rand(),u=cos(a),v=sin(a),rise=.25+rand()*.77
@@ -53,7 +57,17 @@ function pottedPlants(g:Geo,side:number){
     for(let j=0;j<5;j++){
       const px=u+rand()*.226-.113,pz=v+rand()*.2-.1,h=.44+rand()*.22
       g.rod([u,.28,v],[px,h,pz],.034,.013,'#437037',5,false)
-      g.ellipsoid(px,h,pz,.074,.065,.07,['#f2c846','#e68132','#ff7391','#d53640'][i%4],5,3)
+      const flower=['#f2c846','#e68132','#ff7391','#d53640'][i%4]
+      for(let k=0;k<5;k++){
+        const az=k*PI*2/5+j
+        const a=cos(az),b=sin(az)
+        g.quad([px,h,pz],[px+a*.048-b*.037,h+.021,pz+b*.048+a*.037],
+          [px+a*.091,h+.034,pz+b*.091],[px+a*.048+b*.037,h+.023,pz+b*.048-a*.037],flower)
+      }
+      g.ellipsoid(px,h+.016,pz,.028,.026,.028,'#ffe9a1',5,3)
+      const side=j%2?-1:1
+      g.quad([px,h-.126,pz],[px+.076*side,h-.125,pz+.048],[px+.129*side,h-.054,pz+.027],
+        [px+.071*side,h-.085,pz-.046],j%2?'#4e8543':'#366537')
     }
   }
 }
@@ -92,6 +106,16 @@ export function gate(s:Surfaces){
     ashlar(6.38*sign,3.411,.44,1.952,8.84,13,'#d5c8bb')
     ashlar(9.085*sign,3.318,.32,1.957,8.84,13,'#e0d0bd')
     stone.box(7.76*sign,9.38,3.666,2.71,.08,2.34,cream,0,1)
+    // Narrow cap, drip edge, and a weathered stone plinth. Stay within
+    // the planted margin so the opening and its collision stay unchanged.
+    stone.box(7.76*sign,9.324,3.666,2.74,.04,2.384,'#afa397',0,1.16)
+    stone.box(7.76*sign,.205,3.672,2.676,.397,2.32,'#a2978e',0,1.31)
+    stone.box(7.76*sign,.437,3.672,2.702,.067,2.355,'#cbc0af',0,1.31)
+    for(const shift of [-1,1]){
+      const x=7.76*sign+1.19*shift
+      plain.box(x,4.89,4.823,.026,8.796,.016,'#aa9d90')
+      stone.box(x+.026,4.89,4.826,.029,8.796,.018,'#e6dacf',0,1.52)
+    }
     // Rear columns and low return walls leave the sky visible below the lintel.
     ashlar(6.515*sign,eastPiers.z,.754,eastPiers.width,6.261,10,'#e3dace')
     ashlar(7.662*sign,-.48,2.938,6.118,3.187,5,'#e4d6c7')
@@ -148,8 +172,9 @@ export function gate(s:Surfaces){
   stone.box(0,6.34,0,12.55,.43,8.96,'#e5d8c8',0,1.75)
   plain.box(0,6.1,0,12.31,.075,8.41,'#faf7ed')
   for(const z of [-1.861,1.426])for(let i=-3;i<=3;i++){
-    plain.pole(i*1.736,6.04,z,.396,.411,.06,'#8a8580',22)
-    batch.get(s.lit).pole(i*1.736,6.025,z,.347,.353,.035,'#fff4db',22)
+    plain.pole(i*1.736,6.039,z,.423,.438,.066,'#676257',28)
+    batch.get(s.metal).pole(i*1.736,6.016,z,.368,.409,.045,'#b2a189',28)
+    batch.get(s.lit).pole(i*1.736,6.007,z,.347,.353,.035,'#fff4db',24)
   }
   const signal=eastSquare(root,batch,s)
   const blue=textPlate('38',.74,.48,{bg:'#00317c',border:'#fafefa',color:'white',sub:'浙  大  路'})
@@ -162,7 +187,7 @@ export function gate(s:Surfaces){
   const clock=anniversary(root)
   root.name='浙大路 38 号'
   let open=0
-  return {root,update(x:number,z:number,dt:number,menu=false,trafficClock=0,night=0){
+  return {root,facing,update(x:number,z:number,dt:number,menu=false,trafficClock=0,night=0){
     evening.value=night
     clock(night,x,z)
     inscription.emissive.setRGB(.526*night,.423*night,.275*night)

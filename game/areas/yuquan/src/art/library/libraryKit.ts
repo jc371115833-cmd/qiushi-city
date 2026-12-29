@@ -116,7 +116,7 @@ export const loc=(u:number,y:number,d:number):P3=>[u,y,-d]
 
 // Atlas packing keeps the labels on counters, shelf ends and wall signs
 // together in one draw call per floor.
-type Placard={str:string,color:string,bg:string}
+type Placard={str:string,color:string,bg:string,aspect:number}
 class Signs{
   private data:Placard[]=[]
   private geometry=new Geo()
@@ -125,12 +125,16 @@ class Signs{
     const colors=this.data
     if(!colors.length)return
     const tex=canvasMap(1024,1024,c=>{
-      for(const [i,{str,bg,color}] of colors.entries()){
+      for(const [i,{str,bg,color,aspect}] of colors.entries()){
         const x=i%3*340,y=Math.floor(i/3)*84
         c.fillStyle=bg;c.fillRect(x,y,340,84)
         c.strokeStyle=color;c.lineWidth=2;c.strokeRect(x+4,y+4,332,76)
         c.fillStyle=color;c.textBaseline='middle';c.textAlign='center'
-        c.font='bold 52px "Microsoft YaHei",sans-serif';c.fillText(str,x+170,y+45,315)
+        c.save();c.translate(x+170,y+44)
+        const stretch=Math.max(.51,340/(84*aspect))
+        c.scale(stretch,1)
+        c.font='bold 52px "Microsoft YaHei",sans-serif';c.fillText(str,0,0,312/stretch)
+        c.restore()
       }
     })
     this.root.add(this.geometry.mesh(basicMat({map:tex}),false,false))
@@ -139,7 +143,7 @@ class Signs{
   panel(u:number,y:number,d:number,w:number,h:number,str:string,color:string,bg:string,angle:number){
     if(this.data.length===36)this.flush()
     const i=this.data.length
-    this.data.push({str,color,bg})
+    this.data.push({str,color,bg,aspect:w/h})
     const a=i%3*340,b=Math.floor(i/3)*84
     const x=cos(angle)*w/2,z=sin(angle)*w/2
     this.geometry.quad(loc(u-x,y-h/2,d-z),loc(u+x,y-h/2,d+z),loc(u+x,y+h/2,d+z),loc(u-x,y+h/2,d-z),'#ffffff',
@@ -171,14 +175,14 @@ export class RoomKit{
   contact(u:number,h:number,d:number,w:number,l:number){
     this.glowPatch(u,h+.016,d,w*1.65+.32,l*1.63+.36,'#461f10',true)
   }
-  finish(){
+  finish(light?:(material:T.MeshLambertMaterial)=>T.MeshLambertMaterial){
     palette??=stock()
     for(const key of ['solid','glow','glass','oak','tiles','books','shade','reflection'] as const){
       const g=this[key]
       if(!g.idx.length)continue
       const lit=key==='solid'||key==='tiles'||key==='oak'||key==='books'
-      const mesh=g.mesh(palette[key],false,lit)
-      mesh.name='图书馆 / '+key
+      const mesh=g.mesh(lit&&light?light(palette[key] as T.MeshLambertMaterial):palette[key],false,lit)
+      mesh.name=(light?'教学楼 / ':'图书馆 / ')+key
       this.group.add(mesh)
     }
     this.group.add(this.signs.finish())

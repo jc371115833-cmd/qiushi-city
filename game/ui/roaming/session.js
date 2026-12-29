@@ -1,3 +1,4 @@
+import { focusGame } from '../../platform/gameKeys'
 import { bindGuide } from './guide'
 import { setControlScheme } from '../../engine/controls.ts'
 import { consumeArrival } from '../../gameplay/travel.ts'
@@ -40,7 +41,7 @@ export function campusSession({
     return missions.checkpoint?.() ?? 'ok'
   }
   const menu = createWorldMenu({
-    area, profile, playing, apply: appearance, blocked, save: checkpoint, leave,
+    area, profile, playing, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
     pause(open) {
       clear()
       clock.reset()
@@ -155,7 +156,7 @@ export function campusSession({
         if ($('#wide').checked) display.enter(true)
         else display.leave()
         resize()
-      }
+      } else focusGame($('#world'))
       stats?.enter(performance.now())
       entered = true
       rememberArea(area)

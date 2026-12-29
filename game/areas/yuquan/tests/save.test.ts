@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {fresh,defaults,SAVE,OPTIONS,restore,persistOptions,openJournal,openOptions} from '../src/save'
+import {newLife,choosePlan,respond,chapter,quiz} from '../src/activities/campusLife'
 import {PLACES,PHOTOS,CATS} from '../src/world/places'
 
 function storage(run:(items:Map<string,string>)=>void,blocked=false){
@@ -18,6 +19,40 @@ function storage(run:(items:Map<string,string>)=>void,blocked=false){
     else Reflect.deleteProperty(globalThis,'localStorage')
   }
 }
+test('校园生活沿用玉泉旧档并分别保存来信和课堂进度',()=>storage(items=>{
+  const original={score:417,places:[0,4,8],jobs:{race:{time:21,best:20,medal:2,count:3}}}
+  items.set(SAVE,JSON.stringify(original))
+  const before=openJournal(),l=before.state.life
+  assert.equal(before.hasLife,false)
+  assert.deepEqual(l,newLife())
+  choosePlan(l,'letter')
+  respond(l,1)
+  choosePlan(l,'day')
+  respond(l,0)
+  respond(l,quiz[0].correct)
+  assert.equal(before.save(),'ok')
+  const next=openJournal(),resumed=next.state.life
+  assert.equal(next.hasLife,true)
+  assert.deepEqual(next.state.places,original.places)
+  assert.deepEqual(next.state.jobs,original.jobs)
+  assert.equal(next.state.score,original.score)
+  assert.equal(chapter(resumed)?.line,quiz[1].text)
+  choosePlan(resumed,'letter')
+  assert.equal(resumed.letter,'theatre')
+  assert.equal(next.save(),'ok')
+  assert.equal(before.save(),'changed')
+  assert.deepEqual(openJournal().state.life,resumed)
+}))
+test('旧预览默认恢复方向键行走，设置里的新选择可独立保存',()=>storage(items=>{
+  items.set(OPTIONS,JSON.stringify({arrowWalk:false,sensitivity:1.4,volume:0}))
+  const o=restore(OPTIONS,defaults())
+  assert.deepEqual(o,{...defaults(),arrowWalk:true,mouseLook:true,sensitivity:1.4,volume:0})
+  for(const arrowWalk of [true,false])for(const mouseLook of [true,false]){
+    const selected={...o,arrowWalk,mouseLook}
+    assert.ok(persistOptions(selected))
+    assert.deepEqual(restore(OPTIONS,defaults()),selected)
+  }
+}))
 test('only three bounded latte marks survive migration while existing tea stickers remain untouched',()=>storage(items=>{
   for(const [raw,expected] of [[undefined,[0,0,0]],[[98,100,-1,59],[98,100,0]],[[88.8,'99',101],[0,0,0]],[{},[0,0,0]]]){
     items.set(SAVE,JSON.stringify({latte:raw,teas:[0,1],score:351}))

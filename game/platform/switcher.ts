@@ -48,6 +48,7 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   const label=links.length===1?links[0].textContent:'切换校区'
   const slot=button.querySelector('span')??button
   slot.textContent=label
+  button.setAttribute('aria-label',label||'切换校区')
   button.hidden=false
   button.title='角色和偏好随行，地图进度在各校区分别保存'
   if(links.length===1){
@@ -64,7 +65,14 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   cancel.textContent='留在这里'
   cancel.onclick=()=>picker.close()
   bind(list,()=>picker.close())
-  picker.append(list,cancel)
+  const lobby=document.createElement('a')
+  const home=links.find(a=>a.dataset.destination==='yuquan')
+  lobby.href=(home?.href??location.href).split(/[?#]/)[0]+'#campuses'
+  lobby.dataset.lobby=''
+  lobby.textContent='返回校园大厅 · 编辑角色'
+  picker.append(list)
+  if(home||document.documentElement.dataset.area==='yuquan')picker.append(lobby)
+  picker.append(cancel)
   // Prevent game-level shortcuts from reaching a covered title or picker.
   picker.addEventListener('keydown',event=>event.stopPropagation())
   document.body.append(picker)

@@ -87,10 +87,11 @@ export function glazing(){
   return flatMat({map,emissiveMap:night,emissive:0xffffff,emissiveIntensity:0})
 }
 export function readingRoom(s:Surfaces){
-  const root=new T.Group(),b=new Batch(),windows=glazing(),ceramic=porcelain(),r=rng(34015)
+  const root=new T.Group(),b=new Batch(),windows=glazing(),ceramic=s.facing.glaze,r=rng(34015)
+  const clay=b.get(s.facing.clay),ashlar=b.get(s.facing.stone)
   const g=b.get(s.plain),tile=b.get(ceramic),panes=b.get(windows),steel=b.get(s.metal),paving=b.get(s.stone)
   const crownLight=facadeLighting(ceramic,windows)
-  const white='#fffefa',cap='#d8d6cf',red='#b87860'
+  const white='#fffefa',cap='#d8d6cf',red='#fff6ee'
   const building=buildings.find(b=>b.id===LIBRARY)!
   const p=building.p
   const glass=(face:Front,x:number,y:number,z:number,w:number,h:number,bright=false)=>{
@@ -114,7 +115,7 @@ export function readingRoom(s:Surfaces){
     for(let row=0;row<7;row++){
       const center=2.05+3.12*row
       for(let i=0;i<n;i++)glass(face,(i+.5)*face.len/n,center,.049,face.len/n-.365,1.876)
-      face.box(tile,mid,center+1.538,.03,face.len,1.13,.154,row<1?cap:'#c18674',3.09)
+      face.box(row?clay:ashlar,mid,center+1.538,.03,face.len,1.13,.154,row?red:cap,row?2.56:3.61)
       face.box(g,mid,center-.988,.142,face.len,.129,.409,cap)
     }
     for(let i=0;i<=n;i++)face.box(tile,i*face.len/n,11.446,.201,.334,21.56,.499,white,4)
@@ -130,7 +131,9 @@ export function readingRoom(s:Surfaces){
     const h=2.16+3.13*row
     const spans=row<2?[[7.98,15.96],[65.28,15.96]]:[[36.63,73.26]]
     for(const [m,w] of spans){
-      wall.box(tile,m,h+1.544,.302,w,1.11,.722,row===0?cap:row===6?'#48484a':red,3.96)
+      wall.box(row===0?ashlar:row===6?tile:clay,m,h+1.544,.302,w,1.11,.722,row===0?cap:row===6?'#48484a':red,row===0?3.64:2.56)
+      wall.box(g,m,h-.893,.622,w,.066,.398,'#e7ded0')
+      wall.box(g,m,h-1.122,.657,w,.057,.151,'#84796d')
       if(row===6){
         for(const y of [.182,.443,.629])
           wall.box(g,m,h+1.101+y,.704,w,.044,.121,'#777778')
@@ -200,6 +203,11 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
   face.box(tile,mid,4.604,-.125,w+.446,1.17,.243,white,3.91)
   face.box(g,mid,4.23,.033,w+1.32,.389,1.042,'#cac6bb')
   face.box(g,mid,4.495,.015,w+.69,.064,.896,'#f8f5f0')
+  // Recessed entry fascia and a continuous strip of warm downlighting.
+  face.box(steel,mid,4.551,.569,7.67,.542,.477,'#234641')
+  face.box(steel,mid,4.812,.806,7.72,.034,.058,'#c9a574')
+  face.box(b.get(s.windowLight),mid,4.302,.824,7.42,.028,.038,'#ffe2a4')
+  face.panel(root,mid,4.555,.819,6.88,.437,'入  口      ·      阅览室  1 – 5 F      ·      电  梯',{color:'#ffe8b4',width:1024,emissive:.63})
   face.box(g,mid,9.61,.091,w+1.09,.202,.96,'#cfcdc8')
   const count=20,pitch=w/count
   for(let i=0;i<count;i++){
@@ -229,8 +237,10 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
     for(let i=0;i<4;i++)glass(side,(i+.5)*side.len/4,6.85,.351,side.len/4-.284,3.115,true)
     for(let i=0;i<3;i++){
       const u=mid+sign*(14.66+3.48*i)
-      face.box(tile,u,2.23,.077,.728,4.41,.922,cap,3.1)
-      face.box(g,u,.228,.077,.806,.431,1.061,'#92877e')
+      face.box(b.get(s.facing.stone),u,2.23,.077,.728,4.41,.922,cap,3.54)
+      face.box(b.get(s.facing.stone),u,.495,.077,.806,.976,1.061,'#968b81',2.49)
+      face.box(g,u,.993,.077,.837,.072,1.096,'#c6bbad')
+      face.box(steel,u,3.884,.088,.82,.077,1.012,'#625f52')
     }
   }
   for(const side of [-1,1])face.box(tile,mid+side*19.375,2.079,-5.994,5.059,4.11,11.989,'#e5ddd0',3.8)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Textures} from './assets'
+import {masonry} from './masonry'
 import {leafAtlas} from '../landscape/foliage'
 import {cherries,gardenLamps} from '../../world/scenery/cherryBank'
 import {camphorProfile} from '../../world/scenery/gardens'
@@ -107,6 +108,7 @@ function courtTiles(){
   }),8)
 }
 export class Surfaces {
+  readonly facing=masonry()
   readonly plain=flatMat()
   readonly metal=standardMat({roughness:.52,metalness:.19})
   readonly glass=standardMat({roughness:.23,metalness:.38})
@@ -133,6 +135,28 @@ export class Surfaces {
   readonly brick
   readonly sky:T.Texture
   readonly ao:T.Texture
+  // Share the colour tiles with the height sampler. Switching back drops the
+  // bump lookups and restores the original filter on each shared texture.
+  private readonly defaults=new Map<T.Texture,number>()
+  finish(fine:boolean,limit:number,gate:T.MeshLambertMaterial){
+    this.facing.finish(fine,limit)
+    const tiles:[T.MeshLambertMaterial,number][]=[
+      [this.stone,.078],[gate,.083],[this.masonry,.026],[this.bark,.092],
+      [this.brick,.082],[this.court,.039],[this.asphalt,.061],[this.paving,.055],[this.gravel,.057]
+    ]
+    for(const [mat,depth] of tiles){
+      const tile=mat.map
+      if(!tile)continue
+      if(!this.defaults.has(tile))this.defaults.set(tile,tile.anisotropy)
+      const filter=fine?Math.max(1,Math.min(12,limit)):this.defaults.get(tile)!
+      if(tile.anisotropy!==filter){tile.anisotropy=filter;tile.needsUpdate=true}
+      if(mat.bumpMap!==(fine?tile:null)){
+        mat.bumpScale=depth
+        mat.bumpMap=fine?tile:null
+        mat.needsUpdate=true
+      }
+    }
+  }
   constructor(public maps:Textures,world:Campus){
     this.ao=aoMap(world)
     const ground=(map:T.Texture|null,layer:number,color:T.Color=new T.Color(1,1,1))=>flatMat({

@@ -73,7 +73,7 @@ test('沿路向前，到尽头停下',()=>{
 npm run dev -- --area zijingang
 ```
 
-访问终端打印的 `/zijingang/` 地址。点到 10 米后再点，数字应保持 10。点「切换校区」，试取消和往返。另开终端执行下列命令。
+访问终端打印的 `/zijingang/` 地址。点到 10 米后再点，数字应保持 10。点「切换校区」，先取消，再前往已开放校区。确认正式校区的菜单没有草稿入口，用浏览器后退返回预览。另开终端执行下列命令。
 
 ```sh
 npm run check -- --area zijingang
@@ -106,6 +106,8 @@ npm run test:area -- zijingang
 | `release.mjs` | 导出 `testRelease(session)` 做成品专项。缺省使用通用入口启动检查，见[成品测试](../../game/tools/release-test.mjs) |
 
 ## 4. 登记和撤回
+
+[大厅目录](../../game/areas/yuquan/src/entrance/directory.ts)只通过构建生成的 data-destination 判断校区是否可进入，未列在目录里的正式校区会自动生成卡片。开发预览不加卡片、菜单或旅行入口，也不把预览资产引入正式构建。
 
 在 [areas.json](../../game/areas.json) 的 `published` 数组末尾添加 `{"id":"zijingang","name":"紫金港校区"}`。ID 用小写英文字母开头，只含小写字母、数字和连字符，最长 32 位。ID 和名称各自唯一，保留字见[登记检查](../../game/tools/areas.mjs)。保留 `default` 和 `offline` 为 `yuquan`，维持旧链接和单文件版。重启开发服务。
 

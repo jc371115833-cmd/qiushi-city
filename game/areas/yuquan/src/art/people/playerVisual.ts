@@ -1,5 +1,6 @@
 import { faces, looks } from '../../../../../engine/avatar/wardrobe.js'
 import type { StudentFactory } from '../../../../../engine/avatar/student'
+import type { Profile } from '../../../../../platform/identity'
 import { createPerson, type Person } from './people'
 
 /**
@@ -7,7 +8,7 @@ import { createPerson, type Person } from './people'
  * rig without disturbing the live player's pose, props or vehicle camera.
  */
 export class PlayerVisual {
-  private selection = { look: 3, face: 0 }
+  private selection: {look: number, face: number, portrait: Profile | null} = { look: 3, face: 0, portrait: null }
   private student?: StudentFactory
   private loading?: Promise<void>
   private detailed = false
@@ -17,11 +18,12 @@ export class PlayerVisual {
   get face() { return this.selection.face }
   get name() { return looks[this.look].name }
 
-  select(look: number, face: number) {
+  select(look: number, face: number, portrait: Profile | null = null) {
     if (!Number.isInteger(look) || !looks[look]) look = 3
     if (!Number.isInteger(face) || !faces[face]) face = 0
-    if (look === this.look && face === this.face) return
-    this.selection = { look, face }
+    if (portrait?.base !== face || portrait.original) portrait = null
+    if (look === this.look && face === this.face && JSON.stringify(portrait) === JSON.stringify(this.selection.portrait)) return
+    this.selection = { look, face, portrait: portrait && { ...portrait } }
     this.revision++
   }
 
@@ -50,7 +52,7 @@ export class PlayerVisual {
     const actor = createPerson(0, true, Math.max(0, this.look - 3), this.selection)
     if (lightweight || !this.detailed || !this.student) return actor
     try {
-      const { model, rig, animate, dispose } = this.student(actor.controls, this.look, this.face)
+      const { model, rig, animate, dispose } = this.student(actor.controls, this.look, this.face, this.selection.portrait)
       actor.root.add(model)
       // Keep the named control bones and their children active for props. The
       // cockpit draws only the generated lower body plus the articulated gloves.

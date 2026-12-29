@@ -23,6 +23,7 @@ import {labAccess,labHeights,labPaving,labSteps,labSolids} from './buildings/res
 import {BIO,bmeHeight,bioPaving,bioSolids} from './buildings/bme'
 import {SCIENCE,scienceCourt,scienceFloor,scienceSolids,towerHeight} from './buildings/scienceHall'
 import {libraryStep,inLibrary} from './buildings/library'
+import {studyHalls,studyStep,studyRoof,studySolids} from './buildings/studyHalls'
 import {lawnWalls,flagPaving,lawnSidewalks} from './scenery/lawn'
 import {hillCourts,chemistryDrive,hallHeights,hillsideBlocks,flightFloor,flightCeiling} from './buildings/hillHalls'
 import {gardenWalls} from './buildings/libraryGarden'
@@ -210,7 +211,11 @@ export class Campus {
       this.strips.put(min(a[0],b[0])-w,min(a[1],b[1])-w,max(a[0],b[0])+w,max(a[1],b[1])+w,segment)
     })
     hillsideBlocks(this)
-    for(const b of buildings)if(b.id!==court.id&&!gateHallById.has(b.id)&&!westIndex.has(b.id)&&b.id!==FOURTH&&b.id!==ETHNIC&&b.id!==YISHAN&&b.id!==DINER&&b.id!==PING&&b.id!==TANG&&b.id!==MATH_CENTRE&&!hallHeights[b.id]&&b.id!==LIBRARY&&b.id!==BIO&&b.id!==SCIENCE&&b.id!==HOSPITAL&&b.id!==INTERNATIONAL&&b.id!==FIRST&&b.id!==QIYUAN&&b.id!==POST&&b.id!==HUANG&&!retailAccess.has(b.id))for(const poly of buildingParts(b))this.solid(poly,bridges[b.id]??b.h,'楼宇',b.datum===undefined?-1:-2.1,0,b.datum)
+    for(const b of buildings){
+      const study=studyHalls.find(h=>h.id===b.id)
+      if(study){studySolids(this,b,study);continue}
+      if(b.id!==court.id&&!gateHallById.has(b.id)&&!westIndex.has(b.id)&&b.id!==FOURTH&&b.id!==ETHNIC&&b.id!==YISHAN&&b.id!==DINER&&b.id!==PING&&b.id!==TANG&&b.id!==MATH_CENTRE&&!hallHeights[b.id]&&b.id!==LIBRARY&&b.id!==BIO&&b.id!==SCIENCE&&b.id!==HOSPITAL&&b.id!==INTERNATIONAL&&b.id!==FIRST&&b.id!==QIYUAN&&b.id!==POST&&b.id!==HUANG&&!retailAccess.has(b.id))for(const poly of buildingParts(b))this.solid(poly,bridges[b.id]??b.h,'楼宇',b.datum===undefined?-1:-2.1,0,b.datum)
+    }
     instituteSolids(this)
     mathSolids(this)
     labSolids(this)
@@ -264,7 +269,7 @@ export class Campus {
     for(const [x,z] of qinPosts)this.post(x,z,.176,3.42,'亭柱')
     const level=groundY(sites.qin.x,sites.qin.z)-padY(sites.qin.x,sites.qin.z)
     this.solid(qinPosts,level+4.83,'秦亭屋檐',level+2.6)
-    for(const {x,z,side} of halls)this.solid(rect(x+1.1*side,z,2.9,z>-220?17:10),6,'门廊')
+    for(const [i,{x,z,side}] of halls.entries())if(!studyHalls.some(h=>h.no===i+1))this.solid(rect(x+1.1*side,z,2.9,z>-220?17:10),6,'门廊')
     squareWalls(this)
     clockWalls(this)
     lawnWalls(this)
@@ -378,7 +383,7 @@ export class Campus {
     let y=Infinity
     const datum=padY(x,z)
     from-=datum;to-=datum
-    const steps=min(flightCeiling(x,z,from),worksFloor(x,z,from,true),inLibrary(x,z)?libraryStep(x,z,from,true):Infinity)
+    const steps=min(flightCeiling(x,z,from),worksFloor(x,z,from,true),inLibrary(x,z)?libraryStep(x,z,from,true):Infinity,studyStep(x,z,from+datum,true)-datum)
     if(steps<=to)y=steps
     for(const s of this.walls.at(x,z)){
       const bottom=s.bottom+((s.datum??datum)-datum)
@@ -390,8 +395,9 @@ export class Campus {
     let high=0
     const datum=padY(x,z)
     fromY-=datum
-    const hip=Math.max(copperRoof(x,z),dinerRoof(x,z))
+    const hip=Math.max(copperRoof(x,z),dinerRoof(x,z),studyRoof(x,z)-datum)
     high=Math.max(poolWalk(x,z),standFloor(x,z,fromY),fourthSteps(x,z),yStairs(x,z,fromY+datum),pingFloor(x,z),theatreFloor(x,z,fromY),westSteps(x,z),mathSteps(x,z,fromY),labSteps(x,z),gateSteps(x,z),zhiSteps(x,z),scienceFloor(x,z,fromY),flightFloor(x,z,fromY),worksFloor(x,z,fromY),inLibrary(x,z)?libraryStep(x,z,fromY):0,hip<=fromY+.233?hip:0)
+    high=Math.max(high,studyStep(x,z,fromY+datum)-datum)
     for(const s of this.walls.at(x,z)){
       const h=s.h+((s.datum??datum)-datum)
       if(!s.minRadius&&h<=fromY+.14&&h>high&&inPoly(x,z,s.p))high=h

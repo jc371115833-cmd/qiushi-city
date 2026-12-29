@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {sculptPoint,type Shape} from '../../../platform/identity'
 
 export type V = [x: number, y: number, z: number]
 export type Tint = number | T.Color
@@ -22,6 +23,30 @@ const textile = new T.MeshStandardMaterial({
 })
 const cache = new Map<string, T.BufferGeometry>()
 
+// Only a custom head has a neutral surface. Start from those coordinates on
+// every edit so repeated slider movements never deform the face cumulatively.
+type NeutralFace = { start: number, points: number[] }
+const neutralFaces = new WeakMap<T.BufferGeometry, NeutralFace>()
+function placeFace({start, points}: NeutralFace, out: number[] | T.TypedArray, shape: Shape) {
+  const point: V = [0, 0, 0]
+  for (let i = 0; i < points.length; i += 3) {
+    sculptPoint(points[i] * 1000, points[i+1] * 1000 - 1672, points[i+2] * 1000, shape, point, true)
+    out[start+i] = point[0] * .001
+    out[start+i+1] = 1.672 + point[1] * .001
+    out[start+i+2] = point[2] * .001
+  }
+}
+export function editFace(g: T.BufferGeometry, shape: Shape) {
+  const face = neutralFaces.get(g)
+  if (!face) return false
+  const position = g.getAttribute('position')
+  placeFace(face, position.array, shape)
+  position.needsUpdate = true
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return true
+}
+
 /** One palette-skinned, indexed surface per actor. Bind positions are in metres. */
 export class Rig {
   readonly bones: T.Bone[] = []
@@ -41,14 +66,14 @@ export class Rig {
     return i
   }
 
-  skin(key: string, sculpt: (s: Sculpt) => void) {
-    let geom = cache.get(key)
+  skin(key: string, sculpt: (s: Sculpt) => void, pooled = true) {
+    let geom = pooled ? cache.get(key) : undefined
     if (!geom) {
       const s = new Sculpt()
       sculpt(s)
       geom = s.build()
       geom.name = key
-      cache.set(key, geom)
+      if(pooled)cache.set(key, geom)
     }
     const body = new T.SkinnedMesh(geom, textile)
     body.name = key
@@ -75,6 +100,13 @@ export class Sculpt {
   private readonly rgb = new T.Color()
   private readonly p = new T.Vector3()
   private get size() { return this.positions.length / 3 }
+
+  private face?: NeutralFace
+  get mark() { return this.positions.length }
+  reshapeFace(start: number, shape: Shape) {
+    this.face = {start, points: this.positions.slice(start)}
+    placeFace(this.face, this.positions, shape)
+  }
 
   private vertex(p: T.Vector3, c: Tint, joint: Bind, shade: number) {
     this.positions.push(p.x, p.y, p.z)
@@ -178,6 +210,7 @@ export class Sculpt {
 
   build() {
     const g = new T.BufferGeometry()
+    if (this.face) neutralFaces.set(g, this.face)
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.joints, 4))

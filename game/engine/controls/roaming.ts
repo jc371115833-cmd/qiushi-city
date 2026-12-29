@@ -1,3 +1,4 @@
+import { bindPlayKeys, gameKey } from '../../platform/gameKeys'
 import { keyAction, keyLabel, onControlChange, skipShortcut, type GameAction } from '../controls'
 
 type Command = GameAction | 'boost' | 'challenge' | 'wave' | 'kick' | 'leftRoom' | 'rightRoom' | 'selfie'
@@ -39,9 +40,9 @@ export function roamingControls(input: RoamingInput) {
     clear()
     syncLabels()
   })
-  window.addEventListener('keydown', event => {
+  bindPlayKeys(active, event => {
     if (skipShortcut(event)) return
-    const code = event.code
+    const code = gameKey(event)
     let command = keyAction(code) ?? special[code]
     if (!active()) {
       // Native Escape and dialog-owned shortcuts (including game controls) take priority.
@@ -54,6 +55,7 @@ export function roamingControls(input: RoamingInput) {
       return
     }
     if (event.composedPath().some(node => node instanceof HTMLDialogElement)) return
+    if (code === 'Digit0' || code === 'Numpad0') command = 'mount'
     if (code === 'Space' || code.startsWith('Arrow')) event.preventDefault()
     if (event.repeat || input.intercept?.(command)) return
     if (command === 'interact') command = keyAction(code, input.mountTarget())
@@ -63,12 +65,13 @@ export function roamingControls(input: RoamingInput) {
     apply(command)
   })
   window.addEventListener('keyup', event => {
-    if (!keys.delete(event.code)) return
-    if (event.code === 'Space') {
+    const code = gameKey(event)
+    if (!keys.delete(code)) return
+    if (code === 'Space') {
       if (active()) input.release()
       else clear()
     }
-  })
+  }, true)
   window.addEventListener('blur', clear)
   document.addEventListener('focusin', event => {
     if (event.target instanceof Element && event.target.closest('dialog[open]')) clear()

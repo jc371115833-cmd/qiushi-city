@@ -80,8 +80,8 @@ function portrait(walker, panel) {
       person.rotation.y = angle = straight
       zoom = 1
     },
-    show(look, face, near) {
-      dress(person, look, { face })
+    show(look, face, near, portrait) {
+      dress(person, look, { face, portrait })
       frameFace(near)
     },
     draw(dt) {
@@ -127,7 +127,7 @@ export function createSpawn(walker, map, handlers) {
     draftFace,
     begun = false
   const panel = $('#start')
-  let home, viewer, previewLook
+  let home, viewer, previewLook, portraitKey
   let resume = consumeResume(area)
   const onCover = () => panel.hasAttribute('data-cover')
   function bindHome(openTab) {
@@ -199,7 +199,7 @@ export function createSpawn(walker, map, handlers) {
       btn.setAttribute('aria-pressed', choice === j)
     })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
-    viewer.show(choice, draftFace, near)
+    viewer.show(choice, draftFace, near, profile.state.portrait)
   }
   function pick(key) {
     draft = key
@@ -265,10 +265,13 @@ export function createSpawn(walker, map, handlers) {
     else handlers.jump(Number(anchor))
   }
   function apply() {
-    if (begun && selected === profile.look && face === profile.face && !panel.open) return
+    const portrait = profile.portrait
+    const signature = JSON.stringify(portrait)
+    if (begun && selected === profile.look && face === profile.face && portraitKey === signature && !panel.open) return
     selected = profile.look
     face = profile.face
-    dress(walker.root, selected, { face })
+    dress(walker.root, selected, { face, portrait })
+    portraitKey = signature
     if (panel.open && onCover()) {
       choice = selected
       draftFace = face

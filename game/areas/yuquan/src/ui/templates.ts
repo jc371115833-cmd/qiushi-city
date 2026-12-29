@@ -15,7 +15,11 @@ export const shell=`
   <section id="hud" class="layer" data-qs-ui hidden>
     ${hudShell({
       task:'<button id="task" class="hud-task" data-act="missions"></button>',
-      alerts:'<div id="heat"></div>',
+      alerts:`<div class="hud-shortcuts">
+        <button id="library-lift" data-act="bookFloors" aria-label="电梯选层" aria-keyshortcuts="I" hidden>${icon('lift',18)}电梯选层<kbd>I</kbd></button>
+        <button id="life-tracker" data-act="life" aria-label="校园生活" aria-keyshortcuts="9" title="校园生活 9">${icon('plane',16)}<span>校园生活</span><kbd>9</kbd></button>
+      </div>
+      <div id="heat"></div>`,
       scoreLabel:'灵感',
       photo:'data-act="photo"',
       pause:'data-act="pause"',
@@ -39,6 +43,7 @@ export const shell=`
   ${defenseMarkup}
   ${remoteMarkup}
   ${airMarkup}
+  <section id="life" class="layer" role="dialog" aria-modal="true" aria-labelledby="life-heading" hidden></section>
   <section id="panel" class="layer" hidden>
     <div class="overlay-shade"></div>
     <div id="panel-root"></div>

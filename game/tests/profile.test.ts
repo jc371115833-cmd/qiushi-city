@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {looks,faces} from '../engine/avatar/wardrobe.js'
-import {openProfile,PROFILE_KEY} from '../gameplay/profile'
+import {hasWardrobe,openProfile,portraitDraft,PROFILE_KEY} from '../gameplay/profile'
+import {preset,profileKey} from '../platform/identity'
 
 function memory(slots:Record<string,unknown>={}){
   const data=new Map(Object.entries(slots).map(([key,v])=>[key,JSON.stringify(v)]))
@@ -39,6 +40,27 @@ test('stable wardrobe IDs keep both old index spaces distinct and support a full
   assert.equal(store.writes.length,writes,'unmodified saves do not advance the revision')
   assert.equal(later.state.revision,writes)
   assert.equal(store.writes.every(k=>k===PROFILE_KEY),true)
+})
+
+test('a pre-wardrobe sculpt keeps its face, graduation outfit and original local preset',()=>{
+  const store=memory({
+    [profileKey]:{...preset(2),nose:67,name:'春晓'},
+    'yuquan.v1.journal':{outfit:7,jobs:{finale:{time:200,best:194}}},
+  })
+  const old=store.get(profileKey)
+  const home=store.open()
+  assert.deepEqual([home.look,home.face],[10,2])
+  assert.deepEqual(home.state.presets.yuquan,{look:'graduation',face:'qinglang'})
+  assert.equal(home.choose(10,1),'ok')
+  const away=store.open('zhoushan')
+  assert.deepEqual([away.look,away.face],[10,1])
+  assert.equal(store.get(profileKey),old)
+  const mixed=memory({[profileKey]:preset(3),'yuquan.v1.journal':{outfit:0},'xixi.explorer.3':{look:1,face:1}})
+  assert.equal(mixed.open().needsChoice,true)
+  assert.deepEqual([mixed.open().face,mixed.open('xixi').face],[3,3])
+  assert.deepEqual(mixed.open().state.presets,{
+    yuquan:{look:'qiushi-blue',face:'qinglang'},xixi:{look:'songfeng',face:'yanchuan'},
+  })
 })
 
 test('old presets survive skip, a subsequent decision, and changes to old anchor records',()=>{
@@ -231,6 +253,47 @@ test('explicitly reapplying an old outfit cannot hide a concurrent change',()=>{
   assert.equal(b.choose(...original),'ok')
 })
 
+test('角色页暂挂时合入其他标签页的形象，旧换装和随后打开的捏脸都不能覆盖它',()=>{
+  for(const sameFace of [false,true]){
+    const store=memory()
+    const page=store.open('xixi')
+    assert.equal(page.sculpt({...preset(0),name:'林溪',chin:91},6),'ok')
+    const opened=page.state,look=page.look,face=page.face
+    const peer=store.open('zhoushan')
+    const portrait={...preset(sameFace?face:1),name:'春晓',chin:30}
+    const outfit=sameFace?look:4
+    assert.equal(peer.sculpt(portrait,outfit),'ok')
+    // The character tab defers its storage event. A second suspension still
+    // checkpoints the clock and brings the remote revision into memory.
+    page.stage({clock:13})
+    assert.equal(page.save(),'ok')
+    assert.deepEqual(page.portrait,portrait)
+    const writes=store.writes.length
+    assert.equal(page.choose(look,face,opened),'changed')
+    const stale=portraitDraft(opened,face)
+    assert.equal(page.sculpt({...stale,name:'旧草稿'},look,opened),'changed')
+    assert.equal(store.writes.length,writes)
+    const fresh=store.open()
+    assert.deepEqual([fresh.look,fresh.face,fresh.portrait],[outfit,portrait.base,portrait])
+    assert.equal(page.choose(look,face,page.state),'ok','重新打开角色页后可主动变更')
+  }
+})
+
+test('其他校区仅修改偏好和旅程时可继续提交当前换装，下一次提交使用新快照',()=>{
+  const store=memory()
+  const page=store.open('xixi'),opened=page.state
+  const peer=store.open('zhoushan')
+  assert.equal(peer.visit(),'ok')
+  assert.equal(peer.update({weather:'rain'}),'ok')
+  assert.equal(page.save(),'ok')
+  assert.equal(page.choose(6,2,opened),'ok')
+  const applied=page.state
+  assert.equal(page.choose(5,2,applied),'ok')
+  const fresh=store.open()
+  assert.deepEqual([fresh.look,fresh.face,fresh.state.weather],[5,2,'rain'])
+  assert.deepEqual(fresh.state.journey.visited,['zhoushan'])
+})
+
 test('a new revision between merge and write is detected before replacing another tab’s data',()=>{
   const store=memory()
   const other=store.open()
@@ -242,4 +305,170 @@ test('a new revision between merge and write is detected before replacing anothe
   assert.equal(stale.choose(0,3),'changed')
   assert.equal(store.writes.length,1)
   assert.deepEqual([store.open().look,store.open().face],[2,2])
+})
+
+test('大厅旧捏脸迁入共用档案，保留分校区旧预设、锚点和换装选择',()=>{
+  const portrait={...preset(2),name:'阿禾',eyes:79,glasses:true}
+  const store=memory({
+    [profileKey]:portrait,
+    'yuquan.v1.journal':{outfit:3},
+    'xixi.explorer.3':{look:1,face:1,anchor:'3',custom:{x:6,z:15}},
+  })
+  const original=new Map(store.data)
+  const player=store.open()
+  assert.equal(player.needsChoice,true)
+  assert.deepEqual([player.look,player.face,player.portrait],[6,2,portrait])
+  assert.equal(player.skip(),'ok')
+  const west=store.open('xixi')
+  assert.deepEqual([west.look,west.face,west.portrait],[1,2,portrait])
+  assert.deepEqual(west.state.presets.xixi,{look:'songfeng',face:'yanchuan'})
+  assert.equal(west.choose(7,2),'ok')
+  for(const [key,raw] of original)assert.equal(store.data.get(key),raw)
+  store.set(profileKey,JSON.stringify(preset(3)))
+  for(const area of ['yuquan','zhoushan','xixi','huajiachi']){
+    const p=store.open(area)
+    assert.deepEqual([p.look,p.face,p.portrait],[7,2,portrait])
+  }
+  const side=store.open('zhoushan')
+  assert.equal(side.choose(1,1),'ok')
+  assert.equal(side.portrait,null)
+  assert.deepEqual(side.state.portrait,portrait)
+  assert.equal(side.choose(4,2),'ok')
+  assert.deepEqual(store.open().portrait,portrait)
+})
+
+test('原 v2 上次选中的脸与换装优先，重新捏脸时保留衣服、偏好和旅程',()=>{
+  const store=memory()
+  const old=store.open()
+  old.visit();old.choose(8,3);old.update({weather:'rain'})
+  const data=JSON.parse(store.get(PROFILE_KEY)!)
+  delete data.portrait
+  store.set(PROFILE_KEY,JSON.stringify(data))
+  store.set(profileKey,JSON.stringify(preset(2)))
+  const player=store.open()
+  assert.deepEqual([player.look,player.face,player.portrait],[8,3,null])
+  assert.deepEqual(player.state.portrait,preset(2))
+  const draft={...preset(1),name:'阿禾',eyes:80}
+  assert.equal(player.sculpt(draft),'ok')
+  draft.eyes=0
+  assert.equal(player.portrait?.eyes,80)
+  const other=store.open('huajiachi')
+  assert.deepEqual([other.look,other.face,other.portrait?.eyes,other.state.weather],[8,1,80,'rain'])
+  assert.deepEqual(other.state.journey.visited,['yuquan'])
+  assert.equal(other.sculpt({...draft,base:98}),'blocked')
+  assert.equal(other.choose(10,1),'blocked')
+  assert.equal(store.open().portrait?.eyes,80)
+})
+
+test('大厅和手册使用当前脸型，改昵称后切回旧脸仍保留全部捏脸数据',()=>{
+  for(const fromLobby of [true,false]){
+    const original={...preset(2),name:'知夏',nose:67,tipHeight:-37,lipDepth:28,glasses:true}
+    const store=memory({[profileKey]:original})
+    const old=store.get(profileKey)
+    const player=store.open()
+    assert.equal(player.choose(6,1),'ok')
+    const editor=store.open('zhoushan')
+    const opened=editor.state
+    const draft=portraitDraft(opened,editor.face)
+    assert.deepEqual(draft,{...preset(1),original:true,name:original.name})
+    draft.name='春晓'
+    assert.equal(editor.sculpt(draft,fromLobby?undefined:4,opened),'ok')
+    const next=store.open('xixi')
+    const renamed={...original,name:draft.name}
+    assert.deepEqual([next.look,next.face,next.portrait],[fromLobby?6:4,1,null])
+    assert.deepEqual(next.state.portrait,renamed)
+    assert.deepEqual(portraitDraft(next.state,2),renamed)
+    assert.equal(next.choose(4,2),'ok')
+    assert.deepEqual(store.open().portrait,renamed)
+    assert.equal(store.get(profileKey),old)
+    assert.ok(store.writes.every(key=>key===PROFILE_KEY))
+  }
+})
+
+test('首次工坊保留新生预设，只改昵称不会替旧存档选择统一脸型',()=>{
+  const fresh=memory().open()
+  assert.equal(hasWardrobe(fresh.state),false)
+  assert.deepEqual(portraitDraft(fresh.state,fresh.face),preset(0))
+  for(const skipped of [false,true]){
+    const store=memory({'yuquan.v1.journal':{outfit:2},'xixi.explorer.3':{look:1,face:3}})
+    const home=store.open()
+    if(skipped)assert.equal(home.skip(),'ok')
+    const opened=home.state
+    assert.equal(hasWardrobe(opened),true)
+    const draft=portraitDraft(opened,home.face)
+    assert.equal(draft.original,true)
+    assert.equal(home.sculpt({...draft,name:'林溪'},undefined,opened),'ok')
+    const xixi=store.open('xixi')
+    assert.deepEqual([home.look,home.face,home.portrait],[5,0,null])
+    assert.deepEqual([xixi.look,xixi.face,xixi.portrait,xixi.needsChoice],[1,3,null,!skipped])
+    assert.equal(portraitDraft(xixi.state,xixi.face).name,'林溪')
+    assert.deepEqual(xixi.state.presets,opened.presets)
+  }
+})
+
+test('改名草稿不覆盖另一页刚更新的隐藏捏脸，主动编辑新脸仍可替换',()=>{
+  const original={...preset(2),nose:57}
+  const store=memory({[profileKey]:original})
+  const home=store.open()
+  home.choose(4,1)
+  const opened=home.state
+  const draft=portraitDraft(opened,home.face)
+  const peer=store.open('xixi')
+  assert.equal(peer.sculpt({...original,nose:79}),'ok')
+  assert.equal(peer.choose(4,1),'ok')
+  assert.equal(home.refresh(),'ok')
+  assert.equal(home.sculpt({...draft,name:'改名'},undefined,opened),'changed')
+  assert.equal(store.open().state.portrait?.nose,79)
+  const replacement={...preset(1),name:'春晓',chin:32}
+  assert.equal(home.sculpt(replacement,6,home.state),'ok')
+  assert.deepEqual(store.open().portrait,replacement)
+  assert.equal(home.sculpt({...preset(1),original:true},6,home.state),'ok')
+  assert.equal(store.open().portrait,null)
+})
+
+test('两页同时换脸或换装时保留先写入的版本，同一脸型的细节修改也会通知另一页',()=>{
+  const store=memory()
+  const left=store.open(),right=store.open('zhoushan')
+  const draft={...preset(0),nose:54}
+  let applied=0
+  right.onChange(()=>applied++)
+  assert.equal(left.sculpt(draft),'ok')
+  assert.equal(right.choose(5,1),'changed')
+  assert.equal(right.sculpt({...draft,nose:14}),'changed')
+  assert.equal(right.refresh(),'ok')
+  assert.deepEqual(right.portrait,draft)
+  assert.equal(left.sculpt({...draft,nose:24}),'ok')
+  assert.equal(right.visit(),'ok')
+  assert.equal(right.portrait?.nose,24)
+  assert.equal(applied,2)
+  assert.equal(left.choose(9,0),'ok')
+  assert.equal(right.sculpt(draft),'changed')
+  assert.equal(store.open().look,9)
+  assert.equal(store.open().portrait?.nose,24)
+})
+
+test('存储被禁用时仍能使用本页角色，遇到新版存档时禁止覆盖',()=>{
+  const draft={...preset(3),mouth:-89}
+  const denied=openProfile('yuquan',()=>undefined,()=>{throw Error('unexpected write')})
+  assert.equal(denied.sculpt(draft),'blocked')
+  assert.deepEqual(denied.portrait,draft)
+  assert.equal(denied.visit(),'blocked')
+  assert.deepEqual(denied.portrait,draft)
+  const store=memory({[PROFILE_KEY]:{version:3,revision:1}})
+  assert.equal(store.open().sculpt(draft),'changed')
+  assert.deepEqual(store.writes,[])
+})
+
+test('首次迁移读旧大厅的有效天气，已有共用设置时不重复导入',()=>{
+  for(const weather of ['sun','mist','rain','hail','','spring']){
+    const store=memory({'yuquan.v1.options':{weather:'fall'}})
+    store.data.set('qiushi.sky.v1',weather)
+    const player=store.open('xixi')
+    assert.equal(player.state.weather,['sun','mist','rain'].includes(weather)?weather:'fall')
+    assert.equal(player.state.season,'fall')
+    assert.equal(player.update({weather:'spring'}),'ok')
+    store.data.set('qiushi.sky.v1','mist')
+    assert.equal(store.open('yuquan').state.weather,'spring')
+    assert.deepEqual(store.writes,[PROFILE_KEY])
+  }
 })

@@ -29,6 +29,7 @@
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
+| 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
 | 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`mode`、`act`、`render`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
 | 玩法配置 | [content.ts](../../game/areas/yuquan/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/areas/yuquan/src/environment.ts) 定义天气、画质及其校验 |
@@ -81,6 +82,8 @@
 | --- | --- | --- |
 | `yuquan.v1.journal` | `Journal`、`fresh()` | 游戏通过 `openJournal()` 持有 `state`、`status()` 和 `save()`。单次读取可用 `restore(SAVE, fresh())` |
 | `yuquan.v1.options` | `Options`、`defaults()` | `openOptions()` 给出 `state` 与 `save()`，保存前读取最新设置并只合并本页修改的字段。时间锚点和自动流转同时写入 |
+| `qiushi.avatar.v1`、`qiushi.sky.v1` | [旧角色与天气](../../game/platform/identity.ts) | 首次迁移只读。新昵称、捏脸和天气进入共享档案，保留各校预设与旧选择。换装和捏脸在同一版档案中检查并发冲突 |
+| `qiushi.graphics.v1` | [画面偏好](../../game/platform/graphics.ts) | 标准或高画质，玉泉保留原有流畅与均衡选项。天气仍用共享档案的 weather 字段。 |
 
 进度的 `ok` 表示本地原文一致或保存成功，`changed` 表示原文已变化，`blocked` 表示无法读写。存储空间不足时，后续写入可重试。设置单独写入，不使用进度的原文比对。
 

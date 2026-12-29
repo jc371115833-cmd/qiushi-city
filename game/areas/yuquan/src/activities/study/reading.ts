@@ -53,14 +53,34 @@ export class Reading{
   }
   private canLift(){
     const p=this.g.p
-    return this.available&&p.grounded&&gap(localLibrary(p),atLift(this.level))<2.051&&abs(abovePad(p)-levels[this.level])<.15
+    return this.canSelectFloor&&gap(localLibrary(p),atLift(this.level))<2.051&&abs(abovePad(p)-levels[this.level])<.15
+  }
+  private get canSelectFloor(){
+    const g=this.g
+    return this.available&&g.p.grounded&&g.p.action!=='bench'&&!g.lockedIn&&!g.hike.running&&!g.tower.guiding
+  }
+  // Only free exploration can skip the walk to the landing. The timed
+  // book hunt keeps its original route, including the rear stairs.
+  get express(){
+    return !this.active&&this.canSelectFloor
+  }
+  openLift(){
+    if(!this.available)return
+    if(this.express||this.canLift()){
+      this.g.send({type:'library',page:'lift'})
+      return
+    }
+    if(this.reading)this.g.toast('起身后可乘电梯')
+    else if(this.active)this.g.toast('寻书计时中，请走到电梯口',inLower(localLibrary(this.g.p),this.level)?'沿书库后梯回二楼':this.g.touch?'靠近后点「乘电梯」':'靠近后按 E 选层')
+    else this.g.toast('请在馆内自由步行时乘梯')
   }
   get request(){
     const t=this.target
     return t&&inLower(t,t.level)?2:t?.level
   }
-  lift(next:number){
-    if(!this.canLift()||next===this.level||!floors.includes(next as Floor))return false
+  lift(next:number,express=false){
+    if(!(express&&this.express)&&!this.canLift())return false
+    if(next===this.level||!floors.includes(next as Floor))return false
     const g=this.g,p=g.p,level=next as Floor,{u,d}=atLift(level)
     const angle=next===1?PI:this.entry?.to.u< -12.65?-1.177:0
     stopPlayer(p);position(p,level,u,d)

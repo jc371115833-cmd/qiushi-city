@@ -1,5 +1,6 @@
 import { updateClock } from '../hud/shell'
-import { FogExp2 } from 'three'
+import { Color, FogExp2 } from 'three'
+import { graphics } from '../../platform/graphics.ts'
 import { createNight } from '../../engine/scene/night.js'
 import { createWeather } from '../../engine/scene/weather.js'
 import { advanceHour } from '../../engine/daylight.ts'
@@ -8,14 +9,19 @@ import { $, icon, notify } from './widgets.js'
 /** A scripted night changes the scene only. Save the underlying campus clock. */
 export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile, onNight }) {
   const night = createNight(scene, kit, sun, ambient)
-  const weather = createWeather(scene, mobile)
+  const high = graphics() === 'high'
+  const weather = createWeather(scene, mobile, high)
+  const wet = kit.roadWet ??= { value: 0 }
   const params = new URLSearchParams(location.search)
   const preview = params.get('time')
   let hour = profile.state.clock, scripted = false
-  let phase = '', override = preview === 'night' ? 21 : preview === 'dusk' ? 18 : null
+  let phase = '', climate, override = preview === 'night' ? 21 : preview === 'dusk' ? 18 : null
   const time = $('#time'), clock = $('#clock')
   function lighting(next) {
     phase = next
+    climate = profile.state.weather
+    document.documentElement.dataset.sky = climate
+    wet.value = climate === 'rain' ? 1 : 0
     const evening = phase === 'dusk', dark = phase === 'night'
     sun.color.set(evening ? 0xffad6a : 0xfff0da)
     sun.intensity = evening ? 2.5 : 2.84
@@ -29,10 +35,23 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     scene.backgroundRotation.y = evening ? 1.75 : 2.78
     scene.backgroundIntensity = evening ? 1.12 : 1.13
     night.set(dark)
+    if (!dark && high) {
+      sun.intensity *= 1.065
+      ambient.intensity *= .97
+      ambient.groundColor.lerp(new Color(0xc1b391), .26)
+    }
+    if (climate === 'rain' || climate === 'mist') {
+      scene.fog.color.lerp(new Color(dark ? 0x34465e : 0xb8cbd3), .78)
+      sun.intensity *= climate === 'rain' ? .36 : .52
+      ambient.color.lerp(new Color(0xd0e2f2), .45)
+    }
+    kit.glass.reflectivity = high ? (dark ? .32 : .41) : .28
     onNight?.(dark)
-    const current = dark ? '夜间' : evening ? '黄昏' : '晴昼'
-    time.innerHTML = '<i>' + icon(dark ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
-    time.title = '切换至' + (dark ? '晴昼' : evening ? '夜间' : '黄昏')
+    const name = { rain: '阵雨', mist: '薄雾', spring: '春日', fall: '金秋' }[climate] ?? '晴昼'
+    const current = dark ? '夜间' : evening ? '黄昏' : name
+    const symbol = climate === 'rain' || climate === 'mist' ? climate : 'sun'
+    time.innerHTML = '<i>' + icon(dark ? 'moon' : evening ? 'sunset' : symbol) + '</i><span>' + current + '</span>'
+    time.title = '切换至' + (dark ? name : evening ? '夜间' : '黄昏')
     time.setAttribute('aria-label', current + '，' + time.title)
   }
   function tick(dt, scriptedNight) {
@@ -41,7 +60,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     const t = scriptedNight ? 21 : override ?? hour
     updateClock(clock, t)
     const next = t < 5.5 || t >= 19.5 ? 'night' : t >= 17 || t < 7 ? 'dusk' : 'day'
-    if (next !== phase) lighting(next)
+    if (next !== phase || climate !== profile.state.weather) lighting(next)
   }
   function select(clock) {
     hour = clock

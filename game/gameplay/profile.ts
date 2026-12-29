@@ -1,4 +1,5 @@
 import {readLocal,writeLocal,type SaveStatus} from '../platform/storage'
+import {decodeProfile,readPortrait,preset as facePreset,profileKey as legacyPortraitKey,type Profile as Portrait} from '../platform/identity'
 import {defaultFace,faces,looks} from '../engine/avatar/wardrobe.js'
 import type {ControlScheme} from '../engine/controls'
 import {decode,fields,homeReceipts,localReceipts,mergeJourney,readJourney,stamp,vehicles,type Journey,type Fields} from './journey'
@@ -23,16 +24,22 @@ export interface PlayerState extends Preferences,Outfit {
   revision:number
   choice:'shared'|'pending'|'skipped'
   presets:Record<string,Outfit>
+  portrait:Portrait|null
   journey:Journey
 }
 
 export interface Profile {
   readonly look:number
   readonly face:number
+  /** Only the customised base face wears the saved sculpt. Switching back restores it. */
+  readonly portrait:Portrait|null
   readonly state:Readonly<PlayerState>
   readonly needsChoice:boolean
   unlocked(look:number):boolean
-  choose(look:number,face:number):SaveStatus
+  choose(look:number,face:number,opened?:Readonly<PlayerState>):SaveStatus
+  /** The lobby preserves pending legacy choices. The handbook explicitly
+   * applies the selected outfit and portrait together in a single revision. */
+  sculpt(portrait:Portrait,look?:number,opened?:Readonly<PlayerState>):SaveStatus
   skip():SaveStatus
   stage(patch:Partial<Preferences>):void
   onChange(listener:()=>void):()=>void
@@ -42,6 +49,24 @@ export interface Profile {
   visit():SaveStatus
   ride(id:string):SaveStatus
   checkIn():SaveStatus
+}
+
+/** The only sculpt in the save may belong to an inactive face. Start both
+ * editors with the face being worn, keeping the shared nickname. */
+export function portraitDraft(opened:Readonly<PlayerState>,face:number):Portrait{
+  const saved=opened.portrait
+  if(saved?.base===face)return {...saved}
+  const draft=facePreset(face)
+  draft.name=saved?.name??''
+  // Returning students keep the original model until they edit its features.
+  // New students still get the default editable starting preset.
+  if(hasWardrobe(opened))draft.original=true
+  return draft
+}
+
+export function hasWardrobe(state:Readonly<PlayerState>){
+  return !!state.portrait||state.choice!=='shared'||state.journey.visited.length>0||
+    Object.keys(state.presets).length>0||state.look!==looks[3].id||state.face!==faces[0].id
 }
 
 const standard:Preferences={
@@ -80,7 +105,7 @@ function readOutfit(raw:unknown,j:Journey):Outfit|undefined{
 
 // Capture old combinations once. Saving a new local anchor later must not turn
 // the resulting explorer record into a second first-run migration.
-function migrate(get:typeof readLocal,home:Fields,journey:Journey):PlayerState{
+function migrate(get:typeof readLocal,home:Fields,journey:Journey,portrait:Portrait|null):PlayerState{
   const presets:PlayerState['presets']={}
   if(index(home.outfit,7)&&wearable(journey,home.outfit+3))presets.yuquan=outfit(home.outfit+3)
   for(const area of ['zhoushan','xixi','huajiachi']){
@@ -89,13 +114,17 @@ function migrate(get:typeof readLocal,home:Fields,journey:Journey):PlayerState{
   }
   const choices=Object.values(presets)
   const distinct=new Set(choices.map(p=>p.look+'/'+p.face))
+  const options=preferences(decode(get('yuquan.v1.options')))
+  const sky=get('qiushi.sky.v1')
+  if(sky==='sun'||sky==='rain'||sky==='mist')options.weather=sky
   return {
     version:2,revision:0,choice:distinct.size>1?'pending':'shared',presets,
-    ...(choices[0]??outfit()),...preferences(decode(get('yuquan.v1.options'))),journey,
+    ...(choices[0]??outfit()),...(portrait?{face:faces[portrait.base].id}:{}),portrait,
+    ...options,journey,
   }
 }
 
-function restore(raw:string|null|undefined):PlayerState|undefined{
+function restore(raw:string|null|undefined,legacy:Portrait|null):PlayerState|undefined{
   const data=decode(raw)
   if(data.version!==2||!index(data.revision,Number.MAX_SAFE_INTEGER-1))return
   const journey=readJourney(data.journey)
@@ -106,11 +135,14 @@ function restore(raw:string|null|undefined):PlayerState|undefined{
   }
   return {
     version:2,revision:data.revision,choice:data.choice==='pending'||data.choice==='skipped'?data.choice:'shared',
-    presets,...(readOutfit(data,journey)??outfit()),...preferences(data),journey,
+    presets,...(readOutfit(data,journey)??outfit()),
+    portrait:Object.hasOwn(data,'portrait')?readPortrait(data.portrait):legacy,
+    ...preferences(data),journey,
   }
 }
 
-const sameOutfit=(a:PlayerState,b:PlayerState)=>a.choice===b.choice&&a.look===b.look&&a.face===b.face
+const sameOutfit=(a:PlayerState,b:PlayerState)=>a.choice===b.choice&&a.look===b.look&&a.face===b.face&&
+  (a.portrait===b.portrait||JSON.stringify(a.portrait)===JSON.stringify(b.portrait))
 function reconcile(base:PlayerState,local:PlayerState,remote:PlayerState,drifting:boolean):PlayerState|undefined{
   const next={...remote,journey:mergeJourney(remote.journey,local.journey)}
   // Face and clothing form one user decision. Never splice together two
@@ -120,6 +152,7 @@ function reconcile(base:PlayerState,local:PlayerState,remote:PlayerState,driftin
     next.look=local.look
     next.face=local.face
     next.choice=local.choice
+    next.portrait=local.portrait
   }
   for(const key of preferenceKeys){
     // Freezing the displayed hour is an edit even when that hour happens
@@ -145,11 +178,16 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
   let home=homeReceipts(initial)
   const receipts=localReceipts(get,home)
   let previous=get(PROFILE_KEY)
-  let base=restore(previous)??migrate(get,initial,receipts)
+  const legacy=decodeProfile(get(legacyPortraitKey))
+  let base=restore(previous,legacy)??migrate(get,initial,receipts,legacy)
   let state={...base,journey:mergeJourney(base.journey,receipts)}
   let drifting=false
   const listeners=new Set<()=>void>()
   const current=()=>state.choice==='shared'?state:state.presets[area]??outfit()
+  // An explicit sculpt can be used before the player decides whether to
+  // share their old outfits. Keep the individual presets intact for that choice.
+  const currentFace=()=>state.choice!=='shared'&&state.portrait&&!state.portrait.original?state.portrait.base:
+    faces.findIndex(f=>f.id===current().face)
 
   function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'='save'):SaveStatus{
     const write=operation!=='refresh'
@@ -158,7 +196,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       state=candidate
       return 'blocked'
     }
-    const remote=raw===null?base:restore(raw)
+    const remote=raw===null?base:restore(raw,legacy)
     if(!remote||(previous!=null&&raw===null)||remote.revision<base.revision)return 'changed'
     if(operation==='choose'&&!sameOutfit(remote,base)&&!sameOutfit(remote,candidate))return 'changed'
     const next=reconcile(base,candidate,remote,drifting)
@@ -210,13 +248,35 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
   return {
     get state(){return state},
     get look(){return looks.findIndex(l=>l.id===current().look)},
-    get face(){return faces.findIndex(f=>f.id===current().face)},
+    get face(){return currentFace()},
+    get portrait(){return state.portrait?.base===currentFace()&&!state.portrait.original?state.portrait:null},
     get needsChoice(){return state.choice==='pending'},
     unlocked:look=>wearable(state.journey,look),
-    choose(look,face){
+    choose(look,face,opened){
+      if(opened&&!sameOutfit(opened,state))return 'changed'
       const next=collect()
       if(!wearable(next.journey,look)||!index(face,faces.length-1))return 'blocked'
       return commit({...next,...outfit(look,face),choice:'shared'},'choose')
+    },
+    sculpt(draft,look,opened){
+      // A background checkpoint may have refreshed this tab during editing.
+      // Compare against the outfit the editor actually showed, not just base.
+      if(opened&&!sameOutfit(opened,state))return 'changed'
+      const portrait=readPortrait(draft)
+      if(!portrait)return 'blocked'
+      const next={...collect(),portrait,face:faces[portrait.base].id}
+      if(look!==undefined){
+        if(!wearable(next.journey,look))return 'blocked'
+        next.look=looks[look].id
+        next.choice='shared'
+      }
+      // A preset on another base is a wardrobe choice, not a deletion of
+      // the inactive sculpt. Only restoring its own face clears that sculpt.
+      const saved=state.portrait
+      if(next.choice==='shared'&&portrait.original&&saved&&!saved.original&&saved.base!==portrait.base){
+        next.portrait={...saved,name:portrait.name}
+      }
+      return commit(next,'choose')
     },
     skip:()=>state.choice==='pending'?commit({...state,choice:'skipped'}):'ok',
     stage(patch){

@@ -1,5 +1,5 @@
 import {keyLabel} from '../../engine/controls'
-import {anchorNames} from '../../gameplay/travel'
+import {anchorNames,lastArea} from '../../gameplay/travel'
 import {enableStats} from '../../platform/analytics'
 import {readLocal,writeLocal} from '../../platform/storage'
 import {bindSwitcher} from '../../platform/switcher'
@@ -19,6 +19,7 @@ export function homeMarkup(area:string,campus:string,city:string){
     <div class="title-wash"></div>
     <div class="home-tools">
       ${import.meta.env.MODE==='portable'?'':`<button data-switch-area hidden>${icon('plane',17)}<span></span></button>`}
+      ${area==='yuquan'?tool('lobby','校园大厅与剧情','pin'):''}
       ${tool('world.character','角色与穿搭','person')}
       <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>
       ${tool('mute','声音','speaker')}${tool('full','全屏','full')}
@@ -46,8 +47,6 @@ export function homeMarkup(area:string,campus:string,city:string){
     </div>
   </section>`
 }
-
-const lastArea='qiushi.last-area.1'
 
 // A visit to a title or a cancelled switch must not replace an actual session.
 export function rememberArea(area:string){
@@ -102,6 +101,7 @@ export function refreshHome(visited:boolean,portrait:boolean,volume:number){
   root.querySelector<HTMLButtonElement>('#portrait-start')!.hidden=!portrait
   const character=root.querySelector<HTMLButtonElement>('[data-act="world.character"]')!
   character.title='角色与穿搭 '+keyLabel('character')
+  character.setAttribute('aria-keyshortcuts',keyLabel('character'))
   const mute=root.querySelector<HTMLButtonElement>('[data-act=mute]')!
   const label=volume?'静音':'开启声音'
   if(mute.title!==label){

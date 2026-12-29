@@ -53,6 +53,9 @@ async function preview(){
     const page=await fetch(origin+id+'/')
     assert.equal(page.status,200)
     assert.ok((await page.text()).includes('data-area="'+id+'"'))
+    const home=await fetch(origin)
+    assert.equal(home.status,200)
+    assert.ok(!(await home.text()).includes('data-destination="'+id+'"'),'预览不能出现在主页旅行菜单')
     assert.equal((await fetch(origin+'areas/'+id+'/src/main.ts')).status,200)
     assert.equal((await fetch(origin+'areas/'+id+'/index.html')).status,404)
   }finally{
@@ -92,6 +95,13 @@ async function checkMenu(files,reducedMotion){
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+    if(initial.home==='yuquan'){
+      await page.goto(server.hosted+'#campuses')
+      const tile=page.locator('.q-open [data-campus="'+id+'"]')
+      await tile.waitFor()
+      assert.equal(await tile.evaluate(el=>el.href),server.hosted+id+'/index.html')
+      assert.equal(await page.locator('.q-future [data-campus="'+id+'"]').count(),0)
+    }
     await page.goto(server.hosted)
     await page.locator('[data-switch-area]').tap()
     await page.locator('[data-area-picker] button').tap()

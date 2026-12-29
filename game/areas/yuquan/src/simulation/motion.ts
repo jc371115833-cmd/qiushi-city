@@ -9,6 +9,7 @@ import {blocksLine} from '../world/streets/perimeter'
 import {padY} from '../world/grades'
 import {onGallery} from '../world/buildings/worksStair'
 import {inFlights,laboratorySteps} from '../world/buildings/hillHalls'
+import {inStudyApproach} from '../world/buildings/studyHalls'
 import {groundY,grade,onWalk} from '../world/relief'
 import {type Campus,rampGround} from '../world/campus'
 import {rides} from '../content'
@@ -131,7 +132,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     groundTag='校园围墙';impact=max(impact,oldSpeed*.64)
   }
   const slope=stunts?rampGround(p.x,p.z):null,prior=stunts?rampGround(lastX,lastZ):null
-  const datum=padY(p.x,p.z),base=p.y-datum>.12||inFlights(p.x,p.z)||onGallery(p.x,p.z)?world.roof(p.x,p.z,p.y):0
+  const datum=padY(p.x,p.z),base=p.y-datum>.12||inFlights(p.x,p.z)||onGallery(p.x,p.z)||inStudyApproach(p.x,p.z)?world.roof(p.x,p.z,p.y):0
   const soil=groundY(p.x,p.z)
   const level=max(standFloor(p.x,p.z,p.y-datum),matRise(p.x,p.z),fourthSteps(p.x,p.z),yStairs(p.x,p.z,p.y),pingFloor(p.x,p.z),theatreFloor(p.x,p.z,p.y-datum),westSteps(p.x,p.z),mathSteps(p.x,p.z,p.y-datum),labSteps(p.x,p.z),gateSteps(p.x,p.z),zhiSteps(p.x,p.z),scienceFloor(p.x,p.z,p.y-datum),laboratorySteps(p.x,p.z),caoStairs(p.x,p.z),managementSteps(p.x,p.z),shopFloor(p.x,p.z),gymFloor(p.x,p.z),poolWalk(p.x,p.z),landscapeFloor(p.x,p.z))
   let floor=max(base,soil,level>0?datum+level:0),tilt=grade(p.x,p.z,p.yaw,spec?max(.86,spec.length*.397):1)

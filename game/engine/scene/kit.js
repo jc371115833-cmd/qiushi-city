@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { graphics } from '../../platform/graphics.ts'
 import { sceneryTexture } from './scenery.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -30,9 +31,40 @@ export function texture(file, size = 1) {
   return map
 }
 
+function relief(mat, scale) {
+  if (!mat.map || graphics() !== 'high') return
+  mat.bumpMap = mat.map
+  mat.bumpScale = scale
+  mat.map.anisotropy = 12
+}
+
+// All paved surfaces share the weather switch. The same program and textures
+// stay live when the traveller changes the sky from the world menu.
+export function roadSurfaces(kit, ...materials) {
+  const wet = kit.roadWet ??= { value: 0 }
+  for (const mat of materials) {
+    relief(mat, .041)
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.roadWet = wet
+      shader.fragmentShader = 'uniform float roadWet;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+          if (roadWet > 0.) {
+            float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
+            float film = smoothstep(.19, .59, texture2D(map, vMapUv * .47).r);
+            outgoingLight = .69 * outgoingLight + vec3(.18, .24, .29) * edge * (.41 + .59 * film);
+          }
+          #include <opaque_fragment>
+        `,
+      )
+    }
+  }
+}
+
 // Per-face repeat in metres, even when the building envelope is instanced.
 export function masonry(map, color) {
   const mat = new T.MeshLambertMaterial({ map, color })
+  relief(mat, .047)
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
@@ -42,6 +74,9 @@ export function masonry(map, color) {
         vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
         vec2 faceSize=abs(normal.x)>0.5 ? dims.zy : (abs(normal.y)>0.5 ? dims.xz : dims.xy);
         vMapUv=(mapTransform * vec3(uv*faceSize,1.)).xy;
+        #ifdef USE_BUMPMAP
+          vBumpMapUv = vMapUv;
+        #endif
       #endif
     `,
     )

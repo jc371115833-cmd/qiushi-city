@@ -9,6 +9,8 @@ import {readRelease,releaseDir,single} from './release-files.mjs'
 import {serveSite} from './serve-site.mjs'
 import {verifySite} from './site.mjs'
 
+import {testEntrance} from '../tests/campus-entrance.mjs'
+
 const args=process.argv.slice(2)
 assert.ok(!args.length||args.length===1&&args[0]==='--smoke','用法 node tools/release-test.mjs [--smoke]')
 const smoke=args.length>0
@@ -75,8 +77,12 @@ const server=await serveSite(data,analytics)
 let browser
 try{
   browser=await startBrowser()
-  const session={...server,browser,analytics,catalog,data,offlineUrl,
+  const session={...server,browser,analytics,catalog,data,offlineUrl,smoke,
     webNotice:notices(catalog),offlineNotice:notices(portable)}
+  if(catalog.home==='yuquan'){
+    await testEntrance(session,false,!smoke)
+    await testEntrance(session,true)
+  }
   if(smoke)await checkEntry(session,portable.areas[0],true)
   for(const area of catalog.areas){
     const url=new URL('../'+area.dir+'/tools/release.mjs',import.meta.url)
