@@ -72,3 +72,7 @@
 - 引入新资源时记录原始页面、作者、许可、改动、输出路径和署名位置。来源不清的影像留在本地研究目录，不直接作贴图。
 - 玉泉的[制作与来源](../../game/areas/yuquan/src/ui/handbook.ts)提供「导出地图数据」与「保存许可全文」。[舟山](../../game/areas/zhoushan/index.html)、[西溪](../../game/areas/xixi/index.html)和[华家池](../../game/areas/huajiachi/index.html)的「操作指南」提供各自的地图数据下载。
 - [网页构建](../../game/tools/build.mjs)输出署名文件和各校区的地图数据库，[打包工具](../../game/tools/pack.mjs)将这些文件及 `SITE-SHA256.txt` 放进网页包。[署名组装](../../game/tools/areas.mjs)先纳入公共署名、项目与 Three.js 的许可，再按 [areas.json](../../game/areas.json) 顺序加入成品所含各校区的 `NOTICE.txt` 和 `licenses/` 中的许可。更新数据或署名时要同步核对游戏内导出与网页文件。
+
+## 海宁开发预览
+
+[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁预览加载。
