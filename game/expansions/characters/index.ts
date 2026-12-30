@@ -1,4 +1,4 @@
-import { MathUtils, Matrix4, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { DoubleSide, Mesh, MathUtils, Matrix4, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 
 const rotation = (m: Matrix4) => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m))
 const position = (m: Matrix4) => new Vector3().setFromMatrixPosition(m)
@@ -237,4 +237,25 @@ export function bindGuestRig(model: Object3D, driver: Object3D) {
     }
   }
   return { sync, head, left, right, faceCenter: (out: Vector3) => head.localToWorld(out.copy(eye)) }
+}
+
+export function fitGuest(scene:Object3D) {
+  scene.traverse(node=>{
+    if (node instanceof Mesh) {
+      node.castShadow = node.receiveShadow = true
+      node.frustumCulled = false
+      // Thin hair cards need both sides and a soft highlight under studio lights.
+      for (const m of [node.material].flat()) {
+        if (m.name !== 'Hair' || !m.alphaTest) continue
+        m.side = DoubleSide
+        m.alphaToCoverage = true
+        m.alphaTest = .23
+        m.metalness = .02
+        m.roughness = .76
+        m.specularIntensity = .24
+        m.normalScale?.setScalar(.18)
+      }
+    }
+  })
+  return {scene,bindGuestRig}
 }

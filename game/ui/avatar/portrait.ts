@@ -6,6 +6,7 @@ import {createBody,updateFace} from '../../engine/avatar/sculpt/body'
 import type {StudentFactory} from '../../engine/avatar/student'
 import {grove} from './grove'
 import {guestRigOf,prepareGuest} from '../../engine/avatar/guests'
+import {characterModule} from '../../engine/avatar/selection'
 import {canopy} from '../../engine/avatar/canopy'
 import {displayHazumi,prepareHazumi} from '../../engine/avatar/hazumi'
 import {portraitPins} from './portraitPins'
@@ -19,7 +20,7 @@ type Hooks={
   tr:(text:string)=>string
   label?:(key:Measure)=>string
   view:(v:View|'free')=>void
-  model:(detailed:boolean)=>void
+  model:(detailed:boolean,character?:string)=>void
   guest?:(id:number,state:'loading'|'ready'|'error')=>void
   prepared?:(detailed:boolean,hazumiReady:boolean)=>void
   modeChange?:(open:boolean)=>void
@@ -263,7 +264,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       head.parent!.getWorldQuaternion(head.quaternion).invert()
       level.copy(head.quaternion)
       figure.syncModel?.()
-      hooks.model(!!editor||!!courier||!!guest)
+      hooks.model(!!editor||!!courier||!!guest,courier||guest?characterModule(profile):undefined)
     }else if(!editor&&!courier&&!guest&&!profile.original)updateFace(figure,profile)
     courier?.update(profile)
     if(!profile.original)editor?.update(profile)
@@ -335,7 +336,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     if(!exhibit&&!courier&&!guest)pins.project(figure.controls.head,camera,angle,w,h,art||full||half||wide+bust+pose>.1)
     if(loaded&&!changed){
       loaded=false
-      hooks.prepared?.(!!editor||!!courier||!!guest,hazumiReady)
+      hooks.prepared?.(!!editor||!!courier||!!guest,profile.hazumi?hazumiReady:!!factory)
     }
   }
   function studioCamera(h:number){
@@ -417,10 +418,9 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   light('day')
   // Let the portable model render immediately. Loading the student is optional
   // and a late result must never resurrect a studio that has already closed.
-  const prepared=Promise.all([prepare(),prepareHazumi()]).then(([student,ready])=>{
+  const prepared=prepare().then(student=>{
     if(closed)return
     factory=student
-    hazumiReady=ready
     loaded=changed=true
     schedule()
   })
@@ -428,7 +428,18 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     const id=guestIndex(profile)
     const ticket=++request
     failed=false
-    waiting=id!==undefined
+    hazumiReady=false
+    waiting=id!==undefined||!!profile.hazumi
+    if(profile.hazumi){
+      void Promise.all([prepared,prepareHazumi()]).then(([,ok])=>{
+        if(closed||ticket!==request)return
+        waiting=false
+        hazumiReady=ok
+        loaded=changed=true
+        schedule()
+      })
+      return
+    }
     if(id===undefined){schedule();return}
     hooks.guest?.(id,'loading')
     void Promise.all([prepared,prepareGuest(id)]).then(([,ok])=>{
@@ -451,10 +462,14 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   }
   return {
     change(next:Profile){
-      const prev=guestIndex(profile)
+      const prev=guestIndex(profile),wasCourier=profile.hazumi
       profile={...next}
       changed=true
-      if(prev!==guestIndex(profile)||(prev!==undefined&&(failed||!guest&&!waiting)))loadSelection()
+      if(wasCourier!==profile.hazumi||prev!==guestIndex(profile)||(prev!==undefined&&(failed||!guest&&!waiting))){
+        leaveStage()
+        loaded=true
+        loadSelection()
+      }
       else schedule()
     },
     view,light,

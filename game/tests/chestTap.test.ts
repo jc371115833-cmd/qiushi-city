@@ -55,7 +55,7 @@ test('漫游原始 GLB 与羽澄的短臂骨架都能拍到胸口，松手后恢
     })
   }
   t.mock.method(GLTFLoader.prototype, 'loadAsync', function (this: GLTFLoader, path: string) {
-    const model = readFileSync(new URL('../assets/' + path, import.meta.url))
+    const model = readFileSync(new URL((path.startsWith('expansions/') ? '../' : '../assets/') + path, import.meta.url))
     return this.parseAsync(Uint8Array.from(model).buffer, '')
   })
   const walker = createWalker(new Group(), undefined)

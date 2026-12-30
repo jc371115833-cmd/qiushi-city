@@ -4,6 +4,7 @@ import { createAmbience } from '../../platform/ambience'
 import { guardHomeTravel, rememberArea } from '../menu/home'
 import { createWorldMenu, type WorldHooks, type WorldTab } from '../world'
 import { createPlay, type PlayHooks } from './play'
+import { installWorkshop } from '../workshop/index'
 
 interface CampusHooks extends PlayHooks {
   area: string
@@ -27,6 +28,14 @@ export function createSession(hooks: CampusHooks) {
     },
     save: play.checkpoint,
     leave: () => play.leave(true),
+  })
+
+  if (import.meta.env.MODE !== 'portable') installWorkshop(open => {
+    // A nested download prompt must not resume the world sheet behind it.
+    if (open || !menu.active) {
+      play.pause(open)
+      hooks.silence?.(open)
+    }
   })
 
   guardHomeTravel(() => {

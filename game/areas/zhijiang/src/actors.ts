@@ -7,6 +7,7 @@ import {createJumpPose} from '../../../engine/physics/jump.js'
 import {walkingBuild} from '../../../engine/avatar/physique'
 import {syncHazumi} from '../../../engine/avatar/hazumi'
 import {syncGuest} from '../../../engine/avatar/guests'
+import {visiblePortrait} from '../../../engine/avatar/selection'
 import {dress,prepareCampusPortraits} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
 import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
@@ -85,7 +86,8 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   // A sculpt may change without changing the outfit or base face. Resolve
   // the whole appearance on profile refresh, never in the animation loop.
   function applyPortrait(){
-    const {look,face,portrait}=profile
+    const {look,face}=profile
+    const portrait=visiblePortrait(profile.portrait)
     const next=JSON.stringify([look,face,portrait])
     if(signature===next)return
     resetPose()

@@ -13,7 +13,7 @@ import {saveLibraryCard} from '../media/libraryCard'
 export function libraryKey(k:string,mode:string,tab:string|undefined,g:Game){
   const panel=mode==='panel'&&tab==='library'
   // The card borrows L only where the library has already disabled gestures.
-  if(k===keyCode('kick')&&mode==='game'&&g.books.available&&!g.lockedIn&&!g.suit.active)return 'bookGuide'
+  if(k===keyCode('kick')&&mode==='game'&&g.books.available&&!g.lockedIn&&!g.suit?.active)return 'bookGuide'
   if(k===keyCode('buildings')&&(mode==='game'||panel)&&g.books.available)return 'bookFloors'
   if(panel&&/^(Digit|Numpad)[1-8]$/.test(k))return 'bookKey.'+k.slice(-1)
   return undefined

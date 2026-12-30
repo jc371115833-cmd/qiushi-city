@@ -5,7 +5,7 @@ import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
 import {striking} from '../../../gameplay/interaction'
 import {createFootKit} from '../../../ui/roaming/footKit.js'
-import {createRoamingFlight} from '../../../ui/roaming/flight.js'
+import {bindRoamingFlight} from '../../../ui/workshop/flight'
 import {mountainAirspace} from './flight'
 import {createRoamingPhoto} from '../../../ui/photo/roaming'
 import {createPauseDialog} from '../../../ui/pause'
@@ -102,10 +102,17 @@ async function launch(){
     mode:()=>game.view-1,portrait:()=>view.portrait,stops:places.map(p=>[p.name,p.x,p.z,p.view]),
     profile,clear(){input.reset();loop.reset()},notify,
   })
-  const suit=createRoamingFlight({
-    terrain:mountainAirspace(),scene:view.scene,canvas,camera:view.camera,walker:view.pilot,mobile:display.mobile,notify,profile,
+  const suit=bindRoamingFlight({
+    landed(p:{x:number,z:number,yaw:number}){
+      view.pilot.active=false
+      game.x=p.x;game.z=p.z;game.facing=p.yaw
+      input.reset()
+      game.resetMotion()
+      game.pitch=game.view===2?0:.096
+    },
+    terrain:mountainAirspace,scene:view.scene,canvas,camera:view.camera,walker:view.pilot,mobile:display.mobile,notify,profile,
     active:()=>exploring()&&!game.voyage&&!game.film&&!game.lens&&!shot&&!celebrate,
-    available:()=>!game.inVehicle&&!game.room&&!game.flight&&!game.leap.airborne&&!patrol.active&&
+    available:()=>!game.inVehicle&&!game.room&&!game.flight&&!game.leap.airborne&&!patrol.active&&!patrol.stopped&&!striking(game.interaction.action)&&
       !view.portrait&&game.checkpoint<0&&!game.station&&!game.voyage&&!game.film&&!game.lens&&!shot&&!celebrate,
     prepare(){
       input.reset()
@@ -581,10 +588,11 @@ async function launch(){
     if(game.voyage){helm.step(step);return}
     day.tick(step)
     const axes=input.sample(step)
-    view.pilot.active=suit.step(step,sceneTime,true,{x:axes.right,forward:axes.forward},axes.run,
+    const armor=suit.current
+    view.pilot.active=!!armor?.step(step,sceneTime,true,{x:axes.right,forward:axes.forward},axes.run,
       game.yaw,-game.pitch,game.view-1,view.pilot.distance)
-    if(view.pilot.active){
-      game.x=suit.p.x;game.z=suit.p.z;game.facing=suit.p.yaw
+    if(armor&&view.pilot.active){
+      game.x=armor.p.x;game.z=armor.p.z;game.facing=armor.p.yaw
       game.classmates.step(step,game)
       return
     }

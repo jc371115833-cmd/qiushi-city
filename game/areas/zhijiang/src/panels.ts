@@ -82,7 +82,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
           [keyLabel('perspective'),'在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
         ['骑行与观光',['W / S','前进或倒车，下坡时松开按键仍会滑行'],['A / D','转向，骑行时避开台阶'],
           ['Shift','加速，触屏长按「加速」或「刹车」'],['观光车','自动从正门开往情人桥，用 WASD 或摇杆接管驾驶']],
-        flightGuide,
+        flightGuide(),
         guideControls('找单车、小电驴、长板或乘坐正门至情人桥的观光车'),
         ['导览与存点',['M','按主题查看下一站，图中曲线为沿途地势'],
           ['G','走到室内活动点'],['L','在访客中心和学生活动中心换层'],

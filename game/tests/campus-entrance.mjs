@@ -65,23 +65,20 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     assert.deepEqual(await page.locator('[data-template] strong').allTextContents(),['明远','书宁'])
     assert.equal(await page.locator('[data-base]').count(),4)
     if(!offline){
-      const selected=()=>page.locator('#q-hazumi').getAttribute('aria-pressed')
-      assert.equal(await selected(),'true')
+      assert.equal(await page.locator('#q-hazumi').getAttribute('aria-pressed'),'false')
+      assert.equal(await chosen(),'0')
+      assert.ok(!requests.some(u=>/\/(?:hazumi|student-knit|student-pleat|lanky|business-[12]|fire-[mf]|military-[12])(?:-[\w-]+)?\.glb/.test(u)))
       await click('[data-expression="6"]')
       await page.locator('#q-intensity').press('ArrowLeft')
       assert.equal(await page.locator('#q-intensity').inputValue(),'99')
       await click('#q-reset')
       assert.equal(await page.locator('[data-expression="0"]').getAttribute('aria-pressed'),'true')
-      await click('[data-template="0"]')
     }
     assert.equal(await chosen(),'0')
     await click('#q-random')
     assert.ok(['0','1'].includes(await chosen()))
     await click('#q-reset')
-    if(!offline){
-      assert.equal(await page.locator('#q-hazumi').getAttribute('aria-pressed'),'true')
-      await click('[data-template="0"]')
-    }
+    if(!offline)assert.equal(await page.locator('#q-hazumi').getAttribute('aria-pressed'),'false')
     assert.equal(await chosen(),'0')
     assert.equal(await page.locator('[data-hair]').count(),6)
     await click('[data-hair="5"]')

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync,lstatSync} from 'node:fs'
 import {posix as path} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {resources} from './workshop.mjs'
 import {checkDocs} from './check-docs.mjs'
 import {readAreas,sharedLicenses} from './areas.mjs'
 import {checkGraph,references,layers} from './runtime-graph.mjs'
@@ -47,10 +48,11 @@ const current=read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) /m)
 assert.equal(current?.[1],pkg.version,'请在版本记录开头写本次更新')
 const catalog=readAreas()
 const docFiles=files('docs')
-const runtime=['game/areas.json',...layers.flatMap(dir=>files('game/'+dir))]
+const modules=files('game/expansions')
+const runtime=['game/areas.json',...layers.flatMap(dir=>files('game/'+dir)),...modules.filter(f=>!f.includes('/tests/'))]
 const areaFiles=catalog.areas.flatMap(area=>files('game/'+area.dir))
 const sources=areaFiles.filter(f=>/^game\/areas\/[^/]+\/(?:src\/|assets\/|index\.html$)/.test(f))
-const entries=['game/platform/boot.js','game/platform/boot.css',...sharedLicenses.map(file=>'game/'+file),...catalog.areas.map(a=>'game/'+a.source)]
+const entries=['game/platform/workshop/worker.js',...resources().map(f=>'game/'+f),'game/platform/boot.js','game/platform/boot.css',...sharedLicenses.map(file=>'game/'+file),...catalog.areas.map(a=>'game/'+a.source)]
 const seen=checkGraph([...runtime,...sources],entries,Object.keys(pkg.dependencies),checkPath)
 const docs=[...readdirSync('.'),...docFiles,...files('.github'),...files('.cursor/rules'),
   ...readdirSync('game').map(f=>'game/'+f),...runtime,...areaFiles].filter(f=>/\.mdc?$/i.test(f))
@@ -59,7 +61,7 @@ const links=checkDocs(docs,assets,pkg,checkPath,catalog)
 for(const script of suites.values())checkPath('game/package.json',script)
 
 let imports=0
-const code=[...files('game/tools'),...files('game/tests'),...areaFiles.filter(f=>/\/(?:tools|tests)\//.test(f))]
+const code=[...modules.filter(f=>f.includes('/tests/')),...files('game/tools'),...files('game/tests'),...areaFiles.filter(f=>/\/(?:tools|tests)\//.test(f))]
 for(const file of code.filter(f=>/\.(?:html|[jt]s|mjs)$/.test(f))){
   for(const {ref} of references(file,read(file),{tool:true})){
     if(!ref.startsWith('.')&&!ref.startsWith('/'))continue

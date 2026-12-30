@@ -77,7 +77,7 @@ SITE-SHA256.txt
 
 - **路径**　资源通过相对路径加载。假设放在 `/yuquan/`，分享目录末尾带斜杠的地址，或使用 `/yuquan/index.html`。访问 `/yuquan` 时让服务器重定向到 `/yuquan/`。
 - **类型**　`.js` 使用 `text/javascript` 或 `application/javascript`，`.css` 使用 `text/css`，`.glb` 使用 `model/gltf-binary`。保留 `.webp`、`.jpg`、`.png`、`.svg`、`.mp3`、`.woff2`、`.ttf` 的正常媒体类型。资源缺失时返回 404，避免把 HTML 当作脚本。
-- **缓存**　入口 HTML 每次重新验证。`assets/` 里带内容哈希的资源可以长期缓存，建议打开文本压缩。`YUQUAN.txt`、`SITE-SHA256.txt` 和地图数据随版本刷新。
+- **缓存**　入口 HTML 每次重新验证。`assets/` 里带内容哈希的资源可以长期缓存，建议打开文本和 GLB 压缩。工坊的 `workshop-sw.js` 与入口同级，保持重新验证，勿重定向到首页。按[工坊部署约定](workshop.md#接口与生命周期)用 HTTPS 或本机回环地址复查下载和缓存。`YUQUAN.txt`、`SITE-SHA256.txt` 和地图数据随版本刷新。
 - **边界**　仅发布包内文件。仓库、`.git/`、依赖、原始资料和测试日志留在开发机上。开发服务器和 `npm run preview` 只用于本机检查。
 
 ## 3. 访问和验收
@@ -198,7 +198,7 @@ docker build -t qiushi-metrics:local .
 
 ### 指标与隐私
 
-校区报表的「完成活动次数」含自由划艇。以本地报表为准。发往 Umami 的请求最多同时 40 个，另有 400 个内存等待位。请求超时、进程重启或持续拥堵可能导致 Umami 少计。队列满时日志记录首条及每累计 100 条跳过总数，不记录玩家标识。此限制只影响转发，游戏与本地记账独立。
+校区报表的「完成活动次数」含自由划艇。以本地报表为准。工坊使用固定的 workshop_open、workshop_detail、workshop_start、workshop_success、workshop_error、workshop_enable、workshop_disable 和 workshop_uninstall 事件。只上报操作类型，不上报所选模块、昵称或配置，不写入原有游玩报表。发往 Umami 的请求最多同时 40 个，另有 400 个内存等待位。请求超时、进程重启或持续拥堵可能导致 Umami 少计。队列满时日志记录首条及每累计 100 条跳过总数，不记录玩家标识。此限制只影响转发，游戏与本地记账独立。
 
 从本机执行 `ssh -N -L 127.0.0.1:18745:127.0.0.1:12004 <SSH主机别名>`，再访问 `http://127.0.0.1:18745/campus`。Umami 在同一地址的根路径。保持管理员名 `owner`，禁用公开分享。未登录访问 `/campus/data?days=1` 应返回 401，公网访问该路径应返回 404。测试环境还要核对[统计开关与中断](testing.md#统计与隐私)。
 

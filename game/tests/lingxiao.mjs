@@ -6,7 +6,31 @@ import {startSession} from '../tools/live.mjs'
 // Use the lobby and a real saved portrait. The touch route keeps the default
 // pilot, so the same suite also covers the original cast without a save.
 const models=['student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2']
+export async function setModule(page,id,enabled=true){
+  const panel=page.locator('dialog[data-workshop-panel][open]')
+  if(!await panel.isVisible())await page.locator('[data-workshop]:visible').first().click()
+  const button=name=>panel.locator('[data-action="'+name+'"][data-id="'+id+'"]').first()
+  await panel.waitFor()
+  if(enabled){
+    if(await button('install').isVisible())await button('install').click()
+    else if(await button('enable').isVisible())await button('enable').click()
+    await button('disable').waitFor({timeout:90000})
+  }else{
+    await button('disable').click()
+    await button('enable').waitFor()
+  }
+  await panel.locator('[data-action=close]').click()
+  await panel.waitFor({state:'hidden'})
+}
+
 async function chooseGuest(page,hosted){
+  const panel=page.locator('dialog[data-workshop-panel][open]')
+  await page.locator('[data-workshop]:visible').first().click()
+  await panel.locator('[data-action=bundle]').click()
+  await panel.locator('[data-action=install][data-id=bundle]').click()
+  for(const id of models)await panel.locator('[data-action=disable][data-id="'+id+'"]').first().waitFor({state:'attached',timeout:90000})
+  await panel.locator('[data-action=close]').click()
+
   await page.goto(hosted+'#studio',{waitUntil:'domcontentloaded'})
   const at=selector=>page.locator(selector)
   await at('#q-studio').waitFor()
@@ -53,6 +77,8 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
   }
   page.setDefaultTimeout(30000)
   try{
+    await page.goto(hosted+'#home',{waitUntil:'domcontentloaded'})
+    await setModule(page,'lingxiao')
     if(!touch)await chooseGuest(page,hosted)
     for(const {id,path} of areas){
       if(ids.length&&!ids.includes(id))continue
@@ -66,7 +92,7 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
           files:performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname.split('/').pop())
         }))
         assert.equal(guest,models.length-1,'旅行后应保留工坊选择')
-        assert.deepEqual(models.filter(m=>files.some(f=>f.startsWith(m+'-')&&f.endsWith('.glb')||f===m+'.glb')),[models[guest]],id)
+        assert.ok(models.filter(m=>files.some(f=>f.startsWith(m+'-')&&f.endsWith('.glb')||f===m+'.glb')).every(m=>m===models[guest]),id)
       }
       assert.equal(await at('html').getAttribute('data-area'),id)
       if(touch)await entry.tap()

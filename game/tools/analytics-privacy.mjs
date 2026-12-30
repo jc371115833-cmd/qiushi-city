@@ -65,7 +65,11 @@ try{
   assert.notEqual(calls[0].page,calls[1].page)
   await toggle(first).click()
   await second.getByText('匿名统计 · 关').waitFor()
-  await second.evaluate(()=>window.stats.update(16000,true))
+  await second.evaluate(()=>{
+    window.stats.update(16000,true)
+    window.dispatchEvent(new CustomEvent('qiushi-workshop-stats',{detail:{action:'install'}}))
+    window.dispatchEvent(new CustomEvent('qiushi-workshop-stats',{detail:{action:'open'}}))
+  })
   assert.equal(await first.evaluate(()=>localStorage.getItem('qiushi.stats.id')),null)
   const third=await tab()
   assert.match(await toggle(third).textContent(),/关/)
@@ -128,6 +132,19 @@ try{
     assert.ok(!calls.slice(0,start).some(e=>e.page===events[0].page))
   }
   assert.deepEqual(errors,[])
+  const start=calls.length
+  const expected=['workshop_open','workshop_uninstall']
+  const received=expected.map(name=>expired.waitForResponse(r=>
+    r.url()===origin+'/_qiushi'&&r.request().postDataJSON().event===name))
+  await expired.evaluate(()=>{
+    for(const action of ['open','uninstall','bad']){
+      window.dispatchEvent(new CustomEvent('qiushi-workshop-stats',{detail:{action,id:'test',name:'local'}}))
+    }
+  })
+  await Promise.all(received)
+  await expired.waitForLoadState('networkidle')
+  assert.deepEqual(calls.slice(start).map(r=>r.event).sort(),expected)
+  for(const item of calls.slice(start))assert.deepEqual(Object.keys(item).sort(),['area','event','page','visitor'])
   console.log('Privacy OK: default/offline builds, no cookies or referrer, cross-tab opt-out, ID rotation and expiry, DNT, GPC, blocked storage')
 
   // Exercise the real report with a synthetic response. A shared machine

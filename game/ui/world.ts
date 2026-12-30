@@ -2,7 +2,8 @@ import {campusName,campusInfo,campuses} from '../gameplay/campuses'
 import type {PersonalKind} from '../engine/physics/wheels'
 import {preferredView} from '../engine/camera/views'
 import {gameKey} from '../platform/gameKeys'
-import {guestStudents,portraitOptions,selectedPortrait} from './portraitMenu'
+import {guestStudents,portraitOptions,requestCharacter,selectedPortrait} from './portraitMenu'
+import {isModuleEnabled,onModulesChanged} from '../platform/workshop/access'
 import {faces,looks} from '../engine/avatar/wardrobe.js'
 import {controlHelp,keyAction,keyLabel,skipShortcut,type GameAction} from '../engine/controls'
 import {availableVehicles,honours,journeySummary,relay,relayProgress,vehicles,windAndLeaves,windStops} from '../gameplay/journey'
@@ -16,6 +17,8 @@ import {postcards} from './postcards'
 import {windPrint} from './wind'
 import {worldEnglish} from './worldEnglish'
 import './world.css'
+import {workshopOpen} from './workshop/index'
+import {icon} from './icons'
 
 export type WorldTab='travel'|'character'|'journal'|'settings'|'garage'|'help'
 export interface WorldHooks extends TravelHooks {
@@ -107,7 +110,12 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   message.setAttribute('role','status')
   const back=button('×',()=>backOrClose(),'qw-close')
   const brand=element('b'),locationLabel=element('span')
-  top.append(brand,locationLabel,back)
+  const workshop=element('button','qw-workshop')
+  workshop.dataset.workshop=''
+  workshop.innerHTML=icon('parcel',18)+'<span></span>'
+  top.append(brand,locationLabel)
+  if(import.meta.env.MODE!=='portable')top.append(workshop)
+  top.append(back)
   sheet.append(top,nav,body,message)
   panel.append(sheet)
   root.append(panel)
@@ -124,6 +132,11 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     message.classList.toggle('qw-warning',error)
   }
   const sync=profile.onChange(()=>hooks.apply?.())
+  let refreshCharacter:(()=>void)|undefined
+  const stopModules=onModulesChanged(()=>{
+    hooks.applyPortrait?.()
+    if(panel.open&&tab==='character'&&!closeStudio&&!pending)refreshCharacter?.()
+  })
   function changed(event:StorageEvent){
     if(album?.changed(event.key)&&event.key!==null){
       if(panel.open&&detail==='postcards'&&!pending)render()
@@ -318,6 +331,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const bar=row()
     bar.append(heading(prompt?'选一个主形象':'我的形象'))
     const wear=button(shared?'应用到所有校区':'应用形象',()=>{
+      if(!requestCharacter(selectedModule()))return
       const portrait=draft()
       const status=portrait?profile.sculpt(portrait,look,outfitAtOpen):profile.choose(look,face,outfitAtOpen)
       if(status!=='changed'){
@@ -365,6 +379,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const guests=element('div','qw-faces qw-guests')
     const locked=note('在玉泉完成毕业巡游，可解锁毕业纪念外套。')
     const courier=!!profile.state.portrait?.hazumi
+    const selectedModule=()=>guest!==undefined?guestStudents[guest].module:courier&&face===2?'hazumi':undefined
     const options=portraitOptions(false)
     // Keep all four stable base IDs addressable, even when a new template
     // supplies the thumbnails and names for the two corresponding bases.
@@ -390,6 +405,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       wardrobe.hidden=guest!==undefined||courier&&face===2
       locked.hidden=wardrobe.hidden||profile.unlocked(10)
       wear.disabled=guest!==undefined
+      const module=selectedModule()
+      if(module&&!isModuleEnabled(module)){
+        wear.disabled=true
+        notify(tr('已保留原形象，当前使用基础造型。点击角色卡可前往创意工坊启用。',
+          'Your saved look is preserved. Select its card to enable it in the Workshop.'))
+        return
+      }
       if(guest!==undefined){
         const id=guest
         notify(tr('正在载入整套角色…','Loading outfit…'))
@@ -417,7 +439,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const custom=outfitAtOpen.portrait
     options.forEach(({name,base})=>{
       const label=tr(name)+(custom?.base===base&&!custom.original&&custom.guest===undefined?' · '+tr('自定'):'')
-      const b=button(label,()=>{guest=undefined;face=base;preview()})
+      const b=button(label,()=>{
+        guest=undefined;face=base;preview()
+        requestCharacter(selectedModule())
+      })
       const img=element('img')
       img.alt=''
       img.draggable=false
@@ -437,7 +462,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     body.append(portraits,wardrobe,locked)
     if(!portable){
       for(const item of guestStudents){
-        const b=button(guestName(item.guest),()=>{guest=item.guest;face=item.base;preview()})
+        const b=button(guestName(item.guest),()=>{
+          guest=item.guest;face=item.base;preview()
+          requestCharacter(item.module)
+        })
         b.dataset.guest=String(item.guest)
         const img=element('img')
         img.alt='';img.draggable=false;img.src=item.image
@@ -446,6 +474,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       }
       body.append(heading(tr('整套角色','Full outfits')),guests)
     }
+    refreshCharacter=preview
     preview()
   }
   function windCard(){
@@ -686,6 +715,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     nav.setAttribute('aria-label',tr('手册栏目'))
     back.setAttribute('aria-label',pending||detail?tr('返回','Back'):tr('关闭手册'))
     brand.textContent=tr('求是之城')
+    workshop.title=tr('求是创意工坊','Qiushi Workshop')
+    workshop.setAttribute('aria-label',workshop.title)
+    workshop.querySelector('span')!.textContent=tr('创意工坊','Workshop')
     locationLabel.textContent=typeof detail==='function'?tr('邀请同学','Invite friends'):areaName(area)+tr('校区',' campus')
     body.replaceChildren()
     body.scrollTop=0
@@ -726,12 +758,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.addEventListener('keyup',e=>e.stopPropagation())
   panel.addEventListener('click',e=>{if(e.target===panel)backOrClose()})
   return {
-    open,restore,checkpoint,get active(){return panel.open},
+    open,restore,checkpoint,get active(){return panel.open||workshopOpen()},
     prompt(){if(profile.needsChoice&&!panel.open){prompt=true;open('character')}},
     destroy(){
       prompt=false
       close()
       sync()
+      stopModules()
       window.removeEventListener('storage',changed)
       panel.remove()
     },

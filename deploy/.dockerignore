@@ -1,6 +1,7 @@
 **
 !nginx.conf
 !site/index.html
+!site/workshop-sw.js
 !site/*/index.html
 !site/SITE-SHA256.txt
 !site/YUQUAN.txt

@@ -22,6 +22,7 @@ export function valid(body,labels){
   if(!region)return false
   const size=Object.keys(body).length-Number(Object.hasOwn(body,'area'))
   if(event==='view')return size===3
+  if(typeof event==='string'&&/^workshop_(open|detail|start|success|error|enable|disable|uninstall)$/.test(event))return size===3
   if(!uuid(play))return false
   if(event==='place')return size===5&&number(place)&&place<region.places.length
   if(['job_start','job_win','job_loss','job_abort'].includes(event)){

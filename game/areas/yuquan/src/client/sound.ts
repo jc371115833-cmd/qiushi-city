@@ -1,6 +1,6 @@
 import {ambienceMix} from '../../../../platform/ambience'
 import {vehicleSignal} from '../../../../platform/horn'
-import {ThrusterAudio} from '../../../../engine/flight/thrusterAudio'
+import type {ThrusterAudio} from '../../../../engine/flight/thrusterAudio'
 import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
 import {jade} from '../world/scenery/jadePond'
 import {abovePad} from '../world/grades'
@@ -27,6 +27,12 @@ export class AudioBus{
   private accent?:OscillatorNode
   private motor?:GainNode
   private jets?:ThrusterAudio
+  private makeJets?:(ctx:AudioContext,master:GainNode)=>ThrusterAudio
+  setFlightAudio(factory?:(ctx:AudioContext,master:GainNode)=>ThrusterAudio){
+    this.jets?.stop()
+    this.makeJets=factory
+    this.jets=factory&&this.ctx&&this.master?factory(this.ctx,this.master):undefined
+  }
   private road?:GainNode
   private skid?:GainNode
   private drizzle?:GainNode
@@ -50,7 +56,7 @@ export class AudioBus{
         master.connect(limiter);limiter.connect(ctx.destination)
         const buffer=this.buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),a=buffer.getChannelData(0)
         for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
-        this.jets=new ThrusterAudio(ctx,master)
+        this.jets=this.makeJets?.(ctx,master)
         const motor=this.motor=ctx.createGain();motor.gain.value=0;motor.connect(master)
         const filter=ctx.createBiquadFilter()
         filter.type='lowpass';filter.frequency.value=480;filter.connect(motor)
@@ -120,7 +126,7 @@ export class AudioBus{
         if(name==='kick')noise(2950,.069,.29,'bandpass')
         break
       }
-      case 'impact':this.jets?.impact(this.game.suit,vol);break
+      case 'impact':if(this.game.suit)this.jets?.impact(this.game.suit,vol);break
       case 'boost':case 'whoosh':case 'shoot':noise(2097,.43,.27,'bandpass');tone(123,444,.35,.089,'triangle');break
       case 'cat':tone(624,1033,.165,.068,'triangle');tone(994,489,.4,.078,'triangle',.112);break
       case 'horn':case 'bell':vehicleSignal(name==='bell',vol,this.master);break
@@ -180,12 +186,12 @@ export class AudioBus{
       this.tone(913,914,.239,.037)
     }
     const suit=g.suit
-    if(paused||!g.options.volume)this.jets?.stop()
+    if(paused||!g.options.volume||!suit)this.jets?.stop()
     else this.jets?.update(suit,p)
     const hz=flight?82+spin*(115+28*k+7*sin(time*19)):rover?135+speed*21:car==='fork'?131+speed*17+pump*53:low?40+52*((speed%9)/9)+k*45:86+speed*8
     target(this.engine!.frequency,hz);target(this.accent!.frequency,hz*(low?.54:2.004))
-    target(this.motor!.gain,paused||suit.active?0:flight?spin*(flight.chase?.012:.006):rover?Math.min(.048,speed*.0054):!car||idle?0:car==='fork'?.004+k*.147+Math.abs(pump)*.047:low?.078+k*.128:.011+k*.044)
-    target(this.road!.gain,paused||suit.active?0:flight?spin*(.051+k*.068):p.gliding?.129:rover?k*.194:car?k*.115:0)
+    target(this.motor!.gain,paused||suit?.active?0:flight?spin*(flight.chase?.012:.006):rover?Math.min(.048,speed*.0054):!car||idle?0:car==='fork'?.004+k*.147+Math.abs(pump)*.047:low?.078+k*.128:.011+k*.044)
+    target(this.road!.gain,paused||suit?.active?0:flight?spin*(.051+k*.068):p.gliding?.129:rover?k*.194:car?k*.115:0)
     target(this.skid!.gain,!paused&&(rover?rover.drift:p.sliding)?.146:0)
     if(this.alarm){
       const {level,panner,osc,filter}=this.alarm

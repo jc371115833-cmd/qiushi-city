@@ -5,6 +5,7 @@ import { createJump } from '../../../engine/physics/jump.js'
 import { WALK, incline, walkStep, clipStride } from '../../../engine/physics/walking.ts'
 import { resetVehicleMotion } from '../../../engine/physics/driver.js'
 import { dress } from '../../../engine/avatar/appearance.js'
+import { visiblePortrait } from '../../../engine/avatar/selection'
 import { createInteraction, striking } from '../../../gameplay/interaction.ts'
 import { clearPath } from '../../../gameplay/roaming/encounters.js'
 import { createPatrol } from '../../../gameplay/roaming/patrol.js'
@@ -123,7 +124,8 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       }
     },
     avatar() {
-      const { look, face, portrait } = profile
+      const { look, face } = profile
+      const portrait = visiblePortrait(profile.portrait)
       const next = JSON.stringify([look, face, portrait])
       if (signature === next) return
       dress(walker.root, look, { face, portrait })

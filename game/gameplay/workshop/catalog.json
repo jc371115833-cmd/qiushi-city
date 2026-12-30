@@ -1,0 +1,221 @@
+[
+  {
+    "id": "lingxiao",
+    "name": "凌霄机甲",
+    "en": "Lingxiao",
+    "description": "拍胸穿甲，升空后驾驭双炮。空中卸甲时按 G 拉起。",
+    "descriptionEn": "Suit up, fly and aim both cannons. Re-arm with G as you fall.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT / OpenAI Sound",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "suit",
+    "capabilities": [
+      "flight",
+      "input",
+      "camera",
+      "hud",
+      "audio"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "lingxiao",
+    "resource": "suit.mp3",
+    "defaults": {
+      "animation": true,
+      "volume": 100,
+      "effects": true,
+      "hotkey": "8"
+    }
+  },
+  {
+    "id": "hazumi",
+    "name": "羽澄 · 纸鹤邮差",
+    "en": "Hazumi",
+    "description": "纸鹤邮差的服装、发饰和表情。",
+    "descriptionEn": "The paper crane courier, with an expressive face and a custom outfit.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · cclodty",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "hazumi",
+    "resource": "hazumi.glb"
+  },
+  {
+    "id": "student-knit",
+    "name": "短发学生·针织衫",
+    "en": "Knit sweater",
+    "description": "浅色针织衫与短发，适合在教学楼前拍照。",
+    "descriptionEn": "A short-haired student in a knit sweater.",
+    "author": "khfsqwe818-jpg",
+    "license": "CC0 · Open Characters",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "student-knit.glb"
+  },
+  {
+    "id": "student-pleat",
+    "name": "短发学生·百褶裙",
+    "en": "Pleated skirt",
+    "description": "百褶裙和短发造型，适合沿湖漫步。",
+    "descriptionEn": "A short-haired student in a pleated skirt.",
+    "author": "khfsqwe818-jpg",
+    "license": "CC0 · Open Characters",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "student-pleat.glb"
+  },
+  {
+    "id": "lanky",
+    "name": "高个学生",
+    "en": "Tall student",
+    "description": "保留高个学生的身形和步态。",
+    "descriptionEn": "A taller silhouette with a distinct stride.",
+    "author": "khfsqwe818-jpg",
+    "license": "CC0 · Open Characters",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "lanky.glb"
+  },
+  {
+    "id": "business-1",
+    "name": "商务男 01",
+    "en": "Business 01",
+    "description": "正式商务装，换个身份赶早八。",
+    "descriptionEn": "A formal outfit for an early lecture.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "business-1.glb"
+  },
+  {
+    "id": "business-2",
+    "name": "商务男 02",
+    "en": "Business 02",
+    "description": "另一套商务造型，前往校友会。",
+    "descriptionEn": "A second formal look for alumni visits.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "business-2.glb"
+  },
+  {
+    "id": "fire-f",
+    "name": "消防女 03",
+    "en": "Firefighter 03",
+    "description": "消防制服，穿戴全套防护装备。",
+    "descriptionEn": "A firefighter in protective equipment.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "fire-f.glb"
+  },
+  {
+    "id": "fire-m",
+    "name": "消防男 01",
+    "en": "Firefighter 01",
+    "description": "消防工作服，适合校园巡游。",
+    "descriptionEn": "A second firefighter uniform.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "fire-m.glb"
+  },
+  {
+    "id": "military-1",
+    "name": "军人女 01",
+    "en": "Cadet 01",
+    "description": "军训造型，去操场集合。",
+    "descriptionEn": "A campus training uniform.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "military-1.glb"
+  },
+  {
+    "id": "military-2",
+    "name": "军人女 02",
+    "en": "Cadet 02",
+    "description": "第二款军训制服，适合七校打卡。",
+    "descriptionEn": "An alternate training uniform.",
+    "author": "khfsqwe818-jpg",
+    "license": "MIT · Microsoft Rocketbox",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "military-2.glb"
+  }
+]

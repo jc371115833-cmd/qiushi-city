@@ -75,7 +75,7 @@ export function collector({db,labels,origin,siteId,api}){
       if(!valid(body,labels))return finish(res,400)
     }catch{return finish(res,400)}
     try{
-      if(db.record(body,device(ua),now())&&!['beat','pause'].includes(body.event))void forward(body,ua)
+      if((body.event.startsWith('workshop_')||db.record(body,device(ua),now()))&&!['beat','pause'].includes(body.event))void forward(body,ua)
       finish(res,204)
     }catch{finish(res,503)}
   })

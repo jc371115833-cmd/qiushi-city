@@ -8,7 +8,7 @@ import {gameDir,linksFor,notices} from './areas.mjs'
 
 export const sums='SITE-SHA256.txt'
 const hashed=/^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|ttf|jpg|png|glb|webp|mp3|svg)$/
-const generated=/^(?:\.vite\/manifest\.json|(?:[a-z][a-z0-9-]*\/)?index\.html|[a-z][a-z0-9-]*-osm-odbl\.json|YUQUAN\.txt)$/
+const generated=/^(?:workshop-sw\.js|\.vite\/manifest\.json|(?:[a-z][a-z0-9-]*\/)?index\.html|[a-z][a-z0-9-]*-osm-odbl\.json|YUQUAN\.txt)$/
 const digest=data=>createHash('sha256').update(data).digest('hex')
 const text=data=>Buffer.from(data).toString('utf8')
 
@@ -38,6 +38,7 @@ export async function readSite(dir){
 export function verifySite(files,catalog,root=gameDir){
   assert.ok(files[sums]&&text(files[sums])===checksums(files),'站点文件缺失、被修改或多出文件')
   const required=new Set(['YUQUAN.txt',sums])
+  if(files['workshop-sw.js'])required.add('workshop-sw.js')
   for(const area of catalog.areas){
     required.add(area.entry)
     if(existsSync(join(root,area.dir,'tools/database.ts')))required.add(area.id+'-osm-odbl.json')

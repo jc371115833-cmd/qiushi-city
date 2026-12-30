@@ -228,5 +228,18 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
     }
     p.speed=Math.hypot(p.vx,p.vz)
   }
-  return {groundY,hit,ceiling,move,remember,get guiding(){return !!guide}}
+  // A module may be switched off from a paused menu. Resolve a supported
+  // landing synchronously without relying on another animation frame.
+  function disarm(p:FlightPlayer){
+    const point=safe(p.x,p.z)?p:redirect(p)??last
+    if(!point)return false
+    p.x=point.x;p.z=point.z
+    p.y=groundY(p.x,p.z)+clearance
+    p.grounded=true;p.gliding=p.boosting=false
+    p.vx=p.vy=p.vz=p.speed=p.lean=p.steer=p.tilt=0
+    guide=undefined
+    remember(p)
+    return true
+  }
+  return {groundY,hit,ceiling,move,remember,disarm,get guiding(){return !!guide}}
 }

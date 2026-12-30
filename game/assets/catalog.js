@@ -4,7 +4,7 @@ const urls = !import.meta.env
   ? null
   : import.meta.env.MODE === 'portable'
     ? import.meta.glob('./character/portrait-*.jpg', { eager: true, query: '?url', import: 'default' })
-    : import.meta.glob('./{character,character/guests,textures}/*.{glb,jpg,png}', {
+    : import.meta.glob('./{character,textures}/*.{glb,jpg,png}', {
       eager: true,
       query: '?url',
       import: 'default',

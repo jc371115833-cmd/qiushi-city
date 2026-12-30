@@ -11,8 +11,8 @@ import { createGait, footPlant, MODEL_SCALE } from './walker.js'
 import { createGesture } from './gestures.js'
 
 /** Load the shared art once. The live player and a photo cast need independent skeletons. */
-export async function loadStudent(illustrated = true) {
-  const [{ create, animations }] = await Promise.all([loadStudentModel(), loadPortraits(illustrated)])
+export async function loadStudent(illustrated = true, family = 'library') {
+  const [{ create, animations }] = await Promise.all([loadStudentModel(), loadPortraits(illustrated,family)])
   return (controls: PoseControls, look: number, face: number, portrait: Profile | null = null,
     visitor?: {shirt:Color,gear:string}) => {
     const model = create()

@@ -19,7 +19,7 @@ const flightKeys = new Set(['KeyG', 'KeyQ', 'Digit4', 'Numpad4', 'KeyX', 'Space'
 const onFoot = new Set(['mount', 'interact', 'jump', 'wave', 'item', 'challenge', 'kick', 'punch',
   'selfie', 'boost', 'pin', 'recall', 'leftRoom', 'rightRoom', 'reset', 'missions', 'life', 'garage'])
 
-function flightInputs(canvas, suit, active, toggle) {
+export function flightInputs(canvas, suit, active, signal) {
   const held = new Set()
   let jump = false, release = false, chestRelease = false
   function clear() {
@@ -35,36 +35,35 @@ function flightInputs(canvas, suit, active, toggle) {
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typingIn(e.target) || !active() || document.querySelector('dialog[open]')) return
     const code = gameKey(e)
-    const equip = code === 'Digit8' || code === 'Numpad8'
-    if (!equip && !(suit.active && flightKeys.has(code))) return
+    if (!suit.active || !flightKeys.has(code)) return
     e.preventDefault()
     e.stopImmediatePropagation()
     if (e.repeat) return
-    if (equip) return toggle()
     if (code === 'KeyG') return suit.falling ? suit.rearm() : suit.unequip()
     if (code === 'Space') jump = true
     held.add(code)
-  }, true)
-  window.addEventListener('keyup', e => up(gameKey(e)), true)
-  window.addEventListener('blur', clear)
-  document.addEventListener('visibilitychange', clear)
+  }, {capture:true, signal})
+  window.addEventListener('keyup', e => up(gameKey(e)), {capture:true, signal})
+  window.addEventListener('blur', clear, {signal})
+  document.addEventListener('visibilitychange', clear, {signal})
+  signal.addEventListener('abort', clear, {once:true})
   // Unlocked drags turn the camera. Clicking to regain lock must not fire.
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || e.altKey || document.pointerLockElement !== canvas || !active() || !suit.active) return
     if (e.button === 0) held.add('palm')
     if (e.button === 2) held.add('chest')
-  })
+  }, {signal})
   function releaseMouse(e) {
     if (e.pointerType !== 'mouse') return
     if (!(e.buttons & 1)) up('palm')
     if (!(e.buttons & 2)) up('chest')
   }
-  window.addEventListener('pointerup', releaseMouse, true)
-  window.addEventListener('pointermove', releaseMouse, true)
-  canvas.addEventListener('pointercancel', clear)
+  window.addEventListener('pointerup', releaseMouse, {capture:true, signal})
+  window.addEventListener('pointermove', releaseMouse, {capture:true, signal})
+  canvas.addEventListener('pointercancel', clear, {signal})
   document.addEventListener('pointerlockchange', () => {
     if (!document.pointerLockElement) clear()
-  })
+  }, {signal})
   return {
     clear,
     poll(axes, run, yaw, pitch) {
@@ -81,19 +80,21 @@ function flightInputs(canvas, suit, active, toggle) {
 }
 
 // A single context drives the jets and weapons on the current campus.
-function flightSound(profile) {
+function flightSound(profile, settings, signal) {
   let ctx, bus, jets, volumeSetting
   const stop = () => jets?.stop()
   // Browsers may suspend the render loop before the first paused tick.
-  window.addEventListener('blur', stop)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
-  window.addEventListener('pagehide', event => {
+  window.addEventListener('blur', stop, {signal})
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop() }, {signal})
+  function close(event) {
     stop()
     if (!event.persisted && ctx) {
       void ctx.close().catch(() => {})
       ctx = bus = jets = undefined
     }
-  })
+  }
+  window.addEventListener('pagehide', close, {signal})
+  signal.addEventListener('abort', close, {once:true})
   function unlock() {
     if (!window.AudioContext) return
     if (!ctx) {
@@ -103,7 +104,7 @@ function flightSound(profile) {
         volumeSetting = profile.state.volume
         bus.gain.value = volumeSetting
         bus.connect(ctx.destination)
-        jets = new ThrusterAudio(ctx, bus)
+        jets = new ThrusterAudio(ctx, bus, settings, signal)
       } catch {
         void ctx?.close().catch(() => {})
         ctx = bus = jets = undefined
@@ -130,7 +131,7 @@ function flightSound(profile) {
 
 export function createRoamingFlight({
   scene, canvas, walker, camera, mobile, active, prepare, available, notify, profile,
-  terrain, english = () => false,
+  terrain, settings, signal, landed, english = () => false,
 }) {
   const pos = walker.root.position
   const p = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -141,7 +142,7 @@ export function createRoamingFlight({
   const tap = new ChestTap()
   const drop = new DropPose()
   let view, mask, size, fittedRig, shake = 0
-  const sound = flightSound(profile)
+  const sound = flightSound(profile, settings, signal)
   const suit = new FlightSuit({
     p, world: space, groundY: space.groundY, available, blocked: () => false,
     sfx: (_, level) => sound.impact(suit, level),
@@ -152,18 +153,21 @@ export function createRoamingFlight({
     },
     unavailableHint: '请结束活动，回到室外步行状态',
     send: ({ power }) => { shake = power },
-  })
-  const input = flightInputs(canvas, suit, active, toggle)
-  const show = roamingFlightHud(toggle, english)
+  }, settings)
+  const input = flightInputs(canvas, suit, active, signal)
+  const show = roamingFlightHud(toggle, english, settings, signal)
   const frame = { p, suit, touch: mobile, clock: 0 }
+  let launch
   function toggle() {
     if (!active()) return
     if (suit.available) {
       const yaw = prepare()
       Object.assign(p, motion, { x: pos.x, y: pos.y, z: pos.z, yaw })
+      launch = {x:p.x,y:p.y,z:p.z}
+      suit.cinematic = settings.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       space.remember(p)
       if (!view) {
-        view = new FlightView()
+        view = new FlightView(settings)
         scene.add(view.root)
       }
       view.root.visible = true
@@ -192,7 +196,18 @@ export function createRoamingFlight({
     suit.reset()
     if (view) view.root.visible = false
     walker.root.visible = true
-    show(frame, false)
+    if (!signal.aborted) show(frame, false)
+  }
+  function dispose() {
+    const worn = suit.active
+    if (worn) {
+      if (!space.disarm(p)) Object.assign(p, launch, motion)
+      pos.set(p.x, p.y, p.z)
+    }
+    if (worn) reset()
+    else { clear(); restore() }
+    view?.dispose()
+    if (worn) landed(p)
   }
   function walk(c, dt) {
     const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw)
@@ -299,7 +314,7 @@ export function createRoamingFlight({
     return true
   }
   return {
-    p, suit, reset, step, clear,
+    p, suit, reset, step, clear, toggle, dispose,
     get active() { return suit.active },
     intercept: command => suit.active && onFoot.has(command),
   }

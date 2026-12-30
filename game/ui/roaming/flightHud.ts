@@ -1,6 +1,6 @@
 import {icon} from '../icons'
 import {gameKey,typingIn} from '../../platform/gameKeys'
-import {chestCooldownSeconds,type FlightSuit,type FlightPlayer} from '../../engine/flight/flightSuit'
+import {chestCooldownSeconds,type FlightOptions,type FlightSuit,type FlightPlayer} from '../../engine/flight/flightSuit'
 import './flightHud.css'
 
 type FlightScene={
@@ -90,7 +90,7 @@ function tap(button:HTMLElement,action:()=>void){
 }
 
 // A finger leaving one button must not cancel the other finger's action.
-function holdButtons(root:HTMLElement){
+function holdButtons(root:HTMLElement,signal:AbortSignal){
   const buttons=[...root.querySelectorAll<HTMLButtonElement>('[data-lx]')]
   const held=new Map<number,HTMLButtonElement>()
   let suit:FlightSuit|undefined
@@ -127,9 +127,9 @@ function holdButtons(root:HTMLElement){
     b.addEventListener('pointercancel',release)
     b.addEventListener('lostpointercapture',release)
   }
-  window.addEventListener('blur',clear)
-  window.addEventListener('resize',clear)
-  document.addEventListener('visibilitychange',clear)
+  window.addEventListener('blur',clear,{signal})
+  window.addEventListener('resize',clear,{signal})
+  document.addEventListener('visibilitychange',clear,{signal})
   return (next?:FlightSuit)=>{
     if(next!==suit)clear()
     suit=next
@@ -150,7 +150,7 @@ const labels:Record<string,string>={
 }
 const compassEn=['N','NE','E','SE','S','SW','W','NW']
 
-export function roamingFlightHud(toggle:()=>void,english=()=>false){
+export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:FlightOptions,signal:AbortSignal){
   const hud=el('hud'),slot=el('hud-suit'),root=document.createElement('div')
   // Both controls occupy one fixed slot, including during the animation.
   slot.innerHTML=`
@@ -189,7 +189,7 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     }
     delete root.dataset.phase
   }
-  const controls=holdButtons(root)
+  const controls=holdButtons(root,signal)
   let current:FlightSuit|undefined
   const finish=el('lx-finish')
   const changeFinish=()=>{if(current?.active)current.white=!current.white}
@@ -202,7 +202,7 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     e.preventDefault()
     e.stopImmediatePropagation()
     if(!e.repeat)changeFinish()
-  },true)
+  },{capture:true,signal})
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
   const skip=el('lx-skip'),drop=el('lx-drop'),rearm=el('lx-rearm')
   tap(skip,()=>{if(current?.phase==='equip')toggle()})
@@ -214,8 +214,26 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     else if(current?.active)toggle()
   })
   tap(el('lx-release'),()=>current?.unequip())
+  signal.addEventListener('abort',()=>{
+    controls()
+    current=undefined
+    root.remove()
+    slot.replaceChildren()
+    slot.hidden=true
+    hud.classList.remove('lx-active')
+  },{once:true})
+  let shortcut=''
 
   return (game:FlightScene,visible:boolean)=>{
+    if(shortcut!==settings.hotkey){
+      shortcut=settings.hotkey
+      for(const button of [entry,skip,drop]){
+        button.setAttribute('aria-keyshortcuts',shortcut)
+        text(button.querySelector('kbd')!,shortcut)
+      }
+      delete entry.dataset.available
+      delete root.dataset.phase
+    }
     if(translated!==english())translate()
     const {suit,p}=game,{phase}=suit
     const show=visible&&!hud.hidden&&!hud.inert&&!hud.matches('.hud-off,.greeting,.off')
@@ -225,11 +243,11 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     if(action.hidden===active)action.hidden=!active
     if(show&&!active){
       const available=suit.available
-      if(available)suit.cinematic=!reduced.matches
+      if(available)suit.cinematic=settings.animation&&!reduced.matches
       if(entry.dataset.available!==String(available)){
         entry.dataset.available=String(available)
         // A tap on the dimmed control still asks the suit for the reason.
-        entry.title=available?(translated?'Equip flight suit · 8':'穿上凌霄机甲 · 8')
+        entry.title=available?(translated?'Equip flight suit · ':'穿上凌霄机甲 · ')+shortcut
           :(translated?'Finish your activity and stand outside on foot':'机甲暂不可用，请结束活动并回到室外步行状态')
         entry.setAttribute('aria-label',entry.title)
       }
@@ -254,7 +272,7 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
       drop.hidden=phase!=='takeoff'
       rearm.hidden=!falling
       text(sequence.querySelector('strong')!,tr(phaseLabel[phase]))
-      const key=falling?'G':'8'
+      const key=falling?'G':shortcut
       const label=tr(falling?'回穿':phase==='ready'?'起飞':phase==='equip'?'跳过':
         phase==='fly'||phase==='takeoff'?'空中卸甲':phaseLabel[phase])
       action.disabled=!(manual||falling||phase==='takeoff'||phase==='equip'&&suit.cinematic)
@@ -285,13 +303,13 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
       reticle.classList.toggle('heavy',heavy)
       ring.setAttribute('stroke-dashoffset',String(100-energy))
       hit.style.opacity=String(suit.hit)
-      pulse.style.opacity=String(suit.shot)
+      pulse.style.opacity=String(settings.effects?suit.shot:0)
       text(charge,(heavy?tr('胸炮')+' · ':'')+(energy===100?tr('松开发射'):energy?energy+'%':''))
       reticle.classList.toggle('charged',energy===100)
     }
 
     const fast=phase==='fly'&&suit.boost>.1
-    root.classList.toggle('boosting',fast)
+    root.classList.toggle('boosting',settings.effects&&fast)
     text(state,tr(fast?'助推':phaseLabel[phase]))
     text(hits,String(suit.hits))
     text(speed,String(Math.round(Math.hypot(p.vx,p.vy,p.vz)*3.6)))

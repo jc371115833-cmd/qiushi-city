@@ -1,3 +1,5 @@
+import {FlightSuit} from '../../../engine/flight/flightSuit'
+import {flightHost} from '../src/simulation/flightSuit'
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {Game} from '../src/game'
@@ -26,6 +28,7 @@ test('玉泉投掷蓄力可以继续，挥拳、悬空、穿甲和驾驶时不�
   p.grounded=false
   assert.ok(!g.canThrowPlane)
   p.grounded=true
+  g.suit=new FlightSuit(flightHost(g))
   g.suit.toggle()
   assert.ok(g.suit.active&&!g.canThrowPlane)
   g.suit.reset()

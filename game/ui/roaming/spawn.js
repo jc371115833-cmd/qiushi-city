@@ -11,7 +11,8 @@ import { faces, updatePortrait } from '../../engine/avatar/faces.js'
 import { $, icon, notify, notifyStart } from './widgets.js'
 import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
-import { guestStudents, portraitOptions, selectedPortrait } from '../portraitMenu'
+import { guestStudents, portraitOptions, requestCharacter, selectedPortrait } from '../portraitMenu'
+import { characterModule, visiblePortrait } from '../../engine/avatar/selection'
 import { usesDuo, portraitForFace } from '../../gameplay/profile'
 import { localOutfit, openExplorer, outfitDraft } from '../../gameplay/explorer.js'
 
@@ -242,7 +243,10 @@ export function createSpawn(walker, map, handlers) {
         if (item.guest != null) btn.dataset.guest = item.guest
         else btn.dataset.face = base
         btn.append(img, faceLabel(item))
-        btn.onclick = () => show(choice, base, true, item.guest ?? null)
+        btn.onclick = () => {
+          if (requestCharacter(item.module ?? (courier && base === 2 ? 'hazumi' : undefined)))
+            show(choice, base, true, item.guest ?? null)
+        }
         $('#faces').append(btn)
         return { btn, ...item, img }
       })
@@ -272,7 +276,7 @@ export function createSpawn(walker, map, handlers) {
       guestReady = ok
       if (!ok) notifyStart(panel, tr('模型载入失败，点选角色重试', 'Could not load this model. Select the card to retry.'))
     })
-    viewer.show(choice, draftFace, near, portraitDraft() ?? portraitForFace(fitting.state, draftFace))
+    viewer.show(choice, draftFace, near, visiblePortrait(portraitDraft() ?? portraitForFace(fitting.state, draftFace)))
   }
   function revealFace() {
     if (guests && panel.open && !onCover()) {
@@ -385,7 +389,7 @@ export function createSpawn(walker, map, handlers) {
     else handlers.jump(Number(anchor))
   }
   function apply() {
-    const portrait = profile.portrait
+    const portrait = visiblePortrait(profile.portrait)
     const signature = JSON.stringify(portrait)
     if (begun && selected === profile.look && face === profile.face && portraitKey === signature && !panel.open) return
     selected = profile.look
@@ -406,6 +410,7 @@ export function createSpawn(walker, map, handlers) {
   }
   function wear(move = false) {
     if (edited()) {
+      if (!requestCharacter(characterModule(portraitDraft() ?? portraitForFace(fitting.state, draftFace)))) return false
       if (draftGuest != null && !guestReady) {
         notifyStart(panel, tr('请等待角色载入，或重新点选', 'Wait for the character to load or select it again.'))
         return false

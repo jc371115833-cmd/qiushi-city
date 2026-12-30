@@ -4,13 +4,13 @@
 
 ## 羽澄 · 纸鹤邮便局
 
-[羽澄](hazumi.glb) 与分区明暗、描线、眉毛透发的着色方法来自 cclodty 的 [blender-anime-reconstruction 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，保留 [MIT 许可](../../NOTICE.txt)。原 GLB 含 15 张贴图和 27 个面部控制，身体是静态站姿。[角色卡](hazumi.webp)由模型在游戏工坊中渲染。
+[羽澄](../../expansions/hazumi/hazumi.glb) 与分区明暗、描线、眉毛透发的着色方法来自 cclodty 的 [blender-anime-reconstruction 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，保留 [MIT 许可](../../expansions/hazumi/NOTICE.txt)。原 GLB 含 15 张贴图和 27 个面部控制，身体是静态站姿。[角色卡](hazumi.webp)由模型在游戏工坊中渲染。
 
-[运行时骨骼](../../engine/avatar/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[材质](../../engine/avatar/hazumiPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../engine/avatar/hazumi.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
+[运行时骨骼](../../expansions/hazumi/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[共用材质](../../engine/avatar/illustratedPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../expansions/hazumi/index.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
 
 ## 写实人物
 
-[整模目录](guests/)包含 9 个独立角色和对应的工坊头像，角色由 [guestRig](../../engine/avatar/guestRig.ts) 映射至游戏动作，保留各自的身高与服装。仅按选择加载模型。
+[头像目录](guests/)包含 9 张工坊缩略图。每套模型和对应的 NOTICE.txt 存放在[各自的扩展目录](../../expansions/)下，由[共用骨架适配](../../expansions/characters/index.ts)映射至游戏动作，保留各自的身高与服装。角色由 [khfsqwe818-jpg](https://github.com/jc371115833-cmd/qiushi-city/pull/25) 适配与整合。
 
 - [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 提供 student-knit、student-pleat 和 lanky 的 LOD0，保留蒙皮与表情，移除原动画。模型、纹理和骨架适配使用 CC0 1.0。
 - [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 提供 Business_Male_01、Business_Male_02、Fire_Female_03、Fire_Male_01、Military_Female_01 和 Military_Female_02。已转为 GLB 并压缩纹理，保留原骨架和服装。[许可与署名](../../NOTICE.txt)。
@@ -23,7 +23,7 @@
 
 ## 明远和书宁
 
-[分层面部](../../engine/avatar/scholarFace.js)基于上面的羽澄模型和 MIT 许可，在运行时重塑头部、眼睑、眉形与嘴部，用同一变换处理五官和表情。原模型文件不变。两套[发束](../../engine/avatar/scholarHair.js)和[造型曲线](../../engine/avatar/scholarLocks.js)按校园原画构建。身体和服装沿用下方的学生骨骼。角色卡[明远](anime-0.webp)和[书宁](anime-1.webp)取自工坊的实际渲染。
+[分层面部](../../engine/avatar/scholarFace.js)使用[共用头模](scholar-head.glb)，基于上面的羽澄模型和 [MIT 许可](../../NOTICE.txt)，在运行时重塑头部、眼睑、眉形与嘴部，用同一变换处理五官和表情。可在 game 目录运行 `node tools/extract-scholar-head.mjs` 从原模型重建头模。[提取脚本](../../tools/extract-scholar-head.mjs)仅保留面部网格、静态法线、所需纹理及表情位置变化。两套[发束](../../engine/avatar/scholarHair.js)和[造型曲线](../../engine/avatar/scholarLocks.js)按校园原画构建。身体和服装沿用下方的学生骨骼。角色卡[明远](anime-0.webp)和[书宁](anime-1.webp)取自工坊的实际渲染。
 
 ## 身体与动作
 
@@ -73,4 +73,4 @@
 - [角色外观](../../engine/avatar/appearance.js)沿用原有三套造型，另按玉泉的八套服装配色绘制衣料和配件。四种脸型使用 `skin-*.jpg`、`iris.jpg`、`brow*.png` 和 `lashes.png`。
 - [选角界面](../../ui/world.ts)使用九张写实角色 WebP 和十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
 - 舟山、西溪、华家池和义乌通过[漫游选角](../../ui/roaming/spawn.js)接入人物。[之江角色](../../areas/zhijiang/src/actors.ts)和[海宁玩家](../../areas/haining/src/player.js)也沿用这套外观。[捏脸工作室](../../ui/avatar/studio.ts)将定制参数和穿搭写入[共享档案](../../gameplay/profile.ts)。
-- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型，轻量画质下羽澄和九款整模仍会加载。模型加载失败或单文件版保留基础外观。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。
+- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)和其他校区共用[角色选择规则](../../engine/avatar/selection.ts)。羽澄与九款整模可在创意工坊分别安装和启用。未启用、加载失败或单文件版显示基础外观，保留已存角色。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。

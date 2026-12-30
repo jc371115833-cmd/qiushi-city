@@ -73,6 +73,11 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
   white-space:nowrap;
   touch-action:manipulation;
 }
+.qs-pause .qp-head [data-workshop] {margin-left:auto;min-height:36px;font-size:13px;padding:0 9px;color:var(--qs-yellow)}
+@container (max-width:600px) and (orientation:landscape) {
+  .qp-head {gap:7px}
+  .qp-head:has([data-workshop]) i {display:none}
+}
 .qs-pause button>svg {color:var(--qs-mint);flex:none}
 .qs-pause kbd {display:inline-grid;place-items:center;min-width:20px;height:21px;margin-left:auto;border-radius:5px;border:1px solid var(--qs-line);background:#08192544;font:600 12px/1 system-ui,sans-serif;padding:3px;color:var(--qs-muted)}
 .qs-pause button:is(.qp-resume,[data-act="exit"]) {background:var(--qs-yellow);color:var(--qs-ink);border:0;font-weight:850;font-size:16px}

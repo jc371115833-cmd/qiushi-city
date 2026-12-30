@@ -1,14 +1,14 @@
-import { DoubleSide, LoadingManager, Mesh, SkinnedMesh, type Object3D } from 'three'
-import { asset } from '../../assets/catalog.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { SkinnedMesh, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { guestFiles, guestIndex, type Profile } from '../../platform/identity'
-import { bindGuestRig } from './guestRig'
+import { characterAsset } from './characterAsset'
+import type { bindGuestRig } from '../../expansions/characters/index'
 
-// Vite resolves URLs, but only the selected character is downloaded. Keep
-// the source scene immutable so the studio and campus never share a pose.
-const originals = new Map<number,Object3D>()
-const requests = new Map<number,Promise<boolean>>()
+const modules=guestFiles.map(id=>characterAsset(id,async scene=>{
+  if(import.meta.env?.MODE==='portable')throw Error('Requires the web edition')
+  const {fitGuest}=await import('../../expansions/characters/index')
+  return fitGuest(scene)
+}))
 type Binding = ReturnType<typeof bindGuestRig>
 type Guest = {root?:Object3D,rig?:Binding,driver:Object3D,visible:boolean}
 const active = new WeakMap<Object3D,Guest>()
@@ -17,45 +17,12 @@ const rigs = new WeakMap<Object3D,Binding>()
 // Start while the campus is built, so the first playable frame uses the chosen skin.
 export function prepareProfileGuest(profile?:Profile|null) {
   const id=guestIndex(profile)
-  if(id===undefined || import.meta.env?.MODE==='portable') return undefined
+  if(id===undefined || !modules[id].enabled()) return undefined
   return prepareGuest(id)
 }
 
 export function prepareGuest(id:number): Promise<boolean> {
-  const prev = requests.get(id)
-  if (prev) return prev
-  if (!guestFiles[id] || import.meta.env?.MODE === 'portable') return Promise.resolve(false)
-  // A missing optional skin should not reject the campus loading manager.
-  const pending = Promise.resolve().then(()=>{
-    const url = asset('character/guests/'+guestFiles[id]+'.glb')
-    return new GLTFLoader(new LoadingManager()).loadAsync(url)
-  }).then(({scene})=>{
-    scene.traverse(node=>{
-      if (node instanceof Mesh) {
-        node.castShadow = node.receiveShadow = true
-        node.frustumCulled = false
-        // Thin hair cards need both sides and a soft highlight under studio lights.
-        for (const m of [node.material].flat()) {
-          if (m.name !== 'Hair' || !m.alphaTest) continue
-          m.side = DoubleSide
-          m.alphaToCoverage = true
-          m.alphaTest = .23
-          m.metalness = .02
-          m.roughness = .76
-          m.specularIntensity = .24
-          m.normalScale?.setScalar(.18)
-        }
-      }
-    })
-    originals.set(id,scene)
-    return true
-  }).catch(error=>{
-    requests.delete(id)
-    console.warn('整套角色加载失败',guestFiles[id],error)
-    return false
-  })
-  requests.set(id,pending)
-  return pending
+  return modules[id]?.prepare() ?? Promise.resolve(false)
 }
 
 export function guestRigOf(parent:Object3D){
@@ -77,17 +44,17 @@ export function removeGuest(host:Object3D){
 export function equipGuest(host:Object3D,driver:Object3D,portrait?:Profile|null){
   removeGuest(host)
   const id=guestIndex(portrait)
-  if(id===undefined)return
+  if(id===undefined||!modules[id].enabled())return
   const guest:Guest={driver,visible:driver.visible}
   active.set(host,guest)
   const attach=()=>{
-    const asset=originals.get(id)
+    const asset=modules[id].get()
     if(!asset||active.get(host)!==guest)return
-    const root=guest.root=clone(asset)
+    const root=guest.root=clone(asset.scene)
     root.name='CampusGuest'
     host.add(root)
     try{
-      guest.rig=bindGuestRig(root,driver)
+      guest.rig=asset.bindGuestRig(root,driver)
       guest.rig.sync()
       rigs.set(root,guest.rig)
       driver.visible=false
@@ -96,7 +63,7 @@ export function equipGuest(host:Object3D,driver:Object3D,portrait?:Profile|null)
       console.warn('模型绑定失败',guestFiles[id],error)
     }
   }
-  if(originals.has(id))attach()
+  if(modules[id].get())attach()
   else void prepareGuest(id).then(attach)
 }
 
