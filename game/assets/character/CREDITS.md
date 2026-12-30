@@ -8,6 +8,13 @@
 
 [运行时骨骼](../../engine/avatar/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[材质](../../engine/avatar/hazumiPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../engine/avatar/hazumi.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
 
+## 写实人物
+
+[整模目录](guests/)包含 9 个独立角色和对应的工坊头像，角色由 [guestRig](../../engine/avatar/guestRig.ts) 映射至游戏动作，保留各自的身高与服装。仅按选择加载模型。
+
+- [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 提供 student-knit、student-pleat 和 lanky 的 LOD0，保留蒙皮与表情，移除原动画。模型、纹理和骨架适配使用 CC0 1.0。
+- [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 提供 Business_Male_01、Business_Male_02、Fire_Female_03、Fire_Male_01、Military_Female_01 和 Military_Female_02。已转为 GLB 并压缩纹理，保留原骨架和服装。[许可与署名](../../NOTICE.txt)。
+
 ## 林川和苏禾
 
 [林川](grove-0.webp)和[苏禾](grove-1.webp)是两名虚构的成年大学生。角色卡取自工坊的三维模型。面部复用项目已有的写实皮肤图集和 MakeHuman 中性网格，分别调整五官与头身比例。[分层头发](../../engine/avatar/hairNatural.js)和[日常服装](../../engine/avatar/naturalClothes.js)由游戏程序构建。
@@ -64,6 +71,6 @@
 ## 七校区中的使用
 
 - [角色外观](../../engine/avatar/appearance.js)沿用原有三套造型，另按玉泉的八套服装配色绘制衣料和配件。四种脸型使用 `skin-*.jpg`、`iris.jpg`、`brow*.png` 和 `lashes.png`。
-- [选角界面](../../ui/world.ts)使用十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
+- [选角界面](../../ui/world.ts)使用九张写实角色 WebP 和十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
 - 舟山、西溪、华家池和义乌通过[漫游选角](../../ui/roaming/spawn.js)接入人物。[之江角色](../../areas/zhijiang/src/actors.ts)和[海宁玩家](../../areas/haining/src/player.js)也沿用这套外观。[捏脸工作室](../../ui/avatar/studio.ts)将定制参数和穿搭写入[共享档案](../../gameplay/profile.ts)。
-- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型，轻量画质、模型加载失败或单文件版使用程序绘制的人物。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。
+- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型，轻量画质下羽澄和九款整模仍会加载。模型加载失败或单文件版保留基础外观。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。

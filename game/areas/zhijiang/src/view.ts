@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {createChaseCamera} from '../../../engine/camera/chase.js'
+import {guestRigOf} from '../../../engine/avatar/guests'
+import {driverFov,rideYaw} from '../../../engine/camera/views'
 import {createWeather} from '../../../engine/scene/weather.js'
 import type {Profile} from '../../../gameplay/profile'
 import {Art,loadMaps,painted,pi} from './art'
@@ -109,7 +111,10 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   // renderer keeps the crowd, weather, lighting and original mixer alive.
   const pilot={
     root:person.model,active:false,hide:false,
-    update(_dt:number,_speed:number,_yaw:number,hide:boolean){this.hide=hide},
+    update(dt:number,_speed:number,yaw:number,hide:boolean){
+      this.hide=hide
+      person.animate(dt,hide,false,undefined,yaw)
+    },
     get distance(){return distance*5.65},
   }
   const art=new Art(scene,maps)
@@ -155,7 +160,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   // Entries and the low clock arch have non-rectangular openings. The
   // mountain sweep below limits the shared camera boom against those shapes.
   const chase=createChaseCamera(camera,[],ground,{})
-  const pos=new T.Vector3(),fly=new T.Vector3(),bike={bike:true}
+  const pos=new T.Vector3(),fly=new T.Vector3(),bike={bike:true,get kind(){return g.rideKind}}
   let distance=1
   let portrait:{orbit:number,tilt:number}|undefined
   function pose(enabled:boolean){
@@ -187,12 +192,14 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function follow(){
     if(g.room||g.inVehicle||g.view!==1||g.lens||g.leap.airborne||g.speed>.1)pose(false)
     const {x,z}=g
-    const yaw=portrait?.orbit??g.yaw,pitch=portrait?.tilt??g.pitch
+    const yaw=portrait?.orbit??rideYaw(g.yaw,g.inVehicle&&g.rear),pitch=portrait?.tilt??g.pitch
     const fp=g.firstPerson||!!g.room||!!g.lens
     const y=g.height
     if(Math.abs(steadyY-y)>.5||!inBox({x:82,z:155,w:11,d:37},x,z))steadyY=y
     steadyY+=(y-steadyY)*.28
-    eye.set(x,steadyY+(fp?1.61:1.5)+g.lift,z)
+    const guest=portrait&&guestRigOf(person.model)
+    if(guest)guest.faceCenter(eye)
+    else eye.set(x,steadyY+(fp?1.61:1.5)+g.lift,z)
     if(g.tour){
       eye.y+=fp?.094:.25
       if(fp){
@@ -306,6 +313,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       camera.lookAt(82+offset,y,127)
     }else{
       camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):portrait?47:g.flight?56:
+        g.firstPerson&&g.inVehicle?driverFov(g.rideKind??'shuttle',camera.aspect,g.speed,g.cycle.boosting):
         g.firstPerson?69:camera.aspect<.91?77:52
       hide=pilot.active?pilot.hide:follow()
     }
@@ -314,7 +322,9 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
     const altitude=!boat&&!scenic&&(g.flight||pilot.active)?camera.position.y:0
     const sky=lighting.update(hour,inside,climate,focus,altitude,boat?0:undefined)
-    person.animate(dt,hide,!scenic&&g.firstPerson,drive(scenic?undefined:g.tour,dt))
+    const cart=drive(scenic?undefined:g.tour,dt)
+    person.animateCampus(dt)
+    if(!pilot.active)person.animate(dt,hide,!scenic&&g.firstPerson,cart)
     person.staffAt(dt,meeting,scenic||!!g.lens)
     displayIssues(g.journal.paper?.issues??[])
     marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)

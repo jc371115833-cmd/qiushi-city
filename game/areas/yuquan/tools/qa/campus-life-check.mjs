@@ -6,7 +6,8 @@ const screens=selectCases([[1280,800],[568,320],[844,390],[390,844]])
 const world='dialog[data-world-menu][open]'
 
 async function shortcuts({page,key,tap}){
-  const life=page.locator('#life')
+  const life=page.locator('[data-campus-life]')
+  const story=()=>page.locator('[data-campus-story]').click()
   await key('9');await life.waitFor()
   await key('9');await life.waitFor({state:'hidden'})
   await tap('pause')
@@ -25,7 +26,7 @@ async function shortcuts({page,key,tap}){
   await page.locator('#q-save').click()
   await page.locator('#q-avatar').waitFor({state:'hidden'})
   await key('Escape')
-  await key('9');await tap('life.diary')
+  await key('9');await story();await tap('life.diary')
   assert.equal(await page.locator('#life-heading').innerText(),'晚樱的校园日记')
   await key('Escape')
 
@@ -33,8 +34,8 @@ async function shortcuts({page,key,tap}){
   await page.locator(world).getByRole('button',{name:'原分校键位',exact:true}).click()
   await page.waitForFunction(()=>client.profile.state.keys==='legacy')
   await key('Escape')
-  await key('9');await tap('life.letter')
-  await key('9')
+  await key('9');await story();await tap('life.letter')
+  await key('9');await story()
   if(await page.locator('[data-act="life.visit"]').isVisible())await tap('life.visit')
   else await key('Escape')
   await page.waitForFunction(()=>!!client.life.action)
@@ -71,7 +72,7 @@ async function library({page,tap,key,snap},width,touch){
   })
   assert.deepEqual(hits,[],width+' 像素下的雷达和校园生活、电梯按钮不应重叠或失去点击')
   if(touch){
-    await tap('life');await page.locator('#life').waitFor()
+    await tap('life');await page.locator('[data-campus-story]').tap();await page.locator('#life').waitFor()
     await tap('life.close');await tap('bookFloors')
   }else{
     assert.equal(await page.locator('#library-lift').getAttribute('aria-keyshortcuts'),'B')

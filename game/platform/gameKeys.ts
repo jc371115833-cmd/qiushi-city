@@ -53,6 +53,16 @@ export function focusGame(canvas:HTMLCanvasElement){
   canvas.focus({preventScroll:true})
 }
 
+// Title pages and local activities may own a shortcut only while their
+// screen is active. Keep the ability to capture a minigame's final Escape.
+export function bindScopedKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void,
+  options:AddEventListenerOptions={},target:Window|Document=window){
+  target.addEventListener('keydown',event=>{
+    const e=event as KeyboardEvent
+    if(active()&&!e.defaultPrevented&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)route(e)
+  },options)
+}
+
 // Keep movement responsive if a host webview also registers document shortcuts.
 // Only take these six keys in the scene. Let dialogs and the IME handle their own keys.
 export function bindPlayKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void){

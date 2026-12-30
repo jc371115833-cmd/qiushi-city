@@ -150,6 +150,9 @@ export class Hud{
     const g=this.g,p=g.p
     const greeting=!!g.active?.meetup?.greeting
     this.gestures(g.canGesture)
+    const selfie=el('selfie')
+    if(selfie.hidden===g.canGesture)selfie.hidden=!g.canGesture
+    if(selfie.getAttribute('aria-pressed')!==String(this.rig.selfie))selfie.setAttribute('aria-pressed',String(this.rig.selfie))
     el('hud').classList.toggle('greeting',greeting)
     if(greeting)return this.toolbar.close()
     this.map.small(t,yaw)
@@ -157,6 +160,9 @@ export class Hud{
       this.nextFrame=t+1/56
       this.project(yaw)
     }
+    // Clear the countdown on the same frame that input is restored.
+    // A running pursuit can keep the normal 24 Hz HUD cadence.
+    if(!g.heatLevel||t>=this.nextSmall)patrolDisplay(g,yaw)
     if(t<this.nextSmall)return
     this.nextSmall=t+1/24
     const a=g.active,j=a?.job,id=j?.id,r=p.ride?.kind
@@ -294,7 +300,6 @@ export class Hud{
     task.classList.toggle('tracking',tracking)
     if(tracking)extra+=meter||taskProgress(a.index,j.goals.length)
     update(task,taskContent(turn?manoeuvreIcon(turn.kind):icon(symbol,28),label+' '+tally,summary,extra))
-    patrolDisplay(g,yaw)
     const talk=act&&act.kind!=='ball'&&act.kind!=='car'?act:null
     // Follow Game.toggleRide: a dismount remains available in a pedestrian
     // area, but an airborne player or a locked challenge cannot change rides.
@@ -420,8 +425,9 @@ export class Hud{
       const meter=`<p>${icon(a?.descent?'book':'bolt',17)}<span class="fuel">${Array.from({length:a?.descent?totalPages:14},(_,i)=>`<i class="${(a?.descent?i<a.descent.count:p.boost>i*100/14)?'on':''}"></i>`).join('')}</span></p>`
       update(el('drive'),gauge(km,r?rides[r].name:'纸翼滑翔',mode,hill,meter))
     }else update(el('drive'),'')
+    const canThrow=!this.rig.selfie&&(id==='football'||g.canThrowPlane)
     update(el('tips'),isDriving||touch||a?'':(g.introTime>25?
-      bind('Shift','奔跑')+bind('空格','跳跃')+bind('Q','纸飞机')+bind(keyLabel('garage'),'叫车'):
+      bind('Shift','奔跑')+bind('空格','跳跃')+(canThrow?bind('Q','纸飞机'):'')+bind(keyLabel('garage'),'叫车'):
       `<button data-act="garage">${key(keyLabel('garage'))}装备</button><button data-act="how">${key(keyLabel('how'))}操作</button>`))
     if(touch){
       const ball=g.park.nearBall(p)
@@ -433,7 +439,7 @@ export class Hud{
       }
       const flying=g.canTakeOff||p.y-groundY(p.x,p.z)>1.58
       const footOnly=inside||!!hall&&!a
-      const state=[...labels,mountIcon,vehicle,canMount,flying,g.lockedIn,!!a?.descent,!!a?.cargo,footOnly,g.studying].join()
+      const state=[...labels,mountIcon,vehicle,canMount,flying,g.lockedIn,!!a?.descent,!!a?.cargo,footOnly,g.studying,canThrow].join()
       if(this.touchLabels!==state){
         const syms=[mountIcon,r==='fork'?'fork':r&&r!=='board'?'brake':'jump','bolt',r==='fork'&&g.fork.load?'plane':a?.climb?'bell':r?'speaker':ball?'ball':'plane','plane']
         el('actions').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>{
@@ -446,7 +452,8 @@ export class Hud{
             else b.removeAttribute('aria-pressed')
           }
           update(b,icon(syms[i],21)+'<span>'+labels[i]+'</span>')
-          if(footOnly)b.hidden=i===0||i===4||i===3&&g.studying
+          if(i===3&&!r&&!canThrow)b.hidden=true
+          else if(footOnly)b.hidden=i===0||i===4||i===3&&g.studying
           else if(a?.descent)b.hidden=i!==1
           else if(a?.cargo)b.hidden=i!==1&&i!==2
           else if(i===0)b.hidden=!canMount

@@ -1,6 +1,7 @@
 import type {FlightSuit} from './flightSuit'
-import {BOARD_IMPULSE,driveWheels,forwardSpeed,stopWheels} from '../../../../engine/physics/wheels'
-import {WALK,jumpRise,walkStep} from '../../../../engine/physics/walking'
+import {BOARD_IMPULSE,driveChassis,driveWheels,forwardSpeed,stopWheels,vehicleSteps} from '../../../../engine/physics/wheels'
+import {WALK,incline,jumpRise,walkStep} from '../../../../engine/physics/walking'
+import {campusCars} from '../../../../engine/vehicles/drivetrain.js'
 import type {Player,Controls,Ride,Dispatch} from '../state'
 import {inShallows} from '../world/scenery/jadePond'
 import {standFloor} from '../world/sports/stadium'
@@ -57,6 +58,9 @@ export function ridePoint(p:Player,r:Ride){
 }
 export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,moon:boolean,unlimited:boolean,wet=false,stunts=false,surge=false,lunge=0,suit?:FlightSuit){
   const ride=p.ride,spec=ride?vehicleSpecs[ride.kind]:null,model=ride?rides[ride.kind]:null
+  const chassis=ride&&(ride.kind==='van'||ride.kind==='patrol'||ride.kind==='coupe'||ride.kind==='shuttle')?campusCars[ride.kind]:null
+  const lastYaw=p.yaw
+  let turning=0
   const prevBoost=p.boosting,oldSpeed=speedOf(p),lastX=p.x,lastZ=p.z
   const input=clamp(hypot(c.forward,c.x))
   let impact=0,land=0,groundTag='',edge=false,liftOff=false
@@ -82,12 +86,13 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     p.boost=clamp(p.boost+(p.boosting?-25:c.forward<-.1?-2:6)*dt,0,100)
     if(c.forward<-.1&&p.boost<=0)p.vy-=dt*9
   }else if(ride&&model&&spec){
-    driveWheels(p,c,dt,model,ride.kind,spec.width<1,
-      yaw=>sin(grade(p.x,p.z,yaw,Math.max(.86,spec.length*.397))),
-      world.surface(p.x,p.z,1.8)?1:.85,wet)
-    if(ride.kind==='board'&&p.grounded&&c.jump&&!p.jumpLock){
+    if(ride.kind==='board'&&canJump&&c.jump){
       p.grounded=false;p.vy=moon?8.8:BOARD_IMPULSE;p.jumpLock=.4;liftOff=true
     }
+    const material=world.surface(p.x,p.z,1.8)?1:.85
+    if(chassis)turning=driveChassis(p,c,dt,ride.kind,chassis.axle,incline(p,p.yaw,groundY,chassis.axle),wet,material)
+    else driveWheels(p,c,dt,model,ride.kind,spec.width<1,
+      yaw=>incline(p,yaw,groundY,Math.max(.86,spec.length*.397)),material,wet)
   }else{
     p.lean=ease(p.lean,0,15,dt);p.boosting=false;p.steer=0
     p.boost=clamp(p.boost+dt*12,0,100)
@@ -96,7 +101,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
     const jumping=c.jump&&canJump
     const stride=walkStep(p.vx,p.vz,c.x,c.forward,c.yaw,c.fast,!p.grounded||jumping,dt,
       dir=>p.z< -700&&onWalk(p.x,p.z)?0:sin(grade(p.x,p.z,dir,WALK.slopeSpan)),
-      (surge?1.48:1)*(c.aim?.56:1))
+      (surge?1.48:1)*(c.aim?.56:1),c.dash&&!c.aim)
     if(input>.01)p.yaw=turn(p.yaw,stride.dir,WALK.turn,dt)
     if(c.aim)p.yaw=turn(p.yaw,c.yaw,21,dt)
     p.vx=stride.vx;p.vz=stride.vz;p.speed=stride.speed
@@ -110,10 +115,16 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   const r=radiusOf(p),axle=spec?max(0,spec.length*.486-r):0
   const span=spec?max(1.3,spec.height,ride?.raised||0):1.77
   // A kick travels through the ordinary collision solver without retaining speed.
-  const steps=max(1,Math.ceil((speedOf(p)*dt+lunge)/.44))
+  const steps=ride?vehicleSteps(speedOf(p)*dt):max(1,Math.ceil((speedOf(p)*dt+lunge)/.44))
   const dx=lunge&&sin(p.yaw)*lunge,dz=lunge&&-cos(p.yaw)*lunge
   for(let i=0;i<steps;i++){
-    p.x+=(p.vx*dt+dx)/steps;p.z+=(p.vz*dt+dz)/steps
+    if(turning){
+      const middle=lastYaw+(i+.5)*turning/steps
+      p.yaw=lastYaw+(i+1)*turning/steps
+      p.x+=sin(middle)*p.speed*dt/steps;p.z-=cos(middle)*p.speed*dt/steps
+    }else{
+      p.x+=(p.vx*dt+dx)/steps;p.z+=(p.vz*dt+dz)/steps
+    }
     const x=clamp(p.x,LIMIT.left+r,LIMIT.right-r),z=clamp(p.z,LIMIT.back+r,LIMIT.front-r)
     if(p.x!==x){p.x=x;p.vx*=-.37;edge=true}
     if(p.z!==z){p.z=z;p.vz*=-.37;edge=true}
@@ -128,6 +139,11 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
       const into=p.vx*hit.nx+p.vz*hit.nz
       if(into<0){
         if(-into>impact){impact=-into;groundTag=hit.tag}
+        if(ride&&ride.kind!=='fork'&&p.grounded&&-into>speedOf(p)*.6){
+          stopWheels(p);p.braking=true;turning=0
+          break
+        }
+        turning=0
         const bounce=ride&&into<-3?.24:0
         p.vx-=(1+bounce)*into*hit.nx;p.vz-=(1+bounce)*into*hit.nz
         if(ride&&into<-3){p.vx*=.84;p.vz*=.84}
@@ -173,7 +189,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   if(!p.grounded){
     p.air+=dt
     const top=p.y+span
-    const ordinary=!p.gliding&&!moon&&!ride&&!stunts
+    const ordinary=!p.gliding&&!moon&&(!ride||ride.kind==='board')&&!stunts
     const rise=ordinary?jumpRise(p.vy,dt):0
     if(!p.gliding)p.vy-=(moon?6.1:WALK.gravity)*dt
     p.y+=ordinary?rise:p.vy*dt

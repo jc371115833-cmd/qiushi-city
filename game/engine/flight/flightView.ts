@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {FlightPlayer,FlightSuit} from './flightSuit'
+import {AirRecall} from './airRecall'
 import {SkyArmor} from './skyArmor'
+import {AssemblyCamera} from './assemblyCamera'
 import {JetEffects} from './jetEffects'
 import {CannonEffects} from './cannonEffects'
 import {ImpactEffects} from './impactEffects'
@@ -34,6 +36,8 @@ function beacon(){
 export class FlightView{
   readonly root=new T.Group()
   readonly armor=new SkyArmor()
+  private assemblyCamera=new AssemblyCamera(this.armor.core)
+  private recall=new AirRecall()
   private jets=new JetEffects()
   private marks=Array.from({length:4},beacon)
   private cannon=new CannonEffects()
@@ -46,6 +50,7 @@ export class FlightView{
   private gun=new T.Vector3()
   private shotAxis=new T.Vector3()
   constructor(){
+    this.armor.root.add(this.recall.root)
     this.root.add(this.armor.root,this.jets.root,this.cannon.root,this.impacts.root)
     for(const mark of this.marks)this.root.add(mark.root)
   }
@@ -61,13 +66,16 @@ export class FlightView{
   private firstPerson(camera:T.Camera,chest:boolean){
     this.muzzle.set(chest?0:.25,chest?-.36:-.235,-.64).applyQuaternion(camera.quaternion).add(camera.position)
   }
-  update(game:FlightFrame,camera:T.Camera,hide:boolean){
+  update(game:FlightFrame,camera:T.Camera,hide:boolean,pilotWrist?:T.Object3D,core?:T.Vector3,size?:T.Vector3){
     const {p,suit:s,clock:time}=game
     const dt=clamp(time-this.last,0,.12)
     this.last=time
     const forward=p.vx*Math.sin(p.yaw)-p.vz*Math.cos(p.yaw)
-    this.forward=damp(this.forward,s.airborne?clamp((forward-2)/12,0,1):0,7,dt)
+    const changing=s.falling||s.recovering
+    this.forward=changing?0:damp(this.forward,s.airborne?clamp((forward-2)/12,0,1):0,7,dt)
     const a=this.armor
+    if(size)a.root.scale.copy(size)
+    a.setFinish(s.white)
     a.root.position.set(p.x,p.y+.04,p.z)
     a.root.rotation.set(0,Math.PI-p.yaw,-p.lean*.53,'YXZ')
     camera.getWorldDirection(this.gun)
@@ -77,10 +85,13 @@ export class FlightView{
     const aim=Math.max(s.aim,clamp(s.shot*3,0,1))
     const pitch=-p.tilt*(1-aim)-Math.asin(clamp(this.gun.y,-1,1))*aim
     const recoil=chest?Math.sin(Math.PI*clamp((1-s.shot)*2.65,0,1)):0
-    a.update(time,s.fit,this.forward,s.boost,aim,pitch,s.landing,p.grounded?p.speed:0,chestAim,recoil)
+    a.update(time,s.fit,this.forward,s.boost,aim,pitch,s.landing,p.grounded?p.speed:0,chestAim,recoil,pilotWrist,core)
+    this.recall.update(s,dt)
     a.root.visible=!hide&&s.fit>0
     a.root.updateMatrixWorld(true)
-    const thrust=s.airborne?s.phase==='takeoff'?1:clamp(.56+s.boost*.44+Math.abs(p.vy)*.026,0,1):0
+    if(s.cinematic)this.assemblyCamera.update(camera,p,s,hide,a.root.scale.y)
+    const thrust=s.falling?0:s.recovering?T.MathUtils.smoothstep(s.fit,.77,.97)
+      :s.airborne?s.phase==='takeoff'?1:clamp(.56+s.boost*.44+Math.abs(p.vy)*.026,0,1):0
     this.jets.update(time,dt,a.jets,thrust,s.boost,s.fit,s.landing,p.y-s.height)
     if(hide)this.jets.root.visible=false
     if(s.charge>0){
@@ -104,7 +115,7 @@ export class FlightView{
     this.impacts.update(time,s.phase==='equip')
     for(let i=0;i<this.marks.length;i++){
       const m=this.marks[i],b=s.targets[i]
-      m.root.visible=!!b&&b.cool<=0&&s.phase!=='release'&&s.phase!=='land'
+      m.root.visible=!changing&&!!b&&b.cool<=0&&s.phase!=='release'&&s.phase!=='land'
       if(!m.root.visible)continue
       m.root.position.set(b.x,b.y,b.z)
       m.root.quaternion.copy(camera.quaternion)

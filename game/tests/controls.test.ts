@@ -2,11 +2,22 @@ import { stickAxes } from '../engine/controls/pointer'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  controlHelp, getControlScheme, keyAction, keyCode, keyLabel, moveAxes, onControlChange, setControlScheme,
+  controlHelp, getControlScheme, keyAction, keyCode, keyLabel, moveAxes, playAction, onControlChange, setControlScheme,
   type GameAction,
 } from '../engine/controls'
 import { FixedClock, SIM_STEP } from '../engine/timing'
 import { RecoveryTrail } from '../engine/physics/recovery'
+
+test('步行和驾驶的操作互斥，存点与脱困不因切换键位而混淆', () => {
+  for (const scheme of ['unified','legacy'] as const) {
+    for (const [key,foot,ride] of [['KeyQ','item','horn'],['KeyX','boost','rear'],['Numpad0','mount','mount']] as const) {
+      assert.equal(playAction(key,false,false,scheme),foot)
+      assert.equal(playAction(key,false,true,scheme),ride)
+    }
+    assert.equal(playAction('KeyR',true,false,scheme),'recall')
+    assert.equal(playAction('KeyR',false,false,scheme),'reset')
+  }
+})
 
 test('同一键位只发一个指令，旧方案的 E 由当前互动目标决定', () => {
   const expected: Record<string, GameAction> = {
@@ -28,6 +39,11 @@ test('同一键位只发一个指令，旧方案的 E 由当前互动目标决�
   assert.equal(keyAction('KeyC', false, 'legacy'), 'character')
   assert.equal(keyAction('Slash', false, 'legacy'), 'how')
   for (const scheme of ['legacy', 'unified'] as const) {
+    for (const [digit, action] of [['6', 'selfie'], ['9', 'life']] as const) {
+      assert.equal(keyAction('Digit' + digit, false, scheme), action)
+      assert.equal(keyAction('Numpad' + digit, false, scheme), action)
+      assert.ok(controlHelp(scheme).some(row => row.action === action && row.key === digit))
+    }
     for (const { action, key } of controlHelp(scheme)) {
       assert.equal(keyAction(keyCode(action, scheme), action === 'mount', scheme), action)
       assert.equal(keyLabel(action, scheme), key)

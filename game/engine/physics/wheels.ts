@@ -1,5 +1,6 @@
 // Dynamics extracted from Yuquan. All velocities are in m/s and headings use +X, −Z.
 import {jumpRise, WALK} from './walking'
+import {accelerate, BOOST_THRUST, driveAssist, gripFactor, steeringLimit} from '../vehicles/drivetrain.js'
 
 const {abs, min, sin, cos} = Math
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
@@ -49,8 +50,13 @@ export function stopWheels(p: WheelState) {
 // and ceilings, so its full 3D solver applies the same impulse independently.
 export function ridePersonal(state: PersonalState, controls: Controls, dt: number, kind: PersonalKind,
   slope: (yaw: number) => number, wet: boolean) {
-  state.grounded = kind !== 'board' || boardLift(state, controls.brake, dt) === 0
+  // The landing tick still carries the velocity from the airborne arc.
+  // Yuquan resolves its terrain contacts after driveWheels in the same order.
+  const airborne = !!state.lift
+  const landing = kind === 'board' && boardLift(state, controls.brake, dt) === 0
+  state.grounded = kind !== 'board' || !airborne && landing
   driveWheels(state, controls, dt, personalSpec(kind), kind, true, slope, 1, wet)
+  if (landing) state.grounded = true
 }
 
 export function parkPersonal(state: PersonalState) {
@@ -72,6 +78,51 @@ export function gradeSpeed(speed: number, gas: number, hill: number, dt: number)
   return speed * next < 0 ? 0 : next
 }
 
+export const vehicleSteps = (metres: number) => Math.max(1, Math.ceil(abs(metres) / .16))
+
+interface RoadCar {
+  type: string, speed: number, steer: number, sprint: boolean, wet: boolean, brake: boolean,
+  boost?: number, boosting?: boolean, sliding?: boolean,
+}
+
+/** Front axle steering is signed in the vehicle's +Z model space.
+ * Both collision adapters sweep the same arc in at most 16 cm increments. */
+export function driveRoad(car: RoadCar, dt: number, gas: number, steer: number, brake: boolean,
+  axle: number, hill: number, limited: boolean, material = 1) {
+  accelerate(car, dt, gas, brake, limited, material)
+  if (!car.brake) {
+    car.speed = gradeSpeed(car.speed, gas, hill, dt)
+    if (limited) car.speed = min(car.speed, 12)
+  }
+  const limit = steeringLimit(car.speed, axle)
+  const rate = (abs(steer) > .02 ? 8.7 : 11) * gripFactor(car.wet, car.sliding)
+  car.steer = ease(car.steer, -clamp(steer, -1, 1) * limit, rate, dt)
+  return car.speed * dt * Math.tan(car.steer) / (2 * axle)
+}
+
+/** The free-roaming player stores velocities in world coordinates, while
+ * traffic cars store signed speed and local rotation. Keep one integrator. */
+export function driveChassis(p: WheelState, c: Controls, dt: number, type: string, axle: number,
+  hill: number, wet: boolean, material = 1) {
+  if (!p.grounded) return 0
+  const car = {
+    type, speed: forwardSpeed(p), steer: -p.steer * .4, sprint: c.fast, wet,
+    boost: p.boost, boosting: false, sliding: false, brake: false,
+  }
+  const turn = -driveRoad(car, dt, c.forward, c.x, c.brake, axle, hill, false, material)
+  p.yaw += turn
+  p.speed = car.speed
+  p.vx = sin(p.yaw) * p.speed
+  p.vz = -cos(p.yaw) * p.speed
+  p.steer = -car.steer / .4
+  p.braking = car.brake
+  p.sliding = car.sliding
+  p.boosting = car.boosting
+  p.boost = car.boost
+  p.lean = ease(p.lean, p.steer * clamp(p.speed * .071, -.6, 1) * -.049, 9, dt)
+  return turn
+}
+
 export function driveWheels(
   p: WheelState, c: Controls, dt: number, model: Model,
   kind: string, slim: boolean, slope: (yaw: number) => number, material = 1, wet = false,
@@ -80,11 +131,12 @@ export function driveWheels(
   let v=forwardSpeed(p)
   // Brake wins over an unreleased throttle. On a longboard the same
   // button launches a jump, so keep the board's separate response.
-  const gas=c.brake&&!board?0:clamp(c.forward,-1,1)
+  const brake=c.brake&&!board
+  const gas=brake?0:clamp(c.forward,-1,1)
   const backwards=v<0||v===0&&gas<0
-  p.braking=(!board&&c.brake)||v*gas<-.5
-  p.boosting=c.fast&&p.boost>.4&&gas>.15&&!p.braking
-  const drift=!board&&c.brake&&abs(v)>4.3&&p.grounded
+  p.braking=brake||v*gas<-.5
+  const drift=brake&&abs(v)>4.3&&p.grounded
+  driveAssist(p,c.fast&&p.grounded,gas,p.braking,drift,dt)
   p.sliding=drift
   p.steer=ease(p.steer,clamp(c.x,-1,1),abs(c.x)>.02?8.7:11,dt)
   const steerStrength=model.turn*clamp(abs(v)*.28+(abs(gas)>.01?.24:0),0,1)*clamp(1.26-abs(v)*.022,.55,1)
@@ -97,7 +149,7 @@ export function driveWheels(
   const fx=sin(p.yaw),fz=-cos(p.yaw),rx=-fz,rz=fx
   v=p.vx*fx+p.vz*fz
   let lateral=p.vx*rx+p.vz*rz
-  const grip=(drift?2.1:model.grip)*(wet?drift?.76:.82:1)
+  const grip=(drift?2.1:model.grip)*gripFactor(wet,drift)
   // The drive model is longitudinal in metres and seconds. Resolve
   // gravity along the wheelbase and leave enough rolling resistance to
   // stop without a brake on a level path. A stopped vehicle stays parked.
@@ -106,9 +158,9 @@ export function driveWheels(
   const limit=model.top*(p.boosting?1.48:1)*material*clamp(1-hill*traction,.49,1.32)
   if(p.grounded){
     if(abs(gas)>.04){
-      if(v*gas<-.42)v+=Math.sign(gas)*min(abs(v),dt*model.power*2.27)
+      if(v*gas<-.42)v+=Math.sign(gas)*min(abs(v),dt*model.power*2.27*gripFactor(wet))
       else if((gas>0&&v<limit)||(gas<0&&v>-model.reverse)){
-        const factor=gas<0?.73:p.boosting?1.64:1
+        const factor=gas<0?.73:p.boosting?BOOST_THRUST:1
         v+=gas*model.power*factor*dt*clamp(1.21-.72*abs(v)/limit,.45,1)
       }
     }else{
@@ -122,12 +174,12 @@ export function driveWheels(
         :fork?1.266*abs(v)+2.384:(slim?.659:.61)*abs(v)+(slim?.35:.58)
       v-=Math.sign(v)*min(abs(v),resistance*(wet?1.12:1)*dt)
     }
-    if(!c.brake)v=gradeSpeed(v,gas,hill,dt)
+    if(!brake)v=gradeSpeed(v,gas,hill,dt)
     if(v>limit)v=ease(v,limit,1.62,dt)
     if(v<-model.reverse)v=kind==='bike'?-model.reverse:ease(v,-model.reverse,3,dt)
-    if(c.brake){
-      v=ease(v,0,board?5.62:drift?1.04:4.8,dt)
-      if(abs(v)<.18&&abs(gas)<.04)v=0
+    if(brake){
+      v=ease(v,0,(drift?1.04:4.8)*gripFactor(wet,drift),dt)
+      if(abs(v)<.24&&abs(gas)<.04)v=0
     }
     if(!drift)v-=min(abs(v),abs(lateral)*.074*dt)*Math.sign(v)
     lateral=fork?-.129*yawRate:lateral*Math.exp(-dt*grip*material)
@@ -135,5 +187,4 @@ export function driveWheels(
   }
   p.speed=v
   p.lean=ease(p.lean,p.steer*clamp(v*.071,-.6,1)*(slim?.31:board?.23:-.049),9,dt)
-  p.boost=clamp(p.boost+(p.boosting?-22.5:drift?26:9.4)*dt,0,100)
 }

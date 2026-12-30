@@ -61,7 +61,10 @@ export async function loadPortraits(illustrated = true) {
 }
 
 async function preparePortraits() {
-  const loader = new T.TextureLoader()
+  // Optional details cannot hold the campus loading manager open, or report
+  // a missing eyebrow texture as a failed map.
+  const manager = new T.LoadingManager()
+  const loader = new T.TextureLoader(manager)
   const read = async (name) => {
     const map = await loader.loadAsync(url(name))
     map.colorSpace = T.SRGBColorSpace
@@ -69,12 +72,12 @@ async function preparePortraits() {
     return map
   }
   const [{ scene }, iris, lash, skins, brows, heads, detail, painting] = await Promise.all([
-    new GLTFLoader().loadAsync(url('heads.glb')),
+    new GLTFLoader(manager).loadAsync(url('heads.glb')),
     read('iris.jpg'),
     read('lashes.png'),
     Promise.all(faces.map((face) => read('skin-' + face.skin + '.jpg'))),
     Promise.all(faces.map((face) => read('brow' + face.brow + '.png'))),
-    new GLTFLoader().loadAsync(url('studies.glb')).catch(() => null),
+    new GLTFLoader(manager).loadAsync(url('studies.glb')).catch(() => null),
     read('portrait-atlas.png').catch(() => null),
     read('dawn.png').catch(() => null),
     loadHair(),
@@ -230,6 +233,35 @@ export function releaseFace(root) {
   animation.delete(root)
 }
 
+// Match the millimetre scale and eye line of the face atlas. Leave all
+// skeleton, wardrobe and saved portrait data untouched during a slow load.
+const simpleFaces = new Map()
+function simpleFace(index) {
+  if (!simpleFaces.has(index)) {
+    const group = new T.Group()
+    group.name = 'FallbackFace'
+    group.scale.setScalar(.001)
+    const sphere = new T.SphereGeometry(1, 16, 12)
+    function part(tint, x, y, z, width, height, depth) {
+      const mesh = new T.Mesh(sphere, new T.MeshStandardMaterial({color:tint}))
+      mesh.scale.set(width, height, depth)
+      mesh.position.set(x, y, z)
+      group.add(mesh)
+    }
+    const skin = faces[index].tone
+    part(skin, 0, 34, 4, 79, 108, 99)
+    for (const x of [-1, 1]) {
+      part(skin, x*77, 30, 0, 10, 17, 12)
+      part(0x302327, x*31, 42, 95, 5, 7, 4)
+      part(0x392624, x*31, 56, 93, 13, 2, 3)
+    }
+    part(skin, 0, 16, 101, 8, 12, 7)
+    part(0x963e42, 0, -9, 94, 15, 2, 3)
+    simpleFaces.set(index, group)
+  }
+  return simpleFaces.get(index).clone()
+}
+
 /** @param {import('../../platform/identity').Profile | null} [profile] */
 export function wearFace(root, head, index, profile = null) {
   const state = animation.get(root)
@@ -240,6 +272,11 @@ export function wearFace(root, head, index, profile = null) {
   // A photographed or wardrobe clone can inherit another actor's mesh,
   // never its ownership. Detach it without disposing the source's buffers.
   head.getObjectByName('Scholar')?.removeFromParent()
+  head.getObjectByName('FallbackFace')?.removeFromParent()
+  if (!atlas[index]) {
+    head.add(simpleFace(index))
+    return
+  }
   if(profile?.anime && !profile.hazumi && (profile.template===0||profile.template===1)){
     const scholar=makeScholarFace(head,profile)
     if(scholar){

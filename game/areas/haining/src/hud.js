@@ -5,7 +5,7 @@ import { gauge, hudShell, movementTip } from '../../../ui/hud/shell'
 import { bindTouchHud, roamingHudSlots } from '../../../ui/hud/roaming'
 import { createTracker } from '../../../ui/hud/directions'
 import { interactionMarkup } from '../../../ui/hud/interaction'
-import { mountGestures } from '../../../ui/hud/gestures'
+import { mountGestures, selfieButton } from '../../../ui/hud/gestures'
 import { icon } from '../../../ui/icons'
 import { homeMarkup } from '../../../ui/menu/home'
 import { lamps } from './light.js'
@@ -34,8 +34,7 @@ export function shell(area) {
       <div class="tip" id="prompt"><div class="prompt-card"></div>
         <div class="prompt-card gesture">${movementTip(true)}</div></div>
       <div id="social">
-        <button id="selfie" data-act="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
-          ${icon('profile')}<span>人像</span><kbd>6</kbd></button>
+        ${selfieButton()}
       </div>`,
     drive: `<div id="rideStatus" hidden>
       <div id="drive">${gauge(0, '', '<b id="gear" hidden></b>')}</div>

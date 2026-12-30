@@ -51,6 +51,19 @@
 | 查看任务与收集 | [任务板](../../game/ui/tasks/board.ts)接收摘要、步骤和操作回调。预览不会接取任务。奖励与结算留在本区。[七校拼景](../../game/ui/postcards.ts)根据[共享记录](../../game/gameplay/postcards.ts)上色，无需加载其他地图 |
 | 取景与下载 | [取景框](../../game/ui/photo/view.ts)共用快门与预览。进入时清空输入、挂起模拟和活跃计时，退出后还原镜头和人物。[玉泉摄影](../../game/areas/yuquan/src/ui/media/photo.ts)判定影集与春樱，其余六校使用[漫游相机](../../game/ui/photo/roaming.ts)。之江古建复拍与放映剧照归本区，图片在本地生成和下载 |
 
+## 七校操作约定
+
+统一键位和原分校键位都从[动作表](../../game/engine/controls.ts)取值。键盘、触控和快捷栏发出相同动作。先处理已打开的窗口、输入框和专项活动，再按机甲、驾驶、步行选择响应。一个输入只交给当前状态，关闭面板、切校和失焦均需清空按住状态。
+
+| 改动 | 先看这里 | 保留在校区的内容 |
+| --- | --- | --- |
+| 镜头和按键 | [镜头选择](../../game/engine/camera/views.ts)、[漫游输入](../../game/engine/controls/roaming.ts)、[界面骨架](../../game/ui/hud/shell.ts) | 玉泉的镜头编号顺序不同，先转换再写入偏好。3 的临时构图不跨校保存 |
+| 人物和道具 | [步行](../../game/engine/physics/walking.ts)、[攻防](../../game/gameplay/interaction.ts)、[受击](../../game/gameplay/reaction.ts)、[步行道具](../../game/ui/roaming/footKit.js) | 场地可行走范围、剧情人物锚点、玉泉投掷蓄力和足球 |
+| 车库和驾驶 | [会话](../../game/ui/session/index.ts)把借车、活动与存点交给[世界手册](../../game/ui/world.ts)，[动力学](../../game/engine/physics/wheels.ts)和[驾驶触控](../../game/ui/hud/driving.ts)负责共用行为 | 校区检查空地、可达性和任务条件，处理车身坐标与地形，保留原车型、专属线路与车辆解锁 |
+| 生活和存点 | 9 进入履历中的校园生活，B 打开车库。O 和 Shift+R 与页面按钮走同一套保存、召回处理，R 在统一键位下只就近脱困 | 存点沿用各校存储槽，缺失或无效时保留其他进度。之江和海宁旧键位 R 仍可返回存点 |
+
+普通游玩用 [bindPlayKeys](../../game/platform/gameKeys.ts) 接入全局键盘，标题页和活动用 bindScopedKeys 限定接管范围。项目检查会拒绝校区自行注册全局 keydown。新增活动如需接管按键，要限定生效状态并更新操作提示。在 [操控验收](../../game/tests/campus-controls.mjs) 和 [机甲验收](../../game/tests/lingxiao.mjs) 中检查对应状态的进出、切镜、触控中心和可点击性。
+
 ## 七个入口如何复用代码
 
 每个游戏页面由一套 [GameLoop](../../game/engine/timing.ts) 驱动。[BrowserFrames](../../game/platform/frames.ts) 只安排一个待执行的动画帧。页面隐藏或进入往返缓存时取消这一帧、清空输入并暂停计时。恢复后先重新采样时间，避免将后台时间算进移动或活动。WebGL 上下文丢失会停机，浏览器恢复上下文后重新加载页面。

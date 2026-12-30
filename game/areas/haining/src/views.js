@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { aerialView, anchorView, stopView } from '../../../engine/scene/arrival.ts'
 import { createChaseCamera } from '../../../engine/camera/chase.js'
+import { guestRigOf } from '../../../engine/avatar/guests'
+import { driverFov, rideYaw } from '../../../engine/camera/views.ts'
 import { limits } from './ground.js'
 import { metres } from './model.js'
 import { places } from './places.js'
@@ -73,7 +75,8 @@ export function campusCamera(scene, kit, ground, floor, walker) {
     const { leap, bike, portrait, fly, gesture } = p
     const kick = gesture?.kind === 'kick' ? gesture : null
     const mode = portrait ? 0 : p.view
-    const { yaw, pitch } = mode === 2 ? fly : p
+    const yaw = mode === 2 ? fly.yaw : rideYaw(p.yaw, !!bike && p.rear)
+    const pitch = mode === 2 ? fly.pitch : p.pitch
     // Frame the five openings together on arrival. Recompute for rotation,
     // and blend only the render camera so a wheel zoom remains the player's.
     let distance = p.distance, angle = p.fov
@@ -87,7 +90,7 @@ export function campusCamera(scene, kit, ground, floor, walker) {
       distance = Math.min(12, distance + (boom - gateDistance) * wide)
       angle = T.MathUtils.lerp(p.fov, clamp(fov, 52, 90), wide)
     }
-    const fov = mode === 2 ? 56 : (mode === 1 ? 69 : angle) +
+    const fov = mode === 2 ? 56 : mode === 1 && bike ? driverFov(bike.kind, camera.aspect, bike.speed, bike.cycle?.boosting) : (mode === 1 ? 69 : angle) +
       10 * T.MathUtils.smoothstep(Math.abs(bike?.speed ?? 0), 9, 45)
     if ((mode !== 2 && camera.near !== near) || (!portrait && Math.abs(camera.fov - fov) > 0.015)) {
       if (mode !== 2) camera.near = near
@@ -116,9 +119,7 @@ export function campusCamera(scene, kit, ground, floor, walker) {
     walker.update(dt, speed, facing, first, gesture,
       bike && (!first || Math.cos(facing - yaw) > 0.78) ? bike : null, null, null, leap)
     if (portrait) {
-      chase.portrait(head, fill, evening)
-      head.getWorldPosition(eye)
-      eye.y += 0.046
+      eye.copy(chase.portrait(head, fill, evening, guestRigOf(walker.root)))
       const scale = ground.tether(local(eye), local(camera.position))
       if (scale * eye.distanceTo(camera.position) < 0.49) return false
       if (scale < 1) {

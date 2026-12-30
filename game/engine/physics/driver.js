@@ -1,6 +1,7 @@
 // Campus vehicle controller by sadlywo. The host supplies road access, levels and body contacts.
 import * as T from 'three'
-import { PERSONAL_RANGE, parkPersonal, ridePersonal, gradeSpeed, stopWheels } from './wheels.ts'
+import { PERSONAL_RANGE, parkPersonal, ridePersonal, driveRoad, stopWheels, vehicleSteps } from './wheels.ts'
+import { steeringLimit } from '../vehicles/drivetrain.js'
 import { incline } from './walking.ts'
 
 const PI = Math.PI
@@ -57,6 +58,7 @@ export function resetVehicleMotion(car) {
     return
   }
   car.signal = 0
+  car.boosting = car.sliding = false
   car.sprint = false
   car.lift = 0
   car.bump = null
@@ -97,7 +99,7 @@ function pedal(car, dt, throttle, steer, brake, height) {
 
 export function createDriver({
   available, colliders, roadside, surfaceHeight, chassisHeight, clearPath, blocked,
-  accelerate, steeringLimit, restricted = () => false, below = () => false,
+  restricted = () => false, below = () => false,
 }) {
   let active = null, lastPeople = []
   function nearest(p, reachable = () => true) {
@@ -120,6 +122,7 @@ export function createDriver({
     car.brake = false
     car.sprint = false
     car.wet = false
+    car.boost = 100
     car.body.driven = car.body.moving = true
     return true
   }
@@ -165,22 +168,12 @@ export function createDriver({
       m = car.model
     const bike = car.bike
     const cycle = bike ? pedal(car, dt, throttle, steer, brake, surfaceHeight) : null
-    if (!bike) {
-      const limited = restricted(b)
-      accelerate(car, dt, throttle, brake, limited)
-      // Retain the area's gearbox, braking curve and garage speed limit.
-      // Only the component of gravity along the travel axis is shared.
-      if (car.speed && !car.brake) {
-        const slope = incline(b, Math.PI - b.rot, surfaceHeight, Math.max(0.86, m.axle))
-        const speed = gradeSpeed(car.speed, throttle, slope, dt)
-        car.speed = limited ? Math.min(speed, 12) : speed
-      }
-    }
+    if (!bike) driveRoad(car, dt, throttle, steer, brake, m.axle,
+      incline(b, Math.PI - b.rot, surfaceHeight, Math.max(.86, m.axle)), restricted(b))
     const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
-    if (!bike) car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
     car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
     const speed = cycle ? Math.hypot(cycle.vx, cycle.vz) : Math.abs(car.speed)
-    const n = Math.max(1, Math.ceil((speed * dt) / 0.16))
+    const n = vehicleSteps(speed * dt)
     const probe = { w: b.w, d: b.d }
     const step = { driver: car, contacts: [] }
     for (let i = 0; i < n; i++) {
@@ -212,7 +205,8 @@ export function createDriver({
           resetVehicleMotion(car)
           cycle.heldJump = brake
         } else {
-          car.speed = 0
+          car.speed = car.steer = car.signal = 0
+          car.sliding = car.boosting = false
           if (car.bump) roadside?.rollOver(car, (dt * (n - i)) / n)
         }
         car.brake = true

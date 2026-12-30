@@ -15,7 +15,8 @@
 :is(#welcome,#q-avatar) #q-stage-close:hover{background:white}
 :is(#welcome,#q-avatar) #q-duo{position:absolute;right:var(--inset);top:calc(max(var(--inset),env(safe-area-inset-top)) + clamp(43px,8vh,58px));background:#105450ed;box-shadow:0 2px 14px #03191d45;color:white;padding:8px 15px;border-radius:22px;min-height:35px}
 :is(#welcome,#q-avatar) #q-duo[aria-pressed=true]{color:#153733;background:#fff}
-:is(#welcome,#q-avatar) .q-orbit:has(#q-duo) .q-orbit-caption{background:#0c252e7a;color:white;backdrop-filter:blur(12px);padding:12px 17px;border-radius:16px}
+:is(#welcome,#q-avatar) .q-exhibit:has(#q-guests:not([hidden])) .q-orbit-caption,
+:is(#welcome,#q-avatar) .q-orbit:has(#q-duo) .q-orbit-caption{background:#0c252e95;color:white;backdrop-filter:blur(12px);padding:12px 17px;border-radius:16px}
 :is(#welcome,#q-avatar) .q-orbit:has(#q-duo[aria-pressed=true]) .q-orbit-caption{display:none}
 :is(#welcome,#q-avatar) .q-orbit-top .q-switch button{min-height:34px;padding-inline:14px}
 :is(#welcome,#q-avatar) .q-orbit :is(button,span) svg{display:block}

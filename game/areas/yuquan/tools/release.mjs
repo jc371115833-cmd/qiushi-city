@@ -58,7 +58,7 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await tap('pickJob.race');await tap('startJob.race')
     await page.locator('#hud').waitFor({state:'visible'})
     await key('Escape');await tap('abort')
-    await key('b');await tap('section.kit');await tap('outfit.3')
+    await key('b');await page.locator('[data-local-garage]').click();await tap('section.kit');await tap('outfit.3')
     await key('Escape')
     const j=await page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')))
     assert.deepEqual(j.photos,[0]);assert.equal(j.outfit,3)

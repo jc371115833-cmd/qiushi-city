@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {references,checkBoundary,checkConnections} from './runtime-graph.mjs'
 
+test('校园全局快捷键要走公共路由，组件焦点和工具不受限制',()=>{
+  const file='game/areas/example/src/main.ts'
+  for(const scope of ['window.','document.','globalThis.','']){
+    assert.throws(()=>references(file,scope+"addEventListener('keydown',act)"),/bindPlayKeys/)
+  }
+  assert.deepEqual(references(file,"panel.addEventListener('keydown',act)"),[])
+  assert.deepEqual(references(file,"bindScopedKeys(playing,act)"),[])
+})
+
 test('runtime classes, dynamic imports, types, globs, styles and optional imports stay visible',()=>{
   const refs=references('map.ts',[
     "import '../models/style.css'",

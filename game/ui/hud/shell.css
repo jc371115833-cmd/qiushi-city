@@ -47,7 +47,39 @@
   z-index: 3;
 }
 .hud-objectives, .hud-shortcuts { display: flex; align-items: stretch; gap: 7px }
-@container (width < 850px) { .hud-shortcuts { gap: 5px } }
+#life-tracker {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  width: max-content;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid #a8c9cb55;
+  border-radius: 7px;
+  background: linear-gradient(115deg, #0c2635ee, #1a444dea);
+  box-shadow: 0 3px 14px #06172428;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 6px;
+}
+#life-tracker span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#life-tracker.active { color: var(--qs-yellow); border-color: #ffda4399 }
+#life-tracker kbd { font-size: 11px; color: var(--qs-ink); background: var(--qs-mint); border: 1px solid #fff4; padding: 1px 4px }
+#life-tracker:hover { background: #245865 }
+@container (orientation: portrait) {
+  #hud:not(.lx-active):has(.hud-shortcuts button:not([hidden])) #lower-left { top: calc(var(--safe-t) + 145px) }
+}
+@container (height < 385px) and (orientation: landscape) {
+  .touch .hud-shortcuts { margin-left: calc(var(--radar) + 10px) }
+  .touch .hud-shortcuts #life-tracker { min-width: 37px }
+}
+@container (width < 850px) {
+  .hud-shortcuts { gap: 5px }
+  #life-tracker { font-size: 12px; padding: 4px 8px; min-height: 32px; margin-top: 5px; gap: 5px }
+  #life-tracker kbd { display: none }
+}
 .hud-task {
   position: relative;
   min-width: 0;
@@ -295,13 +327,13 @@
 
 /* Sprint and jump use the same thumb arc on every campus. Other actions
    yield the lower-right corner to the brake as soon as a rider boards. */
-#social, #boost, #brake {
+#social, #boost, #paper, #brake {
   position: absolute;
   bottom: var(--safe-b);
   right: var(--safe-r);
 }
 #social { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
-#social button, #boost, #brake {
+#social button, #boost, #paper, #brake {
   background: var(--hud-surface);
   border-radius: 9px;
   border: 1px solid var(--qs-line);
@@ -312,8 +344,8 @@
   color: var(--qs-paper);
   touch-action: none;
 }
-#social svg, #boost svg, #brake svg { width: 17px; height: 17px }
-#hud :is(#social, #boost, #brake) kbd {
+#social svg, #boost svg, #paper svg, #brake svg { width: 17px; height: 17px }
+#hud :is(#social, #boost, #paper, #brake) kbd {
   min-width: 19px;
   font-size: 11px;
   height: 19px;
@@ -321,10 +353,38 @@
   border: 1px solid #ffffff80;
   color: inherit;
 }
-#social button:is(:active, [aria-pressed=true]), #brake.applied, #boost.charged { background: var(--qs-mint); color: var(--qs-ink) }
+#social button:is(:active, [aria-pressed=true]), #brake.applied, #boost.charged, #paper:active, #paper.held { background: var(--qs-mint); color: var(--qs-ink) }
+#boost, #paper {
+  bottom: calc(var(--safe-b) + 86px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+#boost svg { color: var(--qs-yellow) }
 #boost.charged svg { color: inherit }
+#paper { right: calc(var(--safe-r) + 145px) }
+#boost:disabled, #paper:disabled { cursor: default }
+#paper:disabled { opacity: .65 }
+@container (max-width: 850px) {
+  #boost, #paper { bottom: calc(var(--safe-b) + 172px) }
+}
+.touch #boost, .touch #paper {
+  width: var(--t);
+  height: var(--t);
+  bottom: calc(var(--safe-b) + var(--t) * 1.363);
+  right: calc(var(--safe-r) + var(--t) * 1.376);
+  border-radius: 50%;
+  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  z-index: 3;
+}
+.touch #paper { right: calc(var(--safe-r) + var(--t) * 2.492) }
+.touch #paper[data-key], .touch #boost span { display: none }
+.touch #boost::after { content: attr(data-meter) }
+.touch #hud:has(#actions [data-key=KeyG]:not([hidden])) #boost { right: calc(var(--safe-r) + var(--t) * 3.61) }
 @media (hover: hover) {
-  #social button:hover, #boost:enabled:hover, #brake:hover { background: var(--qs-ink) }
+  #social button:hover, #boost:enabled:hover, #paper:enabled:hover, #brake:hover { background: var(--qs-ink) }
 }
 
 /* Keep wave, kick and punch anchored even on a campus with no portrait mode. */

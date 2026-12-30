@@ -4,13 +4,14 @@ import { viewport } from '../../platform/viewport.ts'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from '../../engine/avatar/appearance.js'
+import { cloneWithoutGuest, guestRigOf, prepareGuest, syncGuest } from '../../engine/avatar/guests.ts'
 import { cloneDriver, syncHazumi } from '../../engine/avatar/hazumi.ts'
 import { walkingBuild } from '../../engine/avatar/physique.ts'
 import { faces, updatePortrait } from '../../engine/avatar/faces.js'
 import { $, icon, notify, notifyStart } from './widgets.js'
 import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
-import { portraitOptions } from '../portraitMenu'
+import { guestStudents, portraitOptions, selectedPortrait } from '../portraitMenu'
 import { usesDuo, portraitForFace } from '../../gameplay/profile'
 import { localOutfit, openExplorer, outfitDraft } from '../../gameplay/explorer.js'
 
@@ -21,7 +22,8 @@ function portrait(walker, panel, tr) {
   renderer.toneMapping = T.ACESFilmicToneMapping
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(28, 1, 0.05, 20)
-  const person = cloneDriver(walker.root.getObjectByName('casual-walker').parent, () => clone(walker.root))
+  const person = cloneDriver(walker.root.getObjectByName('casual-walker').parent,
+    () => cloneWithoutGuest(walker.root, () => clone(walker.root)))
   const source = person.getObjectByName('casual-walker').parent
   let courier = false
   const body = walkingBuild(person)
@@ -108,16 +110,19 @@ function portrait(walker, panel, tr) {
       body.restore()
       mixer.update(dt)
       body.apply()
-      if (courier) syncHazumi(source)
+      const guest = person.userData.appearance?.guest != null && guestRigOf(person)
+      if (guest) syncGuest(person)
+      else if (courier) syncHazumi(source)
       else updatePortrait(person, dt)
       person.rotation.y = T.MathUtils.damp(person.rotation.y, angle, 13, dt)
       zoom = T.MathUtils.damp(zoom, close ? 1 : 0, 9, dt)
       // Keep the face centred while the idle clip shifts weight from side to side.
-      head.getWorldPosition(focus)
+      if (guest) guest.faceCenter(focus)
+      else head.getWorldPosition(focus)
       focus.x *= zoom
-      focus.y = T.MathUtils.lerp(0.91, focus.y + (courier ? -0.024 : 0.06), zoom)
+      focus.y = T.MathUtils.lerp(0.91, focus.y + (guest ? 0 : courier ? -0.024 : 0.06), zoom)
       focus.z *= zoom
-      const near = Math.max(courier ? 1.04 : 0.765, 0.604 / camera.aspect)
+      const near = Math.max(guest ? 1.18 : courier ? 1.04 : 0.765, 0.604 / camera.aspect)
       camera.position.set(
         focus.x,
         T.MathUtils.lerp(1.28, focus.y, zoom),
@@ -140,12 +145,15 @@ export function createSpawn(walker, map, handlers) {
   let bookmark = custom ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
-  const newFitting = () => ({ ...outfitDraft(profile), state: profile.state })
+  const newFitting = () => ({ ...outfitDraft(profile), state: profile.state, guest: profile.portrait?.guest })
   let fitting = newFitting()
   let draft,
     choice,
-    draftFace,
+    draftFace, draftGuest, guestReady = true,
     begun = false
+  const edited = () => fitting.edited(choice, draftFace) || draftGuest !== fitting.guest
+  const portraitDraft = () => selectedPortrait(fitting.portrait, draftFace, draftGuest)
+  const faceLabel = item => item.guest != null ? tr(item.name, item.en) : wardrobeName(item)
   const panel = $('#start')
   let home, viewer, previewLook, portraitKey
   let resume = consumeResume(area)
@@ -202,35 +210,41 @@ export function createSpawn(walker, map, handlers) {
     btn.dataset.look = i
     btn.innerHTML = '<i style="background:' + look.color + '"></i>'
     btn.append(document.createTextNode(''))
-    btn.onclick = () => show(i, draftFace, false)
+    btn.onclick = () => show(i, draftFace, false, draftGuest ?? null)
     $('#looks').append(btn)
     return btn
   })
-  let duo, courier, natural, portraits = []
+  let duo, courier, natural, guests, portraits = []
   function hint(btn) {
     if (btn.disabled) btn.title = tr('完成玉泉毕业巡游后解锁', 'Finish the Yuquan graduation parade to unlock')
     else if (labels.wardrobeName) btn.title = btn.textContent
     else btn.removeAttribute('title')
   }
-  function show(lookIndex, faceIndex, near) {
+  function show(lookIndex, faceIndex, near, guest = fitting.guest) {
     // A background sync must not change the templates underneath an edited draft.
     const paired = usesDuo(fitting.state)
-    if (duo !== paired || courier !== !!fitting.portrait?.hazumi || natural !== !!fitting.portrait?.natural) {
+    const hasGuest = fitting.portrait?.guest != null
+    if (duo !== paired || courier !== !!fitting.portrait?.hazumi || natural !== !!fitting.portrait?.natural || guests !== hasGuest) {
+      guests = hasGuest
       natural = !!fitting.portrait?.natural
       courier = !!fitting.portrait?.hazumi
       duo = paired
       previewLook = undefined
       $('#faces').replaceChildren()
-      portraits = portraitOptions(duo, courier, natural).map(({ name, base, image }) => {
+      const options = portraitOptions(duo, courier, natural)
+      if (guests) options.push(...guestStudents.map(item => ({ ...item, image: () => item.image })))
+      portraits = options.map(item => {
+        const { base } = item
         const btn = document.createElement('button')
         const img = new Image()
         img.alt = ''
         img.draggable = false
-        btn.dataset.face = base
-        btn.append(img, wardrobeName({ name }))
-        btn.onclick = () => show(choice, base, true)
+        if (item.guest != null) btn.dataset.guest = item.guest
+        else btn.dataset.face = base
+        btn.append(img, faceLabel(item))
+        btn.onclick = () => show(choice, base, true, item.guest ?? null)
         $('#faces').append(btn)
-        return { btn, base, name, img, image }
+        return { btn, ...item, img }
       })
     }
     if (previewLook !== lookIndex) {
@@ -239,16 +253,33 @@ export function createSpawn(walker, map, handlers) {
     }
     choice = lookIndex
     draftFace = faceIndex
+    draftGuest = guest ?? undefined
     // A second tab may have completed the Yuquan finale since this page loaded.
     swatches.forEach((btn, j) => {
       btn.disabled = !profile.unlocked(j)
       hint(btn)
       btn.setAttribute('aria-pressed', choice === j)
     })
-    portraits.forEach(({ btn, base }) => btn.setAttribute('aria-pressed', draftFace === base))
-    $('#lookLabel').hidden = $('#looks').hidden = courier && draftFace === 2
-    viewer.show(choice, draftFace, near, portraitForFace(fitting.state, draftFace))
+    portraits.forEach(({ btn, base, guest }) => btn.setAttribute('aria-pressed', draftFace === base && guest === draftGuest))
+    const hideLooks = draftGuest != null || courier && draftFace === 2
+    $('#lookLabel').hidden = $('#looks').hidden = hideLooks
+    const strip = $('#looks').closest('.lookStrip')
+    if (strip) strip.hidden = hideLooks
+    revealFace()
+    guestReady = draftGuest == null || draftGuest === fitting.guest
+    if (!guestReady) void prepareGuest(draftGuest).then(ok => {
+      if (guest !== draftGuest || !panel.open || onCover()) return
+      guestReady = ok
+      if (!ok) notifyStart(panel, tr('模型载入失败，点选角色重试', 'Could not load this model. Select the card to retry.'))
+    })
+    viewer.show(choice, draftFace, near, portraitDraft() ?? portraitForFace(fitting.state, draftFace))
   }
+  function revealFace() {
+    if (guests && panel.open && !onCover()) {
+      $('#faces [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+  new ResizeObserver(revealFace).observe($('#faces'))
   function revealStop() {
     if (panel.open && !onCover()) {
       $('#choices [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -268,7 +299,7 @@ export function createSpawn(walker, map, handlers) {
   // recreate the preview renderer or write the shared character profile.
   function translate() {
     for (const target of targets.values()) target.update()
-    portraits.forEach(item => { item.btn.lastChild.textContent = wardrobeName(item) })
+    portraits.forEach(item => { item.btn.lastChild.textContent = faceLabel(item) })
     swatches.forEach((btn, i) => {
       btn.lastChild.textContent = wardrobeName(looks[i])
       hint(btn)
@@ -277,6 +308,7 @@ export function createSpawn(walker, map, handlers) {
     if (custom) marker.title = custom.name
     if (panel.open && !onCover()) {
       pick(draft)
+      revealFace()
       revealLook()
     }
   }
@@ -288,6 +320,7 @@ export function createSpawn(walker, map, handlers) {
     fitting = newFitting()
     selected = choice = profile.look
     face = draftFace = profile.face
+    draftGuest = fitting.guest
     draft = anchor
     panel.removeAttribute('data-playing')
     home.display(true)
@@ -327,11 +360,12 @@ export function createSpawn(walker, map, handlers) {
   }
   // The horizontal strip also supports a mouse without a sideways wheel.
   function changeLook(step) {
+    if (draftGuest != null) return
     const n = swatches.length
     for (let offset = 1; offset < n; offset++) {
       const index = (choice + step * offset + n) % n
       if (swatches[index].disabled) continue
-      show(index, draftFace, false)
+      show(index, draftFace, false, draftGuest ?? null)
       revealLook()
       break
     }
@@ -362,16 +396,22 @@ export function createSpawn(walker, map, handlers) {
       fitting = newFitting()
       choice = selected
       draftFace = face
+      draftGuest = fitting.guest
       home.refresh()
-    } else if (panel.open && !fitting.edited(choice, draftFace)) {
+    } else if (panel.open && !edited()) {
       fitting = newFitting()
       show(selected, face, true)
       revealLook()
     }
   }
   function wear(move = false) {
-    if (fitting.edited(choice, draftFace)) {
-      const result = fitting.submit(choice, draftFace)
+    if (edited()) {
+      if (draftGuest != null && !guestReady) {
+        notifyStart(panel, tr('请等待角色载入，或重新点选', 'Wait for the character to load or select it again.'))
+        return false
+      }
+      const portrait = portraitDraft()
+      const result = portrait ? profile.sculpt(portrait, choice, fitting.state) : fitting.submit(choice, draftFace)
       if (result === 'changed') {
         const refreshed = profile.refresh() === 'ok'
         fitting = newFitting()
@@ -393,7 +433,16 @@ export function createSpawn(walker, map, handlers) {
     handlers.beginPlay()
     return true
   }
+  function recall() {
+    const reason = handlers.blocked() || handlers.busy?.()
+    if (reason) return notify(reason)
+    if (!custom) return notify(tr('请先在步行时保存个人存点', 'Save a spot on foot first.'))
+    handlers.restore(custom)
+    handlers.arrived()
+  }
   function pin() {
+    const reason = handlers.blocked()
+    if (reason) return notify(reason)
     const here = handlers.capture()
     if (!here) {
       notify(tr('请在步行状态下设置锚点', 'Stand on the ground to save your spot.'))
@@ -417,6 +466,7 @@ export function createSpawn(walker, map, handlers) {
   $('#outfit').onclick = () => {
     if (!wear()) return
     if (persist()) {
+      if (profile.portrait?.guest != null) return notify(tr('已应用 · ', 'Updated · ') + faceLabel(guestStudents[profile.portrait.guest]))
       const name = portraits.find(item => item.base === face) ?? faces[face]
       const style = profile.portrait?.hazumi ? tr('纸鹤邮差', 'Paper Crane Courier') : wardrobeName(looks[selected])
       notify(tr('已应用 · ', 'Updated · ') + wardrobeName(name) + ' · ' + style)
@@ -464,7 +514,7 @@ export function createSpawn(walker, map, handlers) {
     open()
   }
   return {
-    bindHome, open, reopen, pin, respawn, startAt, apply,
+    bindHome, open, reopen, pin, recall, respawn, startAt, apply,
     checkpoint: () => checkpoint(snapshot()),
     draw(dt) { viewer?.draw(dt) },
   }

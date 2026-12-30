@@ -62,9 +62,9 @@ test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
     g.z=student.position.z;g.yaw=Math.PI/2
     assert.ok(g.perform(kind))
     assert.equal(g.interaction.action?.target,student)
-    assert.ok(!g.jump())
+    if(kind!=='wave')assert.ok(!g.jump())
     for(let t=0;t<.55;t+=dt)g.step(dt,idle)
-    assert.equal(student.action?.kind,kind==='wave'?'wave':'hit')
+    assert.equal(student.action?.kind,kind==='wave'?'wave':'fall')
     const distance=student.distance
     assert.ok(distance>0)
     g.step(dt,idle)
@@ -72,7 +72,7 @@ test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
     if(kind!=='wave')assert.ok(student.position.x>52)
     if(kind==='kick')assert.ok(g.x>start&&passable(g.x,g.z))
     else close(g.x,start)
-    for(let t=0;t<2;t+=dt)g.step(dt,idle)
+    for(let t=0;t<4.5;t+=dt)g.step(dt,idle)
     assert.equal(g.interaction.action,null)
     assert.equal(student.action,undefined)
     assert.ok(student.distance>distance)

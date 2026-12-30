@@ -1,5 +1,18 @@
 // Shared time and distance rules. The host decides what a patrol can actually see.
 export const IMPACT_SPEED = 8
+export const STOP_SECONDS = 2
+
+// A paused simulation must not shorten a stop. Round off the residue of
+// fractional simulation steps so that exactly two seconds releases the rider.
+export function remainingStop(seconds: number, dt: number) {
+  if (!Number.isFinite(dt) || dt <= 0) return seconds
+  return seconds - dt < 1e-9 ? 0 : seconds - dt
+}
+
+// Wheels can keep spinning against a wall or while a camera is detached.
+export function pursuitPace(speed: number, distance: number, dt: number) {
+  return dt > 0 ? Math.min(Math.abs(speed), distance / dt) : 0
+}
 
 /** Only separate incidents in free play can summon a patrol. Count simulation
  * time, so a hidden tab or paused menu cannot start or extend a chain. */

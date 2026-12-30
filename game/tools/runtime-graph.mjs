@@ -58,6 +58,10 @@ export function references(file,code,{tool=false}={}){
     }else if(ts.isImportTypeNode(node)&&ts.isLiteralTypeNode(node.argument)){
       add(literal(node.argument.literal),true)
     }else if(ts.isCallExpression(node)){
+      if(!tool&&file.startsWith('game/areas/')&&node.arguments[0]?.text==='keydown'&&
+        /^(?:(?:document|window|globalThis)\.)?addEventListener$/.test(node.expression.getText(tree))){
+        assert.fail(file+' 请通过 bindPlayKeys 路由游戏输入，或通过 bindScopedKeys 限定活动按键')
+      }
       if(node.expression.kind===ts.SyntaxKind.ImportKeyword)add(literal(node.arguments[0]))
       if(node.expression.getText(tree)==='import.meta.glob')add(literal(node.arguments[0]),false,true)
     }else if(ts.isNewExpression(node)&&node.expression.getText(tree)==='URL'&&node.arguments?.[1]?.getText(tree)==='import.meta.url'){

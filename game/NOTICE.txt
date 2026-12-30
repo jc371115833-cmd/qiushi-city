@@ -9,9 +9,10 @@ https://github.com/jc371115833-cmd/qiushi-city
 Source code and accompanying documentation are available under the MIT License.
 See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/reference/assets.md for asset provenance.
 
-校园大厅、角色定制、玉泉教学楼、校园生活、五位新角色和凌霄机甲由 khfsqwe818-jpg 贡献。
+校园大厅、角色定制、玉泉教学楼、校园生活、五位原有角色、九款写实角色适配、凌霄机甲与回穿音效由 khfsqwe818-jpg 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/8
 https://github.com/jc371115833-cmd/qiushi-city/pull/20
+https://github.com/jc371115833-cmd/qiushi-city/pull/25
 之江校区、义乌国际医学院、月轮手记与双语交流护照由 ljy6978 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/9
 海宁国际校区、七校拼景、之江《山窗》校刊、义乌双语同行与湖桥映灯由 ljy6978 贡献。
@@ -19,6 +20,43 @@ https://github.com/jc371115833-cmd/qiushi-city/pull/14
 https://github.com/jc371115833-cmd/qiushi-city/pull/15
 海宁道路模型与基础路网由 TanPass 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/7
+
+写实人物 · Open Characters / Microsoft Rocketbox
+https://github.com/ammosu/open-characters/tree/main/light
+Open Characters Light v1.0 · student-knit, student-pleat, lanky.
+Models, textures and rig fitting released under CC0 1.0. Includes MakeHuman core assets
+and fabrics based on Poly Haven scans. Source face textures use AI-generated references.
+https://creativecommons.org/publicdomain/zero/1.0/
+游戏使用模型和蒙皮。原库的动作片段未随包分发。
+
+https://github.com/microsoft/Microsoft-Rocketbox
+Business_Male_01, Business_Male_02, Fire_Female_03, Fire_Male_01,
+Military_Female_01, Military_Female_02. Converted to GLB for the web build.
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+凌霄机甲音效 · Suit sound effects
+assets/flight/suit.mp3 包含用 OpenAI Sound 生成、经剪辑和分层合成的原创音效。
 
 共用角色与头像 · Character and portraits
 明远和书宁的动漫皮肤图集与旧版写实皮肤图集由 OpenAI 图像生成工具为本游戏生成，人物为虚构的成年角色。

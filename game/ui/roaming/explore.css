@@ -177,6 +177,21 @@
 #faces:has(:nth-child(2):last-child) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* A saved guest adds nine full models. Scroll just this roster so the
+   preview and the outfit strip stay usable when switching back to a student. */
+#faces:has([data-guest]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: clamp(76px, 26cqh, 175px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+#faces:has([data-guest]) button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  outline-offset: -3px;
+}
 #faces button {
   flex-direction: column;
   color: #d1e0e9;
@@ -538,6 +553,19 @@
   #faces {
     grid-template-columns: 1fr 1fr;
     gap: 3px;
+  }
+  #studio:has([data-guest]) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .wardrobe:has([data-guest]) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .wardrobe:has([data-guest]) > span { display: none }
+  #faces:has([data-guest]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-self: stretch;
+    max-height: none;
   }
   #faces button {
     gap: 0;

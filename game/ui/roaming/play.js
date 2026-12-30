@@ -2,6 +2,7 @@ import { reportCampusError } from '../../platform/recovery'
 import '../hud/roaming'
 import { scenePointers } from '../../engine/controls/pointer.ts'
 import { WALK, incline, walkStep, clipStride } from '../../engine/physics/walking.ts'
+import { striking } from '../../gameplay/interaction'
 import { getControlScheme, moveAxes, setControlScheme } from '../../engine/controls.ts'
 import { createPursuitDisplay } from '../hud/pursuit'
 import { interactionButtons } from '../hud/interaction'
@@ -10,14 +11,14 @@ import { bindRoamingActions } from './actions.js'
 import { RecoveryTrail } from '../../engine/physics/recovery.ts'
 import { GameLoop } from '../../engine/timing.ts'
 import { createRoamingFlight } from './flight.js'
-import { createBoost } from './boost.js'
+import { createFootKit } from './footKit.js'
 import { createDisplay, loadCampus } from './display.js'
 import { RenderPace } from '../../platform/renderPace.ts'
 import { mountRoamingHome } from '../menu/roaming'
 import { createJump } from '../../engine/physics/jump.js'
 import * as T from 'three'
-import { dress } from '../../engine/avatar/appearance.js'
-import { loadPortraits } from '../../engine/avatar/faces.js'
+import { dress, prepareCampusPortraits } from '../../engine/avatar/appearance.js'
+import { guestRigOf } from '../../engine/avatar/guests'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from './spawn.js'
 import { rideId, rideSymbol, transport } from './ride.js'
@@ -37,7 +38,9 @@ import { createSports } from '../../engine/scene/sports.js'
 import { createWalker, moveWithCollisions } from '../../engine/avatar/walker.js'
 import { $, notify } from './widgets.js'
 import { createChaseCamera } from '../../engine/camera/chase.js'
-import { preferredView } from '../../engine/camera/views'
+import { driverFov, preferredView, rideYaw } from '../../engine/camera/views'
+import { drivingButtons } from '../hud/driving'
+import { vehicleSignal } from '../../platform/horn'
 import { anchorView, aerialView, roomView, stopView } from '../../engine/scene/arrival.ts'
 import { setupRoamingMap } from '../map/roaming.js'
 
@@ -72,7 +75,7 @@ export async function playRoaming(campus) {
     const loop = new GameLoop(canvas, failed)
     const walker = createWalker(scene, campus.createPaddler)
     const model = campus.prepare?.()
-    const loader = loadCampus(loading, [walker.ready, loadPortraits(!!profile.state.portrait?.anime)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
+    const loader = loadCampus(loading, [walker.ready, prepareCampusPortraits(profile.portrait)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
     const sky = sceneryTexture('sky')
     sky.mapping = T.EquirectangularReflectionMapping
     const dusk = sceneryTexture('dusk')
@@ -102,7 +105,13 @@ export async function playRoaming(campus) {
     const view = createChaseCamera(camera, kit.colliders, surfaceHeight, world)
     const basketball = createBasketball(scene, data.sports, walker.root.position, language)
     const leap = createJump()
-    const boost = createBoost(scene, surfaceHeight, world.boosts, language)
+    const boost = createFootKit({
+      scene, floor: surfaceHeight, spots: world.boosts, language,
+      passable: point => permitted(point.x, point.z),
+      allowed: () => !rides.vehicle && mode !== 2 && !room && !selfie && !basketball.playing &&
+        !patrol.stopped && !striking(social.action) && !leap.airborne && !flight.active &&
+        !cameraActivity?.active && !observation?.cinematic && !photo.active,
+    })
     const rides = transport(traffic, cycles, kit.colliders, kayaking, world.gateHint, language)
     let patrol, social, flight,
       spawn,
@@ -317,7 +326,7 @@ export async function playRoaming(campus) {
       if (leap.airborne || companion?.active) return
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (mode !== 2 && !rides.vehicle && active()) {
-        if (social.begin(kind, yaw) && kind === 'punch') velocity.multiplyScalar(0.1)
+        if (social.begin(kind, yaw) && striking(social.action)) velocity.set(0, 0)
       }
     }
 
@@ -468,6 +477,9 @@ export async function playRoaming(campus) {
       kayaking.challenge()
       if (kayaking.race.next === 0) setMode(mode)
     }
+    const driving = () => !!rides.vehicle && mode !== 2 && !patrol.stopped && !flight?.active
+    const horn = () => rides.vehicle.kayak ? challenge() : vehicleSignal(rideId(rides.vehicle) === 'bike', profile.state.volume * .61)
+    const drivePad = drivingButtons(() => driving() && !rides.vehicle.kayak && active(), horn)
     const pointers = scenePointers({
       canvas, stick: $('#joystick'), active: () => !observation?.cinematic && active(), walk: () => true,
       mouse: { enabled: () => !selfie && !cameraActivity?.active, notify },
@@ -491,6 +503,7 @@ export async function playRoaming(campus) {
       keys.clear()
       velocity.set(0, 0)
       pointers.clear()
+      drivePad.clear()
       rides.releaseButtons()
     }
     // createDisplay also measures during boot, before the pointer handlers exist.
@@ -566,7 +579,7 @@ export async function playRoaming(campus) {
       social.tick(dt)
       const kick = social.action?.kind === 'kick' ? social.action : null
       const punch = social.action?.kind === 'punch'
-      if (punch || kick || basketball.aiming) {
+      if (striking(social.action) || basketball.aiming) {
         u = v = 0
       }
       if (vehicle && mode !== 2) {
@@ -589,8 +602,8 @@ export async function playRoaming(campus) {
       if (selfie && (n > 0.04 || vehicle || punch || kick)) endPortrait()
       const boosted = boost.update(
         dt,
-        pos,
-        playing && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
+        pos, yaw,
+        playing,
         n > 0.04,
       )
       const fast = axes.fast || rides.running || boosted
@@ -602,15 +615,16 @@ export async function playRoaming(campus) {
         velocity.lerp(desired, 1 - Math.exp(-25 * dt))
       } else {
         const pace = !fast && companion?.active ? companion.pace : 0
-        const stride = walkStep(velocity.x, velocity.y, u, v, yaw, fast, leap.airborne, dt,
+        const indoor = room && !deck
+        const stride = walkStep(velocity.x, velocity.y, u, v, yaw, fast && !indoor, leap.airborne, dt,
           room || boosted || pace ? undefined : angle => incline(pos, angle, surfaceHeight),
-          boosted ? 15.5 / WALK.sprint : pace ? pace / WALK.speed : 1)
+          indoor ? WALK.indoor / WALK.speed : pace ? pace / WALK.speed : 1, boosted)
         maxSpeed = stride.maxSpeed
         velocity.set(stride.vx, stride.vz)
       }
       if (mode === 2 && velocity.lengthSq() < 0.0016) velocity.set(0, 0)
       if (kick || basketball.aiming) velocity.set(0, 0)
-      if (room && !deck) velocity.clampLength(0, 5.25)
+      if (room && !deck) velocity.clampLength(0, WALK.indoor)
       const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
         dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
       if ((dx || dz) && playing) {
@@ -666,8 +680,9 @@ export async function playRoaming(campus) {
       runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, WALK.speed, WALK.sprint) : 0, 7, dt)
       const indoorFov = views.indoorFov?.(camera.aspect) ?? 67
       const lens = mode === 0 && !vehicle && !room && companion ? companion.viewFov(normalFov, camera.aspect) : normalFov
-      const nextFov =
-        lens +
+      const nextFov = mode === 1 && vehicle && !vehicle.kayak
+        ? driverFov(vehicle.kind ?? vehicle.type, camera.aspect, vehicle.speed, vehicle.cycle?.boosting ?? vehicle.boosting)
+        : lens +
         (mode === 0 ? tight * (indoorFov - lens) : 0) +
         runBlend * 3.2 +
         (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, WALK.sprint, 15.5) : 0) +
@@ -711,9 +726,10 @@ export async function playRoaming(campus) {
         const turn = social.action.angle - yaw
         yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12))
       }
+      const cameraYaw = rideYaw(yaw, drivePad.pressed || driving() && keys.has('KeyX'))
       if (!view.aim({
-        pos, yaw, pitch, bodyAngle, mode, room, deck, basement, tight, vehicle, cramped,
-        distance, fly, drone, selfie, kick, leap, s, c,
+        pos, yaw: cameraYaw, pitch, bodyAngle, mode, room, deck, basement, tight, vehicle, cramped,
+        distance, fly, drone, selfie, kick, leap, s: Math.sin(cameraYaw), c: Math.cos(cameraYaw),
       })) {
         endPortrait()
         notify(tr('面前空间不足，请走到开阔处再拍人像', 'Move to an open space for a portrait.'))
@@ -733,7 +749,7 @@ export async function playRoaming(campus) {
       )
       if (selfie) {
         fill.distance = 2.8
-        view.portrait(head, fill, evening)
+        view.portrait(head, fill, evening, guestRigOf(walker.root))
       }
       drawSurroundings(dt, target)
       social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, companion?.pin())
@@ -792,6 +808,8 @@ export async function playRoaming(campus) {
     spawn = createSpawn(walker, map, {
       area, profile, stops, extra, language, labels: campus.labels, cycle: rides.cycle,
       blocked: () => patrol.blocked(),
+      busy: () => missions.active || basketball.playing || kayaking?.timing || companion?.active
+        ? tr('请先结束当前活动', 'Finish your activity first.') : undefined,
       arrived: () => { if (preferredView(profile.state.camera)) setMode(1) },
       beginPlay: () => session.enter(),
       jump: travelTo,
@@ -848,6 +866,7 @@ export async function playRoaming(campus) {
       active, keys, shortcuts, clear: clearInput, restoreView: endPortrait,
       basketball, takeOff, perform, visitSide, interact, mount, recover,
       boost, spawn, photo, display, english, challenge: kayaking ? challenge : undefined,
+      driving, horn,
       mountTarget: () => {
         if (getControlScheme() !== 'legacy' || basketball.playing) return false
         rides.refresh(pos, mode, room)
@@ -856,6 +875,7 @@ export async function playRoaming(campus) {
       intercept: command => flight.intercept(command) || observation?.interrupt?.(command),
     })
     const session = campusSession({
+      borrow: mount,
       area, profile, spawn, missions, shortcuts, apply, day, stats, english,
       clock: loop, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
       explore: id => map.showLandmark(campus.findStart(id)),

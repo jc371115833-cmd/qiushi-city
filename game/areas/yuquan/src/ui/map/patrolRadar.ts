@@ -60,7 +60,7 @@ export function patrolDisplay(g:Game,yaw:number){
     if(car.visible&&d<gap){gap=d;nearest=car}
   }
   show({
-    heat:g.heat,capture:g.capture,cooling:g.cooling,distance:gap,
+    heat:g.heat,capture:g.capture,cooling:g.cooling,distance:gap,stopped:g.stopRemaining,
     bearing:nearest?heading(g.p,nearest)-yaw:undefined,yielding:nearest?.brakeTime,
     closing:g.capture>.025&&gap<5.1&&g.currentSpeed<6.77,
     searching:g.crowd.patrol.unseen<=.493,intercept:nearest?.mode==='intercept',

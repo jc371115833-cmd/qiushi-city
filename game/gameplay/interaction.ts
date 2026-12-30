@@ -27,6 +27,12 @@ export type Action<T extends Participant = Participant> = {
   lift: number
 }
 
+/** Attacks own the horizontal motion until recovery. A wave is an upper-body
+ * gesture: keep steering, and let a jump interrupt it. */
+export function striking(action: Pick<Action, 'kind'> | null | undefined) {
+  return !!action && action.kind !== 'wave'
+}
+
 const available = (p: Participant, pos: Point) =>
   !p.airborne && p.action?.kind !== 'fall' && Math.abs(p.position.y - pos.y) <= .82
 

@@ -5,7 +5,6 @@ import { canvasMap } from '../../engine/scene/kit.js'
 import { clearPath } from './encounters.js'
 import { createM4, m4Dimensions } from '../../engine/vehicles/m4.js'
 import { createExotic, exoticModels } from '../../engine/vehicles/exotics.js'
-import { accelerate, steeringLimit } from '../../engine/vehicles/drivetrain.js'
 import { canTopple, createRoadside } from '../../engine/vehicles/roadside.js'
 import { createImpactFX } from '../../engine/vehicles/impactFX.js'
 
@@ -163,7 +162,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
   }
   const controls = createDriver({
     available, colliders: kit.colliders, roadside, surfaceHeight, chassisHeight, clearPath,
-    blocked, accelerate, steeringLimit,
+    blocked,
     restricted: (b) => onRamp(b.x, b.z) || below(b.x, b.z, b.y),
     below: (b) => below(b.x, b.z, b.y),
   })

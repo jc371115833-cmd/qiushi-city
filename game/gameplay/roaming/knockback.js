@@ -1,6 +1,7 @@
 import { MathUtils, Vector3, Quaternion, Euler } from 'three'
 import { clearPath } from './encounters.js'
 import { moveWithCollisions } from '../../engine/avatar/walker.js'
+import { strikeProfile } from '../reaction.ts'
 
 const { smoothstep, clamp } = MathUtils
 const floorAt = (p, terrain, x, z) => p.floor ?? terrain(x, z) + 0.004
@@ -44,8 +45,8 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
   if (Math.abs(from.y - origin.y) > 0.85 || !clearPath(from, origin, colliders, car?.body)) return false
   const bike = !!car?.bike
   const power = clamp((speed - 3.2) / (bike ? 2.76 : 7.6), 0, 1)
-  const punch = !car && hit === 'hit'
-  const reach = bike ? 1.32 + power * 1.18 : car ? 2.9 + power * 6.6 : punch ? 0.97 : 1.85
+  const strike = car ? null : strikeProfile(hit === 'kick', p.index)
+  const reach = bike ? 1.32 + power * 1.18 : strike ? strike.reach : 2.9 + power * 6.6
   const walls = colliders.filter(
     (b) => b !== car?.body && Math.abs(b.x - origin.x) + Math.abs(b.z - origin.z) < b.w + b.d + 22,
   )
@@ -72,9 +73,9 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
   }
   if (offset.lengthSq() < 0.28 ** 2) return false
   // A punch tips the person back about their heels, with no upward launch.
-  const apex = bike ? 0.19 + power * 0.21 : car ? 0.89 + power * 1.91 : punch ? 0 : 0.54
-  const flight = punch ? 0.58 : Math.sqrt((8 * apex) / 9.81)
-  const riseAt = flight + 2.28 + 0.08 * (p.index % 3)
+  const apex = bike ? 0.19 + power * 0.21 : strike ? strike.apex : 0.89 + power * 1.91
+  const flight = strike?.flight ?? Math.sqrt((8 * apex) / 9.81)
+  const riseAt = strike?.riseAt ?? (flight + 2.28 + 0.08 * (p.index % 3))
   const yaw = Math.atan2(-offset.x, -offset.z)
   // Preserve a route interrupted by another reaction without accumulating
   // permanent drift on the running lanes or in a doorway.
@@ -91,7 +92,7 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
     flight,
     roll: !bike && speed >= 5.2,
     riseAt,
-    duration: riseAt + 1.24,
+    duration: strike?.duration ?? riseAt + 1.24,
     slope: 0,
     footprint: { x: 0, z: 0, w: 0.62, d: 1.77, rot: yaw },
     elapsed: 0,

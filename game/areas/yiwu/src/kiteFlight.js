@@ -1,4 +1,4 @@
-import { gameKey } from '../../../platform/gameKeys.ts'
+import { bindScopedKeys, gameKey } from '../../../platform/gameKeys.ts'
 import { viewport } from '../../../platform/viewport.ts'
 import { createFlight, decorated, gateDistance, kiteRecords, launchNear, pad } from './kiteRules.js'
 import { flightView, paint } from './kiteArt.js'
@@ -205,8 +205,7 @@ export function createKites({scene, camera, hud, canvas, festival, slot, clear})
   language.watch(translate)
   window.addEventListener('blur',suspend)
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) suspend() })
-  window.addEventListener('keydown',e=>{
-    if (!flight || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  bindScopedKeys(()=>!!flight,e=>{
     const key = gameKey(e)
     if (key==='Tab') {
       const buttons = [...root.querySelectorAll('button')].filter(b=>b.getClientRects().length)
@@ -230,7 +229,7 @@ export function createKites({scene, camera, hud, canvas, festival, slot, clear})
     // On Escape, the regular input router becomes active in this same event.
     e.preventDefault()
     e.stopImmediatePropagation()
-  },true)
+  },{capture:true})
   window.addEventListener('keyup',e=>keys.delete(gameKey(e)))
 
   return {

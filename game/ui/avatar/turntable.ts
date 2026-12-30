@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {guestRigOf} from '../../engine/avatar/guests'
 import type {createBody} from '../../engine/avatar/sculpt/body'
 import {viewport} from '../../platform/viewport'
 import {icon} from '../icons'
@@ -28,9 +29,11 @@ function plinth(scene:T.Scene,figure:Person){
   pen.fillRect(-512,-512,1024,1024)
   // Dial scale is one pixel per millimetre. Project each ankle in the
   // actor's frame to respect the stance and the supporting leg of each build.
+  const guest=guestRigOf(figure.root)
   const courier=figure.root.getObjectByName('Hazumi')
   for(const [i,{ankle}] of [figure.controls.left,figure.controls.right].entries()){
-    const foot=courier?new T.Vector3(i?-.11:.11,0,.015):
+    const foot=guest?figure.root.worldToLocal((i?guest.right:guest.left).foot.getWorldPosition(new T.Vector3()))
+      :courier?new T.Vector3(i?-.11:.11,0,.015):
       figure.root.worldToLocal(ankle.localToWorld(new T.Vector3(0,-.085,.053)))
     pen.save()
     pen.translate(foot.x*1000,foot.z*1000);pen.scale(.55,1)
@@ -127,7 +130,7 @@ export function turntable(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspe
   preview.append(ui)
   studio.classList.add('q-exhibit')
   const stand=plinth(scene,figure)
-  const closeHeight=figure.root.getObjectByName('Hazumi')||figure.root.getObjectByName('Scholar') ? .46 : .381
+  const closeHeight=guestRigOf(figure.root)?.head ? .5 : figure.root.getObjectByName('Hazumi')||figure.root.getObjectByName('Scholar') ? .46 : .381
   const q=<E extends HTMLElement=HTMLElement>(key:string)=>ui.querySelector<E>(key)!
   const spin=q('#q-spin'),speed=q('#q-speed'),degrees=q('#q-degrees')
   const ruler=q<HTMLInputElement>('#q-bearing')

@@ -51,7 +51,7 @@ export async function testTrip(session){
   await key('Space')
   await page.locator('#album img').waitFor({state:'visible'})
   await tap('photoBack')
-  await key('b');await tap('section.kit');await tap('outfit.3')
+  await key('b');await page.locator('[data-local-garage]').click();await tap('section.kit');await tap('outfit.3')
   await page.locator('[data-act="outfit.3"].selected').waitFor()
   await key('Escape')
   await tap('pause');await tap('leave');await tap('exit')

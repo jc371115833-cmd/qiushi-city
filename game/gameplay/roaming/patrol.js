@@ -2,9 +2,8 @@ import { AnimationMixer, Color, Mesh, MeshBasicMaterial, OctahedronGeometry, Vec
 import { dress } from '../../engine/avatar/appearance.js'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
 import { clearPath } from './encounters.js'
-import { createIncidentWindow, IMPACT_SPEED, advancePursuit, clearAlert, raiseAlert } from '../pursuit.ts'
-
-const stopSeconds = 2
+import { createIncidentWindow, IMPACT_SPEED, advancePursuit, clearAlert, raiseAlert,
+  STOP_SECONDS, remainingStop, pursuitPace } from '../pursuit.ts'
 
 // Reuse the loaded student skeleton, without changing a pedestrian's route or the player mesh.
 function makeGuard(scene, walker) {
@@ -184,7 +183,7 @@ export function createPatrol({
     incidents.step(dt, eligible)
     if (stop > 0) {
       halt(vehicle)
-      stop = stop - dt < 1e-9 ? 0 : stop - dt
+      stop = remainingStop(stop, dt)
       if (!stop) {
         clear()
         finish(tr('劝导结束 · 请减速礼让', 'You can continue. Slow down and yield.'))
@@ -195,12 +194,12 @@ export function createPatrol({
       if (!state.heat) return
       const observation = follow(dt, vehicle)
       // A parked car can retain a high speedometer reading while the camera flies overhead.
-      const pace = Math.min(Math.abs(vehicle?.speed ?? speed), lastPosition.distanceTo(pos) / dt)
+      const pace = pursuitPace(vehicle?.speed ?? speed, lastPosition.distanceTo(pos), dt)
       lastPosition.copy(pos)
       const outcome = advancePursuit(state, observation, pace, dt)
       if (outcome === 'escaped') return finish(tr('已脱离追逐 · 可以继续旅行', 'Pursuit over · Travel available'))
       if (outcome === 'stopped') {
-        stop = stopSeconds
+        stop = STOP_SECONDS
         clear()
         halt(vehicle)
         notify(tr('巡逻员已拦停 · 请注意行人', 'Stopped by patrol · Watch for pedestrians'))

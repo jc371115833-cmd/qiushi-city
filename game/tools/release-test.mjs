@@ -126,6 +126,10 @@ try{
     await testTrip(session)
   }
   if(!smoke&&['yuquan','zhoushan','xixi','huajiachi'].every(id=>catalog.areas.some(a=>a.id===id))){
+    const {testCampusControls}=await import('../tests/campus-controls.mjs')
+    const {testLingxiao}=await import('../tests/lingxiao.mjs')
+    await testCampusControls(session)
+    await testLingxiao(session,[],true)
     const {testInterface}=await import('../tests/interface.mjs')
     await testInterface(session)
     const {testInvitations}=await import('../tests/invitation.mjs')

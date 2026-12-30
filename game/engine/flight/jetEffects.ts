@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {assemblyHeight} from './armorReveal'
 
 // Local -Y on each socket points out of the nozzle. The histories below
 // store *world* positions so a bank or abrupt turn leaves a curved wake.
@@ -151,15 +150,6 @@ class Thruster {
   }
 }
 
-const scan=`
-  float v=st.y-progress;
-  float cell=fract(st.x*54.+clock*.74);
-  float ticks=line(cell-.5,.065)*line(v,.055);
-  float beam=line(v,.006)+.32*line(v+.021,.002)+.24*line(v,.052);
-  float afterglow=.15*line(v+.08,.115)*(.6+.4*cos(st.x*62.83+clock*5.));
-  gl_FragColor=vec4(mix(vec3(1.,.11,.014),vec3(1.,.85,.4),min(1.,beam)),
-    (beam+afterglow+.6*ticks)*power);`
-
 const circle=`
   vec2 p=(st-.5)*2.;
   float r=length(p);
@@ -222,7 +212,6 @@ function flush(cloud:Cloud,count:number){
 export class JetEffects {
   readonly root=new T.Group()
   private motors=Array.from({length:4},()=>new Thruster())
-  private column=new T.Mesh(new T.CylinderGeometry(.64,.64,2.27,56,1,true),luminous(scan))
   private halo=new T.Mesh(new T.PlaneGeometry(2,2),luminous(circle))
   private sparks=particles(false)
   private dust=particles(true)
@@ -237,17 +226,15 @@ export class JetEffects {
     this.root.visible=false
     this.halo.rotation.x=-PI*.5
     this.halo.renderOrder=2
-    this.column.renderOrder=3
-    this.root.add(this.column,this.halo,this.sparks,this.dust)
+    this.root.add(this.halo,this.sparks,this.dust)
     for(const motor of this.motors)this.root.add(motor.stream.mesh,motor.trail.mesh)
   }
 
-  update(time:number,dt:number,jets:T.Object3D[],thrust:number,boost:number,assembly:number,landing:number,ground:number){
-    const active=assembly>.001&&assembly<.999
+  update(time:number,dt:number,jets:T.Object3D[],thrust:number,boost:number,_assembly:number,landing:number,ground:number){
     const hit=landing>.02&&this.lastLanding<=.02
     this.lastLanding=landing
     this.impactAge=hit?0:Math.min(1,this.impactAge+Math.max(dt,0))
-    this.root.visible=jets.length>=4&&(thrust>.001||active||this.impactAge<.76)
+    this.root.visible=jets.length>=4&&(thrust>.001||this.impactAge<.76)
     if(!this.root.visible)return
     let sparks=0,dust=0
     for(let i=0;i<4;i++){
@@ -258,23 +245,6 @@ export class JetEffects {
     const feet=this.feet.copy(this.motors[0].outlet).lerp(this.motors[1].outlet,.5)
     if(hit)this.contact.set(feet.x,ground,feet.z)
     const p=this.point
-    const fade=Math.min(1,assembly*8,(1-assembly)*6)
-    const scanY=Math.max(.12,assemblyHeight(assembly))
-    this.column.visible=active
-    if(active){
-      this.column.position.set(feet.x,ground+1.10,feet.z)
-      const u=this.column.material.uniforms
-      u.clock.value=time
-      u.progress.value=(scanY+.035)/2.27
-      u.power.value=fade*.82
-      for(let i=0;i<78;i++){
-        const a=2.4*i+time*(i%2===0?2:-2.4)
-        const t=(i*.618+time*1.72)%1
-        const radius=.56+.17*sin(i*21.45)-.23*t*t
-        p.set(feet.x+radius*sin(a),ground+Math.max(.02,scanY+.64*t-.27),feet.z+radius*cos(a))
-        dot(this.sparks,sparks++,p,.022+.049*(.5+.5*cos(3.9*i)),fade*sin(PI*t))
-      }
-    }
     const age=this.impactAge/.76
     const hover=thrust*(1-smooth(feet.y-ground,.06,1.68))
     const ring=this.halo

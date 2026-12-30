@@ -19,7 +19,7 @@ try{
  console.log(await state())
  await key('Escape');await snap('pause')
  await tap('abort')
- await key('b');await snap('garage')
+ await key('b');await page.locator('[data-local-garage]').click();await snap('garage')
  await tap('section.kit');await tap('outfit.3');await snap('clothes')
  await tap('section.buddy');await snap('cats')
  await tap('progress');await snap('badges')

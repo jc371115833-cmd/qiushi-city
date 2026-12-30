@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { removeHazumi, equipHazumi } from './hazumi.ts'
+import { equipGuest, prepareProfileGuest, removeGuest } from './guests.ts'
 import { portraitDetail } from './crowd.js'
-import { faces, defaultFace, wearFace } from './faces.js'
+import { faces, defaultFace, loadPortraits, wearFace } from './faces.js'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
 import { complexions } from '../../platform/identity.ts'
 import { tintHair } from '../../platform/faceFit.ts'
@@ -350,10 +351,39 @@ function attach(bone, name, geometry, material) {
 }
 
 const collections = new Map()
+let refining
+const outfits = new WeakMap()
+
+// The gameplay loader can start with a lightweight head. The editor still
+// awaits the detailed meshes, which it needs for editing individual features.
+export async function prepareCampusPortraits(portrait, budget = 1500) {
+  let timer
+  const illustrated = typeof portrait === 'boolean' ? portrait : !!portrait?.anime
+  const ready = loadPortraits(illustrated).then(() => true, error => {
+    console.warn('精细人像暂不可用，保留当前角色与穿搭', error)
+    return false
+  })
+  refining = ready
+  ready.then(() => { if (refining === ready) refining = undefined })
+  const selected = typeof portrait === 'boolean' ? undefined : prepareProfileGuest(portrait)
+  await Promise.race([Promise.all([ready, selected]), new Promise(resolve => { timer = setTimeout(resolve, budget) })])
+  clearTimeout(timer)
+}
+
 export function dress(root, index, options = {}) {
   const body = root.getObjectByName('casual-walker')
   if (!body) return
+  outfits.delete(root)
+  if (refining) {
+    // A newer outfit must win if a player changes clothes during a download.
+    const token = {}
+    outfits.set(root, token)
+    refining.then(ok => {
+      if (ok && outfits.get(root) === token) dress(root, index, options)
+    })
+  }
   const driver = body.parent
+  removeGuest(root)
   removeHazumi(driver)
   const look = Number.isInteger(index) && styles[index] ? index : 0
   const hat = options.npc && ['cap', 'both'].includes(options.gear)
@@ -420,7 +450,7 @@ export function dress(root, index, options = {}) {
   const height = student ? student.headOffset : profile?.natural ? (male ? -.036 : -.044) : profile?.anime ? (male ? -.036 : -.044)
     : profile?.realistic ? -.026 : profile?.template != null ? -.012 : 0
   for (const part of head.children) {
-    if (!part.isMesh || part === cap) continue
+    if ((!part.isMesh && part.name !== 'FallbackFace') || part === cap) continue
     part.scale.setScalar(scale)
     // Follow the higher student eye line with both rims and nose pads.
     part.position.y = height + (profile?.natural && gear === 1 && part.name === 'Jewellery' ? .009 : 0)
@@ -444,6 +474,9 @@ export function dress(root, index, options = {}) {
     if (profile?.anime && illustration && profile.template === 0) bag.scale.z *= .79
   } else bag.scale.setScalar(1)
   if (profile?.hazumi) equipHazumi(driver, profile)
+  // Walkers have a separate scene root. The studio and Yuquan create
+  // their wrapper around the model after fitting its procedural pose.
+  else if (root !== driver && profile?.guest != null) equipGuest(root, driver, profile)
   if (options.crowd) {
     const key = cut * 2 + Number(!!hat)
     return portraitDetail(head, () => (distantHair[key] ??= hairstyle(new Surface(), cut, hat, styles[cut].hair, true)))

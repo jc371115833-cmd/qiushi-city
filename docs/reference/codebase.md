@@ -49,7 +49,7 @@
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
-| 凌霄机甲 | [穿甲、飞行和双炮](../../game/engine/flight/flightSuit.ts)由七校复用。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区从[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)接入。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
+| 凌霄机甲 | [穿甲、空中回穿和双炮](../../game/engine/flight/flightSuit.ts)由七校复用。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区从[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)接入。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
 | 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)和[旋转展台](../../game/ui/avatar/turntable.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
 | 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`start`、`mode`、`act`、`loop.start`、`paint`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
@@ -128,7 +128,7 @@
 
 **海宁**　[记录簿](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存 `anchor`、`visited`、个人存点 `pin` 和灯影成绩。`best` 依次保存启尔桥、钟楼、惟学书院的最高分。有效成绩为 40 至 100 之间的 4 的倍数，0 表示未完成。仅有效成绩进入履历。旧档落在南门新柱脚或灯杆、分类桶上时，[定位函数](../../game/areas/haining/src/ground.js)只在这两片范围内寻找邻近空地。读档和返回时都检查，记录簿保留原坐标。湖桥映灯的选孔、播放进度、夜色和机位均不写入。遇到未知版本时拒绝覆盖。
 
-**玉泉**　[save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
+**玉泉**　[save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。个人存点写入原记录簿的可选字段 `pin`，只接受校区范围内的水平坐标和有限朝向。实际返回时重新检查落脚点，不保存车辆和高度。
 
 | 键 | 类型与默认值 | 读写入口 |
 | --- | --- | --- |

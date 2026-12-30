@@ -1,5 +1,5 @@
 import {advanceHour,displayHour,phaseAt as worldPhase,phaseHour} from '../../../engine/daylight'
-import {getControlScheme,keyAction,mountShortcut,type ControlScheme,type GameAction} from '../../../engine/controls'
+import {getControlScheme,playAction,type ControlScheme,type GameAction} from '../../../engine/controls'
 import {mountainLooks,type Profile} from '../../../gameplay/profile'
 import {looks} from '../../../engine/avatar/wardrobe.js'
 import type {Game} from './game'
@@ -52,16 +52,16 @@ const commands:Partial<Record<GameAction,string>>={
   interact:'e',mount:'f',missions:'n',perspective:'v',character:'c',map:'m',travel:'travel',
   garage:'garage',how:'h',weather:'settings',photo:'p',reset:'r',escape:'escape',
   hideHud:'hide',full:'full',buildings:'b',pin:'k',view0:'1',view1:'2',view2:'3',jump:' ',
-  wave:'g',kick:'l',punch:'punch',
+  wave:'g',kick:'l',punch:'punch',selfie:'6',life:'life',boost:'boost',item:'item',
 }
 const other:Record<string,string>={
-  Digit6:'6',Enter:'enter',NumpadEnter:'enter',
+  Enter:'enter',NumpadEnter:'enter',
   ArrowLeft:'arrowleft',ArrowRight:'arrowright',ArrowUp:'arrowup',ArrowDown:'arrowdown',
 }
-export function shortcut(code:string,scheme:ControlScheme=getControlScheme(),shift=false){
+export function shortcut(code:string,scheme:ControlScheme=getControlScheme(),shift=false,driving=false){
   // E resolves the actual interaction in act(), including mounts on either layout.
-  if(mountShortcut(code))return 'f'
-  const action=keyAction(code,false,scheme)
-  if(action==='reset'&&(scheme==='legacy'||shift))return 'recall'
+  const action=playAction(code,shift,driving,scheme)
+  if(action==='horn'||action==='rear'||action==='recall')return action
+  if(action==='reset'&&scheme==='legacy')return 'recall'
   return action?commands[action]:Object.hasOwn(other,code)?other[code]:undefined
 }

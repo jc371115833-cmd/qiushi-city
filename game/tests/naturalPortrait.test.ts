@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test,{type TestContext} from 'node:test'
-import {Mesh,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
+import {Mesh,PerspectiveCamera,PointLight,Scene,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {openProfile,usesDuo} from '../gameplay/profile'
-import {animeTemplate,naturalTemplate,template,decodeProfile} from '../platform/identity'
+import {animeTemplate,naturalTemplate,guestTemplate,guestIndex,guestNames,guestFiles,template,decodeProfile} from '../platform/identity'
 import {editPortrait} from '../platform/faceFit'
-import {portraitOptions} from '../ui/portraitMenu'
+import {guestStudents,portraitOptions} from '../ui/portraitMenu'
 import {PlayerVisual} from '../areas/yuquan/src/art/people/playerVisual'
+import {dress,prepareCampusPortraits} from '../engine/avatar/appearance.js'
+import {guestRigOf,prepareGuest} from '../engine/avatar/guests'
+import {createWalker} from '../engine/avatar/walker.js'
+import {createChaseCamera} from '../engine/camera/chase.js'
 
 function storage(){
   const slots=new Map<string,string>()
@@ -17,7 +21,29 @@ function storage(){
   })
 }
 
-test('林川和苏禾复用基础脸编号，日常、原画及旧写实存档保持独立',()=>{
+test('九个整模在七校共享，同性别的不同造型不会相互覆盖',()=>{
+  const options=guestStudents
+  const open=storage()
+  assert.deepEqual(options.map(p=>p.name),guestNames)
+  assert.equal(new Set(guestFiles).size,9)
+  for(const [i,item] of options.entries()){
+    const draft={...guestTemplate(i),name:'新同学'}
+    assert.equal(item.base,draft.base)
+    assert.equal(open('yuquan').sculpt(draft),'ok')
+    for(const campus of ['yuquan','zhoushan','huajiachi','xixi','haining','zhijiang','yiwu']){
+      const state=open(campus)
+      assert.deepEqual(state.portrait,draft)
+      assert.equal(guestIndex(state.portrait),i)
+    }
+    for(const guest of [-1,.5,9,null,'0',draft.base===2?2:0]){
+      assert.equal(decodeProfile(JSON.stringify({...draft,guest}))?.guest,undefined)
+    }
+  }
+  assert.equal(open().sculpt(animeTemplate(1)),'ok')
+  assert.equal(guestIndex(open().portrait),undefined)
+})
+
+test('林川和苏禾保留原始编号，日常、原画及旧写实存档保持独立',()=>{
   const options=portraitOptions(true,false,true)
   assert.deepEqual(options.map(p=>[p.name,p.base]),[['林川',0],['苏禾',2]])
   assert.deepEqual(portraitOptions(true).map(p=>p.name),['明远','书宁'])
@@ -25,6 +51,7 @@ test('林川和苏禾复用基础脸编号，日常、原画及旧写实存档�
   for(const id of [0,1]){
     const saved=naturalTemplate(id)
     assert.equal(saved.base,options[id].base)
+    assert.equal(guestIndex(saved),undefined)
     assert.equal(saved.template,id)
     assert.equal(saved.hair,id===0?4:2)
     assert.ok(saved.natural&&saved.realistic&&!saved.anime)
@@ -88,6 +115,47 @@ function loadAssets(t:TestContext){
     return this.parseAsync(Uint8Array.from(read(path)).buffer,'')
   })
 }
+
+test('同一整模独立驱动漫游与玉泉，骑行、换回日常和迟到的下载都不串模',async t=>{
+  loadAssets(t)
+  const portrait=guestTemplate(0)
+  const walker=createWalker(new Scene(),undefined)
+  const visual=new PlayerVisual()
+  visual.select(3,portrait.base,portrait)
+  await Promise.all([walker.ready,prepareCampusPortraits(portrait),visual.prepare(true)])
+  const actor=visual.create()
+  t.after(()=>actor.dispose())
+  const wear=(p:typeof portrait)=>dress(walker.root,3,{face:p.base,portrait:p})
+  wear(portrait)
+  const rig=guestRigOf(walker.root),hero=guestRigOf(actor.root)
+  assert.ok(rig&&hero&&rig!==hero)
+  const driver=walker.root.getObjectByName('casual-walker')!.parent!
+  assert.equal(driver.visible,false)
+  assert.equal(walker.clone().getObjectByName('CampusGuest'),undefined)
+  const wrist=()=>rig.right.hand.getWorldPosition(new Vector3())
+  const step=(bike?:{phase:number,steer:number,kind:string})=>
+    walker.update(.04,4,0,false,undefined,bike,undefined,undefined,undefined)
+  step()
+  const before=wrist()
+  const camera=new PerspectiveCamera(),fill=new PointLight()
+  const chase=createChaseCamera(camera,[],()=>0,{})
+  const head=driver.getObjectByName('head')!
+  assert.ok(chase.portrait(head,fill,false,rig).equals(rig.faceCenter(new Vector3())))
+  step({phase:1,steer:.2,kind:'bike'})
+  assert.ok(wrist().distanceTo(before)>.08)
+  actor.stride?.(5,.04)
+  actor.pose('ride',.38,1)
+  assert.ok(hero.faceCenter(new Vector3()).toArray().every(Number.isFinite))
+  wear(guestTemplate(7))
+  wear(naturalTemplate(1))
+  assert.ok(await prepareGuest(7))
+  assert.equal(driver.visible,true)
+  assert.equal(walker.root.getObjectByName('CampusGuest'),undefined)
+  const eye=head.getWorldPosition(new Vector3())
+  eye.y+=.046
+  assert.ok(chase.portrait(head,fill,false,guestRigOf(walker.root)).equals(eye))
+  assert.equal(guestRigOf(actor.root),hero)
+})
 
 test('日常角色载入游戏后保留捏脸和蒙皮，切回原画再切回日常不串模型',async t=>{
   const loader=loadAssets(t)

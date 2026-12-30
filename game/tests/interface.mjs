@@ -259,6 +259,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await tap('#touch-bar [data-hud-action=reset]')
         await visible('#hud[data-view="1"]')
         await tap('#touch-bar [data-hud-action=garage]')
+        await tap('[data-local-garage]')
         await visible('#fleetTab[aria-pressed=true]')
         await key('Escape')
         await closed(atlas)
@@ -387,6 +388,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         // A rotated phone must leave all riding actions reachable. A held
         // boost or brake must be released before the next walk starts.
         await key('b')
+        await tap('[data-local-garage]')
         await visible('#fleetTab[aria-pressed=true]')
         await at('#fleet button[data-status=单车]').first().tap()
         await tap('#map-box [data-act=travel]')

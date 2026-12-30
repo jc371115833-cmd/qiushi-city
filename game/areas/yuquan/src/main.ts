@@ -1,4 +1,7 @@
 import './ui/styles/style.css'
+import {createFootKit} from '../../../ui/roaming/footKit.js'
+import {groundY} from './world/relief'
+import {PLACES} from './world/places'
 import {chooseView,preferredView} from '../../../engine/camera/views'
 import './ui/styles/panels.css'
 import './ui/styles/guide.css'
@@ -39,6 +42,7 @@ import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
 import {GameLoop,type SceneFrame} from '../../../engine/timing'
+import {prepareProfileGuest} from '../../../engine/avatar/guests'
 import {openProfile,type Profile} from '../../../gameplay/profile'
 import {arrival} from '../../../gameplay/travel'
 import type {WorldTab} from '../../../ui/world'
@@ -85,7 +89,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(options.quality==='high')options.quality='auto'
   }
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
+  const guestReady=prepareProfileGuest(profile.portrait)
   const city=await createCity(canvas,options.quality,progress)
+  if(guestReady)await Promise.all([guestReady,city.avatar.prepare(true)])
   if(loop.stopped||el('load').classList.contains('error'))return
   const {renderer,camera}=city
   const journal=openJournal()
@@ -111,6 +117,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const life=new LifePanel(g,city,()=>{input.clear();loop.reset();look=false},openPhoto,
     ()=>profile.state.portrait?.name||'新同学')
   const mode=()=>panel.current||life.open?'panel':home()?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
+  const footKit=createFootKit({
+    scene:city.scene,floor:groundY,spots:PLACES.slice(1,10).map(p=>[p.x,p.z]),native:true,
+    allowed:()=>mode()==='game'&&!rig.selfie&&g.canThrowPlane&&!g.park.charge,
+  })
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()},()=>!!life.action)
   const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
@@ -155,6 +165,13 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
       abandon:()=>g.active?'出发将放弃本次「'+g.active.job.title+'」，已完成的成绩会保留。':
         g.parcels||g.hike.running||g.lockedIn?'出发将结束当前活动。':undefined,
       map:()=>localPanel('map'),tasks:()=>localPanel('missions'),garage:()=>localPanel('garage'),
+      recallKey:()=> 'Shift+R',spot:act,story:()=>{life.command('life');events()},
+      borrow(kind){
+        if(g.p.ride)return g.toast('请先下车')
+        input.clear()
+        g.summon(kind)
+        events()
+      },
       settings:()=>localPanel('settings'),help:()=>localPanel('how'),
     },
   })
@@ -215,6 +232,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   function goHome(travelling:boolean){
     el('hud').classList.remove('hud-off')
     const hadConcert=!!g.concert,hadWave=!!g.wave,wasFlying=!!g.aerial
+    rig.endSelfie()
     g.returnToTitle()
     // returnToTitle clears events. Retire the mini-game overlays here so
     // restoring this page via browser Back cannot leave stale touch targets.
@@ -315,13 +333,19 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(!ready||worldMenu.active)return
     const state=mode()
     if(life.open){life.command(name);events();return}
+    if(name==='boost'){footKit.activate();return}
+    if(state==='game'&&g.suit.active&&(name==='life'||name==='selfie'))return
+    if(state==='game'&&rig.selfie&&!['photo','hideHud','full'].includes(name)){
+      rig.endSelfie()
+      if(name==='selfie'||name==='escape')return
+    }
     if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','settings','progress','how'].includes(panel.current!))){
       if(panel.current==='pause'||panel.current==='map')panel.close()
       handbook(name.slice(6) as WorldTab);return
     }
     if(state==='title'&&name==='character'){handbook('character');return}
     if(state==='concert'&&name!=='full'){concert.command(name);events();return}
-    if(!name.startsWith('orient.')&&!['mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
+    if(!name.startsWith('orient.')&&!['suit','mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
     if(name==='full'){
       void display.toggleFullscreen().catch(()=>hint('可在浏览器菜单切换全屏'))
       return
@@ -329,7 +353,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(state==='wave'){wave.command(name);events();return}
     if(state==='drone'||state==='airAlbum'){flight.command(name);events();return}
     if(state==='panel'){
-      if(name==='life'&&panel.current==='pause'){panel.close();life.command(name);events();return}
+      if(name==='life'&&panel.current==='pause'){panel.close();handbook('journal');events();return}
       if(name==='cargoSave'&&panel.cargoResult){cargoCard.save(panel.cargoResult);return}
       if(name==='rollSave'&&panel.hillResult){hillCard.save(panel.hillResult);return}
       if(name==='groupSave'){graduation?.save();return}
@@ -396,8 +420,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(name==='escape'&&el('hud').classList.contains('hud-off'))el('hud').classList.remove('hud-off')
     else if(name==='escape'||name==='pause'){session.pause();panel.open('pause')}
     else if(g.active?.meetup?.greeting)return
-    else if(name==='life'||name==='interact'&&life.action)life.command(name)
-    else if(['map','missions','garage','how','settings','progress'].includes(name))panel.open(name as Tab)
+    else if(name==='life')handbook('journal')
+    else if(name==='interact'&&life.action)life.command(name)
+    else if(name==='garage')handbook('garage')
+    else if(['map','missions','how','settings','progress'].includes(name))panel.open(name as Tab)
     else if(name==='character')handbook('character')
     else if(name==='travel')handbook('travel')
     else if(name==='hideHud')el('hud').classList.toggle('hud-off')
@@ -405,9 +431,17 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
       panel.open('map')
       el('buildingTab')?.click()
     }
+    else if(name==='selfie'){
+      if(!g.canGesture)return hint('请先回到室外步行状态')
+      input.clear();look=false
+      rig.startSelfie()
+      if(document.pointerLockElement===canvas)document.exitPointerLock()
+    }
     else if(name==='photo')openPhoto()
     else if(name==='bookFloors')g.books.openLift()
     else if(name==='bookGuide')panel.showLibrary(g.books.active?'progress':'guide')
+    else if(name==='pin')g.pinSpot()
+    else if(name==='recall'){if(g.recallSpot())input.clear()}
     else if(name==='reset')g.rescue()
     else if(name==='dance')g.emote()
     else if(name==='mount')g.toggleRide()
@@ -467,7 +501,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
-      rig.update(live==='panel'?0:dt,look)
+      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieHeight():undefined)
     }
     const frozen=live==='panel'||photo.album||flight.reviewing
     const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)
@@ -547,7 +581,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
       if(playing)input.look(dt)
     },
     update(step){
+      if(rig.selfie&&!g.canGesture)rig.endSelfie()
       const ctrl=input.sample();look=ctrl.look&&!g.suit.active
+      ctrl.dash=footKit.update(step,g.p,rig.yaw,!ctrl.aim,Math.hypot(ctrl.x,ctrl.forward)>.04)
       if(g.seminar.round)defense.control(ctrl)
       g.tick(step,ctrl)
       if(g.events.length)events()

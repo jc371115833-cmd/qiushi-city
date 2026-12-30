@@ -1,6 +1,6 @@
 import './welcome.css'
 import './studio.css'
-import {animeTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
+import {animeTemplate,guestTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
 import {lastArea} from '../../../../gameplay/travel'
 import {readLocal} from '../../../../platform/storage'
 import {openProfile,hasWardrobe,type Profile} from '../../../../gameplay/profile'
@@ -8,6 +8,7 @@ import {graphics,qualityLabels,setGraphics,type Graphics,skies,type Climate} fro
 import {destinations,type Link} from './directory'
 import {icon} from './symbols'
 import {studio} from '../../../../ui/avatar/studio'
+import {bindScopedKeys} from '../../../../platform/gameKeys'
 import {enterGameFullscreen,exitGameFullscreen} from '../../../../platform/gameScreen'
 import zhijiang from '../../../../assets/gallery/zhijiang.jpg'
 import yiwu from '../../../../assets/gallery/yiwu.jpg'
@@ -168,7 +169,10 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   }
   function route(){
     destroy?.();destroy=undefined
-    const page=location.hash.slice(1)
+    const url=new URL(location.href)
+    const student=url.searchParams.get('student')
+    const guest=student&&/^guest[0-8]$/.test(student)?Number(student.slice(5)):undefined
+    const page=location.hash.slice(1)||(guest===undefined?'':'studio')
     if(!page||page.startsWith('play?')){location.reload();return}
     const which=cards.find(c=>'campuses/'+c.id===page)
     if(page==='studio'){
@@ -178,16 +182,16 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       find('#q-settings').hidden=true
       // A direct link previews a template once. Saving is still explicit,
       // and returning from a campus must restore the edited character.
-      const url=new URL(location.href)
-      const student=url.searchParams.get('student')
       let preview
-      if(student==='hazumi'&&!offline)preview=hazumiTemplate()
+      if(guest!==undefined&&!offline)preview=guestTemplate(guest)
+      else if(student==='hazumi'&&!offline)preview=hazumiTemplate()
       else if(student==='linchuan'||student==='suhe'){
         preview=naturalTemplate(student==='linchuan'?0:1)
       }else if(student==='mingyuan'||student==='shuning'){
         preview=animeTemplate(student==='mingyuan'?0:1)
       }
-      if(preview){
+      if(preview||guest!==undefined){
+        url.hash='studio'
         url.searchParams.delete('student')
         history.replaceState(history.state,'',url)
       }
@@ -199,7 +203,8 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         location.hash='campuses'
         return result
       },shared.look,undefined,false,preview??(!returning()?(offline?animeTemplate(0):hazumiTemplate()):undefined))
-      if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
+      if(offline&&(guest!==undefined||shared.portrait?.guest!==undefined))find('#q-warning').textContent='整套角色仅在网页版提供，原存档会保留到你主动保存。'
+      else if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
       else if(shared.state.portrait&&!shared.state.portrait.anime&&!shared.state.portrait.natural)find('#q-warning').textContent='已保留旧角色，确认后才会保存修改。'
     }else if(page==='campuses')select()
     else if(which&&(which.id==='yuquan'||!which.href))preview(which)
@@ -226,7 +231,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   })
   window.addEventListener('hashchange',route,{signal})
   window.addEventListener('pageshow',e=>{if(e.persisted){shared.refresh();mode=graphics();route()}},{signal})
-  window.addEventListener('keydown',e=>{
+  bindScopedKeys(()=>root.isConnected,e=>{
     if(e.key==='Escape'&&exitGameFullscreen()){e.preventDefault();return}
     if(root.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing||e.repeat)return
     if(e.key==='Escape'){root.querySelector<HTMLAnchorElement>('.q-back')?.click()}

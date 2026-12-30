@@ -1,5 +1,5 @@
 export const WALK = {
-  speed: 4.84, sprint: 8.24, turn: 14.2, slopeSpan: 1.24,
+  speed: 4.84, sprint: 8.24, dash: 15.5, indoor: 3, turn: 14.2, slopeSpan: 1.24,
   jumpImpulse: 5.96, gravity: 15.8, jumpLock: 0.23, settle: 0.2,
 } as const
 
@@ -31,12 +31,12 @@ export function jumpRise(velocity: number, dt: number) {
 export function walkStep(
   vx: number, vz: number, x: number, forward: number, yaw: number,
   fast: boolean, airborne: boolean, dt: number,
-  slope?: (dir: number) => number, scale = 1,
+  slope?: (dir: number) => number, scale = 1, dash = false,
 ) {
   const input = Math.min(1, Math.hypot(x, forward))
   const dir = yaw + Math.atan2(x, forward)
-  const hill = slope && !airborne && input > .01 ? slope(dir) : 0
-  const maxSpeed = walkSpeed(fast, hill) * scale
+  const hill = !dash && slope && !airborne && input > .01 ? slope(dir) : 0
+  const maxSpeed = dash ? WALK.dash : walkSpeed(fast, hill) * scale
   const speed = input * maxSpeed
   const blend = strideBlend(input, airborne, dt)
   vx += (Math.sin(dir) * speed - vx) * blend

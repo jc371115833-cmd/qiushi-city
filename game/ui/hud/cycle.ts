@@ -1,7 +1,7 @@
 import { icon } from '../icons'
 
 type Options = { tr?: (zh: string, en: string) => string }
-type Bicycle = { speed: number; cycle?: { boost: number; sliding?: boolean; boosting?: boolean } | null }
+type Bicycle = { speed: number; boost?: number; cycle?: { boost: number; sliding?: boolean; boosting?: boolean } | null }
 
 export function cycleGear(bike: Bicycle) {
   return bike.speed < -0.44 ? 'R' : bike.cycle?.sliding ? 'DRIFT' : bike.cycle?.boosting ? 'BOOST' : ''
@@ -32,7 +32,7 @@ export function cycleGauge(hud: HTMLElement, run: HTMLElement, status: HTMLEleme
       labels()
     }
     if (!bike) return
-    const amount = Math.ceil((bike.cycle?.boost ?? 100) * bars.length / 100)
+    const amount = Math.ceil((bike.cycle?.boost ?? bike.boost ?? 100) * bars.length / 100)
     if (segments === amount) return
     segments = amount
     bars.forEach((bar, i) => bar.classList.toggle('on', i < amount))

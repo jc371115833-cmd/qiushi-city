@@ -8,7 +8,7 @@ import {type BikeBook,validBikeBook} from './activities/sports/cycling'
 import {validGig,type Results} from './activities/concert/encore'
 import {patterns,count as pendulums} from './activities/study/pendulum'
 import {specials} from './activities/dining/seasons'
-import {PHOTOS,PLACES,SEALS,CATS} from './world/places'
+import {LIMIT,PHOTOS,PLACES,SEALS,CATS} from './world/places'
 import {flavors} from './activities/delivery/errands'
 import {type Weather,type Quality,isWeather,isQuality} from './environment'
 import {totalPages} from './activities/sports/downhill'
@@ -20,6 +20,7 @@ import {achievements} from './progress'
 export type RecordBook=Partial<Record<JobId,{time:number,best:number,medal:number,count:number}>>
 export interface Journal {
   life:Life
+  pin?:{x:number,z:number,yaw:number}
   score:number
   jobs:RecordBook
   seals:number[]
@@ -102,6 +103,10 @@ function replay(v:unknown,seconds:number):number[][]{
 }
 function journal(data:Fields,j:Journal){
   j.life=restoreLife(data.life)
+  const pin=data.pin
+  if(object(pin)&&valid(pin.x,LIMIT.left,LIMIT.right)&&valid(pin.z,LIMIT.back,LIMIT.front)&&valid(pin.yaw,-Number.MAX_SAFE_INTEGER)){
+    j.pin={x:pin.x,z:pin.z,yaw:pin.yaw}
+  }
   for(const name of ['score','jumps','bestCombo','escaped','goals','lunchBest','eagleBest','hoopsBest','talk'] as const)
     j[name]=integer(data[name])
   for(const name of ['km','longJump','topSpeed','hikeBest','hours','parcelBest'] as const){

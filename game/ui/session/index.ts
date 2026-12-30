@@ -9,7 +9,7 @@ interface CampusHooks extends PlayHooks {
   area: string
   /** Supplying a local audio bus also takes ownership of the weather mix. */
   silence?(paused: boolean): void
-  world: Pick<WorldHooks, 'blocked' | 'abandon' | 'map' | 'garage' | 'tasks' | 'settings' | 'help' | 'recallKey' | 'anchor' | 'explore' | 'english' | 'applyPortrait'>
+  world: Pick<WorldHooks, 'blocked' | 'abandon' | 'map' | 'garage' | 'borrow' | 'story' | 'spot' | 'tasks' | 'settings' | 'help' | 'recallKey' | 'anchor' | 'explore' | 'english' | 'applyPortrait'>
 }
 
 /** Bind the world's shared actions once. Only the destination scene can place

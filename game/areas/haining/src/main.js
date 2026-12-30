@@ -2,14 +2,14 @@ import { reportCampusError } from '../../../platform/recovery'
 import { chooseView, preferredView } from '../../../engine/camera/views'
 import * as T from 'three'
 import { createWalker } from '../../../engine/avatar/walker.js'
-import { loadPortraits } from '../../../engine/avatar/faces.js'
+import { prepareCampusPortraits } from '../../../engine/avatar/appearance.js'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
 import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
 import { keyLabel } from '../../../engine/controls.ts'
 import { personalName } from '../../../engine/physics/wheels.ts'
 import { openProfile } from '../../../gameplay/profile.ts'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
-import { focusGame } from '../../../platform/gameKeys.ts'
+import { bindScopedKeys, focusGame } from '../../../platform/gameKeys.ts'
 import { RenderPace } from '../../../platform/renderPace.ts'
 import { bindHome, refreshHome, consumeResume, createMuteToggle } from '../../../ui/menu/home'
 import { createPauseDialog } from '../../../ui/pause'
@@ -20,6 +20,7 @@ import { createRoamingPhoto } from '../../../ui/photo/roaming'
 import { photoStops } from './navigation.js'
 import { campusDay } from '../../../ui/roaming/day.js'
 import { buildCampus, metres } from './model.js'
+import { createFootKit } from '../../../ui/roaming/footKit.js'
 import { createRoamingFlight } from '../../../ui/roaming/flight.js'
 import { buildGround, campusAirspace } from './ground.js'
 import { createRoutes } from './routes.js'
@@ -34,7 +35,7 @@ import { survey } from './camera.js'
 import { visitor } from './player.js'
 import { controls } from './input.js'
 import { campusMap } from './map.js'
-import { panels } from './panels.js'
+import { panels, recallKey } from './panels.js'
 import { $, shell, notify, hud } from './hud.js'
 import './style.css'
 
@@ -69,7 +70,7 @@ async function start() {
   const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
   const journal = openBook(ground), { book } = journal
   const walker = createWalker(scene)
-  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, loadPortraits(!!profile.state.portrait?.anime)])
+  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, prepareCampusPortraits(profile.portrait)])
   await sceneryReady()
   if (loop.stopped || document.documentElement.classList.contains('failed')) return loop.stop()
 
@@ -201,7 +202,8 @@ async function start() {
   }
   function action(id, view) {
     if (flight.intercept(id) || flight.active && ['survey', 'show', 'view2'].includes(id)) return
-    if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin'].includes(id)) return notify(player.patrol.blocked())
+    if (id === 'reset' && profile.state.keys === 'legacy') id = 'recall'
+    if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin', 'recall'].includes(id)) return notify(player.patrol.blocked())
     if (id.startsWith('world.')) return world(id.slice(6))
     switch (id) {
       case 'start': return begin(byId(book.anchor))
@@ -224,8 +226,11 @@ async function start() {
         if (hidden) { hidden = false; $('#hud').hidden = false; return }
         freeze()
         return pause.open()
+      case 'boost': return kit.activate()
+      case 'item': return kit.launch()
+      case 'life': return world('journal')
       case 'missions': return ui.journal()
-      case 'garage': return map.show(undefined, 'fleet')
+      case 'garage': return world('garage')
       case 'buildings': return map.show(undefined, 'building')
       case 'map': return map.show()
       case 'wave': case 'punch': case 'kick':
@@ -268,9 +273,16 @@ async function start() {
       case 'pin': {
         if (player.bike || player.leap.airborne) return notify('下车站稳后再记下位置。')
         book.pin = { x: player.x, z: player.z, yaw: player.yaw }
-        return notify(saveWarning(journal.save()) || '已记下位置 · ' + keyLabel('reset') + ' 返回')
+        return notify(saveWarning(journal.save()) || '已记下位置 · ' + recallKey() + ' 返回')
       }
-      case 'reset': return go(book.pin ?? byId(book.anchor))
+      case 'reset':
+        player.recover()
+        previousHud = -1
+        return
+      case 'recall':
+        if (!book.pin && profile.state.keys !== 'legacy') return notify('还没有可用的存点 · 步行时按 ' + keyLabel('pin') + ' 保存')
+        input.clear()
+        return go(book.pin ?? byId(book.anchor))
       case 'hideHud':
         hidden = !hidden
         $('#hud').hidden = hidden
@@ -295,6 +307,14 @@ async function start() {
       return player.yaw
     },
   })
+  const kit = createFootKit({
+    scene,
+    floor: (x, z) => ground.height(x / metres, z / metres) * metres,
+    spots: places.slice(1).map(point => [point.x * metres, point.z * metres]),
+    passable: point => ground.can(point.x / metres, point.z / metres),
+    allowed: () => !flight.active && player.view !== 2 && !player.bike && !player.portrait &&
+      !player.patrol.stopped && !player.attacking && !player.leap.airborne && !lake.show.active && !surveyor.active && !photo.active,
+  })
   const ui = panels({ player, book, pause: freeze, action, go, choose, finish, preview: (point) => map.show(point) })
   const map = campusMap({ area, scene, ground, model, player, book, open: ui.open, close: ui.close, travel: go, action })
   const session = createSession({
@@ -304,7 +324,13 @@ async function start() {
       blocked: () => player.patrol.blocked(),
       applyPortrait: player.avatar,
       map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
-      anchor: ui.setup, help: ui.guide, recallKey: scheme => keyLabel('reset', scheme),
+      borrow(kind) {
+        if (flight.active || player.view === 2) return notify('请先回到地面并退出机甲或航拍')
+        input.clear()
+        player.mount(kind)
+        update()
+      },
+      anchor: ui.setup, help: ui.guide, recallKey, spot: action,
     },
   })
   const { menu, playing, open: world } = session
@@ -317,11 +343,11 @@ async function start() {
     resized = true
     if (!playing()) titleControls()
   })
-  document.addEventListener('keydown', (e) => {
-    if (!surveyor.active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+  bindScopedKeys(() => surveyor.active, (e) => {
+    if (e.repeat) return
     if (e.key === 'Escape') { e.preventDefault(); surveyor.close() }
     if (e.code === 'KeyU') $('#camera-nav').hidden = !$('#camera-nav').hidden
-  })
+  }, {}, document)
   function suspend() {
     if (!playing() || menu.active) return
     report(journal.save())
@@ -404,7 +430,10 @@ async function start() {
       const axes = input.read(step)
       if (flight.step(step, elapsed, true, axes, axes.fast, player.yaw, player.pitch, player.view, player.distance)) {
         player.pilot(step, flight.p.yaw)
-      } else player.tick(step, axes)
+      } else {
+        axes.dash = kit.update(step, walker.root.position, player.yaw, true, Math.hypot(axes.x, axes.forward) > .04)
+        player.tick(step, axes)
+      }
     },
     render({ playing, stamp, dt }, steps) {
       if (photo.active) photo.frame(renderPhoto, resized, dt)

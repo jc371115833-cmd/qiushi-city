@@ -62,14 +62,30 @@ export class CameraRig{
   private smoothFollow=new T.Vector3()
   private distance=5
   private restore={yaw:0,pitch:.16}
+  private beforeSelfie?:{yaw:number,pitch:number}
+  get selfie(){return !!this.beforeSelfie}
   private rcLens=new RCLens()
   constructor(public city:City,public game:Game){}
+  startSelfie(){
+    if(this.selfie||this.photo)return
+    this.beforeSelfie={yaw:this.yaw,pitch:this.pitch}
+    this.yaw=wrap(this.game.p.yaw+PI+.14)
+    this.pitch=.055
+    this.photoFov=41
+    this.photoZoom=.294
+    this.initial=true
+  }
+  endSelfie(){
+    const before=this.beforeSelfie
+    if(before)this.snap(before.yaw,before.pitch)
+  }
   snap(yaw:number,pitch=.165){
+    this.beforeSelfie=undefined
     this.yaw=yaw;this.pitch=pitch;this.initial=true;this.manual=0
     this.arrivalTilt=pitch<0
   }
   rotate(dx:number,dy:number){
-    const scale=this.photo?photoTurnRate(this.photoFov,this.game.options.sensitivity):.0043*this.game.options.sensitivity
+    const scale=this.photo||this.selfie?photoTurnRate(this.photoFov,this.game.options.sensitivity):.0043*this.game.options.sensitivity
     this.yaw=wrap(this.yaw+dx*scale)
     this.pitch=clamp(this.pitch+dy*scale,this.photo?-1.163:-.58,1.25)
     this.manual=2.02;this.arrivalTilt=false
@@ -77,10 +93,13 @@ export class CameraRig{
   scroll(delta:number){
     if(!delta)return
     const f=Math.sign(delta)
-    if(this.photo)this.photoFov=changeLens(this.photoFov,this.city.camera.aspect,f,this.game.longLens)
+    if(this.selfie)this.photoFov=clamp(this.photoFov+f*4,24,68)
+    else if(this.photo)this.photoFov=changeLens(this.photoFov,this.city.camera.aspect,f,this.game.longLens)
     else this.zoom=clamp(this.zoom+f*.109,.64,1.77)
   }
   openPhoto(blossom=false){
+    if(this.selfie&&!blossom){this.photo=true;return}
+    this.endSelfie()
     this.restore={yaw:this.yaw,pitch:this.pitch}
     this.photo=true;this.photoFov=54;this.photoZoom=1.24;this.hidden=false
     const g=this.game.goal,p=this.game.p
@@ -108,9 +127,10 @@ export class CameraRig{
   }
   closePhoto(){
     this.photo=false;this.hidden=false;this.portrait=null
-    this.snap(this.restore.yaw,this.restore.pitch)
+    if(!this.selfie)this.snap(this.restore.yaw,this.restore.pitch)
   }
   framed(){
+    if(this.selfie)return -1
     if(this.portrait)return blossomShot
     const {camera,world}=this.city
     const goal=this.game.goal
@@ -148,8 +168,8 @@ export class CameraRig{
     c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=true
   }
-  update(dt:number,lookBack=false){
-    const {camera,world}=this.city,p=this.game.p,photo=this.photo
+  update(dt:number,lookBack=false,selfieHeight=1.47){
+    const {camera,world}=this.city,p=this.game.p,photo=this.photo||this.selfie
     this.seated=false
     if(this.game.rc.open){
       this.rcLens.aim(camera,this.game,dt,lookBack)
@@ -269,13 +289,14 @@ export class CameraRig{
     // begins inside the dining collision box and collapses onto the chair.
     const dining=!photo&&!!this.game.canteen.place
     const basin=photo?-1:poolAudience(p)
-    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
+    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+(this.selfie?selfieHeight:1.47):flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
     const offset=dining?(first?.043:this.game.canteen.focus):first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
     let shift=photo&&!this.hidden?-Math.min(2.32,camera.aspect*1.22)*Math.min(1,this.photoZoom)*Math.min(1,this.photoFov/52):0
     // Look over the seated player's shoulder without hitting the bench back.
     if(suit.active&&!first&&!photo)shift=Math.min(.64+.62*suit.aim+.24*suit.boost,.34+camera.aspect*.54)*suit.fit
     if(basin>=0&&!first)shift=Math.min(.976,camera.aspect*.789)
+    if(this.selfie)shift=0
     if(this.portrait)shift*=camera.aspect<.9?.19:.715
     const angle=dining||(ride||flight)&&!suit.active&&!photo&&!descent?p.yaw:this.yaw
     let ahead=move(p,angle,offset,shift)
@@ -363,6 +384,7 @@ export class CameraRig{
     this.initial=false
   }
   hideHero(){
+    if(this.selfie)return this.hidden
     if(!this.photo&&this.game.active?.meetup?.greeting)return false
     if(this.game.swim)return true
     return this.game.rc.open?dist(this.game.p,this.city.camera.position)<.82:this.game.seminar.round?this.game.seminar.round.flying||this.game.seminar.round.phase==='land':this.game.hoops?false:this.photo?this.hidden:this.game.cameraMode===2||this.distance<1.45

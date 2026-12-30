@@ -74,10 +74,6 @@
 #indoor button:is(.hostAction, [aria-pressed=true]) { color: var(--qs-ink); background: var(--qs-yellow) }
 #indoor button:is(.hostAction, [aria-pressed=true]) kbd { background: var(--qs-ink); color: var(--qs-paper); border-color: transparent }
 
-#boost { bottom: calc(var(--safe-b) + 86px); font-variant-numeric: tabular-nums; touch-action: manipulation }
-#boost svg { color: var(--qs-yellow) }
-#boost:disabled { cursor: default }
-#boost:disabled kbd { display: none }
 #brake {
   width: auto;
   height: auto;
@@ -89,17 +85,6 @@
 .touch #osm span { display: none }
 @container (max-height: 596px) or (orientation: portrait) {
   #osm span { display: none }
-}
-@container (max-width: 850px) {
-  #boost { bottom: calc(var(--safe-b) + 172px) }
-}
-.touch #boost {
-  bottom: calc(var(--safe-b) + var(--t) * 1.45);
-  right: calc(var(--safe-r) + var(--t) * 1.44);
-  padding: 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  gap: 4px;
 }
 .touch #brake {
   bottom: var(--safe-b);
@@ -122,7 +107,6 @@
 @container (orientation: portrait) {
   #toast { top: 32%; font-size: 12px }
   #hostPin { font-size: 11px }
-  .touch #boost { font-size: 11px; padding: 9px 7px }
 }
 @container (max-width: 360px) {
   #hostPin { padding-right: 6px; font-size: 10px }

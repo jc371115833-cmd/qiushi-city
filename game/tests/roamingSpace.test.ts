@@ -99,8 +99,14 @@ test('a solid excluded from walking can be overflown, but never used for landing
   p.vx=20
   world.move(p,.25)
   assert.ok(Math.abs(p.x)<.01)
+  // Hover above the roof before ejecting. A moving pilot now carries enough
+  // momentum to clear this roof without the obstruction guide.
+  const moving={...p}
+  p.vx=0
   assert.ok(land(world,p))
   assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))>3)
+  assert.equal(land(world,moving),false)
+  assert.ok(moving.x>3.38&&moving.x<6)
   p.x=5;p.y=10;p.vx=20
   world.move(p,.25)
   assert.ok(p.x<6)
@@ -166,5 +172,59 @@ test('the standing camera has an unobstructed eight-metre aim point at each gate
     assert.equal(world.ceiling(x,z,1.6,5),Infinity)
     p.y=20
     assert.equal(land(world,p),false)
+  }
+})
+
+test('G cancels an obstructed landing and holds the same position above the rooftop',()=>{
+  const world=createFlightSpace({...flat,colliders:[rect(0,0,10,10,8)]})
+  const p=player(0,8.1,0)
+  p.vy=-12
+  world.move(p,1/30)
+  assert.ok(world.guiding)
+  const start={x:p.x,z:p.z}
+  for(let i=0;i<25;i++){
+    p.vy=-8
+    world.move(p,1/30,true)
+    assert.ok(!world.guiding&&!p.grounded&&p.gliding)
+    assert.ok(p.y>=8&&p.y<=8.1)
+    assert.deepEqual({x:p.x,z:p.z},start)
+  }
+  p.vy=5
+  world.move(p,1/30)
+  assert.ok(!world.guiding&&p.y>8.1)
+})
+
+test('空中卸甲后能在半途或完全脱离时回穿，恢复飞行后仍可再次落地',()=>{
+  for(const hz of [20,60,120])for(const delay of [.18,.67]){
+    const world=createFlightSpace({...flat,colliders:[]})
+    const p=player(0,20,0)
+    const suit=new FlightSuit({world,p,groundY:world.groundY,available:()=>true,blocked:()=>false,
+      sfx(){},send(){},toast(){}})
+    const input={yaw:0,pitch:0,forward:0,x:0,fast:false,jump:false,brake:false,look:false,
+      aim:false,release:false,chest:false,chestRelease:false}
+    function tick(){
+      const dt=1/hz
+      const c=suit.control(input,dt)
+      if(!suit.airborne)return
+      suit.steer(p,c,dt)
+      world.move(p,dt,suit.recovering)
+      suit.height=p.y-world.groundY(p.x,p.z)
+      suit.afterDrive()
+    }
+    suit.phase='fly';p.vx=10
+    suit.toggle()
+    for(let i=0;i<hz*delay;i++)tick()
+    assert.equal(suit.phase,delay<.48?'shed':'fall')
+    const {x,z}=p,coverage=suit.fit
+    suit.rearm()
+    assert.ok(suit.recovering&&!p.grounded)
+    assert.equal(suit.fit,coverage)
+    for(let i=0;i<2*hz;i++)tick()
+    assert.equal(suit.phase,'fly')
+    assert.ok(p.y>20&&!p.grounded)
+    assert.deepEqual([p.x,p.z],[x,z])
+    suit.toggle()
+    for(let i=0;i<5*hz;i++)tick()
+    assert.ok(!suit.active&&p.grounded&&!p.gliding)
   }
 })

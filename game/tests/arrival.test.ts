@@ -58,8 +58,17 @@ test('跟随相机只受同层障碍约束，切换人像、骑行和航拍时�
   walls[0].low = false
   view.aim(frame)
   assert.ok(camera.position.z < 1)
-  view.aim({ ...frame, vehicle: { bike: true }, mode: 1 })
-  assert.deepEqual(camera.position.toArray(), [0, 1.61, -.1])
+  for (const [kind, expected] of [
+    ['bike', [0, 1.636, .272]], ['scooter', [0, 1.531, .212]], ['board', [.09, 1.723, -.244]],
+  ] as const) {
+    const vehicle = { bike: true, kind }
+    view.aim({ ...frame, vehicle, mode: 1 })
+    assert(camera.position.distanceTo(new Vector3(...expected)) < 1e-8)
+    view.aim({ ...frame, vehicle, mode: 1, yaw: Math.PI, c: -1 })
+    assert(camera.position.z > .47 && camera.getWorldDirection(new Vector3()).z > .99)
+  }
+  view.aim({ ...frame, vehicle: { type: 'm4', model: { h: 1.397, d: 4.801 } }, mode: 1, yaw: Math.PI, c: -1 })
+  assert(camera.position.z > 2 && camera.position.y > 1.397)
   view.aim({ ...frame, mode: 2, pitch: -Math.PI / 2 })
   assert.ok(camera.position.distanceTo(new Vector3(13, 500, 25)) < .0001)
   const portrait = { ...frame, selfie: {orbit: 0, tilt: 0, height: .5} }

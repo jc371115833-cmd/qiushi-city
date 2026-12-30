@@ -1,7 +1,7 @@
 import {RecoveryTrail} from '../../../engine/physics/recovery'
 import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
 import {createJump} from '../../../engine/physics/jump.js'
-import {createInteraction,type Gesture} from '../../../gameplay/interaction'
+import {createInteraction,striking,type Gesture} from '../../../gameplay/interaction'
 import {Classmates} from './classmates'
 import type {mountainPatrol} from './patrol'
 import {PERSONAL_RANGE,parkPersonal,personalKind,ridePersonal,type PersonalKind,type PersonalState} from '../../../engine/physics/wheels'
@@ -19,7 +19,7 @@ import {desk} from './screening'
 import type {Cinema} from './cinema'
 import type {Voyage} from './voyage'
 
-export type Input={forward:number,right:number,run:boolean,brake?:boolean}
+export type Input={forward:number,right:number,run:boolean,brake?:boolean,dash?:boolean}
 export function parcelPosts(b:Building){
   return [-1,1].flatMap(s=>[
     {x:b.x+s*5.47,z:b.z+1,w:.19,d:.33,h:3.11},
@@ -90,6 +90,7 @@ export class Game{
     this.flight=value===3?new Flight(this):undefined
   }
   glance=0
+  rear=false
   get firstPerson(){return this.view===2}
   set firstPerson(on:boolean){this.view=on?2:1}
   lens?:Subject
@@ -120,6 +121,7 @@ export class Game{
     if(this.patrol?.stopped||this.room||this.inVehicle||this.flight||this.lens||this.film||this.voyage||this.leap.airborne)return false
     this.classmates.step(0,this)
     if(!this.interaction.begin(kind,this.yaw))return false
+    if(striking(this.interaction.action))this.vx=this.vz=this.speed=0
     this.facing=this.interaction.action!.angle
     return true
   }
@@ -200,6 +202,7 @@ export class Game{
     return !this.inVehicle&&!!station&&this.reached(station,5)
   }
   clearStride(){
+    this.rear=false
     this.interaction.cancel()
     this.vx=this.vz=0
     this.flight?.clear()
@@ -311,6 +314,7 @@ export class Game{
     const bike=this.bikes[i]
     this.riding=i;this.x=bike.x;this.z=bike.z;this.facing=bike.yaw=this.yaw
     this.resetMotion()
+    this.cycle.boost=100
     return 'bike'
   }
   enter(){
@@ -342,7 +346,11 @@ export class Game{
     return true
   }
   jump(){
-    if(!this.patrol?.stopped&&!this.inVehicle&&!this.room&&!this.interaction.action)return this.leap.launch(this.height,false)
+    if(!this.patrol?.stopped&&!this.inVehicle&&!this.room&&!striking(this.interaction.action)){
+      if(!this.leap.launch(this.height,false))return false
+      this.interaction.cancel()
+      return true
+    }
     return false
   }
   startTour(){
@@ -384,7 +392,7 @@ export class Game{
     }
     if(this.tour){
       const ride=this.tour
-      ride.step(dt,forward,right,run,brake)
+      ride.step(dt,forward,right,run,brake,wet)
       this.x=ride.x;this.z=ride.z;this.speed=ride.speed
       this.facing=ride.yaw
       const offset=this.facing-this.yaw
@@ -407,13 +415,13 @@ export class Game{
       const offset=this.facing-this.yaw
       if(!this.glance)this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*Math.abs(this.speed))
       dx=bike.vx*dt;dz=bike.vz*dt
-    }else if(action&&action.kind!=='wave'){
+    }else if(action&&striking(action)){
       this.vx=this.vz=0
       this.facing=action.angle
       dx=Math.sin(action.angle)*action.advance;dz=-Math.cos(action.angle)*action.advance
     }else{
       const stride=walkStep(this.vx,this.vz,right,forward,this.yaw,run&&!this.room,this.leap.airborne,dt,
-        this.room?undefined:dir=>incline(start,dir,ground),this.room?3/WALK.speed:1)
+        this.room?undefined:dir=>incline(start,dir,ground),this.room?WALK.indoor/WALK.speed:1,!this.room&&input.dash)
       this.vx=stride.vx;this.vz=stride.vz
       dx=this.vx*dt;dz=this.vz*dt
       if(stride.speed>.04){

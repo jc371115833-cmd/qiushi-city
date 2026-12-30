@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { vehicleSignal } from '../../../platform/horn.ts'
+import { RecoveryTrail } from '../../../engine/physics/recovery.ts'
 import { createJump } from '../../../engine/physics/jump.js'
 import { WALK, incline, walkStep, clipStride } from '../../../engine/physics/walking.ts'
 import { resetVehicleMotion } from '../../../engine/physics/driver.js'
 import { dress } from '../../../engine/avatar/appearance.js'
-import { createInteraction } from '../../../gameplay/interaction.ts'
+import { createInteraction, striking } from '../../../gameplay/interaction.ts'
 import { clearPath } from '../../../gameplay/roaming/encounters.js'
 import { createPatrol } from '../../../gameplay/roaming/patrol.js'
 import { pinLanding } from './ground.js'
@@ -26,6 +28,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
   const { social, cycles, floor } = streets(scene, walker, kit, ground)
   const views = campusCamera(scene, kit, ground, floor, walker)
   const pos = walker.root.position, leap = createJump()
+  const recovery = new RecoveryTrail()
   const navigator = navigation(route, (name) => notify('已到达 · ' + name))
   const visible = (a, b) => ground.clear(localPoint(a), localPoint(b))
   const near = (spot, radius) => distance(spot, p) < radius && ground.clear(p, spot)
@@ -75,17 +78,20 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       mode = next
     },
     get bikes() { return cycles.bikes },
+    rear: false,
+    horn() {
+      if (p.bike) vehicleSignal(p.bike.kind === 'bike', profile.state.volume * .61)
+    },
     get facing() { return mode === 2 ? p.fly.yaw : facing },
     get speed() { return p.bike?.speed ?? speed },
     get goal() { return navigator.personal?.site ?? null },
     get gesture() { return interaction.action },
-    get attacking() { return !!p.gesture && p.gesture.kind !== 'wave' },
+    get attacking() { return striking(p.gesture) },
     perform(kind) {
       if (patrol.stopped || p.bike || mode === 2 || leap.airborne || !interaction.begin(kind, p.yaw)) return false
       p.portrait = null
       p.overview = 0
-      if (kind === 'punch') { vx *= 0.1; vz *= 0.1 }
-      if (kind === 'kick') vx = vz = 0
+      if (p.attacking) vx = vz = speed = 0
       return true
     },
     selfie() {
@@ -133,7 +139,28 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       p.fly.stop()
       if (p.bike) resetVehicleMotion(p.bike)
     },
+    recover() {
+      if (patrol.active) return notify(patrol.blocked())
+      release?.()
+      // The trail is in metres. The bridge and its guardrails use survey units.
+      const target = recovery.target(pos)
+      if (!p.bike && !leap.airborne && target && ground.clear(p, localPoint(target))) {
+        pos.copy(target)
+        Object.assign(p, localPoint(target))
+      }
+      recovery.clear()
+      leap.reset()
+      p.freeze()
+      if (p.bike) pos.copy(p.bike.position)
+      p.view = 0
+      p.overview = 0
+      p.portrait = null
+      p.yaw = p.bike?.yaw ?? facing
+      p.pitch = p.bike ? -0.145 : -0.096
+      notify('已就近复位')
+    },
     stop() {
+      recovery.clear()
       patrol.reset()
       if (p.bike) cycles.exit(p.bike, true)
       p.bike = null
@@ -204,6 +231,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       p.freeze()
       leap.reset()
       p.portrait = null
+      recovery.clear()
       p.bike = bike
       p.yaw = facing = bike.yaw
       p.pitch = mode === 1 ? -0.23 : -0.145
@@ -246,7 +274,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         const kick = p.gesture?.kind === 'kick' ? p.gesture : null
         if (Math.hypot(forward, x) > 0.04) p.portrait = null
         const stride = walkStep(vx, vz, p.attacking ? 0 : x, p.attacking ? 0 : forward, p.yaw, fast, leap.airborne, dt,
-          dir => incline(pos, dir, floor))
+          dir => incline(pos, dir, floor), 1, axes.dash)
         const stepX = kick ? Math.sin(kick.angle) * kick.advance : stride.vx * dt
         const stepZ = kick ? -Math.cos(kick.angle) * kick.advance : stride.vz * dt
         ground.move(p, stepX / metres, stepZ / metres)
@@ -263,6 +291,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         if (mode === 1 && p.gesture) p.yaw = turnTo(p.yaw, p.gesture.angle, dt, 12)
         pos.set(p.x * metres, ground.height(p.x, p.z) * metres, p.z * metres)
         leap.step(dt, pos.y, false)
+        if (!leap.airborne) recovery.record(pos)
         interaction.resolve()
       }
       patrol.tick(dt, p.bike, speed, freePlay())
@@ -275,6 +304,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       }
     },
     pilot(dt, yaw) {
+      recovery.clear()
       p.x = pos.x / metres
       p.z = pos.z / metres
       facing = yaw

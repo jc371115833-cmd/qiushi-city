@@ -1,6 +1,6 @@
 import {bindHome,createMuteToggle,homeMarkup,openHomeSheet,refreshHome} from '../../../ui/menu/home'
 import {notice,version} from '../../../platform/distribution'
-import {gameKey} from '../../../platform/gameKeys'
+import {bindScopedKeys,gameKey} from '../../../platform/gameKeys'
 import {keyAction,skipShortcut} from '../../../engine/controls'
 import {faces,looks} from '../../../engine/avatar/wardrobe.js'
 import type {WorldTab} from '../../../ui/world'
@@ -197,8 +197,8 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     if(setup.hasAttribute('data-playing'))return actions.cancel()
     show();title.querySelector<HTMLButtonElement>('[data-home-setup]')!.focus()
   }
-  window.addEventListener('keydown',e=>{
-    if(home.hidden||e.defaultPrevented||skipShortcut(e)||e.repeat||document.querySelector('dialog[open]'))return
+  bindScopedKeys(()=>!home.hidden,e=>{
+    if(skipShortcut(e)||e.repeat||document.querySelector('dialog[open]'))return
     if(!setup.hidden){
       if(e.key==='Escape'){e.preventDefault();get('back').click()}
       return

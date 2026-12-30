@@ -19,6 +19,7 @@ function place(g:Game,{u,d}:{u:number,d:number},floor:Floor){
 test('the building key is local to the library and digit shortcuts only reach its panel',()=>{
   const g=new Game(world)
   assert.equal(libraryKey('KeyI','game',undefined,g),undefined)
+  assert.equal(libraryKey('KeyL','game',undefined,g),undefined)
   assert.equal(libraryKey('KeyI','panel','library',g),undefined)
   place(g,{u:0,d:6.1},1)
   for(const code of [gameKey({code:'KeyI',key:'Process'}),gameKey({key:'i'}),gameKey({keyCode:73})]){
@@ -27,12 +28,16 @@ test('the building key is local to the library and digit shortcuts only reach it
     assert.equal(libraryKey(code,'panel','garage',g),undefined)
     assert.equal(libraryKey(code,'camera',undefined,g),undefined)
   }
-  for(const code of ['KeyU','KeyL','KeyY','KeyE','KeyF','Digit0','Digit5','Numpad2']){
+  assert.equal(libraryKey('KeyL','game',undefined,g),'bookGuide')
+  assert.equal(g.canGesture,false)
+  for(const mode of ['camera','panel','drone','concert'])assert.equal(libraryKey('KeyL',mode,undefined,g),undefined)
+  for(const code of ['KeyU','KeyY','KeyE','KeyF','Digit0','Digit5','Numpad2']){
     assert.equal(libraryKey(code,'game',undefined,g),undefined)
     assert.equal(libraryKey(code,'panel','print',g),undefined)
   }
   assert.equal(libraryKey('Digit5','panel','library',g),'bookKey.5')
   assert.equal(libraryKey('Numpad2','panel','library',g),'bookKey.2')
+  assert.equal(libraryKey('Numpad6','panel','library',g),'bookKey.6')
   const previous=getControlScheme()
   try{
     setControlScheme('legacy')

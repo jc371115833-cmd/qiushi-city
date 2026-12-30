@@ -38,6 +38,7 @@ function distantSkin(source) {
 // flicker on a walkway as the follow camera bobs around the switch distance.
 export function portraitDetail(head, lightHair) {
   const skin = head.getObjectByName('Skin'), hair = head.getObjectByName('Hair')
+  if (!skin || !hair) return () => {}
   const full = { skin: skin.geometry, hair: hair.geometry }
   let distant = false
   return (distanceSquared, lens) => {

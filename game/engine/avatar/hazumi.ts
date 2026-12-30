@@ -1,4 +1,4 @@
-import {Group, Mesh, type Object3D} from 'three'
+import {Group, LoadingManager, Mesh, type Object3D} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {asset} from '../../assets/catalog.js'
 import {hazumiMorphs,type Profile} from '../../platform/identity'
@@ -11,7 +11,7 @@ let pending:Promise<boolean>|undefined
 let original:Object3D|undefined
 export function prepareHazumi(){
   if(import.meta.env?.MODE==='portable')return Promise.resolve(false)
-  return pending??=new GLTFLoader().loadAsync(asset('character/hazumi.glb')).then(({scene})=>{
+  return pending??=new GLTFLoader(new LoadingManager()).loadAsync(asset('character/hazumi.glb')).then(({scene})=>{
     original=scene
     return true
   }).catch(error=>{

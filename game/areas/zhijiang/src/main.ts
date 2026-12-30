@@ -1,7 +1,10 @@
 import {reportCampusError} from '../../../platform/recovery'
+import {vehicleSignal} from '../../../platform/horn'
 import {chooseView,preferredView} from '../../../engine/camera/views'
 import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
+import {striking} from '../../../gameplay/interaction'
+import {createFootKit} from '../../../ui/roaming/footKit.js'
 import {createRoamingFlight} from '../../../ui/roaming/flight.js'
 import {mountainAirspace} from './flight'
 import {createRoamingPhoto} from '../../../ui/photo/roaming'
@@ -15,7 +18,7 @@ import {keyLabel} from '../../../engine/controls'
 import {personalName,type PersonalKind} from '../../../engine/physics/wheels'
 import {GameLoop} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
-import {byId,dist,nearConsole,places,type Place} from './campus'
+import {byId,dist,ground,nearConsole,passable,places,type Place} from './campus'
 import {mountainTime} from './session'
 import {finish,restore,saveKey} from './journal'
 import {Game} from './game'
@@ -305,8 +308,9 @@ async function launch(){
       blocked:patrol.blocked,
       explore:id=>ui.locationMenu(byId(id),false,'古树寻访'),
       abandon:()=>game.checkpoint>=0?'出发会中止本次骑行计时，原有最佳成绩仍会保留。':undefined,
+      spot:id=>act(id==='pin'?'k':id),
       recallKey:scheme=>scheme==='legacy'?'R':'Shift+R',
-      map:()=>ui.locationMenu(),garage:ui.garage,help:ui.guide,tasks:ui.journal,anchor:chooseOrigin,
+      map:()=>ui.locationMenu(),garage:ui.garage,borrow:kind=>act('f',kind),help:ui.guide,tasks:ui.journal,anchor:chooseOrigin,
     },
   })
   const {menu,open:world}=session
@@ -319,7 +323,7 @@ async function launch(){
   }),id=>{
     switch(id){
       case 'map':ui.locationMenu();break
-      case 'garage':ui.garage();break
+      case 'garage':world('garage');break
       case 'missions':ui.journal();break
       case 'how':ui.guide();break
       case 'anchor':chooseOrigin();break
@@ -387,6 +391,12 @@ async function launch(){
     applyCamera()
     input.reset()
   }
+  const footKit=createFootKit({
+    scene:view.scene,floor:ground,spots:places.slice(1).map(p=>[p.x,p.z]),
+    passable:(p:{x:number,z:number})=>passable(p.x,p.z,.06),
+    allowed:()=>!suit.active&&!game.inVehicle&&!game.flight&&!game.room&&!game.lens&&!game.film&&!game.voyage&&
+      !view.portrait&&!patrol.stopped&&!striking(game.interaction.action)&&!game.leap.airborne&&game.checkpoint<0&&!game.station&&!shot&&!celebrate,
+  })
   function act(key:string,kind?:PersonalKind){
     if(menu.active||paused.active||photo.active||home.active)return
     if(ui.open){if(key==='escape')ui.close();return}
@@ -418,8 +428,10 @@ async function launch(){
       return
     }
     if(suit.active){
-      if(['e','f',' ','punch','g','l','3','6','b','r','recall','k'].includes(key))return
+      if(['e','f',' ','punch','g','l','3','6','life','b','r','recall','k'].includes(key))return
     }
+    if(key==='boost'){footKit.activate();return}
+    if(key==='item'){footKit.launch();return}
     if(game.flight&&(key==='e'||key==='f'||key===' ')){
       notify('航拍中 · 切换到跟随或第一人称后再互动')
       return
@@ -439,6 +451,7 @@ async function launch(){
     }
     switch(key){
       case 'm':ui.locationMenu();break
+      case 'life':world('journal');break
       case 'n':ui.journal();break
       case 'h':ui.guide();break
       case 'escape':
@@ -447,7 +460,7 @@ async function launch(){
         paused.open()
         break
       case 'c':world('character');break
-      case 'garage':ui.garage();break
+      case 'garage':world('garage');break
       case 'travel':case 'settings':world(key);break
       case 'hide':
         hideHud=!hideHud
@@ -512,6 +525,9 @@ async function launch(){
         if(game.flight||!game.enter())ui.locationMenu(undefined,true)
         else{input.reset();get('toast').hidden=true;applyCamera()}
         break
+      case 'horn':
+        if(game.inVehicle)vehicleSignal(game.rideKind==='bike',profile.state.volume*.61)
+        break
       case 'f':{
         const change=game.ride(kind)
         if(change){input.reset();loop.reset();updateHud()}
@@ -572,7 +588,8 @@ async function launch(){
       game.classmates.step(step,game)
       return
     }
-    const result=game.step(step,axes,profile.state.weather==='rain')
+    const dash=footKit.update(step,{x:game.x,y:game.height,z:game.z},game.yaw,true,Math.hypot(axes.right,axes.forward)>.04)
+    const result=game.step(step,{...axes,dash},profile.state.weather==='rain')
     if(result==='win'){
       stats?.job('ascent','win')
       if(game.station)stats?.job('chime','start')
