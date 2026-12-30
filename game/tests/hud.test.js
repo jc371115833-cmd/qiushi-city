@@ -50,7 +50,9 @@ test('切换键位刷新快捷栏，关闭后不吞掉下一次 Esc，键盘打�
     else globalThis.window = previous
   })
   assert.equal(garage.title, '车库（B）')
-  assert(full.badge.hidden)
+  assert.equal(full.title, '全屏（F8）')
+  assert.equal(full.badge.textContent, 'F8')
+  assert(!full.badge.hidden)
   setControlScheme('legacy')
   assert.equal(garage.badge.textContent, 'I')
   assert.equal(full.title, '全屏（F）')

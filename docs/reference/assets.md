@@ -12,6 +12,16 @@
 
 ## 随游戏使用的资源
 
+林川和苏禾的角色卡由工坊中的三维模型渲染。默认身形按 Open Characters 的两位成年大学生原模重定向，测量数据见[骨架与网格尺寸](../../game/platform/studentMeasurements.ts)。面部使用已有的中性头模和写实皮肤图集，发束、衣物与配饰由程序生成，详见[角色来源](../../game/assets/character/CREDITS.md)。七校区共用的「凌霄」的[分件装甲](../../game/engine/flight/skyArmor.ts)、[穿甲光效](../../game/engine/flight/armorAssembly.ts)、[喷焰与尾迹](../../game/engine/flight/jetEffects.ts)和[双炮与靶环](../../game/engine/flight/flightView.ts)均由程序绘制。
+
+角色工坊的羽澄来自 cclodty 提供的 [Hazumi 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，使用原生面部变形键，在游戏中绑定身体动作。[原始模型与角色卡](../../game/assets/character/CREDITS.md)适用 [MIT 许可](../../game/NOTICE.txt)。明远和书宁用同一模型的面部网格与 27 个表情重新塑形，沿用学生骨架，分别搭配程序生成的发束、服装和配饰。离线单文件保留轻量角色。
+
+角色工坊的明远和书宁头像（`anime-0.webp` 和 `anime-1.webp`）由实机模型渲染，使用 OpenAI 图像生成工具制作的双人面部纹理 `dawn.png`。眼睑、鼻翼和嘴角按中性网格定位，独立的瞳孔、高光、耳饰和分层发束随三维头部旋转。旧版原画头像（`face-0.webp` 至 `face-5.webp`）和写实头像（`natural-0.webp` 至 `natural-5.webp`）均由游戏中的三维角色渲染。网页版的写实皮肤图集 `portrait-atlas.png` 由 OpenAI 图像生成工具为六位虚构的成年角色生成，眼球与睫毛单独渲染。头部使用 MakeHuman 形变库生成六套中性网格，标准脸使用分层三维发束、沿发束走向绘制的细丝纹理和随五官一起变形的皮肤着色。加载时单独平滑下颌与颧骨，轮廓描线与皮肤共用网格和表情权重。原画穿搭在原有骨架上绑定独立衣片、袖口、裤装或裙摆。轻量模式使用简化的剪裁和配色。人物均为虚构的成年角色。详见[工坊头模与发型来源](../../game/assets/character/CREDITS.md)。
+
+造型研究参考公开人像的发型、侧面轮廓和布光。中国组参考[侧面光影](https://ameblo.jp/meixiang99/entry-12840461470.html)与[自然光人像](https://www.cosmopolitan.com/tw/entertainment/celebrity-gossip/g63925230/zhang-ruo-nan-story/)，日本组参考[ゆーりんプロ](https://yu-rin.com/talent-man)与[Deview](https://deview.co.jp/BestSelection/Production?am_ko=navi&am_selection_id=18)，韩国组参考[GOLDMEDALIST](https://www.goldmedalist.com/en)与[Filmmakers](https://www.filmmakers.co.kr/actorProfiles/23501574)。照片仅供观察，未用作贴图或头像，未随游戏分发。
+
+[校园大厅](../../game/areas/yuquan/src/entrance/) 的四张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)，海宁参考[国际校区湖畔](https://www.intl.zju.edu.cn/index.php/en/news/11818)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。四个已开放校区的选区卡片使用本游戏实机截图。参考网页的照片不随包分发。
+
 [sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行，在 [PR #14](https://github.com/jc371115833-cmd/qiushi-city/pull/14) 和 [PR #15](https://github.com/jc371115833-cmd/qiushi-city/pull/15) 中接入海宁与七校拼景，扩展之江和义乌活动。网页版各校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
 
 | 资源 | 来源和处理 |

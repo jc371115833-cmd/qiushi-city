@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from '../../engine/avatar/appearance.js'
 import { updatePortrait } from '../../engine/avatar/faces.js'
 import { createGesture } from '../../engine/avatar/gestures.js'
@@ -218,7 +217,7 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
 }
 
 function makeActor(scene, walker, pointToward) {
-  const root = clone(walker.root)
+  const root = walker.clone()
   root.name = '校园行人'
   // We cull once per character. Individual skinned bounds are unreliable
   // during a gesture, in particular close to the camera.

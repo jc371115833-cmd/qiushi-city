@@ -39,6 +39,8 @@
 
 ## 浏览器实测
 
+改凌霄机甲、人物装配或飞行输入时，在 `game/` 运行 `node tests/lingxiao.mjs`，逐校从校门穿甲、起飞、蓄力发射胸炮、降落卸甲。触屏专项可用 `node tests/lingxiao.mjs --touch yuquan zhoushan zhijiang haining`，省略校区参数覆盖七校。
+
 [测试入口](../../game/tools/browser-tests.mjs) 按顺序启动独立的 Vite 和 Playwright 会话，无需预开服务或固定端口。优先使用 Playwright 对应的 Chromium，Windows 可以回退到本机 Edge。没有可用浏览器时执行 `npx playwright install chromium`。各专项按需在 `artifacts/` 留图。有些下载仅在临时目录校验。之江和海宁的常规截图需先设置 `QIUSHI_SCENERY=1`。
 
 ```sh

@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
-import { Group, Mesh, type Object3D, PerspectiveCamera, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
+import { Group, Mesh, Quaternion, type Object3D, PerspectiveCamera, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
 import { openProfile, PROFILE_KEY } from '../gameplay/profile'
+import { armorReveal } from '../engine/flight/armorReveal'
+import { crank, handlebar } from '../engine/vehicles/cycleFit'
 import { actors } from '../areas/zhijiang/src/actors'
 import { Game } from '../areas/zhijiang/src/game'
 import { restore } from '../areas/zhijiang/src/journal'
-import { complexions, measurements, preset, sculptPoint } from '../platform/identity'
+import { complexions, measurements, preset, sculptPoint, hazumiTemplate, hazumiMorphs, animeTemplate, naturalTemplate, buildNames, template } from '../platform/identity'
 import { dress } from '../engine/avatar/appearance.js'
 import { loadPortraits } from '../engine/avatar/faces.js'
 import { createCrowd, population } from '../gameplay/roaming/pedestrians.js'
 import { createGait, createWalker, strideLength } from '../engine/avatar/walker.js'
 import { loadStudent } from '../engine/avatar/student'
+import { displayHazumi, prepareHazumi, equipHazumi, removeHazumi, cloneDriver } from '../engine/avatar/hazumi'
 import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
 import type { PersonMode } from '../areas/yuquan/src/art/people/people'
@@ -21,7 +24,7 @@ import { trayItem } from '../areas/yuquan/src/art/dining/mealTray'
 import { outfits } from '../areas/yuquan/src/content'
 
 function artwork(t: TestContext) {
-  // Only image decoding and canvas painting are stubbed. Both GLBs, skinning
+  // Only image decoding and canvas painting are stubbed. All GLBs, skinning
   // attributes, morph targets and the game's actual pose code run in Node.
   const brush = new Proxy({}, { get: () => () => {} })
   const globals = {
@@ -134,7 +137,10 @@ test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不�
   assert.equal(low.root.getObjectByName('Skin'), undefined)
   low.dispose()
   await avatar.prepare(true)
-  assert.equal(loader.mock.callCount(), 2)
+  const requests = loader.mock.calls.map(call => call.arguments[0])
+  for (const file of ['student','heads','studies','hair-cards']) {
+    assert.equal(requests.filter(name => name === 'character/' + file + '.glb').length, 1, file)
+  }
   for (let i = 0; i < 50; i++) player.stride!(3.5, 1 / 60)
   player.stride!(0, 1 / 60, { kind: 'kick', time: .45 })
   player.pose('ride', .7)
@@ -292,6 +298,137 @@ test('四套真实头面原位微调，眼睑、法线和手动复原均以原�
   }
 })
 
+test('六套标准头模有各自的静态轮廓，保留发片、直接捏脸与眨眼微笑', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  const meshes = new Set()
+  const haircuts = new Set()
+  for (let id = 0; id < 6; id++) {
+    const profile = template(id)
+    avatar.select(3, profile.base, profile)
+    const actor = avatar.create()
+    const editor = editPortrait(actor.root)!
+    const hair = actor.root.getObjectByName('Hair')
+    assert.ok(hair instanceof Mesh && hair.material.map && hair.material.alphaTest > 0)
+    haircuts.add(hair.geometry)
+    assert.equal(editor.rest.count, 17245)
+    meshes.add(editor.rest)
+    const skin = editor.skin
+    const line = skin.getObjectByName('Ink contour')
+    assert.ok(line instanceof Mesh)
+    assert.equal(line.geometry, skin.geometry)
+    assert.equal(line.morphTargetInfluences, skin.morphTargetInfluences)
+    assert.deepEqual(skin.morphTargetDictionary, {blink: 0, smile: 1})
+    const neutral = editor.rest.array.slice()
+    editor.update({...profile, eyeOpen: 89, nose: -95, upperLip: 63})
+    assert.ok(skin.geometry.attributes.normal.array.every(Number.isFinite))
+    assert.deepEqual(editor.rest.array, neutral)
+    editor.dispose()
+    assert.equal(line.geometry, skin.geometry)
+    actor.dispose()
+  }
+  assert.equal(meshes.size, 6)
+  assert.equal(haircuts.size, 6)
+})
+
+test('明远和书宁的三维表面跟随编辑，换回校园装后清除手部单独分组', async t => {
+  artwork(t)
+  const walker = createWalker(new Group(), undefined)
+  await Promise.all([walker.ready, loadPortraits()])
+  const { root } = walker
+  for (const id of [0, 1]) {
+    const portrait = animeTemplate(id)
+    const face = portrait.base
+    dress(root, 3, { face, portrait })
+    const editor = editPortrait(root)!
+    const skin = editor.skin
+    assert.equal(skin.userData.scholar, true)
+    const uv = skin.geometry.attributes.uv
+    assert.equal(uv.count, editor.rest.count)
+    assert.ok(uv.count > 10000 && uv.array.every(Number.isFinite))
+    const iris = root.getObjectByName('Iris_L') as Mesh
+    assert.ok(iris.geometry.attributes.uv)
+    assert.ok(root.getObjectByName('Brow_L')!.visible)
+    const locks = root.getObjectByName('Scholar locks') as Mesh
+    assert.equal(locks.geometry.attributes.flow.count, locks.geometry.attributes.position.count)
+    assert.equal((root.getObjectByName('Scholar line') as Mesh).geometry, locks.geometry)
+    assert.deepEqual(skin.morphTargetDictionary, { blink: 0, smile: 1 })
+    const saved = uv.array.slice()
+    const before = skin.geometry.attributes.position.array.slice()
+    editor.update({ ...portrait, jaw: -80, chin: 60, eyeOpen: 86, smile: 100 })
+    assert.notDeepEqual(skin.geometry.attributes.position.array, before)
+    assert.deepEqual(uv.array, saved)
+    editor.update(portrait)
+    assert.deepEqual(skin.geometry.attributes.position.array, before)
+    const layers: Mesh[] = []
+    root.getObjectByName('Scholar')!.traverse(part => {
+      if (part instanceof Mesh && !part.userData.hazumiInk && part !== locks && part.name !== 'Scholar line') layers.push(part)
+    })
+    const neutral = layers.map(m => m.geometry.attributes.position.array.slice())
+    for (let expression = 1; expression < hazumiMorphs.length; expression++) {
+      editor.update({ ...portrait, expression, intensity: 65 })
+      assert.ok(layers.some((m, k) => m.geometry.attributes.position.array.some((v, j) =>
+        Math.abs(v - neutral[k][j]) > 1e-6)), hazumiMorphs[expression])
+    }
+    editor.update(portrait)
+    for (const [k,m] of layers.entries()) assert.deepEqual(m.geometry.attributes.position.array,neutral[k])
+    editor.dispose()
+    for (const name of ['Scholar locks', 'Skin', 'Iris_L', 'Iris_R', 'Campus wardrobe']) {
+      const geometry = (root.getObjectByName(name) as Mesh).geometry
+      assert.ok(geometry.attributes.position.array.every(Number.isFinite), name)
+      assert.ok(geometry.attributes.normal.array.every(Number.isFinite), name)
+    }
+    const body = root.getObjectByName('casual-walker') as SkinnedMesh
+    assert.equal(body.geometry.groups.length, 2)
+    assert.equal(body.geometry.groups.reduce((n, g) => n + g.count, 0), body.geometry.index!.count)
+    dress(root, 3, { face, portrait: { ...portrait, uniform: true } })
+    assert.equal(body.geometry.groups.length, 0)
+    assert.ok(!Array.isArray(body.material))
+    dress(root, 3, { face, portrait: template(id) })
+    assert.ok(root.getObjectByName('Brows')!.visible)
+    assert.equal((root.getObjectByName('Skin') as Mesh).geometry.attributes.pigmentUv, undefined)
+  }
+})
+
+test('写实六人像用各自的表面坐标，编辑、眨眼和切回原画时互不污染', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  for (let id = 0; id < 6; id++) {
+    const original = template(id)
+    const profile = {...original, realistic: true}
+    avatar.select(3, profile.base, profile)
+    const actor = avatar.create()
+    const editor = editPortrait(actor.root)!
+    const skin = editor.skin
+    const uv = skin.geometry.attributes.studyUv
+    assert.equal(uv.count, editor.rest.count)
+    assert.equal(skin.getObjectByName('Ink contour'), undefined)
+    assert.deepEqual(skin.morphTargetDictionary, {blink: 0, smile: 1})
+    for (let j = 0; j < uv.count; j++) {
+      assert.equal(Math.floor(uv.getX(j) * 3), id % 3)
+      assert.equal(Math.floor((1 - uv.getY(j)) * 2), Math.floor(id / 3))
+    }
+    const neutral = skin.geometry.attributes.position.array.slice()
+    const texture = uv.array.slice()
+    editor.update({...profile, eyes: 82, smile: 95, chin: -64})
+    assert.notDeepEqual(skin.geometry.attributes.position.array, neutral)
+    assert.deepEqual(uv.array, texture)
+    assert.ok(skin.geometry.attributes.normal.array.every(Number.isFinite))
+    editor.dispose()
+    avatar.select(3, original.base, original)
+    const ink = avatar.create()
+    const other = ink.root.getObjectByName('Skin') as Mesh
+    assert.ok(other.getObjectByName('Ink contour'))
+    assert.equal(other.geometry.attributes.studyUv, undefined)
+    assert.notEqual(other.material, skin.material)
+    assert.ok(ink.root.getObjectByName('Brows')?.visible)
+    actor.dispose()
+    ink.dispose()
+  }
+})
+
 test('全部姿态沿用动作挂点，骑车、托盘、纸飞机和雨伞不受角色朝向影响', async t => {
   artwork(t)
   const avatar = new PlayerVisual()
@@ -375,7 +512,7 @@ test('远处行人共用轻量面孔，长焦、拍照和复用角色可还原�
   for (const [i, pair] of reduced.entries()) {
     assert.equal(pair[0].morphAttributes, original[i][0].morphAttributes)
     for (const [j, mesh] of pair.entries()) {
-      assert.ok(mesh.index!.count < original[i][j].index!.count * 0.5)
+      assert.ok(mesh.index!.count < original[i][j].index!.count * 0.5, [i,j,mesh.index!.count,original[i][j].index!.count].join('/'))
       assert.ok(mesh.index!.count > 2400)
       assert.ok(mesh.index!.array.every(v => v < mesh.attributes.position.count))
     }
@@ -420,4 +557,276 @@ test('七校步频按实际位移，停步落脚、冲刺限频且不串角色',
     assert.ok(Math.abs(sprint.phase - .88) < 1e-6 && sprint.running > .99)
     assert.equal(b.step(0, .1).phase, 0)
   }
+})
+
+test('同一张脸可独立切换六种身形，轻量与精细骨架同步，贴花和鞋底跟随衣裤', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  const heights = new Set<number>(), widths = new Set<number>()
+  const point = new Vector3()
+  for (const build of buildNames.keys()) {
+    const portrait = { ...template(0), build }
+    avatar.select(3, portrait.base, portrait)
+    const actor = avatar.create(), light = avatar.create(true)
+    const body = actor.root.getObjectByName('casual-walker')
+    const decal = actor.root.getObjectByName('Varsity')
+    assert.ok(body instanceof SkinnedMesh && decal instanceof SkinnedMesh)
+    const { position, normal } = body.geometry.attributes
+    assert.equal(decal.geometry.attributes.position, position)
+    assert.equal(decal.geometry.attributes.normal, normal)
+    assert.ok(normal.array.every(Number.isFinite))
+    const soles = [...body.userData.soles._L, ...body.userData.soles._R]
+    for (const mode of ['idle', 'walk', 'read'] as const) for (let i = 0; i < 8; ++i) {
+      actor.pose(mode, i / 8)
+      light.pose(mode, i / 8)
+      actor.root.updateMatrixWorld(true)
+      light.root.updateMatrixWorld(true)
+      const head = actor.controls.head.getWorldPosition(new Vector3())
+      assert.ok(head.distanceTo(light.controls.head.getWorldPosition(point)) < .001)
+      if (mode === 'idle' && !i) {
+        heights.add(Math.round(head.y * 1000))
+        widths.add(Math.round(actor.root.getObjectByName('upperarm_L')!.getWorldPosition(point).x * 1000))
+      }
+      const floor = Math.min(...soles.map(index => body.getVertexPosition(index, point).y))
+      assert.ok(Math.abs(floor - (mode === 'read' ? .32 : 0)) < .015, mode + ' ' + floor)
+    }
+    actor.dispose()
+    light.dispose()
+  }
+  assert.equal(heights.size, 6)
+  assert.equal(widths.size, 6)
+})
+
+test('动漫角色的下颏与肩线保持间距，换装、走跑时的脚底高度一致', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  const point = new Vector3()
+  for (const id of [0, 1]) {
+    for (const uniform of [false, true]) {
+      const portrait = { ...animeTemplate(id), uniform }
+      avatar.select(3, portrait.base, portrait)
+      const actor = avatar.create()
+      const skin = actor.root.getObjectByName('Skin') as Mesh
+      const body = actor.root.getObjectByName('casual-walker') as SkinnedMesh
+      const soles = [...body.userData.soles._L, ...body.userData.soles._R]
+      actor.pose('idle', .5)
+      const { head } = actor.controls
+      head.parent!.getWorldQuaternion(head.quaternion).invert()
+      actor.syncModel?.()
+      actor.root.updateMatrixWorld(true)
+      const level = (name: string) => actor.root.getObjectByName(name)!.getWorldPosition(point).y
+      const shoulder = (level('upperarm_L') + level('upperarm_R')) / 2
+      const jaw = skin.getWorldPosition(point).z + .05
+      let chin = Infinity, crown = -Infinity
+      for (const name of ['Skin', 'Scholar locks']) {
+        const mesh = actor.root.getObjectByName(name) as Mesh
+        const pos = mesh.geometry.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+          // Exclude the nape and the back of the jaw from the chin sample.
+          if (name === 'Skin' && point.z > jaw) chin = Math.min(chin, point.y)
+          crown = Math.max(crown, point.y)
+        }
+      }
+      const ratio = crown / (crown - chin)
+      assert.ok(ratio > 6.45 && ratio < 7, 'height / head = ' + ratio)
+      assert.ok(chin - shoulder > .07 && chin - shoulder < .105, 'chin to shoulder = ' + (chin - shoulder))
+      for (const mode of ['idle', 'walk', 'run'] as const) {
+        for (let i = 0; i < 12; i++) {
+          actor.pose(mode, i / 12, 1)
+          actor.root.updateMatrixWorld(true)
+          const y = Math.min(...soles.map(index => body.getVertexPosition(index, point).y))
+          assert.ok(y > -.016 && y < (mode === 'run' ? .16 : .016), mode + ' ' + y)
+        }
+      }
+      actor.dispose()
+    }
+  }
+})
+
+test('羽澄沿用下载模型的 27 个变形键，独立编辑预览，动作绑定随角色回收', async t => {
+  artwork(t)
+  const visual = new PlayerVisual()
+  const [loaded] = await Promise.all([prepareHazumi(), visual.prepare(true)])
+  assert.equal(loaded, true)
+  const saved = { ...hazumiTemplate(), expression: 6, intensity: 71 }
+  const stage = displayHazumi(new Group(), saved, true)!
+  const keys = new Map<string, () => number>()
+  stage.root.traverse(object => {
+    if (object instanceof Mesh && object.morphTargetDictionary) {
+      for (const [key, index] of Object.entries(object.morphTargetDictionary)) {
+        keys.set(key, () => object.morphTargetInfluences![index])
+      }
+    }
+  })
+  assert.deepEqual(new Set(keys.keys()), new Set(hazumiMorphs.slice(1)))
+  assert.equal(keys.get('開心笑')!(), .71)
+  visual.select(3, saved.base, saved)
+  const player = visual.create()
+  const model = player.root.getObjectByName('Hazumi')!
+  const source = model.parent!
+  const student = source.getObjectByName('casual-walker')!
+  assert.equal(student.layers.mask, 0)
+  for (const [i, key] of hazumiMorphs.entries()) {
+    stage.update({ ...saved, expression: i })
+    for (const [name, value] of keys) assert.equal(value(), key === name ? .71 : 0)
+  }
+  let smiles = 0, vertices = 0
+  model.traverse(obj => {
+    if (!(obj instanceof Mesh) || obj.userData.hazumiInk) return
+    const index = obj.morphTargetDictionary?.['開心笑']
+    if (index != null) {
+      assert.equal(obj.morphTargetInfluences![index], .71)
+      smiles++
+    }
+    if (obj instanceof SkinnedMesh) {
+      const w = obj.geometry.attributes.skinWeight
+      for (let i = 0; i < w.count; i++) {
+        assert.ok(Math.abs(1 - w.getX(i) - w.getY(i) - w.getZ(i) - w.getW(i)) < .0001)
+        vertices++
+      }
+    }
+  })
+  assert.ok(smiles > 0 && vertices > 100000)
+  const boot = model.getObjectByName('BootSole_L')!
+  const poses = new Set<string>()
+  for (const mode of ['idle','walk','run','ride'] as const) {
+    for (let i = 0; i < 8; ++i) {
+      player.pose(mode, i / 8, 1)
+      player.root.updateMatrixWorld(true)
+      const coords = boot.matrixWorld.elements
+      assert.ok(coords.every(Number.isFinite))
+      poses.add(coords.join())
+    }
+  }
+  assert.ok(poses.size > 8)
+  const clean = cloneDriver(source, () => source.getObjectByName('Hazumi'))
+  assert.equal(clean, undefined)
+  assert.equal(model.parent, source)
+  removeHazumi(source)
+  assert.equal(student.layers.mask, 1)
+  assert.equal(model.parent, null)
+  equipHazumi(source, saved)
+  assert.notEqual(source.getObjectByName('Hazumi'), model)
+  player.dispose()
+  assert.equal(source.getObjectByName('Hazumi'), undefined)
+  stage.dispose()
+})
+
+test('漫游换装、机甲与临时行人使用独立骨骼，卸甲后继续使用已选形象', async t => {
+  artwork(t)
+  const walker = createWalker(new Group(), undefined)
+  await Promise.all([walker.ready, loadPortraits()])
+  const {root} = walker
+  const actor = root.getObjectByName('casual-walker') as SkinnedMesh
+  for (const portrait of [hazumiTemplate(), animeTemplate(0), animeTemplate(1), naturalTemplate(0), naturalTemplate(1)]) {
+    dress(root, 3, { face: portrait.base, portrait })
+    assert.deepEqual(root.userData.appearance, portrait)
+    assert.equal(!!root.getObjectByName('Hazumi'), !!portrait.hazumi)
+    assert.equal(actor.layers.isEnabled(0), !portrait.hazumi)
+    const original = actor.material
+    const armor = armorReveal(root)
+    armor.update(.48, 0)
+    assert.notEqual(actor.material, original)
+    const passer = walker.clone()
+    dress(passer, 2, { npc: true, face: 0, crowd: true })
+    const student = passer.getObjectByName('casual-walker') as SkinnedMesh
+    assert.notEqual(student.skeleton, actor.skeleton)
+    assert.equal(student.layers.mask, 1)
+    assert.equal(passer.getObjectByName('Hazumi'), undefined)
+    assert.equal(passer.getObjectByName('Scholar'), undefined)
+    armor.dispose()
+    assert.equal(actor.material, original)
+    walker.update(1/60, 2.5, 0, false, {kind:'kick',time:.32}, null, null, null, null)
+    root.updateMatrixWorld(true)
+    root.traverse(node => assert.ok(node.matrixWorld.elements.every(Number.isFinite), node.name))
+  }
+})
+
+test('漫游角色连续换身形时骨长不累加，骑车时双手和脚掌贴合车把与踏板', async t => {
+  artwork(t)
+  const walker = createWalker(new Group(), undefined)
+  await Promise.all([walker.ready, loadPortraits()])
+  const { root } = walker
+  const body = root.getObjectByName('casual-walker')
+  assert.ok(body instanceof SkinnedMesh)
+  const point = new Vector3()
+  const soles = [...body.userData.soles._L, ...body.userData.soles._R]
+  const classic = preset(2)
+  dress(root, 3, { face: classic.base, portrait: classic })
+  const original = body.geometry.attributes.position
+  for (const portrait of [...buildNames.keys()].map(template).concat(animeTemplate(0), animeTemplate(1), classic)) {
+    dress(root, 3, { face: portrait.base, portrait })
+    for (let i = 0; i < 20; ++i) {
+      walker.update(1 / 30, 0, Math.PI, false, null, null, null, null, null)
+      root.updateMatrixWorld(true)
+      assert.ok(Math.abs(Math.min(...soles.map(index => body.getVertexPosition(index, point).y))) < .01)
+    }
+    for (let i = 0; i < 24; ++i) {
+      const phase = i * Math.PI / 12
+      walker.update(1 / 60, 0, Math.PI, false, null, { phase, steer: 0 }, null, null, null)
+      root.updateMatrixWorld(true)
+      for (const side of [1, -1]) {
+        const suffix = side === 1 ? '_L' : '_R'
+        const hand = root.getObjectByName('hand' + suffix)!
+        const bar = handlebar.bike
+        const wrist = new Vector3(bar.gripX * side, bar.gripY + .04, bar.pivot + bar.gripZ - .072)
+        assert.ok(hand.getWorldPosition(point).distanceTo(wrist) < .002, 'hand '+portrait.template+':'+point.distanceTo(wrist))
+        // Recover heel lift from the posed shoe, independently of the leg length.
+        const toe = root.getObjectByName('toe' + suffix)!
+        const axis = point.set(0, 1, 0).applyQuaternion(toe.getWorldQuaternion(new Quaternion()))
+        const tilt = -axis.y / axis.z - .05
+        const ankle = root.getObjectByName('foot' + suffix)!.getWorldPosition(point)
+        const ball = ankle.add(new Vector3(0, -.093 - .161 * tilt, .128 - .072 * tilt))
+        const pedal = new Vector3(crank.pedalX * side, crank.y - crank.radius * side * Math.cos(phase), crank.z - crank.radius * side * Math.sin(phase))
+        assert.ok(ball.distanceTo(pedal) < .01, 'foot '+portrait.template+':'+ball.distanceTo(pedal))
+      }
+    }
+  }
+  assert.equal(body.geometry.attributes.position, original)
+})
+
+test('六套插画服装独立蒙皮，切换校服、书包及第一人称时同步更新', async t => {
+  artwork(t)
+  const scene = new Group()
+  const walker = createWalker(scene, undefined)
+  await Promise.all([walker.ready, loadPortraits()])
+  const { root } = walker
+  const body = root.getObjectByName('casual-walker')
+  assert.ok(body instanceof SkinnedMesh)
+  const meshes = new Set()
+  for (let id = 0; id < 6; id++) {
+    const portrait = template(id)
+    dress(root, 3, { face: portrait.base, portrait })
+    const layers = root.getObjectByName('Campus wardrobe')
+    assert.ok(layers instanceof SkinnedMesh && layers.visible)
+    assert.equal(layers.skeleton, body.skeleton)
+    assert.equal(root.getObjectByName('Varsity')!.visible, false)
+    assert.equal(root.getObjectByName('Daypack')!.visible, id === 0)
+    assert.equal(!!root.getObjectByName('Canvas tote')?.visible, id === 3)
+    meshes.add(layers.geometry)
+    const { position, normal, skinWeight } = layers.geometry.attributes
+    assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite))
+    for (let i = 0; i < skinWeight.count; i++) {
+      const sum = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i)
+      assert.ok(Math.abs(sum - 1) < .001)
+    }
+    const pedal = () => walker.update(1 / 60, 0, Math.PI, true, null, { phase: .5, steer: 0 }, null, null, null)
+    const arms = () => scene.children.filter((obj): obj is SkinnedMesh => obj.visible && obj instanceof SkinnedMesh)
+    pedal()
+    const sleeves = arms().find(mesh => mesh.material === layers.material)
+    assert.ok(sleeves && sleeves.geometry.index!.count > 0)
+    assert.equal(sleeves.geometry.groups.length, 2)
+    assert.equal(sleeves.geometry.attributes.position, position)
+    dress(root, 3, { face: portrait.base, portrait: { ...portrait, uniform: true } })
+    pedal()
+    assert.equal(arms().length, 1)
+    assert.equal(layers.visible, false)
+    assert.equal(root.getObjectByName('Varsity')!.visible, true)
+    assert.equal(root.getObjectByName('Daypack')!.visible, true)
+    assert.equal(!!root.getObjectByName('Canvas tote')?.visible, false)
+  }
+  assert.equal(meshes.size, 6)
 })

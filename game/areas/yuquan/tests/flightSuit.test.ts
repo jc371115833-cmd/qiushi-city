@@ -1,0 +1,301 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Game} from '../src/game'
+import {neutral,type Controls} from '../src/state'
+import {Campus} from '../src/world/campus'
+import {medical,entryU} from '../src/world/buildings/clinic'
+import {groundY} from '../src/world/relief'
+
+const world=new Campus()
+function advance(g:Game,seconds:number,keys:Partial<Controls>={},hz=60){
+  for(let i=0;i<Math.round(seconds*hz);i++)g.tick(1/hz,{...neutral(),...keys})
+}
+function equip(g:Game){
+  g.suit.toggle()
+  assert.equal(g.suit.phase,'equip')
+  advance(g,1.55)
+  assert.equal(g.suit.phase,'ready')
+  assert.equal(g.suit.fit,1)
+}
+
+test('8 assembles on foot, a second press queues launch, landing restores ordinary walking and jumping',()=>{
+  const g=new Game(world),{p,suit}=g
+  const {x,z,y}=p
+  g.suit.toggle()
+  advance(g,.55,{forward:1})
+  assert.equal(suit.phase,'equip')
+  assert.ok(suit.fit>0&&suit.fit<1&&p.grounded)
+  assert.deepEqual([p.x,p.z],[x,z])
+  assert.equal(g.action(),null)
+  g.toggleRide()
+  assert.equal(p.ride,null)
+  suit.toggle()
+  advance(g,1.1)
+  assert.equal(suit.phase,'takeoff')
+  assert.ok(suit.airborne&&p.gliding&&!p.grounded&&p.y>y)
+  advance(g,1.8)
+  assert.equal(suit.phase,'fly')
+  assert.ok(p.y>y+8)
+  suit.toggle()
+  assert.equal(suit.phase,'land')
+  assert.ok(suit.airborne)
+  let bend=0
+  for(let i=0;i<180&&suit.phase!=='release';i++){
+    g.tick(1/60,neutral())
+    if(p.grounded)bend=Math.max(bend,suit.landing)
+  }
+  assert.ok(bend>.94&&p.grounded&&!p.gliding&&!p.boosting)
+  assert.equal(suit.phase,'release')
+  advance(g,1.1)
+  assert.equal(suit.phase,'off')
+  assert.equal(suit.targets.length,0)
+  assert.equal(suit.fit,0)
+  assert.ok(Math.abs(p.y-y)<.02)
+  assert.equal(g.action()?.kind,'car')
+  advance(g,.4,{forward:1})
+  assert.ok(p.z<z-.5)
+  g.tick(1/60,{...neutral(),jump:true})
+  assert.ok(!p.grounded&&p.vy>0&&!p.gliding)
+})
+
+test('Space launches, WASD follows the camera, Shift accelerates, Space/X change altitude and idle hovers',()=>{
+  for(const hz of [30,60]){
+    const g=new Game(world),{p,suit}=g
+    equip(g)
+    g.tick(1/hz,{...neutral(),jump:true,brake:true})
+    advance(g,2,{},hz)
+    assert.equal(suit.phase,'fly')
+    const {x,y,z}=p
+    advance(g,.6,{},hz)
+    assert.ok(Math.hypot(p.x-x,p.y-y,p.z-z)<.01)
+    advance(g,.8,{brake:true},hz)
+    assert.ok(p.y>y+5)
+    advance(g,.8,{look:true},hz)
+    assert.ok(p.y<y+2&&p.vy< -6)
+    advance(g,.5,{forward:1,x:1},hz)
+    assert.ok(p.x>x+2&&p.z<z-2&&p.speed<=15.01)
+    advance(g,.7,{forward:-1,x:-1,fast:true},hz)
+    assert.ok(p.vx<0&&p.vz>0&&p.boosting&&p.speed>29&&p.speed<=38.01)
+    advance(g,.7,{yaw:Math.PI/2,forward:1},hz)
+    assert.ok(p.vx>12&&Math.abs(p.vz)<1.5&&!p.boosting)
+    advance(g,1.2,{},hz)
+    assert.ok(p.speed<.01&&Math.abs(p.vy)<.01&&suit.airborne)
+  }
+})
+
+test('the clinic porch blocks takeoff, the wall stops boosted flight, and the canopy supports landing',()=>{
+  const g=new Game(world),{p,suit}=g
+  g.travel(medical.spot(entryU,1.41))
+  equip(g)
+  suit.toggle()
+  assert.equal(suit.phase,'ready')
+  assert.ok(p.grounded&&!p.gliding)
+  g.toggleWings()
+  advance(g,1)
+  assert.ok(!suit.active&&!p.gliding)
+  g.travel(medical.spot(entryU,9))
+  equip(g)
+  suit.toggle()
+  advance(g,2)
+  advance(g,2,{forward:1,fast:true})
+  const distance=medical.toLocal(p.x,p.z).d
+  assert.ok(distance>=.32&&distance<.4)
+  assert.equal(world.hit(p.x,p.z,.32,p.y,1.77),null)
+  const deck=world.roof(p.x,p.z,p.y)
+  assert.ok(deck>groundY(p.x,p.z)+3)
+  suit.toggle()
+  advance(g,3.2)
+  assert.ok(!suit.active&&p.grounded&&!p.gliding)
+  assert.ok(Math.abs(p.y-deck)<.02)
+  assert.equal(g.journal.jumps,0)
+})
+
+test('Q charges and fires once on release, respects cooldown, and does not charge a football kick',()=>{
+  const g=new Game(world),s=g.suit
+  equip(g)
+  advance(g,.93,{aim:true})
+  assert.equal(s.charge,1)
+  assert.equal(s.shotId,0)
+  assert.equal(g.park.charge,0)
+  const release={...neutral(),release:true}
+  g.tick(1/60,release)
+  assert.equal(s.shotId,1)
+  assert.equal(s.power,1)
+  assert.equal(s.charge,0)
+  g.tick(1/60,release)
+  assert.equal(s.shotId,1)
+  const target=s.targets[0]
+  s.strike(target)
+  s.strike(target)
+  assert.equal(s.hits,1)
+  assert.ok(target.cool>0&&s.hit>0)
+  s.toggle()
+  advance(g,2.6)
+  assert.equal(target.cool,0)
+  advance(g,.25,{aim:true})
+  g.tick(1/60,release)
+  assert.equal(s.shotId,2)
+  assert.ok(s.power>0&&s.power<.5)
+  advance(g,.3,{aim:true})
+  s.cancelInput()
+  advance(g,.3)
+  assert.equal(s.shotId,2)
+  assert.equal(s.charge,0)
+  g.rescue()
+  assert.ok(!s.active&&!g.p.gliding&&g.p.grounded)
+})
+
+test('the chest pulse owns its charge, fires on release and cools down independently of the palm',()=>{
+  const g=new Game(world),s=g.suit
+  equip(g)
+  advance(g,.6,{chest:true})
+  assert.ok(s.charge>.45&&s.charge<.5)
+  advance(g,.7,{chest:true,aim:true})
+  assert.equal(s.weapon,'chest')
+  assert.equal(s.charge,1)
+  assert.equal(s.shotId,0)
+  g.tick(1/60,{...neutral(),chestRelease:true,release:true})
+  assert.equal(s.shotWeapon,'chest')
+  assert.equal(s.power,1)
+  assert.equal(s.shotId,1)
+  assert.equal(s.chestCooldown,2.4)
+  assert.equal(g.park.charge,0)
+  advance(g,.4,{chest:true})
+  assert.ok(s.shot>0)
+  assert.equal(s.charge,0)
+  advance(g,.3,{chest:true})
+  g.tick(1/60,{...neutral(),chestRelease:true})
+  assert.equal(s.shotId,1)
+  advance(g,.3,{aim:true})
+  g.tick(1/60,{...neutral(),release:true})
+  assert.equal(s.shotId,2)
+  assert.equal(s.shotWeapon,'palm')
+  assert.ok(s.power>.3&&s.power<.4&&s.chestCooldown>0)
+  advance(g,1.6)
+  assert.equal(s.chestCooldown,0)
+  advance(g,.4,{aim:true})
+  advance(g,.1,{aim:true,chest:true})
+  g.tick(1/60,{...neutral(),release:true,chestRelease:true})
+  assert.equal(s.shotWeapon,'palm')
+  assert.equal(s.shotId,3)
+  assert.equal(s.chestCooldown,0)
+})
+
+test('airborne touch charging can be cancelled, fired once, and cleared by landing',()=>{
+  const g=new Game(world),s=g.suit
+  equip(g)
+  s.toggle()
+  advance(g,1.6)
+  assert.equal(s.phase,'fly')
+  s.chestFire=true
+  advance(g,.5)
+  assert.ok(s.charge>0)
+  s.cancelInput()
+  advance(g,.3)
+  assert.equal(s.shotId,0)
+  assert.equal(s.charge,0)
+  assert.equal(s.chestFire,false)
+  s.chestFire=true
+  advance(g,.5)
+  s.chestFire=false
+  advance(g,.3)
+  assert.equal(s.shotId,1)
+  assert.equal(s.shotWeapon,'chest')
+  assert.ok(s.power>.39&&s.power<.41)
+  advance(g,2.3)
+  advance(g,.4,{chest:true})
+  s.toggle()
+  g.tick(1/60,{...neutral(),chestRelease:true})
+  assert.equal(s.shotId,1)
+  advance(g,4)
+  assert.equal(s.phase,'off')
+  assert.equal(s.charge,0)
+  assert.equal(s.chestCooldown,0)
+})
+
+test('aim uses the nearest available crosshair beacon, resolves once per shot and gives the chest longer reach',()=>{
+  const g=new Game(world),s=g.suit
+  equip(g)
+  const camera={x:g.p.x,y:g.p.y+3,z:g.p.z},dir={x:0,y:1,z:0}
+  const muzzle={...camera,x:camera.x+.45}
+  const beacon=(d:number)=>({...camera,y:camera.y+d,radius:1,cool:0})
+  const near=beacon(10),far=beacon(150)
+  near.x+=.4
+  s.targets=[far,beacon(23),near]
+  g.tick(1/60,{...neutral(),release:true})
+  const impacts=()=>g.events.filter(e=>e.type==='sfx'&&e.name==='impact').length
+  const hit=s.resolveShot(muzzle,camera,dir)
+  assert.equal(hit.kind,'beacon')
+  assert.equal(hit.x,near.x)
+  assert.equal(hit.y,near.y)
+  assert.ok(Math.abs(hit.travel-Math.hypot(10,.05))<1e-6)
+  assert.equal(s.resolveShot(muzzle,camera,dir),hit)
+  assert.equal(impacts(),1)
+  assert.equal(s.hits,1)
+  assert.ok(near.cool>0)
+  s.targets=[far,near]
+  advance(g,.25)
+  g.tick(1/60,{...neutral(),release:true})
+  const before=impacts()
+  const miss=s.resolveShot(camera,camera,dir)
+  assert.equal(impacts(),before)
+  assert.equal(miss.kind,'miss')
+  assert.equal(miss.travel,130)
+  assert.equal(s.hits,1)
+  advance(g,.4,{chest:true})
+  g.tick(1/60,{...neutral(),chestRelease:true})
+  const distant=s.resolveShot(camera,camera,dir)
+  assert.equal(distant.kind,'beacon')
+  assert.equal(distant.travel,150)
+  assert.equal(s.hits,2)
+})
+
+test('palm impacts stop at ground level and the clinic wall occludes a chest shot without awarding a hit',()=>{
+  const g=new Game(world),s=g.suit
+  equip(g)
+  const start={x:g.p.x,y:g.p.y+1.4,z:g.p.z}
+  g.tick(1/60,{...neutral(),release:true})
+  const ground=s.resolveShot(start,start,{x:0,y:-1,z:0})
+  assert.equal(ground.kind,'ground')
+  assert.ok(Math.abs(ground.y-groundY(start.x,start.z))<.04)
+  const front=medical.spot(entryU,9),behind=medical.spot(entryU,-10)
+  const y=groundY(front.x,front.z)+9
+  const origin={x:front.x,y,z:front.z}
+  const b={x:behind.x,y,z:behind.z,radius:1,cool:0}
+  s.targets=[b]
+  advance(g,.5,{chest:true})
+  g.tick(1/60,{...neutral(),chestRelease:true})
+  const wall=s.resolveShot(origin,origin,{x:(b.x-origin.x)/19,y:0,z:(b.z-origin.z)/19})
+  assert.equal(wall.kind,'wall')
+  assert.ok(wall.travel>8.8&&wall.travel<9.1)
+  assert.ok(Math.abs(medical.toLocal(wall.x,wall.z).d)<.1)
+  assert.equal(s.hits,0)
+  assert.equal(b.cool,0)
+})
+
+test('8 stays disabled while riding, jumping, wanted, on a mission or in a locked activity',()=>{
+  const g=new Game(world)
+  function blocked(){
+    assert.equal(g.suit.available,false)
+    g.suit.toggle()
+    assert.equal(g.suit.phase,'off')
+  }
+  g.toggleRide()
+  assert.ok(g.p.ride)
+  blocked()
+  g.toggleRide()
+  g.tick(1/60,{...neutral(),jump:true})
+  assert.ok(!g.p.grounded)
+  blocked()
+  advance(g,1.5)
+  g.heat=100
+  assert.ok(g.heatLevel>0)
+  blocked()
+  for(const id of ['cats','football'] as const){
+    assert.ok(g.start(id))
+    assert.ok(g.active&&g.p.grounded&&!g.p.ride)
+    assert.equal(g.lockedIn,id==='football')
+    blocked()
+    assert.equal(g.active.job.id,id)
+  }
+})

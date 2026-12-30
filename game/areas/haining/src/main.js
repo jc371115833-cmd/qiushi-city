@@ -19,7 +19,8 @@ import { createRoamingPhoto } from '../../../ui/photo/roaming'
 import { photoStops } from './navigation.js'
 import { campusDay } from '../../../ui/roaming/day.js'
 import { buildCampus, metres } from './model.js'
-import { buildGround } from './ground.js'
+import { createRoamingFlight } from '../../../ui/roaming/flight.js'
+import { buildGround, campusAirspace } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
 import { nearest, byId, places } from './places.js'
@@ -67,7 +68,7 @@ async function start() {
   const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
   const journal = openBook(ground), { book } = journal
   const walker = createWalker(scene)
-  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, loadPortraits()])
+  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, loadPortraits(!!profile.state.portrait?.anime)])
   await sceneryReady()
   if (loop.stopped || document.documentElement.classList.contains('failed')) return loop.stop()
 
@@ -108,6 +109,7 @@ async function start() {
   const active = () => playing() && !surveyor.active && !lake.show.active &&
     !photo.active && !document.hidden && !document.querySelector('dialog[open]')
   function clear() {
+    flight.clear()
     toolbar.close()
     input.clear()
     player.freeze()
@@ -130,11 +132,12 @@ async function start() {
   function apply() {
     day.apply()
     player.avatar()
-    player.view = profile.state.camera
+    if (!flight.active || profile.state.camera !== 2) player.view = profile.state.camera
     if (!playing()) titleControls()
   }
   function titlePage() {
     photo.close()
+    flight.reset()
     player.stop()
     hidden = false
     $('#hud').hidden = true
@@ -143,6 +146,7 @@ async function start() {
   }
   function go(point) {
     if (!player.travel(point, camera.aspect)) return
+    flight.reset()
     previousHud = -1
     notify('抵达 · ' + (point.name ?? '个人存点'))
     focusGame(canvas)
@@ -194,6 +198,7 @@ async function start() {
     } catch { return false }
   }
   function action(id, view) {
+    if (flight.intercept(id) || flight.active && ['survey', 'show', 'view2'].includes(id)) return
     if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin'].includes(id)) return notify(player.patrol.blocked())
     if (id.startsWith('world.')) return world(id.slice(6))
     switch (id) {
@@ -231,13 +236,13 @@ async function start() {
         return update()
       case 'photo':
         if (!active()) return
-        player.draw(0, camera, day.evening || day.isNight)
+        if (!flight.active) player.draw(0, camera, day.evening || day.isNight)
         update() // The camera may have backed out of a blocked portrait.
         map.assist(false)
         return photo.open()
       case 'show': if (active()) lake.start(); return
       case 'perspective': case 'view0': case 'view1': case 'view2': {
-        const mode = id === 'perspective' ? (player.view + 1) % 3 : Number(id.at(-1))
+        const mode = id === 'perspective' ? (player.view + 1) % (flight.active ? 2 : 3) : Number(id.at(-1))
         if ((player.view === 2) !== (mode === 2)) input.clear()
         player.portrait = null
         player.view = mode
@@ -276,6 +281,18 @@ async function start() {
     area, canvas, camera, hud: $('#hud'), actor: walker.root,
     mode: () => player.view, portrait: () => !!player.portrait, stops: photoStops,
     profile, clear: freeze, notify,
+  })
+  const flight = createRoamingFlight({
+    canvas, scene, walker, camera, mobile, active, notify, profile,
+    terrain: campusAirspace(model, ground, metres, land.kit.colliders),
+    available: () => player.view !== 2 && !player.portrait && !player.bike && !player.leap.airborne && !player.patrol.active,
+    prepare() {
+      input.clear()
+      player.freeze()
+      player.overview = 0
+      player.pitch = -.015
+      return player.yaw
+    },
   })
   const ui = panels({ player, book, pause: freeze, action, go, choose, finish, preview: (point) => map.show(point) })
   const map = campusMap({ area, scene, ground, model, player, book, open: ui.open, close: ui.close, travel: go, action })
@@ -335,10 +352,13 @@ async function start() {
       else if (!surveyor.active) surveyor.home(elapsed)
       player.hide()
     } else {
-      player.draw(tick, camera, day.evening || day.isNight)
+      if (flight.active) {
+        camera.updateMatrixWorld()
+        player.social.update(tick, camera)
+      } else player.draw(tick, camera, day.evening || day.isNight)
       if (now - previousHud >= 90 || previousHud < 0) { map.update(now); update(); previousHud = now }
     }
-    map.assist(!overview && !aerial && !hidden && !player.portrait)
+    map.assist(!flight.active && !overview && !aerial && !hidden && !player.portrait)
     const focus = screening ? lake.focus : surveyor.focus ?? (title ? homeFocus : aerial ? player.fly.target : walker.root.position)
     shadowFrame(aerial)
     day.placeSun(focus, aerial)
@@ -380,7 +400,10 @@ async function start() {
     before({ playing, stamp, delta }) { if (playing) sample(stamp, delta) },
     update(step) {
       day.tick(step, false)
-      player.tick(step, input.read(step))
+      const axes = input.read(step)
+      if (flight.step(step, elapsed, true, axes, axes.fast, player.yaw, player.pitch, player.view, player.distance)) {
+        player.pilot(step, flight.p.yaw)
+      } else player.tick(step, axes)
     },
     render({ playing, stamp, dt }, steps) {
       if (photo.active) photo.frame(renderPhoto, resized, dt)

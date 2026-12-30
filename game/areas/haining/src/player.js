@@ -268,6 +268,12 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         for (const stop of places) if (distance(p, stop) < 1.9 && ground.clear(p, stop)) onVisit(stop.id)
       }
     },
+    pilot(dt, yaw) {
+      p.x = pos.x / metres
+      p.z = pos.z / metres
+      facing = yaw
+      cycles.update(dt, social.people)
+    },
     draw(dt, camera, evening) {
       if (!views.draw(camera, p, facing, speed, dt, evening)) {
         p.portrait = null

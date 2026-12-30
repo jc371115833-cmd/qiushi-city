@@ -6,7 +6,7 @@ import { $, notify } from './widgets.js'
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
-  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
+  shortcuts, apply, setMode, mode, armored, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
 }) {
   const blocked = () => patrol.blocked()
   const conflict = 'Another tab updated this save. Refresh the page and try again.'
@@ -78,7 +78,7 @@ export function campusSession({
     travel: () => open('travel'),
     weather: () => open('settings'),
     escape: pause,
-    perspective: () => camera((mode() + 1) % 3),
+    perspective: () => camera((mode() + 1) % (armored() ? 2 : 3)),
     view0: () => camera(0), view1: () => camera(1), view2: () => camera(2),
   })
   for (const button of document.querySelectorAll('[data-mode]')) {

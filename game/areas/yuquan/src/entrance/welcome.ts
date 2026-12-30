@@ -1,5 +1,6 @@
 import './welcome.css'
 import './studio.css'
+import {animeTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
 import {lastArea} from '../../../../gameplay/travel'
 import {readLocal} from '../../../../platform/storage'
 import {openProfile,hasWardrobe,type Profile} from '../../../../gameplay/profile'
@@ -175,6 +176,21 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       root.innerHTML=header(previous(returning()?'#campuses':'#home','返回')+'<span class="q-studio-label">求是之城</span><span id="q-model" role="status"></span>')+'<div id="q-studio-slot"></div>'
       find('#q-profile').hidden=true
       find('#q-settings').hidden=true
+      // A direct link previews a template once. Saving is still explicit,
+      // and returning from a campus must restore the edited character.
+      const url=new URL(location.href)
+      const student=url.searchParams.get('student')
+      let preview
+      if(student==='hazumi'&&!offline)preview=hazumiTemplate()
+      else if(student==='linchuan'||student==='suhe'){
+        preview=naturalTemplate(student==='linchuan'?0:1)
+      }else if(student==='mingyuan'||student==='shuning'){
+        preview=animeTemplate(student==='mingyuan'?0:1)
+      }
+      if(preview){
+        url.searchParams.delete('student')
+        history.replaceState(history.state,'',url)
+      }
       const opened=shared.state
       destroy=studio(find('#q-studio-slot'),opened,shared.face,p=>{
         const result=shared.sculpt(p,undefined,opened)
@@ -182,8 +198,9 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         status=result==='blocked'?'角色暂未保存。换校时会重试，也可在本页进入玉泉。':''
         location.hash='campuses'
         return result
-      },shared.look)
+      },shared.look,undefined,false,preview??(!returning()?(offline?animeTemplate(0):hazumiTemplate()):undefined))
       if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
+      else if(shared.state.portrait&&!shared.state.portrait.anime&&!shared.state.portrait.natural)find('#q-warning').textContent='已保留旧角色，确认后才会保存修改。'
     }else if(page==='campuses')select()
     else if(which&&(which.id==='yuquan'||!which.href))preview(which)
     else if(which)select()

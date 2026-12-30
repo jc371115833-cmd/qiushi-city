@@ -17,7 +17,7 @@ const bindings = {
   reset: ['KeyR', 'KeyR', '就近复位'],
   escape: ['Escape', 'Escape', '返回或暂停'],
   hideHud: ['KeyU', 'KeyH', '显示或隐藏界面'],
-  full: ['', 'KeyF', '全屏'],
+  full: ['F8', 'KeyF', '全屏'],
   buildings: ['KeyI', 'KeyB', '楼宇入口'],
   pin: ['KeyO', 'KeyK', '保存锚点'],
   wave: ['KeyG', 'KeyG', '招呼'],

@@ -12,12 +12,14 @@ export class PlayerVisual {
   private selection: {look: number, face: number, portrait: Profile | null} = { look: 3, face: 0, portrait: null }
   private student?: StudentFactory
   private loading?: Promise<void>
+  private illustrated = false
   private detailed = false
   revision = 0
 
   get look() { return this.selection.look }
   get face() { return this.selection.face }
-  get name() { return looks[this.look].name }
+  get usesHazumi() { return !!this.selection.portrait?.hazumi }
+  get name() { return this.usesHazumi ? '羽澄 · 纸鹤邮差' : looks[this.look].name }
 
   select(look: number, face: number, portrait: Profile | null = null) {
     if (!Number.isInteger(look) || !looks[look]) look = 3
@@ -36,9 +38,13 @@ export class PlayerVisual {
       if (this.student) this.revision++
     }
     if (!enabled) return undefined
-    if (this.loading) return this.loading
+    // Selecting a saved illustrated portrait can happen after the lighter
+    // campus cast is already running, e.g. when another tab saves a face.
+    const illustrated = !!this.selection.portrait?.anime
+    if (this.loading && (!illustrated || this.illustrated)) return this.loading
+    this.illustrated = illustrated
     this.loading = import('../../../../../engine/avatar/student')
-      .then(({ loadStudent }) => loadStudent())
+      .then(({ loadStudent }) => loadStudent(illustrated))
       .then(factory => {
         this.student = factory
         if (this.detailed) this.revision++

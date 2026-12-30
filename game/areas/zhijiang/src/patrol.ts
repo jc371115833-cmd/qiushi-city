@@ -13,7 +13,7 @@ export async function mountainPatrol(game:Game,scene:Object3D,notify:(s:string)=
   resetInput:()=>void,alert:(reading?:PatrolReading)=>void){
   const {create,animations}=await loadStudentModel()
   const walker={
-    get root(){
+    clone(){
       const root=create()
       root.scale.setScalar(MODEL_SCALE)
       return root

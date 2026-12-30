@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {looks,faces} from '../engine/avatar/wardrobe.js'
-import {hasWardrobe,openProfile,portraitDraft,PROFILE_KEY} from '../gameplay/profile'
+import {hasWardrobe,openProfile,usesDuo,portraitDraft,PROFILE_KEY} from '../gameplay/profile'
 import {outfitDraft} from '../gameplay/explorer.js'
-import {preset,profileKey} from '../platform/identity'
+import {animeTemplate,hazumiTemplate,naturalTemplate,preset,profileKey} from '../platform/identity'
 
 function memory(slots:Record<string,unknown>={}){
   const data=new Map(Object.entries(slots).map(([key,v])=>[key,JSON.stringify(v)]))
@@ -62,6 +62,47 @@ test('a pre-wardrobe sculpt keeps its face, graduation outfit and original local
   assert.deepEqual(mixed.open().state.presets,{
     yuquan:{look:'qiushi-blue',face:'qinglang'},xixi:{look:'songfeng',face:'yanchuan'},
   })
+})
+
+test('new campus selectors offer the same pair without overwriting a saved sculpt',()=>{
+  const store=memory()
+  const player=store.open()
+  assert.equal(usesDuo(player.state),false)
+  assert.equal(player.portrait,null)
+  assert.equal(player.state.portrait,null)
+  assert.equal(store.writes.length,0)
+  const saved={...animeTemplate(1),name:'云舒',eyes:65,glasses:true}
+  assert.equal(player.sculpt(saved),'ok')
+  assert.equal(usesDuo(player.state),true)
+  assert.equal(player.choose(4,0),'ok')
+  const away=store.open('zhoushan')
+  assert.deepEqual(away.portrait,{...animeTemplate(0),name:'云舒'})
+  assert.deepEqual(away.state.portrait,saved)
+  assert.equal(away.choose(5,2),'ok')
+  assert.deepEqual(store.open('xixi').portrait,saved)
+  assert.equal(usesDuo(memory({'zhoushan.explorer.3':{face:3,look:1}}).open().state),false)
+  assert.equal(usesDuo(memory({[profileKey]:preset(2)}).open().state),false)
+})
+
+test('五位新角色经过七校均保留同一造型，换用同组另一张脸只改名不覆盖原捏脸',()=>{
+  for(const original of [hazumiTemplate(),animeTemplate(0),animeTemplate(1),naturalTemplate(0),naturalTemplate(1)]){
+    const student=original.hazumi?{...original,expression:6,intensity:75}:{...original,nose:77,build:4}
+    const store=memory()
+    const home=store.open()
+    assert.equal(home.sculpt(student,3,home.state),'ok')
+    for(const area of ['zhoushan','xixi','huajiachi','haining','zhijiang','yiwu','yuquan']){
+      const player=store.open(area)
+      assert.deepEqual(player.portrait,student,area)
+      assert.equal(player.visit(),'ok')
+    }
+    const peer=store.open('yiwu'),face=student.base===0?2:0
+    assert.equal(peer.choose(3,face),'ok')
+    const draft=portraitDraft(peer.state,face)
+    assert.deepEqual(draft,peer.portrait)
+    assert.equal(peer.sculpt({...draft,name:'可可'},3,peer.state),'ok')
+    assert.equal(peer.choose(3,student.base),'ok')
+    assert.deepEqual(store.open().portrait,{...student,name:'可可'})
+  }
 })
 
 test('old presets survive skip, a subsequent decision, and changes to old anchor records',()=>{

@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import { crank, handlebar } from '../vehicles/cycleFit.ts'
 
 // Bike and kayak targets are expressed in the rider's frame (+Z forward).
@@ -149,7 +149,11 @@ export function createCyclist(root) {
 
   function pedal(s, suffix, phase) {
     const c = Math.cos(phase) * s, t = Math.sin(phase) * s
-    foot(s, suffix, crank.pedalX * s, crank.y - crank.radius * c, crank.z - crank.radius * t, 0, 0.155 * c + 0.085 * t)
+    // Shorter legs pivot on the pedal toward the end of the downstroke.
+    const length = bones.get('calf' + suffix).position.length() + bones.get('foot' + suffix).position.length()
+    const extension = Math.max(0, .783 - length) / .128
+    const tilt = .155 * c + .085 * t + extension * MathUtils.smoothstep(c, .54, .93)
+    foot(s, suffix, crank.pedalX * s, crank.y - crank.radius * c, crank.z - crank.radius * t, 0, tilt)
   }
 
   function scooter(steer) {

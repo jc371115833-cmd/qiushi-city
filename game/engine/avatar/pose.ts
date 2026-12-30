@@ -105,7 +105,7 @@ export function bindStudentPose(model: Object3D, controls: PoseControls) {
     head, left, right, bag,
     sync() {
       for (const update of updates) update()
-      bag.visible = controls.straps.scale.y > .01
+      bag.visible = !bag.userData.stowed && controls.straps.scale.y > .01
       bag.quaternion.copy(controls.bag.quaternion)
     },
   }

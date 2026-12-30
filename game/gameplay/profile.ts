@@ -1,5 +1,5 @@
 import {readLocal,writeLocal,type SaveStatus} from '../platform/storage'
-import {decodeProfile,readPortrait,preset as facePreset,profileKey as legacyPortraitKey,type Profile as Portrait} from '../platform/identity'
+import {animeTemplate,naturalTemplate,decodeProfile,readPortrait,preset as facePreset,profileKey as legacyPortraitKey,type Profile as Portrait} from '../platform/identity'
 import {defaultFace,faces,looks} from '../engine/avatar/wardrobe.js'
 import type {ControlScheme} from '../engine/controls'
 import {decode,fields,homeReceipts,localReceipts,mergeJourney,readJourney,stamp,vehicles,type Journey,type Fields} from './journey'
@@ -27,6 +27,22 @@ export interface PlayerState extends Preferences,Outfit {
   presets:Record<string,Outfit>
   portrait:Portrait|null
   journey:Journey
+}
+
+// Keep legacy faces selectable for players who still use an earlier sculpt
+// or campus preset. The two newer students share the stable face IDs 0 and 2.
+export function usesDuo(state:Readonly<PlayerState>){
+  if(state.choice==='shared'&&state.face!==faces[0].id&&state.face!==faces[2].id)return false
+  return state.portrait?.natural===true||state.portrait?.anime===true
+}
+
+export function portraitForFace(state:Readonly<PlayerState>,face:number):Portrait|null{
+  if(state.portrait?.base===face)return state.portrait.original?null:state.portrait
+  if(!usesDuo(state)||(face!==0&&face!==2))return null
+  const other=(state.portrait?.natural?naturalTemplate:animeTemplate)(face===2?1:0)
+  other.name=state.portrait?.name??''
+  if(state.portrait?.uniform)other.uniform=true
+  return other
 }
 
 export interface Profile {
@@ -58,6 +74,8 @@ export interface Profile {
 export function portraitDraft(opened:Readonly<PlayerState>,face:number):Portrait{
   const saved=opened.portrait
   if(saved?.base===face)return {...saved}
+  const alternate=portraitForFace(opened,face)
+  if(alternate)return alternate
   const draft=facePreset(face)
   draft.name=saved?.name??''
   // Returning students keep the original model until they edit its features.
@@ -312,7 +330,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
     get state(){return state},
     get look(){return looks.findIndex(l=>l.id===current().look)},
     get face(){return currentFace()},
-    get portrait(){return state.portrait?.base===currentFace()&&!state.portrait.original?state.portrait:null},
+    get portrait(){return portraitForFace(state,currentFace())},
     get needsChoice(){return state.choice==='pending'},
     unlocked:look=>wearable(state.journey,look),
     choose(look,face,opened){
@@ -336,8 +354,10 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       // A preset on another base is a wardrobe choice, not a deletion of
       // the inactive sculpt. Only restoring its own face clears that sculpt.
       const saved=state.portrait
-      if(next.choice==='shared'&&portrait.original&&saved&&!saved.original&&saved.base!==portrait.base){
-        next.portrait={...saved,name:portrait.name}
+      if(next.choice==='shared'&&saved&&!saved.original&&saved.base!==portrait.base){
+        const paired=portraitForFace(state,portrait.base)
+        const rename=paired&&JSON.stringify(readPortrait({...paired,name:portrait.name}))===JSON.stringify(portrait)
+        if(portrait.original||rename)next.portrait={...saved,name:portrait.name}
       }
       return commit(next,'choose')
     },

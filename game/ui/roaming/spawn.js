@@ -4,10 +4,14 @@ import { viewport } from '../../platform/viewport.ts'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from '../../engine/avatar/appearance.js'
+import { cloneDriver, syncHazumi } from '../../engine/avatar/hazumi.ts'
+import { walkingBuild } from '../../engine/avatar/physique.ts'
 import { faces, updatePortrait } from '../../engine/avatar/faces.js'
 import { $, icon, notify, notifyStart } from './widgets.js'
 import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
+import { portraitOptions } from '../portraitMenu'
+import { usesDuo, portraitForFace } from '../../gameplay/profile'
 import { localOutfit, openExplorer, outfitDraft } from '../../gameplay/explorer.js'
 
 function portrait(walker, panel, tr) {
@@ -17,7 +21,10 @@ function portrait(walker, panel, tr) {
   renderer.toneMapping = T.ACESFilmicToneMapping
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(28, 1, 0.05, 20)
-  const person = clone(walker.root)
+  const person = cloneDriver(walker.root.getObjectByName('casual-walker').parent, () => clone(walker.root))
+  const source = person.getObjectByName('casual-walker').parent
+  let courier = false
+  const body = walkingBuild(person)
   const head = person.getObjectByName('head')
   const focus = new T.Vector3()
   const straight = 0.1
@@ -83,6 +90,7 @@ function portrait(walker, panel, tr) {
       zoom = 1
     },
     show(look, face, near, portrait) {
+      courier = !!portrait?.hazumi
       dress(person, look, { face, portrait })
       frameFace(near)
     },
@@ -97,16 +105,19 @@ function portrait(walker, panel, tr) {
         camera.aspect = w / h
         camera.updateProjectionMatrix()
       }
+      body.restore()
       mixer.update(dt)
-      updatePortrait(person, dt)
+      body.apply()
+      if (courier) syncHazumi(source)
+      else updatePortrait(person, dt)
       person.rotation.y = T.MathUtils.damp(person.rotation.y, angle, 13, dt)
       zoom = T.MathUtils.damp(zoom, close ? 1 : 0, 9, dt)
       // Keep the face centred while the idle clip shifts weight from side to side.
       head.getWorldPosition(focus)
       focus.x *= zoom
-      focus.y = T.MathUtils.lerp(0.91, focus.y + 0.06, zoom)
+      focus.y = T.MathUtils.lerp(0.91, focus.y + (courier ? -0.024 : 0.06), zoom)
       focus.z *= zoom
-      const near = Math.max(0.765, 0.604 / camera.aspect)
+      const near = Math.max(courier ? 1.04 : 0.765, 0.604 / camera.aspect)
       camera.position.set(
         focus.x,
         T.MathUtils.lerp(1.28, focus.y, zoom),
@@ -129,7 +140,8 @@ export function createSpawn(walker, map, handlers) {
   let bookmark = custom ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
-  let fitting = outfitDraft(profile)
+  const newFitting = () => ({ ...outfitDraft(profile), state: profile.state })
+  let fitting = newFitting()
   let draft,
     choice,
     draftFace,
@@ -194,26 +206,36 @@ export function createSpawn(walker, map, handlers) {
     $('#looks').append(btn)
     return btn
   })
-  const portraits = faces.map(({ name }, i) => {
-    const btn = document.createElement('button')
-    const img = new Image()
-    img.alt = ''
-    img.draggable = false
-    btn.dataset.face = i
-    btn.append(img, name)
-    btn.onclick = () => show(choice, i, true)
-    $('#faces').append(btn)
-    return btn
-  })
+  let duo, courier, natural, portraits = []
   function hint(btn) {
     if (btn.disabled) btn.title = tr('完成玉泉毕业巡游后解锁', 'Finish the Yuquan graduation parade to unlock')
     else if (labels.wardrobeName) btn.title = btn.textContent
     else btn.removeAttribute('title')
   }
   function show(lookIndex, faceIndex, near) {
+    // A background sync must not change the templates underneath an edited draft.
+    const paired = usesDuo(fitting.state)
+    if (duo !== paired || courier !== !!fitting.portrait?.hazumi || natural !== !!fitting.portrait?.natural) {
+      natural = !!fitting.portrait?.natural
+      courier = !!fitting.portrait?.hazumi
+      duo = paired
+      previewLook = undefined
+      $('#faces').replaceChildren()
+      portraits = portraitOptions(duo, courier, natural).map(({ name, base, image }) => {
+        const btn = document.createElement('button')
+        const img = new Image()
+        img.alt = ''
+        img.draggable = false
+        btn.dataset.face = base
+        btn.append(img, wardrobeName({ name }))
+        btn.onclick = () => show(choice, base, true)
+        $('#faces').append(btn)
+        return { btn, base, name, img, image }
+      })
+    }
     if (previewLook !== lookIndex) {
       previewLook = lookIndex
-      portraits.forEach((btn, j) => (btn.querySelector('img').src = faces[j].thumb(lookIndex)))
+      portraits.forEach(({ img, image }) => (img.src = image(lookIndex)))
     }
     choice = lookIndex
     draftFace = faceIndex
@@ -223,8 +245,9 @@ export function createSpawn(walker, map, handlers) {
       hint(btn)
       btn.setAttribute('aria-pressed', choice === j)
     })
-    portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
-    viewer.show(choice, draftFace, near, fitting.portrait)
+    portraits.forEach(({ btn, base }) => btn.setAttribute('aria-pressed', draftFace === base))
+    $('#lookLabel').hidden = $('#looks').hidden = courier && draftFace === 2
+    viewer.show(choice, draftFace, near, portraitForFace(fitting.state, draftFace))
   }
   function revealStop() {
     if (panel.open && !onCover()) {
@@ -245,7 +268,7 @@ export function createSpawn(walker, map, handlers) {
   // recreate the preview renderer or write the shared character profile.
   function translate() {
     for (const target of targets.values()) target.update()
-    portraits.forEach((btn, i) => { btn.lastChild.textContent = wardrobeName(faces[i]) })
+    portraits.forEach(item => { item.btn.lastChild.textContent = wardrobeName(item) })
     swatches.forEach((btn, i) => {
       btn.lastChild.textContent = wardrobeName(looks[i])
       hint(btn)
@@ -262,7 +285,7 @@ export function createSpawn(walker, map, handlers) {
   function open() {
     if (begun || panel.open) return setup()
     profile.refresh()
-    fitting = outfitDraft(profile)
+    fitting = newFitting()
     selected = choice = profile.look
     face = draftFace = profile.face
     draft = anchor
@@ -286,7 +309,7 @@ export function createSpawn(walker, map, handlers) {
     marker.hidden = !custom
     if (custom) marker.title = custom.name
     profile.refresh()
-    fitting = outfitDraft(profile)
+    fitting = newFitting()
     selected = profile.look
     face = profile.face
     viewer.reset()
@@ -336,12 +359,12 @@ export function createSpawn(walker, map, handlers) {
     dress(walker.root, selected, { face, portrait })
     portraitKey = signature
     if (panel.open && onCover()) {
-      fitting = outfitDraft(profile)
+      fitting = newFitting()
       choice = selected
       draftFace = face
       home.refresh()
     } else if (panel.open && !fitting.edited(choice, draftFace)) {
-      fitting = outfitDraft(profile)
+      fitting = newFitting()
       show(selected, face, true)
       revealLook()
     }
@@ -351,7 +374,7 @@ export function createSpawn(walker, map, handlers) {
       const result = fitting.submit(choice, draftFace)
       if (result === 'changed') {
         const refreshed = profile.refresh() === 'ok'
-        fitting = outfitDraft(profile)
+        fitting = newFitting()
         apply()
         show(selected, face, true)
         revealLook()
@@ -393,7 +416,11 @@ export function createSpawn(walker, map, handlers) {
   }
   $('#outfit').onclick = () => {
     if (!wear()) return
-    if (persist()) notify(tr('已应用 · ', 'Updated · ') + wardrobeName(faces[face]) + ' · ' + wardrobeName(looks[selected]))
+    if (persist()) {
+      const name = portraits.find(item => item.base === face) ?? faces[face]
+      const style = profile.portrait?.hazumi ? tr('纸鹤邮差', 'Paper Crane Courier') : wardrobeName(looks[selected])
+      notify(tr('已应用 · ', 'Updated · ') + wardrobeName(name) + ' · ' + style)
+    }
   }
   $('#saveHere').onclick = pin
   function back() {

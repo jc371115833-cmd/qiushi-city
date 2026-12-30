@@ -154,13 +154,14 @@ export function portraitGlasses(s:Sculpt,head:number){
 // A continuous swept cap with tapered, individually shaded locks.
 // Use the same head joint as the original outfit and leave room for glasses.
 export function portraitHair(s:Sculpt,head:number,hair:number,cut:number){
-  const side=cut===1,tied=cut===2
+  const side=cut===1,tied=cut===2||cut===3||cut===5
   const surface=(a:number,t:number)=>{
     const u=cos(a),b=sin(a),temple=bell((abs(b)-.975)/.131)
     const part=bell((a-.32)/.31)
     const front=clamp((u+.06)*1.37)
+    const fringe=cut===4?.064+.006*sin(17*a):tied?.102:side?.085:.092
     const start=1.604+.044*temple+.026*clamp(u+1)+
-      front*((tied?.102:side?.085:.092)+.009*part+.0025*sin(9*a+.4)+.0013*cos(a*29))
+      front*(fringe+.009*part+.0025*sin(9*a+.4)+.0013*cos(a*29))
     const top=side?1.807:1.802
     const sweep=side?-.188:-.113
     const alpha=a+sweep*sin(t*PI)*front+.063*b*sin(t*PI)
@@ -217,7 +218,28 @@ export function portraitHair(s:Sculpt,head:number,hair:number,cut:number){
       s.strand(head,tone(hair,1.22+i*.15),fall,7)
     }
   }
-  if(tied){
+  if(cut===5){
+    for(let i=-13;i<=13;i++){
+      const u=i/13,a=2.06*u,tip=1.568+.012*cos(3*a)+.006*sin(8*a)
+      const x=.088*sin(a),z=-.117*cos(a)
+      s.strand(head,tone(hair,1.13+.18*cos(i*2.1)),[
+        [x*.77,1.751,z*.68,.012],[x*.98,1.70,z*.95,.018,.02],
+        [x*1.04,1.64,z-.01,.019,.024],[x,tip+.018,z-.006,.015,.014],
+        [x*.94,tip,z+.006,.003],
+      ],7)
+    }
+  }else if(cut===3){
+    // A fan behind the neck, with tapered ends following the shoulders.
+    for(let i=-9;i<=9;i++){
+      const u=i/9,x=.069*u,out=.097*u,v=cos(i*4.32)
+      const bottom=1.499+.026*v+.02*u*u,z=-.123+.085*u*u
+      s.strand(head,tone(hair,1.04+.13*v),[
+        [x*.7,1.765,-.048,.011],[x,1.715,z*.79,.023,.022],
+        [out*.86,1.653,z,.022,.026],[out*.97,1.582,z-.014,.019,.022],
+        [out,1.544,z-.023,.017,.018],[out*.98,bottom,z-.034,.003],
+      ],7)
+    }
+  }else if(tied){
     s.oval(head,hair,[0,1.728,-.111],[.044,.034,.054],18,9,[.35,0,0])
     s.oval(head,0x985347,[0,1.712,-.142],[.033,.014,.025],16,7,[.53,0,0])
     for(let i=-6;i<=6;i++){

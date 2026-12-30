@@ -66,9 +66,16 @@ function deform(source:BufferGeometry,geometry:BufferGeometry,profile:Profile){
 
 // A portrait editor owns exactly one private copy per part. Photo casts and
 // other actors may continue rendering the same saved face while it is edited.
+// Detailed layered heads already own their editable buffers. Keep callbacks
+// off userData so a wardrobe or photo clone never edits the original actor.
+type Sculpt={skin:Mesh,rest:ReturnType<BufferGeometry['getAttribute']>,update:(p:Profile)=>void,dispose:()=>void}
+export const layeredFaces=new WeakMap<Mesh,Sculpt>()
+
 export function editPortrait(root:Object3D){
   const skin=root.getObjectByName('Skin')
   if(!(skin instanceof Mesh)||!skin.parent)return
+  const layered=layeredFaces.get(skin)
+  if(layered)return layered
   const rest=(originals.get(skin.geometry)??skin.geometry).getAttribute('position')
   const parts=skin.parent.children
     .filter((mesh):mesh is Mesh=>mesh instanceof Mesh && ['Skin','Eyes','Brows','Lashes'].includes(mesh.name))
@@ -76,10 +83,12 @@ export function editPortrait(root:Object3D){
       const saved=mesh.geometry
       const source=originals.get(saved)??saved
       const geometry=mesh.geometry=saved.clone()
+      const contour=mesh.children.find(o=>o.name==='Ink contour')
+      if(contour instanceof Mesh)contour.geometry=geometry
       for(const attr of [geometry.attributes.position,geometry.attributes.normal]){
         if(attr && 'setUsage' in attr)attr.setUsage(DynamicDrawUsage)
       }
-      return {mesh,saved,source,geometry}
+      return {mesh,saved,source,geometry,contour}
     })
   return {
     skin,
@@ -90,7 +99,8 @@ export function editPortrait(root:Object3D){
       for(const {source,geometry} of parts)deform(source,geometry,profile)
     },
     dispose(){
-      for(const {mesh,saved,geometry} of parts){
+      for(const {mesh,saved,geometry,contour} of parts){
+        if(contour instanceof Mesh&&contour.geometry===geometry)contour.geometry=saved
         if(mesh.geometry===geometry)mesh.geometry=saved
         geometry.dispose()
       }

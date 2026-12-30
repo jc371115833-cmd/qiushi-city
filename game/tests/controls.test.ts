@@ -23,6 +23,7 @@ test('同一键位只发一个指令，旧方案的 E 由当前互动目标决�
   assert.equal(keyAction('KeyN', false, 'unified'), undefined)
   assert.equal(keyAction('KeyN', false, 'legacy'), 'missions')
   assert.equal(keyAction('KeyJ', false, 'legacy'), 'punch')
+  assert.equal(keyAction('F8', false, 'unified'), 'full')
   assert.equal(keyAction('KeyF', false, 'legacy'), 'full')
   assert.equal(keyAction('KeyC', false, 'legacy'), 'character')
   assert.equal(keyAction('Slash', false, 'legacy'), 'how')

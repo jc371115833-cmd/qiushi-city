@@ -105,6 +105,13 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   }
   await phase('正在准备人物与材质…')
   const [maps,person]=await Promise.all([loadMaps(),actors(scene,g,profile)])
+  // The suit supplies the camera and pose visibility, while the mountain
+  // renderer keeps the crowd, weather, lighting and original mixer alive.
+  const pilot={
+    root:person.model,active:false,hide:false,
+    update(_dt:number,_speed:number,_yaw:number,hide:boolean){this.hide=hide},
+    get distance(){return distance*5.65},
+  }
   const art=new Art(scene,maps)
   await phase('正在铺设山路、球场与林荫…')
   const water=landscape(art,mobile,camera)
@@ -300,12 +307,12 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     }else{
       camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):portrait?47:g.flight?56:
         g.firstPerson?69:camera.aspect<.91?77:52
-      hide=follow()
+      hide=pilot.active?pilot.hide:follow()
     }
     camera.updateProjectionMatrix()
     const climate=scenic?'sun':profile.state.weather
     const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
-    const altitude=!boat&&!scenic&&g.flight?camera.position.y:0
+    const altitude=!boat&&!scenic&&(g.flight||pilot.active)?camera.position.y:0
     const sky=lighting.update(hour,inside,climate,focus,altitude,boat?0:undefined)
     person.animate(dt,hide,!scenic&&g.firstPerson,drive(scenic?undefined:g.tour,dt))
     person.staffAt(dt,meeting,scenic||!!g.lens)
@@ -360,7 +367,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     draw(0,sceneTime,'walk',undefined,true)
     if(!person.model.visible)person.model.position.set(g.x,g.height,g.z)
   }
-  return {draw,resize,sample,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,
+  return {draw,resize,sample,scene,pilot,postcard,capture,nearest,expose,speak,applyPortrait:person.applyPortrait,
     camera,actor:person.model,turn,zoom,pose,get portrait(){return !!portrait},
     preparePhoto,renderPhoto:()=>renderer.render(scene,camera),
     setLight(low:boolean){
