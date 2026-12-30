@@ -78,7 +78,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
           [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车或长板，遇阶梯请绕行或下车'],
           [keyLabel('wave'),'室外步行时向行人和跑者打招呼'],[keyLabel('punch'),'挥拳'],[keyLabel('kick'),'飞踢'],
           ['巡逻','自由漫游时连续打中行人或高速撞车会引来巡逻员。拐弯避开视线，追逐结束后可快旅和接任务。'],
-          [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
+          [keyLabel('perspective'),'在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
         ['骑行与观光',['W / S','前进或倒车，下坡时松开按键仍会滑行'],['A / D','转向，骑行时避开台阶'],
           ['Shift','加速，触屏长按「加速」或「刹车」'],['观光车','自动从正门开往情人桥，用 WASD 或摇杆接管驾驶']],
         flightGuide,

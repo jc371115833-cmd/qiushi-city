@@ -329,6 +329,25 @@ test('共用目录的楼宇、地名别称和可快旅载具都落在室外可�
   assert.equal(player.racks().length, 9)
 })
 
+test('海宁就地取板不会增加车位，启尔桥上禁止取车', () => {
+  const rides = []
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride(kind) { rides.push(kind) } }, route, () => {}, () => {})
+  player.travel(byId('clock'))
+  const { x, z } = player, count = player.bikes.length
+  assert.ok(player.canTake() && !player.nearBike())
+  player.mount()
+  assert.equal(player.bike.kind, 'board')
+  assert.deepEqual([player.x, player.z, player.bikes.length], [x, z, count])
+  player.mount()
+  assert.equal(player.bike, null)
+  player.travel(byId('bridge'))
+  assert.equal(player.canTake(), false)
+  player.mount()
+  assert.equal(player.bike, null)
+  assert.deepEqual(rides, ['board'])
+})
+
 test('海宁从地图落到对应车位，试驾记录按车型区分，长板可起跳', () => {
   const rides = []
   const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },

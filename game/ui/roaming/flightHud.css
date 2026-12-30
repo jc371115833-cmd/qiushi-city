@@ -1,27 +1,50 @@
-#lx-entry, #lx-hud {
+#hud-suit, #lx-hud {
   --lx-blue: #86efff;
   --lx-gold: #ffca67;
   --lx-panel: linear-gradient(112deg, #071e34f2 30%, #0d334bea);
   --lx-edge: 1px solid #86e9ff56;
   color: #f2fcff;
 }
-#lx-entry {
+#hud-suit {
   flex: none;
-  min-height: 36px;
-  margin-top: 8px;
-  padding: 6px 11px;
-  gap: 6px;
-  background: var(--lx-panel);
-  border: var(--lx-edge);
-  border-radius: 7px;
-  font-size: 14px;
+  width: 105px;
+  height: var(--tool-size);
 }
-#lx-entry kbd { background: var(--lx-blue); border: 0; font-size: 12px }
-#lx-entry svg { color: var(--lx-blue); width: 19px }
-#lx-entry:hover { border-color: var(--lx-blue); background: #153d57 }
+#hud-suit button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  gap: 5px;
+  border: var(--lx-edge);
+  border-radius: 24px;
+  font: 700 14px/1 var(--qs-font);
+  color: white;
+  background: var(--lx-panel);
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+#hud-suit kbd { color: #0c2d45; background: var(--lx-blue); border: 0; font-size: 12px }
+#hud-suit svg { color: var(--lx-blue); width: 19px }
+#hud-suit button:hover { border-color: var(--lx-blue) }
+#hud-suit #lx-entry[data-available=false] { filter: grayscale(1); opacity: .72 }
+#hud-suit #lx-toggle:enabled { color: #06273b; background: var(--lx-blue) }
+#hud-suit #lx-toggle:disabled { opacity: 1; cursor: progress }
+#hud-suit #lx-toggle kbd { background: #143647; color: white }
+.touch #hud-suit { width: 79px }
+@container (width < 720px) or (orientation: portrait) {
+  #hud #hud-suit { width: 64px }
+  #hud-suit button { font-size: 12px }
+  #hud-suit kbd, #hud-suit svg { display: none }
+}
+@container (orientation: portrait) and (width < 385px) {
+  #hud #hud-suit { width: clamp(46px, 48cqw - 117px, 64px) }
+  #hud-suit button { font-size: 11px }
+}
 
 /* Only replace roaming prompts during a flight. Keep the map, clock, pause and left stick. */
-#hud.lx-active :is(.top-left, #locality, #tips, #context, #prompt, #drive, #actions, #touch-bar, #projected) { display: none }
+#hud.lx-active :is(.top-left, #locality, #tips, #context, #prompt, #drive, #actions, #projected) { display: none }
+/* The view switch stays in the same slot while flying. */
+#hud.lx-active #touch-bar > :not([data-hud-action=perspective]) { visibility: hidden }
 #lx-hud {
   position: absolute;
   inset: 0;
@@ -116,7 +139,7 @@
   background: var(--lx-blue);
   box-shadow: 0 0 8px #40ddff88;
 }
-#lx-guide, .lx-keys, .lx-keys > span, .lx-switch { display: flex; align-items: center; justify-content: center; gap: 6px }
+#lx-guide, .lx-keys, .lx-keys > span, .lx-switch, .lx-ground { display: flex; align-items: center; justify-content: center; gap: 6px }
 #lx-guide { gap: 13px }
 .lx-keys { gap: 14px; flex-wrap: wrap }
 #lx-guide kbd {
@@ -137,15 +160,13 @@
   flex: none;
   touch-action: manipulation;
 }
-#lx-toggle kbd { background: #143647; color: white }
-#lx-toggle:hover { background: #ccf8ff }
 #lx-release { color: white; background: #12415f }
 #lx-release:hover { background: #235578 }
-#lx-guide small, #lx-hud[data-phase="fly"] :is(#lx-toggle span, #lx-release),
+#lx-guide small, #lx-hud[data-phase="fly"] .lx-switch,
 #lx-hud:not([data-phase="fly"]) .lx-air { display: none }
 
 .lx-pad { display: none }
-.touch .lx-keys, .touch #lx-toggle span { display: none }
+.touch .lx-keys, .touch .lx-ground { display: none }
 .touch .lx-switch button { min-height: 44px; min-width: 65px; border-radius: 9px }
 .touch #lx-guide {
   flex-direction: column;
@@ -206,13 +227,6 @@
   .lx-keys { gap: 6px 10px }
   #lx-guide kbd { font-size: 11px; height: 19px }
 }
-@container (width < 850px) {
-  #lx-entry { padding: 4px 8px; margin-top: 5px; min-height: 32px; gap: 4px; font-size: 12px }
-  #lx-entry svg { width: 16px }
-}
-@container (width < 930px) {
-  .hud-shortcuts:has(#lx-entry:not([hidden])):has(#library-lift:not([hidden])) { width: max-content }
-}
 @container (max-height: 596px) or (max-width: 720px) or (orientation: portrait) {
   .lx-dial { width: 187px; padding: 6px 9px; border-radius: 7px; font-size: 11px }
   .lx-head { padding-bottom: 3px }
@@ -244,49 +258,29 @@
   .touch #lx-hud[data-phase="ready"] #lx-guide, .touch #lx-sequence { left: 56%; bottom: calc(var(--safe-b) + 10px) }
 }
 @container (max-width: 390px) {
-  #lx-entry svg { display: none }
   .lx-dial { width: 163px; padding-inline: 6px }
   .lx-metres, .lx-course { font-size: 10px }
   .lx-metres b { font-size: 14px }
-  .hud-shortcuts:has(#lx-entry:not([hidden])):has(#library-lift:not([hidden])) :is(#life-tracker, #library-lift, #lx-entry) { padding-inline: 4px }
-  .hud-shortcuts:has(#lx-entry:not([hidden])):has(#library-lift:not([hidden])) svg { display: none }
 }
 
-/* Roaming campuses share the stage and controls, but also have separate
-   context prompts, social actions and activity markers in the same HUD. */
-#hud.lx-roaming.lx-active :is(
+#hud.lx-active :is(
   #social, #boost, #rideStatus, #indoor, #hostPin, #callout, #vehiclePin,
   #courtHUD, #ballCue, #boatCard, #gateGuide
 ) { display: none }
-
-#hud.lx-roaming #lx-entry {
-  margin: 0;
-  height: var(--tool-size);
-  min-height: 0;
-  padding: 0 12px;
-  border-radius: 24px;
-  font-weight: 700;
-}
-#hud.lx-roaming #lx-entry kbd { color: #0c2d45 }
-#hud.lx-roaming #lx-hud small { letter-spacing: normal }
-#hud.lx-roaming #lx-hud button { font-weight: 700 }
-#hud.lx-roaming .lx-pad button { padding: 0 }
-@container (max-width: 850px) {
-  #hud.lx-roaming #lx-entry { padding: 0 9px; font-size: 13px }
-}
+#lx-hud small { letter-spacing: normal }
+#lx-hud button { font-weight: 700 }
+.lx-pad button { padding: 0 }
 @container (orientation: portrait) {
-  #hud.lx-roaming #lx-entry { padding: 0 8px }
-  #hud.lx-roaming #lx-entry svg { display: none }
-  #hud.lx-roaming.lx-active #lower-left { top: calc(var(--safe-t) + 114px) }
+  #hud.lx-active #lower-left { top: calc(var(--safe-t) + 114px) }
 }
 @container (orientation: portrait) and (width < 375px) {
-  .touch #hud.lx-roaming #lx-guide { bottom: calc(var(--safe-b) + var(--t) * 3 + 28px) }
+  .touch #hud #lx-guide { bottom: calc(var(--safe-b) + var(--t) * 3 + 28px) }
 }
 @container (orientation: landscape) and (height < 400px) {
-  .touch #hud.lx-roaming.lx-active {
+  .touch #hud.lx-active {
     --radar: clamp(60px, 100cqh - 245px, 80px);
     --stick-size: clamp(75px, 27cqh, 91px);
   }
-  .touch #hud.lx-roaming.lx-active .hud-place { display: none }
-  .touch #hud.lx-roaming.lx-active #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 22px) }
+  .touch #hud.lx-active .hud-place { display: none }
+  .touch #hud.lx-active #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 22px) }
 }

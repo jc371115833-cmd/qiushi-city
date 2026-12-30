@@ -116,7 +116,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         [keyLabel('mount') + ' / 0', '上下单车、电动车或长板。上启尔桥前请下车，雨天抓地力下降。'],
         [keyLabel('pin'), '保存步行位置'], [keyLabel('reset'), '返回个人存点或本校起点']],
       ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
-        ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '切换镜头，1 跟随、2 第一人称、3 自由航拍'],
+        ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
       flightGuide,

@@ -41,7 +41,7 @@ function interaction(game:Game){
   if(game.near?.id==='gallery')return '月轮桥廊 · 查看航线'
   const tree=nearbyTree(game)
   if(tree)return '叶拓 · '+tree.species
-  if(game.nearBike>=0)return ''
+  if(getControlScheme()==='legacy'&&game.nearBike>=0)return ''
   const house=atHouse(game)
   if(house)return (game.journal.sketches.includes(house.id)?'查看速写 · ':'速写 · ')+game.near!.name
   return game.near?'了解'+game.near.name:''
@@ -126,8 +126,9 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     }
     const dialogue=flying?'':interaction(game)
     const kind=inVehicle?game.rideKind:game.bikes[game.nearBike]?.kind
-    const board=kind==='board'
-    const ride=flying?'':inVehicle?board?'下板':'下车':!room&&kind?board?'上长板':'骑'+personalName(kind):''
+    const take=!kind&&game.canTake
+    const board=take||kind==='board'
+    const ride=flying?'':inVehicle?board?'下板':'下车':take?'取长板':!room&&kind?board?'上长板':'骑'+personalName(kind):''
     const detail=dialogue+'|'+ride+'|'+!!tour
     if(previous!==detail){
       previous=detail

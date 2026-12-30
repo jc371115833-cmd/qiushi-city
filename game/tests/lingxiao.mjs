@@ -17,17 +17,29 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
   const phase=name=>at('#lx-hud[data-phase="'+name+'"]').waitFor()
   const toggle=()=>touch?at('#lx-toggle').tap():page.keyboard.press('8')
   const entry=at('#lx-entry')
+  let anchor
+  async function checkAnchor(button){
+    const result=await button.evaluate(node=>{
+      const r=node.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2
+      return {x,y,reachable:node.contains(document.elementFromPoint(x,y))&&!node.disabled}
+    })
+    assert.ok(result.reachable,'机甲按钮必须可点且不被其他操作遮挡')
+    anchor??=result
+    assert.ok(Math.abs(result.x-anchor.x)<1&&Math.abs(result.y-anchor.y)<1,'穿甲、起飞和降落应在七校共用同一位置')
+  }
   page.setDefaultTimeout(30000)
   try{
     for(const {id,path} of areas){
       if(ids.length&&!ids.includes(id))continue
       console.log('Lingxiao',id,touch?'touch':'keyboard')
       await page.goto(hosted+path.slice(1)+'?travel='+id+'&anchor=gate',{waitUntil:'domcontentloaded'})
-      await entry.waitFor({timeout:90000})
+      await at('#lx-entry[data-available=true]').waitFor({timeout:90000})
+      await checkAnchor(entry)
       assert.equal(await at('html').getAttribute('data-area'),id)
       if(touch)await entry.tap()
       else await page.keyboard.press('8')
       await phase('ready')
+      await checkAnchor(at('#lx-toggle'))
       if(!touch){
         if(['zhoushan','xixi','huajiachi','yiwu'].includes(id)){
           // An armored pilot must not get stuck at the aerial camera slot.
@@ -47,6 +59,7 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       }
       await toggle()
       await phase('fly')
+      await checkAnchor(at('#lx-toggle'))
       await page.waitForFunction(()=>Number(document.querySelector('#lx-alt').textContent)>1)
       if(touch){
         const button=at('[data-lx="chest"]')
@@ -67,6 +80,7 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       await at('#lx-hud.lx-cooling').waitFor()
       await toggle()
       await entry.waitFor()
+      await checkAnchor(entry)
       assert.ok(await at('#lx-hud').isHidden())
       assert.deepEqual(errors,[])
     }

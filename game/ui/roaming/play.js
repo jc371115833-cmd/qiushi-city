@@ -37,6 +37,7 @@ import { createSports } from '../../engine/scene/sports.js'
 import { createWalker, moveWithCollisions } from '../../engine/avatar/walker.js'
 import { $, notify } from './widgets.js'
 import { createChaseCamera } from '../../engine/camera/chase.js'
+import { preferredView } from '../../engine/camera/views'
 import { anchorView, aerialView, roomView, stopView } from '../../engine/scene/arrival.ts'
 import { setupRoamingMap } from '../map/roaming.js'
 
@@ -359,24 +360,26 @@ export async function playRoaming(campus) {
       else if (room) visit(room.e, 'outside')
       else if (near) visit(near, 'inside')
     }
-    function mount() {
+    function mount(kind) {
       if (flight?.active) return
       if (patrol.stopped) return
-      if (mode === 2 || leap.airborne || !active() || basketball.playing) return
+      if (mode === 2 || !active() || basketball.playing) return
+      if (room || deck || leap.airborne) return notify(tr('请先回到室外地面', 'Return to the ground outdoors first.'))
       rides.refresh(pos, mode, room)
       if (rides.vehicle) {
+        if (kind) return notify(tr('请先下车', 'Get off first.'))
         const heading = rides.vehicle.yaw,
           p = rides.leave()
         if (p) setPosition(p.name ? p : { x: p.x, y: p.y, z: p.z, yaw: heading, name: tr('已下车', 'Back on foot') })
         return
       }
-      if (rides.label && rides.board()) {
+      if (rides.board(kind ?? (rides.label ? undefined : 'board'), yaw, pedestrians.people)) {
         const ride = rides.vehicle
         profile.ride(rideId(ride))
         social.cancel()
         clearInput()
         recovery.clear()
-        setMode(profile.state.camera === 1 ? 1 : 0)
+        setMode(preferredView(profile.state.camera))
         yaw = bodyAngle = rides.vehicle.yaw
         distance = rides.vehicle.kayak
           ? 5.12
@@ -392,7 +395,7 @@ export async function playRoaming(campus) {
         return
       }
     }
-    const showActions = interactionButtons(action, interact, mount)
+    const showActions = interactionButtons(action, interact, () => mount())
     $('#hostPin').onclick = () => {
       if (companion?.active) return companion.action() ? interact() : $('#missionHub').click()
       if (host(pos) && !rides.vehicle) interact()
@@ -406,7 +409,8 @@ export async function playRoaming(campus) {
     function refreshAction() {
       let label = ''
       const allowed = mode !== 2 && !basketball.playing && !leap.airborne
-      const vehicle = allowed ? rides.label : ''
+      const take = allowed && !room && !deck && !rides.label && !patrol.stopped && !flight?.active && rides.canTake()
+      const vehicle = take ? tr('取长板', 'Get board') : allowed ? rides.label : ''
       const available = allowed && !rides.vehicle && !basketball.label
       const guide = available && !companion?.active && host(pos)
       const site = available && !companion?.active && !guide && exhibit()
@@ -428,7 +432,7 @@ export async function playRoaming(campus) {
             ? Number(room.x > 0)
             : -1
       const ride = rides.vehicle ?? rides.nearby
-      const symbol = rideSymbol(ride)
+      const symbol = take ? 'board' : rideSymbol(ride)
       const key = (language?.code ?? '') + label + vehicle + symbol + getControlScheme() + (room?.e.kind || '') + side
       if (key === actionKey) return
       actionKey = key
@@ -788,7 +792,7 @@ export async function playRoaming(campus) {
     spawn = createSpawn(walker, map, {
       area, profile, stops, extra, language, labels: campus.labels, cycle: rides.cycle,
       blocked: () => patrol.blocked(),
-      arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
+      arrived: () => { if (preferredView(profile.state.camera)) setMode(1) },
       beginPlay: () => session.enter(),
       jump: travelTo,
       resolve: p => resolveAnchor(p, campus, landAt, lookout),
@@ -847,13 +851,12 @@ export async function playRoaming(campus) {
       mountTarget: () => {
         if (getControlScheme() !== 'legacy' || basketball.playing) return false
         rides.refresh(pos, mode, room)
-        return !!rides.vehicle || !!rides.label && !companion?.active && !basketball.label && !host(pos) && !exhibit() && !near && !room
+        return !!rides.vehicle || (!!rides.label || rides.canTake()) && !companion?.active && !basketball.label && !host(pos) && !exhibit() && !near && !room && !deck
       },
       intercept: command => flight.intercept(command) || observation?.interrupt?.(command),
     })
     const session = campusSession({
       area, profile, spawn, missions, shortcuts, apply, day, stats, english,
-      armored: () => flight.active,
       clock: loop, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
       explore: id => map.showLandmark(campus.findStart(id)),
       activity: () => companion?.active ? companion.departure()

@@ -4,7 +4,7 @@ import {createJump} from '../../../engine/physics/jump.js'
 import {createInteraction,type Gesture} from '../../../gameplay/interaction'
 import {Classmates} from './classmates'
 import type {mountainPatrol} from './patrol'
-import {PERSONAL_RANGE,parkPersonal,personalKind,ridePersonal,type PersonalState} from '../../../engine/physics/wheels'
+import {PERSONAL_RANGE,parkPersonal,personalKind,ridePersonal,type PersonalKind,type PersonalState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
 import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
   type Building,type Destination,type Point,type Rect} from './campus'
@@ -162,7 +162,21 @@ export class Game{
       return dist(this,p)<5&&(b.room==='science'?this.x<p.x:this.z>p.z)
     })
   }
-  get nearBike(){return this.bikes.findIndex(b=>dist(this,b)<PERSONAL_RANGE)}
+  get nearBike(){
+    if(this.room||this.leap.airborne||this.flight||this.inVehicle)return -1
+    let best=-1,range=PERSONAL_RANGE
+    this.bikes.forEach((bike,index)=>{
+      const d=dist(this,bike)
+      if(d<=range&&clear(this,bike)){
+        best=index
+        range=d
+      }
+    })
+    return best
+  }
+  get canTake(){
+    return !this.inVehicle&&!this.room&&!this.flight&&!this.leap.airborne&&!this.patrol?.stopped&&passable(this.x,this.z,.57,true)
+  }
   get nearBasket(){
     if(this.inVehicle||this.room||this.leap.airborne)return
     return hoops.find(p=>{
@@ -265,8 +279,8 @@ export class Game{
   }
   // Report a race exit only when a free landing was found. Callers must
   // never cancel a timed run while the player is still pinned on the bike.
-  ride():false|'bike'|'foot'|'aborted'{
-    if(this.patrol?.stopped||this.room||this.leap.airborne||!!this.cycle.lift)return false
+  ride(kind?:PersonalKind):false|'bike'|'foot'|'aborted'{
+    if(this.patrol?.stopped||this.room||this.flight||this.leap.airborne||!!this.cycle.lift||kind&&this.inVehicle)return false
     if(this.tour){
       // The cabin is returned when leaving the ride, so there is always
       // a clear landing inside its collision envelope.
@@ -280,17 +294,21 @@ export class Game{
       const angles=[Math.PI/2,-Math.PI/2,Math.PI,0]
       for(const a of angles){
         const x=this.x+1.12*Math.sin(this.facing+a),z=this.z-1.12*Math.cos(this.facing+a)
-        if(!passable(x,z)||!passable((x+this.x)/2,(z+this.z)/2))continue
+        if(!clear(this,{x,z}))continue
         const timed=this.checkpoint>=0
         this.x=x;this.z=z;this.riding=this.checkpoint=-1;this.resetMotion()
         return timed?'aborted':'foot'
       }
       return false
     }
-    const i=this.nearBike
-    if(i<0)return false
+    let i=kind?-1:this.nearBike
+    if(i<0){
+      if(!this.canTake)return false
+      for(i=this.bikes.length-1;i>=0;i--)if(this.bikes[i].kind===(kind??'board'))break
+      if(i<0)return false
+      this.bikes[i].x=this.x;this.bikes[i].z=this.z
+    }
     const bike=this.bikes[i]
-    for(let j=1;j<=12;j++)if(!passable(this.x+(bike.x-this.x)*j/12,this.z+(bike.z-this.z)*j/12))return false
     this.riding=i;this.x=bike.x;this.z=bike.z;this.facing=bike.yaw=this.yaw
     this.resetMotion()
     return 'bike'

@@ -167,16 +167,27 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
           : ''),
       }
     },
-    board() {
-      if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
-      const takeover = nearby.body?.autonomous
-      if (!controls(nearby).enter(nearby)) {
-        if (nearby.body?.fallen) notify(tr('请等载具停稳、周围腾出空间再扶起', 'Wait for the ride to stop and leave room to lift it.'))
-        return false
+    canTake: () => cycles.canTake(current),
+    board(kind, yaw, people) {
+      if (mount) return false
+      let ride = nearby
+      const takeover = !kind && ride?.body?.autonomous
+      if (kind) {
+        ride = cycles.take(kind, current, yaw, people)
+        if (!ride) {
+          notify(tr('请到可骑行的开阔处取车', 'Find a clear spot on a rideable path.'))
+          return false
+        }
+      } else {
+        if (!canEnter() || !clearPath(current, ride.position, walls, ride.body)) return false
+        if (!controls(ride).enter(ride)) {
+          if (ride.body?.fallen) notify(tr('请等载具停稳、周围腾出空间再扶起', 'Wait for the ride to stop and leave room to lift it.'))
+          return false
+        }
       }
       releaseButtons()
       preferred = null
-      mount = nearby
+      mount = ride
       nearby = null
       hud.classList.toggle('paddling', !!mount.kayak)
       updateLabels()

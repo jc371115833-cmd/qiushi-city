@@ -1,12 +1,13 @@
 import { bindGuide } from './guide'
 import { createPauseDialog } from '../pause'
 import { createSession } from '../session/index'
+import { chooseView, preferredView } from '../../engine/camera/views'
 import { $, notify } from './widgets.js'
 
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
-  shortcuts, apply, setMode, mode, armored, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
+  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
 }) {
   const blocked = () => patrol.blocked()
   const conflict = 'Another tab updated this save. Refresh the page and try again.'
@@ -21,7 +22,8 @@ export function campusSession({
   function appearance() {
     day.apply()
     spawn.apply()
-    if (playing() && mode() !== profile.state.camera) setMode(profile.state.camera)
+    const view = preferredView(profile.state.camera)
+    if (playing() && mode() !== view) setMode(view)
   }
   function checkpoint() {
     const saved = spawn.checkpoint()
@@ -46,9 +48,10 @@ export function campusSession({
   })
   const { menu, playing, open } = session
   spawn.bindHome(open)
-  function camera(value) {
+  function camera(action) {
+    const value = chooseView(mode(), profile.state.camera, action)
     setMode(value)
-    if (mode() === value) profile.update({ camera: value })
+    if (value !== 2 && mode() === value) profile.update({ camera: value })
   }
   const paused = createPauseDialog($('#stage'), () => ({
     place: $('#place').textContent + ' · ' + $('#clock').textContent,
@@ -78,11 +81,11 @@ export function campusSession({
     travel: () => open('travel'),
     weather: () => open('settings'),
     escape: pause,
-    perspective: () => camera((mode() + 1) % (armored() ? 2 : 3)),
-    view0: () => camera(0), view1: () => camera(1), view2: () => camera(2),
+    perspective: () => camera('perspective'),
+    view0: () => camera('view0'), view1: () => camera('view1'), view2: () => camera('view2'),
   })
   for (const button of document.querySelectorAll('[data-mode]')) {
-    button.onclick = () => camera(+button.dataset.mode)
+    button.onclick = () => camera('view' + button.dataset.mode)
   }
   // The map can also jump to rooms and parked vehicles. Guard those clicks
   // at the same boundary as the keyboard's travel command during a pursuit.

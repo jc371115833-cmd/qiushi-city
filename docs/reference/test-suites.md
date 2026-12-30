@@ -4,6 +4,8 @@
 
 从 `game/` 运行 `npm run test:browser -- --list` 查看当前组名。一次可选多个，例如 `npm run test:browser -- finder court`。完整名称由区域 ID 和组名组成，如 `yuquan:court`。省略前缀时选择默认区域玉泉，表中同一组可能覆盖多个问题。
 
+七校自由漫游在 `game/` 运行 `node tests/campus-controls.mjs`，检查 C、眼睛按钮、3 临时镜头、F、0、触屏载具按钮位置和上下车。运行 `node tests/lingxiao.mjs --touch` 检查穿甲、起飞、降落的固定位置和触屏蓄力。两项均可在末尾追加校区 ID 缩小范围。
+
 跨校操作另有[界面与取景专项](../how-to/testing.md#多校区变更)。`npm run test:interface` 和 `node tests/photo.mjs` 逐校运行，独立于下方的 `--all` 测试组。
 
 [浏览器注册表](../../game/tools/browser-suites.mjs) 自动发现各区 `areas/<id>/tools/qa/` 下以 `-check.mjs` 结尾的文件。新增专项时用小写英文命名，在下表登记。采样、截图或性能诊断工具保留普通文件名。支持按尺寸或编号筛选的专项应复用 `selectCases`，防止拼错参数却显示成功。多组用空格分开，`--all` 和 `--list` 各自单独使用。

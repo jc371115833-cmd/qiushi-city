@@ -1,4 +1,5 @@
 import {campusName,campusInfo,campuses} from '../gameplay/campuses'
+import {preferredView} from '../engine/camera/views'
 import {gameKey} from '../platform/gameKeys'
 import {portraitOptions} from './portraitMenu'
 import {faces,looks} from '../engine/avatar/wardrobe.js'
@@ -563,7 +564,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       weather.append(option(label,p.weather===value,{weather:value}))
     const camera=row()
     camera.append(heading('默认镜头'))
-    ;['跟随','第一人称',area==='yuquan'?'远景':'航拍'].forEach((label,i)=>camera.append(option(label,p.camera===i,{camera:i})))
+    ;['跟随','第一人称'].forEach((label,i)=>camera.append(option(label,preferredView(p.camera)===i,{camera:i})))
     const audio=row()
     audio.append(heading('声音'),option('背景音乐',p.music,{music:!p.music}))
     const minutes=Math.min(1439,Math.round(p.clock*60))

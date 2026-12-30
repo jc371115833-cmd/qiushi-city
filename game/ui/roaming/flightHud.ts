@@ -54,7 +54,7 @@ const panel=`
       <span>按住蓄力，松开发射</span>
     </div>
     <div class="lx-switch">
-      <button id="lx-toggle" aria-keyshortcuts="8"><kbd>8</kbd><span>或 <kbd>空格</kbd></span><b></b></button>
+      <span class="lx-ground"><kbd>空格</kbd>起飞</span>
       <button id="lx-release" aria-keyshortcuts="G"><kbd>G</kbd>卸甲</button>
     </div>
     <small>按住蓄能，松开发射</small>
@@ -138,20 +138,13 @@ const labels:Record<string,string>={
 const compassEn=['N','NE','E','SE','S','SW','W','NW']
 
 export function roamingFlightHud(toggle:()=>void,english=()=>false){
-  const hud=el('hud'),entry=document.createElement('button'),root=document.createElement('div')
-  entry.id='lx-entry'
-  entry.hidden=true
-  entry.setAttribute('aria-keyshortcuts','8')
-  entry.title='穿上凌霄机甲 · 8'
-  entry.innerHTML=`<kbd>8</kbd>${crest}机甲`
-  // Yuquan uses a shortcut strip under the mission card. The other
-  // campuses keep a tool row next to the clock, camera and pause buttons.
-  const shortcuts=hud.querySelector('.hud-shortcuts')
-  if(shortcuts)shortcuts.append(entry)
-  else {
-    hud.classList.add('lx-roaming')
-    hud.querySelector('.hud-tools > div.tools')!.prepend(entry)
-  }
+  const hud=el('hud'),slot=el('hud-suit'),root=document.createElement('div')
+  // Both controls occupy one fixed slot, including during the animation.
+  slot.innerHTML=`
+    <button type="button" id="lx-entry" aria-keyshortcuts="8"><kbd>8</kbd>${crest}<b></b></button>
+    <button type="button" id="lx-toggle" aria-keyshortcuts="8" hidden><kbd>8</kbd><b></b></button>`
+  const entry=el<HTMLButtonElement>('lx-entry'),action=el<HTMLButtonElement>('lx-toggle')
+  const entryLabel=entry.querySelector('b')!,actionLabel=action.querySelector('b')!
   root.id='lx-hud'
   root.hidden=true
   root.innerHTML=panel
@@ -160,7 +153,7 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
   const state=el('lx-state'),hits=el('lx-hits'),speed=el('lx-speed'),alt=el('lx-alt')
   const arrow=el('lx-arrow'),yaw=el('lx-yaw'),pitch=el('lx-pitch')
   const reticle=el('lx-reticle'),charge=el('lx-charge'),ring=el('lx-ring'),hit=el('lx-hit'),pulse=el('lx-pulse')
-  const guide=el('lx-guide'),action=el<HTMLButtonElement>('lx-toggle'),sequence=el('lx-sequence')
+  const guide=el('lx-guide'),sequence=el('lx-sequence')
   const progress=sequence.querySelector('i')!,percent=sequence.querySelector('b')!
   const core=el('lx-core-state'),bar=root.querySelector<HTMLElement>('.lx-core i')!
   // Keep button identity and pointer capture across live language changes.
@@ -175,8 +168,8 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
   function translate(){
     translated=english()
     for(const [node,label] of fields)node.nodeValue=label.replace(label.trim(),tr(label.trim()))
-    entry.lastChild!.nodeValue=translated?'Suit':'机甲'
-    entry.title=translated?'Equip flight suit · 8':'穿上凌霄机甲 · 8'
+    text(entryLabel,translated?'Suit':'机甲')
+    delete entry.dataset.available
     for(const [key,name] of [['chest','胸炮'],['fire','手炮']]){
       root.querySelector('[data-lx="'+key+'"]')!.setAttribute('aria-label',tr(name)+' · '+tr('按住蓄能，松开发射'))
     }
@@ -184,8 +177,8 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
   }
   const controls=holdButtons(root)
   let current:FlightSuit|undefined
-  tap(entry,toggle)
-  tap(action,toggle)
+  tap(entry,()=>{if(current?.phase==='off')toggle()})
+  tap(action,()=>{if(current?.phase==='ready'||current?.phase==='fly')toggle()})
   tap(el('lx-release'),()=>current?.unequip())
 
   return (game:FlightScene,visible:boolean)=>{
@@ -193,14 +186,25 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     const {suit,p}=game,{phase}=suit
     const show=visible&&!hud.hidden&&!hud.inert&&!hud.matches('.hud-off,.greeting,.off')
     const active=show&&phase!=='off',manual=active&&(phase==='ready'||phase==='fly')
-    const available=show&&phase==='off'&&suit.available
-    if(entry.hidden===available)entry.hidden=!available
+    if(slot.hidden===show)slot.hidden=!show
+    if(entry.hidden!==active)entry.hidden=active
+    if(action.hidden===active)action.hidden=!active
+    if(show&&!active){
+      const available=suit.available
+      if(entry.dataset.available!==String(available)){
+        entry.dataset.available=String(available)
+        // A tap on the dimmed control still asks the suit for the reason.
+        entry.title=available?(translated?'Equip flight suit · 8':'穿上凌霄机甲 · 8')
+          :(translated?'Finish your activity and stand outside on foot':'机甲暂不可用，请结束活动并回到室外步行状态')
+        entry.setAttribute('aria-label',entry.title)
+      }
+    }
     if(root.hidden===active){
       root.hidden=!active
       hud.classList.toggle('lx-active',active)
     }
     const canFire=active&&(manual||phase==='takeoff')
-    current=active?suit:undefined
+    current=show?suit:undefined
     controls(canFire&&(game.touch||hud.parentElement?.classList.contains('touch'))?suit:undefined)
     if(!active)return
 
@@ -210,7 +214,11 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
       reticle.hidden=!canFire
       sequence.hidden=manual
       text(sequence.querySelector('strong')!,tr(phaseLabel[phase]))
-      text(action.querySelector('b')!,tr(phase==='ready'?'起飞':'降落卸甲'))
+      const label=tr(manual?(phase==='ready'?'起飞':'降落卸甲'):phaseLabel[phase])
+      action.disabled=!manual
+      action.title=manual?label+' · 8':label
+      action.setAttribute('aria-label',action.title)
+      text(actionLabel,manual?label:'…')
     }
     if(!manual){
       const descent=phase==='land'&&suit.airborne
