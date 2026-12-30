@@ -1,4 +1,5 @@
 import {faces,looks} from '../engine/avatar/wardrobe.js'
+import {guestIndex,guestTemplate,guestNames} from '../platform/identity'
 import {portraitOptions} from './portraitMenu'
 import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAction} from '../engine/controls'
 import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,yuquanCount} from '../gameplay/journey'
@@ -240,13 +241,15 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     else body.append(note('旅行前会保存进度。借用的车船留在原校区，到站后可在当地找车。'))
   }
   function character(){
+    let guest=guestIndex(profile.portrait)
     const bar=row()
     bar.append(heading(prompt?'选一个主形象':'我的形象'))
     const wear=button(shared?'应用到所有校区':'应用形象',()=>{
-      const status=profile.choose(look,face)
+      const status=guest===undefined?profile.choose(look,face)
+        :profile.sculpt({...guestTemplate(guest),name:profile.portrait?.name??''})
       if(status!=='changed')hooks.apply?.()
       if(status==='ok'&&prompt){prompt=false;close();return}
-      feedback(status,'已换上「'+looks[profile.look].name+'」'+(shared?'，四校通用':''))
+      feedback(status,'已换上「'+(guest===undefined?looks[profile.look].name:guestNames[guest])+'」'+(shared?'，四校通用':''))
     },'qw-primary')
     wear.dataset.worldWear=''
     bar.append(wear)
@@ -271,7 +274,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     const faceName=(id:number)=>options.find(item=>item.base===id)?.name??faces[id].name
     function preview(){
       for(const [i,node] of Array.from(portraits.children).entries()){
-        select(node as HTMLButtonElement,options[i].base===face)
+        select(node as HTMLButtonElement,guest===undefined?options[i].base===face:i===guest)
         const image=node.firstElementChild as HTMLImageElement
         const url=options[i].image(look)
         if(image.getAttribute('src')!==url)image.src=url
@@ -281,10 +284,11 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         const preset=[...presets.values()][i]
         select(node as HTMLButtonElement,preset.face===face&&preset.look===look)
       }
-      wardrobe.hidden=courier&&face===2
+      wardrobe.hidden=guest!==undefined||courier&&face===2
+      if(guest!==undefined){notify(guestNames[guest]+'　选好后点「'+wear.textContent+'」');return}
       notify(faceName(face)+' · '+(wardrobe.hidden?'纸鹤邮差':looks[look].name)+'　选好后点「'+wear.textContent+'」')
     }
-    if(presets.size){
+    if(presets.size&&guest===undefined){
       for(const preset of presets.values()){
         old.append(button(preset.areas.join('、')+' · '+faceName(preset.face)+' / '+looks[preset.look].name,()=>{
           look=preset.look;face=preset.face;preview()
@@ -293,8 +297,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       const keep=profile.state.portrait?'保留自定义脸型和各校原来的衣服':'沿用各校原来的形象'
       body.append(note(prompt?'找到了多套旧穿搭。跳过会'+keep+'，之后仍可在角色页选择。':'旧穿搭 · 可随时选回'),old)
     }
-    options.forEach(({name,base})=>{
-      const b=button(name,()=>{face=base;preview()})
+    options.forEach(({name,base},index)=>{
+      const b=button(name,()=>{if(guest!==undefined)guest=index;face=base;preview()})
+      if(guest!==undefined)b.dataset.guest=String(index)
       const img=element('img')
       img.alt=''
       img.draggable=false
@@ -312,7 +317,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       wardrobe.append(b)
     })
     body.append(portraits,wardrobe)
-    if(!profile.unlocked(10))body.append(note('在玉泉完成毕业巡游，可解锁毕业纪念外套。'))
+    if(guest===undefined&&!profile.unlocked(10))body.append(note('在玉泉完成毕业巡游，可解锁毕业纪念外套。'))
     preview()
   }
   function journal(){

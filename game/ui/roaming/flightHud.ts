@@ -10,7 +10,10 @@ type FlightScene={
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 
-const phaseLabel={off:'',equip:'穿甲中',ready:'就绪',takeoff:'起飞中',fly:'飞行',land:'降落中',release:'卸甲中'}
+const phaseLabel={
+  off:'',equip:'穿甲中',ready:'就绪',takeoff:'起飞中',fly:'飞行',land:'降落中',release:'卸甲中',
+  shed:'空中卸甲',fall:'自由下坠',refit:'空中穿甲',
+}
 const compass=['北','东北','东','东南','南','西南','西','西北']
 const crest=`<svg viewBox="0 0 32 24" aria-hidden="true" width="25" height="19" fill="currentColor">
   <path d="M0 6 10 9 16 1 22 9 32 6 28 12 20 14 16 8 12 14 4 12Z"/>
@@ -42,7 +45,12 @@ const panel=`
     </svg>
     <b id="lx-charge"></b>
   </div>
-  <div id="lx-sequence"><div><strong></strong><b></b></div><i></i></div>
+  <div id="lx-sequence">
+    <div><strong></strong><b></b></div><i></i>
+    <button hidden id="lx-skip" aria-keyshortcuts="8"><kbd>8</kbd> 跳过并起飞</button>
+    <button hidden id="lx-drop" aria-keyshortcuts="8"><kbd>8</kbd> 空中卸甲</button>
+    <button hidden id="lx-rearm" aria-keyshortcuts="G"><kbd>G</kbd> 穿甲拉起</button>
+  </div>
   <div id="lx-guide">
     <div class="lx-keys">
       <span><kbd>WASD</kbd>方向</span>
@@ -55,6 +63,7 @@ const panel=`
     </div>
     <div class="lx-switch">
       <button id="lx-toggle" aria-keyshortcuts="8"><kbd>8</kbd><span>或 <kbd>空格</kbd></span><b></b></button>
+      <button id="lx-finish" aria-keyshortcuts="7" title="切换冰瓷白与赤金装甲"><kbd>7</kbd><b></b></button>
       <button id="lx-release" aria-keyshortcuts="G"><kbd>G</kbd>卸甲</button>
     </div>
     <small>按住蓄能，松开发射</small>
@@ -151,6 +160,19 @@ export function roamingFlightHud(toggle:()=>void){
   const core=el('lx-core-state'),bar=root.querySelector<HTMLElement>('.lx-core i')!
   const controls=holdButtons(root)
   let current:FlightSuit|undefined
+  const finish=el('lx-finish')
+  const changeFinish=()=>{if(current)current.white=!current.white}
+  tap(finish,changeFinish)
+  window.addEventListener('keydown',e=>{
+    if(!current||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+    if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
+    if(e.code==='Digit7'||e.code==='Numpad7')changeFinish()
+  })
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  const skip=el('lx-skip'),drop=el('lx-drop'),rearm=el('lx-rearm')
+  tap(skip,()=>{if(current?.phase==='equip')toggle()})
+  tap(drop,()=>{if(current?.phase==='takeoff'||current?.phase==='fly')toggle()})
+  tap(rearm,()=>current?.rearm())
   tap(entry,toggle)
   tap(action,toggle)
   tap(el('lx-release'),()=>current?.unequip())
@@ -160,6 +182,7 @@ export function roamingFlightHud(toggle:()=>void){
     const show=visible&&!hud.hidden&&!hud.inert&&!hud.matches('.hud-off,.greeting,.off')
     const active=show&&phase!=='off',manual=active&&(phase==='ready'||phase==='fly')
     const available=show&&phase==='off'&&suit.available
+    if(available)suit.cinematic=!reduced.matches
     if(entry.hidden===available)entry.hidden=!available
     if(root.hidden===active){
       root.hidden=!active
@@ -170,16 +193,26 @@ export function roamingFlightHud(toggle:()=>void){
     controls(canFire&&game.touch?suit:undefined)
     if(!active)return
 
+    text(finish.querySelector('b')!,suit.white?'冰瓷':'赤金')
+    const falling=phase==='shed'||phase==='fall'
     if(root.dataset.phase!==phase){
       root.dataset.phase=phase
       guide.hidden=!manual
       reticle.hidden=!canFire
       sequence.hidden=manual
+      skip.hidden=phase!=='equip'||!suit.cinematic
+      drop.hidden=phase!=='takeoff'
+      rearm.hidden=!falling
       text(sequence.querySelector('strong')!,phaseLabel[phase])
-      text(action.querySelector('b')!,phase==='ready'?'起飞':'降落卸甲')
+      text(action.querySelector('b')!,phase==='ready'?'起飞':'空中卸甲')
     }
     if(!manual){
-      const descent=phase==='land'&&suit.airborne
+      if(phase==='equip'&&suit.cinematic){
+        const stage=suit.progress<.145?'拍击胸芯':suit.progress<.36?'胸背覆甲':suit.progress<.57?'双臂覆甲':
+          suit.progress<.775?'腿甲成形':suit.progress<.94?'头盔闭合':'整装就绪'
+        text(sequence.querySelector('strong')!,stage)
+      }
+      const descent=falling||phase==='land'&&suit.airborne
       text(percent,descent?suit.height.toFixed(1)+' m':Math.round(suit.progress*100)+'%')
       progress.hidden=descent
       progress.style.transform='scaleX('+suit.progress+')'

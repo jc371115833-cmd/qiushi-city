@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {grove} from './grove'
 import {canopy} from '../../../../engine/avatar/canopy'
-import {naturalTemplate,type Profile,type Measure} from '../../../../platform/identity'
+import {guestRigOf,prepareGuest} from '../../../../engine/avatar/guests'
+import {guestIndex,naturalTemplate,type Profile,type Measure} from '../../../../platform/identity'
 import {editPortrait} from '../../../../platform/faceFit'
 import {updateFace,type Person} from '../art/people/people'
 import {displayHazumi,prepareHazumi} from '../../../../engine/avatar/hazumi'
@@ -16,6 +17,7 @@ type Hooks={
   finish:()=>void
   view:(v:View|'free')=>void
   model:(detailed:boolean)=>void
+  guest?:(id:number,state:'loading'|'ready'|'error')=>void
   prepared?:(detailed:boolean,hazumiReady:boolean)=>void
   modeChange?:(open:boolean)=>void
 }
@@ -115,6 +117,8 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   let profile={...initial},figure:Person,editor:ReturnType<typeof editPortrait>
   let courier:ReturnType<typeof displayHazumi>
   let hazumiReady=false
+  let guest:ReturnType<typeof guestRigOf>
+  let request=0,waiting=false
   let closed=false,frame=0,revision=-1,style='',changed=true,loaded=false
   let angle=0,target=0,full=false,wide=0,zoom=1.17,magnification=1.17,offset=0
   let half=false,bust=0,art=false,pose=0
@@ -187,7 +191,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     if(figure){figure.root.removeFromParent();figure.dispose()}
   }
   function refresh(){
-    const key=[profile.hazumi,hazumiReady&&profile.hazumi,profile.base,profile.template,profile.build,profile.uniform,profile.realistic,profile.natural,profile.anime,profile.glasses,profile.hair,profile.dye,profile.skin].join('/')
+    const key=[profile.guest,profile.hazumi,hazumiReady&&profile.hazumi,profile.base,profile.template,profile.build,profile.uniform,profile.realistic,profile.natural,profile.anime,profile.glasses,profile.hair,profile.dye,profile.skin].join('/')
     if(style!==key||(!pins.dragging&&revision!==visual.revision)){
       release()
       // The studio owns its display mesh. A pending or unavailable model must
@@ -210,7 +214,10 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       }
       scene.background=profile.natural?background!:null
       light(lightMode)
-      editor=courier?undefined:editPortrait(figure.root)
+      guest=guestRigOf(figure.root)
+      editor=courier||guest?undefined:editPortrait(figure.root)
+      const id=guestIndex(profile)
+      if(id!==undefined)hooks.guest?.(id,guest?'ready':'error')
       pins.bind(editor)
       // Freeze a neutral frame of the playable rig and level its head so
       // comparing changes and dragging vertices never inherits the idle sway.
@@ -222,8 +229,8 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       head.parent!.getWorldQuaternion(head.quaternion).invert()
       level.copy(head.quaternion)
       figure.syncModel?.()
-      hooks.model(!!editor||!!courier)
-    }else if(!editor&&!courier)updateFace(figure,profile)
+      hooks.model(!!editor||!!courier||!!guest)
+    }else if(!editor&&!courier&&!guest)updateFace(figure,profile)
     courier?.update(profile)
     editor?.update(profile)
     shadow.needsUpdate=true
@@ -236,7 +243,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   function draw(time:number){
     frame=0
     const w=canvas.clientWidth,h=canvas.clientHeight
-    if(!w||!h)return
+    if(!w||!h||waiting)return
     if(changed||(!pins.dragging&&revision!==visual.revision))refresh()
     const ratio=renderer.getPixelRatio()
     if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
@@ -269,14 +276,15 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     figure.root.rotation.y=yaw
     floor.rotation.z=angle
     floor.visible=!exhibit&&wide>.6
-    if(courier)figure.root.localToWorld(focus.set(0,1.465,.005))
+    if(guest)guest.faceCenter(focus)
+    else if(courier)figure.root.localToWorld(focus.set(0,1.465,.005))
     else if(editor)editor.skin.localToWorld(editor.skin.userData.scholar?focus.set(0,1.465,.005):focus.set(0,26,19))
     else figure.controls.head.localToWorld(focus.set(0,.105,.016))
     if(exhibit)exhibit.frame(focus,w,h)
     else studioCamera(h)
     if(profile.natural&&background){
       const factor=lightMode==='day'?1:lightMode==='shade'?.26:.65
-      if(forest)forest.density.value=factor
+      if(forest)forest.density.value=factor * (guest ? .38 : 1)
       const fullFrame=exhibit?exhibit.fullLength:wide
       const crop=.70+.30*fullFrame
       const ratio=camera.aspect/1.6
@@ -285,17 +293,17 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       scene.backgroundIntensity=lightMode==='shade'?.61:lightMode==='evening'?.7:.86
     }
     renderer.render(scene,camera)
-    if(!exhibit&&!courier)pins.project(figure.controls.head,camera,angle,w,h,art||full||half||wide+bust+pose>.1)
+    if(!exhibit&&!courier&&!guest)pins.project(figure.controls.head,camera,angle,w,h,art||full||half||wide+bust+pose>.1)
     if(loaded&&revision===visual.revision){
       loaded=false
-      hooks.prepared?.(!!editor||!!courier,hazumiReady)
+      hooks.prepared?.(!!editor||!!courier||!!guest,hazumiReady)
     }
   }
   function studioCamera(h:number){
     const midBody=clamp(.79-(420-h)*.00145,.54,.79)
     const x=focus.x*(1-wide-bust),z=focus.z*(1-wide-bust)
     const y=lerp(focus.y+.024+offset-.032*pose,midBody,wide)-bust*(.312+.0003*clamp(510-h,0,180))
-    const close=courier||editor?.skin.userData.scholar?Math.max(1.19,.79/camera.aspect):Math.max(1.095,.68/camera.aspect)
+    const close=guest?Math.max(1.46,.99/camera.aspect):courier||editor?.skin.userData.scholar?Math.max(1.19,.79/camera.aspect):Math.max(1.095,.68/camera.aspect)
     const far=Math.max(4.85,4.15/(1-Math.min(.4,clamp(.25*h,148,220)/h)),1.9/camera.aspect)
     const distance=(lerp(close,far,wide)+(Math.max(2.54,1.46/camera.aspect)-close)*bust)/magnification
     camera.position.set(x,y+lerp(.038,.19,wide),z+distance)
@@ -371,6 +379,22 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     loaded=changed=true
     schedule()
   })
+  function loadSelection(){
+    const id=guestIndex(profile)
+    const ticket=++request
+    waiting=id!==undefined
+    if(id===undefined){schedule();return}
+    hooks.guest?.(id,'loading')
+    void Promise.all([student,prepareGuest(id)]).then(([,ok])=>{
+      if(closed||ticket!==request)return
+      waiting=false
+      if(!ok)hooks.guest?.(id,'error')
+      style=''
+      changed=true
+      schedule()
+    })
+  }
+  loadSelection()
   function leaveStage(){
     if(!exhibit)return
     pointers.clear()
@@ -380,10 +404,16 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     schedule()
   }
   return {
-    change(next:Profile){profile={...next};changed=true;schedule()},
+    change(next:Profile){
+      const prev=guestIndex(profile)
+      profile={...next}
+      changed=true
+      if(prev!==guestIndex(profile)||(prev!==undefined&&!guest&&!waiting))loadSelection()
+      else schedule()
+    },
     view,light,
     stage(){
-      if(closed||exhibit||pins.dragging||!canvas.closest('.q-preview'))return
+      if(closed||waiting||exhibit||pins.dragging||!canvas.closest('.q-preview'))return
       pointers.clear()
       if(!figure||changed)refresh()
       shadow.needsUpdate=true

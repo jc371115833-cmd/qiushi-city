@@ -153,3 +153,22 @@ test('the standing camera has an unobstructed eight-metre aim point at each gate
     assert.equal(land(world,p),false)
   }
 })
+
+test('G cancels an obstructed landing and holds the same position above the rooftop',()=>{
+  const world=createFlightSpace({...flat,colliders:[rect(0,0,10,10,8)]})
+  const p=player(0,8.1,0)
+  p.vy=-12
+  world.move(p,1/30)
+  assert.ok(world.guiding)
+  const start={x:p.x,z:p.z}
+  for(let i=0;i<25;i++){
+    p.vy=-8
+    world.move(p,1/30,true)
+    assert.ok(!world.guiding&&!p.grounded&&p.gliding)
+    assert.ok(p.y>=8&&p.y<=8.1)
+    assert.deepEqual({x:p.x,z:p.z},start)
+  }
+  p.vy=5
+  world.move(p,1/30)
+  assert.ok(!world.guiding&&p.y>8.1)
+})

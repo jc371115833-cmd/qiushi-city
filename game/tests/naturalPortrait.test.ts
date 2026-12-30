@@ -4,7 +4,7 @@ import test,{type TestContext} from 'node:test'
 import {Mesh,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {openProfile,usesDuo} from '../gameplay/profile'
-import {animeTemplate,naturalTemplate,template,decodeProfile} from '../platform/identity'
+import {animeTemplate,naturalTemplate,guestTemplate,guestIndex,guestNames,guestFiles,template,decodeProfile} from '../platform/identity'
 import {editPortrait} from '../platform/faceFit'
 import {portraitOptions} from '../ui/portraitMenu'
 import {PlayerVisual} from '../areas/yuquan/src/art/people/playerVisual'
@@ -17,14 +17,36 @@ function storage(){
   })
 }
 
-test('林川和苏禾复用基础脸编号，日常、原画及旧写实存档保持独立',()=>{
+test('九个整模在四校区独立保存，同性别的不同造型不会相互覆盖',()=>{
   const options=portraitOptions(true,false,true)
-  assert.deepEqual(options.map(p=>[p.name,p.base]),[['林川',0],['苏禾',2]])
+  const open=storage()
+  assert.deepEqual(options.map(p=>p.name),guestNames)
+  assert.equal(new Set(guestFiles).size,9)
+  for(const [i,item] of options.entries()){
+    const draft={...guestTemplate(i),name:'新同学'}
+    assert.equal(item.base,draft.base)
+    assert.equal(open('yuquan').sculpt(draft),'ok')
+    for(const campus of ['yuquan','zhoushan','huajiachi','xixi']){
+      const state=open(campus)
+      assert.deepEqual(state.portrait,draft)
+      assert.equal(guestIndex(state.portrait),i)
+    }
+    for(const guest of [-1,.5,9,null,'0',draft.base===2?2:0]){
+      assert.equal(decodeProfile(JSON.stringify({...draft,guest}))?.guest,undefined)
+    }
+  }
+  assert.equal(open().sculpt(animeTemplate(1)),'ok')
+  assert.equal(guestIndex(open().portrait),undefined)
+})
+
+test('旧日常角色依据原性别映射到学生，原画及旧写实存档保持独立',()=>{
+  assert.equal(guestIndex(naturalTemplate(0)),2)
+  assert.equal(guestIndex(naturalTemplate(1)),0)
   assert.deepEqual(portraitOptions(true).map(p=>p.name),['明远','书宁'])
   const decode=(value:unknown)=>decodeProfile(JSON.stringify(value))
   for(const id of [0,1]){
     const saved=naturalTemplate(id)
-    assert.equal(saved.base,options[id].base)
+    assert.equal(saved.base,guestTemplate(guestIndex(saved)!).base)
     assert.equal(saved.template,id)
     assert.equal(saved.hair,id===0?4:2)
     assert.ok(saved.natural&&saved.realistic&&!saved.anime)

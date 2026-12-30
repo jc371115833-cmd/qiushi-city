@@ -31,7 +31,7 @@ export const shapeGroups=[group('脸型',contours),group('眉眼',eyeFields),gro
 const neutral=Object.fromEntries(Object.keys(measurements).map(k=>[k,0])) as Shape
 export type Profile=Shape&{
   name:string,base:number,hair:number,dye:number,skin:number,glasses:boolean,template?:number,build?:number,uniform?:boolean,realistic?:boolean,anime?:boolean,natural?:boolean
-  hazumi?:boolean,expression?:number,intensity?:number
+  guest?:number,hazumi?:boolean,expression?:number,intensity?:number
 }
 export const buildNames=['匀称','轻盈','清瘦','小巧','健朗','高挑']
 export const faces=['清朗','砚川','知夏','沐晴']
@@ -94,6 +94,20 @@ export function naturalTemplate(index:number):Profile{
         mouth:-47,smile:-26,mouthHeight:30,upperLip:-8,lowerLip:-18,lipDepth:36}
   return {...template(id),...neutral,...shape,natural:true,realistic:true,hair:id?2:4,dye:0}
 }
+// These IDs are persisted separately from the two hidden motion drivers.
+// Append future outfits, never renumber the existing selections.
+export const guestNames=['短发学生·针织衫','短发学生·百褶裙','高个学生','商务男 01','商务男 02','消防女 03','消防男 01','军人女 01','军人女 02'] as const
+export const guestFiles=['student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2'] as const
+export function guestTemplate(index:number):Profile{
+  const guest=Number.isInteger(index)&&guestNames[index]?index:0
+  const female=[0,1,5,7,8].includes(guest)
+  return {...naturalTemplate(female?1:0),guest}
+}
+// Older saves keep the player's name and sculpt data. Resolve their previous
+// male/female slot to a student on display, without rewriting the save on load.
+export function guestIndex(profile?:Profile|null){
+  return profile?.natural?profile.guest??(profile.template===1?0:2):undefined
+}
 // Keep the original GLB morph names separate from the display labels. IDs are
 // persisted, so append new controls instead of reordering the existing ones.
 export const hazumiMorphs=['','閉眼','微笑','張嘴','皺眉','驚訝','開心笑','難過','害羞',
@@ -147,6 +161,8 @@ export function readPortrait(value:unknown):Profile|null{
   else if(result.template!==undefined&&p.realistic===true){
     if(p.natural===true&&(result.template===0||result.template===1)){
       Object.assign(result,naturalTemplate(result.template))
+      if(typeof p.guest==='number'&&Number.isInteger(p.guest)&&guestNames[p.guest]
+        &&guestTemplate(p.guest).base===result.base)result.guest=p.guest
     }
     result.realistic=true
   }

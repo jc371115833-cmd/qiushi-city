@@ -15,7 +15,8 @@
 #welcome #q-stage-close:hover{background:white}
 #welcome #q-duo{position:absolute;right:var(--inset);top:calc(max(var(--inset),env(safe-area-inset-top)) + clamp(43px,8vh,58px));background:#105450ed;box-shadow:0 2px 14px #03191d45;color:white;padding:8px 15px;border-radius:22px;min-height:35px}
 #welcome #q-duo[aria-pressed=true]{color:#153733;background:#fff}
-#welcome .q-orbit:has(#q-duo) .q-orbit-caption{background:#0c252e7a;color:white;backdrop-filter:blur(12px);padding:12px 17px;border-radius:16px}
+#welcome .q-exhibit:has(#q-guests:not([hidden])) .q-orbit-caption,
+#welcome .q-orbit:has(#q-duo) .q-orbit-caption{background:#0c252e95;color:white;backdrop-filter:blur(12px);padding:12px 17px;border-radius:16px}
 #welcome .q-orbit:has(#q-duo[aria-pressed=true]) .q-orbit-caption{display:none}
 #welcome .q-orbit-top .q-switch button{min-height:34px;padding-inline:14px}
 #welcome .q-orbit :is(button,span) svg{display:block}

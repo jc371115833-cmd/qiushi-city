@@ -22,6 +22,7 @@ import { mountRoamingHome } from '../menu/roaming'
 import { createJump } from '../../engine/physics/jump.js'
 import * as T from 'three'
 import { dress } from '../../engine/avatar/appearance.js'
+import { prepareProfileGuest } from '../../engine/avatar/guests.ts'
 import { loadPortraits } from '../../engine/avatar/faces.js'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from '../roaming/spawn.js'
@@ -85,6 +86,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
     scene.add(ambient, sun, sun.target, fill)
     const area = campus.id
     const profile = openProfile(area)
+    const guestReady = prepareProfileGuest(profile.portrait)
     let mode = 0
     const day = campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile })
 
@@ -779,7 +781,7 @@ export async function playCampus({ campus, nearbyStop, branchTraffic, campusWalk
       const { x, z } = mode === 2 ? fly : pos
       map(x, z, yaw, false, mode === 2 ? null : room)
     }
-    await Promise.all([loader.finish(), sceneryReady()])
+    await Promise.all([loader.finish(), sceneryReady(), guestReady])
     if (stopped || document.documentElement.classList.contains('failed')) return
     const head = walker.root.getObjectByName('head')
     dress(walker.root, 0)

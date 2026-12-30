@@ -65,6 +65,10 @@ function areaPages(catalog:Catalog):Plugin{
 // Manual chunks must never combine two areas just because they both use art/.
 function webChunk(id:string){
   if(id.includes('/node_modules/three/build/'))return 'three'
+  // Keep GLB utilities below the character and flight chunks. Walker imports
+  // jump physics and must not introduce a back edge from character to flight.
+  if(id.includes('/node_modules/three/examples/jsm/')&&/\/(GLTFLoader|SkeletonUtils)\.js$/.test(id))return 'model-io'
+  if(id.endsWith('/engine/avatar/walker.js'))return
   // The wardrobe and silhouette picker only need dimensions, not the GLB loader.
   if(/\/engine\/avatar\//.test(id)&&!id.endsWith('/wardrobe.js')&&!id.endsWith('/physique.ts'))return 'character'
   if(/\/(engine|gameplay|ui|platform)\/[^/]+\.[jt]s$/.test(id)&&!id.includes('/areas/'))return 'world'

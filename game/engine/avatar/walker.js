@@ -1,5 +1,6 @@
 import { solidAt } from '../physics/levels.js'
 import * as THREE from 'three'
+import { syncGuest } from './guests.ts'
 import { syncHazumi } from './hazumi.ts'
 import { updatePortrait } from './faces.js'
 import { createShootingPose } from './shooting.js'
@@ -312,7 +313,10 @@ export function createWalker(scene, createPaddler) {
       paddler ??= createPaddler(root, scene)
       paddler.apply(kayak, firstPerson)
     }
-    if (root.visible) syncHazumi(driver)
+    if (root.visible) {
+      syncHazumi(driver)
+      syncGuest(root)
+    }
     const hands = !!(firstPerson && (action || bike || ball || kayak || leap?.airborne))
     if (hands && !sleeves)
       sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)

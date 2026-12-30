@@ -9,6 +9,8 @@ import { faces, updatePortrait } from '../../engine/avatar/faces.js'
 import { $, icon, notify } from './widgets.js'
 import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
+import { equipGuest, removeGuest, syncGuest, guestRigOf, cloneWithoutGuest } from '../../engine/avatar/guests.ts'
+import { guestIndex, guestTemplate, guestNames } from '../../platform/identity'
 import { portraitOptions } from '../portraitMenu'
 import { usesDuo, portraitForFace } from '../../gameplay/profile'
 import { localOutfit, openExplorer } from '../../gameplay/explorer.js'
@@ -16,9 +18,11 @@ import { localOutfit, openExplorer } from '../../gameplay/explorer.js'
 function applyCostume(root, look, face, profile) {
   root.userData.appearance = profile
   const source = root.getObjectByName('casual-walker').parent
+  removeGuest(root)
   removeHazumi(source)
   dress(root, look, { face, portrait: profile })
   if (profile?.hazumi) equipHazumi(source, profile)
+  if (profile?.natural) equipGuest(root, source, profile)
 }
 
 function portrait(walker, panel) {
@@ -28,7 +32,7 @@ function portrait(walker, panel) {
   renderer.toneMapping = T.ACESFilmicToneMapping
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(28, 1, 0.05, 20)
-  const person = cloneDriver(walker.root.getObjectByName('casual-walker').parent, () => clone(walker.root))
+  const person = cloneDriver(walker.root.getObjectByName('casual-walker').parent, () => cloneWithoutGuest(walker.root, () => clone(walker.root)))
   const source = person.getObjectByName('casual-walker').parent
   let courier = false
   const body = walkingBuild(person)
@@ -114,16 +118,19 @@ function portrait(walker, panel) {
       body.restore()
       mixer.update(dt)
       body.apply()
-      if (courier) syncHazumi(source)
+      const guest = person.userData.appearance?.natural && guestRigOf(person)
+      if (guest) syncGuest(person)
+      else if (courier) syncHazumi(source)
       else updatePortrait(person, dt)
       person.rotation.y = T.MathUtils.damp(person.rotation.y, angle, 13, dt)
       zoom = T.MathUtils.damp(zoom, close ? 1 : 0, 9, dt)
       // Keep the face centred while the idle clip shifts weight from side to side.
-      head.getWorldPosition(focus)
+      if (guest) guest.faceCenter(focus)
+      else head.getWorldPosition(focus)
       focus.x *= zoom
-      focus.y = T.MathUtils.lerp(0.91, focus.y + (courier ? -0.024 : 0.06), zoom)
+      focus.y = T.MathUtils.lerp(0.91, focus.y + (guest ? 0 : courier ? -0.024 : 0.06), zoom)
       focus.z *= zoom
-      const near = Math.max(courier ? 1.04 : 0.765, 0.604 / camera.aspect)
+      const near = Math.max(guest ? 1.16 : courier ? 1.04 : 0.765, 0.604 / camera.aspect)
       camera.position.set(
         focus.x,
         T.MathUtils.lerp(1.28, focus.y, zoom),
@@ -193,8 +200,9 @@ export function createSpawn(walker, map, handlers) {
     $('#looks').append(btn)
     return btn
   })
-  let duo, courier, natural, portraits
-  function show(lookIndex, faceIndex, near) {
+  let duo, courier, natural, portraits, draftGuest
+  function show(lookIndex, faceIndex, near, id = guestIndex(profile.portrait)) {
+    draftGuest = id
     // Refresh the choices too when the editor in another tab updates this profile.
     const paired = usesDuo(profile.state)
     if (duo !== paired || courier !== !!profile.state.portrait?.hazumi || natural !== !!profile.state.portrait?.natural) {
@@ -203,16 +211,17 @@ export function createSpawn(walker, map, handlers) {
       duo = paired
       previewLook = undefined
       $('#faces').replaceChildren()
-      portraits = portraitOptions(duo, courier, natural).map(({ name, base, image }) => {
+      portraits = portraitOptions(duo, courier, natural).map(({ name, base, image, guest }) => {
         const btn = document.createElement('button')
         const img = new Image()
         img.alt = ''
         img.draggable = false
         btn.dataset.face = base
+        if (guest != null) btn.dataset.guest = guest
         btn.append(img, name)
-        btn.onclick = () => show(choice, base, true)
+        btn.onclick = () => show(choice, base, true, guest)
         $('#faces').append(btn)
-        return { btn, base, name, img, image }
+        return { btn, base, name, img, image, guest }
       })
     }
     if (previewLook !== lookIndex) {
@@ -228,9 +237,9 @@ export function createSpawn(walker, map, handlers) {
       else btn.removeAttribute('title')
       btn.setAttribute('aria-pressed', choice === j)
     })
-    portraits.forEach(({ btn, base }) => btn.setAttribute('aria-pressed', draftFace === base))
-    $('#lookLabel').hidden = $('#looks').hidden = courier && draftFace === 2
-    viewer.show(choice, draftFace, near, portraitForFace(profile.state, draftFace))
+    portraits.forEach(({ btn, base, guest }) => btn.setAttribute('aria-pressed', natural ? guest === id : draftFace === base))
+    $('#lookLabel').hidden = $('#looks').hidden = natural || (courier && draftFace === 2)
+    viewer.show(choice, draftFace, near, id != null ? guestTemplate(id) : portraitForFace(profile.state, draftFace))
   }
   function pick(key) {
     draft = key
@@ -243,6 +252,7 @@ export function createSpawn(walker, map, handlers) {
     profile.refresh()
     selected = choice = profile.look
     face = draftFace = profile.face
+    draftGuest = guestIndex(profile.portrait)
     draft = anchor
     panel.removeAttribute('data-playing')
     home.display(true)
@@ -306,6 +316,7 @@ export function createSpawn(walker, map, handlers) {
     if (panel.open && onCover()) {
       choice = selected
       draftFace = face
+      draftGuest = guestIndex(portrait)
       home.refresh()
     } else if (panel.open) {
       show(selected, face, true)
@@ -313,8 +324,10 @@ export function createSpawn(walker, map, handlers) {
     }
   }
   function wear() {
-    if (choice !== selected || draftFace !== face) {
-      const result = profile.choose(choice, draftFace)
+    if (choice !== selected || draftFace !== face || draftGuest !== guestIndex(profile.portrait)) {
+      const result = draftGuest != null
+        ? profile.sculpt({ ...guestTemplate(draftGuest), name: profile.portrait?.name ?? '' })
+        : profile.choose(choice, draftFace)
       if (result === 'changed') notify('另一页已更改角色，请刷新后再换装')
       else legacy = localOutfit(legacy, choice, draftFace, true)
     }
@@ -350,6 +363,7 @@ export function createSpawn(walker, map, handlers) {
   $('#outfit').onclick = () => {
     wear()
     if (persist()) {
+      if (profile.portrait?.natural) return notify('已应用 · ' + guestNames[guestIndex(profile.portrait)])
       const name = portraits.find(item => item.base === face)?.name ?? faces[face].name
       notify('已应用 · ' + name + ' · ' + (profile.portrait?.hazumi ? '纸鹤邮差' : looks[selected].name))
     }

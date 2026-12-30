@@ -8,9 +8,18 @@
 
 [运行时骨骼](../../engine/avatar/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[材质](../../engine/avatar/hazumiPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../engine/avatar/hazumi.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
 
-## 林川和苏禾
+## 写实人物
 
-[林川](grove-0.webp)和[苏禾](grove-1.webp)是两名虚构的成年大学生。角色卡取自工坊的三维模型。面部复用项目已有的写实皮肤图集和 MakeHuman 中性网格，分别调整五官与头身比例。[分层头发](../../engine/avatar/hairNatural.js)和[日常服装](../../engine/avatar/naturalClothes.js)由游戏程序构建。
+[整模目录](guests/)包含 9 个独立角色和对应的工坊头像，角色由 [guestRig](../../engine/avatar/guestRig.ts) 映射至游戏动作，保留各自的身高与服装。仅按选择加载模型。
+
+- [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 提供 student-knit、student-pleat 和 lanky 的 LOD0，保留蒙皮与表情，移除原动画。模型、纹理和骨架适配使用 CC0 1.0。
+- [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 提供 Business_Male_01、Business_Male_02、Fire_Female_03、Fire_Male_01、Military_Female_01 和 Military_Female_02。已转为 GLB 并压缩纹理，保留原骨架和服装。[许可与署名](../../NOTICE.txt)。
+
+## 旧版林川和苏禾
+
+旧版的两个选择位已替换。[男生旧头像](../../../docs/images/legacy-cast/student-0.webp)和[女生旧头像](../../../docs/images/legacy-cast/student-1.webp)仅保留在文档中。读取原存档时分别显示高个学生和针织衫学生。
+
+[林川](../../../docs/images/legacy-cast/grove-0.webp)和[苏禾](../../../docs/images/legacy-cast/grove-1.webp)是两名虚构的成年大学生。角色卡取自工坊的三维模型。面部复用项目已有的写实皮肤图集和 MakeHuman 中性网格，分别调整五官与头身比例。[分层头发](../../engine/avatar/hairNatural.js)和[日常服装](../../engine/avatar/naturalClothes.js)由游戏程序构建。
 
 两人默认身形取自 [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 的成年大学生原模 `lanky_lod0.glb` 和 `student-dress_lod0.glb`，原模型和骨架采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。运行 `node tools/read-open-students.mjs <OpenCharacters/light>` 可从两份原文件的网格、逆绑定矩阵重现[测量结果](../../platform/studentMeasurements.ts)。角色以 1.81 米和 1.65 米为目标身高分别等比换算，使用现有游戏骨架和动作，保留可编辑面部与换装。游戏包中未混入这两份原文件的 Walk、Wave 动画。
 
@@ -64,5 +73,5 @@
 ## 四校区中的使用
 
 - [角色外观](../../engine/avatar/appearance.js)沿用原有三套造型，另按玉泉的八套服装配色绘制衣料和配件。四种脸型使用 `skin-*.jpg`、`iris.jpg`、`brow*.png` 和 `lashes.png`。
-- [选角界面](../../ui/world.ts)使用十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
-- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型，轻量画质、模型加载失败或单文件版使用程序绘制的人物。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。
+- [选角界面](../../ui/world.ts)为写实角色使用九张 WebP 头像，原校区衣橱沿用十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
+- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型。轻量画质下，羽澄和九款写实角色仍使用精细模型。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。

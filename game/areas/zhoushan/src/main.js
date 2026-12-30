@@ -19,6 +19,7 @@ import { mountRoamingHome } from '../../../ui/menu/roaming'
 import { createJump } from '../../../engine/physics/jump.js'
 import * as T from 'three'
 import { dress } from '../../../engine/avatar/appearance.js'
+import { prepareProfileGuest } from '../../../engine/avatar/guests.ts'
 import { loadPortraits } from '../../../engine/avatar/faces.js'
 import { encounters, separatePeople } from '../../../gameplay/roaming/encounters.js'
 import { createSpawn } from '../../../ui/roaming/spawn.js'
@@ -97,6 +98,7 @@ async function start() {
   scene.add(ambient, sun, sun.target, fill)
   const area = 'zhoushan'
   const profile = openProfile(area)
+  const guestReady = prepareProfileGuest(profile.portrait)
   let mode = 0, lighthouse
   const day = campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile, onNight: value => lighthouse?.setNight(value) })
   await loader.phase('正在搭建南门和图书馆…')
@@ -958,7 +960,7 @@ async function start() {
     const { x, y, z } = mode === 2 ? fly : pos
     map(x, z, yaw, false, mode === 2 ? null : room, deck, kayaking.route, mode !== 2 && below(x, z, y))
   }
-  await Promise.all([loader.finish(), sceneryReady()])
+  await Promise.all([loader.finish(), sceneryReady(), guestReady])
   if (stopped || document.documentElement.classList.contains('failed')) return
   const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)

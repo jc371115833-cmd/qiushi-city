@@ -12,7 +12,11 @@
 
 ## 随游戏使用的资源
 
-林川和苏禾的角色卡由工坊中的三维模型渲染。默认身形按 Open Characters 的两位成年大学生原模重定向，测量数据见[骨架与网格尺寸](../../game/platform/studentMeasurements.ts)。面部使用已有的中性头模和写实皮肤图集，发束、衣物与配饰由程序生成，详见[角色来源](../../game/assets/character/CREDITS.md)。四校区共用的「凌霄」的[分件装甲](../../game/engine/flight/skyArmor.ts)、[穿甲光效](../../game/engine/flight/armorAssembly.ts)、[喷焰与尾迹](../../game/engine/flight/jetEffects.ts)和[双炮与靶环](../../game/engine/flight/flightView.ts)均由程序绘制。
+网页版的九款[写实角色](../../game/assets/character/guests/)保留各自的身高、服装和装备，头像由模型渲染。三款学生模型来自 Open Characters（CC0 1.0），六款商务、消防和军人模型来自 Microsoft Rocketbox（MIT）。游戏按选择加载 GLB，由[骨骼适配模块](../../game/engine/avatar/guestRig.ts)驱动四校共用动作。详见[角色来源](../../game/assets/character/CREDITS.md)和[许可与署名](../../game/NOTICE.txt)。旧版林川和苏禾的测量数据见[骨架与网格尺寸](../../game/platform/studentMeasurements.ts)。
+
+四校区共用的「凌霄」的[分件装甲](../../game/engine/flight/skyArmor.ts)、[穿甲光效](../../game/engine/flight/armorAssembly.ts)、[喷焰与尾迹](../../game/engine/flight/jetEffects.ts)和[双炮与靶环](../../game/engine/flight/flightView.ts)均由程序绘制。
+
+机甲的穿脱、推进和双炮使用本地音效文件 `game/assets/flight/suit.mp3`。音源由 OpenAI Sound 生成，经过分段、滤波、分层合成和无缝循环处理。各段由[机甲音效控制器](../../game/engine/flight/thrusterAudio.ts)按动作进度触发。
 
 角色工坊的羽澄来自 cclodty 提供的 [Hazumi 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，使用原生面部变形键，在游戏中绑定身体动作。[原始模型与角色卡](../../game/assets/character/CREDITS.md)适用 [MIT 许可](../../game/NOTICE.txt)。明远和书宁用同一模型的面部网格与 27 个表情重新塑形，沿用学生骨架，分别搭配程序生成的发束、服装和配饰。离线单文件保留轻量角色。
 
@@ -29,7 +33,7 @@
 | [角色与头像](../../game/assets/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
 | [天空与地表纹理](../../game/assets/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 
-[选角界面](../../game/ui/world.ts)从十二张 JPEG 头像中选择预览。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。玉泉的[玩家角色](../../game/areas/yuquan/src/art/people/playerVisual.ts)在进入游戏后按需加载模型，轻量画质、加载失败或单文件版使用程序化人物。两种显示方式沿用同一份造型选择。
+[选角界面](../../game/ui/world.ts)为写实角色显示九张 WebP 头像，原校区衣橱沿用十二张 JPEG 头像。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。玉泉的[玩家角色](../../game/areas/yuquan/src/art/people/playerVisual.ts)在进入校园时按需加载模型。网页版选择羽澄或九款写实角色时，轻量画质也会加载精细模型。单文件版只提供轻量人物。
 
 ### 玉泉校区
 

@@ -187,6 +187,8 @@ dialog.qs-world {
   gap:10px;
 }
 .qs-world .qw-faces:has(:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.qs-world .qw-faces:has([data-guest]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.qs-world .qw-faces [data-guest]{flex-direction:column;gap:5px}
 .qs-world .qw-faces button{padding:8px;gap:12px}
 .qs-world .qw-faces img{width:clamp(38px,7.5cqw,66px);aspect-ratio:1;object-fit:cover;border-radius:50%}
 .qs-world .qw-looks button{padding-inline:6px}

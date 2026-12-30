@@ -1,4 +1,5 @@
-import { Mesh, SkinnedMesh } from 'three'
+import { equipGuest, removeGuest, syncGuest } from './guests'
+import { Group, Mesh, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { asset } from '../../assets/catalog.js'
@@ -27,7 +28,12 @@ export async function loadStudent() {
     const driver = bindStudentPose(model, controls)
     driver.sync()
     if (portrait?.hazumi) equipHazumi(model, portrait)
-    const rig = portrait?.hazumi ? {
+    const host = portrait?.natural ? new Group().add(model) : model
+    if (portrait?.natural) equipGuest(host, model, portrait)
+    const rig = portrait?.natural ? {
+      ...driver,
+      sync() { driver.sync(); syncGuest(host, 1 - controls.eyes.scale.y) },
+    } : portrait?.hazumi ? {
       ...driver,
       sync() { driver.sync(); syncHazumi(model) },
     } : driver
@@ -36,15 +42,16 @@ export async function loadStudent() {
     body.frustumCulled = false
     let last = 0
     return {
-      model,
+      model: host,
       rig,
       animate(time: number, greeting: boolean) {
         rig.sync()
-        if (!portrait?.hazumi) updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
+        if (!portrait?.hazumi && !portrait?.natural) updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
         last = time
       },
       dispose() {
-        model.removeFromParent()
+        host.removeFromParent()
+        removeGuest(host)
         removeHazumi(model)
         releasePortrait(model)
         body.skeleton.dispose()

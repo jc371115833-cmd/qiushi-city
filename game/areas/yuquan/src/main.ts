@@ -42,6 +42,7 @@ import {HALF_COURTS} from './activities/sports/hoops'
 import {type Quality} from './environment'
 import {setControlScheme} from '../../../engine/controls'
 import {FixedClock} from '../../../engine/timing'
+import {prepareProfileGuest} from '../../../engine/avatar/guests'
 import {openProfile,type Profile} from '../../../gameplay/profile'
 import {consumeArrival,arrival} from '../../../gameplay/travel'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
@@ -95,7 +96,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   options.quality=(hasGraphics()?graphics()==='high':options.quality==='high')?'high':'auto'
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
   setControlScheme(profile.state.keys)
+  const guestReady=prepareProfileGuest(profile.portrait)
   const city=await createCity(canvas,options.quality,progress)
+  if(guestReady)await Promise.all([guestReady,city.avatar.prepare(true)])
   const {renderer,camera}=city
   const journal=openJournal()
   const g=new Game(city.world,journal.state,options)
@@ -344,7 +347,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     }
     if(state==='title'&&name==='character'){handbook('character');return}
     if(state==='concert'&&name!=='full'){concert.command(name);events();return}
-    if(!name.startsWith('orient.')&&!['mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
+    if(!name.startsWith('orient.')&&!['suit','mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
     if(name==='full'){
       void display.toggleFullscreen().catch(()=>hint('可在浏览器菜单切换全屏'))
       return
