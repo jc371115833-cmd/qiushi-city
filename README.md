@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v3.0.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v3.1.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -14,7 +14,7 @@
 
 ## 在七个校区放学
 
-在标题页点「切换校区」，也可以进校后按 **Y**，从[七校的 24 个旅行站点](docs/player/guide.md#选站和出发)里选下一站。天气、时钟和穿搭跟着你走，车船留在原校。
+在标题页点「切换校区」，也可以进校后按 **Y**，从[七校的 24 个旅行站点](docs/player/guide.md#选站和出发)里选下一站。天气、时钟和穿搭跟着你走，车船留在原校。想和同学从同一站出发，在网页版选「旅行 → 邀请同学」生成邀请卡，各自游玩。
 
 **[玉泉](docs/player/guide.md#玉泉放学路线)**　从图书馆踩[长板下坡](docs/images/screenshots/downhill.jpg)，接住老师散落的 17 页讲义。换成[第一人称驾驶](docs/images/screenshots/driving.jpg)，经过[操场](docs/images/screenshots/track.jpg)去[永谦剧场](docs/images/screenshots/theatre.jpg)排练。完成五项不同的常规委托，接同学去看毕业烟花。
 
@@ -23,7 +23,7 @@
 | ![舟山皮划艇码头和浮标赛道](docs/images/screenshots/zhoushan.jpg) | ![之江钟楼草坪旁的校刊摊位](docs/images/screenshots/zhijiang-newsstand.jpg) |
 | 在码头按 **F** 上艇，**Q** 开始计时。天黑后沿小径登上启真塔点灯。 | 找乔禾领选题，采访剧社或读书会成员，把照片和稿件排成自己的头版。 |
 | **[西溪 · 拾遗](docs/player/guide.md#西溪校区)** | **[华家池 · 寻荷](docs/player/guide.md#华家池校区)** |
-| ![西溪世纪之光雕塑与春樱](docs/images/screenshots/xixi-century.jpg) | ![华家池和平岛傍晚的荷塘与木桥](docs/images/screenshots/huajiachi-island.jpg) |
+| ![西溪世纪之光雕塑、花坛与飘落的樱花瓣](docs/images/screenshots/xixi-century.jpg) | ![华家池和平岛北岸的木曲桥、垂柳与荷塘](docs/images/screenshots/huajiachi-island.jpg) |
 | 在「世纪之光」找第一张诗笺，集齐三张，在九宫格里连字成诗。 | 从植物园出发，循着荷花去和平岛，抓拍蜻蜓点水的一瞬。 |
 | **[义乌 · 双语护照](docs/player/guide.md#一带一路国际医学院)** | **[海宁 · 湖桥映灯](docs/player/guide.md#海宁国际校区)** |
 | ![义乌国际馆和迎新广场](docs/images/screenshots/yiwu-hall.jpg) | ![海宁求真湖与桥灯倒影](docs/images/screenshots/haining-reflections.jpg) |
@@ -33,7 +33,7 @@
 
 ## 快速开始
 
-**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v3.0.0 · 一城七校](CHANGELOG.md#300--一城七校)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
+**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v3.1.0 · 七校招呼与近身互动](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
 
 | 走动 | 跑 | 互动 | 上下车船 | 地图 | 任务 | 取景 | 角色 | 旅行 | 帮助 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

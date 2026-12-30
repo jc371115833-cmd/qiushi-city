@@ -4,7 +4,7 @@ import * as T from 'three'
 import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
 import {BICYCLE,driveWheels} from '../../../engine/physics/wheels'
-import {bounds,consoleDesk,dist,galleryRails,passable} from '../src/campus'
+import {bounds,consoleDesk,dist,galleryRails,passable,track} from '../src/campus'
 import {Game} from '../src/game'
 import {restore} from '../src/journal'
 import {mountainLight} from '../src/lighting'
@@ -16,6 +16,55 @@ const walk={forward:1,right:0,run:false}
 const dash={...walk,run:true}
 const idle={...walk,forward:0}
 const close=(value:number,target:number)=>assert.ok(Math.abs(value-target)<1e-7,value+' ≠ '+target)
+
+test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
+  for(const kind of ['wave','punch','kick'] as const){
+    const g=play()
+    g.step(dt,idle)
+    const student=g.classmates.visible.find(p=>p.position.x===52)!
+    const start=g.x=student.position.x-(kind==='kick'?1.9:.85)
+    g.z=student.position.z;g.yaw=Math.PI/2
+    assert.ok(g.perform(kind))
+    assert.equal(g.interaction.action?.target,student)
+    assert.ok(!g.jump())
+    for(let t=0;t<.55;t+=dt)g.step(dt,idle)
+    assert.equal(student.action?.kind,kind==='wave'?'wave':'hit')
+    if(kind!=='wave')assert.ok(student.position.x>52)
+    if(kind==='kick')assert.ok(g.x>start&&passable(g.x,g.z))
+    else close(g.x,start)
+    for(let t=0;t<2;t+=dt)g.step(dt,idle)
+    assert.equal(g.interaction.action,null)
+    assert.equal(student.action,undefined)
+    close(student.position.x,52)
+    assert.ok(student.position.z<g.z)
+  }
+})
+
+test('跑者应答后继续沿跑道前进，换景、上下车与航拍不遗留攻击动作',()=>{
+  const g=play()
+  g.x=track.x;g.z=track.z;g.yaw=0
+  g.step(dt,idle)
+  const person=g.classmates.visible.find(p=>p.runner)!
+  g.x=person.position.x;g.z=person.position.z+2
+  assert.ok(g.perform('wave'))
+  for(let t=0;t<.4;t+=dt)g.step(dt,idle)
+  assert.equal(person.action?.kind,'wave')
+  const at=person.distance
+  for(let t=0;t<2;t+=dt)g.step(dt,idle)
+  assert.ok(person.distance>at)
+  assert.ok(g.perform('kick'))
+  g.travel('market',true)
+  assert.equal(g.interaction.action,null)
+  assert.ok(g.enter()&&!g.perform('kick')&&g.changeFloor()&&!g.perform('wave')&&g.approach())
+  assert.ok(g.enter()&&g.perform('punch'))
+  g.view=3
+  assert.equal(g.interaction.action,null)
+  assert.ok(!g.perform('wave'))
+  g.startRace()
+  assert.ok(g.onBike&&!g.perform('punch'))
+  g.startTour()
+  assert.ok(!g.perform('kick'))
+})
 
 test('钟楼平台斜向步行、起跑与松手使用统一加速曲线，转屏清空残余速度',()=>{
   const g=play()

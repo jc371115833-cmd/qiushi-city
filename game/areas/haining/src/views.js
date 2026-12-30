@@ -4,11 +4,14 @@ import { createChaseCamera } from '../../../engine/camera/chase.js'
 import { limits } from './ground.js'
 import { metres } from './model.js'
 import { places } from './places.js'
+import { southGate } from './southGate.js'
 import { photoStops } from './navigation.js'
 
 const { clamp, damp } = T.MathUtils
 const stops = photoStops.map((point, i) => [...point, undefined,
   places[i].id === 'clock' ? 0.519 : places[i].id === 'gate' ? 0.086 : -0.055])
+const gateDistance = stopView(stops, 0, 1).distance
+const forecourt = places[0].z - southGate.inscriptionZ
 const bounds = aerialView({
   x: (limits.left + limits.right) * metres / 2, z: (limits.north + limits.south) * metres / 2,
   size: (limits.right - limits.left) * metres,
@@ -67,10 +70,24 @@ export function campusCamera(scene, kit, ground, floor, walker) {
       chase = createChaseCamera(camera, kit.colliders, floor, {})
     }
     clear()
-    const { leap, bike, portrait, fly } = p
+    const { leap, bike, portrait, fly, gesture } = p
+    const kick = gesture?.kind === 'kick' ? gesture : null
     const mode = portrait ? 0 : p.view
     const { yaw, pitch } = mode === 2 ? fly : p
-    const fov = mode === 2 ? 56 : (mode === 1 ? 69 : p.fov) +
+    // Frame the five openings together on arrival. Recompute for rotation,
+    // and blend only the render camera so a wheel zoom remains the player's.
+    let distance = p.distance, angle = p.fov
+    if (!mode && !portrait && p.overview) {
+      const wide = T.MathUtils.smootherstep(p.overview, 0, 1)
+      // Step back further on 4:3 tablets. Allow space for the floating
+      // radar and touch buttons outside the lamps on wider phones.
+      const boom = T.MathUtils.lerp(12, 10.15, T.MathUtils.smoothstep(camera.aspect, 1.33, 1.6))
+      const halfWidth = kit.mobile ? 21.6 : 17.8
+      const fov = T.MathUtils.radToDeg(2 * Math.atan(halfWidth / ((forecourt + boom / metres) * camera.aspect)))
+      distance = Math.min(12, distance + (boom - gateDistance) * wide)
+      angle = T.MathUtils.lerp(p.fov, clamp(fov, 52, 90), wide)
+    }
+    const fov = mode === 2 ? 56 : (mode === 1 ? 69 : angle) +
       10 * T.MathUtils.smoothstep(Math.abs(bike?.speed ?? 0), 9, 45)
     if ((mode !== 2 && camera.near !== near) || (!portrait && Math.abs(camera.fov - fov) > 0.015)) {
       if (mode !== 2) camera.near = near
@@ -79,15 +96,15 @@ export function campusCamera(scene, kit, ground, floor, walker) {
     }
     if (!chase.aim({
       pos, yaw, pitch, mode, bodyAngle: facing, vehicle: bike, leap, tight: 0,
-      distance: portrait?.distance ?? p.distance, fly: fly.target, drone: fly.distance,
-      selfie: portrait, s: Math.sin(yaw), c: Math.cos(yaw),
+      distance: portrait?.distance ?? distance, fly: fly.target, drone: fly.distance,
+      selfie: portrait, kick, s: Math.sin(yaw), c: Math.cos(yaw),
     })) return false
 
     // The shared boom tests vehicle bodies. The survey grid additionally
     // knows the bridge rail heights, canals, trees and courtyard archways.
     let first = mode === 1
     eye.copy(pos)
-    eye.y += 1.62 + leap.lift
+    eye.y += 1.62 + (kick?.lift ?? leap.lift)
     if (mode === 0 && !portrait) {
       const scale = ground.tether(local(eye), local(camera.position))
       if (scale < 1) camera.position.lerp(eye, 1 - scale)
@@ -96,7 +113,7 @@ export function campusCamera(scene, kit, ground, floor, walker) {
         camera.position.copy(eye)
       }
     }
-    walker.update(dt, speed, facing, first, null,
+    walker.update(dt, speed, facing, first, gesture,
       bike && (!first || Math.cos(facing - yaw) > 0.78) ? bike : null, null, null, leap)
     if (portrait) {
       chase.portrait(head, fill, evening)

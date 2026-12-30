@@ -75,6 +75,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
       <div class="guide key-list">${guideTable([
         ['山路漫游',['WASD / 方向键','步行或驾驶，Shift 加速'],['鼠标','移动环视，按住 Alt 点按钮，反引号切换锁定。解锁后拖动或单击恢复锁定'],['滚轮 / 双指','调整镜头距离'],['数字 0','上下车'],['空格','步行时跳跃，骑行或驾驶时按住刹车，自动观光时停车或继续'],
           [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车，单车遇阶梯请绕行或下车'],
+          [keyLabel('wave'),'室外步行时向行人和跑者打招呼'],[keyLabel('punch'),'挥拳'],[keyLabel('kick'),'飞踢'],
           [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
         ['骑行与观光',['W / S','前进或倒车，下坡时松开按键仍会滑行'],['A / D','转向，骑行时避开台阶'],
           ['Shift','加速，触屏长按「加速」或「刹车」'],['观光车','自动从正门开往情人桥，用 WASD 或摇杆接管驾驶']],

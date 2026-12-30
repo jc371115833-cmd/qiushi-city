@@ -24,6 +24,7 @@ import { grandTourers } from '../../engine/vehicles/drivetrain.js'
 import { sceneryReady, sceneryTexture } from '../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../platform/viewport.ts'
 import { makeKit } from '../../engine/scene/kit.js'
+import { resolveAnchor } from '../../gameplay/explorer.js'
 import { openProfile } from '../../gameplay/profile.ts'
 import { createPatrol } from '../../gameplay/roaming/patrol.js'
 import { campusSession } from './session.js'
@@ -104,7 +105,7 @@ export async function playRoaming(campus) {
     let patrol, social,
       spawn,
       lastDrag = 0
-    kit.finish()
+    const updateFacades = kit.finish()
     const interiors = createInteriors(scene, kit, entries, roomModel)
     const velocity = new T.Vector2(),
       desired = new T.Vector2()
@@ -288,6 +289,10 @@ export async function playRoaming(campus) {
         }),
       },
     }, atlas)
+    function landAt(p) {
+      const point = new T.Vector3(p.x, surfaceHeight(p.x, p.z, p.y) + .005, p.z)
+      return moveWithCollisions(point, 0, 0, kit.colliders)
+    }
     function setPosition(p) {
       clearTraveller()
       room = near = null
@@ -296,17 +301,17 @@ export async function playRoaming(campus) {
       views.anchor?.(point, p)
       setView(point)
       tight = 0
-      pos.set(p.x, deck ? lookout.height : surfaceHeight(p.x, p.z, p.y) + .005, p.z)
-      if (deck) lookout.move(pos, 0, 0)
-      else moveWithCollisions(pos, 0, 0, kit.colliders)
+      if (deck) {
+        pos.set(p.x, lookout.height, p.z)
+        lookout.move(pos, 0, 0)
+      } else pos.copy(landAt(p))
       notify(campus.objectName?.(p) ?? p.name)
     }
     function perform(kind) {
-      if (leap.airborne) return
+      if (leap.airborne || companion?.active) return
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (mode !== 2 && !rides.vehicle && active()) {
-        social.begin(kind, yaw)
-        if (kind === 'punch') velocity.multiplyScalar(0.1)
+        if (social.begin(kind, yaw) && kind === 'punch') velocity.multiplyScalar(0.1)
       }
     }
 
@@ -512,7 +517,9 @@ export async function playRoaming(campus) {
       if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
     }
 
+    let frameTime = 0
     function update(dt, time, playing) {
+      frameTime = time
       day.tick(playing ? dt : 0, observation?.night ?? false)
       reframeStop()
       const { evening, isNight } = day
@@ -756,18 +763,12 @@ export async function playRoaming(campus) {
       arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
       beginPlay: () => session.enter(),
       jump: travelTo,
+      resolve: p => resolveAnchor(p, campus, landAt, lookout),
       restore: setPosition,
       capture: () =>
         mode === 2 || rides.vehicle || leap.airborne
           ? null
           : { x: pos.x, y: pos.y, z: pos.z, yaw, ...(lookout ? { deck } : {}), name: $('#place').title || $('#place').textContent },
-      valid: (p) =>
-        p &&
-        [p.x, p.y, p.z, p.yaw].every(Number.isFinite) &&
-        permitted(p.x, p.z) &&
-        typeof p.name === 'string' &&
-        (p.deck === undefined || typeof p.deck === 'boolean') &&
-        (!p.deck || !!lookout?.valid(p)),
       special: key => {
         const roomKey = extra.find(item => item.key === key)
         if (roomKey) return visit(entries.find(e => e.kind === roomKey.kind), 'inside')
@@ -817,6 +818,11 @@ export async function playRoaming(campus) {
     runScene({
       loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
       render() {
+        if (photo.active) {
+          pedestrians.focus()
+          waterUpdate(frameTime, camera)
+        }
+        updateFacades(camera, Math.max(canvas.height, viewport.height))
         map.assist(!hud.inert && !selfie && mode !== 2 && !observation?.cinematic && !companion?.active)
         render()
       },

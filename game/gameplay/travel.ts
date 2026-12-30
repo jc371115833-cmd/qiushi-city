@@ -39,6 +39,28 @@ export function travelURL(destination:Destination,anchor:string,base:string){
   return url.href
 }
 
+// An invitation names a public stop, never a profile, camera or arbitrary
+// position. Only reuse an entry from this build. Strip development flags,
+// referrers and fragments before composing the normal one-use arrival.
+export function invitationURL(destination:Destination,anchor:string,base:string){
+  const campus=campuses.find(c=>c.id===destination.area)
+  if(!campus?.anchors.some(stop=>stop.id===anchor))return null
+  try{
+    const url=new URL(destination.href,base)
+    const host=url.hostname.replace(/\.$/,'')
+    // A loopback link on a classmate's device would open their own machine.
+    // Keep a printable souvenir available on local and private hosts.
+    if(!host.includes('.')||/(?:^|\.)(localhost|local|lan|internal|home\.arpa)$/.test(host))return null
+    if(/^\d+(?:\.\d+){3}$/.test(host)){
+      const [a,b]=host.split('.').map(Number)
+      if(a===0||a===127||a===10||(a===169&&b===254)||(a===192&&b===168)||
+         (a===172&&b>=16&&b<=31)||(a===100&&b>=64&&b<=127))return null
+    }
+    url.username=url.password=url.search=url.hash=''
+    return travelURL({...destination,href:url.href},anchor,base)
+  }catch{return null}
+}
+
 export interface TravelHooks {
   blocked?:()=>string|null|undefined
   abandon?:()=>string|null|undefined

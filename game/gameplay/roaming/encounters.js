@@ -1,6 +1,6 @@
 import { solidAt } from '../../engine/physics/levels.js'
 import { Vector3 } from 'three'
-import { contactAt, durations, kickContact, kickLift, kickTravel } from '../../engine/avatar/gestures.js'
+import { createInteraction, selectTarget } from '../interaction.ts'
 import { moveWithCollisions } from '../../engine/avatar/walker.js'
 
 // Test the line from the player's chest to the target, including rotated walls.
@@ -44,23 +44,7 @@ export function clearPath(a, b, obstacles, except = null) {
   return true
 }
 export function targetFor(pos, yaw, people, walls, range = 5.8) {
-  let result = null,
-    best = -Infinity
-  for (const p of people) {
-    if (p.airborne || p.action?.kind === 'fall') continue
-    const dx = p.position.x - pos.x,
-      dz = p.position.z - pos.z,
-      d = Math.hypot(dx, dz)
-    if (d > range || d < 0.01 || Math.abs(p.position.y - pos.y) > 0.82) continue
-    const facing = (dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d
-    if (facing < 0.2) continue
-    const score = facing - 0.24 * d + (d <= 1.14 ? 1 : 0)
-    if (score > best && clearPath(pos, p.position, walls)) {
-      result = p
-      best = score
-    }
-  }
-  return result
+  return selectTarget(pos, yaw, people, (a, b) => clearPath(a, b, walls), range)
 }
 export function separatePeople(pos, people, walls) {
   for (const { position: p, airborne, action } of people) {
@@ -79,8 +63,7 @@ export function separatePeople(pos, people, walls) {
   }
 }
 export function encounters(peds, pos, walls, notify) {
-  let action = null,
-    phrase = '',
+  let phrase = '',
     clock = 0,
     subject = null
   const banner = document.getElementById('callout'),
@@ -94,71 +77,14 @@ export function encounters(peds, pos, walls, notify) {
     el.style.top = 50 * (1 - projection.y) + '%'
   }
   const up = new Vector3(0, 1, 0)
-  function begin(kind, yaw) {
-    const kick = kind === 'kick'
-    if (action && !((kind === 'punch' || kick) && action.kind === 'wave')) return
-    const target = targetFor(pos, yaw, peds.people, walls)
-    action = {
-      kind,
-      time: 0,
-      target,
-      angle: target ? Math.atan2(target.position.x - pos.x, pos.z - target.position.z) : yaw,
-      contact: kick ? kickContact : kind === 'wave' ? 0.25 : contactAt,
-    }
-    if (kick) {
-      const distance = target ? pos.distanceTo(target.position) : Infinity
-      // Leave room for the extended leg. Close targets need very little travel.
-      action.distance = Math.min(1.7, Math.max(0, distance - 0.97) / kickTravel(kickContact))
-      action.lift = action.advance = 0
-    }
-  }
-  function cancel() {
-    action = subject = null
-    clock = 0
-    banner.hidden = carPin.hidden = true
-  }
-  function tick(dt) {
-    clock = Math.max(0, clock - dt)
-    if (!action) return
-    const a = action
-    const prev = a.time
-    a.time += dt
-    if (a.time >= durations[a.kind]) {
-      action = null
-      return
-    }
-    if (a.kind === 'kick') {
-      a.advance = a.distance * (kickTravel(a.time) - kickTravel(prev))
-      a.lift = kickLift(a.time)
-      if (a.target && a.time < 0.19)
-        a.angle = Math.atan2(a.target.position.x - pos.x, pos.z - a.target.position.z)
-    }
-  }
-  // Called once the player displacement has been resolved against the world.
-  // A blocked leap must never cause a hit at the intended landing position.
-  function resolve() {
-    const a = action
-    if (!a || a.done || a.time < a.contact) return
-    const p = a.target
-    a.done = true
-    const greeting = a.kind === 'wave'
-    const kick = a.kind === 'kick'
-    if (kick && p) {
-      const dx = p.position.x - pos.x,
-        dz = p.position.z - pos.z,
-        forward = dx * Math.sin(a.angle) - dz * Math.cos(a.angle),
-        lateral = dx * Math.cos(a.angle) + dz * Math.sin(a.angle)
-      if (forward < 0.34 || Math.abs(lateral) > 0.63) return notify('飞踢 · 目标已移开')
-    }
-    if (
-      p &&
-      !p.airborne &&
-      p.action?.kind !== 'fall' &&
-      Math.abs(p.position.y - pos.y) <= 0.82 &&
-      pos.distanceTo(p.position) < (greeting ? 6.24 : kick ? 1.28 : 1.13) &&
-      clearPath(pos, p.position, walls)
-    ) {
-      if (peds.react(p, greeting ? 'wave' : kick ? 'kick' : 'hit', pos) === false) return
+  const interaction = createInteraction({
+    position: () => pos,
+    people: () => peds.people,
+    clear: (from, to) => clearPath(from, to, walls),
+    notify,
+    react(p, reaction) {
+      const greeting = reaction === 'wave', kick = reaction === 'kick'
+      if (peds.react(p, reaction, pos) === false) return
       phrase = greeting
         ? ['你好呀！', '嗨，同学！', '一起去湖边吧！', '今天风真舒服！'][p.name.charCodeAt(0) % 4]
         : kick
@@ -166,8 +92,18 @@ export function encounters(peds, pos, walls, notify) {
           : '哎呀！'
       clock = greeting ? 1.95 : kick ? 1.05 : 0.78
       subject = p
-    } else if (!greeting) notify(p ? '距离太远，再走近些' : kick ? '飞踢 · 前方无人' : '挥拳 · 前方无人')
-    else notify('挥手 · 面向附近的同学可收到回应')
+    },
+  })
+  function cancel() {
+    interaction.cancel()
+    subject = null
+    clock = 0
+    banner.hidden = carPin.hidden = true
+    if (hostPin) hostPin.hidden = true
+  }
+  function tick(dt) {
+    clock = Math.max(0, clock - dt)
+    interaction.tick(dt)
   }
   function draw(camera, yaw, enabled, vehicle) {
     banner.hidden = carPin.hidden = true
@@ -207,11 +143,11 @@ export function encounters(peds, pos, walls, notify) {
   }
   return {
     get action() {
-      return action
+      return interaction.action
     },
     tick,
-    resolve,
-    begin,
+    resolve: interaction.resolve,
+    begin: interaction.begin,
     cancel,
     draw,
   }

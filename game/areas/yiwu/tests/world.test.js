@@ -128,6 +128,55 @@ describe('义乌实景与道路', () => {
     assert.ok(Math.hypot(pos.x - x, pos.z - z) < 0.001, label)
   }
 
+  test('湖山路口保留双向通行及校名石前的人行道，旧标记不会夹在石头与花坛之间', () => {
+    const [, x, z, yaw] = stops.find(s => s[6] === 'hushan')
+    const plaque = scene.getObjectByName('Hushan · inscription')
+    assert.ok(plaque)
+    const position = plaque.getWorldPosition(new Vector3())
+    const approach = new Vector3(x, 1.67, z)
+    // The tablet is on the left of an arriving player, facing the street.
+    const bearing = Math.atan2(position.x - x, z - position.z)
+    assert.ok(bearing < yaw - .08 && bearing > yaw - .35)
+    const ray = new Raycaster(approach, position.clone().sub(approach).normalize())
+    assert.ok(ray.intersectObject(plaque).length)
+    for (const lane of [-3.9, 3.9]) {
+      const p = new Vector3(x, .04, lane)
+      moveWithCollisions(p, 42, 0, colliders, 1)
+      assert.ok(Math.hypot(p.x - x - 42, p.z - lane) < .001)
+    }
+    for (let z = -22; z < -5; z += .25) clear('湖山路人行道', -191.55, z)
+    // A point can be stuck between two obstacles even if a full pass returns
+    // the same position. Test each obstacle independently after landing.
+    const walls = colliders.filter(c => Math.abs(c.x - position.x) < 4 && Math.abs(c.z - position.z) < 6)
+    for (let i = 0; i <= 12; i++) {
+      const p = new Vector3(-190.35 + i * .2, .037, -16.84)
+      const old = p.clone()
+      moveWithCollisions(p, 0, 0, colliders)
+      assert.ok(p.distanceTo(old) < 2)
+      for (const wall of walls) assert.ok(moveWithCollisions(p.clone(), 0, 0, [wall]).distanceTo(p) < .0001)
+    }
+  })
+
+  test('食堂四面拱廊的铺地连续，步行能绕楼，靠墙时不会从玻璃窗穿过', () => {
+    const b = data.buildings.find(b => b.type === 'dining')
+    for (let i = 0; i < 4; i++) {
+      const angle = b.angle + i * Math.PI / 2
+      const half = (i % 2 ? b.d : b.w) / 2
+      const face = (i % 2 ? b.w : b.d) / 2
+      const at = (u,v) => local(b.x, b.z, angle, u, face + v)
+      for (let u = -half - 2; u <= half + 2; u += .5) {
+        const [x,z] = at(u, 2)
+        assert.ok(height(x,z) >= .03, String([i,u]))
+        clear('食堂拱廊', x, z)
+        if (Math.abs(u) >= half - 1 || !i && Math.abs(u) < 3) continue
+        const p = new Vector3(x,.03,z)
+        const [a,c] = at(u,-1)
+        moveWithCollisions(p, a - x, c - z, colliders)
+        assert.ok((p.x - b.x) * Math.sin(angle) + (p.z - b.z) * Math.cos(angle) > face + .9, String([i,u]))
+      }
+    }
+  })
+
   test('三位伙伴同行的玩家双侧路线、步态轴、返程与投影不穿墙、不落水',()=>{
     const { ambassadors } = campusWalks(campus,colliders)
     for (const route of walkRoutes(stops)) {

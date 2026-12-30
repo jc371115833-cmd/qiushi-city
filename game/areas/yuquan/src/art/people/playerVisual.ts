@@ -1,4 +1,5 @@
 import { faces, looks } from '../../../../../engine/avatar/wardrobe.js'
+import { createGesture } from '../../../../../engine/avatar/gestures.js'
 import type { StudentFactory } from '../../../../../engine/avatar/student'
 import type { Profile } from '../../../../../platform/identity'
 import { createPerson, type Person } from './people'
@@ -58,8 +59,10 @@ export class PlayerVisual {
       // cockpit draws only the generated lower body plus the articulated gloves.
       actor.body.layers.disableAll()
       const move = actor.pose
+      const gesture = actor.gesture = createGesture(model)
       const release = actor.dispose
       actor.pose = (mode, time, ...args) => {
+        gesture.reset()
         move(mode, time, ...args)
         if (model.visible) animate(time, mode === 'wave' || mode === 'cheer' || mode === 'five')
       }

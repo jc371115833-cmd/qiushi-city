@@ -48,7 +48,7 @@ function bell(){
 
 async function launch(){
   const slot=openSlot(saveKey)
-  const journal=restore(slot.initial),game=new Game(journal)
+  const journal=restore(slot.initial),game=new Game(journal,notify)
   const profile=openProfile('zhijiang')
   const day=mountainTime(game,profile,new URLSearchParams(location.search).get('time'))
   const display=new GameDisplay(get('stage'))
@@ -380,6 +380,10 @@ async function launch(){
       notify('航拍中 · 切换到跟随或第一人称后再互动')
       return
     }
+    if(!game.room&&(key==='g'||key==='l'||key==='punch')){
+      if(game.perform(key==='g'?'wave':key==='l'?'kick':'punch'))view.pose(false)
+      return
+    }
     switch(key){
       case 'm':ui.locationMenu();break
       case 'n':ui.journal();break
@@ -524,6 +528,7 @@ async function launch(){
       return
     }
     if(!game.film?.paused)sceneTime+=dt
+    if(!session.playing())game.classmates.step(dt,game)
     if(game.film){
       const movie=game.film
       movie.step(dt)

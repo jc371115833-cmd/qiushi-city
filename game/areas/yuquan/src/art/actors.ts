@@ -7,13 +7,9 @@ import * as T from 'three'
 import {huang} from '../world/streets/yuguShops'
 import {store,post,market,inShop,shopFloor} from '../world/streets/service'
 import {padY,abovePad} from '../world/grades'
-import {zhiSteps} from '../world/buildings/zhiquan'
-import {gateSteps} from '../world/buildings/gateHalls'
-import {laboratorySteps} from '../world/buildings/hillHalls'
+import {walkingSurface} from '../simulation/gestures'
 import {groundY,grade} from '../world/relief'
 import {medical} from '../world/buildings/clinic'
-import {poolWalk} from '../world/sports/swimming'
-import {landscapeFloor} from '../world/survey'
 import {SwimTeam} from './sports/swimTeam'
 import {basketball} from './sports/basketball'
 import {type City} from './city'
@@ -50,10 +46,6 @@ function enclosesCamera(cam:T.Vector3,t:V2&{yaw:number,deck?:number},kind:RideKi
   if(abs(c*x+s*z)>spec.width*.5+.181||abs(s*x-c*z)>spec.length*.5+.232)return false
   const floor=t.deck??walkingSurface(t.x,t.z)
   return cam.y<floor+spec.height+.178&&cam.y>floor-.31
-}
-function walkingSurface(x:number,z:number){
-  const excess=Math.max(poolWalk(x,z),landscapeFloor(x,z),shopFloor(x,z),laboratorySteps(x,z),gateSteps(x,z),zhiSteps(x,z)),soil=groundY(x,z)
-  return excess>0?Math.max(soil,padY(x,z)+excess):soil
 }
 function sit(actor:Person,v:Vehicle,kind:RideKind,clock:number,speed:number,boardAir=0){
   const {seat}=vehicleSpecs[kind]
@@ -381,6 +373,16 @@ export class Actors {
       }else if(round&&!round.end){
         h.position.y+=round.reach
         hero.pose('hoop',p.clock,round.effort,round.extension)
+      }else if(!menu&&game.interaction.action){
+        const {angle,kind,time:phase,lift}=game.interaction.action
+        h.rotation.y=PI-angle
+        if(hero.gesture){
+          hero.pose('idle',phase)
+          hero.gesture.apply(kind,phase)
+        }else{
+          h.position.y+=lift
+          hero.pose(kind,phase)
+        }
       }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held)
       if(p.gliding){
         this.glider.position.set(p.x,p.y+2.11,p.z)
@@ -475,7 +477,7 @@ export class Actors {
     }
     for(let i=0;i<this.walkers.length;i++){
       const n=crowd.peers[i],u=this.walkers[i],d=dist(cam,n)
-      const visible=d>1.39&&d<(light?47:82)&&(!active?.descent||!onCourse(n))&&(!n.npc||!active)&&(!menu||d>6.4)&&(!menu||n.z<2||abs(n.x)>9)
+      const visible=d>.46&&d<(light?47:82)&&(!active?.descent||!onCourse(n))&&(!n.npc||!active)&&(!menu||d>6.4)&&(!menu||n.z<2||abs(n.x)>9)
       u.root.visible=visible
       this.walkersShade[i].visible=visible&&d<38
       if(!visible)continue
@@ -483,7 +485,17 @@ export class Actors {
       u.root.position.set(n.x,foot+.072,n.z)
       this.walkersShade[i].position.set(n.x,foot+.109,n.z)
       this.walkersShade[i].rotation.set(-PI/2-grade(n.x,n.z,0),0,grade(n.x,n.z,PI/2),'ZXY')
-      u.root.rotation.y=PI-n.angle
+      u.root.rotation.set(0,PI-n.angle,0,'YXZ')
+      if(n.reaction){
+        const {kind,time:t}=n.reaction
+        if(kind==='fall'){
+          const down=clamp(t/.36,0,1)*clamp((1.65-t)/.61,0,1)
+          u.root.rotation.x=-1.46*down
+          u.root.position.y+=.158*down
+        }
+        u.pose(kind==='wave'?'wave':'hit',kind==='fall'?min(.27,t):t)
+        continue
+      }
       const mode:PersonMode=menu&&n.npc?'idle':n.talk>0||n.npc&&d<9?'wave':n.panic>0?'panic':!n.moving?'idle':n.running?'run':'walk'
       u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
     }

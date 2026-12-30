@@ -27,7 +27,7 @@ export const shell=`
         <div id="combo"></div><div id="lane-guide"></div><div id="countdown"></div>
         <div id="locality"></div><div id="messages"></div>`,
       interactions:'<div id="context" class="hud-context"></div><div id="prompt"></div>',
-      drive:'<div id="drive"></div><div id="tips"></div>',
+      drive:'<div id="drive"></div><div id="foot-tools"><div id="tips"></div><div id="social"></div></div>',
       stick:'<div id="stick" class="hud-stick"><i></i></div>',
       actions:`<button class="touch-btn" data-key="KeyF"></button>
         <button class="touch-btn jump" data-key="Space"></button>

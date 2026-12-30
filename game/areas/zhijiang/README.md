@@ -14,7 +14,7 @@
 | --- | --- |
 | 页面、手记和控制 | [入口](index.html) → [标题](../../ui/menu/home.ts)、[起点](src/home.ts)、[游玩界面](src/hud.ts)、[共享会话](../../ui/session/index.ts)、[进入与退出](../../ui/session/play.ts)、[时段与键位](src/session.ts)、[指针和按键](src/input.ts)、[面板](src/panels.ts)、[活动进度](src/activities.ts)、[样式](src/style.css) |
 | 平面、地形和移动 | [底图](src/zhijiang.json)、[校园数据与碰撞](src/campus.ts)、[游戏模拟](src/game.ts)、[统一步进](../../engine/timing.ts)、[山地光照](src/lighting.ts)、[步行与骑行寻路](src/route.ts)、[大小地图与等高线](src/map.ts)、[楼宇、主题与路线预览](src/atlas.ts)、[地图标注避让](src/callouts.ts)、[旧称与活动地点查找](src/directory.ts) |
-| 建筑、景观和机位 | [材质与实例批次](src/art.ts)、[建筑与室内](src/buildings.ts)、[分馆铺地和投影](src/room-floor.ts)、[山林](src/landscape.ts)、[球场](src/courts.ts)、[桥面和倒影](src/pond.ts)、[江岸](src/waterfront.ts)、[双层桥和航道](src/river-route.ts)、[跑道轨迹](src/track.ts)、[漫游角色](src/actors.ts)、[视角和出图](src/view.ts)、[航拍取景](src/flight.ts)、[分辨率预算](src/fidelity.ts) |
+| 建筑、景观和机位 | [材质与实例批次](src/art.ts)、[建筑与室内](src/buildings.ts)、[分馆铺地和投影](src/room-floor.ts)、[山林](src/landscape.ts)、[球场](src/courts.ts)、[桥面和倒影](src/pond.ts)、[江岸](src/waterfront.ts)、[双层桥和航道](src/river-route.ts)、[跑道轨迹](src/track.ts)、[行人和跑者](src/classmates.ts)、[漫游角色](src/actors.ts)、[视角和出图](src/view.ts)、[航拍取景](src/flight.ts)、[分辨率预算](src/fidelity.ts) |
 | 路线与导览 | [引导线、沿路距离与爬升](src/navigation.ts)、[观光车路线和转向](src/tour.ts)、[观光车模型](src/shuttle.ts)、[单车传动](src/bicycle.ts)、[骑行仪表](../../ui/hud/cycle.ts)、[快捷操作](../../ui/hud/toolbar.ts) |
 | 校时、骑行和复拍 | [手记与存档](src/journal.ts)、[复拍目标](src/photography.ts)、[六景插画](src/folio.ts)、[统计名](tools/labels.ts)、[ODbL 数据导出](tools/database.ts) |
 | 外立面与山居速写 | [立面与坡屋顶](src/facade.ts)、[两斋与科学馆](src/early-halls.ts)、[教学楼与生活服务门厅](src/fronts.ts)、[山居](src/cottages.ts)、[写生点与校验](src/sketches.ts)、[答题面板](src/sketchbook.ts)、[立面画与长卷](src/house-art.ts) |
@@ -37,6 +37,8 @@
 [导览](src/atlas.ts)复用[地图目录](../../ui/map/directory.ts)。点地点预览路线，点「快旅」才移动。楼宇可选「进楼」或「门口」，地点列表保留室外摄影机位。「找车」可预览单车路线，点「骑上单车」直接上车。骑行导航到图书馆入口会先引导到台阶，下车后继续步行到门口。
 
 用 WASD 或方向键移动，按住 Alt 临时操作界面，反引号切换鼠标锁定。骑行时按住 Shift 冲刺，空格刹车。F、数字 0 和小键盘 0 都能上下车。楼门处按 I 进出，G 到室内活动点，E 互动，L 在访客中心和学生活动中心换层。
+
+室外步行时面向行人或操场跑者，按 G 打招呼、Z 挥拳、L 飞踢，原分校键位用 J 挥拳。触屏使用同名按钮。[共享动作](../../gameplay/interaction.ts)选取附近目标，在接触时再次检查山路遮挡和高度。校刊采访对象保留剧情互动，巡桥时 G 仍切换航向辅助。
 
 日照、夜景和水面跟随共享时钟渐变。用 `?time=dusk` 或 `?time=night` 预览时，存档和跨校旅行仍使用真实游戏时钟。
 

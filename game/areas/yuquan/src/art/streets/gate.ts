@@ -4,7 +4,7 @@ import {eastSquare,ironLeaf} from './mainEntrance'
 import {eastPiers} from '../../world/streets/mainEntrance'
 import {gateGarden} from '../landscape/cedar'
 import {SVGLoader} from 'three/examples/jsm/loaders/SVGLoader.js'
-import letters from '../../data/inscription.json'
+import {inscription as letters} from '../../../../../engine/scene/inscription'
 import {type Surfaces} from '../core/surfaces'
 import {Batch,Geo,textPlate,type P3,tint} from '../core/mesh'
 import {PI,cos,sin,rng,clamp,ease,hypot} from '../../math'
@@ -14,12 +14,12 @@ function makeLetters(root:T.Group){
   const material=new T.MeshStandardMaterial({color:0xfff7e9,roughness:.61})
   const stoneCut=new T.MeshLambertMaterial({color:0x716961})
   const loader=new SVGLoader()
-  letters.forEach(({d,bounds:[x0,y0,x1,y1]},i)=>{
+  letters.forEach(({d,cx,cy,span},i)=>{
     const parsed=loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`)
     const shapes=parsed.paths.flatMap(path=>SVGLoader.createShapes(path))
     const geom=new T.ExtrudeGeometry(shapes,{depth:51,bevelEnabled:true,bevelSize:5,bevelThickness:5,bevelSegments:2,curveSegments:4})
-    geom.translate(-(x0+x1)/2,-(y0+y1)/2,0)
-    const factor=1.165/Math.max(x1-x0,y1-y0)
+    geom.translate(-cx,-cy,0)
+    const factor=1.165/span
     geom.scale(factor,factor,factor)
     const mesh=new T.Mesh(geom,material)
     mesh.position.set((i-1.5)*2.44,7.59,4.795)

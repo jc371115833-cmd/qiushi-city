@@ -46,6 +46,8 @@ import {Campus,benchSites} from './world/campus'
 import {Navigator} from './navigation/navigation'
 import {walkGate,transferToTrail} from './navigation/trailMap'
 import {Crowd} from './simulation/crowd'
+import {campusInteraction} from './simulation/gestures'
+import type {Gesture} from '../../../gameplay/interaction'
 import {shopFloor} from './world/streets/service'
 import {blocksLine} from './world/streets/perimeter'
 import {Playground} from './simulation/playground'
@@ -57,7 +59,7 @@ import {approachPitch,driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} 
 import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,defaults} from './save'
 import {addOnce,badgeCount,achievements} from './progress'
-import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer} from './state'
+import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer,neutral} from './state'
 import {vehicleSpecs,type RideKind} from './simulation/vehicleSpecs'
 import {SPECIAL_SECONDS,windows,specials,courseOf} from './activities/dining/seasons'
 import {inFirst,menuPoints} from './world/dining/refectory'
@@ -88,6 +90,7 @@ export class Game{
   readonly tower=new TowerWalk()
   public nav:Navigator
   public crowd:Crowd
+  readonly interaction:ReturnType<typeof campusInteraction>
   public park:Playground
   p=spawnPlayer()
   events:Event[]=[]
@@ -232,6 +235,7 @@ export class Game{
   private lastPlace=0
   constructor(public world:Campus,public journal:Journal=fresh(),public options:Options=defaults()){
     this.nav=new Navigator(world);this.crowd=new Crowd(world,this.nav)
+    this.interaction=campusInteraction(this)
     this.nav.setParking(this.crowd.parked)
     this.park=new Playground(world)
     this.hour=options.clock
@@ -261,6 +265,16 @@ export class Game{
   get heatLevel(){return alertLevel(this.heat)}
   get progress(){return badgeCount(this.journal)}
   get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
+  get canGesture(){
+    const p=this.p
+    return p.grounded&&!p.ride&&!p.gliding&&p.action==='none'&&!this.lockedIn&&!this.books.available&&
+      !this.canteen.carrying&&!this.hike.running&&!this.tower.guiding&&!this.tower.landing&&!this.park.charge
+  }
+  perform(kind:Gesture,yaw:number){
+    if(!this.canGesture||!this.interaction.begin(kind,yaw))return false
+    if(kind!=='wave')this.sfx('swoosh',.5)
+    return true
+  }
   get lockedIn(){return !!this.active?.meetup?.greeting||!!this.swim||!!this.concert||!!this.wave||!!this.aerial||this.rc.open||!!this.seminar.round||!!this.parcels||!!this.hoops||!!this.active?.climb||!!this.active&&['morning','race','escape','finale','football','soup','flight','downhill','cargo'].includes(this.active.job.id)}
   get ridgeLaunch(){return this.journal.hikeBest>0&&dist(this.p,sites.ridge)<13.6&&!this.active}
   get canTakeOff(){return this.unlockedFlight||this.brew===5||this.ridgeLaunch||(!this.active&&onTower(this.p))}
@@ -434,6 +448,7 @@ export class Game{
   // Travel and returning to the menu both leave any activity tied to a
   // location. Pause reading before replacing the player so its bookmark lives.
   private leaveLocation(){
+    this.interaction.cancel()
     this.studyExit=undefined
     this.exitCourt();this.leaveSwim();this.leaveConcert();this.leaveWave();this.leaveFlight();this.rc.leave()
     this.seminar.leave();this.seminar.stand();this.books.pause(false);this.canteen.reset()
@@ -478,6 +493,7 @@ export class Game{
     return true
   }
   rescue(){
+    this.interaction.cancel()
     if(this.active?.meetup?.greeting)return
     if(this.swim){this.leaveSwim();return}
     if(this.concert){this.leaveConcert();return}
@@ -1062,7 +1078,7 @@ export class Game{
     if(!p.ride){
       if(dist(p,PLACES[3])<5.44&&p.y-groundY(p.x,p.z)<1.34)return {kind:'bell',ref:0,label:'在教二门口模仿下课铃'}
       for(const [i,n] of q.peers.entries()){
-        if(n.npc||n.panic>0)continue
+        if(n.npc||n.panic>0||n.reaction&&n.reaction.kind!=='wave')continue
         if(dist(p,n)<2.3&&Math.abs(p.y-groundY(n.x,n.z))<1.38)return {kind:'talk',ref:i,label:'和'+n.name+'聊聊'}
       }
       if(!a&&oldFoyer.seat(p))return {kind:'bench',ref:-1,label:'在教十一歇一会儿'}
@@ -1218,7 +1234,8 @@ export class Game{
         break
       }
       case 'talk':{
-        const n=this.crowd.peers[r];n.talk=2.44;n.angle=heading(n,p);p.yaw=heading(p,n)
+        this.interaction.cancel()
+        const n=this.crowd.peers[r];n.reaction=undefined;n.talk=2.44;n.angle=heading(n,p);p.yaw=heading(p,n)
         const [name,text]=n.line?[n.name,n.line]:idleLines[n.seed%idleLines.length]
         this.journal.talk++;this.send({type:'talk',name,text,face:n.seed})
         break
@@ -1397,6 +1414,7 @@ export class Game{
     if(this.awardAchievements())this.queueSave()
   }
   tick(dt:number,input:Controls){
+    if(this.interaction.action&&!this.canGesture)this.interaction.cancel()
     if(this.wave||this.aerial||this.concert||this.swim?.paused)return
     const p=this.p,a=this.active
     const walking=!a&&!this.lockedIn&&!p.ride&&!p.gliding&&p.grounded&&this.journal.life.plan==='day'&&this.journal.life.day==='run'
@@ -1457,6 +1475,14 @@ export class Game{
       return
     }
     if(a?.descent){this.skate(a,a.descent,input,dt);return}
+    this.interaction.tick(dt)
+    if(this.interaction.action?.kind==='wave'&&(input.jump||input.x||input.forward))this.interaction.cancel()
+    const gesture=this.interaction.action
+    if(gesture){
+      p.yaw=gesture.angle
+      p.vx=p.vz=p.speed=0
+      input=neutral(p.yaw)
+    }
     if(p.action==='bench'){
       if(abs(input.x)+abs(input.forward)>.1||input.jump)this.interact()
       else p.clock+=dt
@@ -1498,7 +1524,7 @@ export class Game{
         const height=a?.cargo?.lift??this.fork.lift
         p.ride.raised=max(2.231+.5*height,height+1.324)
       }
-      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1)
+      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a,this.hike.surge>0||this.flavor===1||this.brew===1,gesture?.advance)
       if(p.grounded&&p.x>194&&p.x<278&&p.z> -28&&p.z< -3&&abovePad(p)<.552){
         const i=poolAt(p)
         if(i>=0){
@@ -1571,7 +1597,11 @@ export class Game{
       this.comboTTL-=dt
       if(this.comboTTL<=0){this.journal.score+=Math.round(this.combo*.21);this.combo=this.chain=0}
     }
-    this.crowd.update(p,dt,this.send,false,a?.job.id==='cats'?-1:this.journal.buddy)
+    this.crowd.update(p,dt,this.send,false,a?.job.id==='cats'?-1:this.journal.buddy,gesture&&!gesture.done?gesture.target?.peer:undefined)
+    if(gesture){
+      if(this.canGesture)this.interaction.resolve()
+      else this.interaction.cancel()
+    }
     if(p.ride?.kind==='fork')this.fork.follow(p)
     const match=a?.job.id==='football'
     const goal=this.park.update(p,this.seminar.seated||this.studying?{...input,aim:false,release:false}:input,dt,match,this.clock,this.send,this.hit,this.flavor===2||this.brew===2)

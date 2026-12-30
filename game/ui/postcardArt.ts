@@ -51,7 +51,7 @@ function hexagon(r:number){
 
 // Each small landscape is original vector art. Keep the landmarks upright
 // while rotating the gilded strip around the outside of each tile.
-function landscape(c:Pen,id:Campus,time:Edition){
+export function drawCampus(c:Pen,id:Campus,time:Edition){
   const night=time==='night'
   const [zenith,horizon,sun,far,near,water,wall,brick]=paint[time]
   const sky=c.createLinearGradient(0,-78,0,26)
@@ -181,7 +181,7 @@ export function drawBoard(c:Pen,{book,names,colours}:Display,active=-1,focus=-1)
     const {x,y}=positions[i]
     c.save();c.translate(x,y)
     c.save();c.clip(tile)
-    landscape(c,id,book.edition)
+    drawCampus(c,id,book.edition)
     if(!colours[id])rect(c,-100,-90,200,180,'#143342be')
     c.restore()
     line(c,tile,focus===i?paper:active===i?gold:colours[id]?'#9bc9b9':'#699099',focus===i?6:active===i?4:2)
@@ -226,7 +226,7 @@ export function postcardPrint(state:Display){
   line(c,'M0 218H322',pale+'88',1)
   const stamp=(['haining','zhijiang','yiwu'] as const)[n]
   c.save();c.beginPath();c.roundRect(0,244,322,167,12);c.clip()
-  c.translate(161,338);c.scale(1.73,1.73);landscape(c,stamp,time)
+  c.translate(161,338);c.scale(1.73,1.73);drawCampus(c,stamp,time)
   c.restore()
   text(c,english?'A journey through seven campuses':'从一处风景，走进七座校园。',0,451,18,pale)
   const ordered=campuses.slice(1),start=2*n

@@ -11,7 +11,7 @@ import { RecoveryTrail } from '../engine/physics/recovery'
 test('同一键位只发一个指令，旧方案的 E 由当前互动目标决定', () => {
   const expected: Record<string, GameAction> = {
     E: 'interact', F: 'mount', J: 'missions', C: 'perspective', K: 'character', M: 'map', Y: 'travel',
-    B: 'garage', H: 'how', T: 'weather', P: 'photo', R: 'reset', Z: 'punch', U: 'hideHud',
+    B: 'garage', H: 'how', T: 'weather', P: 'photo', R: 'reset', Z: 'punch', G: 'wave', L: 'kick', U: 'hideHud',
   }
   for (const [letter, action] of Object.entries(expected)) {
     assert.equal(keyAction('Key' + letter, false, 'unified'), action)

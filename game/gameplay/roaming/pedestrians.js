@@ -235,16 +235,22 @@ function makeActor(scene, walker, pointToward) {
   const gesture = createGesture(root)
   const indication = pointToward?.(root)
   const fall = createFallPose(root)
-  function pose(p, dt) {
+  let detail
+  const focus = () => detail?.(0, 1)
+  function pose(p, dt, camera) {
     if (this.person !== p) {
       this.person = p
       const look = p.volunteer ? 2 : p.index % 3
       const face = p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2)
-      dress(root, look, { npc: true, face, shirt: p.shirt, gear: p.gear })
+      // The next walker may use this same face. Restore its atlas before
+      // reassigning the skeleton, even if the previous walker left in the distance.
+      focus()
+      detail = dress(root, look, { npc: true, crowd: true, face, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true
     root.position.copy(p.position)
+    detail?.(camera.position.distanceToSquared(p.position), camera.projectionMatrix.elements[5])
     // A clone of a player facing away may have x and z both represented as π.
     // Author the full rotation to avoid mirroring the NPC's heading.
     root.rotation.set(0, p.yaw, 0)
@@ -270,7 +276,7 @@ function makeActor(scene, walker, pointToward) {
     else if (salute) gesture.apply('wave', 1.65-salute)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
-  return { root, pose, person: null }
+  return { root, pose, focus, person: null }
 }
 
 // The scene supplies paths, hosts and optional pointing gestures. A player
@@ -361,9 +367,13 @@ export function createCrowd(scene, walker, colliders, surfaceHeight, people, poi
         actor = makeActor(scene, walker, pointToward)
         actors.push(actor)
       }
-      actor.pose(p, dt)
+      actor.pose(p, dt, camera)
       p.rendered = true
     }
   }
-  return { people, update, react, guide, volunteer, canTalk: pos => !!guide(pos) }
+  function focus() {
+    // The simulation pauses for photo mode while the lens keeps moving.
+    for (const actor of actors) if (actor.person) actor.focus()
+  }
+  return { people, update, focus, react, guide, volunteer, canTalk: pos => !!guide(pos) }
 }

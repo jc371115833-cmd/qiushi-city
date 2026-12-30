@@ -52,9 +52,10 @@ const commands:Partial<Record<GameAction,string>>={
   interact:'e',mount:'f',missions:'n',perspective:'v',character:'c',map:'m',travel:'travel',
   garage:'garage',how:'h',weather:'settings',photo:'p',reset:'r',escape:'escape',
   hideHud:'hide',full:'full',buildings:'b',pin:'k',view0:'1',view1:'2',view2:'3',jump:' ',
+  wave:'g',kick:'l',punch:'punch',
 }
 const other:Record<string,string>={
-  KeyG:'g',KeyL:'l',Digit6:'6',Enter:'enter',NumpadEnter:'enter',
+  Digit6:'6',Enter:'enter',NumpadEnter:'enter',
   ArrowLeft:'arrowleft',ArrowRight:'arrowright',ArrowUp:'arrowup',ArrowDown:'arrowdown',
 }
 export function shortcut(code:string,scheme:ControlScheme=getControlScheme(),shift=false){

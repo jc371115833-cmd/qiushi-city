@@ -1,6 +1,8 @@
 import {RecoveryTrail} from '../../../engine/physics/recovery'
 import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
 import {createJump} from '../../../engine/physics/jump.js'
+import {createInteraction,type Gesture} from '../../../gameplay/interaction'
+import {Classmates} from './classmates'
 import {BICYCLE,driveWheels,stopWheels,type WheelState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
 import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
@@ -96,7 +98,26 @@ export class Game{
   // starting the boat consumes it, and it never enters the journal.
   plannedSpan=0
   tour?:Tour
-  constructor(readonly journal:Journal){this.travel(journal.anchor)}
+  readonly classmates=new Classmates()
+  readonly interaction
+  constructor(readonly journal:Journal,notify:(text:string)=>void=()=>{}){
+    this.interaction=createInteraction({
+      position:()=>({x:this.x,y:this.height,z:this.z}),
+      people:()=>this.classmates.visible,clear,
+      react:(p,kind,from)=>{
+        if(p.react(kind,from))notify(kind==='wave'?'同学也向你挥了挥手':kind==='kick'?'飞踢命中':'挥拳命中')
+      },
+      notify,
+    })
+    this.travel(journal.anchor)
+  }
+  perform(kind:Gesture){
+    if(this.room||this.inVehicle||this.flight||this.lens||this.film||this.voyage||this.leap.airborne)return false
+    this.classmates.step(0,this)
+    if(!this.interaction.begin(kind,this.yaw))return false
+    this.facing=this.interaction.action!.angle
+    return true
+  }
   get height(){return this.room?ground(this.room.x,this.room.z)+.12-(this.lower?lowerStorey:0):ground(this.x,this.z)}
   get floors(){return this.room?.room?serviceFloors[this.room.room]:undefined}
   get interior(){
@@ -160,6 +181,7 @@ export class Game{
     return !this.inVehicle&&!!station&&this.reached(station,5)
   }
   clearStride(){
+    this.interaction.cancel()
     this.vx=this.vz=0
     this.flight?.clear()
     if(!this.inVehicle)this.speed=0
@@ -290,7 +312,7 @@ export class Game{
     return true
   }
   jump(){
-    if(!this.inVehicle&&!this.room)return this.leap.launch(this.height,false)
+    if(!this.inVehicle&&!this.room&&!this.interaction.action)return this.leap.launch(this.height,false)
     return false
   }
   startTour(){
@@ -315,6 +337,9 @@ export class Game{
   }
   step(dt:number,input:Input,wet=false){
     const {forward,right,run,brake=false}=input
+    this.classmates.step(dt,this)
+    this.interaction.tick(dt)
+    const action=this.interaction.action
     this.glance=Math.max(0,this.glance-dt)
     if(this.flight){
       this.flight.move(dt,right,forward,run)
@@ -348,6 +373,10 @@ export class Game{
       const offset=this.facing-this.yaw
       if(!this.glance)this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*Math.abs(this.speed))
       dx=bike.vx*dt;dz=bike.vz*dt
+    }else if(action&&action.kind!=='wave'){
+      this.vx=this.vz=0
+      this.facing=action.angle
+      dx=Math.sin(action.angle)*action.advance;dz=-Math.cos(action.angle)*action.advance
     }else{
       const stride=walkStep(this.vx,this.vz,right,forward,this.yaw,run&&!this.room,this.leap.airborne,dt,
         this.room?undefined:dir=>incline(start,dir,ground),this.room?3/WALK.speed:1)
@@ -379,6 +408,7 @@ export class Game{
       this.speed=Math.hypot(this.vx,this.vz)
       const floor=this.height
       this.leap.step(dt,floor,!!this.room)
+      this.interaction.resolve()
       if(!this.leap.airborne)this.recovery.record({x:this.x,y:floor,z:this.z})
     }
     if(this.checkpoint>=0){

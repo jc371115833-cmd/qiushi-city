@@ -4,6 +4,7 @@ import { exhibit, destinations, yiwu } from './cities.js'
 import { exchangeSphere } from './earth.js'
 import { buildFestival } from './festival.js'
 import { partners } from './gameRules.js'
+import { buildHushanStone } from './hushan.js'
 import { trailStuds } from './promenade.js'
 
 const both = [-1, 1]
@@ -150,21 +151,20 @@ function welcomeGarden(kit, frame, lamps) {
   back.label('你好，义乌', 'Greetings from Yiwu', 2.4, 0.39, 14.8, 3.52)
 }
 
-// Hushan Road is the secondary, road-facing arrival. Low markers are
-// deliberately clear of the inner ring road and both sidewalks.
-function roadEntry(kit, frame, lamps) {
-  for (const side of both) {
-    const { block, solid, label } = frame(kit, -189.4, side * 11.63, -PI / 2)
-    block(0, 1.56, 0, 8.8, 3.12, 0.86, 0xa45841)
-    block(0, 3.19, 0, 8.98, 0.14, 1.05, lamps)
-    block(0, 3.39, 0, 9.3, 0.28, 1.26, cream)
-    block(0, 0.22, 0, 9.21, 0.44, 1.26, navy)
-    for (const s of both) block(4.16 * s, 1.85, 0, 0.33, 3.12, 1.21, 0xbc8b59)
-    label(side < 0 ? '浙江大学' : '国际医学院',side < 0 ? 'Zhejiang University' : 'International School of Medicine',
-      1.86, 0.444, 7.77, 1.84, true)
-    solid(0,0,9.3,1.26,3.54)
-    banner(kit, -190, side * 17.31, -PI / 2, side < 0 ? '你好' : 'Welcome', 'YIWU', side + 1)
+function roadEntry(kit, scene, frame, lamps) {
+  buildHushanStone(kit, scene, frame)
+  // A separate game wayfinder across the road keeps the English name visible.
+  const { block, solid, label } = frame(kit, -189.4, 11.63, -PI / 2)
+  block(0, 1.08, 0, 9.03, 1.85, .87, kit.stone)
+  block(0, .14, 0, 9.3, .28, 1.26, navy)
+  block(0, 2.05, 0, 9.22, .09, 1.02, lamps)
+  block(0, 2.16, 0, 9.28, .13, 1.1, cream)
+  for (const s of both) {
+    for (let i = 0; i < 5; i++) block(s * (3.61 + i * .18), 1.13, .45, .108, 1.72, .18, 0x905a37)
   }
+  label('国际医学院', 'International School of Medicine', 1.14, .45, 6.77, 1.48)
+  solid(0, 0, 9.3, 1.26, 2.23)
+  banner(kit, -190, 17.31, -PI / 2, 'Welcome', 'YIWU', 2)
 }
 
 function bridge(kit, deck, lamps) {
@@ -231,7 +231,7 @@ function waterside(kit, frame, lamps) {
 export function buildCommons(kit, scene, campus, frame, lamps) {
   const rotate = globe(kit, scene)
   welcomeGarden(kit, frame, lamps)
-  roadEntry(kit, frame, lamps)
+  roadEntry(kit, scene, frame, lamps)
   bridge(kit, campus.decks[0], lamps)
   waterside(kit, frame, lamps)
   trailStuds(kit,campus.data,lamps)

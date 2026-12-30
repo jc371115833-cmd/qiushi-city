@@ -1,4 +1,5 @@
 import { bridgeHeight, railLimit } from './bridge.js'
+import { gateCeiling, southGate } from './southGate.js'
 
 // One sample every quarter drawing unit, approximately half a real metre.
 // A zero cell means water. The visible paving, grass, crossings and bridge
@@ -49,6 +50,23 @@ function deck(x, z) {
     return bridgeHeight(z - 322)
   }
   if (dx > 2.2 && dx < 6.79 && Math.abs(z - 385) < 1.25) return 0.29 - (dx - 2.19) * 0.2 / 4.6
+}
+
+// Older south gate pins can now touch the wider stone bases or the two
+// forecourt lamps. Project only those pins and never save the projection.
+export function pinLanding(pin, ground) {
+  if (!pin || ![pin.x, pin.z, pin.yaw].every(Number.isFinite)) return
+  if (ground.can(pin.x, pin.z)) return pin
+  const x = Math.abs(pin.x - southGate.x), z = pin.z - southGate.z
+  const pier = x < 17.1 && Math.abs(z) < 2.4
+  const lamp = x > southGate.lampX - 0.45 && x < southGate.lampX + 1.35 && Math.abs(z - southGate.lampZ) < 0.5
+  if (!pier && !lamp) return
+  for (let n = 1; n <= 32; n++) {
+    const d = n / 20
+    for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+      if (ground.can(pin.x + dx, pin.z + dz)) return { ...pin, x: pin.x + dx, z: pin.z + dz }
+    }
+  }
 }
 
 export function buildGround({ solids, vertices, cells = surfaceSamples(vertices) }) {
@@ -116,7 +134,7 @@ export function buildGround({ solids, vertices, cells = surfaceSamples(vertices)
     for (let i = 1; i <= n; i++) {
       const t = i / n, x = from.x + dx * t, y = from.y + dy * t, z = from.z + dz * t
       const rail = Math.abs(z - 322) <= railLimit && Math.abs(Math.abs(x - 307) - 2) < 0.17
-      if (obstructed(x, z, 0.11, y) || y < height(x, z) + (rail ? 0.91 : 0.11)) return (i - 1) / n
+      if (gateCeiling(x, y, z) || obstructed(x, z, 0.11, y) || y < height(x, z) + (rail ? 0.91 : 0.11)) return (i - 1) / n
     }
     return 1
   }

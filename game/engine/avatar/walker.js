@@ -140,7 +140,7 @@ function footPlant(model, side) {
 
 // First-person gestures use the same skinned arms as the full character.
 // Keep the head and backpack out of the camera, including when looking down.
-function firstPersonLimbs(root, scene, pattern) {
+export function firstPersonLimbs(root, scene, pattern) {
   const body = root.getObjectByName('casual-walker')
   const source = body.geometry
   const geo = new THREE.BufferGeometry()

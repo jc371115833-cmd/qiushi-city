@@ -111,6 +111,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       ['步行与骑车', ['WASD', legacy ? '移动，方向键环视' : '移动，也可用方向键'],
         ['Shift', '按住奔跑或骑车加速，松开恢复体力'], ['空格', '步行跳跃，骑车刹车'],
         [keyLabel('interact'), '交谈、翻镜或到湖边看灯'],
+        [[keyLabel('wave'), keyLabel('punch'), keyLabel('kick')].join(' / '), '步行时面向同学，打招呼、挥拳或飞踢'],
         [keyLabel('mount') + ' / 0', '上下单车。上启尔桥前请下车，雨天抓地力下降。'],
         [keyLabel('pin'), '保存步行位置'], [keyLabel('reset'), '返回个人存点或本校起点']],
       ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
@@ -125,7 +126,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         ['R', '直接看全景，再按重放。全景中按 E 暂停或继续。'],
         ['P / Esc', '保存无界面照片或返回原地。放灯不计分。']],
     ]) + `<article class="key-card"><h3>触屏操作</h3>
-      <p>左手摇杆移动，右手拖动环视，双指缩放。点小地图找车或导航，点右上角更多操作可换装或重选起点。</p>
+      <p>左手摇杆移动，右手拖动环视，双指缩放。右下角可打招呼、挥拳或飞踢。点小地图找车、导航或跨校旅行，点右上角更多操作可换装或重选起点。</p>
       <p>航拍时人物和单车停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>`
   }
   onControlChange(() => { if (help.open) guideKeys() })

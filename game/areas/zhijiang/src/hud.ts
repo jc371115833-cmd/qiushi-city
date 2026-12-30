@@ -7,6 +7,7 @@ import {bindTouchHud,roamingHudSlots} from '../../../ui/hud/roaming'
 import {cycleGauge,cycleGear} from '../../../ui/hud/cycle'
 import {bindToolbar} from '../../../ui/hud/toolbar'
 import {gauge,hudShell,movementTip,updateClock} from '../../../ui/hud/shell'
+import {mountGestures} from '../../../ui/hud/gestures'
 import {icon} from '../../../ui/icons'
 import {nearbyTree} from './grove'
 import {dist,nearConsole,places,race,times} from './campus'
@@ -66,6 +67,9 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       <div id="drive">${gauge(0,'','<b id="gear"></b>')}</div>
       <button id="brake" class="touch-btn">${icon('brake')}<span>停车</span><kbd>空格</kbd></button>
     </div>`,
+  })
+  const showGestures=mountGestures(get('social'),kind=>{
+    if(!game.room&&!game.voyage)act(kind==='wave'?'g':kind==='kick'?'l':'punch')
   })
   const place=document.createElement('span')
   place.id='place';get('openMap').append(place)
@@ -135,6 +139,7 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     get('leaveRoom').hidden=!game.atCounter
     get('modes').hidden=!!room
     get('social').hidden=!!room||inVehicle||flying
+    showGestures(!room&&!inVehicle&&!flying&&!game.leap.airborne)
     get('selfie').setAttribute('aria-pressed',String(selfie))
     if(hud.dataset.view!==String(game.view)){
       hud.dataset.view=String(game.view)
@@ -144,7 +149,7 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     get('rideStatus').hidden=!inVehicle||flying
     get('prompt').hidden=!!room||inVehicle
     jump.hidden=!!room||inVehicle||flying
-    jump.disabled=!game.leap.ready
+    jump.disabled=!game.leap.ready||!!game.interaction.action
     dash.hidden=!!room
     bicycle.show(game.onBike&&!flying?game:null)
     if(otherBoost!==(!!tour||flying)){

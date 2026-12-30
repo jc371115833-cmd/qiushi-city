@@ -1,4 +1,5 @@
 import type { PoseControls } from '../../../../../engine/avatar/pose'
+import {contactAt,durations,kickContact,type createGesture} from '../../../../../engine/avatar/gestures.js'
 import {palms} from '../../activities/study/highFive'
 import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
@@ -10,10 +11,11 @@ import type { Group, SkinnedMesh } from 'three'
 
 export { createCat } from './peopleCat'
 
-export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'petal' | 'five' | 'panic' |
+export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'punch' | 'kick' | 'hit' | 'petal' | 'five' | 'panic' |
   'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'dine' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
 
 export interface Person {
+  gesture?:ReturnType<typeof createGesture>
   root: Group
   body: SkinnedMesh
   controls: PoseControls
@@ -124,6 +126,10 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     const step = moving ? .56 + .44 * intensity : 0
     const beat = t * 6.282
     const extend=mode==='hoop'?(pedalAngle??0):0
+    const punch=mode==='punch',kick=mode==='kick',hit=mode==='hit'
+    const guard=punch||kick||hit?clamp(time/.13)*clamp((durations[mode]-time)/.22):0
+    const reach=punch?clamp(1-Math.abs(time-contactAt)/.15):kick?clamp(1-Math.abs(time-kickContact)/.17):0
+    const tuckKick=kick?clamp((time-.16)/.14)*clamp((.75-time)/.17):0
     const pedal = pedalAngle ?? 6 * t
     const tuck = mode === 'jump' ? .36 + .64 * Math.exp(-((age - .172) ** 2) / .077) : 0
     const follow = mode === 'throw' ? clamp((age - .065) * 3.65) : 0
@@ -207,6 +213,12 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       tilt = -.074
       headRoll = .092
       look = .061
+    } else if (punch||kick||hit) {
+      lean=hit?-.28*guard:punch?.19*reach:-.24*tuckKick
+      turn=punch?.52*reach-.1*guard:.15*guard
+      neck=-.5*lean
+      look=-.6*turn
+      y-=hit?.11*guard:.025*guard
     } else if (mode==='hoop') {
       lean=.086+.092*intensity-.122*extend
       y=.911-.083*intensity+.023*extend
@@ -299,6 +311,10 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         const ankle = .085 + (sample(running ? runY : walkY, a) - .085) * step
         const reach = sample(running ? runZ : walkZ, a) * step
         plant(l, y - ankle, reach, sample(running ? runToe : walkToe, a) * step, -.021 * k - x, k * .063 - hipsYaw)
+      } else if (kick) {
+        rotate(l.leg,k<0?-1.36*tuckKick-.42*reach:-.42*tuckKick,0,k*.1)
+        rotate(l.knee,k<0?1.31*(tuckKick-reach):1.09*tuckKick)
+        rotate(l.foot,k<0?.24*tuckKick:-.4*tuckKick,k*.1)
       } else if (mode === 'board') {
         plant(l, y - .085, -.029 * k + x, 0, .082 * k, k > 0 ? .594 : -.053)
       } else if (dance) {
@@ -322,6 +338,14 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         plant(l, y - .085, k * (wind ? .208 : .042), 0, k * (wind ? .089 : .033) - x, k * .159 - hipsYaw)
       }
 
+      if(punch||kick||hit){
+        const extend=punch&&k<0?reach:0
+        rotate(l.arm,-.46*guard-1.17*extend,-k*.17*guard,k*(.09+.24*(guard-extend)))
+        rotate(l.elbow,-1.93*(guard-extend)-.08)
+        rotate(l.hand,0,-k*.43)
+        if(hero)rotate(l.fingers,0,0,-k*guard)
+        continue
+      }
       if(mode==='hoop'){
         const lift=extend
         rotate(l.arm,-.413-.185*intensity-2.05*lift,-k*(.205+.14*lift),k*(.095-.234*lift))

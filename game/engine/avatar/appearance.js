@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { portraitDetail } from './crowd.js'
 import { faces, defaultFace, wearFace } from './faces.js'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
 import { complexions } from '../../platform/identity.ts'
@@ -313,6 +314,9 @@ export function dress(root, index, options = {}) {
   attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(cut, hat)), material)
   attach(head, 'Jewellery', set.detail, set.solid).visible = gear !== 0
   luggage(bag, cap, look)
+  if (options.crowd) {
+    return portraitDetail(head, () => (distantHair[hairKey] ??= hairstyle(cut, hat, true)))
+  }
 }
 
 // Parametric surfaces share one draw call per opaque accessory group.
@@ -395,7 +399,7 @@ function section(rows, y) {
   })
 }
 
-const haircuts = []
+const haircuts = [], distantHair = []
 const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 })
 function collection(look, tone, gear) {
   const neck = new Surface()
@@ -498,7 +502,7 @@ function hairMaterial() {
   return fibers
 }
 
-function hairstyle(look, cap) {
+function hairstyle(look, cap, distant = false) {
   const base = color(styles[look].hair)
   const hair = new Surface()
   const waves = (a, t) => sin(a * 21 + 3 * t) + 0.4 * cos(a * 32 - t)
@@ -513,7 +517,7 @@ function hairstyle(look, cap) {
       -4 + (cos(a) > 0 ? 112 : cap ? 111 : 121) * r * cos(a),
     )
   }
-  hair.grid(82, 26, (u, v) => {
+  hair.grid(distant ? 26 : 82, distant ? 10 : 26, (u, v) => {
     const a = (u - 0.5) * PI * 2
     return [crown(a, 1 - v), base.clone().multiplyScalar(0.68 + 0.09 * waves(a, 1 - v)), u * 6, v]
   })
@@ -524,7 +528,7 @@ function hairstyle(look, cap) {
     const centre = vec(0, 86, 0)
     let p, normal, side
     const frames = []
-    hair.grid(13, steps, (u, t) => {
+    hair.grid(distant ? 6 : 13, distant ? 6 : steps, (u, t) => {
       if (u === 0) {
         p = curve.getPoint(t)
         const tangent = curve.getTangent(t)
@@ -546,7 +550,7 @@ function hairstyle(look, cap) {
       const light = roots * (0.82 + 0.25 * sin(PI * t) + 0.14 * cos(a) + 0.105 * sin(a * 5 + t))
       return [q, base.clone().multiplyScalar(shade * light), u, t]
     })
-    if (cap || w < 4) return
+    if (distant || cap || w < 4) return
     // Vary the tips of the fine outer strands to break up the silhouette.
     for (let j = 0; j < 6; j++) {
       const sign = j % 2 ? 1 : -1

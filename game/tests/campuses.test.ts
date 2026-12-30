@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {campuses, campusInfo, campusName, landingIndex} from '../gameplay/campuses'
 import {availableVehicles, journeySummary, readJourney, relay, vehicles} from '../gameplay/journey'
-import {anchorNames, arrival, travelURL} from '../gameplay/travel'
+import {anchorNames, arrival, invitationURL, travelURL} from '../gameplay/travel'
 
 type Labels = {places:string[], jobs:{id:string}[]}
 
@@ -63,4 +63,35 @@ test('relay destinations survive additions and unlisted areas have no cross-camp
   assert.deepEqual(anchorNames(draft.id),{gate:'校门'})
   assert.equal(journeySummary(draft.id,readJourney()),'尚未到访')
   assert.equal(journeySummary(draft.id,readJourney({visited:[draft.id]})),'已到访')
+})
+
+test('邀请只带公开校区和站点，保留部署子目录，去掉来源参数和片段',()=>{
+  const base='https://campus.example/game/index.html?debug=1&profile=local#studio'
+  for(const {id,name,anchors} of campuses){
+    const path='/game/'+(id==='yuquan'?'':id+'/')+'index.html'
+    const href='https://name@campus.example'+path+'?anchor=wrong&travel=x&source=secret#camera'
+    for(const stop of anchors){
+      const result=invitationURL({area:id,name,href},stop.id,base)
+      assert.equal(result,'https://campus.example'+path+'?travel='+id+'&anchor='+stop.id)
+      assert.equal(arrival(id,new URL(result).search),stop.id)
+    }
+  }
+  const target={area:'xixi',name:'西溪',href:'./xixi/'}
+  assert.equal(invitationURL(target,'light',base),'https://campus.example/game/xixi/?travel=xixi&anchor=light')
+  for(const anchor of ['__proto__','unknown','gate&user=a',''])assert.equal(invitationURL(target,anchor,base),null)
+  for(const area of ['preview','constructor',''])assert.equal(invitationURL({...target,area},'gate',base),null)
+  for(const href of ['https://elsewhere.example/','//other.example/','http://campus.example/','file:///game/'])
+    assert.equal(invitationURL({...target,href},'gate',base),null)
+})
+
+test('本机、局域网与离线入口只能生成纪念卡',()=>{
+  const target={area:'yuquan',name:'玉泉',href:'./'}
+  for(const host of ['localhost:5173','a.localhost.','localhost','127.0.0.1','127.1','192.168.1.2','[::1]',
+    '[fc00::1]','tablet','a.local','dev.lan','web.internal','dev.home.arpa','10.1.2.3','172.16.0.1','172.31.255.255',
+    '169.254.2.1','100.64.1.2','100.127.255.254','0.0.0.0']){
+    assert.equal(invitationURL(target,'gate','http://'+host+'/game/'),null,host)
+  }
+  for(const host of ['127.school.example','172.32.0.1','school.example:8080'])
+    assert.ok(invitationURL(target,'gate','https://'+host+'/game/'),host)
+  for(const base of ['file:///game.html','about:blank',''])assert.equal(invitationURL(target,'gate',base),null)
 })

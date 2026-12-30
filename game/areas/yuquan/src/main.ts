@@ -410,6 +410,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='mount')g.toggleRide()
     else if(name==='interact')g.interact()
     else if(name==='wings')g.toggleWings()
+    else if(name==='wave'||name==='punch'||name==='kick')g.perform(name,rig.yaw)
     else if(name==='perspective'||/^view[012]$/.test(name)){
       const camera=name==='perspective'?(cameraModes[g.cameraMode]+1)%3:Number(name.slice(-1))
       g.cameraMode=cameraModes[camera]

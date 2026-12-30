@@ -7,8 +7,8 @@ import { ground } from '../src/grounds.js'
 import { architecture } from '../src/architecture.js'
 import { lakeScreen, terrace } from '../src/facades.js'
 
-test('灰瓦山花按区域复用材料，图书馆和南门仍沿用原入口', () => {
-  // Exercise the real merge and instance paths without WebGL or a DOM.
+// Exercise the real merge and instance paths without WebGL or a DOM.
+function fixture() {
   const scene = new T.Scene()
   const kit = makeKit(scene, null, {
     brick: new T.MeshLambertMaterial(),
@@ -17,6 +17,11 @@ test('灰瓦山花按区域复用材料，图书馆和南门仍沿用原入口',
     tiles: new T.Texture(),
   })
   kit.sign = kit.poster = () => {}
+  return { scene, kit }
+}
+
+test('灰瓦山花按区域复用材料，图书馆和南门仍沿用原入口', () => {
+  const { scene, kit } = fixture()
   const entries = architecture(kit, campus, ground)
   kit.finish()
   for (const [name, x, z] of [
@@ -41,6 +46,43 @@ test('灰瓦山花按区域复用材料，图书馆和南门仍沿用原入口',
   // A new mesh per brick or mullion would overwhelm the renderer.
   assert(scene.children.length < 160)
   assert(scene.children.reduce((n, m) => n + (m.isInstancedMesh ? m.count : 0), 0) < 56000)
+})
+
+test('远景只略去亚像素窗棂，长焦、高清或靠近时原位还原，不重写实例', () => {
+  const { scene, kit } = fixture()
+  for (let n = 0; n < 100; n++) {
+    const x = n % 10, y = 3 * Math.floor(n / 10)
+    kit.box(x, y, 0, 0.068, 1.8, 0.038, 0x536268, 0, undefined, false)
+    kit.box(x, y, 1, 1.9, 1.8, 0.077, kit.glass, 0, undefined, false)
+    kit.box(x, y, 2, 0.05, 1.8, 0.04, 0x536268)
+  }
+  kit.box(5, 15, 0, 18, 0.07, 0.02, 0x123456, 0, undefined, false)
+  kit.box(5, 16, 0, 2, 0.4, 0.4, 0xcbcacf, 0, undefined, false)
+  const adjust = kit.finish()
+  assert.equal(scene.children.length, 3)
+  const strips = scene.children.find(m => !m.castShadow && m.material !== kit.glass)
+  const matrix = strips.instanceMatrix.array.slice()
+  const colors = strips.instanceColor.array.slice()
+  const camera = new T.PerspectiveCamera(60)
+  function frame(distance, height = 400, zoom = 1) {
+    camera.position.set(5, 15, distance)
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    adjust(camera, height)
+    assert.equal(scene.children.find(m => m.castShadow).count, 100)
+    assert.equal(scene.children.find(m => m.material === kit.glass).count, 100)
+    return strips.count
+  }
+  assert.equal(frame(200), 2)
+  assert.equal(frame(200, 1200), 102)
+  assert.equal(frame(200), 2)
+  assert.equal(frame(200, 400, 3), 102)
+  assert.equal(frame(200), 2)
+  assert.equal(frame(140), 2)
+  assert.equal(frame(100), 102)
+  assert.equal(frame(140), 102)
+  assert.deepEqual(strips.instanceMatrix.array, matrix)
+  assert.deepEqual(strips.instanceColor.array, colors)
 })
 
 test('教学楼湖面石屏在门楣以上，台阶线脚不侵入划艇区', () => {

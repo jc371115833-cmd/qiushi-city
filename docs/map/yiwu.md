@@ -2,7 +2,7 @@
 
 ## 地点和资料
 
-本页于 2026-12-29 核对义乌双江湖科教园区新校园。[学院「云看校园」](https://gjyxy.zju.edu.cn/ykxy_90163/list.htm)所列地址为义乌市佛堂镇湖山路 200 号。[启用报道](https://gjyxy.zju.edu.cn/2023/1011/c89287a2811354/page.htm)记载新校园于 2023 年 10 月 10 日启用。入口校名采用[学院英文网站](https://ism.zju.edu.cn/2025/1223/c89658a3122492/page.htm)使用的 International School of Medicine, Zhejiang University，楼名对照学院[英文地图目录](https://ism.zju.edu.cn/CampusMaps/list.htm)和[第二页](https://ism.zju.edu.cn/CampusMaps/list2.htm)。虚构房间、活动和站点另配英文。
+2026 年 12 月 29 日至 30 日核对义乌双江湖科教园区新校园。[学院「云看校园」](https://gjyxy.zju.edu.cn/ykxy_90163/list.htm)所列地址为义乌市佛堂镇湖山路 200 号。[启用报道](https://gjyxy.zju.edu.cn/2023/1011/c89287a2811354/page.htm)记载新校园于 2023 年 10 月 10 日启用。入口校名采用[学院英文网站](https://ism.zju.edu.cn/2025/1223/c89658a3122492/page.htm)使用的 International School of Medicine, Zhejiang University，楼名对照学院[英文地图目录](https://ism.zju.edu.cn/CampusMaps/list.htm)和[第二页](https://ism.zju.edu.cn/CampusMaps/list2.htm)。虚构房间、活动和站点另配英文。
 
 对照[英文互动图](https://ism.zju.edu.cn/88855/list.htm)与[中文图](https://gjyxy.zju.edu.cn/89489/list.htm)的图钉，特别复核了两处直译不易对应的楼名。学生街对应 Student Square，在公寓与草坪之间，1 层、6 米，介绍中提到纪念品、简餐、社团和下沉剧场。公共科研街对应 Science Gallery，3 层、16 米，是连接科研楼并提供阅读、休憩与交流空间的公共走廊。游戏在校园地图、楼宇搜索和场景导视中使用这些英文名。
 
@@ -36,9 +36,20 @@
 | 5 学生街、7 教学楼 B | `(-140,-10)` 朝 +Z 偏 +X，`(-72,-166)` 朝 −Z 偏 +X | 学生街透空立面与教学楼围合庭院 |
 | 8 食堂、9 学生公寓 E | `(-71,-54)` 朝 −X 偏 −Z，`(-94,84)` 朝 −X 偏 +Z | 食堂入口拱跨和公寓门廊，避开球网与庭院树冠 |
 | 6 学术交流中心、14 公共科研街、15 行政中心 | `(231,-238)` 朝 +X 偏 −Z、`(194,200)` 朝 −Z、`(201,-174)` 朝 −Z 偏 −X | 高低楼层次、廊柱不得阻挡行政中心门厅 |
-| 11 田径场、12 篮球场、13 湖山路口 | `(6,184)` 朝 +Z、`(-65,200.59)` 朝 −Z、`(-215,0)` 朝 +X | 球场落脚高度、投篮视线和道路边界。湖山路口两侧的校名墙和欢迎旗为游戏导视 |
+| 11 田径场、12 篮球场、13 湖山路口 | `(6,184)` 朝 +Z、`(-65,200.59)` 朝 −Z、`(-215,0)` 朝 +X 偏 −Z | 球场落脚高度、投篮视线、校名石与食堂的相对方向。保留右侧双语导视和欢迎旗 |
 
 [跨校区旅行](../../game/gameplay/travel.ts)使用四个到达点。在[校区站位表](../../game/areas.json)中，`gate`、`hall`、`library`、`tower` 分别映射到游戏地点 0、1、2、3。`gate` 与原链接 `?start=welcome` 均指向国际迎新广场，便于第一次来访的玩家领取护照。此处的 `gate` 是游戏默认到达点，不能据此确定现实校门位置。跨校区抵达后以步行起步，刷新页面不重复传送。
+
+## 湖山路口与食堂 · 2026-12-30
+
+[学院概况](https://ism.zju.edu.cn/86622/list.htm)的[入口照片](https://ism.zju.edu.cn/_upload/article/images/ec/19/17445ba04d2ab5ae44f797c773fc/7a06f901-a820-45dc-aca9-9823a450b4ee.jpg)可见灰白色斜边校名石、两端卷云纹、正面金字、花带，以及左后方的红色建筑。转角玻璃、红色竖向构件与[食堂图钉照片](https://gjyxy.zju.edu.cn/_upload/article/images/91/cb/1b708cbc4515a1284e7de4957d82/c57c3c4b-92b4-4106-afbc-ba769852f7a1.jpg)相符。结合[校园总图](https://gjyxy.zju.edu.cn/_upload/tpl/0c/f7/3319/template3319/css/tsy_img/map.png)，将[校名石](../../game/areas/yiwu/src/hushan.js)放在临食堂的湖山路一侧，约 `(-188.1,-13.58)`。原先两侧相同的红砖墙缺乏依据。另一侧保留较低的国际医学院双语指示牌，供玩家辨认方向。
+
+[食堂模型](../../game/areas/yiwu/src/diningHall.js)沿用图钉编号 05、两层和 13 米楼高。结合[2023 年启用报道](https://gjyxy.zju.edu.cn/2023/1011/c77030a2811354/page.htm)中的[另一角度](https://gjyxy.zju.edu.cn/_upload/article/images/25/23/78a334f84f6d8a3ee0cb5c84b4d5/6656857e-ece8-4713-98c3-a75631b2b592.jpg)，按长边六跨、短边四跨做浅色拱廊、深窗、红色竖片和退台檐口。四边的红色步道与浅色分隔带沿拱列排布。为兼容原有室内，朝 +X 的短边中间另留门厅，自动门仍在 `(-103.5,-73)`。
+
+照片拍摄日期、校名石的精确位置和尺寸、花种、背面开口、铺地宽度均未实测。题字用项目共用字体，图钉编号与现场门牌分开理解。保留游戏路网、车辆通道、全部 17 个快旅点与旧标记。路口到食堂的距离按游戏尺度调整。
+
+- 从 `?start=hushan` 看左侧校名石，再沿食堂一侧走到 `(-187,-29)`，向 +X 偏 −Z 看转角和两侧拱廊。从 `?start=dining` 走向入口，进门后可到左右两间餐厅。
+- 在 `game/` 执行 `npm run test:area -- yiwu`，[实景测试](../../game/areas/yiwu/tests/world.test.js)覆盖人行道、双向车道、花坛边旧落点、绕楼、门厅往返和路面高度。旧点恢复后按每个障碍单独检查，避免两个碰撞修正互相抵消。
 
 ## 路网与取景复核 · 2026-12-29
 

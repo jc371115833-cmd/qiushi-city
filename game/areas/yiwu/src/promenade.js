@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { local, random } from '../../../engine/scene/kit.js'
+import { diningPaving } from './diningHall.js'
+import { hushanStone } from './hushan.js'
 
 // Miter the corners of the existing polylines. Positive offsets are on the
 // landward side of the jogging loop. Both ends of a joint share vertices.
@@ -22,6 +24,20 @@ function sections(ring) {
 export function promenade(data) {
   const xyz = [], colors = []
   const tint = new T.Color()
+  function quad(p, q, r, s, color) {
+    xyz.push(...p,...r,...q, ...r,...s,...q)
+    tint.setHex(color).multiplyScalar(1.8)
+    for (let k = 0; k < 6; k++) colors.push(tint.r, tint.g, tint.b)
+  }
+  function paving(x, z, angle) {
+    const point = (u, v, y) => {
+      const [a, b] = local(x, z, angle, u, v)
+      return [a, y, b]
+    }
+    return (left, right, from, to, color, y = .032) => {
+      quad(point(left,from,y), point(right,from,y), point(left,to,y), point(right,to,y), color)
+    }
+  }
   function ribbon(ring,profile) {
     const points = sections(ring)
     for (let i=0;i<points.length;i++) {
@@ -29,9 +45,7 @@ export function promenade(data) {
       for (let j=1;j<profile.length;j++) {
         const [left,low] = profile[j-1], [right,high,color] = profile[j]
         const p = a(left,low), q = a(right,high), r = b(left,low), s = b(right,high)
-        xyz.push(...p,...r,...q, ...r,...s,...q)
-        tint.setHex(color).multiplyScalar(1.8)
-        for (let k=0;k<6;k++) colors.push(tint.r,tint.g,tint.b)
+        quad(p, q, r, s, color)
       }
     }
   }
@@ -49,6 +63,16 @@ export function promenade(data) {
       [-.025,.007],[.03,.085,0x9a795d],[.17,.085,0xffedca],[.54,.077,0xd1c0a2],[.67,-.008,0xab976c],
     ])
   }
+  // Flush paving only. Preserve the vehicle lanes, pedestrian routes and
+  // planting seed. The same triangles are used for foot and tyre height.
+  diningPaving(data.buildings.find(b => b.type === 'dining'), paving)
+  const apron = paving(hushanStone.x, hushanStone.z, -Math.PI / 2)
+  apron(-9.62, 6.48, -6.85, 2.8, 0xf6f4e8)
+  for (let i = -3; i <= 2; i++) {
+    const u = i * 2.94
+    apron(u - .05, u + .05, -6.85, 2.8, 0x897469, .036)
+  }
+  apron(-9.62, 6.48, -1.55, -1.32, 0xc6b393, .039)
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))

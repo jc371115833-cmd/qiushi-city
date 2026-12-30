@@ -20,6 +20,7 @@ import type {Weather} from '../environment'
 import {PatrolTeam} from './pursuit'
 import type {Peer,Player,Traffic,Ride,Dispatch} from '../state'
 import {groundY} from '../world/relief'
+import {reacting} from './gestures'
 import {Campus} from '../world/campus'
 import {Navigator} from '../navigation/navigation'
 import {JOBS,MESS,idleLines} from '../content'
@@ -249,10 +250,11 @@ export class Crowd{
     this.stalls.forEach((slot,i)=>Object.assign(this.parked[i],{deck:undefined,raised:undefined},slot))
     this.nav.setParking(this.parked)
   }
-  update(p:Player,dt:number,send:Dispatch,menu:boolean,buddy:number){
+  update(p:Player,dt:number,send:Dispatch,menu:boolean,buddy:number,approached?:Peer){
     const random=this.random,fast=speedOf(p),rr=radiusOf(p)
     for(let i=0;i<this.peers.length;i++){
       const n=this.peers[i]
+      if(reacting(this.world,n,dt))continue
       const d=dist(n,p)
       if(n.npc){
         if(d<12)n.angle=turn(n.angle,heading(n,p),5,dt)
@@ -269,7 +271,10 @@ export class Crowd{
       if(!target)continue
       let yaw=heading(n,target)
       if(n.panic>0)yaw=heading(p,n)+.29
-      else if(d<1.2&&!menu)yaw=heading(p,n)
+      else if(d<1.2&&!menu){
+        if(approached===n){n.moving=false;n.angle=heading(n,p);continue}
+        yaw=heading(p,n)
+      }
       else if(dist(n,target)<.94)n.leg=(n.leg+1)%n.route.length
       n.moving=true
       const v=n.panic>0?5.2:n.running?3.19:1.02+n.seed%6*.104

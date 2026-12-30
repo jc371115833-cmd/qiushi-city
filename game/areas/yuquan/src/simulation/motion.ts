@@ -54,7 +54,7 @@ export function ridePoint(p:Player,r:Ride){
   const front=move(r,r.yaw,l),back=move(r,r.yaw,-l)
   return min(dist(p,r),dist(p,front),dist(p,back))
 }
-export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,moon:boolean,unlimited:boolean,wet=false,stunts=false,surge=false){
+export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,moon:boolean,unlimited:boolean,wet=false,stunts=false,surge=false,lunge=0){
   const ride=p.ride,spec=ride?vehicleSpecs[ride.kind]:null,model=ride?rides[ride.kind]:null
   const prevBoost=p.boosting,oldSpeed=speedOf(p),lastX=p.x,lastZ=p.z
   const input=clamp(hypot(c.forward,c.x))
@@ -106,9 +106,11 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   if(!prevBoost&&p.boosting)send({type:'sfx',name:'boost',vol:.68})
   const r=radiusOf(p),axle=spec?max(0,spec.length*.486-r):0
   const span=spec?max(1.3,spec.height,ride?.raised||0):1.77
-  const steps=max(1,Math.ceil(speedOf(p)*dt/.44))
+  // A kick travels through the ordinary collision solver without retaining speed.
+  const steps=max(1,Math.ceil((speedOf(p)*dt+lunge)/.44))
+  const dx=lunge&&sin(p.yaw)*lunge,dz=lunge&&-cos(p.yaw)*lunge
   for(let i=0;i<steps;i++){
-    p.x+=p.vx*dt/steps;p.z+=p.vz*dt/steps
+    p.x+=(p.vx*dt+dx)/steps;p.z+=(p.vz*dt+dz)/steps
     const x=clamp(p.x,LIMIT.left+r,LIMIT.right-r),z=clamp(p.z,LIMIT.back+r,LIMIT.front-r)
     if(p.x!==x){p.x=x;p.vx*=-.37;edge=true}
     if(p.z!==z){p.z=z;p.vz*=-.37;edge=true}

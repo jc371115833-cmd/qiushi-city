@@ -1,6 +1,7 @@
 import { openSlot } from '../../../platform/storage.ts'
 import { byId, places } from './places.js'
 import { lamps } from './light.js'
+import { pinLanding } from './ground.js'
 
 export const bookKey = 'haining.adventure.1'
 const validScore = (n) => Number.isInteger(n) && n >= 40 && n <= 100 && n % 4 === 0
@@ -12,7 +13,7 @@ export function readBook(value, ground) {
   const visited = places.filter((s) => Array.isArray(data?.visited) && data.visited.includes(s.id)).map((s) => s.id)
   const book = { version: 1, best, anchor: byId(data?.anchor).id, visited }
   const saved = data?.pin
-  if (saved && [saved.x, saved.z, saved.yaw].every(Number.isFinite) && ground.can(saved.x, saved.z)) {
+  if (pinLanding(saved, ground)) {
     book.pin = { x: saved.x, z: saved.z, yaw: saved.yaw % (Math.PI * 2) }
   }
   return { book, future: data?.version != null && data.version !== 1 }

@@ -80,7 +80,7 @@ async function start() {
     $('#hud').hidden = !playing() || hidden
     if (playing()) focusGame(canvas)
   })
-  const update = hud(book, player, prompt, toolbar)
+  const update = hud(book, player, prompt, toolbar, action)
   const homeFocus = new T.Vector3(321 * metres, 0, 322 * metres)
   let hidden = false, previousHud = -1, elapsed = 0, resized = false
   const lake = showcase({
@@ -208,6 +208,9 @@ async function start() {
       case 'garage': return map.show(undefined, 'fleet')
       case 'buildings': return map.show(undefined, 'building')
       case 'map': return map.show()
+      case 'wave': case 'punch': case 'kick':
+        if (active()) player.perform(id)
+        return
       case 'selfie':
         if (player.view === 2 && !player.bike) action('view0')
         player.selfie()
@@ -343,6 +346,11 @@ async function start() {
     const surveyView = new URLSearchParams(location.search).get('survey')
     if (surveyView !== null) action('survey', surveyView)
   }
+  function renderPhoto() {
+    player.social.focus()
+    land.update(camera, sun, elapsed, day, false)
+    render()
+  }
   let ready = false
   loop.start({
     stats, clear, playing: active, active: playing => playing,
@@ -361,7 +369,7 @@ async function start() {
       player.tick(step, input.read(step))
     },
     render({ playing, stamp, dt }, steps) {
-      if (photo.active) photo.frame(render, resized, dt)
+      if (photo.active) photo.frame(renderPhoto, resized, dt)
       else if (!playing || steps || resized || previousHud < 0) paint(playing ? steps * SIM_STEP : dt, playing, stamp)
       resized = false
       if (ready) return

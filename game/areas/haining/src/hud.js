@@ -5,6 +5,7 @@ import { gauge, hudShell, movementTip } from '../../../ui/hud/shell'
 import { bindTouchHud, roamingHudSlots } from '../../../ui/hud/roaming'
 import { createTracker } from '../../../ui/hud/directions'
 import { interactionMarkup } from '../../../ui/hud/interaction'
+import { mountGestures } from '../../../ui/hud/gestures'
 import { icon } from '../../../ui/icons'
 import { homeMarkup } from '../../../ui/menu/home'
 import { lamps } from './light.js'
@@ -35,7 +36,6 @@ export function shell(area) {
       <div id="social">
         <button id="selfie" data-act="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
           ${icon('profile')}<span>人像</span><kbd>6</kbd></button>
-        <button data-act="travel" title="跨校旅行（Y）" aria-label="跨校旅行">${icon('plane')}<span>旅行</span><kbd>Y</kbd></button>
       </div>`,
     drive: `<div id="rideStatus" hidden>
       <div id="drive">${gauge(0, '', '<b id="gear" hidden></b>')}</div>
@@ -57,7 +57,7 @@ export function shell(area) {
   return bindToolbar(hud)
 }
 
-export function hud(book, player, nextAction, toolbar) {
+export function hud(book, player, nextAction, toolbar, action) {
   const track = createTracker($('#missionHub')), score = $('#score')
   const jump = $('#jump'), context = $('#indoor'), selfie = $('#selfie'), status = $('#rideStatus')
   const hud = $('#hud'), run = $('#run'), brake = $('#brake'), gear = $('#gear')
@@ -65,6 +65,7 @@ export function hud(book, player, nextAction, toolbar) {
   speed.id = 'speed'
   const gauge = cycleGauge(hud, run, status)
   const prompt = $('#prompt'), social = $('#social')
+  const gestures = mountGestures(social, action)
   let previous = ''
   return () => {
     const completed = book.best.filter(Boolean).length
@@ -86,11 +87,11 @@ export function hud(book, player, nextAction, toolbar) {
     toolbar.selectView(player.view)
     hud.dataset.view = String(player.view + 1)
     selfie.setAttribute('aria-pressed', String(!!player.portrait))
-    selfie.disabled = !!player.bike || player.leap.airborne
+    selfie.disabled = !!player.bike || player.leap.airborne || player.attacking
     const aerial = player.view === 2
     const bike = aerial ? null : player.bike
     jump.hidden = !!bike || aerial
-    jump.disabled = !player.leap.ready
+    jump.disabled = !player.leap.ready || player.attacking
     status.hidden = !bike
     hud.classList.toggle('driving', !!bike)
     gauge.show(bike)
@@ -102,6 +103,7 @@ export function hud(book, player, nextAction, toolbar) {
       brake.classList.toggle('applied', !!bike.brake)
     }
     social.hidden = !!player.bike || aerial
+    gestures(!social.hidden)
     prompt.hidden = !!bike || !!player.portrait || aerial
   }
 }

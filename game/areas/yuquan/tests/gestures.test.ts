@@ -1,0 +1,68 @@
+import {strict as assert} from 'node:assert'
+import {test} from 'node:test'
+import {Game} from '../src/game'
+import {neutral} from '../src/state'
+import {Campus} from '../src/world/campus'
+import {createPerson} from '../src/art/people/people'
+
+const campus=new Campus()
+function scene(distance:number,world=campus){
+  const g=new Game(world),p=g.p
+  for(const n of g.crowd.peers)n.x+=200
+  const student=g.crowd.peers.find(n=>!n.npc&&!n.running)!
+  Object.assign(student,{x:p.x,z:p.z-distance,route:[]})
+  const step=(frames:number)=>{for(let i=0;i<frames;i++)g.tick(1/60,neutral())}
+  return {g,p,student,step}
+}
+
+test('玉泉挥手有回应，近身挥拳只判定一次，路人随后恢复',()=>{
+  const {g,student,step}=scene(.93)
+  assert.ok(g.perform('wave',0))
+  step(17)
+  assert.equal(student.reaction?.kind,'wave')
+  assert.ok(g.perform('punch',0))
+  assert.ok(!g.perform('kick',0))
+  step(35)
+  assert.equal(student.reaction?.kind,'hit')
+  assert.equal(g.events.filter(e=>e.type==='bubble'&&e.text==='哎哟！').length,1)
+  step(40)
+  assert.equal(student.reaction,undefined)
+  assert.equal(g.interaction.action,null)
+})
+
+test('飞踢在地面推进后判定，重新旅行不保留动作和惯性',()=>{
+  const {g,p,student,step}=scene(2.05)
+  const start=p.z
+  assert.ok(g.perform('kick',0))
+  step(29)
+  assert.ok(p.z<start-.8)
+  assert.equal(student.reaction?.kind,'fall')
+  assert.ok(g.travel({x:0,z:16}))
+  assert.equal(g.interaction.action,null)
+  assert.equal(p.vz,0)
+  step(105)
+  assert.equal(student.reaction,undefined)
+  p.grounded=false
+  assert.ok(!g.perform('kick',0))
+})
+
+test('飞踢不会穿墙移动或隔墙命中',()=>{
+  const {g,p,student,step}=scene(1.8,new Campus())
+  const z=p.z-.75
+  g.world.solid([[-1,z],[4,z],[4,z-.1],[-1,z-.1]],3,'测试墙')
+  assert.ok(g.perform('kick',0))
+  assert.equal(g.interaction.action?.target,null)
+  step(40)
+  assert.ok(p.z>z)
+  assert.equal(student.reaction,undefined)
+})
+
+test('轻量造型的挥手、挥拳、飞踢及受击姿态均有有效的骨骼变换',()=>{
+  const actor=createPerson(0,true)
+  for(const mode of ['wave','punch','kick','hit','idle'] as const){
+    actor.pose(mode,.245)
+    actor.root.updateMatrixWorld(true)
+    for(const bone of actor.body.skeleton.bones)assert.ok(bone.matrixWorld.elements.every(Number.isFinite))
+  }
+  actor.dispose()
+})

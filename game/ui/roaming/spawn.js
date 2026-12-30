@@ -123,7 +123,10 @@ export function createSpawn(walker, map, handlers) {
   const tr = language?.tr ?? (zh => zh)
   const { wardrobeName = item => item.name, stationName = stop => stop[0], compactStation = stationName } = labels
   const { profile: pref, save, checkpoint } = openExplorer(area)
-  let custom = handlers.valid(pref.custom) ? pref.custom : null
+  // Restore on the current map, but keep the original coordinates for an
+  // older build until the player explicitly pins a new start.
+  let custom = handlers.resolve(pref.custom)
+  let bookmark = custom ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
   let fitting = outfitDraft(profile)
@@ -310,7 +313,7 @@ export function createSpawn(walker, map, handlers) {
   }
   $('#prevLook')?.addEventListener('click', () => changeLook(-1))
   $('#nextLook')?.addEventListener('click', () => changeLook(1))
-  const snapshot = () => ({ ...legacy, anchor, custom })
+  const snapshot = () => ({ ...legacy, anchor, custom: bookmark })
   function persist() {
     const result = save(snapshot())
     if (result === 'ok') return true
@@ -373,6 +376,7 @@ export function createSpawn(walker, map, handlers) {
     }
     if (panel.open && !wear()) return
     custom = here
+    bookmark = here
     anchor = 'saved'
     if (persist()) notify(tr('已设为出生锚点 · ', 'Saved as your start · ') + custom.name)
   }
