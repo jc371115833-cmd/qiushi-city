@@ -173,7 +173,11 @@ export class CameraRig{
     }
     const ride=p.ride,mode=this.game.cameraMode,first=mode===2&&!photo
     const speed=this.game.currentSpeed
-    const flight=p.gliding
+    const flight=p.gliding,suit=this.game.suit
+    // Start above the wake, but respect a manual look or an aimed shot.
+    if(!photo&&!first&&suit.airborne&&this.manual<=0&&suit.aim<.05){
+      this.pitch=ease(this.pitch,.235+suit.boost*.106,2.25,dt)
+    }
     const size=ride?vehicleSpecs[ride.kind].length:0
     const car=size>2.44
     this.manual=max(0,this.manual-dt)
@@ -215,7 +219,7 @@ export class CameraRig{
     this.lastRide=null
     // A travel shot can look up at the eaves. Lower it gently at walking
     // speed, then leave pitch alone until the next arrival or manual turn.
-    if(this.arrivalTilt&&!photo&&!ride&&!flight&&speed>.7&&!this.game.hike.guide){
+    if(this.arrivalTilt&&!photo&&!ride&&!flight&&!suit.active&&speed>.7&&!this.game.hike.guide){
       this.pitch=ease(this.pitch,first?.02:.138,2.18,dt)
       if(this.pitch>(first?.012:.129))this.arrivalTilt=false
     }
@@ -243,7 +247,7 @@ export class CameraRig{
       const angle=mode===1?.533:working?lerp(camera.aspect<.91?.312:.537,.959,close):.557
       this.yaw=turn(this.yaw,p.yaw-angle+p.steer*.064,8.5,dt)
       this.pitch=ease(this.pitch,mode===1?1.204:working?.608:.437,5.78,dt)
-    }else if(!photo&&(ride||flight)&&this.manual<=0&&(speed>.7||flight)){
+    }else if(!photo&&!this.game.suit.active&&(ride||flight)&&this.manual<=0&&(speed>.7||flight)){
       const rate=this.game.options.assist?6.31:3.9
       this.yaw=turn(this.yaw,p.yaw+(ride?p.steer*.055:0),rate,dt)
       const aheadGrade=p.grounded?clamp(grade(p.x,p.z,p.yaw,4.56),-.15,.18):0
@@ -270,17 +274,24 @@ export class CameraRig{
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
     let shift=photo&&!this.hidden?-Math.min(2.32,camera.aspect*1.22)*Math.min(1,this.photoZoom)*Math.min(1,this.photoFov/52):0
     // Look over the seated player's shoulder without hitting the bench back.
+    if(suit.active&&!first&&!photo)shift=Math.min(.64+.62*suit.aim+.24*suit.boost,.34+camera.aspect*.54)*suit.fit
     if(basin>=0&&!first)shift=Math.min(.976,camera.aspect*.789)
     if(this.portrait)shift*=camera.aspect<.9?.19:.715
-    const angle=dining||(ride||flight)&&!photo&&!descent?p.yaw:this.yaw
+    const angle=dining||(ride||flight)&&!suit.active&&!photo&&!descent?p.yaw:this.yaw
     let ahead=move(p,angle,offset,shift)
+    if(suit.active&&shift>0){
+      while(shift>0&&world.hit(ahead.x,ahead.z,.24,y-.19,.39,true)){
+        shift=Math.max(0,shift-.24)
+        ahead=move(p,angle,offset,shift)
+      }
+    }
     while(shift<-.01&&world.hit(ahead.x,ahead.z,.24,y-.19,.39,true)){
       shift=shift<-.24?shift+.24:0
       ahead=move(p,angle,offset,shift)
     }
     this.focus.set(ahead.x,y+lift*.912,ahead.z)
     if(this.initial||photo||first||this.smoothFollow.distanceToSquared(this.focus)>169)this.smoothFollow.copy(this.focus)
-    else this.smoothFollow.lerp(this.focus,1-Math.exp(-dt*(ride?16:21)))
+    else this.smoothFollow.lerp(this.focus,1-Math.exp(-dt*(suit.airborne?36:ride?16:21)))
     const yaw=lookBack?this.yaw+PI:this.yaw
     const pitch=this.pitch
     // While looking up, let the lens tilt before moving the boom below the ground.
@@ -288,9 +299,9 @@ export class CameraRig{
     const armPitch=pitch<0&&!first&&!flight?pitch*.21:
       reading&&!dining&&!photo&&!first&&pitch>0?pitch*(.279+.721*clamp((pitch-.187)/.338)):pitch
     const fx=sin(yaw)*cos(armPitch),fz=-cos(yaw)*cos(armPitch),fy=-sin(armPitch)
-    const raw=(basin>=0?2.746:photo?5.61*this.photoZoom:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:dining?2.684:4.43)
+    const raw=(basin>=0?2.746:photo?5.61*this.photoZoom:suit.active?(flight?3.84+.35*suit.boost:3.83)-.46*suit.aim:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:dining?2.684:4.43)
     const indoor=reading||((inShop(p.x,p.z,.5)||inWard(p.x,p.z,.5))&&abovePad(p)<3.86)||(inDiner(p.x,p.z,.3)&&abovePad(p)<8.6)||(inFirst(p.x,p.z,.4)&&abovePad(p)<4.2)
-    const ideal=first?.08:raw*(indoor&&!photo?.697:1)*(photo?1:this.zoom*(mode===1?1.47:1))*(camera.aspect<.9?1.18:1)
+    const ideal=first?.08:raw*(indoor&&!photo?.697:1)*(photo?1:this.zoom*(mode===1?1.47:1))*(camera.aspect<.9?suit.active?1.47:1.18:1)
     const origin=this.smoothFollow
     let safe=ideal
     if(!first){

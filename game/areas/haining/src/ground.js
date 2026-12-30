@@ -69,6 +69,25 @@ export function pinLanding(pin, ground) {
   }
 }
 
+// Flying may cross the lake and rooftops. Keep the surveyed land/bridge
+// check for walking and auto-landing, in the original drawing units.
+export function campusAirspace({ solids }, ground, metres, vehicles) {
+  const colliders = solids.map(({ x, z, a, b, top }) => ({
+    x: x * metres, z: z * metres, w: 2 * a * metres, d: 2 * b * metres, h: top * metres,
+  }))
+  colliders.push(...vehicles)
+  const overhangs = [{
+    x: southGate.x * metres, z: southGate.z * metres,
+    w: 34.4 * metres, d: 4.56 * metres, base: 2.3 * metres, top: 5.95 * metres,
+  }]
+  return {
+    colliders, overhangs,
+    surfaceHeight: (x, z) => ground.height(x / metres, z / metres) * metres,
+    permitted: (x, z) => ground.can(x / metres, z / metres),
+    airspace: (x, z) => x >= left * metres && x <= right * metres && z >= north * metres && z <= south * metres,
+  }
+}
+
 export function buildGround({ solids, vertices, cells = surfaceSamples(vertices) }) {
   const bins = new Map()
   for (const b of solids) {

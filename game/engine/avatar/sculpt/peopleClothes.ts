@@ -1,6 +1,9 @@
 import { faces, headStyle, travelKits, uniforms } from '../wardrobe.js'
 import { complexions, dyes, type Profile } from '../../../platform/identity'
+import { physique, type Build } from '../physique'
+import type { BufferGeometry } from 'three'
 import type { Look } from './peopleFaces'
+import { illustratedTop } from './peopleIllustration'
 import { type Sculpt, type Bind, type Loop, type Path, sin, cos, abs, max, clamp, tone, blend } from './peopleMesh'
 
 export type Limb = {
@@ -16,6 +19,7 @@ export type Limb = {
 export type Clothes = Look & {
   outer: number, panel: number, pants: number, pack: number, accent: number
   jacket: boolean, shorts: boolean, variant: number
+  illustration?: number
 }
 
 const navy = 0x17273e
@@ -26,6 +30,55 @@ const ink = 0x131d29
 
 const kits = uniforms.map(({ kit }) => kit)
 export type Appearance = { look: number, face: number, portrait?: Profile | null }
+
+// The portable avatar has one coloured mesh. Keep its handmade seams,
+// zipper and pocket trim on the same surface as the resized garments.
+export function fitClothes(g: BufferGeometry, f: Build, restShoulder: number, limbs: Limb[],
+  spine: number, head: number, harness: number, bag: number, skirtStart?: number) {
+  const { position: p, skinIndex, skinWeight } = g.attributes
+  const torsoScale = restShoulder < .2 ? .92 : 1
+  for (let i = 0; i < p.count; ++i) {
+    const j = skinIndex.getX(i), other = skinIndex.getY(i), influence = skinWeight.getY(i)
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const l = j >= limbs[1].arm ? limbs[1] : limbs[0]
+    if (skirtStart !== undefined && i >= skirtStart) {
+      // The hem follows each thigh, blending across the centre while the waistband stays on the hips.
+      const sway = clamp((.983 - y) * 2.8), left = clamp(.5 + x * 4)
+      skinIndex.setXYZW(i, j, limbs[0].leg, limbs[1].leg, 0)
+      skinWeight.setXYZW(i, 1 - sway, sway * (1 - left), sway * left, 0)
+      p.setXYZ(i, x * f.hip, y, z * f.hip)
+    } else if (j === spine || j === harness || j === bag || (j === 0 && y > .96)) {
+      const pack = j === harness || j === bag
+      const chest = clamp((y - 1.14) * 5)
+      const hem = clamp((1.15 - y) * 6)
+      const neck = clamp((y - 1.42) * 10)
+      const waist = f.waist + (f.chest - f.waist) * chest + (f.hip - f.waist) * hem
+      const width = pack ? f.chest : waist / torsoScale
+      // The neck is blended with the head; correct only the offset not
+      // already supplied by that joint or by the two backpack joints.
+      const raise = pack
+        ? f.trunk * (.54 + (y - 1.241) * 1.15 - (j === bag ? .8 : .54))
+        : f.trunk * .8 * (clamp((y - .997) / .458) - (other === head ? influence : 0))
+      const inset = pack ? 1 : 1 - neck
+      p.setXYZ(i, x * (1 + (width - 1) * inset), y + raise, z * (1 + (waist - 1) * .75 * inset))
+    } else if (j === l.arm || j === l.elbow) {
+      const c = clamp((y - 1.14) / .315), d = clamp((1.14 - y) / .3)
+      const axis = l.side * (.224 + (restShoulder - .224) * c + .008 * d)
+      const sleeve = 1 + (f.sleeve - 1) * clamp((y - .84) * 14)
+      const connected = other === spine ? influence : 0
+      p.setXYZ(i, axis + (x - axis) * sleeve + connected * l.side * (f.shoulder - restShoulder),
+        y + connected * .8 * f.trunk, z * sleeve)
+    } else if (j === l.leg || j === l.knee) {
+      const thigh = clamp((y - .43) * 4), hip = clamp((y - .75) * 6)
+      const axis = l.side * (.106 - .011 * thigh)
+      const radius = f.calf + (f.thigh - f.calf) * thigh + (f.hip - f.thigh) * hip
+      const leg = 1 + (radius - 1) * clamp((y - .12) * 8)
+      p.setXYZ(i, x + (x - axis * (1 - hip)) * (leg - 1), y, z * leg)
+    }
+  }
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+}
 
 /** Keep the set of skinned geometries finite even for crowds with arbitrary seeds. */
 export function clothes(seed: number, hero: boolean, outfit: number, appearance?: Appearance) {
@@ -100,6 +153,11 @@ export function dressTorso(s: Sculpt, hip: number, spine: number, head: number, 
     p.z -= seam * .006 * cos(a)
     return 1 - .21 * seam
   })
+  if (look.illustration !== undefined) {
+    illustratedTop(s, hip, spine, look, look.illustration)
+    if (look.pack) backpack(s, harness, bag, look)
+    return
+  }
   const hem = tone(outer, .68)
   const neck = tone(outer, .59)
   const seam: Bind = [hip, spine, .43]
@@ -373,7 +431,7 @@ export function dressArm(s: Sculpt, limb: Limb, spine: number, look: Clothes) {
   const n = hero ? 14 : 8
   const elbowMid: Bind = [arm, elbow, .5]
   const shoulder: Bind = [arm, spine, .44]
-  const size = female ? .9 : 1
+  const size = female && !physique(look.profile) ? .9 : 1
   const shirt = jacket ? panel : outer
   const sleeve: Loop[] = [
     [1.22, .065, .074, 0, e, jacket ? outer : tone(outer, .74)],
@@ -427,10 +485,10 @@ export function dressArm(s: Sculpt, limb: Limb, spine: number, look: Clothes) {
     if (y > 1.35 && y < 1.36) p.y += k * .027 * sin(a)
     return 1 + wrinkle * 29 - .25 * max(0, -k * sin(a))
   })
-  if (hero) {
+  if (hero && look.illustration === undefined) {
     s.strand(arm, tone(outer, .93), [
       [x + k * .077, 1.389, -.002, .008, .003],
-      [e + k * .072, 1.298, -.003, .009, .003],
+      [x + k * .082, 1.298, -.003, .009, .003],
       [e + k * .068, 1.224, .002, .01, .003],
       [e + k * .07, 1.151, -.007, .01, .003, 1, elbowMid],
       [e + k * .074, 1.054, -.004, .009, .003, 1, elbow],
@@ -484,6 +542,7 @@ export function dressArm(s: Sculpt, limb: Limb, spine: number, look: Clothes) {
 export function dressLeg(s: Sculpt, limb: Limb, hip: number, look: Clothes) {
   const { side: k, leg, knee, foot } = limb
   const { hero, female, shorts, pants, skin } = look
+  const slim = female && !physique(look.profile)
   const x = k * .092, m = k * .098, a = k * .106
   const c = tone(pants, .71)
   const n = hero ? 16 : 9
@@ -537,13 +596,15 @@ export function dressLeg(s: Sculpt, limb: Limb, hip: number, look: Clothes) {
     const y = p.y, cx = trouser[i][4] || 0
     const upper = clamp((y - .57) * 4)
     const fold = .003 * cos(5 * angle + y * 50) + .002 * sin(3 * angle - y * 76)
-    const d = (female ? .91 : 1) + fold * (upper ? 4 : 13)
+    const skirt = look.illustration === 3
+    const flare = look.illustration === undefined || skirt ? 0 : .22 * clamp((.58 - y) * 3)
+    const d = (skirt ? .82 : slim ? .91 : 1) + fold * (upper ? 4 : 13) + flare
     p.x = cx + (p.x - cx) * d
     p.z *= d
     // Transition from two separate tubes to the left and right halves of one waistband.
     if (y > .86) {
       const blend = clamp((y - .86) * 16)
-      const waist = (y < .94 ? .187 : .175) * (female ? .95 : 1)
+      const waist = (y < .94 ? .187 : .175) * (slim ? .95 : 1)
       const outer = k * sin(angle)
       const edge = k * waist * max(-.04, outer * .94 + .06)
       p.x += (edge - p.x) * blend
@@ -552,7 +613,7 @@ export function dressLeg(s: Sculpt, limb: Limb, hip: number, look: Clothes) {
     if (y < .57 && y > .161) p.y += .009 * sin(angle * 2 - y * 30)
     return 1 + fold * 25 - .35 * max(0, -k * sin(angle)) ** 2
   })
-  if (hero) {
+  if (hero && look.illustration === undefined) {
     const side = x + k * .09
     s.oval(leg, tone(pants, 1.19), [side, .723, -.021], [.012, .085, .077], 12, 6, [-.064, 0, 0], .43)
     s.oval(leg, c, [side + .008 * k, .793, -.019], [.011, .021, .078], 10, 5, [-.064, 0, 0], .4)

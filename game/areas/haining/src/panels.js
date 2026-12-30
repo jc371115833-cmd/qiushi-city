@@ -1,3 +1,4 @@
+import {flightGuide} from '../../../ui/roaming/guide'
 import { getControlScheme, keyLabel, onControlChange } from '../../../engine/controls.ts'
 import { notice, version } from '../../../platform/distribution'
 import { viewport } from '../../../platform/viewport.ts'
@@ -118,6 +119,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '切换镜头，1 跟随、2 第一人称、3 自由航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
+      flightGuide,
       guideControls('找车，快旅至载具旁'),
       ['书院灯影', [keyLabel('missions'), '选灯影任务，预览路线或快旅。到灯旁按 E 翻镜。'],
         ['方向键', '选择镜片，按回车或点按翻转。三站点亮后，可从任务页或 11 站求真湖西岸看灯。']],

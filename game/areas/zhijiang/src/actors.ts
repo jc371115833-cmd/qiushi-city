@@ -4,6 +4,8 @@ import {wheelRadius} from '../../../engine/vehicles/cycleFit'
 import {rider} from './cycling.js'
 import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
+import {walkingBuild} from '../../../engine/avatar/physique'
+import {syncHazumi} from '../../../engine/avatar/hazumi'
 import {dress} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
 import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
@@ -16,7 +18,7 @@ import type {Game} from './game'
 import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
-  const [{create,animations}]=await Promise.all([loadStudentModel(),loadPortraits()])
+  const [{create,animations}]=await Promise.all([loadStudentModel(),loadPortraits(!!profile.state.portrait?.anime)])
   function student(proportion=1){
     const root=create()
     root.scale.setScalar(MODEL_SCALE*proportion)
@@ -67,13 +69,13 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       updatePortrait(root,dt,here||meet)
     }
   }
-  const mixer=new T.AnimationMixer(body)
+  const mixer=new T.AnimationMixer(body),build=walkingBuild(body)
   const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
   const walk=motion('walk'),idle=motion('idle'),run=motion('run')
   const rig=rider(model),leap=createJumpPose(body),gesture=createGesture(model)
   const gait=createGait(),left=footPlant(body,'_L'),right=footPlant(body,'_R')
   function resetPose(){
-    rig.reset();gesture.reset();left.restore();right.restore();leap.reset()
+    rig.reset();gesture.reset();left.restore();right.restore();leap.reset();build.restore()
   }
   let sleeves:ReturnType<typeof firstPersonLimbs>|undefined,legs:typeof sleeves
   scene.add(model)
@@ -152,6 +154,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       clip.time=phase*clip.getClip().duration
     }
     mixer.update(dt)
+    build.apply(motion,running,phase,!action&&!g.inVehicle)
     updatePortrait(model,dt,action?.kind==='wave')
     if(cart&&g.tour){
       rig.drive(g.tour.steering)
@@ -170,6 +173,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       }
       if(action)gesture.apply(action.kind,action.time,firstPerson)
     }
+    syncHazumi(body)
     if(hands)sleeves?.(true)
     if(feet)legs?.(true)
   }

@@ -29,7 +29,10 @@ export async function checkAvatarStudio(page,{touch=false}={}){
     await click(enter)
     await editor.locator('#q-progress[hidden]').waitFor({state:'attached'})
     assert.ok(await editor.locator('#q-figure').isVisible())
-    assert.equal(await editor.locator('[data-base="'+face+'"]').getAttribute('aria-pressed'),'true')
+    const preset=editor.locator('[data-base="'+face+'"]')
+    const selected=editor.locator('.q-cast [aria-pressed=true]')
+    if(await selected.count())assert.equal(face,Number(await selected.getAttribute('data-template'))*2)
+    else assert.equal(await preset.getAttribute('aria-pressed'),'true')
     assert.ok(await editor.evaluate(dialog=>{
       const r=dialog.getBoundingClientRect()
       return r.x>=-1&&r.y>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1
@@ -78,7 +81,7 @@ export async function checkAvatarStudio(page,{touch=false}={}){
     assert.notEqual(renamed.face,initial.face)
     assert.deepEqual(renamed.portrait,{...initial.portrait,name:nickname})
     await open(draftFace)
-    await edit('[data-base="'+base+'"]')
+    await edit('[data-template="'+initial.portrait.template+'"]')
     assert.equal(await nose.inputValue(),String(initial.portrait.nose))
     await name.fill(initial.portrait.name)
     await edit('#q-save')

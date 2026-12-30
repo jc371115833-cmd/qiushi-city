@@ -74,10 +74,11 @@ function areaPages(catalog:Catalog):Plugin{
 // Manual chunks must never combine two areas just because they both use art/.
 function webChunk(id:string){
   if(id.includes('/node_modules/three/build/'))return 'three'
-  // The shared character dialog calls back into the same menu and storage layer.
-  // Its WebGL preview remains a separate, lazily loaded module.
-  if(id.endsWith('/ui/avatar/studio.ts'))return 'world'
-  if(/\/engine\/avatar\/[^/]+$/.test(id)&&!id.endsWith('/wardrobe.js'))return 'character'
+  // The wardrobe, editor and gesture timing feed the shared menu and simulation.
+  // Keep these out of the renderer chunk so neither chunk imports itself via the other.
+  if(/\/ui\/avatar\/(studio|expressions)\.ts$/.test(id)||
+     /\/engine\/avatar\/(wardrobe\.js|gestures\.js|physique\.ts)$/.test(id))return 'world'
+  if(/\/engine\/avatar\/[^/]+$/.test(id))return 'character'
   if(/\/(engine|gameplay|ui|platform)\/[^/]+\.[jt]s$/.test(id)&&!id.includes('/areas/'))return 'world'
   const match=/\/areas\/([^/]+)\/src\/(.+)/.exec(id)
   if(!match)return

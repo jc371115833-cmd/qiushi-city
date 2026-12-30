@@ -1,0 +1,264 @@
+const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
+const ease=(a:number,b:number,rate:number,dt:number)=>a+(b-a)*(1-Math.exp(-rate*dt))
+const turn=(a:number,b:number,rate:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-rate*dt))
+
+export type FlightInput={
+  x:number,forward:number,yaw:number,pitch:number,fast:boolean,brake:boolean,jump:boolean,aim:boolean,
+  release:boolean,look:boolean,chest:boolean,chestRelease:boolean
+}
+export type FlightPlayer=Point&{
+  vx:number,vy:number,vz:number,yaw:number,speed:number,steer:number,lean:number,tilt:number,
+  grounded:boolean,gliding:boolean,boosting:boolean,
+  air?:number,airStart?:{x:number,z:number},action?:string,motion?:number
+}
+export type FlightSound='swoosh'|'whoosh'|'boost'|'ring'|'impact'|'clap'|'shoot'
+export type FlightHost={
+  readonly p:FlightPlayer
+  readonly world:{
+    hit(x:number,z:number,r:number,y:number,head:number):unknown
+    ceiling(x:number,z:number,from:number,to:number):number
+  }
+  readonly park?:{charge:number}
+  unavailableHint?:string
+  available():boolean
+  blocked():boolean
+  groundY(x:number,z:number):number
+  sfx(name:FlightSound,vol:number):void
+  toast(title:string,comment:string):void
+  send(event:{type:'shake',power:number}):void
+}
+
+type Phase='off'|'equip'|'ready'|'takeoff'|'fly'|'land'|'release'
+type Weapon='palm'|'chest'
+type Point={x:number,y:number,z:number}
+export type Beacon=Point&{radius:number,cool:number}
+export type Impact=Point&{travel:number,kind:'ground'|'wall'|'beacon'|'miss'}
+export const chestCooldownSeconds=2.4
+
+// Simulation owns inputs, impulses and targets. The renderer supplies a camera
+// ray only once per discharge, after the camera and the arm have been posed.
+export class FlightSuit{
+  phase:Phase='off'
+  progress=0
+  height=0
+  lift=0
+  turbo=false
+  fire=false
+  chestFire=false
+  chestCooldown=0
+  weapon:Weapon='palm'
+  shotWeapon:Weapon='palm'
+  boost=0
+  charge=0
+  aim=0
+  shot=0
+  hit=0
+  power=0
+  shotId=0
+  hits=0
+  landing=0
+  targets:Beacon[]=[]
+  private queued=false
+  private ascent=0
+  private held=false
+  private descent=false
+  private cooldown=0
+  private impact?:Impact
+  constructor(private game:FlightHost){}
+  get active(){return this.phase!=='off'}
+  get fit(){return this.phase==='equip'?this.progress:this.phase==='release'?1-this.progress:this.active?1:0}
+  get airborne(){return this.phase==='takeoff'||this.phase==='fly'||this.phase==='land'&&this.descent}
+  get available(){return !this.active&&this.game.available()}
+  private enter(next:Phase){
+    this.phase=next;this.progress=0
+  }
+  cancelInput(){
+    this.fire=this.chestFire=this.held=this.turbo=this.queued=false
+    this.lift=this.ascent=this.charge=0
+  }
+  reset(){
+    if(this.airborne)this.game.p.gliding=this.game.p.boosting=false
+    this.enter('off');this.cancelInput()
+    this.aim=this.boost=this.height=this.landing=this.shot=this.hit=this.cooldown=0
+    this.chestCooldown=this.power=0
+    this.weapon=this.shotWeapon='palm'
+    this.impact=undefined
+    this.targets=[];this.descent=false
+  }
+  toggle(){
+    const g=this.game,p=g.p
+    if(this.phase==='off'){
+      if(!this.available){g.toast('凌霄 · 暂不可用',g.unavailableHint??'请结束活动，在步行漫游时穿甲');return}
+      this.enter('equip')
+      if('action' in p)p.action='none'
+      if('motion' in p)p.motion=0
+      if(g.park)g.park.charge=0
+      g.sfx('swoosh',.82)
+    }else if(this.phase==='equip')this.queued=true
+    else if(this.phase==='ready')this.launch()
+    else if(this.phase==='fly'||this.phase==='takeoff'){
+      this.enter('land');this.descent=true;this.cancelInput()
+      g.sfx('whoosh',.55)
+    }
+  }
+  // A separate ground exit also works in enclosed spaces.
+  unequip(){
+    if(this.phase!=='ready')return
+    this.cancelInput();this.enter('release');this.game.sfx('swoosh',.55)
+  }
+  private launch(){
+    const g=this.game,p=g.p
+    this.queued=false
+    if(!p.grounded)return
+    if(g.world.ceiling(p.x,p.z,p.y+1.6,p.y+5)<Infinity){
+      g.toast('上方空间不足','到室外起飞，或按 G 卸甲');return
+    }
+    this.enter('takeoff')
+    p.grounded=false;p.gliding=true
+    if('air' in p)p.air=0
+    if('airStart' in p)p.airStart={x:p.x,z:p.z}
+    p.vy=5;p.vx=p.vz=0
+    g.sfx('boost',.91);g.send({type:'shake',power:.12})
+  }
+  private markRange(yaw:number){
+    const p=this.game.p,s=Math.sin(yaw),c=Math.cos(yaw)
+    this.targets=[[10,.88,1.12,.9],[22,-6,11.6,1.6],[31,9,14,1.9],[43,-2,19,2.3]].map(([d,side,alt,radius])=>({
+      x:p.x+s*d+c*side,z:p.z-c*d+s*side,y:p.y+alt,radius,cool:0
+    }))
+  }
+  strike(b:Beacon){
+    if(b.cool>0||!this.active)return
+    b.cool=2.4;this.hit=1;this.hits++
+    this.game.sfx('ring',.73)
+  }
+  resolveShot(muzzle:Point,camera:Point,dir:Point):Impact{
+    if(!this.shot)return {x:muzzle.x,y:muzzle.y,z:muzzle.z,travel:0,kind:'miss'}
+    if(this.impact)return this.impact
+    // Acquire along the crosshair, then trace from the actual emitter so a
+    // third-person camera cannot shoot through cover. Only beacons score.
+    let best:Beacon|undefined,reach=this.shotWeapon==='chest'?170:130
+    for(const b of this.targets){
+      if(b.cool>0)continue
+      const x=b.x-camera.x,y=b.y-camera.y,z=b.z-camera.z
+      const d=x*dir.x+y*dir.y+z*dir.z
+      if(d>0&&d<reach&&Math.hypot(x-dir.x*d,y-dir.y*d,z-dir.z*d)<b.radius*1.15+.14){
+        best=b;reach=d
+      }
+    }
+    const end=best??{x:camera.x+dir.x*reach,y:camera.y+dir.y*reach,z:camera.z+dir.z*reach}
+    const dx=end.x-muzzle.x,dy=end.y-muzzle.y,dz=end.z-muzzle.z
+    const length=Math.hypot(dx,dy,dz)
+    const blast=(travel:number)=>{
+      const level=(this.shotWeapon==='chest'?1:.65)*(.65+.35*this.power)
+      this.game.sfx('impact',level/(1+travel/58))
+    }
+    const contact=(travel:number)=>{
+      const u=travel/length
+      const x=muzzle.x+dx*u,y=muzzle.y+dy*u,z=muzzle.z+dz*u
+      if(y<=this.game.groundY(x,z)+.03)return 'ground'
+      if(this.game.world.hit(x,z,.091,y,.126))return 'wall'
+      return null
+    }
+    for(let t=0;t<length;t+=.16){
+      let lo=t,hi=Math.min(length,t+.16)
+      const kind=contact(hi)
+      if(!kind)continue
+      // Resolve the surface to a centimetre so the flash stays above grade.
+      for(let i=0;i<4;i++){
+        const mid=(lo+hi)/2
+        if(contact(mid))hi=mid
+        else lo=mid
+      }
+      const u=hi/length
+      blast(hi)
+      return this.impact={x:muzzle.x+dx*u,y:muzzle.y+dy*u,z:muzzle.z+dz*u,travel:hi,kind}
+    }
+    if(best){this.strike(best);blast(length)}
+    return this.impact={x:end.x,y:end.y,z:end.z,travel:length,kind:best?'beacon':'miss'}
+  }
+  control(input:FlightInput,dt:number):FlightInput{
+    if(!this.active)return input
+    const g=this.game,p=g.p
+    if(g.blocked()){this.reset();return input}
+    this.shot=Math.max(0,this.shot-dt*(this.shotWeapon==='chest'?1.7:2.9))
+    this.hit=Math.max(0,this.hit-dt*1.8)
+    this.cooldown=Math.max(0,this.cooldown-dt)
+    this.chestCooldown=Math.max(0,this.chestCooldown-dt)
+    for(const b of this.targets)b.cool=Math.max(0,b.cool-dt)
+    const phase=this.phase
+    if(phase==='equip'){
+      this.queued ||= input.jump
+      this.progress=clamp(this.progress+dt/1.45)
+      if(this.progress===1){
+        this.enter('ready');g.sfx('clap',.45);this.markRange(input.yaw)
+        if(this.queued)this.launch()
+      }
+    }else if(phase==='ready'){
+      if(input.jump||this.lift>0)this.launch()
+    }else if(phase==='takeoff'){
+      this.progress=clamp(this.progress+dt/.86)
+      if(this.progress===1)this.enter('fly')
+    }else if(phase==='land'&&!this.descent){
+      this.progress=clamp(this.progress+dt/.72)
+      this.landing=Math.sin(Math.PI*Math.sqrt(this.progress))
+      if(this.progress===1){this.landing=0;this.enter('release');g.sfx('swoosh',.61)}
+    }else if(phase==='release'){
+      this.progress=clamp(this.progress+dt/.94)
+      if(this.progress===1)this.reset()
+    }
+    this.ascent=clamp(Number(input.brake)-Number(input.look)+this.lift,-1,1)
+    const canShoot=this.phase==='fly'||this.phase==='ready'||this.phase==='takeoff'
+    const chest=input.chest||this.chestFire,palm=input.aim||this.fire
+    // Keep the current trigger until release. A competing trigger never
+    // inherits its charge, even when both buttons change on the same tick.
+    if(canShoot&&!this.held){
+      if(!this.chestCooldown&&(chest||input.chestRelease))this.weapon='chest'
+      else if(palm||input.release)this.weapon='palm'
+    }
+    const heavy=this.weapon==='chest'
+    const ready=canShoot&&(!heavy||!this.chestCooldown)
+    const pressing=ready&&(heavy?chest:palm)
+    if(pressing)this.charge=clamp(this.charge+dt/(heavy?1.25:.85))
+    else{
+      if(ready&&!this.cooldown&&(this.held||(heavy?input.chestRelease:input.release))){
+        this.shotWeapon=this.weapon;this.impact=undefined
+        this.power=this.charge;this.shot=1;this.shotId++;this.cooldown=heavy?.59:.21
+        if(heavy)this.chestCooldown=chestCooldownSeconds
+        g.sfx('shoot',heavy?1:.7);g.send({type:'shake',power:heavy?.11+this.power*.14:.03+this.power*.08})
+      }
+      this.charge=0
+    }
+    this.held=pressing
+    this.aim=this.shot>.47?1:ease(this.aim,pressing?1:0,16,dt)
+    if(this.aim>.1)p.yaw=turn(p.yaw,input.yaw,32,dt)
+    const move=this.phase==='ready'||this.phase==='fly'
+    return {...input,forward:move?input.forward:0,x:move?input.x:0,jump:false,look:false,aim:false,release:false,chest:false,chestRelease:false}
+  }
+  steer(p:FlightPlayer,c:FlightInput,dt:number){
+    const flying=this.phase==='fly',launch=this.phase==='takeoff'
+    const amount=Math.hypot(c.forward,c.x)
+    p.boosting=flying&&(c.fast||this.turbo)&&(amount>.01||this.ascent>0)
+    this.boost=ease(this.boost,p.boosting?1:0,6,dt)
+    const v=(15+this.boost*23)/Math.max(1,amount)
+    const s=Math.sin(c.yaw),cs=Math.cos(c.yaw)
+    const response=amount>.01?5:9
+    p.vx=ease(p.vx,(c.forward*s+c.x*cs)*v,response,dt)
+    p.vz=ease(p.vz,(c.x*s-c.forward*cs)*v,response,dt)
+    p.speed=Math.hypot(p.vx,p.vz)
+    if(flying&&amount>.01||this.aim>.05)p.yaw=turn(p.yaw,c.yaw,18,dt)
+    p.steer=ease(p.steer,c.x,8,dt);p.lean=p.steer*.45
+    const above=p.y-this.game.groundY(p.x,p.z)
+    let rise=launch?14:flying?this.ascent*(9+this.boost*9):-clamp(this.height*2.7,3.4,24)
+    if(above>91)rise=Math.min(rise,Math.max(0,(96-above)*3))
+    p.vy=ease(p.vy,rise,launch?11:9,dt)
+    p.tilt=ease(p.tilt,clamp(p.vy*.029,-.38,.38),7,dt)
+  }
+  afterDrive(){
+    const p=this.game.p
+    if(this.airborne&&p.grounded){
+      this.enter('land');this.descent=false;this.cancelInput()
+      p.vx=p.vz=p.speed=this.boost=0;p.boosting=false
+      this.game.send({type:'shake',power:.17})
+    }
+  }
+}

@@ -42,7 +42,7 @@ test('玉泉追逐规则保留可见距离、脱离上限与低速围堵的边�
 function fixture(permitted = () => true) {
   const scene = new Scene(), pos = new Vector3()
   const clips = { idle: new AnimationClip('idle', 1, []), run: new AnimationClip('run', 1, []) }
-  const walker = { root: new Group(), clips }
+  const walker = { root: new Group(), clips, clone() { return this.root.clone() } }
   walker.root.visible = false // the player is in a car
   const body = { x: 0, z: 0, w: 2, d: 4.6, h: 1.5, rot: Math.PI, driven: true }
   const vehicle = { body, position: pos, speed: 0, yaw: 0, steer: 0, brake: false, bike: false }

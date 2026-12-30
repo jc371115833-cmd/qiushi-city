@@ -1,5 +1,4 @@
 import { AnimationMixer, Color, Mesh, MeshBasicMaterial, OctahedronGeometry, Vector3 } from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from '../../engine/avatar/appearance.js'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
 import { clearPath } from './encounters.js'
@@ -9,7 +8,7 @@ const stopSeconds = 2
 
 // Reuse the loaded student skeleton, without changing a pedestrian's route or the player mesh.
 function makeGuard(scene, walker) {
-  const root = clone(walker.root)
+  const root = walker.clone()
   root.name = '校园巡逻员'
   dress(root, 0, { npc: true, face: 0, gear: 'cap', shirt: new Color(0xffb537) })
   const marker = new Mesh(new OctahedronGeometry(0.14), new MeshBasicMaterial({ color: 0xffb537 }))

@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v4.0.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v4.1.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -29,11 +29,13 @@
 | ![义乌国际馆和迎新广场](docs/images/screenshots/yiwu-hall.jpg) | ![海宁求真湖与桥灯倒影](docs/images/screenshots/haining-reflections.jpg) |
 | 跟 Amani、Dilnoza 或 Mali 同行，学一句当地的「谢谢」，到湖边放飞鱼鸢。 | 去启尔桥、钟楼和惟学书院转动镜片。再沿湖放荷灯，换到对岸看十五孔桥亮起。 |
 
+在角色工坊选一位同学，进校后步行按 **8** 穿上[凌霄机甲](docs/player/guide.md#凌霄机甲)，再按一次飞到屋顶上方。七个校区都能飞。
+
 想试一条跨校路线，可以先完成[四校接力](docs/player/guide.md#四校接力)。再打开「履历」里的[七校拼景](docs/player/guide.md#七校拼景)，旋转景片接通金线，完成各校活动上色，保存晨光、晚霞和夜色三幅纪念画。
 
 ## 快速开始
 
-**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v4.0.0 · 走遍七校](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
+**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v4.1.0 · 凌霄](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
 
 | 走动 | 跑 | 互动 | 上下车船 | 地图 | 任务 | 取景 | 角色 | 旅行 | 帮助 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -85,7 +87,7 @@ npm run dev
 | --- | --- |
 | [sadlywo](https://github.com/sadlywo) | [舟山校区](https://github.com/jc371115833-cmd/qiushi-city/pull/1)、[迎新导览与车辆](https://github.com/jc371115833-cmd/qiushi-city/pull/2)、[西溪、华家池与舟山灯塔](https://github.com/jc371115833-cmd/qiushi-city/pull/4) |
 | [TanPass](https://github.com/TanPass) | [海宁国际校区三维道路模型](https://github.com/jc371115833-cmd/qiushi-city/pull/7)，保留道路校核机位 |
-| [khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) | [校园大厅、角色工坊、玉泉教学楼与校园生活](https://github.com/jc371115833-cmd/qiushi-city/pull/8) |
+| [khfsqwe818-jpg](https://github.com/khfsqwe818-jpg) | [校园大厅、角色工坊、玉泉教学楼与校园生活](https://github.com/jc371115833-cmd/qiushi-city/pull/8) · [五位角色与凌霄机甲](https://github.com/jc371115833-cmd/qiushi-city/pull/20) |
 | [ljy6978](https://github.com/ljy6978) | [之江校区与义乌国际医学院](https://github.com/jc371115833-cmd/qiushi-city/pull/9)、[海宁漫游与七校拼景](https://github.com/jc371115833-cmd/qiushi-city/pull/14)、[山窗校刊、双语同行与湖桥映灯](https://github.com/jc371115833-cmd/qiushi-city/pull/15) |
 
 ## 许可与署名

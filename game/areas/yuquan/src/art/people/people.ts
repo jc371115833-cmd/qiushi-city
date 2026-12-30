@@ -8,7 +8,7 @@ import {openUmbrella} from './umbrella'
 import { createBody, blinkScale } from '../../../../../engine/avatar/sculpt/body'
 import type { Appearance, Clothes, Limb } from '../../../../../engine/avatar/sculpt/peopleClothes'
 import { TAU, PI, clamp, sin, cos, max } from '../../../../../engine/avatar/sculpt/peopleMesh'
-import type { Group, SkinnedMesh } from 'three'
+import { Euler, type Group, type SkinnedMesh } from 'three'
 
 export { createCat } from './peopleCat'
 
@@ -58,7 +58,7 @@ function seated(mode: PersonMode) {
 
 /** Standing height 1.83 m. Seated modes register the cushion at y=.78, z=0. Faces +Z. */
 export function createPerson(seed: number, hero = false, outfit = 0, appearance?: Appearance): Person {
-  const { root, body, bones, hip, spine, head, eyes, harness, bag, limbs, shoulder, controls, clothing, dispose } =
+  const { root, body, bones, hip, spine, head, eyes, harness, bag, limbs, shoulder, bindShoulder, build, upperArm, forearm, thigh, shin, chestHeight, spineHeight, controls, clothing, dispose } =
     createBody(seed, hero, outfit, appearance)
   const count = bones.length
   const offset = hero ? 0 : sin(seed * 149.1) * 4
@@ -79,29 +79,36 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
   // Two-link IK in the actor's sagittal plane, with a lateral tilt towards the foot.
   function plant(l: Limb, dy: number, z: number, toe: number, dx: number, yaw: number) {
     const down = Math.sqrt(dy * dy + dx * dx)
-    const d = clamp(Math.sqrt(down * down + z * z), .04, .84999)
-    const pitch = Math.atan2(-z, down) - jointAngle(.43, d, .42)
-    const bend = PI - jointAngle(.43, .42, d)
+    const d = clamp(Math.sqrt(down * down + z * z), .04, thigh + shin - .00001)
+    const pitch = Math.atan2(-z, down) - jointAngle(thigh, d, shin)
+    const bend = PI - jointAngle(thigh, shin, d)
     const roll = Math.atan2(dx, max(.03, dy))
     rotate(l.leg, pitch, 0, roll)
     rotate(l.knee, bend)
     rotate(l.foot, toe - pitch - bend, yaw, -roll)
   }
 
+  const aim = build && new Euler()
   function grab(l: Limb, lean: number, y: number, x: number, grip: number, z: number) {
     // Solve in the rider's chest frame. A reclined driver and a cyclist reach very differently.
     const dx = l.side * (x - shoulder)
-    const dy = y + .058 + .462 * cos(lean) - grip
-    const dz = z - .462 * sin(lean)
+    const dy = y + spineHeight + chestHeight * cos(lean) - grip
+    const dz = z - chestHeight * sin(lean)
     const height = dy * cos(lean) - dz * sin(lean)
     const reach = dy * sin(lean) + dz * cos(lean)
     const steering = grip > 1.1
-    const offset = l.side * ((steering ? .218 : .226) - shoulder)
-    const down = Math.sqrt(max(.001, height * height + dx * dx - offset * offset))
-    const d = clamp(Math.sqrt(down * down + reach * reach), .065, .667)
-    const pitch = Math.atan2(-reach, down) + jointAngle(.313, d, .355)
-    const bend = jointAngle(.313, .355, d) - PI
-    rotate(l.arm, pitch, 0, Math.atan2(dx, height) - Math.atan2(offset, down))
+    const offset = l.side * ((steering ? .218 : .226) - bindShoulder)
+    // A shorter upper body can put the desk at shoulder height. Aim
+    // horizontally toward the grip first to keep the elbow pointing down.
+    const down = aim ? height : Math.sqrt(max(.001, height * height + dx * dx - offset * offset))
+    const depth = aim ? Math.sqrt(max(.001, reach * reach + dx * dx - offset * offset)) : reach
+    const d = clamp(Math.sqrt(down * down + depth * depth), .065, upperArm + forearm + .052)
+    const pitch = Math.atan2(-depth, down) + jointAngle(upperArm, d, forearm + .053)
+    const bend = jointAngle(upperArm, forearm + .053, d) - PI
+    if (aim) {
+      aim.set(pitch, Math.atan2(dx, reach) - Math.atan2(offset, depth), 0, 'YXZ').reorder('ZXY')
+      rotate(l.arm, aim.x, aim.y, aim.z)
+    } else rotate(l.arm, pitch, 0, Math.atan2(dx, height) - Math.atan2(offset, down))
     rotate(l.elbow, bend - (steering ? .002 : .026))
     rotate(l.hand, -.07, -l.side * (steering ? .42 : 1.33))
   }
@@ -117,6 +124,10 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     const tick = sin(t * 2.61)
     const running = mode === 'run' || mode === 'panic'
     const moving = mode === 'walk' || running
+    const relaxed = !!build && mode === 'idle' && carried < 0 && !umbrella
+    const contour = build?.contour ?? 0
+    const support = build?.support ?? 1
+    const breath = relaxed ? sin(t * 1.68) : 0
     const panic = mode === 'panic'
     const sitting = seated(mode)
     const bite=mode==='dine'?clamp(1.44*sin(2.23*t)-.386):0
@@ -146,7 +157,20 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     let headRoll = .018 * sin(1.523 * t)
     let bounce = .005 * tick
 
-    if (moving) {
+    if (relaxed) {
+      // Rest on the forward leg. Counter-rotate the shoulders and let
+      // the head stay level instead of leaning with the rib cage.
+      x = support * (.031 + .006 * sin(t * 1.1))
+      y = .925 + .001 * tick
+      z = .012
+      hipsYaw = -support * (.119 + .043 * contour)
+      lean = -.012 - .01 * breath
+      turn = .036 * support - hipsYaw + .016 * sin(t * 1.58)
+      tilt = support * (.036 + .005 * tick)
+      neck = .022 + .008 * breath
+      headRoll -= .81 * tilt
+      bounce = .004 * breath
+    } else if (moving) {
       y += (sample(running ? runHip : walkHip, stride) - y) * step
       x = -.016 * sin(TAU * stride) * step
       hipsYaw = -(running ? .109 : .077) * swing * step
@@ -157,6 +181,18 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       look = -(turn + hipsYaw) * .76
       headRoll = -.76 * tilt
       bounce = (running ? .084 : .033) * sin(2 * TAU * stride - 1.45)
+      if (build && !running) {
+        const weight = sin(TAU * stride)
+        x = -(.014 + .008 * contour) * weight * step
+        hipsYaw = -(.068 + .024 * contour) * swing * step
+        lean = (.046 - .021 * contour) * step + .009 * sin(TAU * stride * 2)
+        turn = (.158 + .009 * contour) * swing * step
+        tilt = .026 * weight * step
+        neck = -.72 * lean
+        look = -.84 * (turn + hipsYaw)
+        headRoll = -.83 * tilt
+        bounce *= .68
+      }
     } else if (sitting) {
       y = (mode === 'drive' ? .868 : .88) + (pedalling ? .005 * cos(pedal * 2) * intensity : 0)
       z = 0
@@ -251,6 +287,7 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       look = -.41 - .08 * sin(follow * PI)
       neck = -.16 + .064 * follow
     }
+    if (build && !sitting) y += build.legs
     rotate(hip, 0, hipsYaw)
     rotate(spine, lean, turn, tilt)
     rotate(head, neck, look, headRoll)
@@ -264,12 +301,13 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       const a = stride + (k < 0 ? .5 : 0)
       const armCycle = k * swing
       if (hero) {
-        const curl = sitting && mode !== 'bench' ? 1.15 : mode === 'run' ? .88 : mode === 'jump' ? .57 : .04
+        const relaxedGrip = relaxed || (build && mode === 'walk') ? .30 + .034 * tick - .053 * contour + .048 * k * support : .04
+        const curl = sitting && mode !== 'bench' ? 1.15 : mode === 'run' ? .88 : mode === 'jump' ? .57 : relaxedGrip
         rotate(l.fingers, 0, 0, -k * curl)
       }
       if (sitting) {
         if (pedalling) {
-          const toe = .09 - .095 * sin(pedal) * k
+          const toe = .09 - .095 * sin(pedal) * k + max(0, .794 - thigh - shin) * max(0, -k * cos(pedal)) ** 4 / .063
           plant(l, y - .78 + .603 - k * .166 * cos(pedal) - .085 - .063 * sin(toe),
             .084 + k * .166 * sin(pedal), toe, k * .057 - x, k * .043)
           grab(l, lean, y, .25 - k * x, .96, .5)
@@ -311,7 +349,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       if (moving) {
         const ankle = .085 + (sample(running ? runY : walkY, a) - .085) * step
         const reach = sample(running ? runZ : walkZ, a) * step
-        plant(l, y - ankle, reach, sample(running ? runToe : walkToe, a) * step, -.021 * k - x, k * .063 - hipsYaw)
+        const track = build && !running ? .024 + .016 * contour : .021
+        plant(l, y - ankle, reach, sample(running ? runToe : walkToe, a) * step, -track * k - x, k * .063 - hipsYaw)
       } else if (kick) {
         rotate(l.leg,k<0?-1.36*tuckKick-.42*reach:-.42*tuckKick,0,k*.1)
         rotate(l.knee,k<0?1.31*(tuckKick-reach):1.09*tuckKick)
@@ -334,9 +373,13 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         rotate(l.leg, .23 + k * .16 * sin(t * 3.15), 0, k * .23)
         rotate(l.knee, .413 + k * .164 * sin(t * 3.15 + .8))
         rotate(l.foot, .087, k * .16)
+      } else if (relaxed) {
+        const stance = .027 - .040 * contour
+        plant(l, y - .085, k * support * (.081 + .014 * contour), 0, k * stance - x, k * (.144 - .068 * contour) - hipsYaw)
       } else {
         const wind = mode === 'throw'
-        plant(l, y - .085, k * (wind ? .208 : .042), 0, k * (wind ? .089 : .033) - x, k * .159 - hipsYaw)
+        const stance = build ? .008 + (build.shoulder - .17) * .3 : .033
+        plant(l, y - .085, k * (wind ? .208 : .042), 0, k * (wind ? .089 : stance) - x, k * .159 - hipsYaw)
       }
 
       if(punch||kick||hit){
@@ -377,11 +420,11 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         // Solve the wrist in unscaled rig space. Turn the palm towards
         // the other person, fingers up, as the elbow extends.
         const scale=body.scale
-        const down=y+.52-(.977+(palms.height/scale.y-.977)*intensity)
+        const down=y+spineHeight+chestHeight-(.977+(palms.height/scale.y-.977)*intensity)
         const reach=.211+((hero?palms.hero:palms.friend)/scale.z-.211)*intensity
         const d=Math.hypot(down,reach)
-        const pitch=Math.atan2(-reach,down)+jointAngle(.313,d,.302)
-        const bend=jointAngle(.313,.302,d)-PI
+        const pitch=Math.atan2(-reach,down)+jointAngle(upperArm,d,forearm)
+        const bend=jointAngle(upperArm,forearm,d)-PI
         rotate(l.arm,pitch)
         rotate(l.elbow,bend)
         rotate(l.hand,(-PI-pitch-bend)*intensity,-k*PI*.5*intensity)
@@ -399,16 +442,30 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         continue
       }
       let upper = .094 + .03 * k * sin(1.71 * t)
-      let spread = .1 + .01 * tick
+      let spread = (build ? .055 : .1) + .01 * tick
       let twist = -.065 * k
       let lower = -.248 + .024 * k * sin(1.71 * t)
       let out = 0, hand = -.042
-      if (moving) {
+      if (relaxed) {
+        upper = .118 + k * support * (.055 + .017 * sin(1.71 * t))
+        lower = -.312 + k * support * .079 + .014 * tick
+        spread = .044 + .016 * contour - .024 * k * support + .006 * tick
+        out = -.043 * k
+        twist = -.126 * k
+        hand = .053
+      } else if (moving) {
         upper = (running ? .045 + armCycle * .91 : .109 + armCycle * .46) * step
         spread = (running ? .176 : .106) + .038 * armCycle
         lower = (running ? -1.24 + .25 * armCycle : -.416 + .123 * armCycle) * step
         twist = (running ? -.34 : -.128) * k
         hand = running ? .216 : .039
+        if (build && !running) {
+          upper = (.15 + armCycle * (.356 - .057 * contour)) * step
+          lower = (-.358 + .098 * armCycle - .042 * sin(TAU * a)) * step
+          spread = .069 + .018 * armCycle
+          twist = -.193 * k
+          out = -.034 * k
+        }
       }
       if (panic) {
         upper = -.274 + .14 * armCycle
@@ -460,7 +517,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       }
       rotate(l.arm, upper, twist, k * spread)
       rotate(l.elbow, lower, 0, out)
-      rotate(l.hand, hand, mode === 'wave' && k < 0 ? k * 1.35 : k * .096, .06 * k)
+      const wrist = relaxed || build && mode === 'walk' ? .206 : .096
+      rotate(l.hand, hand, mode === 'wave' && k < 0 ? k * 1.35 : k * wrist, .06 * k)
     }
 
     // Blend only continuous on-foot transitions. Seating must align immediately with the vehicle.
@@ -482,6 +540,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       bones[i].rotation.set(last[j], last[j + 1], last[j + 2], 'ZXY')
     }
     bones[hip].position.fromArray(last, count * 3)
+    // Move the chest rather than translating the soles during inhalation.
+    if (build) bones[spine].position.y = spineHeight + .0035 * breath
     if(umbrella&&!canopy)canopy=openUmbrella(body,bones[limbs[1].hand],seed)
     if(canopy)canopy(time,umbrella)
     if((carried>=0||mode==='dine')&&!item)item=holdItem(body,bones[limbs[0].hand],bones[limbs[1].hand])

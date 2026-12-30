@@ -49,7 +49,8 @@
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
-| 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
+| 凌霄机甲 | [穿甲、飞行和双炮](../../game/engine/flight/flightSuit.ts)由七校复用。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区从[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)接入。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
+| 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)和[旋转展台](../../game/ui/avatar/turntable.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
 | 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`start`、`mode`、`act`、`loop.start`、`paint`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
 | 玩法配置 | [content.ts](../../game/areas/yuquan/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/areas/yuquan/src/environment.ts) 定义天气、画质及其校验 |
@@ -83,11 +84,13 @@
 
 **先分清共享档案和本校进度。** [openProfile](../../game/gameplay/profile.ts) 读取 `qiushi.profile.2`，首次使用时从下列旧键收集穿搭、偏好与成绩。没有明确操作前只读。多套穿搭冲突时保留原组合，玩家可选定或跳过。仅在同一浏览器、同一来源共享，离线文件与网站各自保存。
 
+外观沿用四个 `base` 编号和 36 项参数。[角色档案](../../game/platform/identity.ts) 增加可选的 `template` 与 `build`。前者指定标准脸及其默认身形，后者只记录手选身形。缺少两者时沿用经典造型。跨校区要同时传递完整外观和原有基础脸编号。详情见[骨架比例](../../game/engine/avatar/physique.ts)、[服装调整](../../game/engine/avatar/tailoring.js)和[面部材质](../../game/engine/avatar/complexion.js)。
+
 | 字段 | 兼容要求 |
 | --- | --- |
 | `version`、`revision` | 格式为 2，每次变更后读回核对。发现未知格式或旧页发生冲突时保留原文，提示刷新 |
 | `look`、`face`、`choice`、`presets` | [衣柜](../../game/engine/avatar/wardrobe.js)使用稳定文本 ID。舟山、西溪、华家池和义乌的旧索引 0–2 不变，玉泉 0–7 映射到 3–10，之江 0–2 对应 `songfeng`、`maple-red`、`qiushi-blue`。毕业外套需要 `yuquan.finale` 成绩 |
-| `portrait` | [形象数据](../../game/platform/identity.ts)含昵称、基础脸和五官等参数。`state.portrait` 保存自定义造型，`profile.portrait` 仅在当前基础脸匹配且启用自定义时生效。换衣服或暂时换脸都要保留原造型 |
+| `portrait` | [形象数据](../../game/platform/identity.ts)含昵称、基础脸和五官等参数。旧档按原有基础脸编号读取，新角色的模板、身形与表情随造型传递。`state.portrait` 保存自定义造型，`profile.portrait` 仅在当前基础脸匹配且启用自定义时生效。换衣服或暂时换脸都要保留原造型 |
 | `keys`、`camera`、`clock`、`autoTime`、`weather`、`season`、`sensitivity`、`volume`、`music` | 镜头在世界档为跟随 0、第一人称 1、远景 2。玉泉在入口换算原来的 0、2、1。自动时钟在保存点采样，点灯临时入夜不写入 |
 | `journey` | [mergeJourney](../../game/gameplay/journey.ts) 合并到访、试驾、收藏及印章。时间取最快，分数取最高。下坡赛先比讲义页数，再比对应局用时。只汇总成绩与索引，照片和回放留在本区 |
 

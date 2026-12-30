@@ -1,5 +1,5 @@
 import {aerialView} from '../../../engine/scene/arrival'
-import {bounds,clamp,type Point} from './campus'
+import {bounds,clamp,type Point,boundary,inside,solids,ground,passable,gates,clock,gallery,trees} from './campus'
 
 const overhead=aerialView({...bounds,x:0,z:0,size:600})
 const minPitch=-1.54,maxPitch=-.31,minDistance=86
@@ -46,5 +46,26 @@ export class Flight{
     if(this.vx**2+this.vz**2<.0016)this.clear()
     this.x=clamp(this.x+this.vx*dt,overhead.left,overhead.right)
     this.z=clamp(this.z+this.vz*dt,overhead.top,overhead.bottom)
+  }
+}
+
+// Camera flight and physical flight are separate modes. Use the pedestrian
+// footprint and terrain samples for landing, independently of the drone.
+export function mountainAirspace(){
+  const heights=new Map(trees.map(t=>[t.x+','+t.z,t.size*9]))
+  const colliders=solids.map(b=>{
+    const levels='levels' in b?Number(b.levels):0
+    const crown=heights.get(b.x+','+b.z)
+    const height=levels?levels*4.1+5:crown??(b.w<1&&b.d<1?5:2.4)
+    return {...b,h:ground(b.x,b.z)+height}
+  })
+  const arch=(b:typeof clock,clearance:number,height:number)=>{
+    const y=ground(b.x,b.z)
+    return {...b,base:y+clearance,top:y+height}
+  }
+  return {
+    colliders,surfaceHeight:ground,permitted:passable,
+    overhangs:[arch(clock,3.15,25),arch(gallery,2.75,4.3)],
+    airspace:(x:number,z:number)=>inside(x,z,boundary)||gates.some(g=>Math.hypot(g.x-x,g.z-z)<17),
   }
 }

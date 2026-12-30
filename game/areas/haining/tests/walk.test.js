@@ -3,7 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { buildCampus, archCentres, metres } from '../src/model.js'
 import { bridgeHeight, lakeFinish } from '../src/bridge.js'
-import { buildGround, pinLanding } from '../src/ground.js'
+import { createFlightSpace } from '../../../engine/flight/roamingSpace.ts'
+import { buildGround, campusAirspace, pinLanding } from '../src/ground.js'
 import { readBook } from '../src/book.js'
 import { places, byId, distance } from '../src/places.js'
 import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
@@ -28,6 +29,21 @@ test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均�
     const aim = { x: p.x - 3 * Math.sin(p.yaw), z: p.z + 3 * Math.cos(p.yaw), y: eye.y + 0.77 }
     assert.equal(ground.tether(eye, aim), 1, p.name)
   }
+})
+
+test('凌霄机甲按米处理南门拱顶和求真湖，桥上可降落，水面仅可飞越', () => {
+  const terrain = campusAirspace(model, ground, metres, [])
+  const sky = createFlightSpace(terrain)
+  for (const p of places) {
+    const x = p.x * metres, z = p.z * metres, y = sky.groundY(x, z)
+    assert.ok(terrain.airspace(x, z) && terrain.permitted(x, z), p.name)
+    assert.equal(sky.ceiling(x, z, y + 1.6, y + 5), Infinity, p.name)
+  }
+  const x = 307 * metres, z = 322 * metres
+  assert.ok(sky.ceiling(x, 548 * metres, 1.6, 5) < 5)
+  assert.ok(terrain.permitted(x, z))
+  assert.ok(terrain.airspace(x - 30, z) && !terrain.permitted(x - 30, z))
+  assert.ok(!terrain.airspace(x, 566 * metres))
 })
 
 test('海宁南门五孔都能穿行，柱脚实心，摄像机按实际拱顶依次降低', () => {
@@ -465,7 +481,7 @@ test('动作受南门柱脚阻挡，航拍、骑车、跳跃和快旅不会遗�
 
 function patrolScene(site) {
   const scene = new T.Scene()
-  const walker = { root: new T.Group(), clips: {
+  const walker = { root: new T.Group(), clone() { return this.root.clone() }, clips: {
     idle: new T.AnimationClip('idle', 1, []), run: new T.AnimationClip('run', 1, []),
   } }
   const alerts = [], releases = []

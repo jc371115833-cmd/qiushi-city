@@ -4,7 +4,9 @@ import * as T from 'three'
 import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
 import {driveWheels,personalSpec} from '../../../engine/physics/wheels'
-import {bounds,consoleDesk,dist,galleryRails,passable,track} from '../src/campus'
+import {createFlightSpace} from '../../../engine/flight/roamingSpace'
+import {mountainAirspace} from '../src/flight'
+import {bounds,consoleDesk,dist,galleryRails,passable,track,places,clock,gallery} from '../src/campus'
 import {Game} from '../src/game'
 import {restore} from '../src/journal'
 import {mountainLight} from '../src/lighting'
@@ -16,6 +18,21 @@ const walk={forward:1,right:0,run:false}
 const dash={...walk,run:true}
 const idle={...walk,forward:0}
 const close=(value:number,target:number)=>assert.ok(Math.abs(value-target)<1e-7,value+' ≠ '+target)
+
+test('凌霄机甲在山地按实际地面高度起飞，保护钟楼和桥廊的通道与顶盖',()=>{
+  const terrain=mountainAirspace(),sky=createFlightSpace(terrain)
+  for(const {x,z,name} of places){
+    const floor=sky.groundY(x,z)
+    assert.ok(terrain.permitted(x,z)&&terrain.airspace(x,z),name)
+    assert.equal(sky.ceiling(x,z,floor+1.6,floor+5),Infinity,name)
+  }
+  for(const {x,z} of [clock,gallery]){
+    const y=sky.groundY(x,z)
+    assert.ok(!sky.hit(x,z,.2,y))
+    assert.ok(sky.ceiling(x,z,y+1.6,y+5)<y+5)
+  }
+  assert.ok(!terrain.airspace(82,450))
+})
 
 test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
   for(const kind of ['wave','punch','kick'] as const){

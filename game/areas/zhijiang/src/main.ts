@@ -1,6 +1,8 @@
 import {reportCampusError} from '../../../platform/recovery'
 import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
+import {createRoamingFlight} from '../../../ui/roaming/flight.js'
+import {mountainAirspace} from './flight'
 import {createRoamingPhoto} from '../../../ui/photo/roaming'
 import {createPauseDialog} from '../../../ui/pause'
 import {GameDisplay,viewport} from '../../../platform/viewport'
@@ -96,6 +98,23 @@ async function launch(){
     mode:()=>game.view-1,portrait:()=>view.portrait,stops:places.map(p=>[p.name,p.x,p.z,p.view]),
     profile,clear(){input.reset();loop.reset()},notify,
   })
+  const suit=createRoamingFlight({
+    terrain:mountainAirspace(),scene:view.scene,canvas,camera:view.camera,walker:view.pilot,mobile:display.mobile,notify,profile,
+    active:()=>exploring()&&!game.voyage&&!game.film&&!game.lens&&!shot&&!celebrate,
+    available:()=>!game.inVehicle&&!game.room&&!game.flight&&!game.leap.airborne&&!patrol.active&&
+      !view.portrait&&game.checkpoint<0&&!game.station&&!game.voyage&&!game.film&&!game.lens&&!shot&&!celebrate,
+    prepare(){
+      input.reset()
+      game.resetMotion()
+      game.pitch=.015
+      view.actor.position.set(game.x,game.height+.02,game.z)
+      return game.yaw
+    },
+  })
+  function disarm(){
+    suit.reset()
+    view.pilot.active=false
+  }
   function resize(){
     if(display.resize()){helm.reset();loop.reset()}
     redraw=true
@@ -138,6 +157,7 @@ async function launch(){
   function travel(p:Place,toDoor=false){
     if(patrol.restrict())return
     stopRace()
+    disarm()
     view.pose(false)
     game.travel(p.id,toDoor)
     if(!toDoor)applyCamera()
@@ -184,7 +204,7 @@ async function launch(){
     }
   })
   const ui=panels(game,map,{
-    speak:view.speak,expose:view.expose,
+    speak:view.speak,expose:view.expose,armored:()=>suit.active,
     sail(span){
       game.resetMotion();loop.reset()
       get('hud').hidden=get('toast').hidden=true
@@ -218,11 +238,12 @@ async function launch(){
       if(game.riding===index){notify('正在使用这件载具');return}
       stopRace()
       if(game.borrow(index)){
-        applyCamera();recordRide()
+        disarm();applyCamera();recordRide()
       }else notify('此处无法骑行，请选择其他载具')
     },
     tour(){
       stopRace()
+      disarm()
       game.startTour()
       profile.ride('bus')
       notify('正门 → 情人桥　·　自动游览中，用方向控制接管驾驶')
@@ -257,7 +278,7 @@ async function launch(){
     muted:()=>!profile.state.volume,toggleSound
   })
   function applyCamera(){
-    if(game.room||game.film||game.lens||game.voyage||shot)return
+    if(game.room||game.film||game.lens||game.voyage||shot||suit.active)return
     game.view=profile.state.camera===2?3:profile.state.camera===1?2:1
   }
   function applyProfile(){
@@ -269,10 +290,11 @@ async function launch(){
   }
   const session=createSession({
     area:'zhijiang',profile,loop,display,stats,resize,checkpoint,stage:day.stage,
-    clear(){input.reset();hud.close();get('toast').hidden=true},
+    clear(){input.reset();suit.clear();hud.close();get('toast').hidden=true},
     report:showStatus,apply:applyProfile,
     release(){
       photo.close()
+      disarm()
       patrol.reset()
       game.travel(journal.anchor)
       titlePage()
@@ -334,6 +356,7 @@ async function launch(){
   function begin(wide:boolean,arrival?:Place,point=byId(journal.anchor)){
     if(ui.open||menu.active)return
     if(session.playing())stopRace()
+    disarm()
     home.hide();get('hud').hidden=false
     focusGame(canvas)
     hideHud=false;view.pose(false);landscape=wide
@@ -392,6 +415,10 @@ async function launch(){
         save();leaveFinder();ui.review(s,print)
       }
       return
+    }
+    if(suit.active){
+      if(key==='v'&&game.view===2)key='1'
+      if(['e','f',' ','punch','g','l','3','6','b','r','recall','k'].includes(key))return
     }
     if(game.flight&&(key==='e'||key==='f'||key===' ')){
       notify('航拍中 · 切换到跟随或第一人称后再互动')
@@ -461,7 +488,8 @@ async function launch(){
       case ' ':if(game.tour)game.tour.pause();else if(!game.onBike)game.jump();break
       case 'p':
         updateHud();get('toast').hidden=true
-        view.preparePhoto();photo.open();loop.pause()
+        if(!suit.active)view.preparePhoto()
+        photo.open();loop.pause()
         break
       case 'l':
         if(game.changeFloor()){
@@ -533,7 +561,15 @@ async function launch(){
     // remain still until the player returns to the terrace.
     if(game.voyage){helm.step(step);return}
     day.tick(step)
-    const result=game.step(step,input.sample(step),profile.state.weather==='rain')
+    const axes=input.sample(step)
+    view.pilot.active=suit.step(step,sceneTime,true,{x:axes.right,forward:axes.forward},axes.run,
+      game.yaw,-game.pitch,game.view-1,view.pilot.distance)
+    if(view.pilot.active){
+      game.x=suit.p.x;game.z=suit.p.z;game.facing=suit.p.yaw
+      game.classmates.step(step,game)
+      return
+    }
+    const result=game.step(step,axes,profile.state.weather==='rain')
     if(result==='win'){
       stats?.job('ascent','win')
       if(game.station)stats?.job('chime','start')
@@ -588,7 +624,7 @@ async function launch(){
   function exploring(){return session.playing()&&!home.active&&!ui.open&&!menu.active&&!paused.active&&!photo.active}
   loop.start({
     stats:stats??undefined,
-    clear:input.reset,
+    clear(){input.reset();suit.clear()},
     playing:()=>exploring()&&!game.lens&&!game.film&&!game.voyage?.paused&&!celebrate&&!shot,
     active:()=>exploring()&&!game.film?.paused&&!game.voyage?.paused,
     interval:()=>!session.playing()?42:low?32:0,

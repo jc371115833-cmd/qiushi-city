@@ -9,6 +9,7 @@ import { createRoamingPhoto } from '../photo/roaming'
 import { bindRoamingActions } from './actions.js'
 import { RecoveryTrail } from '../../engine/physics/recovery.ts'
 import { GameLoop } from '../../engine/timing.ts'
+import { createRoamingFlight } from './flight.js'
 import { createBoost } from './boost.js'
 import { createDisplay, loadCampus } from './display.js'
 import { RenderPace } from '../../platform/renderPace.ts'
@@ -70,7 +71,7 @@ export async function playRoaming(campus) {
     const loop = new GameLoop(canvas, failed)
     const walker = createWalker(scene, campus.createPaddler)
     const model = campus.prepare?.()
-    const loader = loadCampus(loading, [walker.ready, loadPortraits()], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
+    const loader = loadCampus(loading, [walker.ready, loadPortraits(!!profile.state.portrait?.anime)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
     const sky = sceneryTexture('sky')
     sky.mapping = T.EquirectangularReflectionMapping
     const dusk = sceneryTexture('dusk')
@@ -102,7 +103,7 @@ export async function playRoaming(campus) {
     const leap = createJump()
     const boost = createBoost(scene, surfaceHeight, world.boosts, language)
     const rides = transport(traffic, cycles, kit.colliders, kayaking, world.gateHint, language)
-    let patrol, social,
+    let patrol, social, flight,
       spawn,
       lastDrag = 0
     const updateFacades = kit.finish()
@@ -139,6 +140,7 @@ export async function playRoaming(campus) {
       return true
     }
     $('#selfie').onclick = () => {
+      if (flight?.active) return
       if (leap.airborne) return
       if (selfie) return endPortrait()
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
@@ -148,6 +150,7 @@ export async function playRoaming(campus) {
       $('#selfie').setAttribute('aria-pressed', 'true')
     }
     function setMode(to) {
+      if (flight?.active && to === 2) return
       endPortrait()
       if ((to === 2) !== (mode === 2)) clearInput()
       if (to === 2 && mode !== 2) {
@@ -193,6 +196,7 @@ export async function playRoaming(campus) {
       camera.updateProjectionMatrix()
     }
     function clearTraveller() {
+      flight?.reset()
       companion?.leave(true)
       cameraActivity?.close()
       clearInput()
@@ -284,7 +288,7 @@ export async function playRoaming(campus) {
       navigation: {
         scene, colliders: kit.colliders, surfaceHeight, permitted,
         read: () => ({
-          pos, vehicle: rides.vehicle, mode, room, deck, airborne: leap.airborne,
+          pos, vehicle: rides.vehicle, mode, room, deck, airborne: leap.airborne || flight?.active,
           speed, bodyAngle, pursuit: !!patrol?.active,
         }),
       },
@@ -308,6 +312,7 @@ export async function playRoaming(campus) {
       notify(campus.objectName?.(p) ?? p.name)
     }
     function perform(kind) {
+      if (flight?.active) return
       if (leap.airborne || companion?.active) return
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (mode !== 2 && !rides.vehicle && active()) {
@@ -316,6 +321,7 @@ export async function playRoaming(campus) {
     }
 
     function interact() {
+      if (flight?.active) return
       if (mode === 2 || leap.airborne || !active()) return
       // A teleport and the next key press can share the same rendered frame.
       rides.refresh(pos, mode, room)
@@ -354,6 +360,7 @@ export async function playRoaming(campus) {
       else if (near) visit(near, 'inside')
     }
     function mount() {
+      if (flight?.active) return
       if (patrol.stopped) return
       if (mode === 2 || leap.airborne || !active() || basketball.playing) return
       rides.refresh(pos, mode, room)
@@ -444,7 +451,7 @@ export async function playRoaming(campus) {
     // Window shortcuts bypass inert elements. Keep them locked with the HUD.
     const active = () => !hud.inert && !document.querySelector('dialog[open]')
     const jumpButton = $('#jump')
-    const canJump = () => !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
+    const canJump = () => !flight?.active && !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
     function takeOff() {
       if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
       if (!leap.launch(pos.y, room || near)) return
@@ -475,6 +482,7 @@ export async function playRoaming(campus) {
     })
     // A tab change or a modal can swallow the final pointer-up event.
     function clearInput() {
+      flight?.clear()
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
@@ -485,6 +493,7 @@ export async function playRoaming(campus) {
     // Drop old physical coordinates if a browser rotates without pointercancel.
     onTurn = clearInput
     function recover() {
+      if (flight?.active) return
       if (patrol.active) return notify(patrol.blocked())
       clearInput()
       leap.reset()
@@ -533,6 +542,17 @@ export async function playRoaming(campus) {
         return
       }
       const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
+      if (flight.step(dt, time, playing, axes, rides.running, yaw, pitch, mode, distance)) {
+        bodyAngle = flight.p.yaw
+        speed = flight.p.speed
+        drawSurroundings(dt, pos)
+        observation?.update(dt, camera)
+        world.update?.(time, day, missions, fill)
+        waterUpdate(time, camera)
+        day.draw(dt, camera, false, false)
+        drawMap()
+        return
+      }
       let u = axes.x, v = axes.forward
       if (!playing || patrol.stopped) {
         clearInput()
@@ -711,10 +731,7 @@ export async function playRoaming(campus) {
         fill.distance = 2.8
         view.portrait(head, fill, evening)
       }
-      day.placeSun(target, mode === 2)
-      pedestrians.update(dt, camera)
-      traffic.update(dt, pos, camera, pedestrians.people)
-      cycles.update(dt, pedestrians.people)
+      drawSurroundings(dt, target)
       social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, companion?.pin())
       basketball.draw(camera)
       kayaking?.draw(camera, yaw)
@@ -736,6 +753,12 @@ export async function playRoaming(campus) {
           !!basketball.label ||
           basketball.playing,
       )
+    }
+    function drawSurroundings(dt, target) {
+      day.placeSun(target, mode === 2)
+      pedestrians.update(dt, camera)
+      traffic.update(dt, pos, camera, pedestrians.people)
+      cycles.update(dt, pedestrians.people)
     }
     function drawMap() {
       const { x, y, z } = mode === 2 ? fly : pos
@@ -771,7 +794,7 @@ export async function playRoaming(campus) {
       resolve: p => resolveAnchor(p, campus, landAt, lookout),
       restore: setPosition,
       capture: () =>
-        mode === 2 || rides.vehicle || leap.airborne
+        flight?.active || mode === 2 || rides.vehicle || leap.airborne
           ? null
           : { x: pos.x, y: pos.y, z: pos.z, yaw, ...(lookout ? { deck } : {}), name: $('#place').title || $('#place').textContent },
       special: key => {
@@ -799,6 +822,24 @@ export async function playRoaming(campus) {
       area, ...campus.photo, english, canvas, camera, hud, actor: walker.root, mode: () => mode, portrait: () => !!selfie,
       stops, profile, clear: clearInput, notify,
     })
+    // Suit ownership is transient. Travelling, respawning and returning to
+    // the title clear it without ever writing airborne positions to the save.
+    flight = createRoamingFlight({
+      scene, canvas, walker, camera, mobile, notify, profile, english,
+      active: () => active() && !photo.active && !cameraActivity?.active && !observation?.cinematic,
+      terrain: { colliders: kit.colliders, entries, data, permitted, surfaceHeight },
+      available: () => mode !== 2 && !selfie && !rides.vehicle && !leap.airborne && !patrol.active &&
+        freePlay() && !observation?.cinematic && !cameraActivity?.active && !deck && !below(pos.x, pos.z, pos.y),
+      prepare() {
+        clearInput()
+        social.cancel()
+        recovery.clear()
+        cameraActivity?.guide(pos, yaw, false)
+        speed = 0
+        pitch = -.015
+        return yaw
+      },
+    })
     const apply = bindRoamingActions({
       active, keys, shortcuts, clear: clearInput, restoreView: endPortrait,
       basketball, takeOff, perform, visitSide, interact, mount, recover,
@@ -808,10 +849,11 @@ export async function playRoaming(campus) {
         rides.refresh(pos, mode, room)
         return !!rides.vehicle || !!rides.label && !companion?.active && !basketball.label && !host(pos) && !exhibit() && !near && !room
       },
-      intercept: observation?.interrupt,
+      intercept: command => flight.intercept(command) || observation?.interrupt?.(command),
     })
     const session = campusSession({
       area, profile, spawn, missions, shortcuts, apply, day, stats, english,
+      armored: () => flight.active,
       clock: loop, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
       explore: id => map.showLandmark(campus.findStart(id)),
       activity: () => companion?.active ? companion.departure()
@@ -819,7 +861,7 @@ export async function playRoaming(campus) {
         : kayaking?.timing ? '出发将结束本次划艇计时。' : undefined,
     })
     if (import.meta.env.DEV && location.search.includes('inspect')) {
-      Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, map, photo, apply, travelTo, mode: () => mode } })
+      Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, flight, map, photo, apply, travelTo, mode: () => mode } })
     }
     runScene({
       loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
@@ -829,7 +871,7 @@ export async function playRoaming(campus) {
           waterUpdate(frameTime, camera)
         }
         updateFacades(camera, Math.max(canvas.height, viewport.height))
-        map.assist(!hud.inert && !selfie && mode !== 2 && !observation?.cinematic && !companion?.active)
+        map.assist(!hud.inert && !flight.active && !selfie && mode !== 2 && !observation?.cinematic && !companion?.active)
         render()
       },
       update, drawMap, nearbyStop, cinematic: () => !!observation?.cinematic, photo,

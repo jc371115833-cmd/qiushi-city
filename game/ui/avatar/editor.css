@@ -38,7 +38,7 @@
   #q-avatar #q-reset{padding:0 8px}
 }
 #q-studio{--pad:clamp(14px,2.15cqw,38px);background:#fff;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(390px,40%,542px);grid-template-rows:minmax(0,1fr);border-radius:24px;box-shadow:0 16px 52px #183c3414;overflow:hidden}
-#q-studio .q-preview{position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;user-select:none;background:radial-gradient(ellipse at 55% 40%,#f8f5e8 0%,#e6ede2 36%,transparent 75%),linear-gradient(140deg,#a5bdb6,#bccfc6 57%,#a1bcb3)}
+#q-studio .q-preview{container-type:size;position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;user-select:none;background:radial-gradient(ellipse at 55% 40%,#f8f5e8 0%,#e6ede2 36%,transparent 75%),linear-gradient(140deg,#a5bdb6,#bccfc6 57%,#a1bcb3)}
 #q-studio .q-preview[data-light-mode=shade]{background:radial-gradient(ellipse at 53% 40%,#dce8eb,#91afad 65%,#728f90)}
 #q-studio .q-preview[data-light-mode=evening]{background:radial-gradient(ellipse at 38% 38%,#fff1ce,#e3bd94 55%,#b28678)}
 #q-studio .q-preview:before{content:'';position:absolute;inset:-4%;background:linear-gradient(117deg,#ffffff24 15%,transparent 15% 17%,#ffffff36 17% 30%,transparent 30% 70%,#fff2 70% 86%,transparent 86%);filter:blur(8px);z-index:-1}
@@ -78,7 +78,7 @@
 #q-studio .q-tabs button{flex:1;min-height:48px;color:var(--muted);position:relative}
 #q-studio .q-tabs [aria-pressed=true]{color:var(--jade);font-weight:800}
 #q-studio .q-tabs [aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;inset-inline:22%;height:3px;background:var(--jade);border-radius:8px}
-#q-studio .q-editor-fields{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:1cqh -8px;padding:0 8px;scrollbar-width:thin;scrollbar-color:#b5c6be transparent}
+#q-studio .q-editor-fields{container-type:size;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:1cqh -8px;padding:0 8px;scrollbar-width:thin;scrollbar-color:#b5c6be transparent}
 #q-studio .q-bases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:clamp(8px,1.9cqh,26px) 0}
 #q-studio .q-bases button,#q-studio .q-field button{flex:1;border-radius:11px;background:#f3f6f4;border:1px solid transparent;min-height:38px;font-size:14px}
 #q-studio .q-bases button{display:flex;flex-direction:column;padding:4px 4px 7px;gap:6px}
@@ -94,7 +94,7 @@
 #q-studio .q-swatch[aria-pressed=false] svg{display:none}
 #q-studio .q-group-tools{font-size:13px;justify-content:space-between;color:var(--muted);min-height:40px}
 #q-studio .q-group-tools button{color:var(--jade);min-height:34px}
-#q-studio .q-editor-fields [data-page]:not([data-page="0"]){display:grid;grid-template-rows:auto;grid-auto-rows:minmax(35px,1fr);height:100%}
+#q-studio .q-editor-fields [data-page]:not([data-page="0"],.q-build-panel){display:grid;grid-template-rows:auto;grid-auto-rows:minmax(35px,1fr);height:100%}
 #q-studio .q-slide{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.3em;gap:9px;align-items:center;font-size:14px}
 #q-studio .q-slide button{color:var(--jade);font-size:13px;background:#eff5f2;line-height:2.15;border-radius:7px;font-variant-numeric:tabular-nums}
 #q-studio .q-slide input{touch-action:pan-y;appearance:none;cursor:pointer;margin:0;width:100%;height:28px;background:linear-gradient(to right,var(--jade) var(--pct),#dde8e4 var(--pct)) center/100% 4px no-repeat;accent-color:var(--jade)}
@@ -187,3 +187,137 @@
   #q-avatar:lang(en) .q-switch button{padding-inline:4px}
   #q-avatar:lang(en) :is(#q-compare,#q-pins){padding-inline:5px}
 }
+
+/* Character cards, expression presets and the full-body selector. */
+#q-studio [hidden]{display:none!important}
+#q-studio .q-preview[data-illustrated][data-light-mode=day]{background:radial-gradient(ellipse at 52% 38%,#fffef9 5%,#faf6ed 52%,transparent 85%),linear-gradient(148deg,#e7dfd2,#f4edde 63%,#d5c8b5)}
+#q-studio .q-preview.q-waiting #q-figure,#q-studio .q-preview.q-waiting .q-points{visibility:hidden}
+#q-studio .q-waiting:after{content:'';position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(30cqw,35cqh,200px);aspect-ratio:1;border:4px solid #ffffffc9;background:#fff var(--preview-face) center 24%/cover;border-radius:50%;box-shadow:0 6px 40px #234a451e;z-index:-1}
+#q-studio .q-waiting #q-progress{top:70%}
+#q-studio #q-compare img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+#q-studio #q-compare img+svg{display:none}
+#q-studio #q-outfits{position:absolute;left:0;top:calc(100% + 10px)}
+#q-studio #q-outfits button{gap:0}
+#q-studio #q-stage{position:absolute;right:0;top:calc(100% + 10px);pointer-events:auto;border-radius:28px;gap:6px;color:white;background:#12645a;min-height:42px;padding-inline:16px;box-shadow:0 3px 12px #0d312624;font-weight:600}
+#q-studio #q-stage:hover{background:#084f47}
+#q-studio #q-stage:disabled{opacity:.46;cursor:wait}
+@container (max-width:580px){
+  #q-studio #q-stage{min-height:34px;padding-inline:10px;top:calc(100% + 6px)}
+  #q-studio #q-stage svg{display:none}
+}
+@container (max-width:580px){
+  #q-studio #q-outfits{flex-direction:column;top:calc(100% + 6px);border-radius:16px}
+  #q-studio #q-outfits button{padding-inline:7px;border-radius:12px}
+}
+#q-studio .q-styles,#q-studio .q-cast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.8cqw,10px);margin-inline:1px}
+#q-studio .q-styles>div{grid-column:span 3;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650;min-height:36px}
+#q-studio .q-styles>div+div{grid-column:span 2}
+#q-studio .q-styles>div:after{content:'';flex:1;height:1px;background:var(--line)}
+#q-studio #q-more-looks{display:none;color:var(--jade);gap:1px;order:1;font-size:12px;min-height:30px}
+#q-studio #q-more-looks svg{transform:rotate(90deg)}
+#q-studio .q-cast{margin-bottom:10px}
+#q-studio .q-cast button{position:relative;display:grid;grid-template-columns:100%;grid-template-rows:clamp(52px,min(21cqw,22cqh),118px) auto;gap:0;overflow:hidden;border-radius:12px;border:1px solid #d9dfdf;background:#faf9f5}
+#q-studio .q-cast button:disabled{opacity:.52;cursor:not-allowed}
+#q-studio .q-cast img{width:100%;height:100%;object-fit:cover;object-position:center 30%;pointer-events:none}
+#q-studio .q-cast strong{width:100%;padding-block:4px;background:#fff;font-size:clamp(13px,3.55cqw,16px);font-weight:650;letter-spacing:.04em}
+#q-studio .q-cast svg{position:absolute;top:4px;right:4px;padding:2px;border-radius:50%;background:var(--jade);color:white;stroke-width:3;width:17px;height:17px;opacity:0}
+#q-studio .q-cast button:hover{border-color:#6b9d94}
+#q-studio .q-cast button[aria-pressed=true]{outline:2px solid var(--jade);outline-offset:-1px;color:var(--jade)}
+#q-studio .q-cast button[aria-pressed=true] svg{opacity:1}
+#q-studio .q-cast button[aria-pressed=true] strong{background:#e5f5f0}
+#q-studio .q-cast button:focus-visible{outline:3px solid #f7b433;outline-offset:-2px}
+#q-studio .q-hazumi-notice{padding:1em 0;font-size:14px;color:var(--muted)}
+#q-studio .q-expression .q-tabs button{font-size:14px}
+#q-studio .q-moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.8cqh,12px);margin-block:clamp(8px,2.5cqh,20px)}
+#q-studio .q-moods:has([data-expression="18"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+#q-studio .q-moods button{min-height:clamp(34px,8cqh,56px);border-radius:11px;border:1px solid var(--line);color:#385553;background:#f7f9f7;font-size:14px}
+#q-studio .q-moods button:hover{border-color:#95b4ab}
+#q-studio .q-moods button[aria-pressed=true]{background:#e2f2ec;color:var(--jade);border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
+#q-studio .q-moods svg{width:1.5em;height:1.5em}
+#q-studio .q-expression .q-slide:has(input:disabled){opacity:.5}
+#q-studio .q-expression .q-slide :disabled{cursor:default}
+#q-studio .q-field button[data-hair]{min-width:0;white-space:nowrap;padding-inline:0}
+#q-studio .q-field button[data-hair="4"]{flex:1.45}
+#q-studio .q-build-panel{display:flex;flex-direction:column;gap:6px;height:100%}
+#q-studio #q-build-auto:disabled{opacity:.45;cursor:default}
+#q-studio .q-builds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(56px,1fr));gap:clamp(6px,2.5cqh,14px);flex:1;min-height:0}
+#q-studio .q-builds button{position:relative;display:grid;grid-template-columns:40% auto;grid-template-rows:100%;justify-content:stretch;gap:6px;padding:5px 4%;text-align:left;border:1px solid var(--line);border-radius:13px;background:#f6f8f7}
+#q-studio .q-builds button:hover{border-color:#95b4ab}
+#q-studio .q-builds button[aria-pressed=true]{background:#e2f2ec;color:var(--jade);border-color:var(--jade);box-shadow:inset 0 0 0 1px var(--jade)}
+#q-studio .q-builds svg:first-child{width:100%;height:100%;color:#719087}
+#q-studio .q-builds svg:last-child{position:absolute;top:7px;right:7px;width:16px;height:16px;opacity:0}
+#q-studio .q-builds [aria-pressed=true] svg{color:var(--jade);opacity:1}
+#q-studio .q-builds small{display:block;font-weight:500;font-size:12px;margin-top:3px;color:var(--muted)}
+@container (max-height:243px){
+  #q-studio .q-build-panel{gap:2px}
+  #q-studio .q-build-panel .q-group-tools{min-height:30px;font-size:12px}
+  #q-studio #q-build-auto{min-height:28px}
+  #q-studio .q-builds{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(44px,1fr));gap:5px}
+  #q-studio .q-builds button{border-radius:8px;font-size:13px;padding:3px;gap:2px}
+  #q-studio .q-builds small{font-size:10px;margin:0}
+  #q-studio .q-builds svg:last-child{display:none}
+}
+@container (max-height:384px) or (max-width:330px) or (min-aspect-ratio:1/1){
+  #q-studio .q-styles>div{min-height:31px;font-size:13px}
+  #q-studio .q-cast{margin-bottom:5px}
+  #q-studio .q-cast button{border-radius:9px}
+  #q-studio .q-cast strong{font-size:13px;padding-block:3px}
+  #q-studio .q-cast svg{top:3px;right:3px;width:15px;height:15px}
+  #q-studio .q-field{min-height:clamp(35px,12.5cqh,48px)}
+  #q-studio .q-field button{font-size:13px;min-height:32px}
+  #q-studio .q-moods{gap:5px;margin-block:6px}
+  #q-studio .q-moods button{min-height:32px;font-size:13px;border-radius:9px}
+  #q-studio .q-expression .q-tabs button{min-height:34px;font-size:13px}
+}
+@container (max-width:350px){
+  #q-studio .q-field{gap:5px}
+  #q-studio .q-field>span{min-width:2.5em}
+  #q-studio .q-field>div{gap:4px}
+  #q-studio .q-field button{font-size:12px}
+  #q-studio .q-cast svg{top:2px;right:2px;width:13px;height:13px}
+}
+@container (max-height:340px){
+  #q-studio #q-more-looks{display:flex}
+  #q-studio .q-cast button{grid-template-rows:clamp(44px,min(18cqw,21cqh),72px) auto}
+}
+/* Fit the additional portrait angle next to the direct-sculpt button. */
+@container (max-width:455px){
+  #q-studio .q-preview-tools{font-size:12px;gap:5px}
+  #q-studio .q-preview-tools .q-switch button{padding-inline:clamp(4px,calc(9cqw - 22px),9px)}
+  #q-studio .q-preview-tools #q-pins{padding-inline:7px}
+}
+@container (max-width:364px){
+  #q-studio .q-preview-tools{font-size:11px;gap:3px}
+  #q-studio .q-preview-tools svg{display:none}
+}
+/* Keep the half-length portrait clear of the lights on narrow panels. */
+@container (max-width:305px){
+  #q-studio .q-preview-top{inset:6px 6px auto}
+  #q-studio .q-preview-top [data-light]{font-size:0;gap:0;min-width:26px;padding-inline:4px}
+  #q-studio .q-preview-top [data-light] svg{display:block;width:15px;height:15px}
+  #q-studio .q-preview-tools .q-switch button{padding-inline:3px}
+  #q-studio #q-outfits span{display:none}
+}
+@container (max-width:283px){
+  #q-studio .q-preview-bottom{inset-inline:3px}
+  #q-studio .q-preview-tools .q-switch button{padding-inline:2px}
+  #q-studio .q-preview-tools #q-pins{padding-inline:5px}
+  #q-studio .q-preview-tools button{white-space:nowrap}
+}
+@container (max-height:250px){
+  #q-studio .q-preview-bottom{bottom:5px}
+  #q-studio #q-feedback{margin-bottom:4px;padding-block:2px}
+}
+@container (max-height:248px){
+  #q-studio .q-cast{margin-bottom:3px}
+  #q-studio .q-cast button{grid-template-rows:clamp(34px,100cqh - 142px,50px) auto}
+  #q-studio .q-cast button img{object-position:center 39%}
+  #q-studio .q-cast strong{padding-block:1px}
+  #q-studio .q-expression .q-tabs button{min-height:30px;font-size:12px}
+  #q-studio .q-moods{margin-block:4px 1px;gap:3px}
+  #q-studio .q-moods button{min-height:27px;font-size:12px}
+}
+#q-studio #q-save:disabled{opacity:.55;cursor:wait}
+#q-studio .q-preview-tools{flex-wrap:wrap}
+#q-avatar:lang(en) .q-tabs{overflow:auto}
+#q-avatar:lang(en) .q-tabs button{white-space:nowrap;min-width:max-content;padding-inline:5px}

@@ -2,6 +2,22 @@
 
 网页各校区共用的角色模型、贴图和预览头像由 [sadlywo](https://github.com/sadlywo) 在[浙江大学舟山校区三维漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)中制作和改编。本目录合并了舟山、西溪、华家池原有的同一套文件。原始素材的作者与许可列在下方，项目代码及配套文档采用 [MIT 许可](../../../LICENSE)。
 
+## 羽澄 · 纸鹤邮便局
+
+[羽澄](hazumi.glb) 与分区明暗、描线、眉毛透发的着色方法来自 cclodty 的 [blender-anime-reconstruction 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，保留 [MIT 许可](../../NOTICE.txt)。原 GLB 含 15 张贴图和 27 个面部控制，身体是静态站姿。[角色卡](hazumi.webp)由模型在游戏工坊中渲染。
+
+[运行时骨骼](../../engine/avatar/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[材质](../../engine/avatar/hazumiPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../engine/avatar/hazumi.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
+
+## 林川和苏禾
+
+[林川](grove-0.webp)和[苏禾](grove-1.webp)是两名虚构的成年大学生。角色卡取自工坊的三维模型。面部复用项目已有的写实皮肤图集和 MakeHuman 中性网格，分别调整五官与头身比例。[分层头发](../../engine/avatar/hairNatural.js)和[日常服装](../../engine/avatar/naturalClothes.js)由游戏程序构建。
+
+两人默认身形取自 [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 的成年大学生原模 `lanky_lod0.glb` 和 `student-dress_lod0.glb`，原模型和骨架采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。运行 `node tools/read-open-students.mjs <OpenCharacters/light>` 可从两份原文件的网格、逆绑定矩阵重现[测量结果](../../platform/studentMeasurements.ts)。角色以 1.81 米和 1.65 米为目标身高分别等比换算，使用现有游戏骨架和动作，保留可编辑面部与换装。游戏包中未混入这两份原文件的 Walk、Wave 动画。
+
+## 明远和书宁
+
+[分层面部](../../engine/avatar/scholarFace.js)基于上面的羽澄模型和 MIT 许可，在运行时重塑头部、眼睑、眉形与嘴部，用同一变换处理五官和表情。原模型文件不变。两套[发束](../../engine/avatar/scholarHair.js)和[造型曲线](../../engine/avatar/scholarLocks.js)按校园原画构建。身体和服装沿用下方的学生骨骼。角色卡[明远](anime-0.webp)和[书宁](anime-1.webp)取自工坊的实际渲染。
+
 ## 身体与动作
 
 [`student.glb`](student.glb) 的人物、骨骼、基础贴图、参考姿势和挥手动画来自 tevy.dev 的
@@ -27,6 +43,23 @@
 - 皮肤、眼球、眉毛和睫毛来自 [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) 中的 CC0 素材。使用 young_asian_male、young_asian_female、young_caucasian_male、young_caucasian_female 的头部贴图区域，high-poly 眼球与 brown_eye 贴图，eyebrow001、002、004、008 和 eyelashes01。
 - 在脚本中混合脸型与五官参数，细分曲面，重映射头部 UV，调整头颈连接，并生成眨眼与微笑的形态键。眉睫、眼睛和皮肤单独着色。发型与首饰由项目绘制，portrait 系列缩略图为角色预览实机渲染。
 - 仓库已附带构建好的模型和贴图。若要重建网格，在舟山原项目根目录执行 `node ./tools/character/bake-faces.mjs <MakeHuman源代码中的makehuman/data目录> <解压的系统素材目录>`。第二个参数下应有 eyes、eyebrows 和 eyelashes 三个子目录。
+
+## 工坊头模与发型
+
+六款标准头模 [studies.glb](studies.glb) 单独保存中性表面的顶点位置。与经典脸共用眼球、眉睫、皮肤 UV、颈部接口以及眨眼和微笑的相对位移。
+使用 [MakeHuman hm08 的 CC0 形变数据](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets)，
+在 [生成脚本](../../tools/sculpt-heads.mjs) 里设置各人的混合权重、细分、面颊平滑和边界保护。需要重建时，在 game 目录执行
+`node tools/sculpt-heads.mjs <MakeHuman 的 makehuman/data 文件夹> <新输出文件.glb>`。工具检查顶点数量、UV 顺序及三角面索引。
+
+[hair-cards.glb](hair-cards.glb) 取自 [CharacterCreator 的头发数据](https://github.com/kblood/CharacterCreator/blob/master/output/hair.json)
+中 short02、short04、ponytail01、bob02 的网格与透明贴图。原始素材为 MakeHuman 系统发型，作者标明
+[生成的发型文件使用 CC0](https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md)。
+只抽取静态几何和纹理，未引入其程序代码、全身骨架或动作。由游戏在头骨坐标系下调整分缝、刘海、鬓角及长度。
+标准脸的六款发型采用项目自建的[分层发束](../../engine/avatar/hairIllustration.js)。[面部着色](../../engine/avatar/illustration.js)使用中性头模坐标随捏脸变形。[原画穿搭](../../engine/avatar/campusWear.js)使用程序生成的服装网格和原有骨架。角色均为虚构，发型与身形可自由组合。
+
+备用模型的[双人动漫脸部纹理](dawn.png)由 OpenAI 图像生成工具为明远和书宁两位虚构成年学生生成。[面部着色器](../../engine/avatar/dawn.js)把眼睑、眉弓、鼻翼和唇线定位到中性网格，单独渲染眼球、虹膜与高光。[发束](../../engine/avatar/hairAnime.js)和[衣饰](../../engine/avatar/campusDetails.js)由项目程序构建。
+
+旧版[写实皮肤图集](portrait-atlas.png) 由 OpenAI 图像生成工具为本游戏生成，包含六张虚构成年角色的面部纹理。通过[第二套纹理坐标](../../engine/avatar/portraitSkin.js)对齐眼睑、鼻翼和唇线，眼球、睫毛和颈部单独处理。[写实发型](../../engine/avatar/hairReal.js)与原画共用发束路径，单独生成发梢、细丝和高光。工坊两套头像均由当前三维模型渲染。
 
 ## 七校区中的使用
 

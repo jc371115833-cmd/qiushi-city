@@ -1,6 +1,8 @@
 import { AnimationMixer, MathUtils, SkinnedMesh, type Color } from 'three'
 import { loadStudentModel } from './studentModel'
 import { dress } from './appearance.js'
+import { removeHazumi, syncHazumi } from './hazumi'
+import { fitSpine, walkingBuild } from './physique'
 import type { Profile } from '../../platform/identity'
 import { loadPortraits, updatePortrait, releaseFace } from './faces.js'
 import { bindStudentPose, type PoseControls } from './pose'
@@ -8,22 +10,30 @@ import { createGait, footPlant, MODEL_SCALE } from './walker.js'
 import { createGesture } from './gestures.js'
 
 /** Load the shared art once. The live player and a photo cast need independent skeletons. */
-export async function loadStudent() {
-  const [{ create, animations }] = await Promise.all([loadStudentModel(), loadPortraits()])
+export async function loadStudent(illustrated = true) {
+  const [{ create, animations }] = await Promise.all([loadStudentModel(), loadPortraits(illustrated)])
   return (controls: PoseControls, look: number, face: number, portrait: Profile | null = null,
     visitor?: {shirt:Color,gear:string}) => {
     const model = create()
     const body = model.getObjectByName('casual-walker')
     if (!(body instanceof SkinnedMesh)) throw new Error('角色模型缺少蒙皮')
     dress(model, look, { face, portrait, npc:!!visitor, ...visitor })
-    const rig = bindStudentPose(model, controls)
     // A vehicle or handheld pose changes joint positions as well as rotations.
     // Restore the bind transforms before the GLB clips regain control.
     const rest = body.skeleton.bones.map(bone => {
       const position = bone.position.clone(), quaternion = bone.quaternion.clone()
       return () => { bone.position.copy(position); bone.quaternion.copy(quaternion) }
     })
+    // Procedural poses use a fitted spine. Walk clips animate the unmodified
+    // rig and apply the same measurements after each sample.
+    fitSpine(model, portrait)
+    const driver = bindStudentPose(model, controls)
+    const rig = portrait?.hazumi ? {
+      ...driver,
+      sync() { driver.sync(); syncHazumi(model) },
+    } : driver
     function createStride() {
+      const build = walkingBuild(model)
       const mixer = new AnimationMixer(model)
       const clip = (name:string) => mixer.clipAction(animations.find(c => c.name === name)!)
       const idle=clip('idle'), walk=clip('walk'), run=clip('run'), look=clip('look_around')
@@ -34,6 +44,7 @@ export async function loadStudent() {
         gesture.reset()
         left.restore()
         right.restore()
+        build.restore()
       }
       return {
         step(speed:number, dt:number, action?:{kind:'wave'|'punch'|'kick'|'hit',time:number}){
@@ -55,6 +66,7 @@ export async function loadStudent() {
           walk.setEffectiveWeight(motion*(1-running))
           run.setEffectiveWeight(motion*running)
           mixer.update(dt)
+          build.apply(motion,running,phase,!action)
           if((motion>.005&&motion<.995)||(running>.005&&running<.995)){
             model.parent?.updateWorldMatrix(true,false)
             model.updateMatrixWorld(true)
@@ -63,11 +75,14 @@ export async function loadStudent() {
           }
           updatePortrait(model,dt,action?.kind==='wave')
           if(action)gesture.apply(action.kind,action.time)
+          if(portrait?.hazumi)syncHazumi(model)
         },
         stop(){
           if(!active)return
           reset()
           mixer.stopAllAction()
+          rest.forEach(restore=>restore())
+          fitSpine(model, portrait)
           model.scale.setScalar(1)
           active=false
         }
@@ -84,11 +99,12 @@ export async function loadStudent() {
       createStride,
       animate(time: number, greeting: boolean) {
         rig.sync()
-        updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
+        if (!portrait?.hazumi) updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
         last = time
       },
       dispose() {
         model.removeFromParent()
+        removeHazumi(model)
         releaseFace(model)
         body.skeleton.dispose()
         // dress() allocates the colour attribute per body. The decal, base head,

@@ -9,8 +9,9 @@ https://github.com/jc371115833-cmd/qiushi-city
 Source code and accompanying documentation are available under the MIT License.
 See https://github.com/jc371115833-cmd/qiushi-city/blob/main/docs/reference/assets.md for asset provenance.
 
-校园大厅、角色定制、玉泉教学楼与校园生活由 khfsqwe818-jpg 贡献。
+校园大厅、角色定制、玉泉教学楼、校园生活、五位新角色和凌霄机甲由 khfsqwe818-jpg 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/8
+https://github.com/jc371115833-cmd/qiushi-city/pull/20
 之江校区、义乌国际医学院、月轮手记与双语交流护照由 ljy6978 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/9
 海宁国际校区、七校拼景、之江《山窗》校刊、义乌双语同行与湖桥映灯由 ljy6978 贡献。
@@ -20,10 +21,15 @@ https://github.com/jc371115833-cmd/qiushi-city/pull/15
 https://github.com/jc371115833-cmd/qiushi-city/pull/7
 
 共用角色与头像 · Character and portraits
+明远和书宁的动漫皮肤图集与旧版写实皮肤图集由 OpenAI 图像生成工具为本游戏生成，人物为虚构的成年角色。
 sadlywo 的校园漫游项目提供了改编后的人物、动作和头像。
 https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6
 Body and rig adapted from Casual Walker v1 by tevy.dev (CC0) https://tevy.dev/models/casual-walker
 Heads and facial textures adapted from MakeHuman hm08 and system assets (CC0)
+Additional neutral heads use MakeHuman hm08 targets (CC0)
+https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets
+Hair meshes and textures from MakeHuman via kblood/CharacterCreator (CC0)
+https://github.com/kblood/CharacterCreator/blob/master/output/hair.json
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
@@ -38,5 +44,31 @@ Bark, granite, grass and paving textures adapted from Poly Haven (CC0) https://p
 七校拼景的景片、校园邀请卡、海宁桥湖线稿和「风与叶」纪念画由项目贡献者以程序绘制，遵循项目 MIT 许可。
 
 共用字体 · Ma Shan Zheng, Barlow Condensed (SIL OFL 1.1)
+
+羽澄 · 纸鹤邮便局（Hazumi.glb、角色卡及预览着色方法）
+https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi
+原始模型来自 cclodty 的示例。游戏另行绑定动作骨架、适配灯光与材质、制作角色卡并接入表情编辑。明远和书宁的新版面部沿用该模型的网格、贴图及表情，分别调整轮廓、五官和着色。
+
+MIT License
+
+Copyright (c) 2026 cclodty
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Three.js (MIT)

@@ -1,10 +1,10 @@
 import {campusName,campusInfo,campuses} from '../gameplay/campuses'
 import {gameKey} from '../platform/gameKeys'
-import {asset} from '../assets/catalog.js'
-import {faces,looks,portraitPath} from '../engine/avatar/wardrobe.js'
+import {portraitOptions} from './portraitMenu'
+import {faces,looks} from '../engine/avatar/wardrobe.js'
 import {controlHelp,keyAction,keyLabel,skipShortcut,type GameAction} from '../engine/controls'
 import {availableVehicles,honours,journeySummary,relay,relayProgress,vehicles,windAndLeaves,windStops} from '../gameplay/journey'
-import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
+import {PROFILE_KEY,usesDuo,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
 import {openStudio} from './avatar/studio'
 import type {SaveStatus} from '../platform/storage'
@@ -351,11 +351,19 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       presets.set(key,item)
     }
     const old=row(),portraits=element('div','qw-faces'),wardrobe=element('div','qw-looks')
+    const courier=!!profile.state.portrait?.hazumi
+    const options=portraitOptions(false)
+    // Keep all four stable base IDs addressable, even when a new template
+    // supplies the thumbnails and names for the two corresponding bases.
+    if(usesDuo(profile.state)){
+      for(const item of portraitOptions(true,courier,profile.state.portrait?.natural))options[item.base]=item
+    }
+    const faceName=(id:number)=>options.find(item=>item.base===id)?.name??faces[id].name
     function preview(){
       for(const [i,node] of Array.from(portraits.children).entries()){
-        select(node as HTMLButtonElement,i===face)
+        select(node as HTMLButtonElement,options[i].base===face)
         const image=node.firstElementChild as HTMLImageElement
-        const url=asset(portraitPath(look,i))
+        const url=options[i].image(look)
         if(image.getAttribute('src')!==url)image.src=url
       }
       for(const [i,node] of Array.from(wardrobe.children).entries())select(node as HTMLButtonElement,i===look)
@@ -363,11 +371,12 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         const preset=[...presets.values()][i]
         select(node as HTMLButtonElement,preset.face===face&&preset.look===look)
       }
-      notify(tr(faces[face].name)+' · '+tr(looks[look].name)+tr('　选好后点「'+wear.textContent+'」',' · Select “'+wear.textContent+'” to confirm.'))
+      wardrobe.hidden=courier&&face===2
+      notify(tr(faceName(face))+' · '+tr(wardrobe.hidden?'纸鹤邮差':looks[look].name)+tr('　选好后点「'+wear.textContent+'」',' · Select “'+wear.textContent+'” to confirm.'))
     }
     if(presets.size){
       for(const preset of presets.values()){
-        old.append(button(preset.areas.join(tr('、',', '))+' · '+tr(faces[preset.face].name)+' / '+tr(looks[preset.look].name),()=>{
+        old.append(button(preset.areas.join(tr('、',', '))+' · '+tr(faceName(preset.face))+' / '+tr(looks[preset.look].name),()=>{
           look=preset.look;face=preset.face;preview()
         }))
       }
@@ -375,13 +384,13 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       body.append(note(prompt?'找到了多套旧穿搭。跳过会'+keep+'，之后仍可在角色页选择。':'旧穿搭 · 可随时选回'),old)
     }
     const custom=outfitAtOpen.portrait
-    faces.forEach((f,i)=>{
-      const label=tr(f.name)+(custom?.base===i&&!custom.original?' · '+tr('自定'):'')
-      const b=button(label,()=>{face=i;preview()})
+    options.forEach(({name,base})=>{
+      const label=tr(name)+(custom?.base===base&&!custom.original?' · '+tr('自定'):'')
+      const b=button(label,()=>{face=base;preview()})
       const img=element('img')
       img.alt=''
       img.draggable=false
-      b.dataset.worldFace=String(i)
+      b.dataset.worldFace=String(base)
       b.prepend(img)
       portraits.append(b)
     })
