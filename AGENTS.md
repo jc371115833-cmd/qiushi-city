@@ -24,8 +24,9 @@ git ls-files --others --exclude-standard
 
 - 这是单人静态网页游戏。先按[七校交接](docs/README.md#七校交接)找到对应校区的说明。在 `game/` 目录执行[首次启动](docs/tutorials/getting-started.md)和 npm 命令。网页包包含登记的所有校区，离线单文件只含玉泉。可选的[统计服务](deploy/analytics/)独立部署，统计不可用时也应能玩。
 - [areas.json](game/areas.json) 决定公开入口、旅行落点和载具。校区目录由 [campuses.ts](game/gameplay/campuses.ts) 读取，共享会话由 [createSession](game/ui/session/index.ts) 组装。新增区域先按[接入步骤](docs/how-to/add-area.md)在名单外预览。校区之间不导入彼此的代码、素材和类型。按[依赖规则](docs/explanation/architecture.md)从校区入口向下使用 `ui`、`gameplay`、`engine`、`platform`、`assets`，共享代码不得导入校区。改公共层或构建时跨区复测，并验证离线玉泉。
-- 先从[动作表](game/engine/controls.ts)、[世界手册](game/ui/world.ts)、[档案](game/gameplay/profile.ts)、[旅行](game/gameplay/travel.ts)定位共用行为，再查区域接线。舟山、西溪、华家池和义乌使用[漫游入口](game/ui/roaming/play.js)，西溪和华家池共用[手记入口](game/ui/notebook/play.js)。修改共享流程时用[原四校旅行](game/tests/world-trip.mjs)和[七校往返](game/tests/campus-exchange.mjs)核对角色、天气、存档、双语与七校拼景。
-- 普通漫游使用[共享动作表](game/engine/controls.ts)和[操控约定](docs/explanation/architecture.md#七校操作约定)。校区只在明确进入特色活动时接管必要按键，退出后还原。改公共操作在 game 下跑 node tests/campus-controls.mjs，改机甲再跑 node tests/lingxiao.mjs 和触控版。
+- 先从[世界手册](game/ui/world.ts)、[档案](game/gameplay/profile.ts)、[旅行](game/gameplay/travel.ts)定位共用行为，再查区域接线。舟山、西溪、华家池和义乌使用[漫游入口](game/ui/roaming/play.js)，西溪和华家池共用[手记入口](game/ui/notebook/play.js)。修改共享流程时用[原四校旅行](game/tests/world-trip.mjs)和[七校往返](game/tests/campus-exchange.mjs)核对角色、天气、存档、双语与七校拼景。
+- 普通漫游使用[共享动作表](game/engine/controls.ts)和[操控约定](docs/explanation/architecture.md#七校操作约定)。校区只在明确进入特色活动时接管必要按键，退出后还原。改公共操作在 `game/` 下跑 `node tests/campus-controls.mjs`。
+- [工坊](docs/how-to/workshop.md)是网页可选内容。查[模块目录](game/gameplay/workshop/catalog.json)、[本机缓存](game/platform/workshop/)与[界面](game/ui/workshop/)。核对未安装、禁用、启用和旧档回退。改机甲另跑 `node tests/lingxiao.mjs` 和 `node tests/lingxiao.mjs --touch`。
 - 改进度或收集项前查[存档兼容](docs/reference/codebase.md#存档兼容)，保留已有标识与读取旧档的能力。改玩法核对进入、退出和存档。改显示或输入核对桌面与触控。
 - 改地图要区分实景依据与玩法推断。同步检查可见模型、碰撞、路网、楼层、快速旅行和摄影机位。涉及位置的实质变化须按[校核模板](docs/map/README.md#校核记录模板)更新对应分册，写明来源、日期和未核实项。
 - 优先保留现有结构和依赖。避免无关的全文件格式化、删除、历史改写和强制推送。不提交密钥、环境配置、原始参考影像、依赖、生成包、调试截图或其他项目内容。新增可分发资源同步[素材清单](docs/reference/assets.md)和所在区域的 `NOTICE.txt`，公共署名见 [game/NOTICE.txt](game/NOTICE.txt)，遵循[许可](LICENSE)。安全问题按[私下报告流程](SECURITY.md)处理。

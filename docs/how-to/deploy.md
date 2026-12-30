@@ -10,10 +10,10 @@
 
 构建使用当前目录里的源码，包含尚未提交的工作。交付前请在干净工作树中确认 `git status --short --branch`、`git rev-parse HEAD` 和 `git describe --tags --always --dirty`。记录标签、提交号、构建平台和成品校验值。
 
-**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 以下示例在空目录复现 v3.0.0 七校区网页包。v2.2.0 首次将之江、义乌和海宁一起纳入正式版本。v2.1.0 网页包只含玉泉、舟山、西溪、华家池。v1.4.0 首次包含舟山，v1.3.0 及以前仅含玉泉，按[版本记录](../../CHANGELOG.md)选择标签。
+**交付当前工作区的版本时，直接从[构建和验收](#构建和验收)开始。** 要复现历史版本，按[版本记录](../../CHANGELOG.md)选择标签，在空目录克隆。下例使用含工坊的 `v4.4.0` 标签。标签之后的维护提交需要另行核对提交号。
 
 ```sh
-git clone --branch v3.0.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
+git clone --branch v4.4.0 --single-branch https://github.com/jc371115833-cmd/qiushi-city.git qiushi-deploy
 cd qiushi-deploy
 git describe --tags --exact-match
 git rev-parse HEAD
@@ -44,7 +44,7 @@ release/
 └── SHA256SUMS.txt
 ```
 
-网页包解压后用于站点，离线 HTML 可以在桌面浏览器直接打开。清单记录这两个文件的 SHA-256。打包时统一按路径排序并固定 ZIP 条目时间。跨机器比对前，先确认提交、锁文件和 `VITE_ANALYTICS` 设置一致。若网页包摘要不同，可先比较包内的 `SITE-SHA256.txt` 定位差异文件。GitHub 的 Download ZIP 仅含源码。打包命令只生成和测试本地文件。
+网页包解压后用于站点，离线 HTML 可以在桌面浏览器直接打开。清单记录这两个文件的 SHA-256。打包时统一按路径排序并固定 ZIP 条目时间。跨机器比对前，先确认提交、锁文件和 `VITE_ANALYTICS`、`VITE_WORKSHOP_CDN` 设置一致。若网页包摘要不同，可先比较包内的 `SITE-SHA256.txt` 定位差异文件。GitHub 的 Download ZIP 仅含源码。打包命令只生成和测试本地文件。
 
 ### 核对成品
 
@@ -63,6 +63,8 @@ xixi/index.html
 huajiachi/index.html
 zhijiang/index.html
 yiwu/index.html
+haining/index.html
+workshop-sw.js
 assets/
 YUQUAN.txt
 yuquan-osm-odbl.json
@@ -89,7 +91,8 @@ SITE-SHA256.txt
 5. 按 K 选择造型，按 Y 依次前往[西溪](../player/guide.md#西溪校区)和[华家池](../player/guide.md#华家池校区)，确认子目录也可直达。在两地各完成一站，换区后返回核对各自的手记进度，再回玉泉确认换装仍在。启用统计时核对各校区独立上报，委托中的划艇不重复计入自由计时。
 6. 从[之江](../player/guide.md#之江校区)完成一站校时，前往[义乌](../player/guide.md#一带一路国际医学院)用英文领取护照并完成第一站。回之江确认手记仍指向下一站，再去义乌确认语言与印章都在。
 7. 从英文义乌的旅行页选择[海宁](../player/guide.md#海宁国际校区)启尔桥，完成一站灯影。打开履历，转动一块景片并切换版本。换校后核对灯影分数和拼景方向。
-8. 检查网络面板是否有脚本、模型、贴图、字体或音频错误。确认地图数据和署名文件可以下载。记录版本、验收结果与浏览器。
+8. 在新浏览器配置中进入七校基础版，确认未主动安装时没有请求工坊专属模型或音效。打开[工坊](workshop.md)安装一个人物，换到另一校后检查同一角色能否使用。禁用后检查基础造型，再次启用后检查原选择。
+9. 检查网络面板是否有脚本、模型、贴图、字体或音频错误。确认地图数据和署名文件可以下载。记录版本、验收结果与浏览器。
 
 ## 4. 更新与回退
 
@@ -105,6 +108,7 @@ SITE-SHA256.txt
 | --- | --- |
 | 双击解压后的入口停住 | 浏览器对本地模块有限制。使用双击版或通过 HTTP 访问网页版 |
 | 提示游戏文件未载入 | 检查 `assets/` 是否一并上传、子目录末尾斜杠、脚本类型和缓存 |
+| 基础游戏可用，工坊不能下载或换校后失效 | 检查 HTTPS 或本机回环环境、站点根目录的 `workshop-sw.js`、各入口的工坊清单与资源是否来自同一构建，确认浏览器允许站点存储 |
 | 贴图退回纯色或字体变化 | 检查 WebP 和字体请求。网络恢复后重新载入即可，不用删除存档 |
 | 提示画布或图形内存不足 | 关闭其他占用内存的标签页，在系统浏览器单独打开。记录设备、浏览器和出错步骤 |
 | 提示需要 WebGL 2 | 开启硬件加速，关闭占用显存的页面，用支持 WebGL 2 的浏览器重试 |
@@ -152,7 +156,7 @@ $server = @{ Target = $sshAlias; ExpectedHost = $linuxHost; InstallRoot = '/opt/
 ### HTTPS 与恢复
 
 - 在[网关模板](../../deploy/gateway.conf.example)的私有副本中替换全部 `GAME_FQDN` 和 `ORIGIN_IPV4`。先从网关带站点 Host 请求源站，确认标题与版本。单独启用 HTTP 段，核对 DNS 和证书验证目录后签发证书。按本机布局调整证书路径、缓存目录权限和 Nginx 语法。运行 `nginx -t`，通过后平滑加载，验证续期。
-- 只为内容固定的哈希资源开启缓存。网关向源站请求未压缩内容，按浏览器需要压缩。预热后检查资源校验值、重复请求、媒体拖动及入口更新，再从公网[验收](#3-访问和验收)。
+- 只为内容固定的哈希资源开启缓存。网关向源站请求未压缩内容，按浏览器需要压缩。用支持 gzip 的浏览器检查较大 GLB 的响应头是否含 `Content-Encoding: gzip`，再检查解压后的文件摘要、重复请求、媒体拖动及入口更新，最后从公网[验收](#3-访问和验收)。
 - **升级失败**会尝试恢复原服务。若要退回保留的历史版本，用同一组 `$server` 参数运行[回退脚本](../../deploy/rollback.ps1) `./deploy/rollback.ps1 @server -ReleaseId $previousVersion -WhatIf`，复核后去掉 `-WhatIf`。回退允许当前站点离线，仍检查目标清单、镜像和配置。旧版本使用自身的激活脚本，先确认其支持该流程。回退后复测公网与存档。
 - **首次发布失败**时没有上一版。先隔离公网路由，核对其他站点，再停用游戏站点并复查 Nginx。确认项目归属后，从本次发布目录设置 `RELEASE_ID` 和 `WEB_PORT`，用 `docker compose -p qiushi-city down` 撤下该项目。保留发布包、镜像、证书及诊断记录。
 

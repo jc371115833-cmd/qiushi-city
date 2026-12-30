@@ -10,12 +10,10 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 启动和输入 | [入口页面](index.html) → [校区配置](src/main.js) → [手记适配](../../ui/notebook/play.js) → [漫游入口](../../ui/roaming/play.js)。[按键](../../engine/controls.ts)由[漫游输入](../../engine/controls/roaming.ts)分发 |
-| 共用菜单与输入 | [漫游标题](../../ui/menu/roaming.ts)、[快捷栏](../../ui/hud/toolbar.ts)、[地图目录](../../ui/map/roaming.js)、[漫游会话](../../ui/roaming/session.js)接入七校[校园手册](../../ui/world.ts)。鼠标锁定和触控从[指针输入](../../engine/controls/pointer.ts)排查 |
-| 角色、时段和天气 | [选角与出生点](../../ui/roaming/spawn.js)、[时段切换](../../ui/roaming/day.js)、[夜景](../../engine/scene/night.js)和[天气](../../engine/scene/weather.js)。共用素材见[角色](../../assets/character/)与[纹理](../../assets/textures/) |
-| 地标和楼宇 | [平面数据](src/huajiachi.json)、[特征建筑、立面配色和植物分布](src/huajiachi.js)、[和平岛路线和旧档落点](src/island.js)、[六角亭和石塔](src/lakeside.js)、[本校陈设](src/furniture.js)。共用[通行边界](../../engine/scene/campus.js)、[楼体和门厅](../../engine/scene/district.js)、[室内布局](../../engine/scene/rooms.js)、[家具](../../engine/scene/furniture.js)、[道路与景观](../../engine/scene/gardens.js) |
-| 车位、环线与行人 | [本区线路](src/routes.js)、[环线生成](../../engine/scene/routes.js)、[驾驶](../../gameplay/roaming/traffic.js)、[单车、小电驴与长板](../../gameplay/roaming/bikes.js)、[行人](../../gameplay/roaming/pedestrians.js)与[碰撞击退](../../gameplay/roaming/knockback.js) |
-| 华家池手记 | [站点与规则](src/gameRules.js)、[小游戏和插画](src/games.js)、[最高分和存档](../../gameplay/notebook.js)、[明信片](../../ui/notebook/postcard.js)、[手记与引导](../../ui/notebook/adventures.js) |
+| 启动和共享功能 | [入口页面](index.html) → [本区配置](src/main.js) → [手记适配](../../ui/notebook/play.js)。输入、选角、天气、地图、车流与手记存取见[漫游校区源码速查](../../../docs/reference/codebase.md#漫游校区源码速查) |
+| 地标和楼宇 | [平面数据](src/huajiachi.json)、[特征建筑、立面配色和植物分布](src/huajiachi.js)、[和平岛路线和旧档落点](src/island.js)、[六角亭和石塔](src/lakeside.js)、[本校陈设](src/furniture.js) |
+| 车位、环线与行人 | [本区线路](src/routes.js) |
+| 华家池手记 | [站点与规则](src/gameRules.js)、[小游戏和插画](src/games.js) |
 | 数据与署名 | [地图导出](tools/database.ts)生成 `huajiachi-osm-odbl.json`，地点名称见[名称表](tools/labels.ts) |
 
 [地图校核](../../../docs/map/huajiachi.md)使用 WGS84 经纬度 `(120.191, 30.2715)` 为原点，单位为米，+X 向东、+Z 向南。紫藤长廊和和平岛曲桥在水面边界留出通道。试验田、花架、沿湖步道及住宅区有补绘。楼高、室内布局与开放范围按游戏需要估算。
@@ -25,10 +23,9 @@
 ## 存档与旅行
 
 - [本区存档](../../gameplay/explorer.js) `huajiachi.explorer.3` 保留出生点、自定锚点与旧外观字段。旧桥改线时按实际落脚点恢复，保留原锚点到玩家下次主动设置。`huajiachi.adventure.1` 保存下一站、各站最高分和独立的练习纪录。
-- [共享档案](../../gameplay/profile.ts) `qiushi.profile.2` 保存形象和偏好，[履历](../../gameplay/journey.ts)汇总手记成绩。旧档中有多套穿搭时，选「暂时跳过」可沿用各校原来的形象。字段变更见[存档兼容](../../../docs/reference/codebase.md#存档兼容)。
 - [跨校旅行](../../gameplay/travel.ts)使用[校区登记表](../../areas.json)的 ID，由[会话](../../ui/session/index.ts)解析为本区地点下标。`gate`、`garden`、`island` 分别落在西门、植物园、和平岛。直接预览三处可用 `?start=west`、`?start=garden`、`?start=island`。
 
-按 **O** 把步行位置设为本校起点，**R** 仅就近复位。跨校到站不覆盖个人起点。手记的 `next` 是路线进度，`best` 按路线顺序保存最高分，`practice` 只记试玩最高分。离校前[核对本页进度](../../platform/storage.ts)，检测到其他页面改写时先刷新读取最新档。
+按 **O** 设置步行锚点，**Shift+R** 返回，**R** 仅就近复位。跨校到站不覆盖个人起点。手记字段、旧穿搭与多标签冲突处理见[存档兼容](../../../docs/reference/codebase.md#存档兼容)。
 
 完成植物园首站可回「履历」盖四校接力的第四章，也会点亮华家池景片。与西溪各完成三站后解锁「诗与荷」。练习不计入接力或拼景。
 

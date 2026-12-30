@@ -3,17 +3,27 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {readAreas,notices,linksFor} from './areas.mjs'
 import {checksums,collectOutput,sums,verifySite} from './site.mjs'
+import {attachWorkshop} from './workshop.mjs'
+import {serveSite} from './serve-site.mjs'
 
 const catalog=readAreas()
+const modules=JSON.parse(readFileSync('gameplay/workshop/catalog.json','utf8'))
 const asset='assets/map-Abc123_-.js'
 function example(){
   const site={'YUQUAN.txt':Buffer.from(notices(catalog)),[asset]:Buffer.from('export {}')}
   for(const area of catalog.areas){
     const base=area.id===catalog.home?'./':'../'
     const links=linksFor(area,catalog).map(link=>'<a data-destination="'+link.id+'" href="'+link.href+'"></a>').join('')
-    site[area.entry]=Buffer.from('<html data-area="'+area.id+'">'+links+'<script src="'+base+asset+'"></script></html>')
+    site[area.entry]=Buffer.from('<html data-area="'+area.id+'"><head></head>'+links+'<script src="'+base+asset+'"></script></html>')
     if(existsSync(area.dir+'/tools/database.ts'))site[area.id+'-osm-odbl.json']=Buffer.from('{}')
   }
+  // Keep the production manifest writer but avoid loading every GLB for each case.
+  const chunks=[...new Set(modules.map(m=>m.source))].map(source=>{
+    const fileName='assets/module-'+source+'-12345678.js'
+    site[fileName]=Buffer.from('export {}')
+    return {type:'chunk',fileName,modules:{['/expansions/'+source+'/index.ts']:{}}}
+  })
+  attachWorkshop(site,chunks,catalog.areas,path=>Buffer.from(path))
   return site
 }
 function sign(files){return {...files,[sums]:Buffer.from(checksums(files))}}
@@ -36,6 +46,37 @@ test('even a new checksum cannot register an extra area, stale notice or broken 
     ['YUQUAN.txt','different',/署名/],[asset,'import("./unknown-12345678.js")',/缺少资源/],
     ['index.html','<html>',/区域标记/]
   ])assert.throws(()=>verifySite(sign({...example(),[file]:Buffer.from(content)}),catalog),pattern)
+})
+
+test('recomputing the site inventory cannot hide missing or corrupt workshop downloads',()=>{
+  const site=example()
+  const file=Object.keys(site).find(name=>name.endsWith('.glb'))
+  const nested=catalog.areas.find(area=>area.entry.includes('/')).entry
+  const {['workshop-sw.js']:worker,[file]:model,...rest}=site
+  assert.throws(()=>verifySite(sign({...rest,[file]:model}),catalog),/缺少文件 workshop-sw/)
+  assert.throws(()=>verifySite(sign({...rest,'workshop-sw.js':worker}),catalog),/工坊文件缺失/)
+  assert.throws(()=>verifySite(sign({...site,[file]:Buffer.alloc(model.length)}),catalog),/大小或摘要/)
+  const replace=(name,from,to)=>sign({...site,[name]:Buffer.from(site[name].toString().replace(from,to))})
+  assert.throws(()=>verifySite(replace(nested,'data-root="../"','data-root="./"'),catalog),/工坊根目录/)
+  assert.throws(()=>verifySite(replace(nested,'qiushi-modules','other'),catalog),/工坊清单缺失/)
+  assert.throws(()=>verifySite(replace(nested,'"size":','"size":1,"changed":'),catalog),/清单与其他校区/)
+})
+
+test('the gateway, container and local release preview agree on compressed model delivery',async()=>{
+  for(const file of ['nginx.conf','gateway.conf.example']){
+    const config=readFileSync('../deploy/'+file,'utf8')
+    assert.match(config,/^\s*gzip_types\s+[^;]*\bmodel\/gltf-binary\b/m,file)
+  }
+  const model=Buffer.alloc(2048,42)
+  const server=await serveSite({'assets/test-12345678.glb':model})
+  try{
+    for(const encoding of ['gzip','identity']){
+      const response=await fetch(server.hosted+'assets/test-12345678.glb',{headers:{'Accept-Encoding':encoding}})
+      assert.equal(response.headers.get('Content-Type'),'model/gltf-binary')
+      assert.equal(response.headers.get('Content-Encoding'),encoding==='gzip'?'gzip':null)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),model)
+    }
+  }finally{server.close()}
 })
 
 test('entry closures include lazy dependencies but never sibling or unregistered code',()=>{

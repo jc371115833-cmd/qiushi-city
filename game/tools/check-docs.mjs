@@ -5,17 +5,23 @@ import {suites,selectSuites} from './browser-suites.mjs'
 
 const read=file=>readFileSync(file,'utf8')
 // Validate example commands without executing shell text from a contributor.
-function checkExamples(file,raw,scripts,checkPath,catalog){
+export function checkExamples(file,raw,scripts,checkPath,catalog){
   for(const [,cmd] of raw.matchAll(/\bnpm(?:\.cmd)? +run +([\w:.-]+)/g)){
     assert.ok(Object.hasOwn(scripts,cmd),file+' 未定义的 npm 脚本 '+cmd)
   }
-  for(const [,script] of raw.matchAll(/(?<![/\w.(])((?:game\/)?(?:areas\/[\w-]+\/)?(?:tools|tests)\/[\w./-]+\.(?:mjs|[jt]s|py))\b/g)){
+  for(const [,script] of raw.matchAll(/(?<![/\w.(])((?:game\/)?(?:(?:areas|expansions)\/[\w-]+\/)?(?:tools|tests)\/[\w./-]+\.(?:mjs|[jt]s|py))\b/g)){
     checkPath(file,script,script.startsWith('game/')?'.':'game')
   }
   for(const [,name] of raw.matchAll(/`([\w.-]+\.test\.[jt]s)`/g)){
     const targets=['game/tests',...catalog.areas.map(a=>'game/'+a.dir+'/tests')].filter(dir=>existsSync(dir+'/'+name))
     assert.equal(targets.length,1,file+' 请使用准确的测试路径 '+name)
     checkPath(file,name,targets[0])
+  }
+  // The add-area tutorial deliberately previews an unpublished example.
+  if(file!=='docs/how-to/add-area.md'){
+    for(const [,id] of raw.matchAll(/\bnpm(?:\.cmd)? +run +(?:test:area +--|(?:dev|check) +-- +--area) +([\w-]+)/g)){
+      assert.ok(catalog.areas.some(a=>a.id===id),file+' 未登记的校区 '+id)
+    }
   }
   for(const [,args] of raw.matchAll(/\bnpm(?:\.cmd)? +run +test:browser +-- +([\w :.-]+)/g)){
     if(args.trim()!=='--list')selectSuites(args.trim().split(/ +/))

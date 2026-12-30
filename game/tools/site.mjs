@@ -5,6 +5,7 @@ import {lstat,readdir,readFile} from 'node:fs/promises'
 import {join,posix} from 'node:path'
 import {existsSync} from 'node:fs'
 import {gameDir,linksFor,notices} from './areas.mjs'
+import {verifyWorkshop} from './workshop.mjs'
 
 export const sums='SITE-SHA256.txt'
 const hashed=/^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|ttf|jpg|png|glb|webp|mp3|svg)$/
@@ -37,8 +38,7 @@ export async function readSite(dir){
 
 export function verifySite(files,catalog,root=gameDir){
   assert.ok(files[sums]&&text(files[sums])===checksums(files),'站点文件缺失、被修改或多出文件')
-  const required=new Set(['YUQUAN.txt',sums])
-  if(files['workshop-sw.js'])required.add('workshop-sw.js')
+  const required=new Set(['YUQUAN.txt','workshop-sw.js',sums])
   for(const area of catalog.areas){
     required.add(area.entry)
     if(existsSync(join(root,area.dir,'tools/database.ts')))required.add(area.id+'-osm-odbl.json')
@@ -67,6 +67,7 @@ export function verifySite(files,catalog,root=gameDir){
     }
   }
   assert.equal(text(files['YUQUAN.txt']),notices(catalog,root),'构建署名与区域名单不一致')
+  verifyWorkshop(files,catalog.areas)
 }
 
 // Walk the entire dependency tree per entry, including async imports. A valid

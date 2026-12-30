@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {posix as path} from 'node:path'
 import {checkLinks,prose} from './doc-links.mjs'
-import {checkDestinations} from './check-docs.mjs'
+import {checkDestinations,checkExamples} from './check-docs.mjs'
 
 const badge='docs/images/badges/v(1).svg'
 const home='[![版本](docs/images/badges/v(1).svg)](docs/README.md)'
@@ -66,4 +66,17 @@ test('a link on the home page alone cannot replace the campus handoff in the doc
   assert.throws(run,/缺少校区交接链接/)
   pages.set('docs/README.md','[地图](map/) [甲](../game/areas/a/)')
   assert.equal(run(),4)
+})
+
+test('handoff commands validate campus IDs and nested module test paths',()=>{
+  const scripts={dev:'',check:'','test:area':''},catalog={areas:[{id:'yiwu'}]}
+  const paths=[]
+  const verify=raw=>checkExamples('docs/README.md',raw,scripts,(_,file,base)=>paths.push([base,file]),catalog)
+  verify('npm run dev -- --area yiwu --open')
+  verify('node --import tsx --test expansions/example/tests/extension.test.ts')
+  assert.deepEqual(paths,[['game','expansions/example/tests/extension.test.ts']])
+  for(const cmd of ['dev -- --area','check -- --area','test:area --']){
+    assert.throws(()=>verify('npm.cmd run '+cmd+' ywiu'),/未登记的校区 ywiu/)
+  }
+  checkExamples('docs/how-to/add-area.md','npm run test:area -- new-area',scripts,null,catalog)
 })

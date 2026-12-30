@@ -27,7 +27,7 @@ export const guestStudents=guestNames.map((name,guest)=>{
 // a workshop dialog, a download or any write to the player's profile.
 export function requestCharacter(id?:string){
   if(!id||isModuleEnabled(id))return true
-  requestModule(id)
+  requestModule(id,'selection')
   return false
 }
 

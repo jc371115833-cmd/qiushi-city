@@ -52,10 +52,14 @@ async function preview(){
     const origin=await Promise.race([ready.promise,closed.then(()=>{throw Error('预览异常退出 '+log)})])
     const page=await fetch(origin+id+'/')
     assert.equal(page.status,200)
-    assert.ok((await page.text()).includes('data-area="'+id+'"'))
+    const draftPage=await page.text()
+    assert.ok(draftPage.includes('data-area="'+id+'"'))
+    assert.ok(draftPage.includes('id="qiushi-modules" data-root="../"'),'预览入口应从上一级读取工坊资源')
     const home=await fetch(origin)
     assert.equal(home.status,200)
-    assert.ok(!(await home.text()).includes('data-destination="'+id+'"'),'预览不能出现在主页旅行菜单')
+    const homePage=await home.text()
+    assert.ok(!homePage.includes('data-destination="'+id+'"'),'预览不能出现在主页旅行菜单')
+    assert.ok(homePage.includes('id="qiushi-modules" data-root="./"'),'主页应从当前目录读取工坊资源')
     assert.equal((await fetch(origin+'areas/'+id+'/src/main.ts')).status,200)
     assert.equal((await fetch(origin+'areas/'+id+'/index.html')).status,404)
   }finally{
@@ -147,7 +151,7 @@ try{
   // Only copy published source inputs. Node resolves dependencies in the
   // ancestor project, including the matching third-party license.
   const inputs=['package.json','package-lock.json','areas.json','NOTICE.txt','vite.config.ts',
-    'tsconfig.json','platform','assets','engine','gameplay','ui','tools','tests',...initial.areas.map(a=>a.dir)]
+    'tsconfig.json','platform','assets','engine','gameplay','ui','expansions','tools','tests',...initial.areas.map(a=>a.dir)]
   for(const file of inputs)await cp(join(gameDir,file),join(root,file),{recursive:true,filter:async src=>{
     assert.ok(!(await lstat(src)).isSymbolicLink(),'测试输入不能是符号链接 '+src)
     return !src.endsWith('__pycache__')
