@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {clockReading,countdown,daysToAnniversary} from '../../world/scenery/anniversary'
 import {PI,TAU,sin,cos} from '../../math'
-import letters from '../../data/inscription.json'
+import {drawInscription} from '../../../../../engine/scene/inscription'
 import {Geo,canvasMap,tint,type P3} from '../core/mesh'
 import {clockGarden} from './clockGarden'
 
@@ -100,11 +100,7 @@ function lettering(root:T.Group){
   const panel=canvasMap(768,790,c=>{
     c.fillStyle='#fffef6';c.textAlign='center';c.textBaseline='middle'
     c.shadowColor='#441a10b8';c.shadowOffsetX=1;c.shadowOffsetY=6;c.shadowBlur=7
-    letters.forEach(({d,bounds:[x0,y0,x1,y1]},i)=>{
-      const scale=166/Math.max(x1-x0,y1-y0)
-      c.save();c.translate(114+i*180,128);c.scale(scale,-scale);c.translate(-(x0+x1)/2,-(y0+y1)/2)
-      c.fill(new Path2D(d));c.restore()
-    })
+    drawInscription(c,114,128,166,180)
     c.font='bold 76px "Microsoft YaHei",sans-serif';c.fillText('距2027年5月21日',384,382,733)
     c.font='bold 99px "Microsoft YaHei",sans-serif';c.fillText('建校130周年',384,507,720)
     c.font='bold 24px Arial,sans-serif';c.fillText('THE 130TH ANNIVERSARY OF',384,656)

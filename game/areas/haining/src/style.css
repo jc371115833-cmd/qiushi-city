@@ -54,6 +54,9 @@ button:active:not(:disabled) { transform:scale(.97) }
 @container stage (orientation:landscape) and (max-height:500px) {
   #toast { font-size:12px; padding:5px 9px; max-width:45% }
 }
+@container stage (orientation:landscape) and (min-width:540px) and (max-width:799px) {
+  #toast { top:max(66px,18%); max-width:36% }
+}
 @container stage (orientation:portrait) {
   #toast { font-size:13px; top:36%; padding:6px 10px }
 }

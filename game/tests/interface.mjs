@@ -221,6 +221,8 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await visible('.rotated #hud '+radar)
       assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false,'触屏进入不能锁定鼠标')
       await hit('.hud-radar,.hud-tools [aria-label="暂停 Esc"],.hud-tools [aria-label="拍照 P"]')
+      await hit('[data-gesture=wave],[data-gesture=punch],[data-gesture=kick]')
+      await tap('[data-gesture=wave]')
       await hold(area.id==='yuquan'?'#actions [data-key=ShiftLeft]':'#run')
       if(area.id!=='yuquan'){
         assert.equal(await at('#run').getAttribute('aria-pressed'),'false')
@@ -321,6 +323,16 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       }
       await tap('[data-map-travel]')
       await visible(world+' [data-world-tab=travel][aria-pressed=true]')
+      if(catalog.areas.length>1){
+        await tap('[data-invite-open]')
+        await visible('[data-invite-area]')
+        assert.equal(await at('[data-invite-area]').inputValue(),area.id)
+        assert.ok(await at('[data-invite-copy]').isHidden()&&await at('[data-invite-share]').isHidden())
+        await at('.qw-invite img').evaluate(img=>img.decode())
+        await hit('[data-invite-area],[data-invite-stop],[data-invite-save]')
+        await key('Escape')
+        await visible('[data-invite-open]')
+      }
       await key('Escape')
       await closed(world)
       await closed(atlas)

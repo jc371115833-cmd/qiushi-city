@@ -1,8 +1,9 @@
 // WGS84 metric plan from tools/huajiachi.py. Architectural details follow the
 // university's photo gallery (sources in meta) with estimated heights and bays.
 import * as T from 'three'
-import { canvasMap, local, random, PI } from '../../../engine/scene/kit.js'
+import { canvasMap, ellipsoidBatch, local, random, PI, siteFrame as frame } from '../../../engine/scene/kit.js'
 import { courtFor } from '../../../gameplay/roaming/court.js'
+import { buildIsland, islandBeds, islandDecks, islandStart, islandTrees, recoverIslandAnchor } from './island.js'
 import data from './huajiachi.json' with { type: 'json' }
 
 const court = courtFor(data.sports.find((s) => s.kind === 'basketball'))
@@ -12,7 +13,7 @@ const stops = [
   ['紫藤长廊', -333, -179, PI - 0.076, undefined, -0.066, 'wisteria'],
   ['阡陌之舞', -252, -246, -0.41, undefined, -0.121, 'farm'],
   ['中心大楼', -26, -273, -0.013, undefined, 0.044, 'center'],
-  ['和平岛', -31.73, -216, -2.897, undefined, -0.05, 'island'],
+  ['和平岛', ...islandStart, PI - 0.085, undefined, 0.048, 'island'],
   ['图书馆', 68, -259, 2.68, undefined, 0.212, 'library'],
   ['奋进广场', 197, 2, 0, undefined, 0.018, 'plaza'],
   ['篮球场', ...court.start, undefined, -0.054, 'basketball'],
@@ -34,15 +35,17 @@ const clearings = [
   [-26, -303, 34],
   [-26, -324, 25],
   [-26, -344, 16],
-  [-31, -216, 7],
-  [-35, -201, 9],
-  [-41, -193, 8],
+  [-15, -211, 10],
+  [-17, -204, 6],
+  [-34, -198, 9],
+  [-44, -192, 8],
+  [-55, -182, 7],
   [-90, -243, 14],
   [44, -248, 14],
   [197, -27, 41],
   [-254, -276, 54],
   [-254, -307, 42],
-  ...stops.map(([, x, z]) => [x, z, 7]),
+  ...stops.map(stop => [stop[1], stop[2], stop[6] === 'island' ? 5 : 7]),
   ...Array.from({ length: 13 }, (_, i) => [-332.3 + i * 0.76, -174 + i * 10, 7]),
 ]
 
@@ -52,56 +55,9 @@ const pale = 0xe8e1ce,
   bronze = 0x66402c,
   sides = [-1, 1]
 
-// Use a local reference frame for the masonry, ironwork and collision hull.
-function frame(kit, x, z, a = 0) {
-  const point = (u, v) => local(x, z, a, u, v)
-  function box(u, y, v, w, h, d, material, tint, cast) {
-    const [X, Z] = point(u, v)
-    kit.box(X, y, Z, w, h, d, material, a, tint, cast)
-  }
-  function wall(u, v, w, d, h) {
-    const [X, Z] = point(u, v)
-    kit.obstacle(X, Z, w, d, a, h)
-  }
-  function label(str, u, y, v, w, h, style = 'white') {
-    const [X, Z] = point(u, v)
-    kit.sign(str, X, y, Z, w, h, a, style)
-  }
-  return { box, wall, point, label }
-}
-
-// Colour instances share one low-poly mesh per location, including petals,
-// branch tips, vines, clipped shrubs, lily pads and the stone sculpture.
-function garden(name, detail = 0) {
-  const parts = []
-  function add(x, y, z, rx, ry, rz, tint, rot = 0, lean = 0) {
-    parts.push([x, y, z, rx, ry, rz, tint, rot, lean])
-  }
-  function finish() {
-    const leaves = new T.InstancedMesh(
-      new T.IcosahedronGeometry(1, detail),
-      new T.MeshLambertMaterial({ flatShading: true }),
-      parts.length,
-    )
-    const m = new T.Object3D()
-    parts.forEach(([x, y, z, w, h, d, tint, rot, lean], i) => {
-      m.position.set(x, y, z)
-      m.rotation.set(0, rot, lean, 'YXZ')
-      m.scale.set(w, h, d)
-      m.updateMatrix()
-      leaves.setMatrixAt(i, m.matrix)
-      leaves.setColorAt(i, new T.Color(tint))
-    })
-    leaves.name = name
-    leaves.receiveShadow = leaves.castShadow = true
-    return leaves
-  }
-  return { add, finish }
-}
-
 function westGate(kit) {
   const rot = -1.457
-  const { box, point, wall } = frame(kit, -410.7, -168.1, rot)
+  const { block: box, point, solid: wall } = frame(kit, -410.7, -168.1, rot)
   // The older west entrance at 268 Kaixuan Rd has a flush, gridded granite
   // header, a deep central passage and two smaller side portals.
   function granite(x, y, w, h, d, cols, rows) {
@@ -191,8 +147,8 @@ function westGate(kit) {
 }
 
 function botanicalGarden(kit, scene, rand) {
-  const { box, wall, label } = frame(kit, -375, -209)
-  const plants = garden('植物园 · 藤蔓与林下花境')
+  const { block: box, solid: wall, text: label } = frame(kit, -375, -209)
+  const plants = ellipsoidBatch('植物园 · 藤蔓与林下花境')
   box(0, 3.56, 0, 6.4, 0.72, 0.72, kit.stone, 0xb7b796)
   label('植物园', 0, 3.55, 0.42, 3.9, 0.59, 'gold')
   for (const side of sides) {
@@ -255,21 +211,26 @@ export const huajiachi = {
     stonework: 0xe6e4d9,
     libraryPlate: 0x20463a,
   },
-  garden: { seed: 814, attempts: 2700, autumn: 0.06 },
+  garden: {
+    seed: 814, attempts: 2700, autumn: 0.06,
+    inlandBeds: [[...islandStart, 8]], landmarkTrees: islandTrees,
+  },
+  recoverAnchor: recoverIslandAnchor,
   name: '华家池校区',
   data,
   stops,
   clearings,
   decks: [
     { center: local(-332.3, -174.1, 0.076, 0, 62.5), w: 5.15, d: 125, y: 0.059, angle: 0.076 },
-    { center: [-34.5, -205], w: 3.95, d: 10, y: 0.074, angle: Math.atan2(-4, 16) },
+    ...islandDecks,
   ],
   build(kit, scene) {
     const rand = random(1934)
     westGate(kit)
     botanicalGarden(kit, scene, rand)
     causeway(kit, scene, rand)
-    island(kit, scene, rand)
+    buildIsland(kit, scene)
+    lakesidePlanting(kit, scene, rand)
     teachingWings(kit)
     forecourt(kit, scene, rand)
     demonstrationPlots(kit, scene, rand)
@@ -375,7 +336,7 @@ function wisteria(scene) {
 // Tangled vines spill over a permeable concrete pergola. The path is aligned
 // with OSM bridge 338125073. Its clear span is wide enough for a bicycle.
 function causeway(kit, scene, rand) {
-  const { box, point, wall } = frame(kit, -332.3, -174.1, 0.076)
+  const { block: box, point, solid: wall } = frame(kit, -332.3, -174.1, 0.076)
   const [leaves, flowers] = wisteria(scene)
   const bark = new T.MeshLambertMaterial({ color: 0x61442f })
   box(0, 0.032, 62.5, 5.15, 0.054, 125, kit.stone)
@@ -437,14 +398,7 @@ function causeway(kit, scene, rand) {
     if (i % 2) leaves.add(x, 3.63 + rand() * 0.36, z, 1.44, 1.32, rand() - 0.5, rand() - 0.5)
     else flowers.add(x, 3.17, z, 0.43, 0.98 + rand() * 0.55, rand() - 0.5, 0)
   }
-  for (const [a, b] of [
-    [-57, -196],
-    [-26, -194],
-    [-56, -207],
-    [-15, -201],
-    [-51, -187],
-    [-46, -196],
-  ]) {
+  for (const [a, b] of islandBeds) {
     for (let i = 0; i < 26; i++)
       leaves.add(a + rand() * 3 - 1.5, 0.72, b + rand() * 2 - 1, 1.7, 1.56, rand() * PI, rand() * 1.5)
   }
@@ -452,77 +406,20 @@ function causeway(kit, scene, rand) {
   flowers.finish()
 }
 
-// Three curved roof panels per octant. Lift the corner ribs and rolled-up
-// tips independently of the radial slope; the underside remains visible.
-function pavilion(kit, x, z) {
-  const roof = new T.MeshLambertMaterial({ color: 0x424c50, side: T.DoubleSide })
-  const trim = new T.MeshLambertMaterial({ color: 0x89897b })
-  const vertices = []
-  const center = (i, t) => {
-    const a = (i * PI) / 12
-    const r = t * (i % 4 === 0 ? 4.61 : 4.06)
-    return new T.Vector3(
-      x + Math.sin(a) * r,
-      6.21 - 2.56 * (1 - (1 - t) ** 2) + (i % 4 === 0 ? 0.89 : 0.13) * t ** 4,
-      z + Math.cos(a) * r,
-    )
-  }
-  function bar(a, b, r, mat) {
-    const dir = b.clone().sub(a)
-    const g = new T.CylinderGeometry(r, r, dir.length(), 7)
-    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize()))
-    kit.grouped(g.translate(...a.clone().lerp(b, 0.5).toArray()), mat)
-  }
-  kit.cylinder(x, 0.12, z, 3.42, 3.5, 0.25, 0x979286, 6)
-  for (let i = 0; i < 24; i++) {
-    for (let j = 0; j < 8; j++) {
-      const a = center(i, j / 8),
-        b = center(i, (j + 1) / 8),
-        c = center(i + 1, (j + 1) / 8),
-        d = center(i + 1, j / 8)
-      for (const p of [a, b, c, a, c, d]) vertices.push(p.x, p.y, p.z)
-      if (i % 4 === 0) bar(a, b, 0.085, trim)
-      if (j === 7) bar(b, c, 0.091, trim)
-    }
-    if (i % 4) continue
-    const a = (i * PI) / 12
-    const X = x + Math.sin(a) * 2.77,
-      Z = z + Math.cos(a) * 2.77
-    kit.cylinder(X, 1.94, Z, 0.146, 0.17, 3.51, bronze, 10)
-    kit.cylinder(X, 0.37, Z, 0.23, 0.25, 0.31, 0xb7b5a6, 10)
-    kit.obstacle(X, Z, 0.38, 0.38, 0, 3.6)
-    const face = a + PI / 6
-    const { box } = frame(kit, x, z, face)
-    box(0, 3.41, 2.41, 2.9, 0.27, 0.25, bronze)
-    for (let n = -5; n <= 5; n++) box(n * 0.23, 3.13, 2.4, 0.064, 0.36, 0.07, 0x894736)
-    box(0, 2.95, 2.4, 2.8, 0.065, 0.08, bronze)
-    if (i === 8 || i === 12) continue
-    box(0, 0.67, 2.45, 2.76, 0.13, 0.51, bronze)
-    box(0, 1.19, 2.65, 2.76, 0.12, 0.1, bronze)
-    for (let n = -5; n <= 5; n++) box(n * 0.23, 0.93, 2.65, 0.075, 0.49, 0.09, bronze)
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  g.computeVertexNormals()
-  kit.grouped(g, roof)
-  kit.cylinder(x, 6.41, z, 0.06, 0.24, 0.66, 0x5d5c55, 10)
-}
-
-function island(kit, scene, rand) {
-  pavilion(kit, -40, -190)
-  const plants = garden('和平岛 · 荷塘')
+function lakesidePlanting(kit, scene, rand) {
+  const plants = ellipsoidBatch('和平岛 · 荷塘')
   for (const [x, z] of [
     [-336, -103],
     [-319, -140],
     [-48, -175],
-    [-63, -183],
+    [-64.9, -181.8],
     [-13, -173],
     [-70, -198],
     [-193, -180],
     [-96, -68],
     [26, -143],
-    [-28, -205],
-    [-41, -207],
+    [-23, -214.5],
+    [-40, -211.3],
   ]) {
     for (let i = 0; i < 53; i++) {
       const a = rand() * PI * 2,
@@ -559,48 +456,18 @@ function island(kit, scene, rand) {
       plants.add(X, 0.54, Z, 0.095, 0.105, 0.095, 0xf5d286)
     }
   }
-  for (const [x, z] of [
-    [-57, -196],
-    [-26, -194],
-    [-56, -207],
-    [-15, -201],
-    [-51, -187],
-    [-46, -196],
-  ]) {
+  for (const [x, z] of islandBeds) {
     for (let i = 0; i < 10; i++)
       plants.add(
-        x + rand() * 4 - 2,
-        0.52,
-        z + rand() * 3 - 1.5,
-        0.8,
-        0.6 + rand() * 0.63,
-        0.82,
-        rand() > 0.5 ? 0x476b30 : 0x67983e,
+        x + rand() * 2.6 - 1.3,
+        0.36,
+        z + rand() * 1.6 - 0.8,
+        0.64,
+        0.48 + rand() * 0.24,
+        0.64,
+        rand() > 0.5 ? 0x29451c : 0x45662d,
         rand() * 6,
       )
-  }
-  // Centre the bridge on the path segment (-32,-215) → (-36,-199).
-  const bank = frame(kit, -34.5, -205, Math.atan2(-4, 16))
-  for (const s of sides) {
-    bank.wall(s * 1.9, 0, 0.1, 10, 1.15)
-    bank.box(s * 1.9, 0.92, 0, 0.089, 0.1, 10, bronze)
-    bank.box(s * 1.9, 0.34, 0, 0.085, 0.079, 10, bronze)
-    for (let i = -3; i <= 3; i++) bank.box(s * 1.9, 0.54, i * 1.6, 0.115, 1.1, 0.115, bronze)
-  }
-  for (let i = -29; i <= 29; i++) bank.box(0, 0.044, i * 0.17, 3.95, 0.06, 0.157, i % 3 ? 0x875939 : 0x946041)
-  // Three small stone lanterns facing the lake.
-  for (const [x, z] of [
-    [-45, -181],
-    [-50, -180],
-    [-55, -181],
-  ]) {
-    plants.add(x, 0.55, z, 0.72, 0.78, 0.72, 0x8a938b)
-    for (const y of [1.23, 2.04]) {
-      kit.cylinder(x, y, z, 0.31, 0.68, 0.24, 0x717e76, 8)
-      kit.cylinder(x, y + 0.22, z, 0.22, 0.27, 0.38, 0x919891, 8)
-    }
-    kit.cylinder(x, 1.64, z, 0.33, 0.33, 0.57, 0x535f57, 6)
-    kit.cylinder(x, 2.45, z, 0.042, 0.17, 0.46, 0x68746a, 8)
   }
   scene.add(plants.finish())
 }
@@ -665,7 +532,7 @@ function teachingWings(kit) {
     const center = !n
     const height = center ? (sign ? 27 : 23.5) : n * 4.04 + 0.6
     const floors = center ? (sign ? 7 : 6) : n
-    const { box, wall, label } = frame(kit, x, z, rot)
+    const { block: box, solid: wall, text: label } = frame(kit, x, z, rot)
     wall(0, 0, w, d, height)
     box(0, height / 2, 0, w, height, d, center ? kit.stone : kit.brick, center ? 0xffceb4 : 0xffe3cd)
     if (center) {
@@ -685,7 +552,7 @@ function teachingWings(kit) {
     for (let side = 0; side < 4; side++) {
       const span = side % 2 ? d : w,
         front = (side % 2 ? w : d) / 2
-      const facade = frame(kit, x, z, rot + (side * PI) / 2).box
+      const facade = frame(kit, x, z, rot + (side * PI) / 2).block
       const count = Math.max(2, Math.floor(span / (center ? 3.4 : 3.88)))
       for (let j = 0; j < floors; j++) {
         const y = ((j + 0.55) * height) / floors
@@ -724,7 +591,7 @@ function teachingWings(kit) {
     }
     box(0, 4.52, face + 1, 11.04, 0.53, 2.54, kit.stone, 0xbeb399)
     box(0, 5.09, face + 2.04, 10.77, 0.97, 0.47, 0xa09582)
-    label(sign, 0, 5.08, face + 2.33, 4.5, 0.8)
+    label(sign, 0, 5.08, face + 2.33, 4.5, 0.8, 'white')
     for (let i = 0; i < 4; i++)
       box(0, 0.34 - i * 0.078, face + 1.2 + i * 0.31, 11, 0.64 - i * 0.155, 2.62 + i * 0.61, 0xbfb3a5)
     wall(0, face + 1.63, 10.8, 3.28, 4.8)
@@ -746,7 +613,7 @@ function teachingWings(kit) {
 }
 
 function demonstrationPlots(kit, scene, rand) {
-  const crops = garden('阡陌之舞 · 试验田')
+  const crops = ellipsoidBatch('阡陌之舞 · 试验田')
   for (const [x, z, w, d] of [
     [-302, -247, 32, 23],
     [-280, -319, 28, 19],
@@ -767,22 +634,22 @@ function demonstrationPlots(kit, scene, rand) {
     }
   }
   const frameA = frame(kit, -277, -292, 0.14)
-  frameA.box(0, 2.5, 0, 13, 0.44, 8, 0xb44c32)
-  frameA.box(0, 2.9, 0, 13, 0.5, 1.65, kit.brick)
+  frameA.block(0, 2.5, 0, 13, 0.44, 8, 0xb44c32)
+  frameA.block(0, 2.9, 0, 13, 0.5, 1.65, kit.brick)
   for (const s of sides)
     for (const t of sides) {
-      frameA.box(5.9 * s, 1.26, t * 3.3, 0.73, 2.56, 0.73, kit.brick)
-      frameA.wall(5.9 * s, t * 3.3, 0.73, 0.73, 2.7)
+      frameA.block(5.9 * s, 1.26, t * 3.3, 0.73, 2.56, 0.73, kit.brick)
+      frameA.solid(5.9 * s, t * 3.3, 0.73, 0.73, 2.7)
     }
-  frameA.box(0, 2.19, 3.85, 6, 0.87, 0.3, 0x5e3123)
-  frameA.label('阡陌之舞', 0, 2.18, 4.03, 4, 0.71)
+  frameA.block(0, 2.19, 3.85, 6, 0.87, 0.3, 0x5e3123)
+  frameA.text('阡陌之舞', 0, 2.18, 4.03, 4, 0.71, 'white')
   scene.add(crops.finish())
 }
 
 function sculpture(kit, scene) {
   // The rearing horse at 奋进广场, built in local silhouette facing west.
-  const horse = garden('奋进广场 · 奔马', 2)
-  const { box, label, wall } = frame(kit, 197, -24)
+  const horse = ellipsoidBatch('奋进广场 · 奔马', 2)
+  const { block: box, text: label, solid: wall } = frame(kit, 197, -24)
   const stone = 0xb8876b
   for (let i = 0; i < 5; i++) box(0, 0.16 + i * 0.31, 0, 11 - i, 0.34, 6 - 0.5 * i, kit.stone, 0xa8937c)
   wall(0, 0, 11, 6, 6)
@@ -834,7 +701,7 @@ function forecourt(kit, scene, rand) {
   // Garden axis between East and West Hall, with a circular stone border.
   kit.box(-26, 0.017, -294, 4, 0.03, 83, 0xc1afa0, 0.018)
   kit.box(-26, 0.018, -304, 69, 0.031, 6, 0xc1afa0, 0.018)
-  const flowers = garden('中心大楼 · 花坛', 1)
+  const flowers = ellipsoidBatch('中心大楼 · 花坛', 1)
   for (const s of sides) {
     for (let row = 0; row < 3; row++) {
       const x = -26 + s * (3.68 + row * 0.93)

@@ -55,13 +55,15 @@ test('entry closures include lazy dependencies but never sibling or unregistered
   assert.throws(()=>collectOutput([...output,chunk('assets/unused-12345678.js','east')],one),/未从入口/)
 })
 
-test('both portable and web distributions retain each shared font license exactly once',()=>{
+test('portable and web distributions retain each bundled font and QR license exactly once',()=>{
   for(const profile of [catalog,readAreas({offline:true})]){
     const notice=notices(profile)
     for(const file of ['brush-lic.txt','race-lic.txt']){
       const license=readFileSync('assets/fonts/'+file,'utf8').trim().replaceAll('\r\n','\n')
       assert.equal(notice.replaceAll('\r\n','\n').split(license).length,2,file)
     }
+    const qrLicense=readFileSync(new URL('../LICENSE',import.meta.resolve('uqr')),'utf8').trim()
+    assert.equal(notice.split(qrLicense).length-1,profile.areas.length>1?1:0,'uqr license')
     assert.match(notice,/sadlywo/)
   }
 })

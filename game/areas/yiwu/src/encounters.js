@@ -1,11 +1,10 @@
 import { language, tr, objectName } from './language.js'
 import { Vector3 } from 'three'
-import { contactAt, durations, kickContact, kickLift, kickTravel } from '../../../engine/avatar/gestures.js'
+import { createInteraction } from '../../../gameplay/interaction.ts'
 import { clearPath, targetFor } from '../../../gameplay/roaming/encounters.js'
 
-export function encounters(peds, pos, walls, notify) {
-  let action = null,
-    phrase = '',
+export function encounters(peds, pos, walls, notify, strike = () => {}) {
+  let phrase = '',
     impact = false,
     clock = 0,
     subject = null
@@ -27,71 +26,16 @@ export function encounters(peds, pos, walls, notify) {
     }
   }
   const up = new Vector3(0, 1, 0)
-  function begin(kind, yaw) {
-    const kick = kind === 'kick'
-    if (action && !((kind === 'punch' || kick) && action.kind === 'wave')) return
-    const target = targetFor(pos, yaw, peds.people, walls)
-    action = {
-      kind,
-      time: 0,
-      target,
-      angle: target ? Math.atan2(target.position.x - pos.x, pos.z - target.position.z) : yaw,
-      contact: kick ? kickContact : kind === 'wave' ? 0.25 : contactAt,
-    }
-    if (kick) {
-      const distance = target ? pos.distanceTo(target.position) : Infinity
-      // Leave room for the extended leg. Close targets need very little travel.
-      action.distance = Math.min(1.7, Math.max(0, distance - 0.97) / kickTravel(kickContact))
-      action.lift = action.advance = 0
-    }
-  }
-  function cancel() {
-    action = subject = null
-    clock = 0
-    banner.hidden = carPin.hidden = true
-  }
-  function tick(dt) {
-    clock = Math.max(0, clock - dt)
-    if (!action) return
-    const a = action
-    const prev = a.time
-    a.time += dt
-    if (a.time >= durations[a.kind]) {
-      action = null
-      return
-    }
-    if (a.kind === 'kick') {
-      a.advance = a.distance * (kickTravel(a.time) - kickTravel(prev))
-      a.lift = kickLift(a.time)
-      if (a.target && a.time < 0.19)
-        a.angle = Math.atan2(a.target.position.x - pos.x, pos.z - a.target.position.z)
-    }
-  }
-  // Called once the player displacement has been resolved against the world.
-  // A blocked leap must never cause a hit at the intended landing position.
-  function resolve() {
-    const a = action
-    if (!a || a.done || a.time < a.contact) return
-    const p = a.target
-    a.done = true
-    const greeting = a.kind === 'wave'
-    const kick = a.kind === 'kick'
-    if (kick && p) {
-      const dx = p.position.x - pos.x,
-        dz = p.position.z - pos.z,
-        forward = dx * Math.sin(a.angle) - dz * Math.cos(a.angle),
-        lateral = dx * Math.cos(a.angle) + dz * Math.sin(a.angle)
-      if (forward < 0.34 || Math.abs(lateral) > 0.63) return notify(tr('飞踢 · 目标已移开', 'Kick · Missed'))
-    }
-    if (
-      p &&
-      !p.airborne &&
-      p.action?.kind !== 'fall' &&
-      Math.abs(p.position.y - pos.y) <= 0.82 &&
-      pos.distanceTo(p.position) < (greeting ? 6.24 : kick ? 1.28 : 1.13) &&
-      clearPath(pos, p.position, walls)
-    ) {
-      if (peds.react(p, greeting ? 'wave' : kick ? 'kick' : 'hit', pos) === false) return
+  const interaction = createInteraction({
+    position: () => pos,
+    people: () => peds.people,
+    clear: (from, to) => clearPath(from, to, walls),
+    notify,
+    translate: tr,
+    onStrike: strike,
+    react(p, reaction) {
+      const greeting = reaction === 'wave', kick = reaction === 'kick'
+      if (peds.react(p, reaction, pos) === false) return false
       impact = !greeting
       phrase = greeting
         ? p.profile?.greeting ?? tr(p.greeting,p.greetingEn)
@@ -100,8 +44,18 @@ export function encounters(peds, pos, walls, notify) {
           : tr('哎呀！', 'Ouch!')
       clock = greeting ? 1.95 : kick ? 1.05 : 0.78
       subject = p
-    } else if (!greeting) notify(p ? tr('距离太远，再走近些', 'Move closer.') : kick ? tr('飞踢 · 前方无人', 'Kick · No one ahead') : tr('挥拳 · 前方无人', 'Punch · No one ahead'))
-    else notify(tr('挥手 · 面向附近的同学可收到回应', 'Face a nearby student and wave to say hi.'))
+    },
+  })
+  function cancel() {
+    interaction.cancel()
+    subject = null
+    clock = 0
+    banner.hidden = carPin.hidden = true
+    if (hostPin) hostPin.hidden = true
+  }
+  function tick(dt) {
+    clock = Math.max(0, clock - dt)
+    interaction.tick(dt)
   }
   function draw(camera, yaw, enabled, vehicle, friend) {
     banner.hidden = carPin.hidden = true
@@ -130,7 +84,8 @@ export function encounters(peds, pos, walls, notify) {
     }
     if (vehicle) {
       carPin.textContent = vehicle.bike
-          ? tr('单车', 'Bike')
+          ? vehicle.kind === 'board' ? tr('长板', 'Longboard')
+            : vehicle.kind === 'scooter' ? tr('小电驴', 'Scooter') : tr('单车', 'Bike')
           : vehicle.type === 'm4'
             ? tr('迎新蓝 M4', 'Blue M4')
             : vehicle.body.autonomous
@@ -146,15 +101,15 @@ export function encounters(peds, pos, walls, notify) {
   }
   return {
     get action() {
-      return action
+      return interaction.action
     },
     tick,
-    resolve,
-    begin,
+    resolve: interaction.resolve,
+    begin: interaction.begin,
     cancel,
     waveTo(point) {
       cancel()
-      action = { kind:'wave', time:0, done:true, angle:Math.atan2(point.x-pos.x,pos.z-point.z) }
+      interaction.waveTo(point)
     },
     draw,
   }

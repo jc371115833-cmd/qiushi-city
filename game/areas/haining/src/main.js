@@ -5,6 +5,7 @@ import { loadPortraits } from '../../../engine/avatar/faces.js'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
 import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
 import { keyLabel } from '../../../engine/controls.ts'
+import { personalName } from '../../../engine/physics/wheels.ts'
 import { openProfile } from '../../../gameplay/profile.ts'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
 import { focusGame } from '../../../platform/gameKeys.ts'
@@ -12,6 +13,7 @@ import { RenderPace } from '../../../platform/renderPace.ts'
 import { bindHome, refreshHome, consumeResume, createMuteToggle } from '../../../ui/menu/home'
 import { createPauseDialog } from '../../../ui/pause'
 import { createSession } from '../../../ui/session/index'
+import { createPursuitDisplay } from '../../../ui/hud/pursuit'
 import { createDisplay } from '../../../ui/roaming/display.js'
 import { createRoamingPhoto } from '../../../ui/photo/roaming'
 import { photoStops } from './navigation.js'
@@ -20,7 +22,7 @@ import { buildCampus, metres } from './model.js'
 import { buildGround } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
-import { distance, nearest, byId, places } from './places.js'
+import { nearest, byId, places } from './places.js'
 import { lamps } from './light.js'
 import { landscape } from './landscape.js'
 import { landmarks } from './landmarks.js'
@@ -72,7 +74,14 @@ async function start() {
   const ornaments = landmarks(land.district, land.kit, model.flagRuns)
   const illuminate = illuminateLake(land.district, land.water)
   const day = campusDay({ scene, ...land, sun, ambient, mobile, profile })
-  const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify)
+  const pursuit = createPursuitDisplay($('#heat'), $('#approach'), notify)
+  const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify, {
+    release: () => input.clear(),
+    alert(reading) {
+      $('#hud').classList.toggle('chasing', !!reading)
+      pursuit(reading)
+    },
+  })
   const surveyor = survey(camera, canvas, () => {
     camera.near = eyeNear
     camera.updateProjectionMatrix()
@@ -80,7 +89,7 @@ async function start() {
     $('#hud').hidden = !playing() || hidden
     if (playing()) focusGame(canvas)
   })
-  const update = hud(book, player, prompt, toolbar)
+  const update = hud(book, player, prompt, toolbar, action)
   const homeFocus = new T.Vector3(321 * metres, 0, 322 * metres)
   let hidden = false, previousHud = -1, elapsed = 0, resized = false
   const lake = showcase({
@@ -133,12 +142,13 @@ async function start() {
     titleControls()
   }
   function go(point) {
-    player.travel(point, camera.aspect)
+    if (!player.travel(point, camera.aspect)) return
     previousHud = -1
     notify('抵达 · ' + (point.name ?? '个人存点'))
     focusGame(canvas)
   }
   function choose(point, wide) {
+    if (player.patrol.active) return notify(player.patrol.blocked())
     if (point.id) book.anchor = point.id
     begin(point, wide)
   }
@@ -157,16 +167,18 @@ async function start() {
     const local = journal.save(), shared = profile.save()
     return { remaining: book.best.findIndex((value) => !value), message: saveWarning(local) || saveWarning(shared) }
   }
-  function atLake() {
-    const shore = byId('lakeside')
-    return !player.bike && !player.leap.airborne && book.best.every(Boolean) &&
-      distance(player, shore) < 2.8 && ground.clear(player, shore)
-  }
+  const atLake = () => book.best.every(Boolean) && player.atLake()
   function prompt() {
-    if (player.bike) return { dialogue: '', vehicle: player.view === 2 ? '' : '下车' }
+    if (player.patrol.stopped) return { dialogue: '', vehicle: '' }
+    if (player.bike) {
+      const board = player.bike.kind === 'board'
+      return { dialogue: '', vehicle: player.view === 2 ? '' : board ? '下板' : '下车', board }
+    }
     const lamp = player.lamp()
     const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
-    return { dialogue, vehicle: player.view !== 2 && player.nearBike() ? '骑单车' : '' }
+    const bike = player.view === 2 ? null : player.nearBike()
+    const board = bike?.kind === 'board'
+    return { dialogue, vehicle: !bike ? '' : board ? '上长板' : '骑' + personalName(bike.kind), board }
   }
   // The lake show has a scripted camera and its own P shortcut. Keep the
   // instantaneous clean JPEG here; free-roam photos use the shared album.
@@ -182,6 +194,7 @@ async function start() {
     } catch { return false }
   }
   function action(id, view) {
+    if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin'].includes(id)) return notify(player.patrol.blocked())
     if (id.startsWith('world.')) return world(id.slice(6))
     switch (id) {
       case 'start': return begin(byId(book.anchor))
@@ -208,6 +221,9 @@ async function start() {
       case 'garage': return map.show(undefined, 'fleet')
       case 'buildings': return map.show(undefined, 'building')
       case 'map': return map.show()
+      case 'wave': case 'punch': case 'kick':
+        if (active()) player.perform(id)
+        return
       case 'selfie':
         if (player.view === 2 && !player.bike) action('view0')
         player.selfie()
@@ -267,6 +283,7 @@ async function start() {
     area, profile, display, stats, loop, resize, clear, apply, report,
     checkpoint: journal.save, stage: day.stage, release: titlePage,
     world: {
+      blocked: () => player.patrol.blocked(),
       applyPortrait: player.avatar,
       map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
       anchor: ui.setup, help: ui.guide, recallKey: scheme => keyLabel('reset', scheme),
@@ -343,6 +360,11 @@ async function start() {
     const surveyView = new URLSearchParams(location.search).get('survey')
     if (surveyView !== null) action('survey', surveyView)
   }
+  function renderPhoto() {
+    player.social.focus()
+    land.update(camera, sun, elapsed, day, false)
+    render()
+  }
   let ready = false
   loop.start({
     stats, clear, playing: active, active: playing => playing,
@@ -361,7 +383,7 @@ async function start() {
       player.tick(step, input.read(step))
     },
     render({ playing, stamp, dt }, steps) {
-      if (photo.active) photo.frame(render, resized, dt)
+      if (photo.active) photo.frame(renderPhoto, resized, dt)
       else if (!playing || steps || resized || previousHud < 0) paint(playing ? steps * SIM_STEP : dt, playing, stamp)
       resized = false
       if (ready) return

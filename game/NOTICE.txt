@@ -32,10 +32,10 @@ https://github.com/jc371115833-cmd/qiushi-city/blob/main/game/assets/character/C
 
 地表与树干 · Ground and bark
 玉泉与之江共用的树皮、花岗岩、草坪和铺装贴图来自 Poly Haven，经项目处理后使用。
+Bark, granite, grass and paving textures adapted from Poly Haven (CC0) https://polyhaven.com/license
 
 跨校纪念画 · Travel keepsakes
-七校拼景的景片、海宁桥湖线稿和「风与叶」纪念画由项目贡献者以程序绘制，遵循项目 MIT 许可。
-Bark, granite, grass and paving textures adapted from Poly Haven (CC0) https://polyhaven.com/license
+七校拼景的景片、校园邀请卡、海宁桥湖线稿和「风与叶」纪念画由项目贡献者以程序绘制，遵循项目 MIT 许可。
 
 共用字体 · Ma Shan Zheng, Barlow Condensed (SIL OFL 1.1)
 

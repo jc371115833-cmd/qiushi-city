@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {treeModel as sharedTree} from '../../../../../engine/scene/landscape.js'
+import {addLeafWind} from '../../../../../engine/scene/vegetation'
 import {groundY} from '../../world/relief'
 import {Geo,flatMat,canvasMap,type P3,tint} from '../core/mesh'
 import {type Surfaces} from '../core/surfaces'
@@ -12,6 +15,47 @@ import {CanopyMask} from '../core/occlusion'
 import type {Quality} from '../../environment'
 
 import {spray} from './foliage'
+
+// Normalised shared species, fitted to the original metre-scale planting.
+// Keep one bark and one foliage draw per species, including its nearest twigs.
+export function streetTree(kind:number,lod:number){
+  const pine=kind===2
+  const {wood,crown,twigs,fine}=sharedTree(pine?'pine':kind===1?'autumn':'broadleaf')
+  const trunk=wood.build(),leaves=crown.build()
+  const bark=!lod&&twigs.indices.length?mergeGeometries([trunk,twigs.build()]):trunk
+  const top=!lod&&fine.indices.length?mergeGeometries([leaves,fine.build()]):leaves
+  const leaf=new T.Color(['#83a456','#a7ae58','#437555'][kind])
+  const woodTone=new T.Color(pine?'#ac9078':'#dfd2b9'),whitewash=new T.Color('#fffbe7')
+  const tile=pine?3:kind
+  for(const geometry of [bark,top]){
+    const {position,uv,color}=geometry.attributes
+    for(let i=0;i<position.count;i++){
+      const y=position.getY(i)
+      // Narrow the lower bole to the existing collision radius, keeping forks
+      // and leaves in the same frame. Leave headroom above the verges.
+      const width=pine?15.8:T.MathUtils.lerp(9.4,kind===1?20:18.7,T.MathUtils.smoothstep(y,.05,.34))
+      const height=pine?15.76*y+.53*Math.min(1,y/.08)*(1-y):14.8*y+1.86*Math.min(1,y/.28)*(1-y)
+      position.setXYZ(i,position.getX(i)*width,height,position.getZ(i)*width)
+      if(geometry===top){
+        uv.setXY(i,(tile%2)*.5+.003+.494*uv.getX(i),(tile>>1)*.5+.003+.494*uv.getY(i))
+        const light=color.getX(i)
+        color.setXYZ(i,light*leaf.r,light*leaf.g,light*leaf.b)
+      }else{
+        const tone=kind===0&&height>=0&&height<=1.02?whitewash:woodTone
+        color.setXYZ(i,tone.r,tone.g,tone.b)
+      }
+    }
+  }
+  bark.computeVertexNormals()
+  // Use the same outward canopy lighting as the other two-sided atlas sprays.
+  const {position,normal}=top.attributes
+  const n=new T.Vector3(),radius=pine?5.2:8
+  for(let i=0;i<position.count;i++){
+    n.set(position.getX(i)/radius,.29+.5*position.getY(i)/16,position.getZ(i)/radius).normalize()
+    normal.setXYZ(i,n.x,n.y,n.z)
+  }
+  return {trunk:bark,leaves:top}
+}
 
 export function treeModel(kind:number,lod:number,eastFork=false){
   const random=rng(621+kind*862)
@@ -160,8 +204,15 @@ function distantTree(kind:number){
   return {trunk:trunk.geometry(),leaves:top.geometry()}
 }
 
-const eastDining=highPine+1
-const bucket=(tree:Tree)=>tree.eastFork?eastDining:tree.kind
+const eastDining=highPine+1,street=eastDining+1
+// Keep surveyed specimens, the main gate axis and the forest belt on their
+// original models. At range, all plantings reuse the same low-poly batches.
+export function treeBucket(tree:Tree,lod:number){
+  if(tree.eastFork)return eastDining
+  if(lod<2&&tree.kind<=2&&tree.height===undefined&&tree.z>=-582&&
+     (abs(tree.x)>=38||tree.z<=-450||tree.z>=45))return street+tree.kind
+  return tree.kind
+}
 
 type Pair={wood:T.InstancedMesh,leaves:T.InstancedMesh,count:number}
 export class Forest{
@@ -183,12 +234,7 @@ export class Forest{
     const leaves=flatMat({map:s.sprigs.map,side:T.DoubleSide,alphaTest:.302})
     leaves.forceSinglePass=true
     leaves.onBeforeCompile=shader=>{
-      shader.uniforms.clock=this.wind
-      shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        float phase=clock*1.54+instanceMatrix[3].x+instanceMatrix[3].z+position.y*.6;
-        transformed.x+=sin(phase)*.095+cos(3.0*phase+position.z)*.026;
-        transformed.z+=cos(phase*.57)*.067;`)
+      addLeafWind(shader,this.wind,'sprig')
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         normal*=faceDirection;`)
@@ -198,11 +244,15 @@ export class Forest{
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
     }
     const planes=planeBark()
-    for(let index=0;index<=eastDining;index++){
-      const kind=index===eastDining?7:index,capacity=world.trees.filter(t=>bucket(t)===index).length
+    const near=new Uint32Array(street+3),distant=new Uint32Array(street)
+    for(const tree of world.trees){near[treeBucket(tree,0)]++;distant[treeBucket(tree,2)]++}
+    for(let index=0;index<near.length;index++){
+      const kind=index===eastDining?7:index
       const row:Pair[]=[]
-      for(let lod=0;lod<4;lod++){
-        const mdl=lod===3?distantTree(kind===7?5:kind===highPine?2:kind):kind===4?planeTree(lod):treeModel(kind,lod,index===eastDining)
+      for(let lod=0;lod<(index>=street?2:4);lod++){
+        const capacity=lod<2?near[index]:distant[index]
+        const mdl=index>=street?streetTree(index-street,lod):
+          lod===3?distantTree(kind===7?5:kind===highPine?2:kind):kind===4?planeTree(lod):treeModel(kind,lod,index===eastDining)
         const pair={wood:new T.InstancedMesh(mdl.trunk,kind===4?planes:s.bark,capacity),leaves:new T.InstancedMesh(mdl.leaves,lod===3?far:leaves,capacity),count:0}
         for(const mesh of [pair.wood,pair.leaves]){
           mesh.castShadow=lod===0
@@ -258,9 +308,10 @@ export class Forest{
         const top=mat.elements[13]+(tree.kind===3?13:21)*mat.elements[5]
         if(this.cover.behind(dx,dz,Math.sqrt(dist),r,top))continue
       }
-      const a=this.buckets[bucket(tree)][hills?
+      const lod=hills?
         (dist<Math.min(32*32,d0*d0)?0:dist<Math.min(73*73,d1*d1)?1:dist<Math.min(147*147,d2*d2)?2:3):
-        dist<d0*d0?0:dist<d1*d1?1:dist<d2*d2?2:3]
+        dist<d0*d0?0:dist<d1*d1?1:dist<d2*d2?2:3
+      const a=this.buckets[treeBucket(tree,lod)][lod]
       a.wood.setMatrixAt(a.count,mat);a.leaves.setMatrixAt(a.count,mat);if(autumn&&tree.kind!==2&&tree.kind!==highPine&&tree.kind!==5&&tree.kind!==7&&!tree.height){
         const t=.5+.5*sin(tree.x*.62+tree.z*.89),red=tree.kind===1||t>.72
         this.seasonal.copy(color)

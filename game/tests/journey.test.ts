@@ -189,8 +189,8 @@ test('两站各自保留脚印和纪念品，读档不重复写入，不更改�
     'zhijiang.prints.clock','zhijiang.prints.library','zhijiang.clips.market','zhijiang.clips.main',
     'zhijiang.clips.post','yiwu.reply.sw','yiwu.reply.uz','yiwu.reply.th']))
   assert.deepEqual(honours(j),['四校足迹','诗与荷','六校足迹','月轮钟声','四城笔友'])
-  assert.deepEqual(availableVehicles('zhijiang',j),['bike','bus'])
-  assert.deepEqual(availableVehicles('haining',j),['bike'])
+  assert.deepEqual(availableVehicles('zhijiang',j),['bike','scooter','board','bus'])
+  assert.deepEqual(availableVehicles('haining',j),['bike','scooter','board'])
   assert.deepEqual(availableVehicles('yiwu',j),availableVehicles('xixi',j))
   const before=data.get(PROFILE_KEY)
   assert.equal(other.save(),'ok')

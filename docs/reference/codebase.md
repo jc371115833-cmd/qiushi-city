@@ -15,7 +15,7 @@
 | [game/areas/yuquan/](../../game/areas/yuquan/README.md) | [玉泉入口](../../game/areas/yuquan/src/entry.ts)、校园大厅、三维场景、楼层、委托与本地进度。网页默认入口，单文件版只含本区 |
 | [game/areas/zhoushan/](../../game/areas/zhoushan/) | [舟山入口](../../game/areas/zhoushan/src/main.js)、海岛路网、地下车库、划艇、实验馆、启真塔和测试。地图与操作见[舟山校核](../map/zhoushan.md) |
 | [game/areas/xixi/](../../game/areas/xixi/) | [西溪入口](../../game/areas/xixi/src/main.js)、[南北园地标](../../game/areas/xixi/src/xixi.js)、[拾遗手记](../../game/ui/notebook/adventures.js)与[连字成诗](../../game/areas/xixi/src/games.js)。见[西溪校核](../map/xixi.md) |
-| [game/areas/huajiachi/](../../game/areas/huajiachi/) | [华家池入口](../../game/areas/huajiachi/src/main.js)、[沿湖地标](../../game/areas/huajiachi/src/huajiachi.js)、[寻荷手记](../../game/ui/notebook/adventures.js)与[蜻蜓点水](../../game/areas/huajiachi/src/games.js)。见[华家池校核](../map/huajiachi.md) |
+| [game/areas/huajiachi/](../../game/areas/huajiachi/) | [华家池入口](../../game/areas/huajiachi/src/main.js)、[沿湖地标](../../game/areas/huajiachi/src/huajiachi.js)、[和平岛](../../game/areas/huajiachi/src/island.js)、[寻荷手记](../../game/ui/notebook/adventures.js)与[蜻蜓点水](../../game/areas/huajiachi/src/games.js)。见[华家池校核](../map/huajiachi.md) |
 | [game/areas/zhijiang/](../../game/areas/zhijiang/) | [之江入口](../../game/areas/zhijiang/src/main.ts)、[山地路网](../../game/areas/zhijiang/src/route.ts)、[手记](../../game/areas/zhijiang/src/journal.ts)、[放映镜头](../../game/areas/zhijiang/src/cinema.ts)、[叶拓](../../game/areas/zhijiang/src/leaf-book.ts)、[巡桥](../../game/areas/zhijiang/src/voyage.ts)、[校刊](../../game/areas/zhijiang/src/newsroom.ts)和[地图校核](../map/zhijiang.md) |
 | [game/areas/yiwu/](../../game/areas/yiwu/) | [义乌入口](../../game/areas/yiwu/src/main.js)、[双语界面](../../game/areas/yiwu/src/language.js)、[四城来信](../../game/areas/yiwu/src/letters.js)、[风筝](../../game/areas/yiwu/src/kiteFlight.js)、[建筑](../../game/areas/yiwu/src/district.js)、[伙伴同行](../../game/areas/yiwu/src/walks.js)和[地图校核](../map/yiwu.md) |
 | [game/areas/haining/](../../game/areas/haining/) | [海宁入口](../../game/areas/haining/src/main.js)、[可走地面](../../game/areas/haining/src/ground.js)、[灯影](../../game/areas/haining/src/light.js)、[两岸放灯](../../game/areas/haining/src/showcase.js)和[地图校核](../map/haining.md) |
@@ -29,10 +29,16 @@
 | 要查的问题 | 从哪里跟踪 |
 | --- | --- |
 | 哪些校区、站点和车型可以使用 | [登记表](../../game/areas.json) → [校区目录](../../game/gameplay/campuses.ts) → [世界手册](../../game/ui/world.ts)。站点 ID 通过 `landingIndex` 转为本地地点下标，不能把菜单序号当下标 |
+| 邀请卡或扫码落点异常 | [制卡页](../../game/ui/invitation/index.ts)按需打开，复用[七校插画](../../game/ui/postcardArt.ts)。[invitationURL](../../game/gameplay/travel.ts)只接受登记的站点，保留站点部署路径，重新生成 `travel` 和 `anchor`。制卡不调用出发保存流程。收件人走正常到站流程 |
 | 一局何时开始、保存和结束 | [createSession](../../game/ui/session/index.ts) 连接到站、标题换校与手册，[createPlay](../../game/ui/session/play.ts) 处理换装、暂停、恢复与退出。跨校确认经 [depart](../../game/gameplay/travel.ts) 保存再导航。详见[旅行顺序](../explanation/architecture.md#一次跨校旅行) |
 | 按键、触控与操作提示 | [语义动作](../../game/engine/controls.ts) → [快捷栏](../../game/ui/hud/toolbar.ts)与本区输入。玉泉从 [Input](../../game/areas/yuquan/src/client/input.ts) 进入 `act`，之江从[输入](../../game/areas/zhijiang/src/input.ts)进入[键位适配](../../game/areas/zhijiang/src/session.ts)，海宁从[输入](../../game/areas/haining/src/input.js)进入 `action` |
+| 人物动作和姿态 | [共用模型](../../game/engine/avatar/studentModel.ts) → [步态与脚底校正](../../game/engine/avatar/walker.js) → [动作姿态](../../game/engine/avatar/gestures.js)。击中谁由[互动判定](../../game/gameplay/interaction.ts)决定。先检查目标是否为场景里同一个人，再查本区的朝向、脚底高度和遮挡查询 |
+| 单车、小电驴与长板 | [车型与物理](../../game/engine/physics/wheels.ts)按米和秒计算。[车身](../../game/engine/vehicles/vehiclesCycles.ts)与[骑乘姿态](../../game/engine/avatar/cycling.js)共用[轮径、踏板与车把位置](../../game/engine/vehicles/cycleFit.ts)。玉泉使用[本区装配与远景切换](../../game/areas/yuquan/src/art/vehicles/vehicles.ts)，其余校区用[公共模型](../../game/engine/vehicles/personal.ts) |
+| 追逐未触发或无法旅行 | [事件计时](../../game/gameplay/pursuit.ts) → [玉泉巡逻车](../../game/areas/yuquan/src/simulation/pursuit.ts)或[步行巡逻员](../../game/gameplay/roaming/patrol.js) → [追逐提示](../../game/ui/hud/pursuit.ts)。查本区任务豁免、视线与会话的 `blocked` 回调 |
+| 树位和光照 | [共享植被](../../game/engine/scene/landscape.js)生成普通树。玉泉的[路树与特殊树形](../../game/areas/yuquan/src/art/landscape/trees.ts)、之江的[山林](../../game/areas/zhijiang/src/woods.ts)和[古树](../../game/areas/zhijiang/src/heritage-trees.ts)、海宁的[湖岸林带](../../game/areas/haining/src/groves.js)保留本区布置。室外色调从[昼夜计算](../../game/engine/daylight.ts)跟到[光照](../../game/engine/scene/lighting.ts) |
 | 漫游校区的场景 | [楼内坐标与布局](../../game/engine/scene/rooms.js)、[家具与标牌](../../game/engine/scene/furniture.js)、[行人和路线](../../game/gameplay/roaming/pedestrians.js)、[车流](../../game/gameplay/roaming/traffic.js)。西溪与华家池共用[楼体](../../game/engine/scene/district.js)，并与义乌共用[路面与绿化](../../game/engine/scene/gardens.js) |
-| 舟山、西溪、华家池与义乌的共用行为 | [动作绑定](../../game/ui/roaming/actions.js)调用 [roamingControls](../../game/engine/controls/roaming.ts)，[漫游会话](../../game/ui/roaming/session.js)协调世界手册与活动。[单车](../../game/gameplay/roaming/bikes.js)管理车队与上下车，[行人击退](../../game/gameplay/roaming/knockback.js)处理腾空与落地。海宁也使用共用单车，海宁与之江共用[骑行仪表](../../game/ui/hud/cycle.ts) |
+| 远处细节与拍照 | 舟山、西溪、华家池、义乌和海宁共用[行人面部细节](../../game/engine/avatar/crowd.js)。前四校的[建筑构件](../../game/engine/scene/kit.js)还按镜头和分辨率省去远处过细的窗棂。拍照时模拟暂停，相机仍会变焦，分别看[漫游入口](../../game/ui/roaming/play.js)和[海宁入口](../../game/areas/haining/src/main.js)的取景更新 |
+| 舟山、西溪、华家池与义乌的共用行为 | [动作绑定](../../game/ui/roaming/actions.js)调用 [roamingControls](../../game/engine/controls/roaming.ts)，[漫游会话](../../game/ui/roaming/session.js)协调世界手册与活动。[骑行组件](../../game/gameplay/roaming/bikes.js)管理车队与上下车，[行人击退](../../game/gameplay/roaming/knockback.js)处理腾空与落地。海宁也使用这套车队，海宁与之江共用[骑行仪表](../../game/ui/hud/cycle.ts) |
 | 成绩、纪念卡与拼景 | 本区进度 → [履历](../../game/gameplay/journey.ts) → [拼景条件](../../game/gameplay/postcards.ts) → [拼景面板](../../game/ui/postcards.ts)。任务入口见[七校玩法](../how-to/gameplay.md) |
 
 开发服务下在地址后加 `?inspect`，进入场景后查看 `window.client`。玉泉提供 `profile`、`g`、`rig`、`city`、`mode()` 与 `frameRate()`。舟山、西溪、华家池和义乌提供 `profile`、`session`、`rides`、`missions`、`pos` 与 `patrol`。之江、海宁及生产包没有这个入口。
@@ -107,6 +113,8 @@
 
 **西溪与华家池**　出生锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
 
+华家池步道改线后，[锚点读取](../../game/gameplay/explorer.js)校验原坐标和人物碰撞后的落点。旧版可抵达、新版无法落脚的[和平岛旧岸及桥面](../../game/areas/huajiachi/src/island.js)存点就近移到新桥或步道，保留视角方向。换装和跨校时继续保存原坐标，玩家主动设置新锚点时才替换。未开放水域中的无效点不参与迁移。
+
 **之江**　[zhijiang.journal.1](../../game/areas/zhijiang/src/journal.ts) 保存起点、存点、旧三色编号、校时、骑行、复拍、山居、借版、压印、放映等本区进度。`leaves` 只接收 `sweetgum` 和 `camphor`，不保存笔迹。
 
 - `bookmark` 若因模型艇桌、桥廊栏杆、报摊或树干变化而不再可站，读取时尝试移到旁边的安全点并保留朝向。只有视角 3 接受合法的 [flight](../../game/areas/zhijiang/src/flight.ts) 取景参数，坏取景数据不会抹掉有效的地面存点。
@@ -115,7 +123,7 @@
 
 **义乌**　[起点与护照](../../game/areas/yiwu/README.md#存档兼容)沿用 `yiwu.explorer.3` 的出生点和旧造型，`yiwu.adventure.1` 保存语种、护照、分数与回信。正式成绩和关联回信进入履历，自由练习不影响「四城笔友」。[四城风筝会](../../game/areas/yiwu/src/kiteRules.js)另用 `yiwu.kites.1` 保存 `bridge`、`shore`、`tower` 三处的最高分，每项由五次命中累加，失手得 0，命中一次得 16 至 20 分。读取时只接受可能出现的总分，例如 60 有效、61 无效。达到 48 分才为该处点亮印记。[伙伴同行](../../game/areas/yiwu/src/walkRules.js)用 `yiwu.walks.1` 保存 `pending` 与 `finished`，分别记录三条路线中途和完成时的左右选择。重走时保留上次作品。
 
-**海宁**　[记录簿](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存 `anchor`、`visited`、个人存点 `pin` 和灯影成绩。`best` 依次保存启尔桥、钟楼、惟学书院的最高分。有效成绩为 40 至 100 之间的 4 的倍数，0 表示未完成。仅有效成绩进入履历。湖桥映灯的选孔、播放进度、夜色和机位均不写入。遇到未知版本时拒绝覆盖。
+**海宁**　[记录簿](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存 `anchor`、`visited`、个人存点 `pin` 和灯影成绩。`best` 依次保存启尔桥、钟楼、惟学书院的最高分。有效成绩为 40 至 100 之间的 4 的倍数，0 表示未完成。仅有效成绩进入履历。旧档落在南门新柱脚或灯杆、分类桶上时，[定位函数](../../game/areas/haining/src/ground.js)只在这两片范围内寻找邻近空地。读档和返回时都检查，记录簿保留原坐标。湖桥映灯的选孔、播放进度、夜色和机位均不写入。遇到未知版本时拒绝覆盖。
 
 **玉泉**　[save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。
 

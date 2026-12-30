@@ -56,7 +56,8 @@ export function spawnPlayer():Player{
 }
 export type SolidProp=V3&{kind:'box'|'cone'|'bin'|'ball'|'barrier';vx:number;vy:number;vz:number;home:V2;rot:number;yaw:number;spin:number;radius:number;hit:number;lifted?:boolean;knocked:boolean;course:boolean}
 export type Plane=V3&{vx:number,vy:number,vz:number,life:number,hit:boolean}
-export type Peer=V2&{angle:number,name:string,seed:number,clock:number,panic:number,running:boolean,moving:boolean,talk:number,route:V2[],leg:number,npc:boolean,line?:string}
+export type Peer=V2&{angle:number,name:string,seed:number,clock:number,panic:number,running:boolean,moving:boolean,talk:number,route:V2[],leg:number,npc:boolean,line?:string,
+  reaction?:{kind:'wave'|'hit'|'fall',time:number}}
 export type Traffic=Ride&{urban?:{lane:number,pace:number,cross?:boolean},speed:number,route:V2[],leg:number,pause:number,clock:number}
 export type Patrol=V2&{
   yaw:number,v:number,target:V2[],refresh:number,stuck:number,id:number,

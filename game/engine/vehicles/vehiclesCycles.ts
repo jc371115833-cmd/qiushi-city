@@ -2,6 +2,9 @@ import {
   Rig, Batch, type V, PI, TAU, alloy, amber, black, chrome, cream,
   red, shade, sides, tire, trim, white,
 } from './vehiclesGeometry'
+import { crank, handlebar, wheelRadius } from './cycleFit'
+
+export const cyclePaint = { bike: 0x168ada, scooter: 0x80e1c2, board: 0xff6c28 } as const
 
 function basket(b: Batch, y: number, z: number, w: number, h: number, d: number, color: number) {
   b.box([0, y, z], [w * 1.64, .019, d * 1.65], color, .008)
@@ -59,8 +62,8 @@ function fender(parent: Rig, pos: V, radius: number, w: number, color: number, s
 
 export function bicycle(rig: Rig, paint: number) {
   const b = rig.body
-  const front = rig.joint('steer', [0, 0, .438], .56), f = front.body
-  const r = .331
+  const front = rig.joint('steer', [0, 0, handlebar.bike.pivot], .56), f = front.body
+  const r = wheelRadius.bike
   wheel(rig, true, r, -.532, paint)
   wheel(front, true, r, .094, paint)
   fender(rig, [0, r, -.532], r + .034, .034, paint, -1.78, 1.04)
@@ -99,10 +102,10 @@ export function bicycle(rig: Rig, paint: number) {
     [-.185, .866, .064, .032], [-.096, .87, .036, .026], [-.073, .871, .021, .016]], tire)
   rig.tail.box([0, .585, -.787], [.079, .044, .027], red, .01, [.46, 0, 0])
 
-  const drive = rig.joint('crank', [0, .297, -.065], 1.12)
+  const drive = rig.joint('crank', [0, crank.y, crank.z], 1.12)
   for (const s of sides) {
-    drive.body.rod([s * .111, 0, 0], [s * .111, .166 * s, 0], .015, trim)
-    const pedal = drive.joint('pedal', [s * .163, .166 * s, 0])
+    drive.body.rod([s * .111, 0, 0], [s * .111, crank.radius * s, 0], .015, trim)
+    const pedal = drive.joint('pedal', [s * crank.pedalX, crank.radius * s, 0])
     pedal.body.box([0, 0, 0], [.111, .026, .081], black)
     pedal.body.box([0, 0, -.041], [.084, .013, .005], amber)
   }
@@ -125,8 +128,8 @@ export function bicycle(rig: Rig, paint: number) {
 
 export function scooter(rig: Rig, paint: number) {
   const b = rig.body
-  const front = rig.joint('steer', [0, 0, .462], .51), f = front.body
-  const r = .23, saddle = 0x754736, grip = 0x59382c, accent = shade(paint, .61)
+  const front = rig.joint('steer', [0, 0, handlebar.scooter.pivot], .51), f = front.body
+  const r = wheelRadius.scooter, saddle = 0x754736, grip = 0x59382c, accent = shade(paint, .61)
   wheel(rig, false, r, -.556, paint)
   wheel(front, false, r, .106, paint)
   fender(front, [0, r, .106], r + .058, .075, paint, -1.32, .74)
@@ -218,7 +221,7 @@ export function longboard(rig: Rig, paint: number) {
     b.rod([0, .047, z], [0, .096, z - s * .019], .023, chrome)
     b.rod([-.124, .036, z], [.124, .036, z], .011, alloy)
     for (const x of sides) {
-      const axle = rig.joint('axle', [x * .102, .036, z], .036).body
+      const axle = rig.joint('axle', [x * .102, wheelRadius.board, z], wheelRadius.board).body
       axle.revolve([[-.024, .017], [-.024, .033], [-.021, .036], [.021, .036], [.024, .033], [.024, .017]], paint, 16)
       axle.rod([-.025, 0, 0], [.025, 0, 0], .017, white, 12)
       axle.rod([-.026, 0, 0], [.026, 0, 0], .009, trim, 8)

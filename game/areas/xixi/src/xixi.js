@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { courtFor } from '../../../gameplay/roaming/court.js'
-import { local, random } from '../../../engine/scene/kit.js'
+import { local, random, siteFrame as frame } from '../../../engine/scene/kit.js'
+import { century, centuryDeck, centuryGarden } from './century.js'
 import data from './xixi.json' with { type: 'json' }
 
 // X points east and Z south. Court, ball and spawn share the same frame.
@@ -42,29 +43,6 @@ const granite = 0xb99c89,
   trim = 0xe5decb,
   ink = 0x31373c,
   umber = 0x754442
-
-// Local coordinates are in metres relative to each entrance or wing.
-function frame(kit, x, z, rotation) {
-  const point = (u, v) => local(x, z, rotation, u, v)
-  return {
-    point,
-    block(u, y, v, w, h, d, mat, tint, shadow = true) {
-      const [a, b] = point(u, v)
-      kit.box(a, y, b, w, h, d, mat, rotation, tint, shadow)
-    },
-    solid(u, v, w, d, height) {
-      kit.obstacle(...point(u, v), w, d, rotation, height)
-    },
-    text(label, u, y, v, w, h, style, back = false) {
-      const [a, b] = point(u, v)
-      kit.sign(label, a, y, b, w, h, rotation + (back ? PI : 0), style)
-    },
-    pole(u, y, v, r, base, h, color) {
-      const [a, b] = point(u, v)
-      kit.cylinder(a, y, b, r, base, h, color, 14)
-    },
-  }
-}
 
 // 2019 entrance photograph, looking north from Tianmushan Road.
 // https://commons.wikimedia.org/wiki/File:201907_Gate_of_ZJU_Xixi_Campus.jpg
@@ -152,95 +130,6 @@ function southGate(kit, plant) {
     for (let k = -6; k <= 6; k++)
       block(9.11 * s + k * 0.35, 0.064, 3.1, 0.34, 0.067, 0.41, k % 2 ? 0xe5b43f : ink)
   }
-}
-
-// The two curled zeroes and the open book silhouette are modelled in relief.
-// https://www.zju.edu.cn/2016/1209/c32810a1515540/page.htm
-// Photographs of the sculpture and library: https://www.thepaper.cn/newsDetail_forward_18656595
-function century(kit, plant) {
-  const x = 39.3,
-    z = 294.9
-  const { pole, block, solid, text } = frame(kit, x, z, 0)
-  pole(0, 0.087, 0, 6, 6, 0.125, 0xeaded4)
-  block(0, 0.19, 0, 6.2, 0.14, 4.62, 0xb07c60)
-  block(0, 0.27, 0, 5.92, 0.09, 4.34, 0xe5d1b6)
-  block(0, 0.47, 0, 4.05, 0.34, 2.39, 0x835244)
-  block(0, 1.36, 0, 3.77, 1.53, 2.09, kit.stone, 0x9d513f)
-  solid(0, 0, 4, 2.46, 8)
-  text('世 纪 之 光', 0, 1.68, 1.07, 2.89, 0.44, 'white')
-  text('1897 — 1997', 0, 1.09, 1.07, 1.83, 0.22, 'white')
-  for (let j = 0; j < 86; j++) {
-    const a = (j * PI) / 43
-    if (Math.abs(Math.sin(a)) < 0.25) continue
-    const add = (r, y, scale, color) => plant(x + Math.sin(a) * r, z + Math.cos(a) * r, y, scale, color)
-    add(5.95, 0.42, 0.46, 'green')
-    add(5.78, 0.74, 0.27, j % 3 ? 'amber' : 'red')
-  }
-  const metal = new T.MeshPhongMaterial({
-    color: 0xdfdcd5,
-    specular: 0xeeeeee,
-    envMap: kit.glass.envMap,
-    combine: T.MixOperation,
-    reflectivity: 0.63,
-    shininess: 100,
-  })
-  for (const s of sides) {
-    const curl = new T.TorusGeometry(0.82, 0.435, 12, 44)
-    const p = curl.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i),
-        v = p.getY(i)
-      const tip = Math.pow(Math.max(0, -u / 1.255), 6)
-      p.setXYZ(i, u * (s < 0 ? 1.14 : 1) - tip * 0.58, v * 0.84 + u * 0.13 + tip * 0.41, p.getZ(i) * 1.5)
-    }
-    curl.computeVertexNormals()
-    curl.rotateY(0.25).translate(x + s * 0.28, 4.03 - s * 0.97, z)
-    kit.grouped(curl, metal)
-  }
-  // Curved, tapering silver pages. Elliptic sections follow each centreline.
-  function page(points, widths) {
-    const spine = new T.CatmullRomCurve3(points.map(([u, y, v]) => new T.Vector3(x + u, y, z + v)))
-    const tube = new T.TubeGeometry(spine, 40, 1, 12, false)
-    const p = tube.attributes.position
-    for (let i = 0; i <= 40; i++) {
-      const u = i / 40,
-        c = spine.getPointAt(u)
-      const f = u * (widths.length - 1),
-        n = Math.floor(f)
-      const w = T.MathUtils.lerp(widths[n], widths[n + 1] ?? widths[n], f - n)
-      for (let j = 0; j <= 12; j++) {
-        const k = i * 13 + j
-        p.setXYZ(
-          k,
-          c.x + (p.getX(k) - c.x) * w,
-          c.y + (p.getY(k) - c.y) * w,
-          c.z + (p.getZ(k) - c.z) * w * 1.5,
-        )
-      }
-    }
-    tube.computeVertexNormals()
-    kit.grouped(tube, metal)
-  }
-  page(
-    [
-      [-2.74, 5.92, 0.38],
-      [-1.6, 5.77, 0.4],
-      [0, 6.66, 0],
-      [2.19, 6.83, -0.1],
-      [3.32, 8.03, -0.6],
-    ],
-    [0.03, 0.26, 0.28, 0.44, 0.04],
-  )
-  page(
-    [
-      [-0.45, 5.88, 0.24],
-      [-0.62, 6.71, 0.23],
-      [-1.8, 7.46, 0],
-      [-2.71, 8.24, 0],
-      [-3.06, 9.96, -0.23],
-    ],
-    [0.08, 0.24, 0.26, 0.17, 0.055],
-  )
 }
 
 function academicBuildings(kit, plant) {
@@ -356,7 +245,7 @@ function academicBuildings(kit, plant) {
   portico(122.43, 116.2, m, '教学主楼', 12.8, 5.1, 'tower')
 }
 
-function build(kit) {
+function build(kit, scene) {
   const rand = random(19970503)
   const leaves = {}
   const palette = {
@@ -371,7 +260,7 @@ function build(kit) {
     kit.grouped(g.scale(1, 0.73 + rand() * 0.26, 1).translate(x, y, z), mat)
   }
   southGate(kit, plant)
-  century(kit, plant)
+  century(kit, scene)
   academicBuildings(kit, plant)
 }
 
@@ -385,11 +274,14 @@ export const xixi = {
     stonework: 0xdfccb0,
     libraryPlate: 0x244b51,
   },
-  garden: { seed: 409, attempts: 1700, autumn: 0.17 },
+  garden: { seed: 409, attempts: 1700, autumn: 0.17, landmarkTrees: centuryGarden },
   name: '西溪校区',
   data,
   stops,
   build,
   clearings,
-  decks: [{ center: local(45, 369, 0.059, 0, 2.06), w: 41.5, d: 29.9, y: 0.055, angle: 0.059 }],
+  decks: [
+    centuryDeck,
+    { center: local(45, 369, 0.059, 0, 2.06), w: 41.5, d: 29.9, y: 0.055, angle: 0.059 },
+  ],
 }

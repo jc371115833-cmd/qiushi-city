@@ -1,6 +1,6 @@
 import {
   Rig, type V, PI, alloy, amber, black, chrome, cream, dark, glass, mix, red, shade, sides, trim, white,
-} from './vehiclesGeometry'
+} from '../../../../../engine/vehicles/vehiclesGeometry'
 import { carWheel, steering, wingMirror } from './vehiclesUtility'
 import { wiperPair } from './wipers'
 

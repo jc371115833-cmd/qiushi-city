@@ -1,11 +1,11 @@
 import { bindPlayKeys, gameKey } from '../../platform/gameKeys'
 import { keyAction, keyLabel, mountShortcut, onControlChange, skipShortcut, type ControlScheme, type GameAction } from '../controls'
 
-type Command = GameAction | 'boost' | 'challenge' | 'wave' | 'kick' | 'leftRoom' | 'rightRoom' | 'selfie'
+type Command = GameAction | 'boost' | 'challenge' | 'leftRoom' | 'rightRoom' | 'selfie'
 type Handlers = Partial<Record<Command, () => unknown>>
 
 const special: Partial<Record<string, Command>> = {
-  KeyX: 'boost', KeyQ: 'challenge', KeyG: 'wave', KeyL: 'kick',
+  KeyX: 'boost', KeyQ: 'challenge',
   Digit4: 'leftRoom', Digit5: 'rightRoom', Digit6: 'selfie',
 }
 

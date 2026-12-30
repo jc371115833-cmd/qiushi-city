@@ -2,7 +2,8 @@ import {gauge,movementTip,updateClock} from '../../../../ui/hud/shell'
 import {taskProgress,taskContent,taskShortcut} from '../../../../ui/hud/directions'
 import {interactionMarkup} from '../../../../ui/hud/interaction'
 import {bindToolbar} from '../../../../ui/hud/toolbar'
-import {keyLabel} from '../../../../engine/controls'
+import {keyLabel,getControlScheme,onControlChange} from '../../../../engine/controls'
+import {mountGestures} from '../../../../ui/hud/gestures'
 import {viewport} from '../../../../platform/viewport'
 import {theatrePlan} from './map/theatreMap'
 import {insideTheatre,onStage,bowlStart,stairU,stairD,upperEnd} from '../world/buildings/theatre'
@@ -94,10 +95,20 @@ export class Hud{
   private nextSmall=0
   private clock=0
   private toolbar=bindToolbar(el('hud'))
+  private gestures=mountGestures(el('social'),kind=>this.g.perform(kind,this.rig.yaw))
   private touchLabels=''
   private oldMode=''
   private rideAt=-100
-  constructor(public g:Game,public rig:CameraRig,public map:Cartography){}
+  constructor(public g:Game,public rig:CameraRig,public map:Cartography){
+    const wave=el('social').querySelector<HTMLButtonElement>('[data-gesture=wave]')!
+    const refresh=()=>{
+      const key=getControlScheme()==='legacy'?'Shift+G':'G'
+      wave.querySelector('kbd')!.textContent=key
+      wave.title='招呼（'+key+'）'
+    }
+    refresh()
+    onControlChange(refresh)
+  }
   event(e:Event){
     switch(e.type){
       case 'place':{
@@ -138,6 +149,7 @@ export class Hud{
     this.clock=t
     const g=this.g,p=g.p
     const greeting=!!g.active?.meetup?.greeting
+    this.gestures(g.canGesture)
     el('hud').classList.toggle('greeting',greeting)
     if(greeting)return this.toolbar.close()
     this.map.small(t,yaw)

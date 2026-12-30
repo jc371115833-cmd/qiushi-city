@@ -94,7 +94,7 @@ function lakeSurface(lake, mobile) {
 
 // Grey granite in staggered courses. Share the already loaded concrete
 // normal and roughness maps without baking a second set of image files.
-function bridgeDeck(concrete) {
+function granite(concrete) {
   const deck = concrete.clone(), rand = random(206)
   deck.map = tile(canvasMap(512, 512, (g, w, h) => {
     const data = g.createImageData(w, h)
@@ -137,13 +137,13 @@ function finish(v, batch, material) {
   const pos = new Float32Array(indices.length * 9)
   const tint = material.vertexColors, attrs = new Float32Array(indices.length * (tint ? 9 : 6))
   const color = new T.Color()
+  const scale = ({ grass: 6.4, lawn: 6.4, brick: 1.83, gateBrick: 1.83, plaza: 7.2 / metres })[kind] ?? 3.5 / metres
   let p = 0, a = 0
   for (const j of indices) {
     const x1 = v[j + 5] - v[j], y1 = v[j + 6] - v[j + 1], z1 = v[j + 7] - v[j + 2]
     const x2 = v[j + 10] - v[j], y2 = v[j + 11] - v[j + 1], z2 = v[j + 12] - v[j + 2]
     const nx = Math.abs(y1 * z2 - z1 * y2), ny = Math.abs(x1 * z2 - z1 * x2), nz = Math.abs(x1 * y2 - y1 * x2)
     const horizontal = ny > nx && ny > nz
-    const scale = kind === 'grass' ? 6.4 : kind === 'brick' ? 1.83 : 3.5 / metres
     for (let k = j; k < j + 15; k += 5) {
       pos[p++] = v[k]
       pos[p++] = v[k + 1]
@@ -166,7 +166,7 @@ function finish(v, batch, material) {
   geometry.computeBoundingSphere()
   const mesh = new T.Mesh(geometry, material)
   mesh.receiveShadow = true
-  mesh.castShadow = !batch.fine && !['grass', 'water', 'paving', 'road', 'glass', 'lantern'].includes(kind)
+  mesh.castShadow = !batch.fine && !['grass', 'lawn', 'plaza', 'water', 'paving', 'road', 'glass', 'lantern'].includes(kind)
   return mesh
 }
 
@@ -177,11 +177,12 @@ const lakeKinds = Object.fromEntries(Object.entries(lakeFinish).map(([name, id])
 function materialName(id, colour, group, road) {
   if (lakeKinds[id]) return lakeKinds[id]
   if (id === 4) return 'water'
-  if (id === 1) return 'brick'
-  if (id === 3) return 'grass'
+  if (id === 1) return group === '南门' ? 'gateBrick' : 'brick'
+  if (id === 3) return colour === 0x89a44b ? 'lawn' : 'grass'
+  if (group === '南门' && !id) return 'gateStone'
   if (id === 6 || colour === 0x344c59) return 'glass'
   if (id === 8) return 'paving'
-  if (id === 9) return 'concrete'
+  if (id === 9) return group === 'SouthGate' ? 'plaza' : 'concrete'
   if (id === 10) return 'bulb'
   if (road && id === 2) return 'road'
   if (road && colour === 0xccc2b1) return group === 'Kerb' ? 'concrete' : 'paving'
@@ -218,9 +219,13 @@ export async function landscape(scene, model, mobile) {
   const sky = sceneryTexture('sky'), dusk = sceneryTexture('dusk')
   sky.mapping = dusk.mapping = T.EquirectangularReflectionMapping
   const glass = new T.MeshPhongMaterial({ ...common, color: 0x617888, envMap: sky, reflectivity: 0.54, combine: T.MixOperation })
+  const deck = granite(concrete), grass = tile(sceneryTexture('leafy_grass'))
+  const brick = new T.MeshLambertMaterial({ ...common, map: tile(sceneryTexture('red_brick')), color: 0xf3c5ac })
+  const gateBrick = brick.clone()
+  gateBrick.emissiveMap = brick.map
   const surfaces = {
-    road, paving, concrete, glass,
-    deck: bridgeDeck(concrete),
+    road, paving, concrete, glass, deck, plaza: deck,
+    gateStone: new T.MeshLambertMaterial({ ...common, vertexColors: true }),
     trim: new T.MeshLambertMaterial({ ...common, vertexColors: true }),
     vault: new T.MeshLambertMaterial({ ...common, color: 0xd8c9b5, emissiveMap: vaultGlow() }),
     dial: new T.MeshLambertMaterial({ ...common, color: 0x1e2d39 }),
@@ -228,8 +233,9 @@ export async function landscape(scene, model, mobile) {
     tower: new T.MeshLambertMaterial({ ...common, color: 0xede0c7 }),
     lantern: new T.MeshBasicMaterial({ ...common, color: 0xffdf9f }),
     bulb: new T.MeshLambertMaterial({ ...common, color: 0xffedbe }),
-    brick: new T.MeshLambertMaterial({ ...common, map: tile(sceneryTexture('red_brick')), color: 0xf3c5ac }),
-    grass: new T.MeshLambertMaterial({ ...common, map: tile(sceneryTexture('leafy_grass')), color: 0xfff9dc }),
+    brick, gateBrick,
+    grass: new T.MeshLambertMaterial({ ...common, map: grass, color: 0xc3ecac }),
+    lawn: new T.MeshLambertMaterial({ ...common, map: grass, color: 0xadf5bb }),
     solid: new T.MeshLambertMaterial({ ...common, vertexColors: true }),
     water: new T.MeshPhongMaterial({ ...common, color: 0x488d96, envMap: sky, reflectivity: 0.26, combine: T.MixOperation }),
   }
@@ -249,7 +255,7 @@ export async function landscape(scene, model, mobile) {
   const trailLights = model.lamps.map(([x, z, h]) => ({
     x: x * metres, y: h * metres, z: z * metres, base: 0.28, size: 3.8, diameter: 8,
   }))
-  const kit = { glass, colliders: [], trailLights }
+  const kit = { glass, mobile, colliders: [], trailLights }
   const local = new T.Vector3(), moonlight = new T.Color()
   // The same continuously changing sky weights drive local reflections,
   // façades and bridge lamps. The lantern puzzle keeps its unlit arches.
@@ -271,6 +277,8 @@ export async function landscape(scene, model, mobile) {
       lightSurface(glass, 0x624020, 0xc58744, light)
       lightSurface(surfaces.bulb, 0xffbd5d, 0xffbd5d, light)
       lightSurface(surfaces.tower, 0x4a341d, 0x936335, light)
+      lightSurface(surfaces.gateStone, 0x44311f, 0x715733, light)
+      lightSurface(gateBrick, 0x714737, 0xa3694a, light)
       if (screening) {
         surfaces.trim.emissive.set(0x342d42)
         surfaces.vault.emissive.set(0x50496a)
@@ -282,7 +290,12 @@ export async function landscape(scene, model, mobile) {
       surfaces.indices.color.set(day.isNight ? 0x1e2d39 : 0xede0c7)
       surfaces.lantern.visible = day.isNight || day.evening
       lake.update(time, scene.background, light, sun)
-      road.roughness = surfaces.deck.roughness = kit.roadWet?.value ? 0.42 : 1
+      // These multipliers act on the maps' green channel (median 0.52
+      // for asphalt, 0.69 for concrete). Keep dry paving matte in grazing
+      // moonlight. Wet roads and stone still catch a sharp reflection.
+      const wet = kit.roadWet?.value
+      road.roughness = wet ? 0.42 : 1 + 0.78 * light.night
+      deck.roughness = wet ? 0.42 : 1 + 0.28 * light.night
     },
   }
 }

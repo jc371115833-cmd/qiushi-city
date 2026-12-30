@@ -15,6 +15,7 @@ const slots = ['gate', 'east', 'crossing', 'bridge', 'campus']
 // Keep the five survey buttons unchanged. Named compositions also allow
 // the title and courtyard framing to be recorded again for the gallery.
 const gallery = new Map([
+  ['entrance', [[307, 574, 1.48], [307, 548, 0.38]]],
   ['shore', [[251, 341, 12.8], [351, 290, 5]]],
   ['college', [[468, 298, 6.8], [455, 286, 2.35]]],
   ['lake', [[249, 318, 9], [340, 323, 5]]],

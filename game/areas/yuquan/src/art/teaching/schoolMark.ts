@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {canvasMap} from '../core/mesh'
-import inscription from '../../data/inscription.json'
+import {drawInscription} from '../../../../../engine/scene/inscription'
 import type {Front} from '../core/front'
 
 // The stone lettering and the main gate use the same four outline paths.
@@ -10,11 +10,7 @@ export function stoneInscription(root:T.Group,f:Front,u:number,y:number,d:number
   const map=canvasMap(W,H,c=>{
     const draw=(color:string,dx:number,dy:number)=>{
       c.save();c.translate(dx,dy);c.fillStyle=c.strokeStyle=color
-      inscription.forEach(({d,bounds:[x0,y0,x1,y1]},i)=>{
-        const scale=183/Math.max(x1-x0,y1-y0)
-        c.save();c.translate(439+316*i,126);c.scale(scale,-scale);c.translate(-(x0+x1)/2,-(y0+y1)/2)
-        c.fill(new Path2D(d));c.restore()
-      })
+      drawInscription(c,439,126,183,316)
       c.translate(132,128)
       for(const r of [112,102,75]){
         c.lineWidth=r===112?5:3;c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke()

@@ -1,4 +1,5 @@
-import { Color, FogExp2, MathUtils, Vector3 } from 'three'
+import { lightCampus } from '../../engine/scene/lighting.ts'
+import { FogExp2, MathUtils, Vector3 } from 'three'
 import { advanceHour, daylight, displayHour, phaseAt, phaseHour, phaseIcon, placeSun } from '../../engine/daylight.ts'
 import { createNight, moon, skyBearing, skyBlend } from '../../engine/scene/night.js'
 import { graphics } from '../../platform/graphics.ts'
@@ -8,17 +9,6 @@ import { daytimeName } from '../worldEnglish'
 import { $, icon, notify } from './widgets.js'
 
 const next = { day: 'dusk', dusk: 'night', night: 'day' }
-const colors = (...values) => values.map(value => new Color(value))
-const direct = colors(0xfff0da, 0xffad6a, 0xadcaff)
-const diffuse = colors(0xe1efff, 0xffdfd5, 0xabcaff)
-const ground = colors(0xaca199, 0x967970, 0x9985b4)
-const horizon = colors(0xc3d8e5, 0xe9b594, 0x425b82)
-const [warm, rain, mist, clouds, amber, haze] = colors(0xc1b391, 0xa8becb, 0xe8eee8, 0x9eb6c1, 0xffc88c, 0xf8deba)
-
-function mix(color, [day, dusk, night], light) {
-  return color.copy(day).lerp(dusk, light.dusk / (light.day + light.dusk || 1)).lerp(night, light.night)
-}
-
 /** A scripted night changes the scene only. Save the underlying campus clock. */
 export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile, onNight, language }) {
   const night = createNight(scene, kit)
@@ -53,7 +43,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     oldHour = t
     oldWeather = forecast
     light = daylight(t, forecast)
-    const { day, dusk: evening, night: dark, cover, autumn } = light
+    const { day, dusk: evening, night: dark } = light
     const sunset = evening > day
     scene.background = kit.glass.envMap = sunset ? dusk : sky
     kit.glass.emissive.setHex(0x623411).multiplyScalar(evening)
@@ -65,18 +55,8 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     // The painted panoramas face a different axis to Yuquan's procedural
     // sky. Keep this bearing and align the shadows with the painted moon.
     direction.set(1.45 * light.east, light.elevation, .535).normalize().lerp(moon, dark).normalize()
-    sun.intensity = (2.84 * day + 2.5 * evening + .78 * dark) * light.direct
-    ambient.intensity = (1.49 * day + 1.28 * evening + 1.02 * dark) * light.diffuse
-    mix(sun.color, direct, light).lerp(amber, .37 * autumn)
-    mix(ambient.color, diffuse, light)
-    mix(ambient.groundColor, ground, light).lerp(clouds, cover * (1 - dark))
-    if (high) {
-      sun.intensity *= 1 + .065 * (1 - dark)
-      ambient.intensity *= 1 - .03 * (1 - dark)
-      ambient.groundColor.lerp(warm, .26 * (1 - dark))
-    }
+    lightCampus(sun, ambient, fog.color, light, forecast, high)
     kit.glass.reflectivity = high ? .41 - .09 * dark : .28
-    mix(fog.color, horizon, light).lerp(forecast === 'rain' ? rain : mist, light.haze).lerp(haze, .36 * autumn)
     density = fog.density = .00146 * day + .00185 * evening + .0021 * dark
     const current = phaseAt(t)
     if (phase !== current) {

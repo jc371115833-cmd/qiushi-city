@@ -20,6 +20,24 @@ export function outfitDraft(profile) {
   }
 }
 
+// A shoreline update can strand a saved start, even on nominally dry land:
+// a railing can push the player's footprint into the water. Only campuses
+// that supply a migration need the extra collision check.
+export function resolveAnchor(p, { permitted, recoverAnchor }, ground, lookout) {
+  if (!p || ![p.x, p.y, p.z, p.yaw].every(Number.isFinite) || typeof p.name !== 'string') return null
+  if (p.deck !== undefined && typeof p.deck !== 'boolean') return null
+  if (p.deck) return permitted(p.x, p.z) && lookout?.valid(p) ? p : null
+  function safe(point) {
+    if (!point || !permitted(point.x, point.z)) return false
+    if (!recoverAnchor) return true
+    const landed = ground(point)
+    return permitted(landed.x, landed.z)
+  }
+  if (safe(p)) return p
+  const next = recoverAnchor?.(p)
+  return safe(next) ? next : null
+}
+
 export function openExplorer(area, get = readLocal, set = writeLocal) {
   const slot = openSlot(area + '.explorer.3', get, set)
   let profile = {}

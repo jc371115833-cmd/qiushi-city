@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {Art,painted,pi} from './art'
 import {benches,buildings,clock,ground,lamps,librarySteps,random,riverside,roads,
-  roadside,stairs,terrace,terrain,track,trees,walks,type Point} from './campus'
+  stairs,terrace,terrain,track,trees,walks,type Point} from './campus'
+import {buildWoods} from './woods'
 import {waterfront} from './waterfront'
 import {riverSurface} from './river-surface'
 import {oval} from './track'
@@ -80,109 +81,6 @@ function groundMesh(a:Art,mobile:boolean){
     const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true
     a.scene.add(mesh)
   }
-}
-
-function woods(a:Art){
-  const rand=random(72)
-  // Draw leaf clusters with transparent gaps, crossed in three dimensions.
-  const leaf=painted(256,256,c=>{
-    for(let j=0;j<64;j++){
-      const t=rand()*2*pi,r=Math.sqrt(rand())*89
-      const x=128+Math.sin(t)*r,y=128+Math.cos(t)*r
-      for(let i=0;i<35;i++){
-        const u=x+(rand()-.5)*46,v=y+(rand()-.5)*43
-        const l=Math.floor(38+rand()*39-v*.083)
-        c.fillStyle='hsl(60,12%,'+l+'%)'
-        c.beginPath();c.ellipse(u,v,2+rand()*4,3+rand()*6,rand()*pi,0,pi*2);c.fill()
-      }
-    }
-  })
-  const canopy=new T.MeshLambertMaterial({map:leaf,side:T.DoubleSide,alphaTest:.4})
-  const colors=['#80aa4e','#63934d','#adc867','#448756','#87b65f','#ffd854','#ff9840','#f4c536']
-  const tree=(x:number,z:number,s:number,far=false)=>{
-    const y=terrain(x,z)-.23
-    const tint=colors[Math.floor(rand()*colors.length)]
-    // The distant ridge is steeper than the two-metre terrain grid.
-    const root=far?2.6:0
-    a.part('stem',x,y+3.75*s-root/2,z,s*.58,7.65*s+root,s*.58,'#e8ceb0',a.bark)
-    if(far){
-      const color=['#608849','#51864e','#346138','#78a846'][Math.floor(rand()*4)]
-      for(let j=0;j<4;j++){
-        const rot=new T.Quaternion().setFromEuler(new T.Euler(-.13,j*pi/4,tint==='#80aa4e'?.13:-.15,'YXZ'))
-        a.part('leaf',x,y+s*6,z,s*10,s*13,1,color,canopy,rot)
-      }
-      return
-    }
-    for(let k=0;k<5;k++){
-      const t=2*pi*k/5+x
-      const r=k===4?0:(1.86+rand()*1.05)*s
-      const u=x+Math.sin(t)*r,v=z+Math.cos(t)*r,h=y+s*(k===4?10.5:6+rand()*2.2)
-      a.rod([x,y+3.3*s,z],[u,h,v],s*.33,'#c4ab83',a.bark,true)
-      const size=(4.8+rand()*1.9)*s
-      const tone=new T.Color(tint).multiplyScalar(k===4?1.7:.85+rand()*.61)
-      for(let j=0;j<7;j++){
-        const rot=new T.Quaternion().setFromEuler(new T.Euler(j>=5?-pi/2+rand()*.6:rand()-.45,j*1.04+t,.36-rand()*.74,'YXZ'))
-        const hue=tone.clone().multiplyScalar(j>3?.96:1.42)
-        a.part('leaf',u+(rand()-.5)*s,h+(rand()-.4)*s,v+(rand()-.5)*s,
-          size*1.24,size,1,'#'+hue.getHexString(),canopy,rot)
-      }
-    }
-    for(let j=0;j<3;j++){
-      const u=x+(rand()-.5)*2,v=z+(rand()-.5)*1.9
-      const height=terrain(u,v)+.22
-      a.part('rock',u,height,v,.86,.55,.76,'#4d742f')
-      for(let j=0;j<3;j++)a.part('leaf',u,height,v,1.62,1.48,1,'#7aa93e',canopy,j*pi/3+x)
-    }
-  }
-  for(const p of trees)tree(p.x,p.z,p.size)
-  for(const x of [-35.1,-33.4,-13.5,-11.4])tree(x,207.5,1.46)
-  for(let j=0;j<66;j++){
-    const t=j*pi/33,x=316+Math.cos(t)*30.7,z=55+Math.sin(t)*52.4
-    if(Math.abs(z-55)<8)continue
-    tree(x,z,1.15+rand()*.66)
-    for(let k=0;k<7;k++){
-      const u=x+(rand()-.5)*4,v=z+(rand()-.5)*4,h=13+rand()*2
-      for(let j=0;j<3;j++)a.part('leaf',u,h,v,5,4,1,['#4e995e','#7eaa5a','#a5be44'][k%3],canopy,j*pi/3+x)
-    }
-  }
-  for(let i=0;i<620;i++){
-    const x=rand()*1180-620,z=-160-rand()*100+Math.sin(x*.02)*19
-    tree(x,z,1.2+rand()*1.8,true)
-  }
-  for(let i=0;i<84;i++){
-    const x=-569+i*13+rand()*5
-    const z=roadside(x).z-11
-    if(Math.abs(x+23)<17||Math.abs(x+412)<20||Math.abs(x-158)<29)continue
-    tree(x,z,.62+rand()*.34)
-  }
-  // Trees along the river road frame the view between the two shoulders.
-  // Keep the centre clear and the groves beyond the campus boundary.
-  for(let i=0;i<28;i++){
-    const x=139+i*2.7,z=roadside(x).z-16-rand()*4
-    if(x<163||x>191)tree(x,z,.48+rand()*.32)
-  }
-  const flowers=random(141)
-  for(let i=0;i<95;i++){
-    const x=148+flowers()*20,z=160.35+flowers()*1.97,y=terrain(x,z)
-    const s=.34+flowers()*.35
-    a.part('rock',x,y+s*.42,z,s*1.94,s*1.95,s*1.84,i%2?'#487133':'#7c923f')
-    for(let j=0;j<3;j++)a.part('rock',x+flowers()*.36,y+s*1.27,z+flowers()*.35,.194,.14,.198,
-      ['#fff0cc','#e38744','#e3ba3d','#f4d2bd'][i%4])
-  }
-  for(let i=0;i<85;i++)tree(-558+rand()*158,15+rand()*31,.56+rand()*.84,true)
-  for(const s of [-1,1]){
-    for(let i=0;i<120;i++)tree((s===1?485:-564)+s*rand()*40,rand()*410-196,1.2+rand(),true)
-    const x=82+s*7.9
-    a.part('post',x,16.21,83,5.6,.43,5.6,'#d4c59f',a.stone)
-    a.part('post',x,16.44,83,5.1,.1,5.1,'#426427')
-    for(let i=0;i<170;i++){
-      const v=rand()*pi*2,r=Math.sqrt(rand())*2.38
-      const u=x+Math.sin(v)*r,z=83+Math.cos(v)*r
-      a.part('rock',u,16.49+rand()*.29,z,.34,.26,.32,
-        ['#fe6940','#c92e2d','#ffbe3e','#f6e6cc','#f59849'][i%5])
-    }
-  }
-  return canopy
 }
 
 function water(a:Art,mobile:boolean){
@@ -351,12 +249,12 @@ function sports(a:Art){
     for(let i=1;i<=6;i++)c.fillText(String(i),708,465+i*14)
   }))
 }
-export function landscape(a:Art,mobile:boolean){
+export function landscape(a:Art,mobile:boolean,camera:T.PerspectiveCamera){
   groundMesh(a,mobile)
-  const canopy=woods(a),season=heritageTrees(a,canopy)
+  const {canopy,update}=buildWoods(a,painted),season=heritageTrees(a,canopy)
   details(a);sports(a);bridgeGallery(a)
   const surface=water(a,mobile),traffic=waterfront(a,canopy)
   return (time:number,dusk:number,night:number,climate:string,boats?:Point[])=>{
-    season(climate);surface(time,dusk,night);traffic(time,climate,boats)
+    update(time,camera);season(climate);surface(time,dusk,night);traffic(time,climate,boats)
   }
 }

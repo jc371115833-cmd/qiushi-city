@@ -1,3 +1,4 @@
+import { buildSouthGate, gateLamps, southGate } from './southGate.js'
 import { buildBridge, lakeFinish } from './bridge.js'
 import { buildGround, surfaceSamples } from './ground.js'
 export { archCentres, bridgeHeight } from './bridge.js'
@@ -195,16 +196,8 @@ export function buildCampus() {
   box(307, 266, 4.4, 12.01, 0, 0.289, stone, lakeFinish.deck)
   box(307, 380, 4.4, 16.01, 0, 0.289, stone, lakeFinish.deck)
   buildBridge(q, box)
-  group('南门', 307, 548, 7, '五跨拱门与南北景观轴。中间拱门较宽，浅色石材包边。')
-  for (let i = -2; i <= 2; i++) {
-    let x = 307 + i * 6.35,
-      r = i === 0 ? 2.78 : 2.34
-    arch(x, 548, 0, r, 1.46, 5.38, 2.8, brick)
-    for (let s of [-1, 1])
-      box(x + (s * (3.175 + r + 0.32)) / 2, 548, 3.175 - r - 0.32, 2.798, 0, 5.38, brick, 1)
-  }
-  box(307, 548, 33.6, 3.7, 5.37, 0.42, cream)
-  box(307, 548, 34, 4, 5.79, 0.16, tile)
+  group('南门', southGate.x, southGate.z, 5.85, '五孔拱门由中间向两边逐级降低，浅石双柱托起四字门楣。')
+  buildSouthGate({ box, disc, q })
 
   function hall(x, z, w, l, f = 4, kind = 0) {
     let h = f * 1.91 + 0.28,
@@ -961,6 +954,7 @@ export function buildCampus() {
     box(377, 315.04 + i * 0.23, 5.2 + i * 0.18, 0.24, 0.064, 0.111 - i * 0.036, stone)
 
   group('Street_Furniture')
+  gateLamps({ box, disc, lamps })
   function seat(x, z) {
     for (let i = 0; i < 5; i++) box(x, z + i * 0.063, 1.14, 0.054, 0.285, 0.036, oak)
     for (let t of [-1, 1]) {
@@ -984,39 +978,6 @@ export function buildCampus() {
         disc(x + 0.34 * t, z, 0.207, 0.207, 3.24, 0.145, metal, 0.11, 8)
       }
     }
-  group('Gate_Trim')
-  for (let t of [-1, 1]) {
-    for (let j = 0; j < 6; j++) {
-      let x = 307 + (j - 2.5) * 6.35,
-        z = 548 + t * 1.57
-      for (let s of [-1, 1]) {
-        let X = x + s * 0.317
-        box(X, z, 0.574, 0.61, 0, 0.645, stone)
-        disc(X, z, 0.243, 0.243, 0.645, 4.38, cream, 0.84, 16)
-        for (let h of [0.66, 0.77, 4.87, 5.02]) disc(X, z, 0.28, 0.28, h, 0.11, stone, 1, 16)
-        box(X, z, 0.56, 0.56, 5.13, 0.26, cream)
-      }
-    }
-    for (let i = -2; i <= 2; i++) {
-      let x = 307 + i * 6.35,
-        r = i === 0 ? 2.78 : 2.34,
-        z = 548 + t * 1.443
-      for (let j = 0; j < 30; j++) {
-        let a = (P * j) / 30,
-          b = (P * (j + 1)) / 30
-        beam(
-          [x + (r + 0.07) * C(a), 1.46 + (r + 0.07) * S(a), z],
-          [x + (r + 0.07) * C(b), 1.46 + (r + 0.07) * S(b), z],
-          0.141,
-          cream,
-        )
-      }
-      for (let s of [-1, 1]) box(x + s * (r + 0.076), z, 0.15, 0.17, 0, 1.5, cream)
-      box(x, z, 0.35, 0.26, r + 1.5, 0.43, cream)
-    }
-    for (let j = -36; j <= 36; j++) box(307 + j * 0.45, 548 + t * 1.56, 0.18, 0.34, 5.48, 0.24, cream)
-    box(307, 548 + t * 1.6, 33.9, 0.44, 5.38, 0.105, stone)
-  }
 
   for (let [i, g] of groups.entries())
     if (g.name === '钟楼' || g.name === 'Clock_Dress') {
@@ -1272,21 +1233,12 @@ export function buildCampus() {
     }
   group('SouthGate')
   flat(307, 547, 34, 21, 0.034, stone)
-  flat(307, 556, 25, 4, 0.036, stone)
-  strip(
-    [
-      [307, 534.7],
-      [307, 554],
-      [307, 556],
-    ],
-    4.38,
-    0.064,
-    road,
-    2,
-  )
-  for (let d of [-1, 1]) line(307 + d * 2, 538, 307 + d * 2, 553, 0.079, white, 0.074)
+  // The central opening faces a stone apron. Leave the two dark lanes
+  // beside it. Their bends run into the existing divided road further south.
+  flat(307, 548.7, 9.83, 26.8, 0.075, stone, 9)
+  for (const side of [-1, 1]) line(307 + side * 4.85, 536, 307 + side * 4.85, 562.1, 0.13, 0xb7afa5, 0.079)
   for (let s of [-1, 1]) {
-    let x = 307 + s * 6.35
+    let x = 307 + s * 7.02
     let lane = Array.from({ length: 51 }, (_, j) => [x + s * 9 * (j / 50) ** 2, 555 + j])
     lane.unshift([x, 534.7], [x, 551])
     strip(lane, 4.12, 0.065, road, 2)
@@ -1294,16 +1246,10 @@ export function buildCampus() {
       strip(lane.slice(d === -s ? 13 : 1), 0.079, 0.073, white, 0, 1.84 * d)
       line(x + d * 1.84, 538, x + d * 1.84, 551, 0.079, white, 0.073)
     }
-    let fan = Array.from({ length: 25 }, (_, j) => [
-      307 + s * (0.91 + (5.64 * (1 - C((j * P) / 24))) / 2),
-      552 + j * 0.56,
-    ])
-    strip(fan, 2.62, 0.067 + s * 0.0006, road, 2)
-    strip(fan.slice(10), 0.074, 0.075, white, 0, -s * 1.18)
     strip(
       [
-        [307 + s * 12.7, 536],
-        [307 + s * 12.7, 551],
+        [307 + s * 12.83, 536],
+        [307 + s * 12.83, 551],
         [307 + s * 12, 555],
         ...lane.slice(4).map(([a, b]) => [a + s * 3.33, b]),
       ],
@@ -1311,13 +1257,15 @@ export function buildCampus() {
       0.061,
       stone,
     )
-    strip(lane.slice(13), 0.32, 0.062, stone, 0, -s * 2.18)
+    strip(lane.slice(6), 0.32, 0.068, stone, 0, -s * 2.18)
   }
   for (let j = 0; j < 47; j++) {
-    let edge = (s, t) => [307 + s * Math.min(1.6 + t * 1.14, 4.05 + 9 * ((t + 3) / 50) ** 2), 0.039, 558 + t]
+    let edge = (s, t) => [307 + s * 4.89 + 9 * ((t + 3) / 50) ** 2, 0.039, 558 + t]
     q(edge(-1, j), edge(1, j), edge(1, j + 1), edge(-1, j + 1), 0x89a44b, 3)
   }
-  for (let s of [-1, 1]) line(307 + s * 4.35, 566, 307 - s * 9.73, 596, 0.92, stone, 0.046 + s * 0.001)
+  // Join both ends of the diagonal walks to hard paving instead of
+  // leaving short grass gaps at the forecourt and southern cross road.
+  for (let s of [-1, 1]) line(307 + s * 4.37, 561.8, 307 - s * 9.73, 597.4, 0.92, stone, 0.046 + s * 0.001)
   flat(307, 601, 31, 8, 0.054, road, 2)
   group('Paths')
   function ramp(z, Z, y, Y) {

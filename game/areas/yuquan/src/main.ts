@@ -410,6 +410,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='mount')g.toggleRide()
     else if(name==='interact')g.interact()
     else if(name==='wings')g.toggleWings()
+    else if(name==='wave'||name==='punch'||name==='kick')g.perform(name,rig.yaw)
     else if(name==='perspective'||/^view[012]$/.test(name)){
       const camera=name==='perspective'?(cameraModes[g.cameraMode]+1)%3:Number(name.slice(-1))
       g.cameraMode=cameraModes[camera]
@@ -478,7 +479,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     rcStreet?.update(g,now)
     actors.root.visible=!curtain&&!g.concert
     life.update(now,(playing||life.open)&&!el('hud').hidden)
-    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait)
+    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait,frozen?0:dt)
     fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.swim||!!g.seminar.round,rig.yaw)
     sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw,skyWeather)
     if(live==='camera')photo.view()

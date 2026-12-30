@@ -19,11 +19,12 @@ import { dress } from '../../engine/avatar/appearance.js'
 import { loadPortraits } from '../../engine/avatar/faces.js'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from './spawn.js'
-import { transport } from './ride.js'
+import { rideId, rideSymbol, transport } from './ride.js'
 import { grandTourers } from '../../engine/vehicles/drivetrain.js'
 import { sceneryReady, sceneryTexture } from '../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../platform/viewport.ts'
 import { makeKit } from '../../engine/scene/kit.js'
+import { resolveAnchor } from '../../gameplay/explorer.js'
 import { openProfile } from '../../gameplay/profile.ts'
 import { createPatrol } from '../../gameplay/roaming/patrol.js'
 import { campusSession } from './session.js'
@@ -104,7 +105,7 @@ export async function playRoaming(campus) {
     let patrol, social,
       spawn,
       lastDrag = 0
-    kit.finish()
+    const updateFacades = kit.finish()
     const interiors = createInteriors(scene, kit, entries, roomModel)
     const velocity = new T.Vector2(),
       desired = new T.Vector2()
@@ -288,6 +289,10 @@ export async function playRoaming(campus) {
         }),
       },
     }, atlas)
+    function landAt(p) {
+      const point = new T.Vector3(p.x, surfaceHeight(p.x, p.z, p.y) + .005, p.z)
+      return moveWithCollisions(point, 0, 0, kit.colliders)
+    }
     function setPosition(p) {
       clearTraveller()
       room = near = null
@@ -296,17 +301,17 @@ export async function playRoaming(campus) {
       views.anchor?.(point, p)
       setView(point)
       tight = 0
-      pos.set(p.x, deck ? lookout.height : surfaceHeight(p.x, p.z, p.y) + .005, p.z)
-      if (deck) lookout.move(pos, 0, 0)
-      else moveWithCollisions(pos, 0, 0, kit.colliders)
+      if (deck) {
+        pos.set(p.x, lookout.height, p.z)
+        lookout.move(pos, 0, 0)
+      } else pos.copy(landAt(p))
       notify(campus.objectName?.(p) ?? p.name)
     }
     function perform(kind) {
-      if (leap.airborne) return
+      if (leap.airborne || companion?.active) return
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (mode !== 2 && !rides.vehicle && active()) {
-        social.begin(kind, yaw)
-        if (kind === 'punch') velocity.multiplyScalar(0.1)
+        if (social.begin(kind, yaw) && kind === 'punch') velocity.multiplyScalar(0.1)
       }
     }
 
@@ -360,7 +365,7 @@ export async function playRoaming(campus) {
       }
       if (rides.label && rides.board()) {
         const ride = rides.vehicle
-        profile.ride(ride.kayak ? 'kayak' : ride.bike ? 'bike' : ride.type)
+        profile.ride(rideId(ride))
         social.cancel()
         clearInput()
         recovery.clear()
@@ -416,7 +421,7 @@ export async function playRoaming(campus) {
             ? Number(room.x > 0)
             : -1
       const ride = rides.vehicle ?? rides.nearby
-      const symbol = ride?.bike ? 'bike' : ride?.kayak ? 'kayak' : 'car'
+      const symbol = rideSymbol(ride)
       const key = (language?.code ?? '') + label + vehicle + symbol + getControlScheme() + (room?.e.kind || '') + side
       if (key === actionKey) return
       actionKey = key
@@ -512,7 +517,9 @@ export async function playRoaming(campus) {
       if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
     }
 
+    let frameTime = 0
     function update(dt, time, playing) {
+      frameTime = time
       day.tick(playing ? dt : 0, observation?.night ?? false)
       reframeStop()
       const { evening, isNight } = day
@@ -539,8 +546,10 @@ export async function playRoaming(campus) {
         u = v = 0
       }
       if (vehicle && mode !== 2) {
-        rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people,
-          axes.fast, profile.state.weather === 'rain')
+        // A brake applied by a menu must never launch a longboard.
+        if (vehicle.kind !== 'board' || playing && !patrol.stopped)
+          rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people,
+            axes.fast, profile.state.weather === 'rain')
         pos.copy(vehicle.position)
         bodyAngle = vehicle.yaw
         if (performance.now() - lastDrag > 1200 && !pointers.dragging) {
@@ -549,7 +558,7 @@ export async function playRoaming(campus) {
         }
         u = v = 0
       }
-      if (playing) patrol.tick(dt, vehicle, speed, !missions.active && !missions.goal && !basketball.playing && !room && !vehicle?.kayak)
+      if (playing) patrol.tick(dt, vehicle, speed, freePlay() && !vehicle?.kayak)
       const n = Math.hypot(u, v),
         c = Math.cos(yaw),
         s = Math.sin(yaw)
@@ -739,7 +748,10 @@ export async function playRoaming(campus) {
     const pedestrians = world.pedestrians(walker)
     const host = pedestrians.guide
     const exhibit = () => !room && world.exhibit?.at(pos)
-    social = (world.encounters ?? encounters)(pedestrians, pos, kit.colliders, notify)
+    const freePlay = () => !missions.active && !missions.goal && !basketball.playing && !room && !companion?.active
+    social = (world.encounters ?? encounters)(pedestrians, pos, kit.colliders, notify, () => {
+      if (freePlay()) patrol.strike()
+    })
     const report = createPursuitDisplay($('#heat'), $('#approach'), notify, english)
     patrol = createPatrol({
       scene, walker, pos, people: pedestrians.people, colliders: kit.colliders,
@@ -751,28 +763,23 @@ export async function playRoaming(campus) {
       },
     })
     spawn = createSpawn(walker, map, {
-      area, profile, stops, extra, language, labels: campus.labels,
+      area, profile, stops, extra, language, labels: campus.labels, cycle: rides.cycle,
       blocked: () => patrol.blocked(),
       arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
       beginPlay: () => session.enter(),
       jump: travelTo,
+      resolve: p => resolveAnchor(p, campus, landAt, lookout),
       restore: setPosition,
       capture: () =>
         mode === 2 || rides.vehicle || leap.airborne
           ? null
           : { x: pos.x, y: pos.y, z: pos.z, yaw, ...(lookout ? { deck } : {}), name: $('#place').title || $('#place').textContent },
-      valid: (p) =>
-        p &&
-        [p.x, p.y, p.z, p.yaw].every(Number.isFinite) &&
-        permitted(p.x, p.z) &&
-        typeof p.name === 'string' &&
-        (p.deck === undefined || typeof p.deck === 'boolean') &&
-        (!p.deck || !!lookout?.valid(p)),
       special: key => {
         const roomKey = extra.find(item => item.key === key)
         if (roomKey) return visit(entries.find(e => e.kind === roomKey.kind), 'inside')
         rides.leave(true)
-        const point = rides.getPoint(key === 'bike')
+        const cycle = rides.cycle(key)
+        const point = rides.getPoint(!!cycle, cycle)
         if (point) setPosition(point)
         else {
           travelTo(0)
@@ -817,6 +824,11 @@ export async function playRoaming(campus) {
     runScene({
       loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
       render() {
+        if (photo.active) {
+          pedestrians.focus()
+          waterUpdate(frameTime, camera)
+        }
+        updateFacades(camera, Math.max(canvas.height, viewport.height))
         map.assist(!hud.inert && !selfie && mode !== 2 && !observation?.cinematic && !companion?.active)
         render()
       },
@@ -826,7 +838,7 @@ export async function playRoaming(campus) {
         if (target !== null) return spawn.startAt(target)
         const start = new URLSearchParams(location.search).get('start')
         const car = traffic.cars.find(v => v.type === start && grandTourers[v.type])
-        const bike = start === 'bike' && cycles.bikes[0]
+        const bike = rides.cycle(start)
         const index = car || bike || start === 'gate' ? 0 : campus.findStart(start)
         if (index === -1) return spawn.open()
         spawn.startAt(index)

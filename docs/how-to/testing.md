@@ -28,7 +28,10 @@
 | 站点、旅程、成就、七校拼景与标题换校 | `node --import tsx --test tests/campuses.test.ts tests/campus-session.test.ts tests/journey.test.ts tests/postcards.test.ts`。检查站名与落点、任务解锁、旧档、写入失败后重试和取消出发 |
 | 跨页换装、捏脸和存档冲突 | `node --import tsx --test tests/profile.test.ts tests/identity.test.ts tests/storage.test.ts`。检查旧外观迁移、过期选择和存储禁用，再跑 `npm run test:browser -- entrance` 验收[大厅](../../game/tests/campus-entrance.mjs)与[工作室](../../game/tests/avatar-studio.mjs) |
 | 页面隐藏、恢复和 WebGL 异常 | `node --import tsx --test tests/gameLoop.test.ts`。检查帧调度、输入释放和计时。另在浏览器切到后台再返回，检查镜头与移动 |
-| 移动、载具与追逐 | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`。再用 `npm run test:browser -- cycle pursuit zhoushan:tour` 检查骑行、刹车、追逐和下车 |
+| 人物、动作与骑乘姿态 | `node --import tsx --test tests/interaction.test.ts tests/avatar.test.ts tests/personal.test.ts`。检查换脸、目标移开、隔墙、实际命中、脚踏相位与下车复位。游戏中用键盘和触屏各试一次招呼、挥拳、飞踢 |
+| 移动、载具与追逐 | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`。再用 `npm run test:browser -- cycle pursuit zhoushan:tour` 检查骑行、刹车、追逐和下车。改任务豁免或拦停时补测 [玉泉](../../game/areas/yuquan/tests/pursuit.test.ts)、[之江](../../game/areas/zhijiang/tests/patrol.test.ts)和[海宁](../../game/areas/haining/tests/walk.test.js) |
+| 近树与远景 | `node --import tsx --test areas/yuquan/tests/streetTrees.test.ts areas/zhijiang/tests/woods.test.ts areas/zhoushan/tests/landscapeMovement.test.js areas/zhoushan/tests/foliage.test.js`。核对碰撞位置、古树避让、倒伏、变焦和远景切换 |
+| 建筑与拍照 | `node --import tsx --test areas/zhoushan/tests/facades.test.js` 核对远处窗棂。再跑 `node tests/photo.mjs zhoushan xixi huajiachi yiwu haining`，检查变焦、导出与返回 |
 | 起点镜头、昼夜与天气 | `node --import tsx --test tests/arrival.test.ts tests/daylight.test.js tests/weather.test.js tests/graphics.test.ts`。再用 `npm run test:browser -- light weather zhijiang:cinema` 检查能见度、光照与放映结束后的恢复 |
 | 导览、手势与导航 | `node --import tsx --test tests/mapAtlas.test.ts tests/mapGesture.test.ts tests/mapProjection.test.ts tests/navigation.test.ts`。核对预览、快旅、触点取消与目标优先级 |
 
@@ -69,6 +72,7 @@ npm run test:browser -- --all
 
 - [启动与重试](../../game/platform/boot.js)的样式随入口内嵌。成品测试逐校拦截外部样式，在 320 × 480 和 568 × 320 下确认重试和换校入口可点。玉泉还会在鼠标锁定时模拟图形上下文丢失，确认能释放鼠标。
 - [跨区测试](../../game/tests/campus-trip.mjs)检查延迟加载、照片、换装、出生点和驾驶舱。另核对西溪、华家池的触屏换校和「继续上次」。
+- [邀请卡](../../game/tests/invitation.mjs)在完整打包测试中用本地 ZIP 模拟带子目录的站点，检查剪贴板拒绝、分享取消、隐藏参数清除和舟山到西溪的链接落点。测试替代剪贴板和系统分享面板，不会发送内容。本机纪念卡与返回操作由七校界面测试覆盖。修改卡片图案或二维码时，另用独立识别器读取桌面和触屏导出的 PNG，对照「复制链接」。
 - [四校旅行](../../game/tests/world-trip.mjs)覆盖玉泉、舟山、西溪与华家池，检查拒绝存储、取消出发、两地手记、跨标签换装与天气冲突、后退和前进。模拟恢复不保证真机一定命中往返缓存，以实际记录为准。
 - [七校往返](../../game/tests/campus-exchange.mjs)先检查义乌标题换语失败与补存，再从空白档出发，核对骑行中取消、捏脸、天气、校时、书签与语言。按[七站操作](../../game/tests/circuit-stops.mjs)实玩各校活动，验证还差海宁时不能导出、补齐后可导出三套拼景，再核对「风与叶」。
 - [舟山专项](../../game/areas/zhoushan/tools/release.mjs)覆盖直达上艇、触屏刹车、六门挑战、跨页写入和资源故障。[窄屏点按](../../game/tests/compact-toolbar.mjs)在舟山、西溪和华家池验证 480、550、551、568、844 像素宽及旋转视图。
@@ -107,6 +111,8 @@ npm run test:privacy
 - 舟山、西溪、华家池、义乌用[场景路线检查](../../game/tests/navigationScene.js)对照建好的模型与碰撞。西溪、华家池的 `npm run test:area -- <校区>` 另覆盖[进楼、骑车和试驾](../../game/tests/notebookScene.js)与[手记存取](../../game/tests/notebookProgress.js)。
 - `node --import tsx areas/zhijiang/tools/route-audit.ts` 检查 32 站到各站与 8 个楼门的通行，步行和骑行各 1,280 条。
 - `node --import tsx areas/haining/tools/route-audit.ts` 检查 17 站间步行。另用 `npm run test:area -- haining` 检查 10 个车位到各站的车身净空、下车位置和步行接驳。
+
+远近切换可对照 [西溪世纪之光](../map/xixi.md)和[华家池和平岛](../map/huajiachi.md)的固定起点。先走近行人与树木，再退远、切长焦、拍照并退出。注意脸型、发型和树干能否还原。对比性能时固定时间、天气、视角、设备和画质，记录实际画布宽高。动态分辨率可能让同一窗口绘制不同数量的像素。
 
 ### 玉泉到达点与固定机位
 

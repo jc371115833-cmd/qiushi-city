@@ -3,7 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { buildCampus, archCentres, metres } from '../src/model.js'
 import { bridgeHeight, lakeFinish } from '../src/bridge.js'
-import { buildGround } from '../src/ground.js'
+import { buildGround, pinLanding } from '../src/ground.js'
+import { readBook } from '../src/book.js'
 import { places, byId, distance } from '../src/places.js'
 import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
 import { stands, walks, fleet, localPoint } from '../src/streets.js'
@@ -26,6 +27,88 @@ test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均�
     const eye = { ...p, y: ground.height(p.x, p.z) + 0.72 }
     const aim = { x: p.x - 3 * Math.sin(p.yaw), z: p.z + 3 * Math.cos(p.yaw), y: eye.y + 0.77 }
     assert.equal(ground.tether(eye, aim), 1, p.name)
+  }
+})
+
+test('海宁南门五孔都能穿行，柱脚实心，摄像机按实际拱顶依次降低', () => {
+  for (const side of [-1, 1]) {
+    let previous = 1
+    for (const offset of [0, 7.02, 12.83]) {
+      const x = 307 + side * offset
+      const a = { x, y: 0.81, z: 543 }, b = { x, y: 0.81, z: 553 }
+      assert.ok(ground.clear(a, b, 0.36), String(x))
+      assert.equal(ground.tether(a, b), 1)
+      const ceiling = ground.tether({ x, y: 1, z: 548 }, { x, y: 6, z: 548 })
+      assert.ok(ceiling > 0.26 && ceiling < previous)
+      previous = ceiling
+    }
+    for (const offset of [3.9, 10.24, 15.85]) {
+      const x = 307 + side * offset
+      assert.equal(ground.can(x, 548), false)
+      assert.ok(ground.tether({ x, y: 1, z: 552 }, { x, y: 1, z: 546 }) < 0.5)
+    }
+  }
+})
+
+test('海宁旧南门柱脚、灯柱和分类桶的存点在附近落脚，保留原坐标、朝向及灯影成绩', () => {
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride() {} }, route, assert.fail, assert.fail)
+  const saved = { version: 1, best: [96, 0, 0], anchor: 'gate', visited: ['gate', 'lawn'] }
+  // These sample coordinates are walkable on the v3.0.0 south forecourt.
+  for (const side of [-1, 1]) {
+    for (const [u, z] of [[4.375, 548], [10.75, 548], [16.375, 548], [3.875, 545.875], [9.875, 554.375], [10.75, 554.375]]) {
+      const pin = { x: 307 + side * u, z, yaw: -0.72 }
+      assert.equal(ground.can(pin.x, pin.z), false, JSON.stringify(pin))
+      const { book } = readBook(JSON.stringify({ ...saved, pin }), ground)
+      player.travel(book.pin)
+      assert.ok(ground.can(player.x, player.z))
+      assert.ok(Math.hypot(player.x - pin.x, player.z - pin.z) <= 1)
+      assert.equal(player.yaw, pin.yaw)
+      assert.deepEqual(book, { ...saved, pin })
+    }
+  }
+  assert.equal(pinLanding(byId('gate'), ground), byId('gate'))
+  for (const pin of [{ x: 325, z: 321, yaw: 0 }, { x: 307, z: 558, yaw: NaN }, { x: Infinity, z: 548, yaw: 0 }]) {
+    assert.equal(pinLanding(pin, ground), undefined)
+    assert.equal(readBook(JSON.stringify({ pin }), ground).book.pin, undefined)
+  }
+})
+
+test('横屏到南门能拍全五孔，起步后平滑回到跟随镜头且保留手动缩放', () => {
+  const actor = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6)
+  const kit = { colliders: [], mobile: false }
+  const player = visitor(new T.Scene(), kit, ground, { root: actor, update() {} },
+    { ride() {} }, route, () => {}, assert.fail)
+  player.social.update = () => {}
+  for (const [aspect, mobile] of [[1.6, false], [16 / 9, false], [4 / 3, true], [667 / 375, true], [844 / 390, true]]) {
+    kit.mobile = mobile
+    camera.aspect = aspect
+    player.travel(byId('gate'), aspect)
+    player.draw(0, camera)
+    const first = camera.fov
+    assert.ok(first > 52 && first <= 90)
+    for (const x of [290.2, 323.8]) {
+      const upper = new T.Vector3(x, 5.8, 550.1).multiplyScalar(metres).project(camera)
+      assert.ok(Math.abs(upper.x) < 1 && Math.abs(upper.y) < 1)
+    }
+    if (mobile && aspect > 1.7) {
+      const lamp = new T.Vector3(297.05, 3.3, 554.46).multiplyScalar(metres).project(camera)
+      assert.ok(lamp.x > -0.72 && lamp.x < 0)
+    }
+    player.tick(SIM_STEP, { x: 0, forward: 0 })
+    player.draw(0, camera)
+    assert.equal(camera.fov, first)
+    player.tick(SIM_STEP, { x: 0, forward: 1 })
+    player.zoom(-100)
+    const zoom = player.distance
+    for (let i = 0; i < Math.ceil(0.7 / SIM_STEP); i++) player.tick(SIM_STEP, { x: 0, forward: 0 })
+    player.draw(0, camera)
+    assert.ok(camera.fov < first && camera.fov > 52)
+    for (let i = 0; i < Math.ceil(0.8 / SIM_STEP); i++) player.tick(SIM_STEP, { x: 0, forward: 0 })
+    player.draw(0, camera)
+    assert.equal(camera.fov, 52)
+    assert.ok(Math.abs(camera.position.distanceTo(actor.position) - zoom) < 0.5)
+    assert.equal(player.distance, zoom)
   }
 })
 
@@ -155,7 +238,7 @@ test('17 × 17 校内路径不中断，桥堍与大讲堂台阶连续且不会�
   }
 })
 
-test('步行人群沿可通行线路往返，单车各有真实下车点', () => {
+test('步行人群沿可通行线路往返，十处载具各有真实下车点', () => {
   for (const [, ...list] of walks) {
     const points = list.map(([x, z]) => ({ x, z }))
     for (let i = 1; i < points.length; i++) assert.ok(ground.clear(points[i - 1], points[i]))
@@ -181,7 +264,7 @@ test('海宁旅行登记与站号、可通行落点及照片短名一致', () =>
   const { anchors, city, vehicles } = campusInfo('haining')
   assert.equal(city, '嘉兴')
   assert.equal(campusName('haining'), '海宁')
-  assert.deepEqual(vehicles, ['bike'])
+  assert.deepEqual(vehicles, ['bike', 'scooter', 'board'])
   assert.deepEqual(anchors.map(a => a.id), ['gate', 'bridge', 'clock', 'college'])
   for (const anchor of anchors) {
     const place = places[landingIndex('haining', anchor.id)]
@@ -192,7 +275,7 @@ test('海宁旅行登记与站号、可通行落点及照片短名一致', () =>
   assert.equal(landingIndex('haining', 'unknown'), 0)
 })
 
-test('共用目录的楼宇、地名别称和可快旅单车都落在室外可通行点', () => {
+test('共用目录的楼宇、地名别称和可快旅载具都落在室外可通行点', () => {
   const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
     { ride() {} }, route, () => {}, () => {})
   player.travel(byId('gate'))
@@ -200,7 +283,8 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   const rows = directoryRows(book, player.racks())
   assert.equal(rows.landmark.length, 17)
   assert.equal(rows.fleet.length, 10)
-  assert.ok(rows.fleet.every((row) => row.status === '单车'))
+  assert.equal(rows.fleet[0].status, '单车')
+  assert.deepEqual(rows.fleet.slice(0, 3).map(row => row.model), ['bike', 'scooter', 'board'])
   const find = (query, group = '全部') => searchStops(rows, query, group, position(player))
   assert.deepEqual(find(''), rows['全部'])
   for (const [query, id] of [['#04', 'college'], ['浙江大学伊利诺伊', 'zjui'], ['浙大爱丁堡', 'zje'],
@@ -214,8 +298,9 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   }
   assert.deepEqual(find('十五孔').map(r => r.site.id), ['bridge', 'lakeside'])
   assert.equal(find('#02', '楼宇').length, 0)
-  assert.equal(find('bike').length, 10)
-  assert.equal(find('自行车', '单车').length, 10)
+  assert.equal(find('自行车', '载具').length, 4)
+  assert.equal(find('电动车', '载具').length, 3)
+  assert.equal(find('滑板', '载具').length, 3)
   assert.deepEqual(rows['灯影'].map((r) => r.site.id), ['bridge', 'clock', 'college', 'lakeside'])
   assert.ok(rows.landmark[1].seen)
   assert.match(rows.landmark[1].hint, /已点亮/)
@@ -226,6 +311,24 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   }
   player.mount()
   assert.equal(player.racks().length, 9)
+})
+
+test('海宁从地图落到对应车位，试驾记录按车型区分，长板可起跳', () => {
+  const rides = []
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride(kind) { rides.push(kind) } }, route, () => {}, () => {})
+  for (const rack of player.racks().slice(0, 3)) {
+    player.travel(rack)
+    player.mount()
+    assert.equal(player.bike, rack.bike)
+    for (let i = 0; i < 12; i++) player.tick(SIM_STEP, { forward: 0, x: 0, brake: true })
+    if (rack.bike.kind === 'board') assert.ok(player.bike.position.y > 0.5 + ground.height(player.x, player.z) * metres)
+    else assert.equal(player.bike.cycle.braking, true)
+    for (let i = 0; i < 60; i++) player.tick(SIM_STEP, { forward: 0, x: 0, brake: false })
+    player.mount()
+    assert.equal(player.bike, null)
+  }
+  assert.deepEqual(rides, ['bike', 'scooter', 'board'])
 })
 
 test('海宁导航以米显示，预览不覆盖目标，上下车重排路线，抵达后只提示一次', () => {
@@ -295,6 +398,139 @@ test('共用取景识别海宁 17 处机位，人像转向和推拉镜头不改�
   assert.equal(player.portrait, null)
   player.draw(0, camera)
   assert.equal(camera.fov, 68)
+})
+
+test('海宁按米判定挥手、挥拳和飞踢，第一人称和跟随镜头都使用当前动作', () => {
+  for (const [kind, range] of [['wave', 3], ['punch', 1], ['kick', 2.1]]) {
+    const root = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6)
+    let pose
+    const player = visitor(new T.Scene(), { colliders: [] }, ground, {
+      root, update(dt, speed, facing, first, gesture) { pose = { first, gesture } },
+    }, { ride() {} }, route, () => {}, () => {})
+    player.social.update = () => {}
+    const host = player.social.volunteer, point = localPoint(host.position)
+    player.travel({ ...point, z: point.z + range / metres, yaw: 0 })
+    const kick = kind === 'kick'
+    player.view = kick ? 1 : 0
+    assert.ok(player.canTalk())
+    assert.ok(player.perform(kind))
+    assert.equal(player.gesture.target, host)
+    assert.equal(player.perform(kind), false)
+    if (kind !== 'wave') {
+      player.jump()
+      assert.equal(player.leap.airborne, false)
+    }
+    const step = () => player.tick(SIM_STEP, { x: 0, forward: 0 })
+    while (player.gesture.time + SIM_STEP < player.gesture.contact) step()
+    assert.equal(host.action, null)
+    step()
+    player.draw(SIM_STEP, camera)
+    assert.equal(pose.gesture, player.gesture)
+    assert.equal(pose.first, kick)
+    assert.equal(host.action.kind, kind === 'wave' ? 'wave' : 'fall')
+    if (kick) {
+      assert.ok(Math.abs(root.position.z - host.position.z - 0.97) < 0.1)
+      assert.ok(camera.position.y > root.position.y + 1.9)
+    }
+    if (kind !== 'wave') assert.equal(player.canTalk(), false)
+  }
+})
+
+test('动作受南门柱脚阻挡，航拍、骑车、跳跃和快旅不会遗留攻击', () => {
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride() {} }, route, () => {}, () => {})
+  player.travel({ x: 315.8, z: 548, yaw: Math.PI / 2 })
+  const host = player.social.volunteer
+  host.position.set(318.4 * metres, ground.height(318.4, 548) * metres, 548 * metres)
+  assert.ok(ground.can(318.4, 548))
+  assert.ok(player.perform('kick'))
+  assert.equal(player.gesture.target, null)
+  for (let i = 0; i < 0.6 / SIM_STEP; i++) player.tick(SIM_STEP, { x: 0, forward: 1 })
+  assert.ok(player.x > 315.8 && player.x < 315.95)
+  assert.equal(host.action, null)
+  player.view = 2
+  assert.equal(player.gesture, null)
+  assert.equal(player.perform('kick'), false)
+  player.view = 0
+  player.jump()
+  assert.equal(player.perform('wave'), false)
+  player.travel(byId('gate'))
+  assert.ok(player.perform('punch'))
+  player.travel(byId('gate'))
+  assert.equal(player.gesture, null)
+  player.mount()
+  assert.ok(player.bike)
+  assert.equal(player.perform('punch'), false)
+})
+
+function patrolScene(site) {
+  const scene = new T.Scene()
+  const walker = { root: new T.Group(), clips: {
+    idle: new T.AnimationClip('idle', 1, []), run: new T.AnimationClip('run', 1, []),
+  } }
+  const alerts = [], releases = []
+  const player = visitor(scene, { colliders: [] }, ground, walker, { ride() {} }, route, () => {}, () => {}, {
+    alert: reading => alerts.push(reading), release: () => releases.push(true),
+  })
+  player.travel(byId(site))
+  player.yaw = 0
+  const step = (n, forward = 0) => {
+    for (let i = 0; i < n; i++) player.tick(SIM_STEP, { x: 0, forward })
+  }
+  const people = player.social.people
+  people.splice(2)
+  for (const [i, person] of people.entries()) {
+    person.position.copy(walker.root.position)
+    person.position.z -= 0.96
+    person.position.x += i ? 0.28 : -0.28
+  }
+  const strike = () => {
+    assert.ok(player.perform('punch'))
+    const target = player.gesture.target
+    assert.ok(target)
+    step(40)
+    assert.ok(target.action?.kind === 'fall' || target.action?.kind === 'hit')
+  }
+  return { scene, player, alerts, releases, strike, step }
+}
+
+test('海宁连续两次命中触发巡逻，上车不清状态，拦停后解锁旅行', () => {
+  const { scene, player, alerts, releases, strike, step } = patrolScene('gate')
+  assert.ok(player.perform('wave'))
+  step(20)
+  strike()
+  assert.ok(!player.patrol.active)
+  strike()
+  const guard = scene.getObjectByName('校园巡逻员')
+  assert.ok(guard?.visible && player.patrol.active)
+  assert.ok(ground.clear(player, localPoint(guard.position)))
+  assert.ok(alerts.at(-1).bearing !== undefined)
+  assert.equal(player.travel(byId('college')), false)
+  player.mount()
+  assert.ok(player.bike && player.patrol.active)
+  for (let i = 0; i < 360 && !player.patrol.stopped; i++) step(1)
+  assert.ok(player.patrol.stopped)
+  const parked = player.bike.position.clone()
+  player.mount()
+  step(35, 1)
+  assert.ok(player.bike.position.equals(parked))
+  assert.equal(releases.length, 1)
+  step(100)
+  assert.equal(releases.length, 2)
+  assert.ok(!player.patrol.active && !guard.visible)
+  assert.equal(alerts.at(-1), undefined)
+  assert.ok(player.travel(byId('college')))
+})
+
+test('三处灯影站与映灯岸边不触发巡逻，活动仍可进入', () => {
+  for (const [i, site] of ['bridge', 'clock', 'college', 'lakeside'].entries()) {
+    const { player, strike } = patrolScene(site)
+    strike()
+    strike()
+    assert.ok(!player.patrol.active, site)
+    if (site === 'lakeside') assert.ok(player.atLake())
+    else assert.equal(player.lamp(), i)
+  }
 })
 
 test('桥面坡度按米计算，上坡减速，撞到石栏后能立即反向离开', () => {

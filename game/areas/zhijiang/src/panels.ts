@@ -73,12 +73,14 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
     show('之江操作指南',`
       ${guideIntro('漫游月轮山','从慎思堂出发，为三只旧表校时，或穿过月轮桥廊，到望江台试航。触屏用左手摇杆移动，右手拖动画面。','h3')}
       <div class="guide key-list">${guideTable([
-        ['山路漫游',['WASD / 方向键','步行或驾驶，Shift 加速'],['鼠标','移动环视，按住 Alt 点按钮，反引号切换锁定。解锁后拖动或单击恢复锁定'],['滚轮 / 双指','调整镜头距离'],['数字 0','上下车'],['空格','步行时跳跃，骑行或驾驶时按住刹车，自动观光时停车或继续'],
-          [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车，单车遇阶梯请绕行或下车'],
+        ['山路漫游',['WASD / 方向键','步行或驾驶，Shift 加速'],['鼠标','移动环视，按住 Alt 点按钮，反引号切换锁定。解锁后拖动或单击恢复锁定'],['滚轮 / 双指','调整镜头距离'],['数字 0','上下车'],['空格','步行或长板起跳，骑车或驾驶时按住刹车，自动观光时停车或继续'],
+          [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车或长板，遇阶梯请绕行或下车'],
+          [keyLabel('wave'),'室外步行时向行人和跑者打招呼'],[keyLabel('punch'),'挥拳'],[keyLabel('kick'),'飞踢'],
+          ['巡逻','自由漫游时连续打中行人或高速撞车会引来巡逻员。拐弯避开视线，追逐结束后可快旅和接任务。'],
           [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
         ['骑行与观光',['W / S','前进或倒车，下坡时松开按键仍会滑行'],['A / D','转向，骑行时避开台阶'],
           ['Shift','加速，触屏长按「加速」或「刹车」'],['观光车','自动从正门开往情人桥，用 WASD 或摇杆接管驾驶']],
-        guideControls('找单车或乘坐正门至情人桥的观光车'),
+        guideControls('找单车、小电驴、长板或乘坐正门至情人桥的观光车'),
         ['导览与存点',['M','按主题查看下一站，图中曲线为沿途地势'],
           ['G','走到室内活动点'],['L','在访客中心和学生活动中心换层'],
           [keyLabel('pin'),'室外步行时记下位置和视角'],[legacy?'脱困':'R','就近复位，骑行计时继续'],
@@ -107,6 +109,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
     get('data').onclick=downloadMap
   }
   function voyage(log?:VoyageLog){
+    if(game.patrol?.restrict())return
     const atDesk=!game.inVehicle&&!game.room&&nearConsole(game)
     const route=log??book.voyage
     const best=book.voyage
@@ -166,6 +169,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
     dialog.render(activities(game,id),focus)
   }
   function journal(){
+    if(game.patrol?.restrict())return
     if(!shade.hidden||atlas.active)close()
     events.pause()
     dialog.show('之江手记','校园委托与活动',true,
@@ -211,6 +215,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
     }
   })
   function album(){
+    if(game.patrol?.restrict())return
     const complete=book.photos.length===subjects.length
     show('古建复拍',`
       <div class="summary">${complete?'六处齐备 · 月轮拾景':'已拍 '+book.photos.length+' / '+subjects.length+'　·　集齐六处，解锁《月轮拾景》插画'}</div>

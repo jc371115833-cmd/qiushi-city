@@ -9,8 +9,20 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(90000)
-  await page.goto(url,{waitUntil:'domcontentloaded'})
+  const bookmark={x:-34.5,z:-205,y:0.079,yaw:-2.897,name:'和平岛'}
+  await page.addInitScript(point=>{
+    if(!localStorage.getItem('huajiachi.explorer.3'))
+      localStorage.setItem('huajiachi.explorer.3',JSON.stringify({look:0,face:0,anchor:'saved',custom:point}))
+  },bookmark)
+  await page.goto(url+'?inspect',{waitUntil:'domcontentloaded'})
   await page.locator('#begin').click()
+  const oldSpot=await page.evaluate(()=>({
+    saved:JSON.parse(localStorage.getItem('huajiachi.explorer.3')).custom,
+    actual:window.client.pos.toArray(),
+  }))
+  assert.deepEqual(oldSpot.saved,bookmark)
+  const [x,y,z]=oldSpot.actual
+  assert.ok(Math.hypot(x+14.8,z+219)<0.01 && Math.abs(y-0.14)<0.01,'旧锚点应落在曲桥中央')
   await releaseMouse(page)
   const action=name=>page.locator('#adventureBoard [data-act="'+name+'"]')
   assert.equal(await page.locator('#missionHub kbd').textContent(),'J')
@@ -40,5 +52,6 @@ try{
   assert.equal(card.suggestedFilename(),'华家池手记·纪念明信片.png')
   assert.equal(await card.failure(),null)
   assert.deepEqual(errors,[])
-  console.log('华家池三站挑战、读档及明信片导出通过')
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('huajiachi.explorer.3')).custom),bookmark)
+  console.log('华家池旧桥锚点恢复、三站挑战、读档及明信片导出通过')
 }finally{await close()}

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
-import {BICYCLE,driveWheels} from '../../../engine/physics/wheels'
-import {bounds,consoleDesk,dist,galleryRails,passable} from '../src/campus'
+import {driveWheels,personalSpec} from '../../../engine/physics/wheels'
+import {bounds,consoleDesk,dist,galleryRails,passable,track} from '../src/campus'
 import {Game} from '../src/game'
 import {restore} from '../src/journal'
 import {mountainLight} from '../src/lighting'
@@ -16,6 +16,60 @@ const walk={forward:1,right:0,run:false}
 const dash={...walk,run:true}
 const idle={...walk,forward:0}
 const close=(value:number,target:number)=>assert.ok(Math.abs(value-target)<1e-7,value+' ≠ '+target)
+
+test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
+  for(const kind of ['wave','punch','kick'] as const){
+    const g=play()
+    g.step(dt,idle)
+    const student=g.classmates.visible.find(p=>p.position.x===52)!
+    const start=g.x=student.position.x-(kind==='kick'?1.9:.85)
+    g.z=student.position.z;g.yaw=Math.PI/2
+    assert.ok(g.perform(kind))
+    assert.equal(g.interaction.action?.target,student)
+    assert.ok(!g.jump())
+    for(let t=0;t<.55;t+=dt)g.step(dt,idle)
+    assert.equal(student.action?.kind,kind==='wave'?'wave':'hit')
+    const distance=student.distance
+    assert.ok(distance>0)
+    g.step(dt,idle)
+    close(student.distance,distance)
+    if(kind!=='wave')assert.ok(student.position.x>52)
+    if(kind==='kick')assert.ok(g.x>start&&passable(g.x,g.z))
+    else close(g.x,start)
+    for(let t=0;t<2;t+=dt)g.step(dt,idle)
+    assert.equal(g.interaction.action,null)
+    assert.equal(student.action,undefined)
+    assert.ok(student.distance>distance)
+    close(student.position.x,52)
+    assert.ok(student.position.z<g.z)
+  }
+})
+
+test('跑者应答后继续沿跑道前进，换景、上下车与航拍不遗留攻击动作',()=>{
+  const g=play()
+  g.x=track.x;g.z=track.z;g.yaw=0
+  g.step(dt,idle)
+  const person=g.classmates.visible.find(p=>p.runner)!
+  g.x=person.position.x;g.z=person.position.z+2
+  assert.ok(g.perform('wave'))
+  for(let t=0;t<.4;t+=dt)g.step(dt,idle)
+  assert.equal(person.action?.kind,'wave')
+  const at=person.distance
+  for(let t=0;t<2;t+=dt)g.step(dt,idle)
+  assert.ok(person.distance>at)
+  assert.ok(g.perform('kick'))
+  g.travel('market',true)
+  assert.equal(g.interaction.action,null)
+  assert.ok(g.enter()&&!g.perform('kick')&&g.changeFloor()&&!g.perform('wave')&&g.approach())
+  assert.ok(g.enter()&&g.perform('punch'))
+  g.view=3
+  assert.equal(g.interaction.action,null)
+  assert.ok(!g.perform('wave'))
+  g.startRace()
+  assert.ok(g.onBike&&!g.perform('punch'))
+  g.startTour()
+  assert.ok(!g.perform('kick'))
+})
 
 test('钟楼平台斜向步行、起跑与松手使用统一加速曲线，转屏清空残余速度',()=>{
   const g=play()
@@ -77,17 +131,20 @@ test('共享起跳、落地恢复、进门与上车互斥，切换场景不残�
   assert.equal(g.speed,0)
 })
 
-test('相同输入下单车跟随统一转向与雨天抓地，按住刹车优先于冲刺，帧率不影响轨迹',()=>{
-  for(const wet of [false,true]){
+test('单车和小电驴跟随统一转向与雨天抓地，按住刹车优先于冲刺，帧率不影响轨迹',()=>{
+  for(const index of [0,1])for(const wet of [false,true]){
     for(const fps of [10,30,60,144]){
       const g=play(),clock=new FixedClock()
+      // Compare both vehicles on the same flat ground at the bell tower.
+      Object.assign(g.bikes[index],{x:g.x,z:g.z})
       assert.equal(g.ride(),'bike')
+      assert.equal(g.rideKind,index===0?'bike':'scooter')
       const state={...g.cycle,yaw:g.yaw}
       let {x,z}=g
       let count=0
       for(let i=0;i<fps;i++)clock.advance(1/fps,step=>{
         const brake=count++>=36
-        driveWheels(state,{x:.22,forward:1,fast:true,brake},dt,BICYCLE,'bike',true,()=>0,1,wet)
+        driveWheels(state,{x:.22,forward:1,fast:true,brake},dt,personalSpec(g.rideKind),g.rideKind,true,()=>0,1,wet)
         x+=state.vx*step;z+=state.vz*step
         g.step(step,{...dash,brake,right:.22},wet)
         close(g.x,x);close(g.z,z);close(g.yaw,state.yaw);close(g.speed,state.speed)
@@ -101,6 +158,27 @@ test('相同输入下单车跟随统一转向与雨天抓地，按住刹车优�
       assert.ok(!g.cycle.braking&&!g.cycle.sliding&&!g.cycle.vx&&!g.cycle.vz&&!g.steer)
     }
   }
+})
+
+test('之江长板按住空格只跳一次，落地才可下板，开赛切回零号单车',()=>{
+  const g=play()
+  assert.ok(g.borrow(2))
+  assert.equal(g.rideKind,'board')
+  for(let i=0;i<10;i++)g.step(dt,{...idle,brake:true})
+  assert.ok(g.lift>0&&!g.cycle.grounded)
+  assert.equal(g.ride(),false)
+  for(let i=0;i<50;i++)g.step(dt,{...idle,brake:true})
+  assert.equal(g.lift,0)
+  assert.equal(g.ride(),'foot')
+  assert.ok(g.borrow(2))
+  g.step(dt,{...idle,brake:true})
+  assert.ok(g.lift>0)
+  g.view=3
+  assert.equal(g.lift,0)
+  g.startRace()
+  assert.equal(g.rideKind,'bike')
+  assert.equal(g.riding,0)
+  assert.ok(g.cycle.grounded)
 })
 
 test('碰撞不穿过山路边界，重新开赛复位冲刺与车速，观光车接管后可以按住刹车',()=>{

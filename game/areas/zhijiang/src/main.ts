@@ -7,13 +7,16 @@ import {GameDisplay,viewport} from '../../../platform/viewport'
 import {openSlot,type SaveStatus} from '../../../platform/storage'
 import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
+import {createPursuitDisplay} from '../../../ui/hud/pursuit'
 import {keyLabel} from '../../../engine/controls'
+import {personalName} from '../../../engine/physics/wheels'
 import {GameLoop} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
 import {byId,dist,nearConsole,places,type Place} from './campus'
 import {mountainTime} from './session'
 import {finish,restore,saveKey} from './journal'
 import {Game} from './game'
+import {mountainPatrol} from './patrol'
 import {atHouse} from './sketches'
 import {nearbyTree} from './grove'
 import {aim,collect,subjects} from './photography'
@@ -48,7 +51,7 @@ function bell(){
 
 async function launch(){
   const slot=openSlot(saveKey)
-  const journal=restore(slot.initial),game=new Game(journal)
+  const journal=restore(slot.initial),game=new Game(journal,notify)
   const profile=openProfile('zhijiang')
   const day=mountainTime(game,profile,new URLSearchParams(location.search).get('time'))
   const display=new GameDisplay(get('stage'))
@@ -82,6 +85,12 @@ async function launch(){
   let centering=false,hideHud=false
   const input=bindInput(game,()=>exploring()&&!shot&&!celebrate,act,
     ()=>profile.state.sensitivity,view,notify)
+  const report=createPursuitDisplay(get<HTMLButtonElement>('heat'),get('approach'),notify)
+  const patrol=game.patrol=await mountainPatrol(game,view.actor.parent!,notify,input.reset,reading=>{
+    get('hud').classList.toggle('chasing',!!reading)
+    if(reading?.bearing!==undefined)reading.bearing-=game.flight?.yaw??game.yaw
+    report(reading)
+  })
   const photo=createRoamingPhoto({
     area:'zhijiang',canvas,camera:view.camera,hud:get('hud'),actor:view.actor,
     mode:()=>game.view-1,portrait:()=>view.portrait,stops:places.map(p=>[p.name,p.x,p.z,p.view]),
@@ -116,12 +125,18 @@ async function launch(){
     game.checkpoint=-1;game.resetMotion()
     reportRaceExit()
   }
+  function recordRide(){
+    const kind=game.rideKind
+    profile.ride(kind)
+    notify(kind==='board'?'已上长板 · 空格起跳，遇台阶请下板':'已骑上'+personalName(kind)+' · 留意台阶和狭窄山路')
+  }
   function reportRaceExit(){
     stats?.job('ascent','abort')
     notify('已结束骑行计时')
     if(game.station)stats?.job('chime','start')
   }
   function travel(p:Place,toDoor=false){
+    if(patrol.restrict())return
     stopRace()
     view.pose(false)
     game.travel(p.id,toDoor)
@@ -200,12 +215,11 @@ async function launch(){
     },
     stopRace,ring,
     ride(index){
-      if(game.riding===index){notify('你已在这辆单车上');return}
+      if(game.riding===index){notify('正在使用这件载具');return}
       stopRace()
       if(game.borrow(index)){
-        applyCamera();profile.ride('bike')
-        notify('已骑上单车 · 留意台阶和狭窄山路')
-      }else notify('此处无法骑行，请选择另一辆单车')
+        applyCamera();recordRide()
+      }else notify('此处无法骑行，请选择其他载具')
     },
     tour(){
       stopRace()
@@ -259,11 +273,13 @@ async function launch(){
     report:showStatus,apply:applyProfile,
     release(){
       photo.close()
+      patrol.reset()
       game.travel(journal.anchor)
       titlePage()
     },
     world:{
       applyPortrait:view.applyPortrait,
+      blocked:patrol.blocked,
       explore:id=>ui.locationMenu(byId(id),false,'古树寻访'),
       abandon:()=>game.checkpoint>=0?'出发会中止本次骑行计时，原有最佳成绩仍会保留。':undefined,
       recallKey:scheme=>scheme==='legacy'?'R':'Shift+R',
@@ -293,6 +309,7 @@ async function launch(){
     }
   },session.confirmExit)
   function chooseOrigin(){
+    if(patrol.restrict())return
     const playing=session.playing()
     if(playing){
       day.stage()
@@ -380,6 +397,19 @@ async function launch(){
       notify('航拍中 · 切换到跟随或第一人称后再互动')
       return
     }
+    if(patrol.stopped&&key!=='escape'&&key!=='full'&&key!=='hide')return
+    if(patrol.active){
+      if(key==='k'||key==='recall'||key==='r'||key==='b'){patrol.restrict();return}
+      if(key==='e'){
+        if(game.inVehicle||game.nearBike>=0)act('f')
+        else patrol.restrict()
+        return
+      }
+    }
+    if(!game.room&&(key==='g'||key==='l'||key==='punch')){
+      if(game.perform(key==='g'?'wave':key==='l'?'kick':'punch'))view.pose(false)
+      return
+    }
     switch(key){
       case 'm':ui.locationMenu();break
       case 'n':ui.journal();break
@@ -455,9 +485,9 @@ async function launch(){
       case 'f':{
         const change=game.ride()
         if(change){input.reset();loop.reset();updateHud()}
-        if(!change)notify(game.onBike?'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
+        if(!change)notify(game.onBike?game.lift?'请等长板落地':'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
         else if(change==='aborted')reportRaceExit()
-        else if(change==='bike')profile.ride('bike')
+        else if(change==='bike')recordRide()
         break
       }
       case 'e':
@@ -473,7 +503,7 @@ async function launch(){
         else if(game.nearBike>=0)act('f')
         else if(atHouse(game))ui.drawHouse()
         else if(game.near)notify(game.near.note)
-        else notify('靠近门口、单车或金色路标后互动')
+        else notify('靠近门口、载具或金色路标后互动')
         break
     }
   }
@@ -524,6 +554,7 @@ async function launch(){
       return
     }
     if(!game.film?.paused)sceneTime+=dt
+    if(!session.playing())game.classmates.step(dt,game)
     if(game.film){
       const movie=game.film
       movie.step(dt)

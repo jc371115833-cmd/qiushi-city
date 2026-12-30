@@ -59,6 +59,8 @@ interface SceneHooks {
  * Leaving any of these screens starts a fresh interval, including on high-Hz
  * displays where less than one physics step remained before the transition. */
 export class GameLoop {
+  /** Session effects follow the same activity boundary as playtime. */
+  onActivity?: (active: boolean) => void
   private readonly browser: BrowserFrames
   private readonly clock = new FixedClock()
   private hooks?: SceneHooks
@@ -85,6 +87,7 @@ export class GameLoop {
 
   pause(stamp = this.browser.now()) {
     this.reset()
+    this.onActivity?.(false)
     this.hooks?.stats?.update(stamp, false)
   }
 
@@ -127,7 +130,11 @@ export class GameLoop {
       this.playing = playing
       this.reset()
     }
-    hooks.stats?.update(stamp, hooks.active(playing))
+    if (hooks.stats || this.onActivity) {
+      const active = hooks.active(playing)
+      this.onActivity?.(active)
+      hooks.stats?.update(stamp, active)
+    }
   }
 
   private frame(stamp: number, hooks: SceneHooks) {

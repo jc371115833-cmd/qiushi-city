@@ -123,7 +123,10 @@ export function createSpawn(walker, map, handlers) {
   const tr = language?.tr ?? (zh => zh)
   const { wardrobeName = item => item.name, stationName = stop => stop[0], compactStation = stationName } = labels
   const { profile: pref, save, checkpoint } = openExplorer(area)
-  let custom = handlers.valid(pref.custom) ? pref.custom : null
+  // Restore on the current map, but keep the original coordinates for an
+  // older build until the player explicitly pins a new start.
+  let custom = handlers.resolve(pref.custom)
+  let bookmark = custom ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
   let legacy = localOutfit(pref, selected, face)
   let fitting = outfitDraft(profile)
@@ -177,6 +180,8 @@ export function createSpawn(walker, map, handlers) {
   )
   add('car', '#special', icon('car'), labels.car ?? (() => '郭少的 M4 旁'), labels.carShort ?? (() => '郭少的 M4'))
   add('bike', '#special', icon('bike'), () => tr('单车旁', 'Bike'))
+  if (handlers.cycle?.('scooter')) add('scooter', '#special', icon('bolt'), () => tr('小电驴旁', 'Scooter'), () => tr('小电驴', 'Scooter'))
+  if (handlers.cycle?.('board')) add('board', '#special', icon('board'), () => tr('长板旁', 'Longboard'), () => tr('长板', 'Board'))
   for (const { key, label } of extra) add(key, '#special', icon('pin'), () => label)
   const marker = add('saved', '#special', icon('pin'), () => tr('自定锚点', 'Saved spot'))
   if (!targets.has(anchor) || (anchor === 'saved' && !custom)) anchor = '0'
@@ -310,7 +315,7 @@ export function createSpawn(walker, map, handlers) {
   }
   $('#prevLook')?.addEventListener('click', () => changeLook(-1))
   $('#nextLook')?.addEventListener('click', () => changeLook(1))
-  const snapshot = () => ({ ...legacy, anchor, custom })
+  const snapshot = () => ({ ...legacy, anchor, custom: bookmark })
   function persist() {
     const result = save(snapshot())
     if (result === 'ok') return true
@@ -319,7 +324,7 @@ export function createSpawn(walker, map, handlers) {
   }
   function respawn() {
     if (anchor === 'saved' && custom) handlers.restore(custom)
-    else if (anchor === 'car' || anchor === 'bike' || extra.some(item => item.key === anchor)) handlers.special(anchor)
+    else if (anchor === 'car' || anchor === 'bike' || handlers.cycle?.(anchor) || extra.some(item => item.key === anchor)) handlers.special(anchor)
     else handlers.jump(Number(anchor))
   }
   function apply() {
@@ -373,6 +378,7 @@ export function createSpawn(walker, map, handlers) {
     }
     if (panel.open && !wear()) return
     custom = here
+    bookmark = here
     anchor = 'saved'
     if (persist()) notify(tr('已设为出生锚点 · ', 'Saved as your start · ') + custom.name)
   }

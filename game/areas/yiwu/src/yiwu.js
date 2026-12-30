@@ -171,7 +171,8 @@ const stops = [
   ['体育中心', -21, 21, PI - 0.29, undefined, 0.116, 'sports', 'Sports Hall'],
   ['田径场', 6, 184, PI, undefined, -0.07, 'track', 'Running Track'],
   ['篮球场', ...court.start, undefined, -0.095, 'basketball', 'Basketball'],
-  ['湖山路口', -215, 0, east, undefined, 0.01, 'hushan', 'Hushan Road'],
+  // Frame the stone just left of the player, with the dining hall behind.
+  ['湖山路口', -215, 0, 1.383, undefined, -.095, 'hushan', 'Hushan Road'],
   ['公共科研街', 194, 200, 0, undefined, 0.1, 'avenue', 'Science Gallery'],
   ['行政中心', 201, -174, -0.592, undefined, 0.225, 'admin', 'Administrative Center'],
   ['湖畔长廊', 145, -169, PI - 0.28, undefined, 0.087, 'shore', 'Lakeside Walk'],

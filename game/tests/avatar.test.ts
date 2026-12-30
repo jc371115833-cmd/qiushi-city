@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test, { type TestContext } from 'node:test'
-import { Group, Mesh, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
+import { Group, Mesh, type Object3D, PerspectiveCamera, Scene, SkinnedMesh, Texture, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { faces, looks, portraitPath, uniforms } from '../engine/avatar/wardrobe.js'
 import { openProfile, PROFILE_KEY } from '../gameplay/profile'
@@ -9,7 +9,10 @@ import { actors } from '../areas/zhijiang/src/actors'
 import { Game } from '../areas/zhijiang/src/game'
 import { restore } from '../areas/zhijiang/src/journal'
 import { complexions, measurements, preset, sculptPoint } from '../platform/identity'
-import { createWalker } from '../engine/avatar/walker.js'
+import { dress } from '../engine/avatar/appearance.js'
+import { loadPortraits } from '../engine/avatar/faces.js'
+import { createCrowd, population } from '../gameplay/roaming/pedestrians.js'
+import { createGait, createWalker, strideLength } from '../engine/avatar/walker.js'
 import { loadStudent } from '../engine/avatar/student'
 import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
@@ -132,6 +135,12 @@ test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不�
   low.dispose()
   await avatar.prepare(true)
   assert.equal(loader.mock.callCount(), 2)
+  for (let i = 0; i < 50; i++) player.stride!(3.5, 1 / 60)
+  player.stride!(0, 1 / 60, { kind: 'kick', time: .45 })
+  player.pose('ride', .7)
+  player.stride!(0, 1 / 60)
+  player.root.updateMatrixWorld(true)
+  player.root.traverse(o => assert.ok(o.matrixWorld.elements.every(Number.isFinite), o.name))
   player.dispose()
 })
 
@@ -152,7 +161,7 @@ test('之江同脸型捏脸只更新玩家，动画期间不读档，恢复原�
   assert.ok(heads.length > 1)
   const original = heads.map(head => head.geometry)
   const start = reads
-  for (let i = 0; i < 240; i++) animate(1 / 60, i / 60, false)
+  for (let i = 0; i < 240; i++) animate(1 / 60, false, false)
   assert.equal(reads, start)
 
   assert.equal(profile.sculpt({ ...preset(profile.face), nose: 93, glasses: true }), 'ok')
@@ -332,4 +341,83 @@ test('全部姿态沿用动作挂点，骑车、托盘、纸飞机和雨伞不�
   actor.setCockpit!(false)
   assert.ok(!actor.body.layers.isEnabled(0) && body.parent!.visible)
   actor.dispose()
+})
+
+test('远处行人共用轻量面孔，长焦、拍照和复用角色可还原原有四张脸', async t => {
+  artwork(t)
+  const scene = new Scene()
+  const walker = createWalker(scene, undefined)
+  await Promise.all([walker.ready, loadPortraits()])
+  dress(walker.root, 0, { face: 0 })
+  const skin = (actor: Object3D) => actor.getObjectByName('Skin') as Mesh
+  const hair = (actor: Object3D) => actor.getObjectByName('Hair') as Mesh
+  const hero = skin(walker.root).geometry
+  const roster = population({ permitted: () => true, paths: [] })
+  for (let i = 0; i < 7; i++) {
+    const p = roster.stand(i - 3, -36, 0)
+    p.gear = i % 2 ? 'cap' : ''
+  }
+  const crowd = createCrowd(scene, walker, [], () => 0, roster.people, undefined)
+  const camera = new PerspectiveCamera(56, 1, 0.1, 300)
+  camera.position.y = 1.5
+  const frame = () => crowd.update(1 / 60, camera)
+  frame()
+  const group = scene.getObjectsByProperty('name', '校园行人').sort((a, b) => a.position.x - b.position.x)
+  assert.equal(group.length, 7)
+  const reduced = group.map(actor => [skin(actor).geometry, hair(actor).geometry])
+  assert.equal(new Set(reduced.map(([face]) => face)).size, 4)
+  assert.equal(reduced[0][1], reduced[6][1])
+  assert.notEqual(reduced[0][0], hero)
+  assert.equal(skin(walker.root).geometry, hero)
+  crowd.focus()
+  const original = group.map(actor => [skin(actor).geometry, hair(actor).geometry])
+  assert.equal(original[0][0], hero)
+  for (const [i, pair] of reduced.entries()) {
+    assert.equal(pair[0].morphAttributes, original[i][0].morphAttributes)
+    for (const [j, mesh] of pair.entries()) {
+      assert.ok(mesh.index!.count < original[i][j].index!.count * 0.5)
+      assert.ok(mesh.index!.count > 2400)
+      assert.ok(mesh.index!.array.every(v => v < mesh.attributes.position.count))
+    }
+  }
+  frame()
+  for (const [i, actor] of group.entries()) assert.equal(skin(actor).geometry, reduced[i][0])
+  camera.fov = 8
+  camera.updateProjectionMatrix()
+  frame()
+  const central = group[3]
+  assert.equal(skin(central).geometry, original[3][0])
+  assert.equal(hair(central).geometry, original[3][1])
+  // Recycle the only visible skeleton for the same face but a different hat.
+  camera.fov = 56
+  camera.updateProjectionMatrix()
+  for (const p of roster.people) p.position.z = -200
+  roster.people[0].position.set(0, 0, -37)
+  frame()
+  roster.people[0].position.z = -200
+  roster.people[1].position.set(0, 0, -8)
+  frame()
+  const visitor = group.find(actor => actor.visible)!
+  assert.equal(skin(visitor).geometry, original[1][0])
+  assert.equal(hair(visitor).geometry, original[1][1])
+  assert.equal(skin(visitor).morphTargetDictionary?.blink, 0)
+  assert.ok(skin(visitor).morphTargetInfluences!.every(Number.isFinite))
+  assert.equal(skin(walker.root).geometry, hero)
+})
+
+test('七校步频按实际位移，停步落脚、冲刺限频且不串角色', () => {
+  for (const hz of [20, 60, 144]) {
+    const a = createGait(), b = createGait()
+    const step = (speed: number) => {
+      for (let i = 0; i < hz; i++) a.step(speed, 1 / hz)
+      return { ...a.step(speed, 0) }
+    }
+    assert.ok(Math.abs(step(strideLength(0) / 2).phase - .5) < 1e-6)
+    const stop = step(0)
+    assert.equal(stop.phase, .5)
+    assert.ok(stop.motion < .001)
+    const sprint = step(30)
+    assert.ok(Math.abs(sprint.phase - .88) < 1e-6 && sprint.running > .99)
+    assert.equal(b.step(0, .1).phase, 0)
+  }
 })

@@ -1,11 +1,13 @@
 import { landingIndex } from '../../gameplay/campuses'
 import { consumeArrival } from '../../gameplay/travel'
+import { createAmbience } from '../../platform/ambience'
 import { guardHomeTravel, rememberArea } from '../menu/home'
 import { createWorldMenu, type WorldHooks, type WorldTab } from '../world'
 import { createPlay, type PlayHooks } from './play'
 
 interface CampusHooks extends PlayHooks {
   area: string
+  /** Supplying a local audio bus also takes ownership of the weather mix. */
   silence?(paused: boolean): void
   world: Pick<WorldHooks, 'blocked' | 'abandon' | 'map' | 'garage' | 'tasks' | 'settings' | 'help' | 'recallKey' | 'anchor' | 'explore' | 'english' | 'applyPortrait'>
 }
@@ -14,7 +16,7 @@ interface CampusHooks extends PlayHooks {
  * the player, interpret a local activity or release its own vehicles. */
 export function createSession(hooks: CampusHooks) {
   const {area, profile} = hooks
-  const play = createPlay(hooks)
+  const play = createPlay(hooks, hooks.silence ? undefined : createAmbience())
   const menu = createWorldMenu({
     ...hooks.world, area, profile, playing: play.playing,
     apply: () => play.apply(true),

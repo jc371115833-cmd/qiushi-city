@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { advanceHour, daylight, displayHour, phaseAt, phaseHour, phaseIcon, placeSun } from '../engine/daylight.ts'
 import { createNight, skyBlend } from '../engine/scene/night.js'
+import { lightCampus } from '../engine/scene/lighting.ts'
 import { createWeather } from '../engine/scene/weather.js'
 
 test('时段键、图标和校园时钟共用分界，点灯与预览不改写校园时间', () => {
@@ -152,4 +153,23 @@ test('雨滴和花瓣跟随夜色，能见度随高度变化，室内恢复基�
   assert.equal(scene.children.length, 0)
   assert.equal(scene.fog.density, .0015)
   weather.dispose()
+})
+
+test('七校室外日照与天光同调，切换雨雾和季节不累积色偏', () => {
+  const sun = new T.DirectionalLight(), ambient = new T.HemisphereLight(), fog = new T.Color()
+  const read = (hour, weather, high) => {
+    lightCampus(sun, ambient, fog, daylight(hour, weather), weather, high)
+    return [sun.intensity, ambient.intensity, sun.color.getHex(), ambient.color.getHex(),
+      ambient.groundColor.getHex(), fog.getHex()]
+  }
+  for (const high of [true, false]) {
+    const noon = read(12, 'sun', high)
+    const rain = read(12, 'rain', high)
+    assert.ok(rain[0] < noon[0] && rain[1] > noon[1])
+    assert.notEqual(rain[5], read(12, 'mist', high)[5])
+    assert.notEqual(read(12, 'fall', high)[2], noon[2])
+    assert.deepEqual(read(21, 'fall', high), read(21, 'sun', high))
+    for (let i=0; i<96; i++) assert.ok(read(i/4, 'spring', high).every(Number.isFinite))
+    assert.deepEqual(read(12, 'sun', high), noon)
+  }
 })

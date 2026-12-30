@@ -21,7 +21,7 @@
         {"id": "tower", "name": "启真塔", "index": 2}
       ],
       "dispatch": false,
-      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga", "kayak"]
+      "vehicles": ["bike", "scooter", "board", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga", "kayak"]
     },
     {
       "id": "xixi", "name": "西溪校区", "city": "杭州",
@@ -31,7 +31,7 @@
         {"id": "library", "name": "图书馆北楼", "index": 9}
       ],
       "dispatch": false,
-      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+      "vehicles": ["bike", "scooter", "board", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
     },
     {
       "id": "huajiachi", "name": "华家池校区", "city": "杭州",
@@ -41,7 +41,7 @@
         {"id": "island", "name": "和平岛", "index": 5}
       ],
       "dispatch": false,
-      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+      "vehicles": ["bike", "scooter", "board", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
     },
     {
       "id": "zhijiang", "name": "之江校区", "city": "杭州",
@@ -52,7 +52,7 @@
         {"id": "bridge", "name": "情人桥", "index": 7}
       ],
       "dispatch": false,
-      "vehicles": ["bike", "bus"]
+      "vehicles": ["bike", "scooter", "board", "bus"]
     },
     {
       "id": "yiwu", "name": "一带一路国际医学院", "shortName": "义乌", "city": "义乌",
@@ -63,7 +63,7 @@
         {"id": "tower", "name": "科研楼 C", "index": 3}
       ],
       "dispatch": false,
-      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+      "vehicles": ["bike", "scooter", "board", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
     },
     {
       "id": "haining", "name": "海宁国际校区", "shortName": "海宁", "city": "嘉兴",
@@ -74,7 +74,7 @@
         {"id": "college", "name": "惟学书院", "index": 3}
       ],
       "dispatch": false,
-      "vehicles": ["bike"]
+      "vehicles": ["bike", "scooter", "board"]
     }
   ]
 }

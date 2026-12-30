@@ -12,7 +12,7 @@ import {clamp} from '../math'
 import {el,hint} from '../ui/ui'
 type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const localKeys:Record<string,string>={
-  Digit9:'life',Numpad9:'life',KeyL:'bookGuide',KeyG:'wings',Tab:'map',Enter:'enter',NumpadEnter:'enter'
+  Digit9:'life',Numpad9:'life',Tab:'map',Enter:'enter',NumpadEnter:'enter'
 }
 const freeKeys:Record<string,string>={KeyN:'music',KeyV:'dance'}
 const legacyKeys:Record<string,string>={KeyO:'music',KeyZ:'dance'}
@@ -118,7 +118,7 @@ export class Input{
         return
       }
       if(tab==='map'&&k==='Slash')return
-      const command=(tab==='pause'&&pauseAction(k))||this.command(k)
+      const command=(tab==='pause'&&pauseAction(k))||this.command(k,false,e.shiftKey)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
       if((mode==='panel'||mode==='title'||mode==='album'||mode==='airAlbum')&&
@@ -187,7 +187,7 @@ export class Input{
       }
     }
   }
-  private command(k:string,touch=false){
+  private command(k:string,touch=false,shift=false){
     if(controlKeys.includes(k))return undefined
     if(localKeys[k])return localKeys[k]
     const g=this.g,m=this.mode()
@@ -195,10 +195,13 @@ export class Input{
     const activity=m==='drone'||m==='airAlbum'||m==='camera'||m==='wave'||g.rc.open||g.swim||g.seminar.round||g.hoops
     if(!activity&&m==='game'&&mountShortcut(k))return 'mount'
     const scheme=touch||activity?'unified':getControlScheme()
+    if(k==='KeyG'&&(touch||!g.canGesture||shift!==(scheme==='legacy')))return 'wings'
+    if(k==='KeyL'&&g.books.available)return 'bookGuide'
     const custom=scheme==='legacy'?legacyKeys:freeKeys
     if(custom[k])return custom[k]
     const command=keyAction(k,false,scheme)
-    if(command==='pin'||command==='punch')return undefined
+    if(command==='pin')return undefined
+    if(command==='wave'||command==='punch'||command==='kick')return m==='game'&&!activity&&g.canGesture?command:undefined
     if(command==='travel')return 'world.travel'
     if(command==='interact'&&m==='game'&&!activity){
       if(this.lifeAction())return 'interact'

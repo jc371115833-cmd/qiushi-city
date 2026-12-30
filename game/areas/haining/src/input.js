@@ -27,7 +27,7 @@ export function controls(player, active, title, act, sensitivity, prompt) {
   const commands = {}
   for (const id of ['interact', 'mount', 'jump', 'missions', 'perspective', 'character', 'map', 'travel',
     'garage', 'buildings', 'weather', 'how', 'photo', 'reset', 'escape', 'hideHud', 'full', 'pin',
-    'view0', 'view1', 'view2', 'selfie']) commands[id] = () => act(id)
+    'view0', 'view1', 'view2', 'selfie', 'wave', 'punch', 'kick']) commands[id] = () => act(id)
   roamingControls({
     active, keys, clear, commands, shortcuts: {}, release() {},
     // Legacy E follows the first visible choice. Either zero still mounts.

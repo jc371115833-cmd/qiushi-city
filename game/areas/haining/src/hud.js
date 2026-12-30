@@ -5,6 +5,7 @@ import { gauge, hudShell, movementTip } from '../../../ui/hud/shell'
 import { bindTouchHud, roamingHudSlots } from '../../../ui/hud/roaming'
 import { createTracker } from '../../../ui/hud/directions'
 import { interactionMarkup } from '../../../ui/hud/interaction'
+import { mountGestures } from '../../../ui/hud/gestures'
 import { icon } from '../../../ui/icons'
 import { homeMarkup } from '../../../ui/menu/home'
 import { lamps } from './light.js'
@@ -35,7 +36,6 @@ export function shell(area) {
       <div id="social">
         <button id="selfie" data-act="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
           ${icon('profile')}<span>人像</span><kbd>6</kbd></button>
-        <button data-act="travel" title="跨校旅行（Y）" aria-label="跨校旅行">${icon('plane')}<span>旅行</span><kbd>Y</kbd></button>
       </div>`,
     drive: `<div id="rideStatus" hidden>
       <div id="drive">${gauge(0, '', '<b id="gear" hidden></b>')}</div>
@@ -57,7 +57,7 @@ export function shell(area) {
   return bindToolbar(hud)
 }
 
-export function hud(book, player, nextAction, toolbar) {
+export function hud(book, player, nextAction, toolbar, action) {
   const track = createTracker($('#missionHub')), score = $('#score')
   const jump = $('#jump'), context = $('#indoor'), selfie = $('#selfie'), status = $('#rideStatus')
   const hud = $('#hud'), run = $('#run'), brake = $('#brake'), gear = $('#gear')
@@ -65,6 +65,7 @@ export function hud(book, player, nextAction, toolbar) {
   speed.id = 'speed'
   const gauge = cycleGauge(hud, run, status)
   const prompt = $('#prompt'), social = $('#social')
+  const gestures = mountGestures(social, action)
   let previous = ''
   return () => {
     const completed = book.best.filter(Boolean).length
@@ -75,8 +76,8 @@ export function hud(book, player, nextAction, toolbar) {
     })
     text(score, String(book.best.reduce((a, b) => a + b, 0)))
     text($('#place'), nearest(player).short)
-    const { dialogue, vehicle } = nextAction()
-    const html = interactionMarkup(dialogue, vehicle, 'check', 'bike')
+    const { dialogue, vehicle, board } = nextAction()
+    const html = interactionMarkup(dialogue, vehicle, 'check', board ? 'board' : 'bike')
     if (html !== previous) {
       previous = html
       context.hidden = !html
@@ -86,11 +87,13 @@ export function hud(book, player, nextAction, toolbar) {
     toolbar.selectView(player.view)
     hud.dataset.view = String(player.view + 1)
     selfie.setAttribute('aria-pressed', String(!!player.portrait))
-    selfie.disabled = !!player.bike || player.leap.airborne
+    selfie.disabled = !!player.bike || player.leap.airborne || player.attacking
     const aerial = player.view === 2
     const bike = aerial ? null : player.bike
+    const stopped = player.patrol.stopped
     jump.hidden = !!bike || aerial
-    jump.disabled = !player.leap.ready
+    jump.disabled = stopped || !player.leap.ready || player.attacking
+    run.disabled = brake.disabled = stopped
     status.hidden = !bike
     hud.classList.toggle('driving', !!bike)
     gauge.show(bike)
@@ -99,9 +102,16 @@ export function hud(book, player, nextAction, toolbar) {
       text(speed, Math.round(Math.abs(bike.speed) * 3.6).toString())
       text(gear, cycleGear(bike))
       gear.hidden = !gear.textContent
-      brake.classList.toggle('applied', !!bike.brake)
+      const label = board ? '起跳' : '刹车'
+      if (brake.dataset.label !== label) {
+        brake.dataset.label = label
+        brake.innerHTML = icon(board ? 'jump' : 'brake') + '<span>' + label + '</span><kbd>空格</kbd>'
+        brake.title = label + '（空格）'
+      }
+      brake.classList.toggle('applied', board ? !!bike.cycle?.lift : !!bike.brake)
     }
-    social.hidden = !!player.bike || aerial
+    social.hidden = stopped || !!player.bike || aerial
+    gestures(!social.hidden)
     prompt.hidden = !!bike || !!player.portrait || aerial
   }
 }

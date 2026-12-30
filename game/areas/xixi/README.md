@@ -13,8 +13,8 @@
 | 启动和输入 | [入口页面](index.html) → [校区配置](src/main.js) → [手记适配](../../ui/notebook/play.js) → [漫游入口](../../ui/roaming/play.js)。[按键](../../engine/controls.ts)由[漫游输入](../../engine/controls/roaming.ts)分发 |
 | 共用菜单与输入 | [漫游标题](../../ui/menu/roaming.ts)、[快捷栏](../../ui/hud/toolbar.ts)、[地图目录](../../ui/map/roaming.js)、[漫游会话](../../ui/roaming/session.js)接入七校[校园手册](../../ui/world.ts)。鼠标锁定和触控从[指针输入](../../engine/controls/pointer.ts)排查 |
 | 角色、时段和天气 | [选角与出生点](../../ui/roaming/spawn.js)、[时段切换](../../ui/roaming/day.js)、[夜景](../../engine/scene/night.js)和[天气](../../engine/scene/weather.js)。共用素材见[角色](../../assets/character/)与[纹理](../../assets/textures/) |
-| 地标和楼宇 | [平面数据](src/xixi.json)、[特征建筑、立面配色和植物分布](src/xixi.js)、[本校陈设](src/furniture.js)。共用[通行边界](../../engine/scene/campus.js)、[楼体和门厅](../../engine/scene/district.js)、[室内布局](../../engine/scene/rooms.js)、[家具](../../engine/scene/furniture.js)、[道路与景观](../../engine/scene/gardens.js) |
-| 车位、环线与行人 | [本区线路](src/routes.js)、[环线生成](../../engine/scene/routes.js)、[驾驶](../../gameplay/roaming/traffic.js)、[单车](../../gameplay/roaming/bikes.js)、[行人](../../gameplay/roaming/pedestrians.js)与[碰撞击退](../../gameplay/roaming/knockback.js) |
+| 地标和楼宇 | [平面数据](src/xixi.json)、[特征建筑、立面配色和植物分布](src/xixi.js)、[世纪之光与花坛](src/century.js)、[本校陈设](src/furniture.js)。共用[通行边界](../../engine/scene/campus.js)、[楼体和门厅](../../engine/scene/district.js)、[室内布局](../../engine/scene/rooms.js)、[家具](../../engine/scene/furniture.js)、[道路与景观](../../engine/scene/gardens.js) |
+| 车位、环线与行人 | [本区线路](src/routes.js)、[环线生成](../../engine/scene/routes.js)、[驾驶](../../gameplay/roaming/traffic.js)、[单车、小电驴与长板](../../gameplay/roaming/bikes.js)、[行人](../../gameplay/roaming/pedestrians.js)与[碰撞击退](../../gameplay/roaming/knockback.js) |
 | 西溪手记 | [站点与规则](src/gameRules.js)、[小游戏和插画](src/games.js)、[最高分和存档](../../gameplay/notebook.js)、[明信片](../../ui/notebook/postcard.js)、[手记与引导](../../ui/notebook/adventures.js) |
 | 数据与署名 | [地图导出](tools/database.ts)生成 `xixi-osm-odbl.json`，地点名称见[名称表](tools/labels.ts) |
 

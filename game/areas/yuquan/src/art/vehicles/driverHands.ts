@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,sides,shade,black,trim} from './vehiclesGeometry'
+import {Batch,sides,shade,black,trim} from '../../../../../engine/vehicles/vehiclesGeometry'
 import type {Clothes} from '../../../../../engine/avatar/sculpt/peopleClothes'
 import {clamp} from '../../math'
 import {isCycle,isCart} from '../../client/driverView'

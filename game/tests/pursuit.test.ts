@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnimationClip, Group, Scene, Vector3 } from 'three'
-import { advancePursuit, clearAlert, ESCAPE_TIME, raiseAlert } from '../gameplay/pursuit'
+import { createIncidentWindow, advancePursuit, clearAlert, ESCAPE_TIME, raiseAlert } from '../gameplay/pursuit'
 import { createPursuitDisplay, pursuitMessage } from '../ui/hud/pursuit'
 import { createPatrol } from '../gameplay/roaming/patrol.js'
 import { launch } from '../gameplay/roaming/knockback.js'
@@ -226,4 +226,40 @@ test('四校巡逻提示统一等级、计时优先级和脱离视线百分比',
   const escaped = pursuitMessage({ ...visible, bearing: undefined, cooling: 4 })
   assert.equal(escaped.label, '脱离视线')
   assert.equal(escaped.tally, '50%')
+})
+
+test('相隔六秒也能接续，暂停不计时，进入任务和复位都清除前一次报告', () => {
+  for (const hz of [20, 30, 60, 144]) {
+    const incidents = createIncidentWindow()
+    assert.equal(incidents.record(false), 0)
+    for (let i = 0; i < hz * 6; i++) incidents.step(1 / hz)
+    assert.equal(incidents.record(false), 24)
+    assert.equal(incidents.record(true), 0)
+    incidents.step(1, false)
+    assert.equal(incidents.record(false), 0)
+    incidents.step(6.1)
+    assert.equal(incidents.record(false), 0)
+    incidents.reset()
+    assert.equal(incidents.record(false), 0)
+  }
+})
+
+test('近身命中与高速骑行撞停可合并触发，复位后重新计算', () => {
+  const { vehicle, patrol, impact, advance, button } = fixture()
+  patrol.strike()
+  advance(40)
+  patrol.reset()
+  vehicle.bike = true
+  impact()
+  assert.ok(!patrol.active)
+  advance(40)
+  patrol.strike()
+  assert.ok(patrol.active)
+  advance(1)
+  assert.ok(!button.hidden)
+  for (let i = 0; i < 2; i++) { advance(32); patrol.strike() }
+  advance(1)
+  assert.equal((button.innerHTML.match(/class="off"/g) ?? []).length, 0)
+  patrol.reset()
+  assert.equal(patrol.blocked(), undefined)
 })

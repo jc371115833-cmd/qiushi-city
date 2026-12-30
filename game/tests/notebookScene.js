@@ -12,10 +12,15 @@ export function testNotebookScene(campus, { branchTraffic, campusWalks, furnish,
   const { entries, colliders, routes, cars, cycles, surfaceHeight: height } = landScene(campus, branchTraffic, furnish)
   const { name, frame, data, stops, permitted } = campus
 
+  function walk(x, z, dx, dz) {
+    const pos = new Vector3(x, height(x, z), z)
+    moveWithCollisions(pos, dx, dz, colliders)
+    return pos
+  }
+
   function clear(label, x, z) {
     assert.ok(permitted(x, z), label)
-    const pos = new Vector3(x, 0, z)
-    moveWithCollisions(pos, 0, 0, colliders)
+    const pos = walk(x, z, 0, 0)
     assert.ok(Math.hypot(pos.x - x, pos.z - z) < 0.001, label)
   }
 
@@ -93,7 +98,7 @@ export function testNotebookScene(campus, { branchTraffic, campusWalks, furnish,
     )
     assert.deepEqual(
       cycles.bikes.map((v) => v.name),
-      routes.bikes.map((p) => p[0]),
+      routes.bikes.map(([name], index) => name.replace(/(青蓝|明黄)单车$/, ['$&', '小电驴', '长板'][index % 3])),
     )
     for (const [api, vehicles] of [
       [cars, cars.cars],
@@ -128,4 +133,5 @@ export function testNotebookScene(campus, { branchTraffic, campusWalks, furnish,
       assert.ok(api.exit(v))
     }
   })
+  return { height, walk, clear }
 }

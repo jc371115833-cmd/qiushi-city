@@ -7,6 +7,10 @@
 https://gjyxy.zju.edu.cn/89489/list.htm
 https://ism.zju.edu.cn/88855/list.htm
 https://map.zju.edu.cn/index.html
+湖山路口校名石、花带和食堂立面由项目按公开图像建模，位置及背面细节为估算。
+https://ism.zju.edu.cn/86622/list.htm
+https://gjyxy.zju.edu.cn/2023/1011/c77030a2811354/page.htm
+校名石「浙江大学」复用 Ma Shan Zheng 字体轮廓，按 SIL OFL 1.1 使用。许可见公共 assets/fonts/brush-lic.txt。
 未分发校方校园图和原始照片。校区布局独立手工建模。
 伙伴同行的路线、对话、动作指引、选项投影、双语迎新灯、双城书钟和鱼鸢由项目组以代码原创，按项目 MIT 许可提供。同行人物复用项目共用行人模型与动画。活动与沿途装置均属游戏虚构。
 四城风筝会的三处放飞台、风筝图样、翼面、尾带、风环和飞行控制由项目组以代码原创，按项目 MIT 许可提供。各城市伙伴的故事、图样和活动现场属于游戏虚构。

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {type RideKind,vehicleSpecs} from '../../simulation/vehicleSpecs'
-import {type V,Batch,chrome,alloy,black,dark,trim,amber,sides,white} from './vehiclesGeometry'
+import {type V,Batch,chrome,alloy,black,dark,trim,amber,sides,white} from '../../../../../engine/vehicles/vehiclesGeometry'
 import {PI,cos,sin} from '../../math'
 import {isCycle,isCart} from '../../client/driverView'
 import type {Dials} from './dials'

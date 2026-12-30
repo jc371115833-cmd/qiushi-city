@@ -110,7 +110,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   // A background checkpoint can merge another tab's avatar even while the
   // wardrobe stays open. Keep the snapshot that produced the visible draft.
   let outfitAtOpen=profile.state
-  let postOpen=false
+  let detail:'postcards'|typeof import('./invitation/index').showInvitation|undefined
   let prompt=false,pending:{destination:Destination;anchor:string;abandon?:string}|undefined
   let last:HTMLElement|null=null,deferredSync=false
   let closeStudio:(()=>void)|undefined
@@ -121,7 +121,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const sync=profile.onChange(()=>hooks.apply?.())
   function changed(event:StorageEvent){
     if(album?.changed(event.key)&&event.key!==null){
-      if(panel.open&&postOpen&&!pending)render()
+      if(panel.open&&detail==='postcards'&&!pending)render()
       return
     }
     if(event.key!==null&&event.key!==PROFILE_KEY)return
@@ -132,7 +132,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       return
     }
     const status=hooks.refreshFromStorage()
-    if(panel.open&&!pending)render()
+    if(panel.open&&!pending&&typeof detail!=='function')render()
     if(panel.open&&status!=='ok')feedback(status)
   }
   window.addEventListener('storage',changed)
@@ -153,7 +153,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     closeStudio?.()
     if(!panel.open)return
     if(prompt&&profile.needsChoice)profile.skip()
-    prompt=false;postOpen=false
+    if(typeof detail==='function')body.replaceChildren()
+    prompt=false;detail=undefined
     pending=undefined
     // If the opener was in a pause panel that is now hidden, Chrome can
     // leave focus on a closed dialog until the next paint. Release it now
@@ -170,9 +171,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   }
   function backOrClose(){
     if(pending){pending=undefined;render();return}
-    if(postOpen){
-      postOpen=false;render()
-      body.querySelector<HTMLButtonElement>('[data-post-open]')?.focus({preventScroll:true})
+    if(detail){
+      const opener=detail==='postcards'?'[data-post-open]':'[data-invite-open]'
+      detail=undefined;render()
+      body.querySelector<HTMLButtonElement>(opener)?.focus({preventScroll:true})
       return
     }
     close()
@@ -181,7 +183,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const album=postcards({
     area,links,english,playing,name:areaName,journey:()=>profile.state.journey,
     play:hooks.tasks?()=>{close();hooks.tasks?.()}:undefined,
-    open:()=>{postOpen=true;render()},back:backOrClose,go:plan,notify,
+    open:()=>{detail='postcards';render()},back:backOrClose,go:plan,notify,
   })
   // Title links and in-game journeys must protect the same puzzle progress.
   function checkpoint():SaveStatus{
@@ -194,7 +196,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     notify(status==='ok'?success:notes[status],status!=='ok')
   }
   function show(tabName:WorldTab){
-    tab=tabName;postOpen=false
+    tab=tabName;detail=undefined
     pending=undefined
     outfitAtOpen=profile.state
     look=profile.look
@@ -262,6 +264,21 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       const edit=button('返回大厅 · 编辑角色',()=>plan(lobby,'gate'),'qw-link')
       edit.dataset.worldLobby=''
       intro.append(edit)
+    }
+    if(shared&&import.meta.env.MODE!=='portable'){
+      const invite=button(tr('邀请同学','Invite'),async()=>{
+        invite.disabled=true
+        const page=await import('./invitation/index').catch(()=>null)
+        if(!invite.isConnected||!panel.open)return
+        if(!page){
+          invite.disabled=false
+          return notify(tr('无法加载邀请卡，请重试。','Could not load invitations. Try again.'),true)
+        }
+        detail=page.showInvitation
+        render()
+      },'qw-link')
+      invite.dataset.inviteOpen=''
+      intro.append(invite)
     }
     body.append(intro)
     if(!links.length){
@@ -583,9 +600,9 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     panel.lang=english()?'en':'zh-CN'
     panel.setAttribute('aria-label',tr('求是之城 · 校园手册'))
     nav.setAttribute('aria-label',tr('手册栏目'))
-    back.setAttribute('aria-label',pending||postOpen?tr('返回','Back'):tr('关闭手册'))
+    back.setAttribute('aria-label',pending||detail?tr('返回','Back'):tr('关闭手册'))
     brand.textContent=tr('求是之城')
-    locationLabel.textContent=areaName(area)+tr('校区',' campus')
+    locationLabel.textContent=typeof detail==='function'?tr('邀请同学','Invite friends'):areaName(area)+tr('校区',' campus')
     body.replaceChildren()
     body.scrollTop=0
     notify('')
@@ -598,9 +615,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       b.firstChild!.textContent=caption
       b.title=caption+' ('+key+')'
     }
-    nav.hidden=prompt||!!pending||postOpen
+    nav.hidden=prompt||!!pending||!!detail
     if(pending)confirmTravel()
-    else if(postOpen&&album)album.show(body)
+    else if(typeof detail==='function')detail(body,area,links,english(),notify)
+    else if(detail==='postcards'&&album)album.show(body)
     else renderers[tab]()
     if(panel.open&&!panel.contains(document.activeElement))back.focus({preventScroll:true})
   }
@@ -608,7 +626,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.addEventListener('keydown',e=>{
     e.stopPropagation()
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)backOrClose();return}
-    if(pending||prompt||postOpen||skipShortcut(e)||e.repeat)return
+    if(pending||prompt||detail||skipShortcut(e)||e.repeat)return
     const command=keyAction(gameKey(e),false,profile.state.keys)
     let id=tabIds.find(name=>commands[name]===command)
     const index=tabIds.indexOf(tab)

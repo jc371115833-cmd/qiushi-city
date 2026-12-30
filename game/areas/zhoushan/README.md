@@ -15,7 +15,7 @@
 | 出生点、地标和楼层 | [locations.js](src/locations.js) 定义 `stops` 与码头，按数组下标保存。旧链接与构图见[落点](src/arrivals.js)。检查[选角](../../ui/roaming/spawn.js)、[地库](src/garage.js)、[实验馆](src/halls.js)和[建筑立面](src/facades.js) |
 | 室内 | [本区大厅、实验水槽与商店](src/rooms.js)、[课题陈设](src/furniture.js)。四校共用[室内坐标和双室布局](../../engine/scene/rooms.js)与[标准家具](../../engine/scene/furniture.js) |
 | 南门小潮和试驾 | [行人互动](src/pedestrians.js)与[委托册](src/missions.js)，[车型参数](../../engine/vehicles/drivetrain.js)、[本区路网、车位与地库](src/traffic.js)、[共用车流与上下车](../../gameplay/roaming/traffic.js)、[驾驶舱](../../engine/vehicles/exoticCockpit.js)、[路边碰撞](../../engine/vehicles/roadside.js) |
-| 单车与碰撞 | [本区车位与车棚高度](src/bikes.js)、[共享单车](../../gameplay/roaming/bikes.js)、[行人碰撞与击退](../../gameplay/roaming/knockback.js)。舟山行走路线与志愿者仍由本校提供 |
+| 骑行与碰撞 | [本区车位与车棚高度](src/bikes.js)、[单车、小电驴与长板](../../gameplay/roaming/bikes.js)、[行人碰撞与击退](../../gameplay/roaming/knockback.js)。舟山行走路线与志愿者仍由本校提供 |
 | 委托和计时 | [委托记录](src/missionJournal.js)、[皮划艇计时](src/kayakHud.js)和[进度读写](src/progress.js)。「六门挑战」和自由计时分别记成绩 |
 | 启真塔与夜景 | [灯塔模型与光束](src/lighthouse.js)、[观景台](src/lookout.js)、[步道与黄圈](src/towerTrail.js)、[夜空和灯光](../../engine/scene/night.js)及[时段和天气](../../ui/roaming/day.js)，[地形和水面](src/grounds.js)负责步道碰撞与水色 |
 | 发布 | [数据库导出](tools/database.ts)、[统计名称](tools/labels.ts)、[成品验收](tools/release.mjs) |

@@ -54,7 +54,9 @@ test('统一和原分校键位只触发一个指令，保留楼内换层、到�
   assert.deepEqual(keys.map(k=>shortcut('Key'+k,'unified')),
     ['e','f','n',undefined,'v','c',undefined,'k','garage','b','h','hide','travel','settings','g','l'])
   assert.deepEqual(keys.map(k=>shortcut('Key'+k,'legacy')),
-    ['e','full',undefined,'n','c','k','v',undefined,'b','garage','hide',undefined,'travel','settings','g','l'])
+    ['e','full','punch','n','c','k','v',undefined,'b','garage','hide',undefined,'travel','settings','g','l'])
+  assert.equal(shortcut('KeyZ','unified'),'punch')
+  assert.equal(shortcut('KeyZ','legacy'),undefined)
   assert.equal(shortcut('Slash','legacy'),'h')
   assert.equal(shortcut('KeyR','unified'),'r')
   assert.equal(shortcut('KeyR','unified',true),'recall')

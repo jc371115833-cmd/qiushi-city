@@ -22,7 +22,7 @@ const labels = {
   匹配结果: 'Matches', 没有匹配的结果: 'No matching building or room', 没有匹配的地点: 'No matching places',
   换个地名或关键词试试: 'Try another name or keyword.', 出口: 'Exit', 门口: 'Door',
   驾驶中: 'In use', 已倒地: 'Fallen', 主车: 'Main', 超跑: 'Supercar',
-  可接管: 'Take over', 单车: 'Bike', 停放: 'Parked',
+  可接管: 'Take over', 单车: 'Bike', 长板: 'Longboard', 小电驴: 'Scooter', 停放: 'Parked',
   自定义标记: 'Custom pin', 标记: 'Mark', 快旅: 'Travel', 进楼: 'Enter',
   导航: 'Go', 稍后导航: 'Queue', 取消导航: 'End route', 取消个人导航: 'Clear queued route',
   已到达: 'Arrived', 导航至: 'Route to', 任务结束后导航至: 'After this task, go to',

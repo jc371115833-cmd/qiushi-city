@@ -1,8 +1,33 @@
 import * as T from 'three'
+import { drawInscription } from '../../../engine/scene/inscription.ts'
+import { southGate } from './southGate.js'
 import { canvasMap } from '../../../engine/scene/kit.js'
 import { bridgeHeight, metres } from './model.js'
 import { verses } from './festival.js'
 import { byId } from './places.js'
+
+// The stone frieze is part of the gate. Only the raised bronze strokes and
+// their contact shadow sit on the transparent plane, even before fonts load.
+function gateLetters(parent) {
+  const map = canvasMap(1280, 192, (c) => {
+    c.fillStyle = '#744435'
+    c.shadowColor = '#38190ca8'
+    c.shadowOffsetY = 6
+    c.shadowBlur = 5
+    drawInscription(c, 189, 98, 128, 300)
+    c.shadowColor = 'transparent'
+    const metal = c.createLinearGradient(0, 30, 0, 165)
+    metal.addColorStop(0, '#c3864a')
+    metal.addColorStop(0.43, '#8a4d29')
+    metal.addColorStop(1, '#613119')
+    c.fillStyle = metal
+    drawInscription(c, 191, 94, 128, 300)
+  })
+  const letters = new T.Mesh(new T.PlaneGeometry(4.55, 0.6825),
+    new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, alphaTest: 0.04 }))
+  letters.position.set(southGate.x, southGate.inscriptionY, southGate.inscriptionZ)
+  parent.add(letters)
+}
 
 function nameplate(parent, x, y, z, width, zh, en) {
   const map = canvasMap(1024, 168, (c) => {
@@ -172,7 +197,7 @@ function celebration(parent, runs) {
 }
 
 export function landmarks(parent, kit, runs) {
-  nameplate(parent, 307, 5.12, 550.04, 8.41, '浙江大学　国际校区', 'INTERNATIONAL CAMPUS   ·   ZHEJIANG UNIVERSITY')
+  gateLetters(parent)
   for (const [x, z, zh, en] of [[458, 306.5, '惟学书院', 'WEIXUE'], [515, 306.5, '来同书院', 'LAITONG'], [500, 380.5, '观通书院', 'GUANTONG']]) {
     nameplate(parent, x, 2.68, z + 0.25, 3.69, zh, en)
   }

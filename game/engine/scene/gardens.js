@@ -122,7 +122,7 @@ function stillWater(scene, kit, shores) {
 // One geometric surface index for walking, vehicles and rendered paving.
 // Area details are inserted before random planting, keeping placement deterministic.
 export function branchGrounds(scene, kit, campus, entries, routes, layout = campus.garden) {
-  const { data, frame, clearings, stops } = campus
+  const { data, frame, clearings } = campus
   const approaches = data.approaches ?? []
   const surfaces = makeSurfaceIndex(() => 0)
   const rand = random(layout.seed)
@@ -170,20 +170,17 @@ export function branchGrounds(scene, kit, campus, entries, routes, layout = camp
   for (const [, , , x, z, yaw] of routes.parking) {
     plane(x, z, 3.6, 7.3, 0.022, walk, -yaw)
   }
-  // The custom landmarks already render these surfaces as individual tiles or planks.
-  for (const {
-    center: [x, z],
-    w,
-    d,
-    y,
-    angle,
-  } of campus.decks) {
-    surfaces.add(
-      new T.PlaneGeometry(w, d)
-        .rotateX(-PI / 2)
-        .rotateY(angle)
-        .translate(x, y, z),
-    )
+  // Walking height follows each visible tread. CircleGeometry starts on +X,
+  // CylinderGeometry on +Z, which matters for the corners of polygonal decks.
+  for (const deck of campus.decks) {
+    const { center: [x, z], angle = 0, steps = [] } = deck
+    for (const { w, d, radius, segments, outline, y } of [deck, ...steps]) {
+      let top
+      if (outline) top = new T.ShapeGeometry(new T.Shape(outline.map(([u, v]) => new T.Vector2(u, -v))))
+      else if (radius) top = new T.CircleGeometry(radius, segments, -PI / 2)
+      else top = new T.PlaneGeometry(w, d)
+      surfaces.add(top.rotateX(-PI / 2).rotateY(angle).translate(x, y, z))
+    }
   }
   for (const site of data.sports) {
     surfaces.add(
@@ -244,8 +241,7 @@ export function branchGrounds(scene, kit, campus, entries, routes, layout = camp
 
   const garden = createLandscape(scene, 9143)
   const reserved = [
-    ...clearings,
-    ...stops.map(([, x, z]) => [x, z, 6.5]),
+    ...clearings, // Includes the sightlines reserved by each campus at its stops.
     ...routes.parking.map(([, , , x, z]) => [x, z, 4.8]),
     ...routes.bikes.map(([, x, z]) => [x, z, 3]),
   ]
@@ -280,6 +276,11 @@ export function branchGrounds(scene, kit, campus, entries, routes, layout = camp
     })
     reserved.push([x, z, 4.8])
   }
+  // Near the bridge head leave room for the hand-placed canopy. The same
+  // planting rule applies to roadside trees and scattered background shrubs.
+  const waterside = (x, z, distance) =>
+    !layout.inlandBeds?.some(([u, v, r]) => (x - u) ** 2 + (z - v) ** 2 < r * r) &&
+    shores.some(ring => edgeDistance(x, z, ring) < distance)
   layout.plantBeds?.(kit, garden, tree, courts)
   for (const { at, length, w, rot, main, paved } of segments) {
     for (const side of sides) {
@@ -287,7 +288,7 @@ export function branchGrounds(scene, kit, campus, entries, routes, layout = camp
       for (let j = 6; j < length - 3; j += main ? 10.8 : 14) {
         const [x, z] = at(offset, j)
         if (!open(x, z)) continue
-        const kind = shores.some((ring) => edgeDistance(x, z, ring) < 12)
+        const kind = waterside(x, z, 12)
           ? 'willow'
           : rand() < layout.autumn
             ? 'autumn'
@@ -322,11 +323,14 @@ export function branchGrounds(scene, kit, campus, entries, routes, layout = camp
     const x = frame.left + rand() * (frame.right - frame.left)
     const z = frame.top + rand() * (frame.bottom - frame.top)
     if (!inside(x, z, data.boundary) || !open(x, z, 3.1)) continue
-    const waterside = shores.some((ring) => edgeDistance(x, z, ring) < 11)
-    if (waterside || rand() < 0.41)
-      tree(x, z, 6.7 + rand() * 5.6, waterside ? 'willow' : rand() < 0.28 ? 'pine' : 'camphor')
+    const willow = waterside(x, z, 11)
+    if (willow || rand() < 0.41)
+      tree(x, z, 6.7 + rand() * 5.6, willow ? 'willow' : rand() < 0.28 ? 'pine' : 'camphor')
     else if (rand() < 0.6) garden.shrub(x, z, 0.9 + rand() * 1.5)
   }
+  // These trees use existing clearings. Append them after all random draws so
+  // a new grove cannot change the heights of trees elsewhere on the campus.
+  layout.landmarkTrees?.(garden, tree)
   garden.finish(surfaces.height, false)
   function waterUpdate(time, camera) {
     garden.update(time, camera)

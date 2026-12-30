@@ -75,6 +75,8 @@ export function searchRows(rows:MapRow[],query:string,position:Position,matchesE
 }
 
 export function vehicleTerms(cycle:boolean,model?:string,aliases?:string){
+  if (model === 'board') aliases ??= '长板 滑板 骑行 longboard skateboard'
+  if (model === 'scooter') aliases ??= '小电驴 电动车 电瓶车 骑行 scooter'
   return [aliases??(cycle?'单车 自行车 骑行 bike cycle bicycle':'汽车 轿车 car'),'载具 找车 vehicle',model].join(' ')
 }
 

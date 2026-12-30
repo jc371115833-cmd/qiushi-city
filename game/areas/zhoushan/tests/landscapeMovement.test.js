@@ -78,3 +78,76 @@ test('灯杆与电线杆按世界方向倒下，投影的包围球覆盖倒地�
   pine.pose(Math.PI / 2, 0, -1, 0.15)
   near(new Vector3().setFromMatrixPosition(at(get('pine/stem'))), -5, 2.45, -1)
 })
+
+test('成片香樟随镜头远近换树干，倒伏在原地、长焦和移动后都与树冠对齐', (t) => {
+  const { flora, camera, get } = landscape(t)
+  const distant = flora.tree(240, 0, 7)
+  const close = flora.tree(4, 0, 7)
+  for (let i = 0; i < 160; i++) flora.tree(850 + i, 0)
+  flora.finish()
+  flora.update(0, camera)
+  const stems = get('camphor/stem'), far = get('camphor/stem/far')
+  const leaves = get('camphor/leaves')
+  assert.equal(stems.count, 1)
+  assert.equal(far.count, leaves.count - 1)
+  assert.ok(far.geometry.index.count < stems.geometry.index.count / 2)
+  assert.deepEqual(at(stems), at(leaves, 1))
+  const upright = at(far)
+  distant.pose(Math.PI / 2, -1, 0, 0.1)
+  assert.deepEqual(at(far), at(leaves))
+  assert.deepEqual(at(stems), at(leaves, 1))
+
+  camera.fov = 18
+  camera.updateProjectionMatrix()
+  flora.update(1, camera)
+  assert.equal(stems.count, 2)
+  assert.deepEqual(at(stems), at(leaves))
+  assert.deepEqual(at(far), at(leaves, 2))
+  distant.pose(0)
+  assert.deepEqual(at(stems), upright)
+  assert.deepEqual(at(far), at(leaves, 2))
+  close.pose(Math.PI / 2, 0, 1)
+  camera.fov = 60
+  camera.updateProjectionMatrix()
+  camera.position.x = 240
+  flora.update(2, camera)
+  assert.deepEqual(at(far), at(leaves, 1))
+  assert.deepEqual(at(stems), upright)
+  assert.equal(stems.count + far.count, leaves.count)
+  assert.ok(stems.castShadow && far.castShadow)
+})
+
+test('远处路灯、电线杆和长椅保持朝向，靠近后可见全细节且倒地状态不丢失', (t) => {
+  const { flora, camera, get } = landscape(t)
+  const lamp = flora.lamp(-300, 0, Math.PI / 4)
+  const pole = flora.pole(-300, 0, Math.PI / 3)
+  flora.bench(-300, 0, Math.PI / 2)
+  for (let i = 0; i < 100; i++) {
+    flora.lamp(300 + i, 0)
+    flora.pole(300 + i, 0)
+    flora.bench(300 + i, 0)
+  }
+  flora.finish()
+  flora.update(0, camera)
+  lamp.pose(Math.PI / 2, -1, 0, 0.2)
+  pole.pose(Math.PI / 2, -1, 0, 0.2)
+  const kinds = ['lamp', 'pole', 'bench']
+  const first = kinds.map((kind) => {
+    assert.equal(get(kind).visible, false)
+    const far = get(kind + '/far')
+    assert.equal(far.count, 101)
+    assert.ok(far.geometry.index.count < get(kind).geometry.index.count)
+    return at(far)
+  })
+  camera.position.x = -300
+  flora.update(1, camera)
+  for (const [index, kind] of kinds.entries()) {
+    const mesh = get(kind)
+    assert.equal(mesh.visible, true)
+    assert.equal(mesh.count, 1)
+    assert.equal(get(kind + '/far').count, 100)
+    assert.deepEqual(at(mesh), first[index])
+    const tip = new Vector3(0, [5.07, 8.4, 0.8][index], 0).applyMatrix4(first[index])
+    assert.ok(mesh.boundingSphere.containsPoint(tip))
+  }
+})

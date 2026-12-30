@@ -42,6 +42,10 @@
 | --- | --- |
 | 进入、暂停、查按键 | [标题](../../game/ui/menu/home.ts)、[暂停](../../game/ui/pause.ts)、[指南](../../game/ui/guide.ts)、[快捷栏](../../game/ui/hud/toolbar.ts)读取当前键位方案。义乌提供双语选角和[英文手册](../../game/ui/worldEnglish.ts)，之江提供观光车与放映说明 |
 | 移动、骑行、切换面板 | [摇杆](../../game/engine/controls/pointer.ts)处理移动和转向，[地图手势](../../game/ui/map/gesture.ts)处理拖动和缩放。之江和海宁共用[骑行仪表](../../game/ui/hud/cycle.ts)。切面板时释放触点与按键 |
+| 树木 | [普通树与批量绘制](../../game/engine/scene/landscape.js)共用树形，[风动](../../game/engine/scene/vegetation.ts)沿用各校场景时钟。校区提供种植坐标和避让，玉泉保留遮挡裁剪与古樟，之江的山脊和古树单独绘制 |
+| 单车、电动车与长板 | [车轮和参数](../../game/engine/physics/wheels.ts)、[车架](../../game/engine/vehicles/personal.ts)和[骑姿](../../game/engine/avatar/cycling.js)共享。玉泉保留叫车与腾空特技，其余校区按可用车位分配车型，调用 ridePersonal 推进驱动与腾空，切航拍或复位时用 parkPersonal 清空速度与离地状态。识别车型读取 kind，bike 布尔值仅区分小型载具与汽车的通行规则 |
+| 角色与步态 | [学生骨架](../../game/engine/avatar/studentModel.ts)只加载一次，每人单独克隆。精细玩家的 [步态](../../game/engine/avatar/walker.js)按实际米速更新，短暂停步时落脚。玉泉保留轻量人物和手持道具姿态，近处优先分配精细角色 |
+| 打招呼、挥拳与飞踢 | [动作判定](../../game/gameplay/interaction.ts)统一时间、米制距离与朝向。校区提供行人和遮挡查询，每帧依次计时、按本地碰撞移动、结算。行人拒绝回应时返回 false，只有实际命中的拳脚才回调 onStrike。离开步行状态时取消动作。[动作按钮](../../game/ui/hud/gestures.ts)读取同一份按键表 |
 | 查地点、预览与快旅 | [地图外框](../../game/ui/map/atlas.ts)、[坐标变换](../../game/ui/map/surface.ts)、[目录](../../game/ui/map/directory.ts)、[雷达](../../game/ui/map/radar.ts)和[图钉](../../game/ui/map/markers.ts)共享。四区使用[漫游地图](../../game/ui/map/roaming.js)，[玉泉](../../game/areas/yuquan/src/ui/map/map.ts)、[之江](../../game/areas/zhijiang/src/atlas.ts)和[海宁](../../game/areas/haining/src/map.js)各自适配楼层与地形。预览地点与确认快旅分开，参考点不能快旅 |
 | 寻路、跟随任务 | [通行与转向](../../game/engine/navigation/)提供网格寻路和碰撞检测，[路线引导](../../game/gameplay/navigation/)协调手动导航和任务目标。各区提供边界、门厅、道路、楼层和载具限制 |
 | 查看任务与收集 | [任务板](../../game/ui/tasks/board.ts)接收摘要、步骤和操作回调。预览不会接取任务。奖励与结算留在本区。[七校拼景](../../game/ui/postcards.ts)根据[共享记录](../../game/gameplay/postcards.ts)上色，无需加载其他地图 |
@@ -66,8 +70,9 @@
 
 - **计时**　`session.playing()` 表示一局尚未退出。`GameLoop` 的 `playing()` 决定是否按 1/60 秒步长推进模拟，`active()` 决定是否累计游玩时长。取景和菜单可以继续绘制，限时小游戏也可以单独计时。当前模拟步打开对话框时，放弃这一帧剩下的步数。例如之江放映时山路与骑行计时暂停，播放影片仍算游玩，暂停影片后才停止累计时长。
 - **角色**　[外观表](../../game/engine/avatar/wardrobe.js)将稳定 ID 映射到衣服、面容和头像。[学生模型](../../game/engine/avatar/student.ts)与[步行驱动](../../game/engine/avatar/walker.js)各自接入玉泉动作与其他校区的骑行、划艇与投篮等动作。玉泉在离线、低画质或加载失败时使用原骨架。角色尺寸和碰撞由模拟决定。
-- **运动**　[步行](../../game/engine/physics/walking.ts)和[车轮](../../game/engine/physics/wheels.ts)提供步幅、坡度、转向与制动。各区给出地面和碰撞。舟山、西溪、华家池、义乌与海宁复用[单车](../../game/gameplay/roaming/bikes.js)，舟山适配[车棚与停放位置](../../game/areas/zhoushan/src/bikes.js)。[行人击退](../../game/gameplay/roaming/knockback.js)与[追逐规则](../../game/gameplay/pursuit.ts)各自独立，接入其中一项无需启用另一项。
-- **光照**　[世界时钟](../../game/engine/daylight.ts)按模拟时间推进，提供太阳高度与昼夜混合比例。各区按场景设置太阳方向、雾和灯光。[漫游光照](../../game/ui/roaming/day.js)还要适配全景天空与[天气](../../game/engine/scene/weather.js)。雨滴和花瓣随昼夜调亮度，雾密度按镜头高度调整。[之江场景](../../game/areas/zhijiang/src/view.ts)保留山地夜空与室内灯光。舟山点灯与之江放映只覆盖当前场景的显示时间。
+- **运动**　[步行](../../game/engine/physics/walking.ts)和[车轮](../../game/engine/physics/wheels.ts)提供步幅、坡度、转向与制动。各区给出地面和碰撞。舟山、西溪、华家池、义乌与海宁复用[单车](../../game/gameplay/roaming/bikes.js)，舟山适配[车棚与停放位置](../../game/areas/zhoushan/src/bikes.js)。[行人击退](../../game/gameplay/roaming/knockback.js)与[追逐规则](../../game/gameplay/pursuit.ts)分开结算。只有实际命中和高速撞停进入公共时间窗，任务保护与视线查询由校区提供。玉泉沿用巡逻车，其余校区用[步行巡逻](../../game/gameplay/roaming/patrol.js)。
+- **光照**　[世界时钟](../../game/engine/daylight.ts)按模拟时间推进，提供太阳高度与昼夜混合比例。[室外光照](../../game/engine/scene/lighting.ts)统一日光、天光、地面反射与雾色，各区按地形和全景设置方向、能见度与室内灯光。[漫游光照](../../game/ui/roaming/day.js)还要适配全景天空与[天气](../../game/engine/scene/weather.js)。雨滴和花瓣随昼夜调亮度，雾密度按镜头高度调整。[之江场景](../../game/areas/zhijiang/src/view.ts)保留山地夜空与室内灯光。舟山点灯与之江放映只覆盖当前场景的显示时间。
+- **声音**　[环境声](../../game/platform/ambience.ts)按天气调节风和雨。玉泉沿用本地录音和道具音效，其余六校由会话创建滤波噪声，跟随游戏活动、静音与音量变化，退出后释放。
 
 ## 从登记到成品
 

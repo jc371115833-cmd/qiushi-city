@@ -1,7 +1,10 @@
 import {RecoveryTrail} from '../../../engine/physics/recovery'
 import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
 import {createJump} from '../../../engine/physics/jump.js'
-import {BICYCLE,driveWheels,stopWheels,type WheelState} from '../../../engine/physics/wheels'
+import {createInteraction,type Gesture} from '../../../gameplay/interaction'
+import {Classmates} from './classmates'
+import type {mountainPatrol} from './patrol'
+import {PERSONAL_RANGE,parkPersonal,personalKind,ridePersonal,type PersonalState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
 import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
   type Building,type Destination,type Point,type Rect} from './campus'
@@ -52,15 +55,16 @@ export class Game{
   private vx=0
   private vz=0
   readonly leap=createJump()
-  get lift(){return this.leap.lift}
-  readonly cycle:WheelState={
+  get lift(){return this.onBike?(this.cycle.lift??0):this.leap.lift}
+  readonly cycle:PersonalState={
     vx:0,vz:0,speed:0,yaw:0,steer:0,lean:0,boost:100,
     grounded:true,braking:false,boosting:false,sliding:false,
   }
   riding=-1
   rolled=0
   steer=0
-  bikes=rentals.map(p=>({...p,yaw:0}))
+  bikes=rentals.map((p,index)=>({...p,yaw:0,kind:personalKind(index)}))
+  get rideKind(){return this.bikes[this.riding]?.kind}
   room?:Building
   lower=false
   private tables:Rect[]=[]
@@ -78,8 +82,7 @@ export class Game{
     // Aerial movement parks a manual ride in place. Keep race progress,
     // remaining boost and the automatic shuttle's own itinerary intact.
     if(value===3&&this.onBike){
-      stopWheels(this.cycle)
-      this.speed=this.steer=0
+      this.parkCycle()
     }else if(value===3&&this.tour&&!this.tour.automatic){
       this.speed=this.tour.speed=this.tour.steering=0
     }
@@ -96,7 +99,30 @@ export class Game{
   // starting the boat consumes it, and it never enters the journal.
   plannedSpan=0
   tour?:Tour
-  constructor(readonly journal:Journal){this.travel(journal.anchor)}
+  readonly classmates=new Classmates()
+  patrol?:Awaited<ReturnType<typeof mountainPatrol>>
+  readonly interaction
+  constructor(readonly journal:Journal,notify:(text:string)=>void=()=>{}){
+    this.interaction=createInteraction({
+      position:()=>({x:this.x,y:this.height,z:this.z}),
+      people:()=>this.classmates.visible,clear,
+      onStrike:()=>this.patrol?.strike(),
+      react:(p,kind,from)=>{
+        if(!p.react(kind,from))return false
+        notify(kind==='wave'?'同学也向你挥了挥手':kind==='kick'?'飞踢命中':'挥拳命中')
+        return true
+      },
+      notify,
+    })
+    this.travel(journal.anchor)
+  }
+  perform(kind:Gesture){
+    if(this.patrol?.stopped||this.room||this.inVehicle||this.flight||this.lens||this.film||this.voyage||this.leap.airborne)return false
+    this.classmates.step(0,this)
+    if(!this.interaction.begin(kind,this.yaw))return false
+    this.facing=this.interaction.action!.angle
+    return true
+  }
   get height(){return this.room?ground(this.room.x,this.room.z)+.12-(this.lower?lowerStorey:0):ground(this.x,this.z)}
   get floors(){return this.room?.room?serviceFloors[this.room.room]:undefined}
   get interior(){
@@ -136,7 +162,7 @@ export class Game{
       return dist(this,p)<5&&(b.room==='science'?this.x<p.x:this.z>p.z)
     })
   }
-  get nearBike(){return this.bikes.findIndex(b=>dist(this,b)<3.8)}
+  get nearBike(){return this.bikes.findIndex(b=>dist(this,b)<PERSONAL_RANGE)}
   get nearBasket(){
     if(this.inVehicle||this.room||this.leap.airborne)return
     return hoops.find(p=>{
@@ -160,16 +186,20 @@ export class Game{
     return !this.inVehicle&&!!station&&this.reached(station,5)
   }
   clearStride(){
+    this.interaction.cancel()
     this.vx=this.vz=0
     this.flight?.clear()
     if(!this.inVehicle)this.speed=0
+  }
+  private parkCycle(){
+    parkPersonal(this.cycle)
+    this.speed=this.steer=0
   }
   resetMotion(){
     this.recovery.clear()
     this.clearStride()
     this.leap.reset()
-    stopWheels(this.cycle)
-    this.speed=this.steer=0
+    this.parkCycle()
     if(this.tour)this.tour.speed=0
   }
   recover(){
@@ -188,7 +218,7 @@ export class Game{
     this.yaw=this.facing;this.pitch=.11;this.glance=0
   }
   mark(){
-    if(this.room||this.inVehicle||this.leap.airborne)return false
+    if(this.patrol?.active||this.room||this.inVehicle||this.leap.airborne)return false
     const point=readBookmark(this)
     if(!point)return false
     this.journal.bookmark=point
@@ -196,7 +226,7 @@ export class Game{
   }
   recall(){
     const p=readBookmark(this.journal.bookmark)
-    if(!p||this.checkpoint>=0)return false
+    if(this.patrol?.active||!p||this.checkpoint>=0)return false
     this.travel(this.journal.anchor)
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.yaw
     this.pitch=p.pitch;this.view=p.view
@@ -204,6 +234,8 @@ export class Game{
     return true
   }
   travel(id:string,toDoor=false){
+    if(this.patrol?.active)return false
+    this.patrol?.reset()
     const p=byId(id)
     this.lastVisit=undefined
     this.glance=0
@@ -221,11 +253,12 @@ export class Game{
       this.x=target.x;this.z=target.z;this.yaw=this.facing=entryYaw(rooms.find(b=>b.room===id)!);this.pitch=-.1
     }
     this.resetMotion()
+    return true
   }
   borrow(index:number){
     const bike=this.bikes[index]
     if(!bike||!passable(bike.x,bike.z,.57,true))return false
-    this.travel(this.journal.anchor)
+    if(!this.travel(this.journal.anchor))return false
     this.riding=index;this.x=bike.x;this.z=bike.z;this.facing=this.yaw=bike.yaw
     this.pitch=.12
     return true
@@ -233,7 +266,7 @@ export class Game{
   // Report a race exit only when a free landing was found. Callers must
   // never cancel a timed run while the player is still pinned on the bike.
   ride():false|'bike'|'foot'|'aborted'{
-    if(this.room||this.leap.airborne)return false
+    if(this.patrol?.stopped||this.room||this.leap.airborne||!!this.cycle.lift)return false
     if(this.tour){
       // The cabin is returned when leaving the ride, so there is always
       // a clear landing inside its collision envelope.
@@ -263,6 +296,7 @@ export class Game{
     return 'bike'
   }
   enter(){
+    if(this.patrol?.active)return false
     if(this.room&&this.exit){
       this.lower=false
       this.x=this.exit.x;this.z=this.exit.z
@@ -290,16 +324,16 @@ export class Game{
     return true
   }
   jump(){
-    if(!this.inVehicle&&!this.room)return this.leap.launch(this.height,false)
+    if(!this.patrol?.stopped&&!this.inVehicle&&!this.room&&!this.interaction.action)return this.leap.launch(this.height,false)
     return false
   }
   startTour(){
-    this.travel('gate')
+    if(!this.travel('gate'))return
     const tour=this.tour=new Tour()
     this.x=tour.x;this.z=tour.z;this.yaw=this.facing=tour.yaw;this.pitch=.18
   }
   startRace(){
-    this.travel('gate')
+    if(!this.travel('gate'))return
     this.cycle.boost=100
     this.riding=0;this.checkpoint=1;this.elapsed=0;this.yaw=this.facing=0
     this.x=race[0].x;this.z=race[0].z
@@ -314,7 +348,15 @@ export class Game{
     return passable(x,z,this.onBike?.57:.37,this.onBike)
   }
   step(dt:number,input:Input,wet=false){
+    this.classmates.step(dt,this)
+    const result=this.patrol?.stopped?undefined:this.move(dt,input,wet)
+    this.patrol?.tick(dt)
+    return result
+  }
+  private move(dt:number,input:Input,wet:boolean){
     const {forward,right,run,brake=false}=input
+    this.interaction.tick(dt)
+    const action=this.interaction.action
     this.glance=Math.max(0,this.glance-dt)
     if(this.flight){
       this.flight.move(dt,right,forward,run)
@@ -337,10 +379,9 @@ export class Game{
     const start={x:this.x,z:this.z,y:this.height}
     let dx:number,dz:number
     if(this.onBike){
-      const bike=this.cycle
+      const bike=this.cycle,kind=this.rideKind
       bike.yaw=this.facing
-      driveWheels(bike,{forward,x:right,fast:run,brake},dt,BICYCLE,'bike',true,
-        dir=>incline(start,dir,ground,.86),1,wet)
+      ridePersonal(bike,{forward,x:right,fast:run,brake},dt,kind,dir=>incline(start,dir,ground,.86),wet)
       this.speed=bike.speed
       this.steer=-bike.steer*.4
       this.yaw+=bike.yaw-this.facing
@@ -348,6 +389,10 @@ export class Game{
       const offset=this.facing-this.yaw
       if(!this.glance)this.yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*Math.abs(this.speed))
       dx=bike.vx*dt;dz=bike.vz*dt
+    }else if(action&&action.kind!=='wave'){
+      this.vx=this.vz=0
+      this.facing=action.angle
+      dx=Math.sin(action.angle)*action.advance;dz=-Math.cos(action.angle)*action.advance
     }else{
       const stride=walkStep(this.vx,this.vz,right,forward,this.yaw,run&&!this.room,this.leap.airborne,dt,
         this.room?undefined:dir=>incline(start,dir,ground),this.room?3/WALK.speed:1)
@@ -370,7 +415,9 @@ export class Game{
       this.rolled+=travelled*Math.sign(this.speed)
       Object.assign(this.bikes[this.riding],{x:this.x,z:this.z,yaw:this.facing})
       if(travelled<Math.hypot(dx,dz)*.6){
-        stopWheels(this.cycle)
+        this.patrol?.report(this.speed)
+        parkPersonal(this.cycle)
+        this.cycle.heldJump=brake
         this.speed=this.steer=0
       }
     }else{
@@ -379,6 +426,7 @@ export class Game{
       this.speed=Math.hypot(this.vx,this.vz)
       const floor=this.height
       this.leap.step(dt,floor,!!this.room)
+      this.interaction.resolve()
       if(!this.leap.airborne)this.recovery.record({x:this.x,y:floor,z:this.z})
     }
     if(this.checkpoint>=0){

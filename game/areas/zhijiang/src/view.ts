@@ -107,7 +107,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   const [maps,person]=await Promise.all([loadMaps(),actors(scene,g,profile)])
   const art=new Art(scene,maps)
   await phase('正在铺设山路、球场与林荫…')
-  const water=landscape(art,mobile)
+  const water=landscape(art,mobile,camera)
   const launch=modelBoat(scene,art)
   await phase('正在搭建同怀堂与红砖楼群…')
   const drive=shuttle(scene,maps)
@@ -212,9 +212,9 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       const flight=g.flight,angle=flight?.yaw??yaw
       if(flight)fly.set(flight.x,ground(flight.x,flight.z),flight.z)
       chase.aim({
-        pos:pos.set(x,steadyY,z),yaw:angle,pitch:flight?.pitch??-pitch,bodyAngle:g.facing,
+        pos:pos.set(x,steadyY+(g.onBike?g.lift:0),z),yaw:angle,pitch:flight?.pitch??-pitch,bodyAngle:g.facing,
         mode:g.view-1,room:null,deck:false,basement:false,tight:0,vehicle:g.onBike?bike:null,
-        cramped:false,distance:amount,fly,drone:flight?.distance??0,selfie:null,kick:null,
+        cramped:false,distance:amount,fly,drone:flight?.distance??0,selfie:null,kick:g.interaction.action,
         leap:g.leap,s:Math.sin(angle),c:Math.cos(angle),
       })
       if(!flight&&inBox(clock,camera.position.x,camera.position.z,.4))
@@ -307,7 +307,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
     const altitude=!boat&&!scenic&&g.flight?camera.position.y:0
     const sky=lighting.update(hour,inside,climate,focus,altitude,boat?0:undefined)
-    person.animate(dt,t,hide,drive(scenic?undefined:g.tour,dt))
+    person.animate(dt,hide,!scenic&&g.firstPerson,drive(scenic?undefined:g.tour,dt))
     person.staffAt(dt,meeting,scenic||!!g.lens)
     displayIssues(g.journal.paper?.issues??[])
     marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)

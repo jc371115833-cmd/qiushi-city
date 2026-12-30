@@ -2,13 +2,9 @@ import { campusInfo } from '../../gameplay/campuses'
 import { isMousePointer } from '../../platform/gameScreen'
 import { taskContent } from './directions'
 import { icon } from '../icons'
+import { gestureButton } from './gestures'
 import { gauge, hudShell, movementTip } from './shell'
 import './roaming.css'
-
-const social = (id: string, name: string, label: string, key: string, attributes = '') =>
-  `<button id="${id}" title="${label}（${key}）" aria-label="${label}" ${attributes}>
-    ${icon(name)}<span>${label}</span><kbd${id === 'punch' ? ' data-binding="punch"' : ''}>${key}</kbd>
-  </button>`
 
 // The mountain campus uses a different activity and indoor model, but its
 // minimap, camera controls, mission card and thumb targets are the same.
@@ -86,10 +82,10 @@ function roamingHud(hud: HTMLElement) {
         <div class="prompt-card gesture">${movementTip(true)}</div>
       </div>
       <div id="social">
-        ${social('wave', 'wave', '招呼', 'G')}
-        ${social('selfie', 'profile', '人像', '6', 'aria-pressed="false"')}
-        ${social('kick', 'kick', '飞踢', 'L')}
-        ${social('punch', 'fist', '挥拳', 'Z', 'data-binding="punch" data-binding-title="挥拳"')}
+        ${gestureButton('wave')}
+        <button id="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">${icon('profile')}<span>人像</span><kbd>6</kbd></button>
+        ${gestureButton('kick')}
+        ${gestureButton('punch')}
       </div>`,
     drive: `<div id="rideStatus" hidden>
       <div id="drive">${gauge(0, '', '<b id="gear" hidden></b>')}</div>

@@ -13,6 +13,29 @@ export function local(x, z, rot, u, v) {
     s = Math.sin(rot)
   return [x + u * c + v * s, z - u * s + v * c]
 }
+// Local coordinates are in metres relative to each entrance or wing.
+export function siteFrame(kit, x, z, rotation = 0) {
+  const point = (u, v) => local(x, z, rotation, u, v)
+  return {
+    point,
+    block(u, y, v, w, h, d, mat, tint, shadow = true) {
+      const [a, b] = point(u, v)
+      kit.box(a, y, b, w, h, d, mat, rotation, tint, shadow)
+    },
+    solid(u, v, w, d, height) {
+      kit.obstacle(...point(u, v), w, d, rotation, height)
+    },
+    text(label, u, y, v, w, h, style, back = false) {
+      const [a, b] = point(u, v)
+      kit.sign(label, a, y, b, w, h, rotation + (back ? PI : 0), style)
+    },
+    pole(u, y, v, r, base, h, color) {
+      const [a, b] = point(u, v)
+      kit.cylinder(a, y, b, r, base, h, color, 14)
+    },
+  }
+}
+
 export function canvasMap(w, h, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -132,6 +155,34 @@ function facadeGlass(sky) {
   return glass
 }
 
+// One instanced mesh for an entire bed of flowers, shrubs or carved ornaments.
+export function ellipsoidBatch(name, detail = 0) {
+  const parts = []
+  function add(x, y, z, rx, ry, rz, tint, rot = 0, lean = 0) {
+    parts.push([x, y, z, rx, ry, rz, tint, rot, lean])
+  }
+  function finish() {
+    const leaves = new T.InstancedMesh(
+      new T.IcosahedronGeometry(1, detail),
+      new T.MeshLambertMaterial({ flatShading: true }),
+      parts.length,
+    )
+    const m = new T.Object3D()
+    parts.forEach(([x, y, z, w, h, d, tint, rot, lean], i) => {
+      m.position.set(x, y, z)
+      m.rotation.set(0, rot, lean, 'YXZ')
+      m.scale.set(w, h, d)
+      m.updateMatrix()
+      leaves.setMatrixAt(i, m.matrix)
+      leaves.setColorAt(i, new T.Color(tint))
+    })
+    leaves.name = name
+    leaves.receiveShadow = leaves.castShadow = true
+    return leaves
+  }
+  return { add, finish }
+}
+
 export function makeKit(scene, sky, shared = null) {
   const boxGeo = new T.BoxGeometry()
   const batches = new Map(),
@@ -171,12 +222,18 @@ export function makeKit(scene, sky, shared = null) {
     // Split by neighbourhood for frustum culling.
     const area = Math.floor((x + 70) / 170) + ',' + Math.floor((z + 60) / 170)
     const key = area + ':' + material.id + ':' + cast
-    if (!batches.has(key)) batches.set(key, { material, cast, items: [] })
+    if (!batches.has(key)) batches.set(key, { material, cast, items: [], trim: [] })
     subject.position.set(x, y, z)
     subject.rotation.set(0, rot, 0)
     subject.scale.set(w, h, d)
     subject.updateMatrix()
-    batches.get(key).items.push([subject.matrix.clone(), new T.Color(tint)])
+    const { items, trim } = batches.get(key)
+    // Put short non-shadowing strips (mullions, grilles) at the end of each
+    // buffer. Their cross-section fits in a 10 cm circle, in any orientation.
+    const span = Math.max(w, h, d)
+    const thin = !cast && material === plain && span <= 4 && w * w + h * h + d * d < span * span + 0.01
+    const parts = thin ? trim : items
+    parts.push([subject.matrix.clone(), new T.Color(tint)])
   }
   function obstacle(x, z, w, d, rot = 0, h = 20) {
     colliders.push({ x, z, w, d, rot, h })
@@ -334,12 +391,19 @@ export function makeKit(scene, sky, shared = null) {
     }
   }
   function finish() {
-    for (const { material, items, cast } of batches.values()) {
-      const obj = new T.InstancedMesh(boxGeo, material, items.length)
-      items.forEach(([m, c], i) => {
+    const facades = []
+    for (const { material, items, trim, cast } of batches.values()) {
+      const obj = new T.InstancedMesh(boxGeo, material, items.length + trim.length)
+      let i = 0
+      for (const parts of [items, trim]) for (const [m, c] of parts) {
         obj.setMatrixAt(i, m)
         obj.setColorAt(i, c)
-      })
+        i++
+      }
+      if (trim.length >= 96) {
+        obj.computeBoundingSphere()
+        facades.push({ obj, solid: items.length, full: obj.count })
+      }
       obj.castShadow = cast
       obj.receiveShadow = true
       scene.add(obj)
@@ -347,6 +411,16 @@ export function makeKit(scene, sky, shared = null) {
     for (const { geos, mat, cast } of shapes.values()) mesh(mergeGeometries(geos), mat, cast)
     batches.clear()
     shapes.clear()
+    // At 0.4 metres per pixel even the nearest strip in the batch projects
+    // to less than 1/4 pixel. Only change the draw count, never the buffers.
+    return (camera, height) => {
+      const focal = 0.5 * height * camera.projectionMatrix.elements[5]
+      for (const { obj, solid, full } of facades) {
+        const threshold = obj.count === full ? 0.4 : 0.32
+        const distance = obj.boundingSphere.distanceToPoint(camera.position)
+        obj.count = distance > Math.max(110, focal * threshold) ? solid : full
+      }
+    }
   }
   return {
     box,
