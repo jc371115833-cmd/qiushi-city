@@ -139,9 +139,9 @@ export class Input{
       this.unlock()
     },true)
     el('app').addEventListener('click',e=>{
-      const node=(e.target as Element).closest<HTMLElement>('[data-act]')
+      const node=(e.target as Element).closest<HTMLElement>('[data-act],[data-hud-action]')
       if(!node||node.matches(':disabled'))return
-      const command=node.dataset.act
+      const command=node.dataset.hudAction??node.dataset.act
       if(command){this.dispatch(command);node.blur()}
     })
     const canvas=el<HTMLCanvasElement>('game')

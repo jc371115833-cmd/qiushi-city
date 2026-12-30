@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {notices,readAreas} from '../tools/areas.mjs'
 import {startSession} from '../tools/live.mjs'
@@ -61,14 +60,24 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
     const key=name=>page.keyboard.press(name)
     const closed=selector=>at(selector).waitFor({state:'hidden'})
     const passport=area.id==='yiwu',mountain=area.id==='zhijiang',lake=area.id==='haining'
-    const title=passport?'#begin':'#title [data-act=start]'
-    const titlePanel=passport?'#start':'#title'
+    const title='#title [data-act=start]'
+    const titlePanel='#title'
     const radar='.hud-radar'
     const pauseButton=area.id==='yuquan'?'.hud-tools [aria-label="暂停 Esc"]':'#hudPause'
     const pause='.qs-pause:visible'
     const atlas='#atlas'
     const world='dialog[data-world-menu][open]'
     const visible=selector=>at(selector).waitFor()
+    const hold=async selector=>{
+      await visible(selector)
+      await hit(selector)
+      const box=await at(selector).boundingBox()
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+      await page.mouse.down()
+      try{await visible(selector+'.held')}
+      finally{await page.mouse.up()}
+      await closed(selector+'.held')
+    }
     const hit=async selector=>{
       for(const target of selector.split(',')){
         assert.ok(await at(target).count(),area.id+' 缺少控件 '+target)
@@ -85,6 +94,8 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
       await at(lake?'[data-boot][hidden]':'[data-boot].done').waitFor({state:'attached',timeout:90000})
       await visible(title)
+      const seal=area.shortName??area.name.replace(/校区$/,'')
+      assert.equal(await at('#title .seal').textContent(),seal)
       if(lake){
         // In the analytics package, the survey makes a third footer action.
         // Wrapping it on a small phone used to cover the resume shortcut.
@@ -95,26 +106,36 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
           el.getBoundingClientRect().bottom<=document.querySelector('#title .home-foot').getBoundingClientRect().top
         ),'海宁标题页底部的按钮不能遮挡继续上次')
         await page.setViewportSize({width:390,height:844})
+        await tap('#title [data-act=settings]')
+        await at(world+' input[aria-label="音量"]').evaluate(input=>{
+          input.value='15'
+          input.dispatchEvent(new Event('change',{bubbles:true}))
+        })
+        await key('Escape')
+        await closed(world)
+        const volume=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).volume)
+        assert.equal(await volume(),.15)
+        await tap('#title [data-act=mute]')
+        assert.equal(await volume(),0)
+        await tap('#title [data-act=mute]')
+        assert.equal(await volume(),.15,'海宁解除静音应恢复玩家设置的音量')
       }
-      if(passport)assert.equal(await at('#choices [data-point]').count(),17)
-      else if(mountain)assert.equal(await at('#choices [data-point]').count(),32)
-      else assert.ok((await at('#title .seal').textContent()).includes(area.name.replace(/校区$/,'')))
+      if(passport){
+        await hit('#title .home-tools button:not([hidden]),#title .home-options button')
+        await tap('#title #chooseLanguage')
+        await tap('#title [data-act=settings]')
+        await visible(world+' [data-world-tab=settings][aria-pressed=true]')
+        await key('Escape')
+        await closed(world)
+        await visible(title)
+        assert.match(await at('#begin span').textContent(),/Play/)
+        await tap('#title #chooseLanguage')
+      }
       if(analytics){
         await reports('view')
         assert.equal(collected.slice(start).filter(e=>e.area===area.id&&e.event==='enter').length,0)
       }
-      if(lake){
-        await tap('#title [data-act=credits]')
-        const [licence]=await Promise.all([page.waitForEvent('download'),tap('#licence')])
-        assert.equal(await readFile(await licence.path(),'utf8'),notices(catalog))
-        await tap('#activity [data-close]')
-        await tap('#title [data-home-setup]')
-        assert.equal(await at('#activity [data-spawn]').count(),17)
-        await tap('#activity [data-spawn=bridge]')
-        await visible('#activity [data-spawn=bridge][aria-pressed=true]')
-        await tap('#activity [data-close]')
-        await visible(title)
-      }else if(area.id!=='yuquan'&&!passport){
+      if(area.id!=='yuquan'){
         await tap('#title [data-act=credits]')
         const licence=at('dialog[data-home-sheet][open] a[download="YUQUAN.txt"]')
         await licence.waitFor()
@@ -128,11 +149,49 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await hit(mountain?'#begin,#wide,#back':'#inspect,#begin,#wide,#start [data-switch-area]')
         await page.setViewportSize({width:390,height:844})
       }
-      if(area.id!=='yuquan'&&!passport&&!lake){
+      if(lake){
+        assert.equal(await at('#activity [data-spawn]').count(),17)
+        await tap('#activity [data-spawn=bridge]')
+        await visible('#activity [data-spawn=bridge][aria-pressed=true]')
+        await tap('#activity [data-close]')
+        await visible(title)
+      }else if(area.id!=='yuquan'){
+        if(mountain){
+          await visible('#setup #choices')
+          assert.equal(await at('#choices [data-point]').count(),32)
+          const picked=at('#choices [aria-pressed=true]')
+          const look=at('#looks [aria-pressed=true]')
+          const start=await picked.getAttribute('data-spawn')
+          const before=await look.getAttribute('data-look')
+          await tap('#choices [data-spawn=main]')
+          await at('#looks [data-look][aria-pressed=false]:enabled').first().tap()
+          assert.notEqual(await look.getAttribute('data-look'),before)
+          await tap('#back')
+          await visible(title)
+          await tap('#title [data-home-setup]')
+          assert.equal(await picked.getAttribute('data-spawn'),start)
+          assert.equal(await look.getAttribute('data-look'),before)
+        }
+        if(passport){
+          assert.equal(await at('#choices [data-point]').count(),17)
+          await hit('#studio #chooseLanguage,#prevLook,#nextLook,#inspect')
+        }
         await visible('#choices button[data-point="0"]')
         await at('#choices button[data-point="0"]').tap({trial:true})
+        const last=at('#chart [data-point]').last()
+        if(await last.isVisible()){
+          await last.focus()
+          await key('Space')
+          const selected=at('#choices [aria-pressed="true"]')
+          assert.equal(await selected.getAttribute('data-point'),await last.getAttribute('data-point'))
+          assert.ok(await selected.evaluate(row=>{
+            const a=row.getBoundingClientRect(),b=row.parentElement.getBoundingClientRect()
+            return a.top>=b.top-1&&a.bottom<=b.bottom+1
+          }),'点选起点图钉后应看得到对应列表项')
+        }
         const reward=at('#looks [data-look="10"]')
         assert.ok(await reward.isDisabled())
+        assert.match(await reward.getAttribute('title'),/完成玉泉毕业巡游/)
         await tap('#back')
         await visible(title)
         // Emulate another tab finishing the finale in this isolated save.
@@ -140,7 +199,20 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
           JSON.stringify({jobs:{finale:{time:200,best:194,count:1,medal:1}}})))
         await tap('#title [data-home-setup]')
         assert.ok(await reward.isEnabled())
-        assert.equal(await reward.getAttribute('title'),null)
+        // Yiwu keeps the full localized name as a tooltip for clipped labels.
+        // It must replace the lock hint, including after a language switch.
+        assert.equal(await reward.getAttribute('title'),passport?'毕业限定':null)
+        if(passport){
+          await tap('#back')
+          await tap('#title #chooseLanguage')
+          await tap('#title [data-home-setup]')
+          assert.ok(await reward.isEnabled())
+          assert.equal(await reward.getAttribute('title'),'Graduation')
+          await tap('#back')
+          await tap('#title #chooseLanguage')
+          await tap('#title [data-home-setup]')
+          assert.equal(await reward.getAttribute('title'),'毕业限定')
+        }
         await tap('#back')
         await visible(title)
       }
@@ -149,6 +221,46 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await visible('.rotated #hud '+radar)
       assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false,'触屏进入不能锁定鼠标')
       await hit('.hud-radar,.hud-tools [aria-label="暂停 Esc"],.hud-tools [aria-label="拍照 P"]')
+      await hold(area.id==='yuquan'?'#actions [data-key=ShiftLeft]':'#run')
+      if(area.id!=='yuquan'){
+        assert.equal(await at('#run').getAttribute('aria-pressed'),'false')
+        assert.match(await at('#prompt .prompt-card').first().textContent(),/方向键.*移动鼠标|arrows.*Move mouse/)
+        assert.match(await at('#prompt .hud-gesture').textContent(),/摇杆.*拖动|stick.*Drag/)
+      }
+      const primary=at('#touch-bar > [data-hud-action]')
+      assert.deepEqual(await primary.evaluateAll(rows=>rows.map(row=>row.dataset.hudAction)),['perspective','garage','reset'])
+      await hit('#touch-bar > button')
+      await tap('#hudMore')
+      await visible('#hudShortcuts:not([hidden])')
+      await hit('#hudShortcuts button')
+      assert.equal(await at('#hudMore').getAttribute('aria-expanded'),'true')
+      await key('Escape')
+      await closed('#hudShortcuts')
+      assert.equal(await at('#hudMore').getAttribute('aria-expanded'),'false')
+      assert.equal(await at(pause).count(),0,'关闭快捷操作不应进入暂停')
+      await tap('#hudMore')
+      await tap('#hudShortcuts [data-hud-action=character]')
+      await visible(world+' [data-world-tab=character][aria-pressed=true]')
+      await closed('#hudShortcuts')
+      await key('Escape')
+      await closed(world)
+      if(mountain){
+        await tap('#hudMore')
+        await tap('#personal')
+        await visible('#setup[data-playing] #choices')
+        await hit('#back,#begin')
+        await tap('#back')
+        await closed('#setup')
+        await visible('.rotated #hud '+radar)
+        await tap('#touch-bar [data-hud-action=perspective]')
+        await visible('#hud[data-view="2"]')
+        await tap('#touch-bar [data-hud-action=reset]')
+        await visible('#hud[data-view="1"]')
+        await tap('#touch-bar [data-hud-action=garage]')
+        await visible('#fleetTab[aria-pressed=true]')
+        await key('Escape')
+        await closed(atlas)
+      }
       await tap('#clock')
       await visible(world+' [data-world-tab=settings][aria-pressed=true]')
       await key('Escape')
@@ -274,14 +386,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         for(const id of buttons)await visible(id)
         await hit(buttons.join(','))
         assert.equal(await at('#rideStatus .fuel i').count(),14)
-        for(const id of buttons.slice(0,2)){
-          const box=await at(id).boundingBox()
-          await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
-          await page.mouse.down()
-          await visible(id+'.held')
-          await page.mouse.up()
-          await closed(id+'.held')
-        }
+        for(const id of buttons.slice(0,2))await hold(id)
         await checkHeldRotation(page)
         await tap('#action')
         await closed('#hud.riding-bike')
@@ -290,10 +395,22 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await page.setViewportSize({width:1024,height:600})
       await closed('.rotated')
       await key('h')
-      const guide=lake?'#activity #panel-label':mountain?'#quality':passport?'#guideLanguage':'.guide .key-card >> nth=0'
+      const guide=mountain?'#quality':passport?'#guideLanguage':'.guide .key-card >> nth=0'
       await visible(guide)
+      const intro=at('.welcome:visible')
+      await intro.waitFor()
+      const controls=at('.key-card:visible')
+      await controls.first().waitFor()
+      assert.equal(await intro.count(),1)
+      const overflow=await intro.evaluate(node=>{
+        const panel=node.closest('#panel, #guide')
+        return panel?panel.scrollWidth-panel.clientWidth:Infinity
+      })
+      assert.ok(overflow<=1,area.id+' 操作指南超出面板 '+overflow+'px')
+      assert.ok((await controls.first().innerText()).trim().length>4)
       await key('Escape')
       await closed(guide)
+      await intro.waitFor({state:'hidden'})
       if(lake){
         await key('j')
         await visible(board+' [data-task-pick=bridge]')
@@ -346,17 +463,28 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await page.addInitScript(()=>{
           history.replaceState=()=>{throw new DOMException('Unavailable','SecurityError')}
         })
+        const verifyArrival=async (from,point)=>{
+          if(!analytics)return
+          const [start]=await waitForEvents(e=>e.area==='yuquan'&&e.event==='enter',1,from)
+          const visiting=e=>e.play===start.play&&e.event==='place'
+          await waitForEvents(e=>visiting(e)&&e.place===point,1,from)
+          assert.deepEqual(collected.slice(from).filter(visiting).map(e=>e.place),[point])
+        }
+        const library=collected?.length??0
         const url=hosted+area.path.slice(1)+'?travel=yuquan&anchor=library'
         await page.goto(url,{waitUntil:'domcontentloaded'})
         await at('[data-boot].done').waitFor({state:'attached',timeout:90000})
         await at('#district').filter({hasText:'图书馆'}).waitFor()
+        await verifyArrival(library,4)
         assert.equal(page.url(),url)
         await key('Escape')
         await tap(pause+' [data-act=leave]')
         await tap(pause+' [data-act=exit]')
         await tap('#title [data-home-setup]')
+        const stadium=collected?.length??0
         await tap('[data-home-point=stadium]')
         await at('#district').filter({hasText:'田径场'}).waitFor()
+        await verifyArrival(stadium,8)
         assert.equal(page.url(),url)
       }
       assert.deepEqual(errors,[])

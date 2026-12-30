@@ -16,6 +16,25 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
   const key=name=>page.keyboard.press(name)
   const passport='yiwu.adventure.1',book='zhijiang.journal.1'
   const action=id=>click('#adventureBoard [data-act="'+id+'"]')
+  const puzzle='qiushi.postcards.1'
+  const blockWrites=key=>page.evaluate(name=>{
+    const write=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if(key===name)throw new DOMException('Test quota','QuotaExceededError')
+      return write.call(this,key,value)
+    }
+    window.restoreWrite=()=>{Storage.prototype.setItem=write}
+  },key)
+  async function expectGuard(destination,record,message){
+    await click('[data-switch-area]')
+    await click('[data-area-picker][open] [data-destination="'+destination+'"]')
+    const warning=page.locator('dialog[data-home-sheet][open]')
+    await warning.getByText(message,{exact:false}).waitFor()
+    assert.equal(await stored(record),null)
+    await warning.locator('button').click()
+    await click('[data-area-picker][open] button')
+    await page.evaluate(()=>window.restoreWrite())
+  }
   async function checkShortPicker(id){
     const previous=page.viewportSize()
     try{
@@ -107,16 +126,38 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     if(seven){
       await visit('haining')
       await checkShortPicker('haining')
+      // The journal can be opened before playing a single round. Title
+      // navigation must retry an unsaved edition just like the travel sheet.
+      await blockWrites(puzzle)
+      await click('#title [data-act=settings]')
+      await click('[data-world-tab=journal]')
+      await click('[data-post-open]')
+      await click('[data-edition=night]')
+      await key('Escape')
+      await menu.locator('[data-post-open]').waitFor()
+      await closeMenu()
+      await expectGuard('yiwu',puzzle,'进度还没有保存')
       assert.equal(await stored('haining.adventure.1'),null)
     }
     await visit('yiwu')
+    if(seven)assert.equal(JSON.parse(await stored(puzzle)).edition,'night')
     const statsID=await stored('qiushi.stats.id')
-    await click('#chooseLanguage')
+    // A language edit on the title has no play ID. The direct picker must
+    // still protect that unsaved passport and retry it without starting a play.
+    await blockWrites(passport)
+    await click('#title #chooseLanguage')
+    await page.locator('#title #begin span').filter({hasText:'Play'}).waitFor()
+    await click('#title [data-home-setup]')
     await page.locator('#begin span').filter({hasText:'Start at'}).waitFor()
+    assert.equal(await page.locator('#choose [data-switch-area] svg').count(),1)
+    assert.equal(await page.locator('#studio #chooseLanguage').textContent(),'中文')
     if(analytics)await page.locator('[data-stats]').filter({hasText:'Analytics · On'}).waitFor()
     assert.equal(await stored('qiushi.stats.id'),statsID)
+    assert.equal(await stored(passport),null)
+    await expectGuard('zhijiang',passport,'Progress is unsaved.')
     await checkShortPicker('yiwu · English')
     await visit('zhijiang')
+    assert.equal(JSON.parse(await stored(passport)).language,'en')
     await checkShortPicker('zhijiang')
     assert.equal(await stored(book),null)
     assert.equal(await stored('qiushi.profile.2'),null)
@@ -216,6 +257,9 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await key('j');await click('#jumpTo')
     await page.locator('#place').filter({hasText:'图书馆'}).waitFor()
     await key('r')
+    await page.locator('#toast').filter({hasText:'已就近复位'}).waitFor()
+    assert.match(await page.locator('#place').textContent(),/图书馆/)
+    await key('Shift+r')
     await page.locator('#place').filter({hasText:'慎思堂'}).waitFor()
     assert.equal(await stored(passport),stamps)
     if(seven)await collectLeaf(page)
@@ -242,7 +286,6 @@ export async function testExchangeTrip({browser,hosted,origin,analytics,collecte
     await menu.locator('.qw-body').filter({hasText:'All six campuses'}).waitFor()
     assert.equal(await stored(book),returned)
     assert.equal(await stored(passport),stamps)
-    const puzzle='qiushi.postcards.1'
     if(seven){
       // A border stamp alone should neither colour Haining nor unlock a print.
       assert.doesNotMatch(await menu.innerText(),/All seven campuses/)

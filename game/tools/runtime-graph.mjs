@@ -10,6 +10,8 @@ const areaOf=file=>/^game\/areas\/([^/]+)\//.exec(file)?.[1]
 export const layers=['assets','platform','engine','gameplay','ui']
 const rank=file=>layers.indexOf(file.split('/')[1])
 export function checkBoundary(file,target){
+  // One read-only public catalogue. Never expose a whole area to a shared layer.
+  if(file==='game/gameplay/campuses.ts'&&target==='game/areas.json')return
   const level=rank(target)
   if(level>=0&&target.startsWith('game/')&&(areaOf(file)||level<=rank(file)))return
   const id=areaOf(file)

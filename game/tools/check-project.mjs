@@ -47,7 +47,7 @@ const current=read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) /m)
 assert.equal(current?.[1],pkg.version,'请在版本记录开头写本次更新')
 const catalog=readAreas()
 const docFiles=files('docs')
-const runtime=layers.flatMap(dir=>files('game/'+dir))
+const runtime=['game/areas.json',...layers.flatMap(dir=>files('game/'+dir))]
 const areaFiles=catalog.areas.flatMap(area=>files('game/'+area.dir))
 const sources=areaFiles.filter(f=>/^game\/areas\/[^/]+\/(?:src\/|assets\/|index\.html$)/.test(f))
 const entries=['game/platform/boot.js','game/platform/boot.css',...sharedLicenses.map(file=>'game/'+file),...catalog.areas.map(a=>'game/'+a.source)]

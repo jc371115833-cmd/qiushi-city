@@ -37,16 +37,16 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
   ]
   const boardable = [...vehicles, ...(paddling?.boats ?? [])]
   const brake = heldButton(stop, () => !!mount)
-  const sprint = heldButton(run, () => !!mount?.bike)
+  const sprint = heldButton(run, () => !mount || mount.bike)
   const gauge = cycleGauge(hud, run, status, { tr })
   language?.watch(updateLabels)
-  function releaseBrake() {
+  function releaseButtons() {
     brake.clear()
     sprint.clear()
     if (mount?.bike) mount.sprint = false
   }
   function resetMotion() {
-    releaseBrake()
+    releaseButtons()
     if (mount) resetVehicleMotion(mount)
     stop.classList.remove('applied')
   }
@@ -69,7 +69,6 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     if (run.hidden !== hideRun) run.hidden = hideRun
     nearby = null
     if (mount) {
-      const cycle = mount.cycle
       const modeLabel = mount.kayak ? '' : !mount.bike ? gearFor(mount)
         : cycleGear(mount)
       if (gear.hidden === !!modeLabel) gear.hidden = !modeLabel
@@ -109,12 +108,9 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
   const current = new T.Vector3()
   return {
     vehicles,
-    releaseBrake,
-    bindRun(toggle) {
-      run.onclick = event => {
-        // A finger released after dismounting must not start running on foot.
-        if (!mount && (!event.detail || !sprint.startedAsHold)) toggle()
-      }
+    releaseButtons,
+    get running() {
+      return !mount && sprint.pressed
     },
     resetMotion,
     get vehicle() {
@@ -161,9 +157,11 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
         if (nearby.body?.fallen) notify(tr('请等单车停稳、周围腾出空间再扶起', 'Wait for the bike to stop and leave room to lift it.'))
         return false
       }
+      releaseButtons()
       preferred = null
       mount = nearby
       nearby = null
+      hud.classList.toggle('paddling', !!mount.kayak)
       updateLabels()
       const nearGate = gateHint?.(mount)
       if (!mount.kayak) notify((takeover ? tr('已接管 ', 'Driving ') : '') + tr(mount.name, mount.en ?? mount.name) +
@@ -178,7 +176,9 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
         notify(tr('旁边空间不足，请移到空旷处再下车', 'Move to an open space to get off.'))
         return null
       }
-      releaseBrake()
+      releaseButtons()
+      stop.classList.remove('applied')
+      hud.classList.remove('paddling')
       mount = null
       return p
     },

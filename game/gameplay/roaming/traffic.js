@@ -1,5 +1,4 @@
-import { boardingRange, containsPerson, createDriver, hit } from '../../engine/physics/driver.js'
-export { boardingRange }
+import { containsPerson, createDriver, hit } from '../../engine/physics/driver.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from '../../engine/scene/kit.js'
@@ -21,6 +20,8 @@ const models = {
 const white = 0xf6f6f3,
   silver = 0xb9c5c8
 
+// Resample each rounded lane once. The simulation then advances in metres,
+// with constant-time position lookups independently of the number of bends.
 function route(line) {
   const points = line.path.map(([x, z]) => new T.Vector3(x, 0, z))
   const corners = points.map((p, i) => {
@@ -114,24 +115,30 @@ function safeSpeed(car, player, people, parked) {
   return speed
 }
 
-function chassisHeight(surfaceHeight, body) {
+function groundHeight(surfaceHeight, body) {
   return surfaceHeight(body.x, body.z, body.y)
 }
 
 export function driving(kit, data, surfaceHeight, available, roadside) {
-  const land = data.drivable
+  // A campus with overlapping decks supplies its own floor and ramp tests.
+  // The driving probe inherits the current floor when checking a step or exit.
+  const {
+    drivable: land, onRamp = () => false, below = () => false,
+    sameLevel = (wall) => !wall.toppled, chassisHeight = groundHeight,
+  } = data
   function blocked(probe, own, people, step = {}) {
     const { driver, contacts, ignore } = step
+    const lower = below(probe.x, probe.z, probe.y ?? own?.y)
     const c = Math.cos(probe.rot),
       s = Math.sin(probe.rot)
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         const x = probe.x + (sx * probe.w * c + sz * probe.d * s) / 2
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
-        if (!land(x, z) || Math.abs(surfaceHeight(x, z)) > 0.35) return true
+        if (!land(x, z) || (!onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
       }
     for (const b of kit.colliders) {
-      if (b === own || b === ignore || b.toppled || !hit(probe, b, 0.056)) continue
+      if (b === own || b === ignore || !sameLevel(b, lower) || !hit(probe, b, 0.056)) continue
       if (roadside && driver && !driver.bike && b.roadside) {
         // Braking below the threshold inside the safety margin must still
         // allow backing away. Use the physical footprint at both speeds.
@@ -152,11 +159,13 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       if (driver) step.blocker = b
       return true
     }
-    return people.some((p) => containsPerson(probe, p.position))
+    return !lower && people.some((p) => containsPerson(probe, p.position))
   }
   return createDriver({
     available, colliders: kit.colliders, roadside, surfaceHeight, chassisHeight, clearPath,
     blocked, accelerate, steeringLimit,
+    restricted: (b) => onRamp(b.x, b.z) || below(b.x, b.z, b.y),
+    below: (b) => below(b.x, b.z, b.y),
   })
 }
 
@@ -195,19 +204,26 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     cars.push(car)
     return car
   }
+  // A reserved bay supplies the model's rotation directly. Surface parking
+  // first checks clearance and converts the driver's yaw to that rotation.
+  function reserve(name, type, color, x, z, rot) {
+    const car = add(type, color, x, z, rot, false)
+    available.push(car)
+    car.name = name
+    return car
+  }
   function park(name, type, color, x, z, yaw) {
     const m = models[type],
       rot = PI - yaw
     if (controls.blocked({ x, z, w: m.w + 0.21, d: m.d + 0.17, rot }, null, [])) return
-    const car = add(type, color, x, z, rot, false)
-    available.push(car)
-    car.name = name
+    const car = reserve(name, type, color, x, z, rot)
     if (type === 'm4' && routes.featured) {
       car.campusLabel = routes.featured.campusLabel
       car.plateLabel = routes.featured.plateLabel
     }
     if (surfaceHeight(x, z) < 0)
       kit.box(x, -0.014, z, m.w + 0.59, 0.032, m.d + 0.52, 0x969b99, rot, 0xffffff, false)
+    return car
   }
   for (const bay of routes.parking) park(...bay)
   for (const line of routes.lines) {
@@ -228,13 +244,14 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     })
     convoy.forEach((car) => (car.convoy = convoy))
   }
+  routes.parkExtra?.(park, reserve)
   const moving = cars.filter((car) => car.body.autonomous)
   available.push(...moving)
   for (const car of available) {
     const p = controls.exit(car)
     if (p) car.spawn = { x: p.x, y: p.y, z: p.z }
   }
-  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, () => 0)
+  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, data)
   let time = 0
   let count = 0,
     blockers = []
@@ -1217,10 +1234,10 @@ function contactShade() {
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
-function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
+function vehicleMeshes(scene, kit, cars, surfaceHeight, { grade = () => 0, chassisHeight = groundHeight }) {
   const featured = cars.find((c) => c.type === 'm4')
-  const coupe = featured && createM4(scene, kit, featured)
-  for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car)
+  const coupe = featured && createM4(scene, kit, featured, grade)
+  for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car, grade)
   const metal = new T.MeshPhongMaterial({
     vertexColors: true,
     shininess: 62,
@@ -1319,12 +1336,8 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
       car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
-      transform.rotation.set(
-        -slope(b.x, b.z) * Math.cos(b.rot),
-        b.rot,
-        slope(b.x, b.z) * Math.sin(b.rot),
-        'YXZ',
-      )
+      const tilt = grade(b.x, b.z)
+      transform.rotation.set(-tilt * Math.cos(b.rot), b.rot, tilt * Math.sin(b.rot), 'YXZ')
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
       if (car === featured || car.drawExotic) {

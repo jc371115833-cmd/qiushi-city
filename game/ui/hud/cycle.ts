@@ -1,6 +1,6 @@
 import { icon } from '../icons'
 
-type Options = { tr?: (zh: string, en: string) => string; holdToRun?: boolean }
+type Options = { tr?: (zh: string, en: string) => string }
 type Bicycle = { speed: number; cycle?: { boost: number; sliding?: boolean; boosting?: boolean } | null }
 
 export function cycleGear(bike: Bicycle) {
@@ -9,7 +9,7 @@ export function cycleGear(bike: Bicycle) {
 
 /** A bicycle borrows the running button. Dismounting never carries a boost onto the footpath. */
 export function cycleGauge(hud: HTMLElement, run: HTMLElement, status: HTMLElement,
-  { tr = zh => zh, holdToRun = false }: Options = {}) {
+  { tr = zh => zh }: Options = {}) {
   const label = run.querySelector('span')!
   const fuel = document.createElement('p')
   fuel.hidden = true
@@ -19,9 +19,9 @@ export function cycleGauge(hud: HTMLElement, run: HTMLElement, status: HTMLEleme
   let segments = -1
 
   function labels() {
-    label.textContent = !fuel.hidden ? tr('加速', 'Boost') : holdToRun ? tr('奔跑', 'Run') : tr('跑', 'Run')
+    label.textContent = !fuel.hidden ? tr('加速', 'Boost') : tr('奔跑', 'Run')
     run.title = !fuel.hidden ? tr('按住加速（Shift）', 'Hold to boost (Shift)')
-      : holdToRun ? tr('按住奔跑（Shift）', 'Hold to run (Shift)') : tr('切换奔跑', 'Toggle running')
+      : tr('按住奔跑（Shift）', 'Hold to run (Shift)')
   }
   function show(bike: Bicycle | null) {
     if (fuel.hidden === !!bike) {

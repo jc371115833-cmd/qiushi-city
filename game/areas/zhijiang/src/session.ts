@@ -1,9 +1,7 @@
 import {advanceHour,displayHour,phaseAt as worldPhase,phaseHour} from '../../../engine/daylight'
-import {keyAction,mountShortcut,type ControlScheme,type GameAction} from '../../../engine/controls'
+import {getControlScheme,keyAction,mountShortcut,type ControlScheme,type GameAction} from '../../../engine/controls'
 import {mountainLooks,type Profile} from '../../../gameplay/profile'
 import {looks} from '../../../engine/avatar/wardrobe.js'
-import {consumeArrival} from '../../../gameplay/travel'
-import {byId} from './campus'
 import type {Game} from './game'
 
 // The journal uses a local three-colour index for readers of the preview.
@@ -13,10 +11,6 @@ export const starters=mountainLooks.map(id=>looks.findIndex(look=>look.id===id))
 export function starterOutfit(profile:Profile){
   const {state,look,face}=profile
   return {look,face,save(){return profile.choose(this.look,this.face,state)}}
-}
-export function arrivalPoint(){
-  const id=consumeArrival('zhijiang')
-  return id?byId(id)??byId('gate'):null
 }
 const phases={day:0,dusk:1,night:2} as const
 export const phaseAt=(hour:number)=>phases[worldPhase(hour)]
@@ -63,9 +57,10 @@ const other:Record<string,string>={
   KeyG:'g',KeyL:'l',Digit6:'6',Enter:'enter',NumpadEnter:'enter',
   ArrowLeft:'arrowleft',ArrowRight:'arrowright',ArrowUp:'arrowup',ArrowDown:'arrowdown',
 }
-export function shortcut(code:string,scheme?:ControlScheme){
+export function shortcut(code:string,scheme:ControlScheme=getControlScheme(),shift=false){
   // E resolves the actual interaction in act(), including mounts on either layout.
   if(mountShortcut(code))return 'f'
   const action=keyAction(code,false,scheme)
+  if(action==='reset'&&(scheme==='legacy'||shift))return 'recall'
   return action?commands[action]:Object.hasOwn(other,code)?other[code]:undefined
 }

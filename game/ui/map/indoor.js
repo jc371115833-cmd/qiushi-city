@@ -1,4 +1,4 @@
-import { player } from './render'
+import { indoorPlayer } from './render'
 
 export function floorPlan(canvas, { e, x, z }, heading, deck, programs, exit = '出口') {
   const g = canvas.getContext('2d'),
@@ -76,7 +76,9 @@ export function floorPlan(canvas, { e, x, z }, heading, deck, programs, exit = '
     g.fillText(exit, 0, 48 / scale, 8.5)
   } else g.fillText(exit, 0, 21 / scale)
   g.translate(x, z)
-  g.scale(2 / scale, 2 / scale)
-  player(g, 0, 0, heading + e.rot)
+  g.scale(w / (190 * scale), h / (190 * scale))
+  // pointAt rotates local coordinates by -rot. Transform camera heading
+  // back into the fixed floor plan without flipping the entrance axis.
+  indoorPlayer(g, 0, 0, heading + e.rot)
   g.restore()
 }

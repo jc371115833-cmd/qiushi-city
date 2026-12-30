@@ -1,3 +1,5 @@
+import {campusInfo} from './campuses'
+
 // The passport holds permanent receipts, never an active race, a live anchor,
 // a passenger, or the sum of unrelated local currencies.
 export interface Journey {
@@ -15,20 +17,12 @@ export const vehicles:Readonly<Record<string,string>>={
   suv:'越野车',m4:'郭少的 M4',veloce:'Veloce GT',fulmine:'Fulmine R',brezza:'Brezza S',ombra:'Ombra X',lunga:'Lunga LT',
 }
 
-const tourers=['bike','m4','veloce','fulmine','brezza','ombra','lunga']
 export function availableVehicles(area:string,j:Journey){
-  if(area==='yuquan'){
-    const list=['bike','scooter','board','shuttle','coupe','van']
-    // Riding a borrowed vehicle during a job does not unlock free dispatch.
-    if(Object.hasOwn(j.times,'yuquan.escape'))list.push('patrol')
-    if(Object.hasOwn(j.times,'yuquan.cargo'))list.push('fork')
-    return list
-  }
-  if(area==='zhoushan')return [...tourers,'kayak']
-  if(area==='xixi'||area==='huajiachi'||area==='yiwu')return tourers.slice()
-  if(area==='zhijiang')return ['bike','bus']
-  if(area==='haining')return ['bike']
-  return []
+  const {vehicles,unlocks}=campusInfo(area)
+  const list=vehicles.slice()
+  // Borrowing a vehicle during a job does not unlock free dispatch.
+  for(const {job,id} of unlocks??[])if(Object.hasOwn(j.times,area+'.'+job))list.push(id)
+  return list
 }
 
 export const yuquanJobs=['morning','race','soup','football','photo','cats','escape','flight','downhill','ascent','switchback','cargo','meetup','finale']
@@ -58,7 +52,10 @@ const kitePiers=['bridge','shore','tower']
 export const windStops={zhijiang:albums.leaves,yiwu:kitePiers} as const
 const leafStamps=albums.leaves.map(id=>'zhijiang.leaves.'+id)
 const kiteStamps=kitePiers.map(id=>'yiwu.kite.'+id)
+const homeLimits={seals:30,photos:39,cats:8,aerial:6}
+const badgePrefix='yuquan.badge.'
 const souvenirs=new Set(['zhijiang.chime',
+  ...Object.entries(homeLimits).flatMap(([tag,limit])=>Array.from({length:limit},(_,i)=>'yuquan.'+tag+'.'+i)),
   ...Object.entries(albums).flatMap(([book,ids])=>ids.map(id=>'zhijiang.'+book+'.'+id)),
   ...kiteStamps,...replies.map(id=>'yiwu.reply.'+id)])
 
@@ -67,7 +64,8 @@ export const fields=(value:unknown):Fields=>value&&typeof value==='object'&&!Arr
 export function decode(raw:string|null|undefined){
   try{return fields(JSON.parse(raw||'{}'))}catch{return {}}
 }
-const strings=(v:unknown):string[]=>Array.isArray(v)?v.filter(s=>typeof s==='string'&&s.length>0&&s.length<=128):[]
+const maxLabel=128
+const strings=(v:unknown,max=maxLabel):string[]=>Array.isArray(v)?v.filter(s=>typeof s==='string'&&s.length>0&&s.length<=max):[]
 const union=(a:string[],b:string[])=>Array.from(new Set([...a,...b]))
 const validId=(id:string)=>/^[a-z][a-z0-9-]{0,48}$/.test(id)
 const valid=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER
@@ -89,10 +87,19 @@ export function readJourney(value?:unknown):Journey{
     if((scoredStops.has(id)&&stationPoints(id,v))||(id==='yuquan.score'&&valid(v)&&Number.isInteger(v)))scores[id]=v
     if(id==='yuquan.hillPages'&&hillPages(v)&&Object.hasOwn(times,'yuquan.downhill'))scores[id]=v
   }
+  const collections=new Set(strings(data.collections,maxLabel+badgePrefix.length).filter(id=>
+    souvenirs.has(id)||(id.startsWith(badgePrefix)&&id.length>badgePrefix.length)))
+  // Check prerequisites after reading all entries. Old saves may list them in any order.
+  if(!collections.has('zhijiang.clips.market'))collections.delete('zhijiang.clips.post')
+  const missing=notebooks.yiwu.findIndex(id=>!scores['yiwu.'+id])
+  if(missing>=0)for(let i=missing;i<notebooks.yiwu.length;i++){
+    delete scores['yiwu.'+notebooks.yiwu[i]]
+    collections.delete('yiwu.reply.'+replies[i])
+  }
   return {
     visited:union([],strings(data.visited).filter(validId)),
     rides:union([],strings(data.rides).filter(id=>Object.hasOwn(vehicles,id))),
-    collections:union([],strings(data.collections).filter(s=>s.startsWith('yuquan.')||souvenirs.has(s))),
+    collections:[...collections],
     times,scores,stamps:union([],strings(data.stamps).filter(id=>relay.some(s=>s.id===id))),
   }
 }
@@ -107,17 +114,18 @@ export function homeReceipts(home:Fields){
     if(valid(time)&&valid(best))result.times['yuquan.'+id]=best
   }
   if(Object.hasOwn(result.times,'yuquan.downhill')&&hillPages(home.hillPages))result.scores['yuquan.hillPages']=home.hillPages
-  for(const [tag,limit] of Object.entries({seals:30,photos:39,cats:8,aerial:6})){
+  for(const [tag,limit] of Object.entries(homeLimits)){
     const ids=home[tag]
     if(Array.isArray(ids))for(const n of new Set(ids))
       if(Number.isInteger(n)&&n>=0&&n<limit)result.collections.push('yuquan.'+tag+'.'+n)
   }
-  for(const label of new Set(strings(home.achievements)))result.collections.push('yuquan.badge.'+label)
+  for(const label of new Set(strings(home.achievements)))result.collections.push(badgePrefix+label)
   return result
 }
 
 export function localReceipts(get:(key:string)=>string|null|undefined,home=homeReceipts(decode(get('yuquan.v1.journal')))){
-  const result={...home,times:{...home.times},scores:{...home.scores},collections:[...home.collections]}
+  const scores:Fields={...home.scores}
+  const result={...home,times:{...home.times},scores,collections:[...home.collections]}
   const missions=decode(get('zhoushan.missions.1'))
   for(const {id} of seaJobs){
     const time=missions[id]
@@ -132,10 +140,7 @@ export function localReceipts(get:(key:string)=>string|null|undefined,home=homeR
   if(valid(mountain.best)&&mountain.best>0)result.times['zhijiang.ascent']=mountain.best
   for(const [book,ids] of Object.entries(albums)){
     const entries=strings(mountain[book])
-    for(const id of ids){
-      if(id==='post'&&!entries.includes('market'))continue
-      if(entries.includes(id))result.collections.push('zhijiang.'+book+'.'+id)
-    }
+    for(const id of ids)if(entries.includes(id))result.collections.push('zhijiang.'+book+'.'+id)
   }
   // A lit pier means at least three hits out of five. Each hit earns
   // 16–20 points, so an apparent total such as 61 cannot be a real score.
@@ -146,17 +151,15 @@ export function localReceipts(get:(key:string)=>string|null|undefined,home=homeR
   })
   for(const [area,ids] of Object.entries(notebooks)){
     const {best,practice,replies:letters}=decode(get(area+'.adventure.1'))
-    if(Array.isArray(best))for(const [index,id] of ids.entries()){
-      // A passport is stamped in order. A reply needs the corresponding stamp.
-      if(area==='yiwu'){
-        if(!points(best[index]))break
-        if(strings(letters).includes(replies[index]))result.collections.push('yiwu.reply.'+replies[index])
-      }
-      if(stationPoints(area+'.'+id,best[index]))result.scores[area+'.'+id]=best[index]
+    if(Array.isArray(best))for(const [index,id] of ids.entries())scores[area+'.'+id]=best[index]
+    if(usesPractice(area))scores[area+'.practice']=practice
+    if(area==='yiwu'){
+      const received=strings(letters)
+      for(const id of replies)if(received.includes(id))result.collections.push('yiwu.reply.'+id)
     }
-    if(usesPractice(area)&&points(practice))result.scores[area+'.practice']=practice
   }
-  return result
+  // Local and shared records must earn the same stamps and postcard colours.
+  return readJourney(result)
 }
 
 export function mergeJourney(a:Journey,b:Journey):Journey{
@@ -182,6 +185,51 @@ export function mergeJourney(a:Journey,b:Journey):Journey{
 
 export const yuquanCount=(j:Journey)=>yuquanJobs.filter(id=>Object.hasOwn(j.times,'yuquan.'+id)).length
 export const seaScore=(j:Journey)=>seaJobs.reduce((n,m)=>n+(j.times['zhoushan.'+m.id]?m.reward:0),0)
+
+
+// These are historical score formats. Keep the units and receipts local to
+// each activity, even when an older campus is absent from a particular build.
+export function journeySummary(area:string,j:Journey,tr:(text:string,en?:string)=>string=text=>text){
+  const count=(id:string)=>j.collections.filter(label=>label.startsWith(area+'.'+id+'.')).length
+  if(area==='yuquan'){
+    return [
+      yuquanCount(j)+tr(' 项委托',' missions'),(j.scores['yuquan.score']??0)+tr(' 灵感',' inspiration'),
+      count('seals')+tr(' 枚纪念章',' stamps'),count('photos')+tr(' 张照片',' photos'),count('cats')+tr(' 只猫',' cats'),
+    ].join(' · ')
+  }
+  if(area==='zhoushan'){
+    const races=[...seaJobs,{id:'paddle',name:'自由计时'}].flatMap(({id,name})=>{
+      const t=j.times['zhoushan.'+id]
+      return t?[tr(name)+' '+t.toFixed(2)+tr(' 秒',' s')]:[]
+    })
+    return [seaScore(j)+tr(' 积分',' points'),...races].join(' · ')
+  }
+  if(area==='zhijiang'){
+    const best=j.times['zhijiang.ascent']
+    const labels:Record<keyof typeof albums,string>={
+      photos:tr('复拍','Photos'),sketches:tr('速写','Sketches'),leaves:tr('叶拓','Leaf prints'),
+      prints:tr('藏书票','Bookplates'),clips:tr('放映筹备','Film tasks'),
+    }
+    const mountain=[
+      j.collections.includes('zhijiang.chime')?tr('已敲钟','Bell rung'):tr('待校时','Clocks to set'),
+      ...(Object.keys(albums) as (keyof typeof albums)[]).map(key=>labels[key]+' '+count(key)+'/'+albums[key].length),
+    ]
+    if(best)mountain.push(tr('骑行 ','Ride ')+best.toFixed(2)+tr(' 秒',' s'))
+    return mountain.join(' · ')
+  }
+  if(area==='xixi'||area==='huajiachi'||area==='yiwu'||area==='haining'){
+    const results=notebooks[area].map(s=>j.scores[area+'.'+s]??0)
+    const title={
+      xixi:tr('拾遗','Poetry'),huajiachi:tr('寻荷','Lotus'),
+      yiwu:tr('交流护照','Passport'),haining:tr('书院灯影','College Lights'),
+    }[area]
+    const letters=area==='yiwu'?' · '+tr('回信 ','Replies ')+count('reply')+'/'+replies.length+
+      ' · '+tr('风筝 ','Kites ')+count('kite')+'/'+kitePiers.length:''
+    return title+' '+results.filter(Boolean).length+' / '+results.length+tr(' 站 · 各站最高 ',' stops · Best ')+
+      results.join(' / ')+tr(' 分','')+letters
+  }
+  return j.visited.includes(area)?tr('已到访','Visited'):tr('尚未到访','Not visited')
+}
 
 // A player must check in on the right campus. An existing local result counts,
 // including a result earned before the passport existed. Practice never counts.

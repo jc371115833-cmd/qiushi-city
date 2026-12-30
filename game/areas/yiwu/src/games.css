@@ -134,7 +134,7 @@
   margin-top: 9px;
 }
 .stamps [aria-current] em, .stamps .collected em { background: var(--tone); color: white }
-.seal, .miniSeal {
+:where(.stamps) .seal, .miniSeal {
   display: grid;
   place-items: center;
   width: 53px;
@@ -144,7 +144,7 @@
   border: 2px dashed #b0bcb5;
   color: #83948e;
 }
-.seal svg, .miniSeal svg { width: 64% }
+:where(.stamps) .seal svg, .miniSeal svg { width: 64% }
 .collected .seal {
   color: var(--tone);
   border: 4px double currentColor;
@@ -329,7 +329,7 @@
   .storyCover small { font-size: 9px; letter-spacing: 1.3px }
   .storyCover p { margin-top: 5px }
   .globeArt { width: 31% }
-  .seal, .miniSeal { width: 40px; height: 40px }
+  :where(.stamps) .seal, .miniSeal { width: 40px; height: 40px }
   .partnerNote { padding: 12px; gap: 8px; margin-bottom: 9px }
   .sender { gap: 7px }
   .sender strong { font-size: 14px }

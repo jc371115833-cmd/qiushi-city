@@ -1,3 +1,4 @@
+import { reportCampusError } from '../../platform/recovery'
 import '../hud/roaming'
 import { scenePointers } from '../../engine/controls/pointer.ts'
 import { WALK, incline, walkStep, clipStride } from '../../engine/physics/walking.ts'
@@ -40,22 +41,22 @@ import { setupRoamingMap } from '../map/roaming.js'
 /** A scene adapter supplies landmarks, geometry and activities. All roaming
  * campuses use the same session, controls, clock, camera and movement rules. */
 export async function playRoaming(campus) {
-  const { id: area, data, stops, nearbyStop, roomModel, permitted, anchors, views = {}, extra = [] } = campus
+  const { id: area, data, stops, nearbyStop, roomModel, permitted, views = {}, extra = [] } = campus
   const clamp = T.MathUtils.clamp
   const canvas = $('#world')
   const hud = $('#hud')
   const loading = $('#loading')
-  const { language, mountHome = mountRoamingHome, spawnPicker = createSpawn } = campus
+  const { language, mountHome = mountRoamingHome } = campus
   const tr = language?.tr ?? (zh => zh)
   const english = () => !!language?.english
   const profile = openProfile(area)
   setControlScheme(profile.state.keys)
   const stats = mountHome(area)
   if (campus.mapData) $('#mapData').href = campus.mapData
-  function failed(message) {
+  function failed(error, message) {
     canvas.inert = hud.inert = true
     loading.classList.remove('done')
-    window.dispatchEvent(new CustomEvent('campus-load-error', { detail: message }))
+    reportCampusError(error, message)
   }
   try {
     const { pointAt, programs, relative, roomName, roomLabels = kind => programs[kind] } = roomModel
@@ -65,12 +66,7 @@ export async function playRoaming(campus) {
       if (display.resize()) onTurn?.()
       return viewport
     }, campus.far)
-    const loop = new GameLoop(canvas, error => {
-      console.error(error)
-      failed(String(error).includes('WebGL')
-        ? tr('图形设备已断开，恢复后将重新载入。也可以刷新页面重试。', 'Graphics disconnected. Wait for the page to reload or refresh to retry.')
-        : tr('校园画面加载中断，请重新载入。', 'Scene interrupted. Reload the page.'))
-    })
+    const loop = new GameLoop(canvas, failed)
     const walker = createWalker(scene, campus.createPaddler)
     const model = campus.prepare?.()
     const loader = loadCampus(loading, [walker.ready, loadPortraits()], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
@@ -132,7 +128,6 @@ export async function playRoaming(campus) {
       bodyAngle = 0,
       walkingYaw = 0
     let speed = 0,
-      run = false,
       lastMove = 0
     let selfie = null
     function endPortrait() {
@@ -287,7 +282,10 @@ export async function playRoaming(campus) {
       },
       navigation: {
         scene, colliders: kit.colliders, surfaceHeight, permitted,
-        read: () => ({ pos, vehicle: rides.vehicle, mode, room, deck, airborne: leap.airborne }),
+        read: () => ({
+          pos, vehicle: rides.vehicle, mode, room, deck, airborne: leap.airborne,
+          speed, bodyAngle, pursuit: !!patrol?.active,
+        }),
       },
     }, atlas)
     function setPosition(p) {
@@ -417,13 +415,15 @@ export async function playRoaming(campus) {
           : pair && room.z < -5 && Math.abs(room.x) > 2.3
             ? Number(room.x > 0)
             : -1
-      const key = (language?.code ?? '') + label + vehicle + getControlScheme() + (room?.e.kind || '') + side
+      const ride = rides.vehicle ?? rides.nearby
+      const symbol = ride?.bike ? 'bike' : ride?.kayak ? 'kayak' : 'car'
+      const key = (language?.code ?? '') + label + vehicle + symbol + getControlScheme() + (room?.e.kind || '') + side
       if (key === actionKey) return
       actionKey = key
       action.classList.toggle('hostAction', !!guide || !!(companion?.active && label))
       observation?.showAction(action, deck, label)
       $('#indoor').hidden = !label && !vehicle
-      showActions(label, vehicle)
+      showActions(label, vehicle, symbol)
       if (label && vehicle && getControlScheme() === 'legacy' && english())
         action.nextElementSibling.querySelector('kbd').textContent = 'Tap'
       rooms.forEach((btn, i) => {
@@ -436,9 +436,6 @@ export async function playRoaming(campus) {
         }
       })
     }
-    rides.bindRun(() => {
-      $('#run').setAttribute('aria-pressed', (run = !run))
-    })
     // Window shortcuts bypass inert elements. Keep them locked with the HUD.
     const active = () => !hud.inert && !document.querySelector('dialog[open]')
     const jumpButton = $('#jump')
@@ -473,15 +470,11 @@ export async function playRoaming(campus) {
     })
     // A tab change or a modal can swallow the final pointer-up event.
     function clearInput() {
-      if (run) {
-        run = false
-        $('#run').setAttribute('aria-pressed', 'false')
-      }
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
       pointers.clear()
-      rides.releaseBrake()
+      rides.releaseButtons()
     }
     // createDisplay also measures during boot, before the pointer handlers exist.
     // Drop old physical coordinates if a browser rotates without pointercancel.
@@ -567,7 +560,7 @@ export async function playRoaming(campus) {
         playing && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
         n > 0.04,
       )
-      const fast = axes.fast || run || boosted
+      const fast = axes.fast || rides.running || boosted
       let maxSpeed
       if (mode === 2) {
         maxSpeed = fast ? 175 : 78
@@ -712,7 +705,7 @@ export async function playRoaming(campus) {
       day.placeSun(target, mode === 2)
       pedestrians.update(dt, camera)
       traffic.update(dt, pos, camera, pedestrians.people)
-      cycles.update(dt, pos, camera, pedestrians.people)
+      cycles.update(dt, pedestrians.people)
       social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, companion?.pin())
       basketball.draw(camera)
       kayaking?.draw(camera, yaw)
@@ -744,7 +737,7 @@ export async function playRoaming(campus) {
     const head = walker.root.getObjectByName('head')
     dress(walker.root, 0)
     const pedestrians = world.pedestrians(walker)
-    const host = pedestrians.guide ?? (p => pedestrians.canTalk(p) ? pedestrians.volunteer : null)
+    const host = pedestrians.guide
     const exhibit = () => !room && world.exhibit?.at(pos)
     social = (world.encounters ?? encounters)(pedestrians, pos, kit.colliders, notify)
     const report = createPursuitDisplay($('#heat'), $('#approach'), notify, english)
@@ -757,8 +750,8 @@ export async function playRoaming(campus) {
         report(reading)
       },
     })
-    spawn = spawnPicker(walker, map, {
-      area, profile, stops, extra,
+    spawn = createSpawn(walker, map, {
+      area, profile, stops, extra, language, labels: campus.labels,
       blocked: () => patrol.blocked(),
       arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
       beginPlay: () => session.enter(),
@@ -811,7 +804,7 @@ export async function playRoaming(campus) {
       intercept: observation?.interrupt,
     })
     const session = campusSession({
-      area, anchors, profile, spawn, missions, shortcuts, apply, day, stats, english,
+      area, profile, spawn, missions, shortcuts, apply, day, stats, english,
       clock: loop, clear: clearInput, setMode, mode: () => mode, display, resize, patrol, clearTraveller, map, photo, pointers,
       explore: id => map.showLandmark(campus.findStart(id)),
       activity: () => companion?.active ? companion.departure()
@@ -853,11 +846,7 @@ export async function playRoaming(campus) {
       },
     })
   } catch (e) {
-    console.error(e)
-    failed(
-      String(e).includes('WebGL')
-        ? tr('无法启动 WebGL 2。请打开浏览器硬件加速并使用新版 Edge 或 Chrome。', 'WebGL 2 is unavailable. Enable hardware acceleration in a recent version of Edge or Chrome.')
-        : tr(campus.name + '的场景或角色未能载入。请检查网络，或关闭其他页面后重试。', 'Could not load campus or character data. Check your connection or close other tabs and retry.'),
-    )
+    failed(e, tr(campus.name + '的场景或角色未能载入。请检查网络，或关闭其他页面后重试。',
+      'Could not load campus or character data. Check your connection or close other tabs and retry.'))
   }
 }

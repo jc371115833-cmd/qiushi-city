@@ -1,11 +1,18 @@
 import {keyLabel} from '../../engine/controls'
 import {anchorNames,lastArea} from '../../gameplay/travel'
+import {campusInfo,campusName} from '../../gameplay/campuses'
 import {enableStats} from '../../platform/analytics'
-import {readLocal,writeLocal} from '../../platform/storage'
+import {readLocal,writeLocal,type SaveStatus} from '../../platform/storage'
 import {bindSwitcher} from '../../platform/switcher'
 import {icon} from '../icons'
 import {campusMark} from '../worldArt'
+import {worldEnglish} from '../worldEnglish'
 import './home.css'
+
+export interface HomeLanguage {
+  tr:(zh:string,en:string)=>string
+  watch:(update:()=>void)=>void
+}
 
 const brand=`<svg class="swash" viewBox="0 0 630 88" aria-hidden="true"><path fill="#ffda43" d="M3 50Q100 8 323 15L306 17Q481 10 623 42L586 41 608 47Q418 28 272 39L336 32Q124 41 0 78L25 61 5 64 49 43Z"/><path fill="#ffda43" d="M78 67Q137 40 304 43Q151 48 55 77ZM128 20Q304 -5 470 10Q308 1 150 22Z"/></svg>`
 const brandPlane=`<svg aria-hidden="true" class="brand-plane" viewBox="0 0 115 97"><path fill="#ffdb43" d="M1 29 114 2 58 96 42 54 100 12 34 47Z"/><path fill="#f1a430" d="m43 54-6 27 13-12zM33 47l68-36-58 44-5 21Z"/></svg>`
@@ -13,20 +20,21 @@ const brandPlane=`<svg aria-hidden="true" class="brand-plane" viewBox="0 0 115 9
 const tool=(action:string,label:string,symbol:string)=>
   `<button data-act="${action}" class="tool" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
 
-// Area names come from the entry template, never a URL or player-supplied save.
-export function homeMarkup(area:string,campus:string,city:string){
+// The entry supplies a build-time area ID, never a URL or a player-supplied save.
+export function homeMarkup(area:string){
+  const campus=campusName(area),{city,name}=campusInfo(area)
   return `<section id="title" data-qs-ui aria-label="${campus}校区主菜单">
     <div class="title-wash"></div>
     <div class="home-tools">
       ${import.meta.env.MODE==='portable'?'':`<button data-switch-area hidden>${icon('plane',17)}<span></span></button>`}
       ${area==='yuquan'?tool('lobby','校园大厅与剧情','pin'):''}
       ${tool('world.character','角色与穿搭','person')}
-      <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg>竖屏玩</button>
+      <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg><span data-en="Portrait">竖屏玩</span></button>
       ${tool('mute','声音','speaker')}${tool('full','全屏','full')}
     </div>
     <div class="home-main">
       <div class="mark">
-        <h1 class="game-logo"><span>GTA：</span>求是之城</h1>
+        <h1 class="game-logo" aria-label="GTA：求是之城"><span>GTA：</span>求是之城</h1>
         ${brand}${brandPlane}
         <div class="roman">AFTER CLASS <i></i> ${area.toUpperCase()}</div>
         <div class="seal">${campus}</div>
@@ -34,16 +42,16 @@ export function homeMarkup(area:string,campus:string,city:string){
       <div class="home-nav">
         <button data-act="start" class="start"><b>${icon('play',20)}<span>进入校园</span></b><kbd>Enter</kbd></button>
         <div class="home-options">
-          <button data-act="setup" data-home-setup>${icon('pin',18)}选择起点</button>
-          <button data-act="how">${icon('gamepad',20)}操作指南</button>
-          <button data-act="settings">${icon('gear',18)}游戏设置</button>
+          <button data-act="setup" data-home-setup>${icon('pin',18)}<span data-en="Start point">选择起点</span></button>
+          <button data-act="how">${icon('gamepad',20)}<span data-en="Controls">操作指南</span></button>
+          <button data-act="settings">${icon('gear',18)}<span data-en="Settings">游戏设置</span></button>
         </div>
         ${import.meta.env.MODE==='portable'?'':`<button data-home-resume hidden>${icon('plane',16)}<span></span></button>`}
       </div>
     </div>
     <div class="home-foot">
-      <button data-act="credits">非官方校园游戏&nbsp; · &nbsp;制作与来源</button>
-      <div>${icon('pin',17)} ${city}&nbsp; / &nbsp;浙江大学${campus}校区</div>
+      <button data-act="credits" data-en="Unofficial game · Credits">非官方校园游戏&nbsp; · &nbsp;制作与来源</button>
+      <div>${icon('pin',17)} <span>${city}&nbsp; / &nbsp;浙江大学${name}</span></div>
     </div>
   </section>`
 }
@@ -65,7 +73,43 @@ export function consumeResume(area:string){
   return true
 }
 
-export function bindHome(){
+// The title picker and Resume use native navigation instead of the world's
+// travel sheet. Check pending writes before a same-tab shortcut can leave.
+export function guardHomeTravel(check:()=>SaveStatus){
+  function guard(event:MouseEvent){
+    if(event.defaultPrevented||!(event.target instanceof Element))return
+    const item=event.target.closest('[data-area-picker] a,[data-home-resume],[data-act="lobby"]')
+    if(!item)return
+    if(item instanceof HTMLAnchorElement&&(event.button||event.metaKey||event.shiftKey||event.ctrlKey||event.altKey))return
+    const status=check()
+    if(status==='ok')return
+    event.preventDefault()
+    event.stopPropagation()
+    const english=document.documentElement.lang==='en'
+    const tr=(zh:string,en:string)=>english?en:zh
+    const sheet=openHomeSheet(tr('尚未离开校区','Still on campus'),{tr})
+    const reason=document.createElement('p')
+    reason.textContent=status==='changed'
+      ?tr('另一页已更新进度，请刷新后再试。','Another tab updated your progress. Refresh before trying again.')
+      :tr('进度还没有保存。请检查浏览器存储空间后重试。','Progress is unsaved. Check browser storage and try again.')
+    sheet.append(reason)
+  }
+  document.querySelector<HTMLElement>('[data-area-picker]')?.addEventListener('click',guard,true)
+  document.getElementById('title')?.addEventListener('click',guard,true)
+}
+
+// Keep the player's last audible level while this page is open. Muting
+// still writes zero through the area's normal preferences/save path.
+export function createMuteToggle(){
+  let audible=.58
+  return (volume:number)=>{
+    if(!volume)return audible
+    audible=volume
+    return 0
+  }
+}
+
+export function bindHome(language?:HomeLanguage){
   const picker=bindSwitcher(document.querySelector('[data-switch-area]'))
   if(picker){
     picker.dataset.qsUi=''
@@ -84,26 +128,32 @@ export function bindHome(){
       // The saved value can only select a published link in this build.
       const url=new URL(link.href)
       url.searchParams.set('resume',last)
-      resume.querySelector('span')!.textContent='继续上次 · '+link.textContent?.replace(/^返回/,'')
+      const caption='继续上次 · '+link.textContent?.replace(/^返回/,'')
+      resume.querySelector('span')!.textContent=language?.tr(caption,'Resume · '+worldEnglish(campusName(last)))??caption
       resume.onclick=()=>location.assign(url.href)
     }
-    update()
+    if(language)language.watch(update)
+    else update()
     window.addEventListener('pageshow',update)
     window.addEventListener('storage',event=>{if(event.key===lastArea||event.key===null)update()})
   }
-  return enableStats(document.querySelector('.home-foot button'))
+  return enableStats(document.querySelector('.home-foot button'),language)
 }
 
-export function refreshHome(visited:boolean,portrait:boolean,volume:number){
+export function refreshHome(visited:boolean,portrait:boolean,volume:number,language?:HomeLanguage){
+  const tr=language?.tr??((zh:string)=>zh)
   const root=document.getElementById('title')!
   const start=root.querySelector('.start b span')
-  if(start)start.textContent=(portrait?'横屏':'')+(visited?'继续探索':'进入校园')
+  if(start)start.textContent=tr((portrait?'横屏':'')+(visited?'继续探索':'进入校园'),
+    (visited?'Continue':'Play')+(portrait?' · Landscape':''))
   root.querySelector<HTMLButtonElement>('#portrait-start')!.hidden=!portrait
   const character=root.querySelector<HTMLButtonElement>('[data-act="world.character"]')!
-  character.title='角色与穿搭 '+keyLabel('character')
+  const avatar=tr('角色与穿搭','Avatar and outfits')
+  character.title=avatar+' '+keyLabel('character')
+  character.setAttribute('aria-label',avatar)
   character.setAttribute('aria-keyshortcuts',keyLabel('character'))
   const mute=root.querySelector<HTMLButtonElement>('[data-act=mute]')!
-  const label=volume?'静音':'开启声音'
+  const label=volume?tr('静音','Mute'):tr('开启声音','Unmute')
   if(mute.title!==label){
     mute.innerHTML=icon(volume?'speaker':'mute')
     mute.title=label
@@ -111,14 +161,14 @@ export function refreshHome(visited:boolean,portrait:boolean,volume:number){
   }
 }
 
-export function openHomeSheet(label:string){
+export function openHomeSheet(label:string,language?:Pick<HomeLanguage,'tr'>){
   const panel=document.createElement('dialog')
   panel.dataset.homeSheet=''
   panel.dataset.qsUi=''
   panel.setAttribute('aria-label',label)
   const close=document.createElement('button')
   close.innerHTML=icon('close')
-  close.setAttribute('aria-label','返回主菜单')
+  close.setAttribute('aria-label',language?.tr('返回主菜单','Back to main menu')??'返回主菜单')
   close.onclick=()=>panel.close()
   const heading=document.createElement('h2')
   heading.textContent=label

@@ -72,6 +72,10 @@
 .touch-btn[data-key=KeyG] { bottom: 87%; left: 42% }
 .touch-btn:is(.held, .applied, :disabled, [aria-pressed=true]) { background: #f5fdf1fa; color: var(--qs-ink); transform: scale(.93) }
 .touch #hud {
+  --context-bottom: 38px;
+  --context-pad: 11px 17px;
+  --context-size: 15px;
+  --context-width: min(82cqw, 100cqw - var(--safe-l) * 2 - var(--radar) * 2 - 28px);
   --stick-size: clamp(108px, 18cqmin, 154px);
   --radar: clamp(102px, 18cqmin, 153px);
   --radar-stroke: 3px;
@@ -87,8 +91,34 @@
 .touch .gauge > p { margin-top: 1px }
 .touch .gauge .fuel { width: 91px }
 .touch .gauge .fuel i { height: 5px }
-.touch .hud-context { bottom: calc(var(--safe-b) + 38px) }
-.touch .hud-context button { background: var(--qs-yellow); color: var(--qs-ink); font-size: 15px; padding: 11px 17px }
+.touch .hud-context { bottom: calc(var(--safe-b) + var(--context-bottom)); max-width: var(--context-width) }
+.touch .hud-context button, .touch #actions .hud-board {
+  background: var(--qs-yellow);
+  color: var(--qs-ink);
+  font-size: var(--context-size);
+  font-weight: 700;
+  padding: var(--context-pad);
+  min-height: 40px;
+}
+/* Use the same anchor and button geometry for direct pointer bindings as
+   for native click actions. Never create a second mount control. */
+.touch #actions .hud-board {
+  left: auto;
+  right: calc(50cqw - var(--safe-r));
+  bottom: var(--context-bottom);
+  transform: translateX(50%);
+  max-width: var(--context-width);
+  width: max-content;
+  height: auto;
+  flex-direction: row;
+  gap: 9px;
+  border-radius: 8px;
+  border-color: #ffffff30;
+  line-height: 1.4;
+  white-space: normal;
+}
+.touch #actions .hud-board:active { background: var(--qs-mint) }
+.touch #hud.driving .touch-btn.sprint { bottom: calc(var(--t) * 1.27) }
 .touch #prompt { bottom: calc(var(--safe-b) + 108px) }
 .touch #prompt .prompt-card { font-size: 13px }
 .touch #hud.driving .hud-context {
@@ -96,22 +126,24 @@
 }
 .touch #hud.driving #prompt { bottom: calc(var(--safe-b) + 143px) }
 @container (orientation: landscape) {
-  .touch .hud-context {
-    max-width: min(54cqw, 100cqw - (var(--safe-r) + var(--t) * 3.6) * 2);
+  .touch #hud {
+    --context-width: min(54cqw, 100cqw - (var(--safe-r) + var(--t) * 3.6) * 2);
   }
 }
 @container (max-height: 596px) and (orientation: landscape) {
   .touch #hud {
+    --context-bottom: 8px;
+    --context-pad: 7px 10px;
+    --context-size: 12px;
+    --tool-size: clamp(36px, 10cqh, 40px);
     --stick-size: clamp(88px, 26cqh, 120px);
     --radar: clamp(72px, 21.6cqh, 112px);
     --radar-stroke: 2px;
   }
   .touch #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 33px) }
   .touch .hud-place { font-size: 11px }
-  .touch .hud-context { bottom: calc(var(--safe-b) + 8px) }
   .touch #prompt { bottom: calc(var(--safe-b) + 55px) }
-  .touch .hud-context button, .touch #prompt .prompt-card { padding: 7px 10px; font-size: 12px }
-  .touch .hud-context button { min-height: 38px }
+  .touch #prompt .prompt-card { padding: 7px 10px; font-size: 12px }
   .touch #hud.driving .hud-context {
     bottom: calc(var(--safe-b) + 71px);
   }
@@ -120,12 +152,16 @@
 }
 @container (max-width: 610px) and (orientation: landscape) {
   #hud { --t: 44px }
-  .touch .hud-context { max-width: max(120px, 100cqw - 344px) }
+  .touch #hud { --context-width: max(120px, 100cqw - 344px) }
   .touch-btn { font-size: 11px }
   .touch-btn svg { width: 18px; height: 18px }
 }
 @container (orientation: portrait) {
   .touch #hud {
+    --context-bottom: calc(var(--t) * 2.5 + 42px);
+    --context-pad: 9px 16px;
+    --context-size: 14px;
+    --context-width: 88cqw;
     --stick-size: clamp(101px, 29cqw, 149px);
     --radar: clamp(85px, 21cqw, 123px);
     --radar-stroke: 2px;
@@ -136,10 +172,7 @@
   .hud-stick { left: var(--safe-l) }
   .touch-btn { font-size: 11px }
   .touch-btn svg { width: 17px; height: 17px }
-  .touch .hud-context, .touch #hud.driving .hud-context {
-    bottom: calc(var(--safe-b) + var(--t) * 2.5 + 42px);
-  }
-  .touch .hud-context button { font-size: 14px; padding: 9px 16px }
+  .touch #hud.driving .hud-context { bottom: calc(var(--safe-b) + var(--context-bottom)) }
   .touch #prompt, .touch #hud.driving #prompt { bottom: calc(var(--safe-b) + var(--t) * 2.5 + 96px) }
   .touch #prompt .prompt-card { padding: 8px 11px; font-size: 12px }
   .touch #hud.driving .hud-context:empty + #prompt { bottom: calc(var(--safe-b) + 188px) }

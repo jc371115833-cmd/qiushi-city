@@ -5,7 +5,7 @@ import {join,posix} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 export const gameDir=fileURLToPath(new URL('../',import.meta.url))
-/** @typedef {{id:string,name:string,dir:string,source:string,entry:string,path:string,main:string,preview?:boolean}} Area */
+/** @typedef {{id:string,name:string,dir:string,source:string,entry:string,path:string,main:string,shortName?:string,preview?:boolean}} Area */
 /** @typedef {{home:string,offline:string,areas:Area[]}} Catalog */
 const reserved=/^(?:index|assets|areas|api|admin|healthz|campus|analytics|artifacts|tools|platform|engine|gameplay|ui|tests|dist|release|aux|nul|con|prn|com\d|lpt\d)$/
 const kind=path=>lstatSync(path,{throwIfNoEntry:false})
@@ -30,15 +30,46 @@ export function localPath(root,relative,folder=false){
   return path
 }
 
+const label=value=>typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=32&&!/[<>&%"'\x00-\x1f]/u.test(value)
+const key=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(value)&&value!=='constructor'
+
+function checkCampus(area){
+  const hasUnlocks=area!=null&&Object.hasOwn(area,'unlocks')
+  const hasShortName=area!=null&&Object.hasOwn(area,'shortName')
+  keys(area,['anchors','city','dispatch','id','name',...(hasShortName?['shortName']:[]),...(hasUnlocks?['unlocks']:[]),'vehicles'])
+  const {id,name,city,anchors,dispatch,vehicles,unlocks}=area
+  checkId(id)
+  if(hasShortName)assert.ok(label(area.shortName),'无效区域简称 '+id)
+  assert.ok(label(name)&&label(city),'区域名或城市名无效 '+id)
+  assert.ok(Array.isArray(anchors)&&anchors.length,'区域缺少校门站点 '+id)
+  const stops=new Set(),indices=new Set(),labels=new Set()
+  for(const point of anchors){
+    keys(point,['id','index','name'])
+    assert.ok(key(point.id)&&label(point.name)&&Number.isSafeInteger(point.index)&&point.index>=0,
+      '无效旅行站点 '+id)
+    assert.ok(!stops.has(point.id)&&!indices.has(point.index)&&!labels.has(point.name),'重复旅行站点 '+id)
+    stops.add(point.id);indices.add(point.index);labels.add(point.name)
+  }
+  assert.ok(anchors[0].id==='gate','首站必须是校门 gate '+id)
+  assert.ok(typeof dispatch==='boolean'&&Array.isArray(vehicles)&&vehicles.every(key),'无效车库 '+id)
+  const fleet=new Set(vehicles)
+  assert.equal(fleet.size,vehicles.length,'车型重复 '+id)
+  if(!hasUnlocks)return
+  assert.ok(Array.isArray(unlocks),'无效解锁表 '+id)
+  for(const rule of unlocks){
+    keys(rule,['id','job'])
+    assert.ok(key(rule.id)&&key(rule.job)&&!fleet.has(rule.id),'无效或重复的解锁车型 '+id)
+    fleet.add(rule.id)
+  }
+}
+
 export function validateCatalog(data){
   keys(data,['default','offline','published'])
   assert.ok(Array.isArray(data.published)&&data.published.length,'公开区域不能为空')
   const ids=new Set(),names=new Set()
   for(const area of data.published){
-    keys(area,['id','name'])
-    checkId(area.id)
+    checkCampus(area)
     const {id,name}=area
-    assert.ok(typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=32&&!/[<>&%"'\x00-\x1f]/u.test(name),'区域名无效 '+id)
     assert.ok(!ids.has(id)&&!names.has(name),'重复的区域 ID 或名称 '+id)
     ids.add(id);names.add(name)
   }
@@ -79,7 +110,11 @@ export function readAreas({root=gameDir,preview='',offline=false}={}){
   validateCatalog(data)
   const home=offline?data.offline:data.default
   const entries=data.published.filter(a=>!offline||a.id===home)
-  const areas=entries.map(a=>areaInfo(root,a.id,a.name,home))
+  const areas=entries.map(a=>{
+    const area=areaInfo(root,a.id,a.name,home)
+    if(a.shortName)area.shortName=a.shortName
+    return area
+  })
   // A draft gets its own development URL, never a destination in another area.
   if(!offline&&preview&&!areas.some(a=>a.id===preview)){
     areas.push({...areaInfo(root,preview,preview+'（预览）',home),preview:true})

@@ -153,7 +153,7 @@ function fairing(b, m, paint, s, rear, deck) {
 
 export function buildShell(b, m, spec, paint) {
   const { panel, line, rod, box, patch } = b
-  const { coat, trim, glass, led } = m
+  const { coat, trim, glass } = m
   const L = spec.d / 2,
     W = spec.w / 2,
     shape = stations(spec)

@@ -37,6 +37,9 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       }
       mode = next
     },
+    get bikes() { return cycles.bikes },
+    get facing() { return mode === 2 ? p.fly.yaw : facing },
+    get speed() { return p.bike?.speed ?? speed },
     get goal() { return navigator.personal?.site ?? null },
     selfie() {
       if (p.portrait) { p.portrait = null; return }
@@ -181,7 +184,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         pos.set(p.x * metres, ground.height(p.x, p.z) * metres, p.z * metres)
         leap.step(dt, pos.y, false)
       }
-      cycles.update(dt, pos, null, social.people)
+      cycles.update(dt, social.people)
       refresh -= dt
       if (refresh > 0) return
       refresh = 0.32

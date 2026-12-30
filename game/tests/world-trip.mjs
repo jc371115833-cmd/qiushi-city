@@ -60,7 +60,33 @@ async function openTrip({browser,hosted,origin,analytics},seed){
   return {player,verify,close:()=>context.close()}
 }
 
+// Inspect the receiver rather than the page's requestfinished event. A
+// keepalive request can reach the server after its document has disappeared.
+async function checkJourneyReports({analytics,waitForEvents},start){
+  if(!analytics)return
+  const route=['yuquan','zhoushan','xixi','huajiachi','yuquan']
+  const starts=await waitForEvents(e=>e.event==='enter',route.length,start)
+  const plays=new Set(starts.map(e=>e.play))
+  const ends=await waitForEvents(e=>e.event==='exit'&&plays.has(e.play),route.length-1,start)
+  assert.deepEqual(starts.map(e=>e.area),route)
+  assert.equal(plays.size,route.length)
+  assert.equal(new Set(starts.map(e=>e.visitor)).size,1)
+  assert.equal(new Set(starts.map(e=>e.page)).size,route.length)
+  for(const play of starts.slice(0,-1)){
+    const end=ends.filter(e=>e.play===play.play)
+    assert.equal(end.length,1,play.area+' 只能结束一次')
+    assert.equal(end[0].area,play.area)
+    assert.equal(end[0].page,play.page)
+    assert.ok(end[0].seq>play.seq)
+  }
+  const regatta=await waitForEvents(e=>e.job==='regatta'&&e.play===starts[1].play,2,start)
+  assert.deepEqual(regatta.map(e=>e.event).sort(),['job_abort','job_start'])
+  assert.equal(regatta[0].attempt,regatta[1].attempt)
+  console.log('Travel reports: one visitor, five plays, four exits and one abandoned regatta')
+}
+
 export async function testWorldTrip(session){
+  const start=session.collected.length
   const trip=await openTrip(session)
   try{
     const {page,key,stored,profile,menu,tab,ready,target,selected}=await trip.player()
@@ -201,6 +227,7 @@ export async function testWorldTrip(session){
     const huajiachi=await firstStation('huajiachi')
     await pick('yuquan','gate')
     await go('yuquan','gate')
+    await checkJourneyReports(session,start)
     await show('y','travel')
     await tab('journal').tap()
     await menu.locator('.qw-book').filter({hasText:'拾遗 1 / 3'}).waitFor()
@@ -256,6 +283,8 @@ export async function testLegacyTrip(session){
     assert.equal(home.page.url(),session.hosted+'?retain=1#demo')
     const first=await home.profile()
     assert.equal(first.choice,'pending')
+    assert.deepEqual(await home.stored('yuquan.v1.journal'),old['yuquan.v1.journal'],
+      '选择旧形象前，抵达校门和毕业奖励不能提前写回原存档')
     // Playwright may disable native BFCache. Exercise the persisted pageshow
     // handler explicitly as well as the real history trip above.
     await home.page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
@@ -267,6 +296,7 @@ export async function testLegacyTrip(session){
     for(const [name,value] of Object.entries(old))assert.deepEqual(await home.stored(name),value,name)
     await home.button('暂时跳过').tap()
     assert.equal((await home.profile()).choice,'skipped')
+    await home.page.waitForFunction(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')).intro===true)
     await home.key('k')
     await home.selected(10,0)
     await home.menu.locator('[data-world-face="2"]').tap()

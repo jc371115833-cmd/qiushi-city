@@ -36,7 +36,7 @@ const color = (hex) => new T.Color(hex)
 const css = (value) => typeof value === 'string' ? value : '#' + value.toString(16).padStart(6, '0')
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 const { PI, sin, cos, abs, exp } = Math
-const { smoothstep, lerp, clamp } = T.MathUtils
+const { smoothstep, lerp } = T.MathUtils
 const bell = (x) => exp(-x * x)
 
 // The GLB uses a single skinned mesh, with duplicate positions at UV seams.

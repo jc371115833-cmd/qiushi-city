@@ -377,6 +377,15 @@ function build(kit) {
 
 export const xixi = {
   id: 'xixi',
+  architecture: {
+    classroom: 'humanities',
+    oldFacade: (residential, rand) => !residential || rand() < 0.3,
+    brickTint: 0xffe4d5,
+    mullion: 0x695746,
+    stonework: 0xdfccb0,
+    libraryPlate: 0x244b51,
+  },
+  garden: { seed: 409, attempts: 1700, autumn: 0.17 },
   name: '西溪校区',
   data,
   stops,

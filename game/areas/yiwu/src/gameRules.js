@@ -37,6 +37,21 @@ export const story = {
   route: ['hall', 'library', 'tower'],
 }
 
+// Previewing the title can change the preferred language without starting a trip.
+// The two optional activity slots retry only local edits in either view.
+export function activityCheckpoints(passport, walks, kites) {
+  function save(checkPassport) {
+    const result = checkPassport()
+    if (result !== 'ok') return result
+    const walk = walks.checkpoint()
+    return walk === 'ok' ? kites.checkpoint() : walk
+  }
+  return {
+    titleCheckpoint: () => save(passport.titleCheckpoint),
+    checkpoint: () => save(passport.checkpoint),
+  }
+}
+
 export function createPassport(campus, slot) {
   const route = story.route.map((slug, i) => {
     const index = campus.stops.findIndex((s) => s[6] === slug)
@@ -66,6 +81,7 @@ export function createPassport(campus, slot) {
   }
   return {
     route, state, story,
+    titleCheckpoint: () => slot.retry(state),
     checkpoint: () => slot.checkpoint(state),
     get goal() {
       return route[state.next] ?? null

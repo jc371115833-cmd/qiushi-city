@@ -1,0 +1,84 @@
+// Vehicle liveries and campus walks adapted from sadlywo's two Hangzhou maps.
+import { local, random } from './kit.js'
+import { inside } from './grounds.js'
+
+const tourers = [
+  ['郭少的宝马 · M4', 'm4', 0x1268d9],
+  ['绯红 · Veloce GT', 'veloce', 0xe81424],
+  ['流金 · Fulmine R', 'fulmine', 0xffb600],
+  ['冰蓝 · Brezza S', 'brezza', 0x37d7ff],
+  ['紫曜 · Ombra X', 'ombra', 0x8034ed],
+  ['珠白 · Lunga LT', 'lunga', 0xf3f1eb],
+]
+
+// Maps supply parking positions and a fresh loop for each scene. Sight tests
+// stay with the caller so the engine need not import gameplay rules.
+export function createRoutes({ bays, bikes, line, path, clearPath }) {
+  return {
+    branchTraffic: ({ data }) => traffic(data, bays, bikes, line, path(data)),
+    campusWalks: (campus, walls) => walks(campus, walls, clearPath),
+  }
+}
+
+// Player vehicles face along the adjacent road. Bike meshes, unlike cars,
+// take their chassis rotation directly, measured from local +Z.
+function traffic(data, bays, bikes, line, path) {
+  const parking = bays.map((bay, i) => [...tourers[i], ...bay])
+  const boosts = []
+  for (const road of data.roads) {
+    if (road.role !== 'main') continue
+    for (let i = 1; i < road.points.length; i++) {
+      const [x, z] = road.points[i - 1],
+        [u, v] = road.points[i]
+      if (Math.hypot(x - u, z - v) < 45) continue
+      const p = [(u + x) / 2, (z + v) / 2]
+      if (data.drivable(...p)) boosts.push(p)
+    }
+  }
+  const fleet = [
+    [0.02, 'sedan', 0xefecea],
+    [0.29, 'suv', 0x215575],
+    [0.58, 'sedan', 0xb0b8bc],
+    [0.81, 'sedan', 0xa03438],
+  ]
+  return {
+    parking,
+    boosts,
+    bikes: bikes.map(([name, x, z, yaw], i) => [
+      name + (i ? ' · 青蓝单车' : ' · 明黄单车'),
+      x,
+      z,
+      Math.PI - yaw,
+      i ? 0x13acba : 0xf3b21a,
+    ]),
+    lines: [{ name: line, speed: 4.2, radius: 5, path, fleet }],
+  }
+}
+
+function walks({ stops, data, permitted }, walls, clearPath) {
+  const rng = random(104)
+  const paths = []
+  const [, gx, gz, heading] = stops[0]
+  const [hx, hz] = local(gx, gz, -heading, 3.04, -1.34)
+  const host = [hx, hz, Math.atan2(gx - hx, gz - hz)]
+  const point = ([x, z]) => ({ x, y: 0, z })
+  const allowed = ([x, z]) => permitted(x, z) && !data.buildings.some((b) => inside(x, z, b.points))
+  for (const r of data.roads) {
+    if (r.role === 'city') continue
+    for (let i = 1; i < r.points.length; i++) {
+      const [x, z] = r.points[i - 1],
+        [u, v] = r.points[i]
+      const length = Math.hypot(x - u, z - v)
+      if (length < 18) continue
+      const rot = Math.atan2(u - x, v - z)
+      const side = (rng() < 0.5 ? 1 : -1) * (r.width * 0.5 - 0.6)
+      for (let start = 3; start + 10 < length; start += 58) {
+        const a = local(x, z, rot, side, start),
+          b = local(x, z, rot, side, Math.min(length - 3, start + 53))
+        if (allowed(a) && allowed(b) && clearPath(point(a), point(b), walls))
+          paths.push({ points: [a, b], speed: 1.08 + rng() * 0.52 })
+      }
+    }
+  }
+  return { host, paths, permitted }
+}

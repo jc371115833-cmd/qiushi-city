@@ -49,6 +49,7 @@ button:disabled{opacity:.5;cursor:auto}
   #stage #toast{top:25cqh;max-width:43%;padding:6px 10px;font-size:12px}
 }
 #warning{top:auto;bottom:0;color:#ffd4ad;background:#612a26ed}
+#panel.campus-guide .close{position:sticky;float:right;top:0;right:0;margin:0 0 4px 8px;background:#192e37;z-index:1}
 @media(max-height:600px){#panel{padding:18px}}
 #panel h3,#panel strong,#panel .summary{color:var(--gold)}
 #panel pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace}

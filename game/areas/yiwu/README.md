@@ -1,10 +1,14 @@
 # 一带一路国际医学院 · 义乌
 
-浙江大学“一带一路”国际医学院独立区域由求是之城项目组维护。网页版从 `/yiwu/` 进入，单文件版只含玉泉。按 K 打开共享角色页，选择「出生点」可重新选择本校起点。按 Y 旅行。原作及资源许可见[区域署名](NOTICE.txt)，楼名、位置与游戏化推断见[地图校核](../../../docs/map/yiwu.md)。
+[义乌攻略](../../../docs/player/guide.md#一带一路国际医学院) · [English](#english) · [控制与旅行](#控制与旅行) · [从哪里改](#从哪里改) · [存档兼容](#存档兼容) · [复测](#复测)
+
+网页版 `/yiwu/` 点「进入校园」或「选择起点」。在国际迎新广场按 **E** 找小义，**J** 看[国际迎新周](#国际迎新周)或[伙伴同行](#伙伴同行)，**M** 找[四城风筝会](#四城风筝会)。可在标题页切换中英文。手机默认横屏，竖握时可选「竖屏玩」。
+
+浙江大学“一带一路”国际医学院由 [ljy6978](https://github.com/ljy6978) 贡献，求是之城项目组维护。[贡献记录](../../../README.md#贡献者)涵盖首版与后续双语同行等玩法。原作及资源许可见[区域署名](NOTICE.txt)，楼名、位置与游戏化推断见[地图校核](../../../docs/map/yiwu.md)。
 
 ## English
 
-Choose **English** at the lower left of the character preview. Use the arrows beside **Style** to preview outfits. Pick a starting point and select **Start**. On a phone, clear **Landscape** to stay in portrait mode. At Welcome Plaza, approach Xiaoyi in red and press **E**, or open **Global Passport** with **J**. Follow the arrows and stop in the gold ring. Match three messages to campus destinations, find a one-hour call time and connect a light path. Earn three stamps to save a postcard.
+Choose **English** on the title screen and press **Play** to start. On a phone, tap **Portrait** to stay upright. Choose **Start point** to customize your visit. Use the arrows beside **Style** to preview outfits. Pick a location and select **Start at**. At Welcome Plaza, approach Xiaoyi in red and press **E**, or open **Global Passport** with **J**. Follow the arrows and stop in the gold ring. Match three messages to campus destinations, find a one-hour call time and connect a light path. Earn three stamps to save a postcard.
 
 Select a stop to preview it. **Practice** keeps a separate score. **Current stop** brings you back to your tour.
 
@@ -20,19 +24,25 @@ Open the map with **M**. Choose a place to preview its route, then **Go** to fol
 
 Press **P** or tap the camera to frame a photo. Drag to look around, zoom with **±**, then press **Space** or tap the shutter. Save a postcard or a clean image.
 
-The map lists 17 numbered places. Use the search box or press **/** inside the map to find a place, a building or a kite partner’s city. **I** opens Buildings. The **#** prefix marks a number on the school’s campus map. For example, place **16** is the Administrative Center, while building **#16** is International Hall. Search by building or room name in English or Chinese, or try `#16` for International Hall, `19` for Research Lab C or `20` for Science Gallery. Full-width input such as `＃１６` also works. All 22 buildings are searchable. Press **Enter** in the Buildings search box to focus the first result. **Esc** clears the search. For the 13 buildings with rooms, choose **Door** for the entrance or **Enter** to go inside. Nine other buildings, such as `#11` for Student Residence A, are exterior views. Select a result to locate the building. If there is no walking route, **Mark** shows its direction. The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
+The map lists 17 numbered places. Use the search box or press **/** inside the map to find a place, building, vehicle or kite partner’s city.
+
+**I** opens Buildings. The **#** prefix marks a number on the school’s campus map. For example, place **16** is the Administrative Center, while building **#16** is International Hall. Search by building or room name in English or Chinese, or try `#16` for International Hall, `19` for Research Lab C or `20` for Science Gallery. Full-width input such as `＃１６` also works. All 22 buildings are searchable. Press **Enter** in the Buildings search box to focus the first result. **Esc** clears the search.
+
+For the 13 buildings with rooms, choose **Door** for the entrance or **Enter** to go inside. Nine other buildings, such as `#11` for Student Residence A, are exterior views. Select a result to locate the building. If there is no walking route, **Mark** shows its direction.
+
+The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
 
 To approach a building on foot, choose **15** (Science Gallery, **#20**) or **16** (Administrative Center, **#15**) on the **M** map. Walk straight ahead along the paved path to enter the lobby.
 
 For the three exhibitions, use **I** to go inside and walk straight down the middle of the lobby. At **#16** you can learn four ways to say “thank you” and trace the cities on maps. **#01** shows the time in all four cities when it is 17:00 in Yiwu. At **#19** the kite designs point to their numbered launch stops on the **M** map.
 
-Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. **Starting point** reopens the Yiwu location picker. To visit the campus lobby, choose **Campuses** on the character selection screen and follow **Campus lobby · Edit avatar**.
+Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. Choose **Starting point** there or in **More actions** to reopen the Yiwu location picker. On the title screen, use **Campuses → Campus lobby · Edit avatar**. During play, press **Y** and choose **Lobby · Edit avatar**.
 
 Move the mouse to look around. Hold **Alt** to move the pointer without turning. The backtick key to the left of **1** locks or releases the pointer. Drag to look around when the pointer is free, in Portrait view or on a touchscreen. Click the scene to lock the pointer again. Press **Y** to travel, **T** for time, weather and controls, or **H** for help. Switch languages on the start screen, in Controls or in your passport. On mobile, tap the map and choose **Travel**, or select the matching on-screen controls.
 
 ## 国际迎新周
 
-从国际迎新广场出发，按 E 与小义交谈或按 J 打开「国际交流护照」。点站点可预览任务，点「练习本站」单独记分，点「回到当前站」继续查看原进度。选卡预览，点「练习本站」可单独练习。领取护照后，走到金圈内停稳，或按 J 选择直达。按 Esc 或点右上角关闭，在护照内可重开当前站。三个虚构伙伴分别邀请玩家完成不同的合作任务。
+从国际迎新广场出发，按 E 与小义交谈或按 J 打开「国际交流护照」。点站点可预览任务，点「练习本站」单独记分，点「回到当前站」继续查看原进度。领取护照后，走到金圈内停稳，或按 J 选择直达。按 Esc 或点右上角关闭，在护照内可重开当前站。三个虚构伙伴分别邀请玩家完成不同的合作任务。
 
 | 伙伴 | 地点 | 玩法 |
 | --- | --- | --- |
@@ -40,19 +50,15 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 | Dilnoza · 塔什干 | 图书馆 | 拖动义乌时间轴，在三个城市都有空时发出一小时的连线邀请 |
 | Mali · 曼谷 | 科研楼 C | 旋转发光方格，连接三角和星标。支持方向键与键盘确认、触屏点按、协作提示 |
 
-首次进入时，点角色预览左下角的 English 可切换英文。用造型栏两侧的箭头逐套预览已解锁的衣服。按 K 选择「出生点」重开选角，或从操作指南、护照、伙伴对话和结算页切换语言。选择即时作用于本区选角、视角、操作指南、校园导览、找车、楼宇与室内导航、运动、任务说明、沿途引导和结算。选中的起点、脸型、造型和缩放状态会保留。
+点标题栏或角色预览左下角的 English 可切换英文。造型栏两侧的箭头可逐套预览已解锁的衣服。也可以从操作指南、护照、伙伴对话和结算页切换语言。选择即时作用于本区选角、视角、操作指南、校园导览、找车、楼宇与室内导航、运动、任务说明、沿途引导和结算。选中的起点、脸型、造型和缩放状态会保留。
 
 三站挑战和自由练习中，随时点顶部的 English / 中文或按 L 切换语言。已投递的留言和误选提示、连线时刻和邀请反馈、光展各格的方向和亮灯状态、旋转与协作次数都会保留，已扣的分数也不变。光展中按 Tab 进入方格区，用方向键移动，按回车旋转。返回护照、关闭挑战或刷新页面会结束本次尝试，已结算的成绩保留。
 
-按 M 选地点预览路线，点「导航」跟随转向提示，或用「快旅」直接前往。护照引导或伙伴同行期间，个人导航会等本次引导结束后再继续。按 P 或点相机，拖动取景、± 变焦，拍完可保存明信片或原图。
+每枚印章点亮一条光环和一条通往伙伴城市的弧线。在地球旁按 E，或在护照里看「四城来信」，对照当地时间、读信并给三封信盖章。集齐后，可在护照内保存原创纪念卡。自由练习进度独立，可重玩不同题面。角色、社团与活动时间均属虚构。
 
-按 M 打开地图，点搜索框或在地图内按 `/`，可搜索地点、楼宇或伙伴城市。地图沿用 17 个旅行站的序号，例如第 16 站为行政中心。点楼名预览路线，点「门口」或「进楼」快旅。按 I 查楼时带 `#` 的编号来自学院校图，可输入 `#16` 查国际馆、`19` 查科研楼 C、`20` 查公共科研街。支持全角输入 `＃１６`，也可用中英文楼名和房间名搜索，例如「世界问候展」或 `World Greetings` 都能找到国际馆。科研楼 C 按学院英文地图写为 `Research Lab C`，仍可搜索 `Research Building C`。回车聚焦首条结果，Esc 清空。9 栋只展示外观的楼宇可点搜索结果定位并标记，例如 `#11` 学生公寓 A，不提供进楼与传送。游戏中的开放状态不反映实际门禁。小屏选角使用英文短名，出发按钮与导览显示全称。13 栋开放楼宇的门厅方向牌、房门牌和查楼页使用相同的中英文室名。窄屏或英文界面的室内图用门牌上的 `101`、`102` 区分左右两间房，按 4、5 分别前往。英文界面在雷达下方显示完整的楼名和当前房名。场景里的校名、人物昵称、多语问候、双语标牌和纪念图案保留原文。可选统计开关和确认提示随语言切换。切换语言不会改变统计选择。
+22 处楼名对照校方[英文地图第一页](https://ism.zju.edu.cn/CampusMaps/list.htm)和[第二页](https://ism.zju.edu.cn/CampusMaps/list2.htm)，统一英文标题大小写。在[英文互动图](https://ism.zju.edu.cn/88855/list.htm)点开 Student Square 和 Science Gallery，按位置、用途、层数和高度复核了学生街与公共科研街。房间和游戏站点另配导览译名。
 
-从 M 地图第 15 站公共科研街（校图 `#20`）或第 16 站行政中心（校图 `#15`）出发，不转动视角，沿脚下的铺面直行就能走进门厅。
-
-三站的楼牌、门厅和查楼页沿用同一组校图编号。在门厅按 W 直行到走廊，转动视角看两侧展板。国际馆（`#16`）左侧是四城问候与致谢，右侧是地球上的城市连线。图书馆（`#01`）用四个钟面演示义乌 17 时的当地时间。科研楼 C（`#19`）展示风筝图样和 M 地图对应的放飞站。展板只供参观，交流挑战在楼外进行。
-
-每枚印章点亮一条光环和一条通往伙伴城市的弧线。在地球旁按 E，或在护照里看「四城来信」，对照当地时间、读信并给三封信盖章。集齐后，可在护照内保存原创纪念卡。自由练习进度独立，可重玩不同题面。角色、社团与活动时间均属虚构，22 处楼名对照校方[英文地图第一页](https://ism.zju.edu.cn/CampusMaps/list.htm)和[第二页](https://ism.zju.edu.cn/CampusMaps/list2.htm)，统一英文标题大小写。在[英文互动图](https://ism.zju.edu.cn/88855/list.htm)点开 Student Square 和 Science Gallery，按位置、用途、层数和高度复核了学生街与公共科研街。房间和游戏站点另配导览译名。连线使用固定 UTC 时差。首轮选择[义乌使用的北京时间](https://www.timeanddate.com/time/zone/china) 17 时，[内罗毕](https://www.timeanddate.com/time/zone/kenya/nairobi)、[塔什干](https://www.timeanddate.com/time/zone/uzbekistan/tashkent)和[曼谷](https://www.timeanddate.com/time/zone/thailand/bangkok)分别为 12、14、16 时。测试用浏览器与 Node 通用的 `Intl.DateTimeFormat` 对照四个时区，检验会议从开始至结束都在空闲时段内。
+连线使用固定 UTC 时差。首轮选择[义乌使用的北京时间](https://www.timeanddate.com/time/zone/china) 17 时，[内罗毕](https://www.timeanddate.com/time/zone/kenya/nairobi)、[塔什干](https://www.timeanddate.com/time/zone/uzbekistan/tashkent)和[曼谷](https://www.timeanddate.com/time/zone/thailand/bangkok)分别为 12、14、16 时。测试用浏览器与 Node 通用的 `Intl.DateTimeFormat` 对照四个时区，检验会议从开始至结束都在空闲时段内。
 
 ## 伙伴同行
 
@@ -83,9 +89,9 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 ## 控制与旅行
 
-默认使用统一键位。在 T 设置中切换到原分校键位，操作指南和按键提示随之更新。屏幕上的时段按钮依次切换白天、黄昏与夜间。白天显示所选的晴昼、阵雨、薄雾、春日或金秋。时区任务使用自己的活动时钟，不受天气和校园时钟影响。
+默认使用[统一键位](../../../docs/player/guide.md#切回原分校键位)。按 T 切换「原分校键位」，操作指南和按键提示同步更新。屏幕上的时段按钮依次切换白天、黄昏与夜间。白天显示所选的晴昼、阵雨、薄雾、春日或金秋。时区任务使用自己的活动时钟，不受天气和校园时钟影响。
 
-按 K 打开角色页，点「精细捏脸」可在义乌调整 36 项脸部参数及昵称。换装会保留当前自定义脸型。切换到其他面孔后，再选回原面孔即可恢复。选择「出生点」可以更换本校起点。也可点选角页的「切换校区」，再点「返回校园大厅 · 编辑角色」。
+按 K 打开角色页，点「精细捏脸」可在义乌调整 36 项脸部参数及昵称。换装会保留当前自定义脸型。切换到其他面孔后，再选回原面孔即可恢复。选择「出生点」或打开「更多操作」里的「本校起点」即可更换起点。标题页点「切换校区 → 返回校园大厅 · 编辑角色」。已经进校时选角页的「切换校区」会打开旅行页，也可按 Y 选「返回大厅 · 编辑角色」。
 
 移动鼠标环视，按住 Alt 可暂停跟随。按数字 1 左边的反引号键锁定或释放鼠标。解锁后拖动环视，单击画面恢复锁定。人像模式下拖动取景。触屏可用左手摇杆移动，右手拖动环视，双指缩放。起跳后，跳跃按钮会在落地缓冲结束时恢复。
 
@@ -99,17 +105,34 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 | 视角、保存锚点、就近复位 | C、O、R | V、K、R |
 | 隐藏界面、挥拳 | U、Z | H、J |
 
-旅客从[公共旅行站点](../../gameplay/travel.ts)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。在高速连续碰撞引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
+旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 可把当前步行位置设为起点。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。在高速连续碰撞引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
+
+### 地图与楼号
+
+按 M 选地点预览路线，点「导航」跟随转向提示，或用「快旅」直接前往。护照引导或伙伴同行期间，个人导航会等本次引导结束后再继续。按 P 或点相机，拖动取景、± 变焦，拍完可保存明信片或原图。
+
+点地图搜索框或在地图内按 `/`，可搜索地点、楼宇、载具或伙伴城市。地图沿用 17 个起点的序号，例如第 16 站为行政中心。点楼名预览路线，点「门口」或「进楼」快旅。
+
+按 I 查楼时带 `#` 的编号来自学院校图，可输入 `#16` 查国际馆、`19` 查科研楼 C、`20` 查公共科研街。支持全角输入 `＃１６`，也可用中英文楼名和房间名搜索，例如「世界问候展」或 `World Greetings` 都能找到国际馆。科研楼 C 按学院英文地图写为 `Research Lab C`，仍可搜索 `Research Building C`。回车聚焦首条结果，Esc 清空。
+
+9 栋只展示外观的楼宇可点搜索结果定位并标记，例如 `#11` 学生公寓 A，不提供进楼与传送。游戏中的开放状态不反映实际门禁。
+
+小屏选角使用英文短名，出发按钮与导览显示全称。13 栋开放楼宇的门厅方向牌、房门牌和查楼页使用相同的中英文室名。窄屏或英文界面的室内图用门牌上的 `101`、`102` 区分左右两间房，按 4、5 分别前往。英文界面在雷达下方显示完整的楼名和当前房名。场景里的校名、人物昵称、多语问候、双语标牌和纪念图案保留原文。可选统计开关和确认提示随语言切换。切换语言不会改变统计选择。
+
+从 M 地图第 15 站公共科研街（校图 `#20`）或第 16 站行政中心（校图 `#15`）出发，不转动视角，沿脚下的铺面直行就能走进门厅。
+
+三站的楼牌、门厅和查楼页沿用同一组校图编号。在门厅按 W 直行到走廊，转动视角看两侧展板。国际馆（`#16`）左侧是四城问候与致谢，右侧是地球上的城市连线。图书馆（`#01`）用四个钟面演示义乌 17 时的当地时间。科研楼 C（`#19`）展示风筝图样和 M 地图对应的放飞站。展板只供参观，交流挑战在楼外进行。
 
 ## 从哪里改
 
 [义乌入口](src/main.js)调用共用的 [playRoaming](../../ui/roaming/play.js)。场景建成后，`build` 返回的 `map` 提供楼宇、航线和最佳成绩，`companion` 接管同行的步速、回应和镜头，`cameraActivity` 在放飞期间接管视角。校区玩法与双语文案在义乌目录修改，共用的[天气名称](../../ui/worldEnglish.ts)由漫游时钟读取。
 
-- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[选角](src/spawn.js)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
-- [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
-- [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[景观](src/gardens.js)、[室内](src/rooms.js)、[楼牌与四城画廊](src/wayfinding.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
+- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[公共标题](../../ui/menu/roaming.ts)、[选角](../../ui/roaming/spawn.js)、[快捷栏](../../ui/hud/toolbar.ts)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](../../ui/map/roaming.js)、[地图译名与指南](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
+- [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/session/index.ts)、[漫游接入](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
+- [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享单车](../../gameplay/roaming/bikes.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
 - [任务规则](src/gameRules.js)、[护照任务卡](src/passportBoard.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
-- [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[行人动作](src/pedestrians.js)。
+- [共用路面与绿化](../../engine/scene/gardens.js)接收[义乌的远山、花坛和湖面](src/gardens.js)。[双语房间](src/rooms.js)和[楼牌与四城画廊](src/wayfinding.js)使用[共用室内坐标和布局](../../engine/scene/rooms.js)与[家具](../../engine/scene/furniture.js)。
+- [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[本区行人动作](src/pedestrians.js)和[共享碰撞击退](../../gameplay/roaming/knockback.js)。
 - [湖面与浅岸](src/lake.js)、[环湖慢跑带与石岸](src/promenade.js)、[湖岸放飞台](src/festival.js)、[风力和计分](src/kiteRules.js)、[风筝与跟拍](src/kiteArt.js)、[交互控制](src/kiteFlight.js)、[触屏布局](src/kites.css)。
 - [四城来信](src/letters.js)、[排版](src/letters.css)、[经纬度、问候与时钟](src/cities.js)、[地球与海岸](src/earth.js)。只在更新公开陆地轮廓时需要用[转换工具](tools/land.mjs)，详见[素材清单](../../../docs/reference/assets.md#之江与义乌)。
 
@@ -118,22 +141,33 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 [起点表](src/locations.js)的下标从 0 开始。原直达链接 `?start=welcome` 仍指向迎新广场，三站依次是 `hall`、`library`、`tower`。请在末尾追加新地点，保留已有出生点编号。修改前参阅[存档兼容](../../../docs/reference/codebase.md#存档兼容)。
 
 - [本区起点](../../gameplay/explorer.js) `yiwu.explorer.3` 保存起点、自定义锚点及旧版能读取的造型和面孔。已有存档可迁入共享衣柜。
-- [共享档案](../../gameplay/profile.ts) `qiushi.profile.2` 保存共享造型、面孔、自定义脸型、昵称、键位、时段、天气和旅程。义乌三站的有效最高分与对应回信会计入[旅程](../../gameplay/journey.ts)。三站集章并回复三封信可获得「四城笔友」。自由练习不计入旅程。
+- [共享档案](../../gameplay/profile.ts) `qiushi.profile.2` 保存共享造型、面孔、自定义脸型、昵称、键位、时段、天气和旅程。义乌三站的有效最高分与对应回信会计入[旅程](../../gameplay/journey.ts)。三站集章并回复三封信可获得「四城笔友」。自由练习不计入旅程。完成一站正式任务或点亮一座风筝台即可点亮七校拼景的义乌景片。
 - [本区护照](src/gameRules.js) `yiwu.adventure.1` 保存当前站、印章、各站最佳分、独立练习分与题面轮次。`replies` 仅保留对应站已集章的语言代码。语言偏好 `language` 沿用护照中的 `zh` 或 `en`，无此字段的旧档使用中文。拒绝存储时切换语言仍在当前页面生效。读取坏档时逐项校验，存档冲突时保留其他页结果并提示。
 - [伙伴同行](src/walkRules.js) `yiwu.walks.1` 分开保存 `pending` 中途选择和 `finished` 已完成作品。路线键为 `hall`、`library`、`tower`，值为左侧 0 或右侧 1。没有此档时三条路线都可直接开始。存储被禁用、写入失败或其他标签页抢先保存时，当前页仍可完成与重访。
 - [风筝会](src/kiteRules.js) `yiwu.kites.1` 只保存 `bridge`、`shore` 和 `tower` 三条航线的本地最高分。原有护照、回信、出生点和四校接力均不依赖此档。履历只汇总已点亮的展台标识，不跨校保存风筝得分。禁用存储或另一个标签页先保存时，本页成绩仍然可用。
 
-在旅行手册确认出发时，[本地存储模块](../../platform/storage.ts)核对起点与护照，风筝与同行只重试本页写入失败的记录。仍无法保存或发现存档冲突时留在本校。一次读取失败不会创建空档，也不会把未编辑的旧护照重新写入。
+[活动保存](src/gameRules.js)分为两种入口。从标题页切换校区时，`titleCheckpoint` 只重试本页未保存的语言、同行和风筝记录。漫游中确认出发时，[本地存储模块](../../platform/storage.ts)核对起点与护照，风筝与同行只重试本页写入失败的记录。仍无法保存或发现存档冲突时留在本校。一次读取失败不会创建空档，也不会把未编辑的旧护照重新写入。
 
 ## 复测
 
-在 `game/` 运行 `npm run dev -- --area yiwu`、`npm run check -- --area yiwu` 和 `npm run test:area -- yiwu`。打开 `/yiwu/` 复查。
+从 `game/` 运行 `npm run dev -- --area yiwu` 打开校区，另开终端执行下列检查。浏览器专项按功能选择，逐组串行运行。
 
-1. 首次进入和选择起点时切换语言，确认全身与近景按钮、校区切换和出发可用。按 K 换装，在「出生点」、H 指南和 J 护照之间切换中英文，在误选和投递后、邀请遇到时间冲突时、光展接通前后分别切换语言，核对提示、进度、焦点和分数。刷新核对印章数、回信和下一站。
-2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11` 核对学生公寓 A 不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，点时段按钮切换昼夜。骑行时按住 Shift 或屏幕上的「加速」，中途切换语言并暂停，恢复后检查体力、刹车和时钟。按 3 航拍、6 人像、P 取景，保存明信片和原图。
-3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。在已登记版本运行 `npm run test:interface -- yiwu` 与 `npm run test:browser -- yiwu:adventure`。专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。设置环境变量 `YIWU_CAPTURE=1` 可复拍至本地 `artifacts/yiwu/`，`registered-1366-gallery-` 开头的是三站走廊视角。
-4. `npm run test:browser -- yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `kites-` 开头的照片。
-5. `npm run test:browser -- yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。设置 `YIWU_CAPTURE=1` 可在 `artifacts/yiwu/` 保留以 `walks-` 开头的照片。
+```sh
+npm run check -- --area yiwu
+npm run test:area -- yiwu
+npm run test:interface -- yiwu
+npm run test:browser -- yiwu:adventure yiwu:walks yiwu:kites
+```
+
+1. 在标题页切换语言，打开制作与来源、设置后返回，再点「选择起点」。确认全身与近景按钮、校区切换和出发可用。按 K 换装，在「出生点」、H 指南和 J 护照之间切换中英文，在误选和投递后、邀请遇到时间冲突时、光展接通前后分别切换语言，核对提示、进度、焦点和分数。刷新核对印章数、回信和下一站。
+2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11`，按回车聚焦学生公寓 A，再按回车预览，确认不能传送。按 B 找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，切回统一键位后点时段按钮切换昼夜。骑行时按住 Shift 或屏幕上的「加速」，中途切换语言并暂停，恢复后检查体力、刹车和时钟。下车后按 3 航拍、1 回到跟随、6 人像、P 取景，保存明信片和原图。
+3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。先在标题页切换语言后选择「切换校区」，再从漫游中出发，分别模拟禁用存储和其他页面先更新存档，检查失败提示及重试。
+
+- `yiwu:adventure` 专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。
+- `yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。
+- `yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。
+
+设置 `YIWU_CAPTURE=1` 可复拍至 `game/artifacts/yiwu/`。`registered-1366-gallery-`、`walks-` 和 `kites-` 前缀分别对应三站走廊视角、同行与风筝会。
 
 ## 地图和通行复查
 

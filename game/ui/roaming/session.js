@@ -1,36 +1,24 @@
 import { bindGuide } from './guide'
-import { setControlScheme } from '../../engine/controls.ts'
-import { consumeArrival } from '../../gameplay/travel.ts'
-import { rememberArea } from '../menu/home'
 import { createPauseDialog } from '../pause'
-import { createWorldMenu } from '../world'
+import { createSession } from '../session/index'
 import { $, notify } from './widgets.js'
 
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
-  area, anchors, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
+  area, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
   shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
 }) {
-  let entered = false
-  const playing = () => entered
   const blocked = () => patrol.blocked()
-  function leave() {
+  const conflict = 'Another tab updated this save. Refresh the page and try again.'
+  function release() {
     photo.close()
     clearTraveller()
     patrol.reset()
     missions.reset()
     map.clearPin()
-    stats?.exit(performance.now())
-    entered = false
     $('#hud').classList.remove('off')
   }
-  function home() {
-    display.leave()
-    resize()
-    spawn.reopen()
-  }
   function appearance() {
-    setControlScheme(profile.state.keys)
     day.apply()
     spawn.apply()
     if (playing() && mode() !== profile.state.camera) setMode(profile.state.camera)
@@ -40,24 +28,24 @@ export function campusSession({
     if (saved !== 'ok') return saved
     return missions.checkpoint?.() ?? 'ok'
   }
-  const menu = createWorldMenu({
-    area, profile, playing, english, explore, apply: appearance, applyPortrait: spawn.apply, blocked, save: checkpoint, leave,
-    pause(open) {
-      clear()
-      if (open) clock.pause()
-      else clock.reset()
+  const session = createSession({
+    area, profile, loop: clock, display, stats, clear, resize, checkpoint, release,
+    stage: day.stage, apply: appearance, titleCheckpoint: missions.titleCheckpoint,
+    report(status) {
+      if (status === 'changed') notify(english() ? conflict : '另一页面更新了档案，请刷新后再试')
+      else notify(english() ? 'Cannot save. Progress is kept in this tab only.' : '浏览器无法保存，本次成绩仅在当前页面保留')
     },
-    abandon: () => missions.active ? (english()
-      ? 'Leaving ends this attempt. Your completed tasks will be saved.'
-      : '出发将放弃本次委托，已完成的纪录仍会保留。') : activity(),
-    map: () => apply('map'), garage: () => apply('garage'), help: () => apply('how'),
-    tasks: () => apply('missions'), anchor: () => spawn.open(),
+    world: {
+      blocked, english, explore, applyPortrait: spawn.apply,
+      abandon: () => missions.active ? (english()
+        ? 'Leaving ends this attempt. Your completed tasks will be saved.'
+        : '出发将放弃本次委托，已完成的纪录仍会保留。') : activity(),
+      map: () => apply('map'), garage: () => apply('garage'), help: () => apply('how'),
+      tasks: () => apply('missions'), anchor: () => spawn.open(),
+    },
   })
-  function open(tab) {
-    if (playing()) day.stage()
-    menu.open(tab)
-  }
-  spawn.bindHome?.(open)
+  const { menu, playing, open } = session
+  spawn.bindHome(open)
   function camera(value) {
     setMode(value)
     if (mode() === value) profile.update({ camera: value })
@@ -69,28 +57,20 @@ export function campusSession({
     } : undefined,
     extras: [['anchor', english() ? 'Starting point' : '本校起点', 'pin']],
   }), id => {
-    if (id === 'exit') { leave(); home() }
+    if (id === 'exit') spawn.reopen()
     else if (id === 'anchor') spawn.open()
     else if (id.startsWith('world.')) open(id.slice(6))
     else apply(id)
   }, () => {
-    // A transient session can still return to its own title. Unlike a campus
-    // transfer, this does not unload the page or discard in-memory records.
-    day.stage()
-    const local = checkpoint()
-    const shared = profile.save()
-    if (local === 'changed' || shared === 'changed') return english() ? 'Another tab updated this save. Refresh the page and try again.' : '另一页面更新了档案，请刷新后再试。'
-    if ((local !== 'ok' && local !== true) || shared !== 'ok') {
-      notify(english() ? 'Cannot save. Progress is kept in this tab only.' : '浏览器无法保存，本次成绩仅在当前页面保留')
-    }
+    const reason = session.confirmExit()
+    return reason && english() ? conflict : reason
   }, english)
   function pause() {
     if (!playing() || document.querySelector('dialog[open]')) return
-    clear()
-    clock.pause()
+    session.pause()
     paused.open()
   }
-  if ($('#guide .guide')) bindGuide()
+  if ($('#guide .guide[data-title]')) bindGuide()
   $('#clock').onclick = () => open('settings')
   $('#hudPause').onclick = pause
   Object.assign(shortcuts, {
@@ -130,50 +110,21 @@ export function campusSession({
     $('#start').close()
     open('travel')
   }
-  const suspend = () => {
-    if (!playing()) return
-    day.stage()
-    profile.save()
-  }
   function restore() {
     paused.close()
     photo.close()
-    profile.refresh()
-    menu.restore()
-    // Discard a local picker draft, never the live ride, race or play ID.
-    if (!playing()) home()
-    else {
-      if ($('#start').open) $('#start').close()
-      resize()
-    }
-    appearance()
+    session.restore()
+    // A cached local preview is only a draft. Its live ride, task and
+    // play ID remain active unless the player already confirmed departure.
+    if (!playing()) spawn.reopen()
+    else if ($('#start').open) $('#start').close()
   }
   return {
-    menu, playing, suspend, restore,
+    menu, playing, restore, suspend: session.suspend, arrival: session.arrival,
     enter() {
-      if (entered) day.stage()
-      clock.reset()
-      if (display.mobile) {
-        if ($('#wide').checked) display.enter(true)
-        else display.leave()
-        resize()
-      } else pointers.enter(!entered)
-      stats?.enter(performance.now())
-      entered = true
-      rememberArea(area)
-      const status = profile.visit()
-      if (status === 'blocked') notify(english() ? 'Saving is unavailable. You can still play.' : '此浏览器未允许存档，本次仍可游玩')
-      profile.refresh()
-      appearance()
-      // Direct links finish mounting the vehicle synchronously. An open
-      // migration dialog would otherwise veto that first mount.
-      queueMicrotask(() => { if (playing()) menu.prompt() })
-    },
-    arrival() {
-      const id = consumeArrival(area)
-      if (!id) return null
-      const index = anchors[id]
-      return Number.isInteger(index) ? index : 0
+      const fresh = session.enter($('#wide').checked)
+      if (!display.mobile) pointers.enter(fresh)
+      return fresh
     },
   }
 }

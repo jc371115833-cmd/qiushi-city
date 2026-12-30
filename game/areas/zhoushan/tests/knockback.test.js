@@ -8,7 +8,7 @@ import { driving } from '../src/traffic.js'
 import { m4Dimensions } from '../../../engine/vehicles/m4.js'
 import { makeSurfaceIndex } from '../src/grounds.js'
 import { createPedestrians } from '../src/pedestrians.js'
-import { createFallPose } from '../src/knockback.js'
+import { createFallPose, shortRecoil } from '../../../gameplay/roaming/knockback.js'
 import { targetFor, separatePeople } from '../../../gameplay/roaming/encounters.js'
 
 const dt = 1 / 30
@@ -45,6 +45,18 @@ function approach(speed, bike = false) {
   }
   return { ...test, car, control, step }
 }
+
+test('pedestrian recoil allows the south approach but stops at water and beyond the campus', () => {
+  const { p, surface, walls } = scene(() => 0)
+  function step(x, z, yaw = 0) {
+    return shortRecoil(p, new Vector3(x, 0, z), yaw, walls, surface).length()
+  }
+  assert.ok(step(0, 315) > 0.36)
+  // Start on dry ground less than a step away from the water or outer limit.
+  assert.ok(p.permitted(220, 247.2) && p.permitted(0, 490.9))
+  assert.equal(step(220, 247.2), 0)
+  assert.equal(step(0, 490.9, Math.PI), 0)
+})
 
 test('只有玩家驾驶时才能触发行人碰撞，低速汽车和自行车仍停车', () => {
   for (const [speed, bike] of [

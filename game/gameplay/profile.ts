@@ -46,6 +46,7 @@ export interface Profile {
   onChange(listener:()=>void):()=>void
   update(patch:Partial<Preferences>,opened?:Readonly<Preferences>):SaveStatus
   save():SaveStatus
+  retry():SaveStatus
   refresh():SaveStatus
   visit():SaveStatus
   ride(id:string):SaveStatus
@@ -233,7 +234,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
     return migrate(first,journal,localReceipts(get,homeReceipts(journal)),legacy())
   }
   let state={...base,journey:mergeJourney(base.journey,receipts)}
-  let drifting=false
+  let drifting=false, pendingWrite=false
   const listeners=new Set<()=>void>()
   const current=()=>state.choice==='shared'?state:state.presets[area]??outfit()
   // An explicit sculpt can be used before the player decides whether to
@@ -241,6 +242,11 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
   const currentFace=()=>state.choice!=='shared'&&state.portrait&&!state.portrait.original?state.portrait.base:
     faces.findIndex(f=>f.id===current().face)
 
+  function retain(candidate:PlayerState,write:boolean,status:SaveStatus='blocked'):SaveStatus{
+    state=candidate
+    if(write)pendingWrite=true
+    return status
+  }
   function commit(candidate:PlayerState,operation:'save'|'refresh'|'choose'|SettingsEdit='save'):SaveStatus{
     const write=operation!=='refresh'
     // The open controls may predate a background save, or a storage event
@@ -249,10 +255,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
     if(edit&&settingsConflict(edit,state,candidate))return 'changed'
     const raw=get(PROFILE_KEY)
     const remote=raw===undefined?undefined:snapshot(raw)
-    if(raw===undefined||incomplete){
-      state=candidate
-      return 'blocked'
-    }
+    if(raw===undefined||incomplete)return retain(candidate,write)
     if(!remote||(previous!=null&&raw===null)||remote.revision<base.revision)return 'changed'
     if(edit&&raw!==previous&&settingsConflict(edit,remote,candidate))return 'changed'
     if(operation==='choose'&&!sameOutfit(remote,base)&&!sameOutfit(remote,candidate))return 'changed'
@@ -266,14 +269,10 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       // not overwrite that newer payload with this now-obsolete snapshot.
       const latest=get(PROFILE_KEY)
       if(latest!==undefined&&latest!==raw)return 'changed'
-      if(latest===undefined||!set(PROFILE_KEY,encoded)){
-        state=candidate
-        return 'blocked'
-      }
+      if(latest===undefined||!set(PROFILE_KEY,encoded))return retain(candidate,write)
       const checked=get(PROFILE_KEY)
       if(checked!==encoded){
-        state=candidate
-        return checked===undefined||checked===raw?'blocked':'changed'
+        return retain(candidate,write,checked===undefined||checked===raw?'blocked':'changed')
       }
       previous=encoded
       base=next
@@ -288,6 +287,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       sources.clear()
     }
     state=next
+    if(write)pendingWrite=false
     if(write||state.clock===base.clock)drifting=false
     if(synced)for(const notify of listeners)notify()
     return 'ok'
@@ -360,6 +360,7 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
       return status
     },
     save:()=>commit(collect()),
+    retry:()=>pendingWrite?commit(collect()):'ok',
     refresh:()=>commit(collect(),'refresh'),
     visit:()=>add('visited',area),
     ride:id=>Object.hasOwn(vehicles,id)?add('rides',id):'blocked',

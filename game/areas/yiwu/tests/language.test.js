@@ -9,6 +9,7 @@ import { openSlot } from '../../../platform/storage.ts'
 import { createLanguage, language, compactStation, objectName, stationName } from '../src/language.js'
 import { createPassport, timetable, available, partners, welcomeDesk } from '../src/gameRules.js'
 import { yiwu } from '../src/yiwu.js'
+import { searchRows, searchTopics, vehicleTerms } from '../../../ui/map/directory.ts'
 import { floorPlan } from '../../../ui/map/indoor.js'
 import { doorNumbers, matchesEntry, roomName, roomLabels } from '../src/rooms.js'
 import { buildingRows, placeDetails } from '../src/mapRows.js'
@@ -276,6 +277,31 @@ test('共享地图区分 17 站和校图 22 楼，切换语言后保留入口索
     assert.notEqual(stops[15].name,first.name)
   } finally {
     if (language.english) language.toggle()
+  }
+})
+
+test('共用地图的中文分类、楼号、航线和车库在英文存档重开后仍可检索', () => {
+  const all = yiwu.data.buildings
+  const buildings = () => buildingRows(all.filter(b=>b.kind),all)
+  const groups = rows => [...searchTopics(rows)].map(([group,members]) => [group,members.map(row=>row.number)])
+  language.connect(start({value:null}))
+  const chinese = groups(buildings())
+  assert.ok(chinese.length>0)
+  language.connect(start({value:'{"language":"en"}'}))
+  try {
+    const rows = buildings()
+    assert.deepEqual(groups(rows),chinese)
+    const places = yiwu.stops.map((stop,index)=>({
+      section:'landmark',index,at:{x:stop[1],z:stop[2]},...placeDetails(stop,index,()=>0),
+    }))
+    const car = {section:'fleet',at:{x:0,z:0},name:'Blue · M4',terms:vehicleTerms(false,'m4')}
+    const find = query => searchRows([...places,...rows,car],query,car.at,(row,q)=>matchesEntry(row.at,q))
+    assert.equal(find('＃１６')[0].caption,'#16 International Hall')
+    assert.equal(find('11 Student Residence A')[0].reference,true)
+    assert.equal(find('Nairobi')[0].caption,'05 Lake Bridge')
+    assert.equal(find('M4 vehicle')[0],car)
+  } finally {
+    language.toggle()
   }
 })
 

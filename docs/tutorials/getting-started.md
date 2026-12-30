@@ -16,7 +16,7 @@ git describe --tags --always --dirty
 
 记下当前分支、提交号和已有改动。统计脚本依赖 Node 的内置 SQLite，先用 `node --version` 核对本机版本。仅有源码 ZIP 时记录下载来源及标签或提交号。需要复现某个旧包可[单独检出对应标签](../how-to/deploy.md#选择源码)。正在接手同学的工作时，保留当前工作区。AI 助手先按 [AGENTS.md](../../AGENTS.md) 检查任务边界。
 
-## 启动玉泉
+## 启动七校网页版
 
 从仓库根进入 `game/`。首次安装或锁文件改变时执行 `npm ci`，它会重新安装本目录的依赖。Windows PowerShell 可用 `npm.cmd` 和 `npx.cmd`。
 
@@ -35,17 +35,23 @@ npm run dev
 3. 按 J 打开委托，选择「早八，林荫道见」并接受。按 Esc，选择「离开委托」。确认可以继续自由探索。
 4. 在本机开发地址后加 `?inspect` 重新打开，在浏览器控制台查看 `window.client.g` 和 `window.client.frameRate()`。它们分别提供当前游戏状态和渲染统计，生产包关闭此入口。
 
-## 从玉泉去舟山
+## 验证跨校旅行
 
-按 K 选一张脸和一套衣服，应用后按 Esc。按 Y 选择「舟山 · 皮划艇码头」，确认出发，按 F 上艇，再按 F 返岸。按 Y 去西溪或华家池，按 J 开始校园手记。选「之江 · 钟楼」，按 J 查看校时路线，再去「义乌 · 国际迎新广场」与小义交谈。切回玉泉，确认角色和成绩都在。如果专门开发舟山，也可运行 `npm run dev -- --area zhoushan`，打开带 `/zhoushan/` 的地址。开发西溪、华家池、之江或义乌时，把最后一个参数换成 `xixi`、`huajiachi`、`zhijiang` 或 `yiwu`。同源下人物与偏好共享，各校区分别读写地图进度，使用另一个端口时会看到新的存档。
+1. 在玉泉按 K 选一张脸和一套衣服，应用后按 Esc。按 Y 选择「舟山 · 皮划艇码头」，确认出发。到站后按 F 上艇，再按 F 回到岸上。
+2. 按 Y 去西溪的世纪之光、华家池的植物园。在两校分别按 J 打开拾遗和寻荷手记，按 Esc 收起。
+3. 到「之江 · 钟楼」查看校时路线，再到义乌国际迎新广场找小义。选「海宁 · 启尔桥」，确认能步行到桥面并打开灯影任务。
+4. 回到玉泉，按 K 核对角色，打开「履历」核对足迹。若进度意外重置，先查地址的协议、主机和端口是否一致。不要清空自己的旧存档来排查。
+
+只改一个校区时，在 `game/` 运行 `npm run dev -- --area haining --open` 可从海宁开始。把 `haining` 换成[七校交接表](../README.md#七校交接)里的其他 ID 即可切换入口。跨校到站的名称和位置来自[校区目录](../../game/areas.json)。
 
 ## 对照源码和测试
 
-在第二个终端进入 `game/`，先运行搜索测试。第一条仅检查搜索逻辑，第二条自动启动单独的测试页面，实际选点、查找、导航和传送。
+在第二个终端进入 `game/`，先检查七校的落点和存档，再验证刚才走过的玉泉搜索路线。最后一条命令会启动独立的浏览器并实际选点、导航和传送。
 
 ```sh
-npx tsx --test areas/yuquan/tests/directory.test.ts
-npm run test:browser -- finder
+node --import tsx --test tests/campuses.test.ts tests/campus-session.test.ts
+node --import tsx --test areas/yuquan/tests/directory.test.ts
+npm run test:browser -- yuquan:finder
 ```
 
 [搜索测试](../../game/areas/yuquan/tests/directory.test.ts) 在原点附近断言「古茗」优先命中地点 69。匹配分相同时按距离排序，站在北门店旁再搜时，78 会排在前面。[浏览器专项](../../game/areas/yuquan/tools/qa/finder-check.mjs) 成功时会看到 `PASS yuquan:finder`。若缺浏览器，按[浏览器实测](../how-to/testing.md#浏览器实测)准备环境。停止开发服务可回到第一个终端按 Ctrl+C。

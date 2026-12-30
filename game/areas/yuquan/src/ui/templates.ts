@@ -9,10 +9,9 @@ import {courtMarkup} from './games/courtUI'
 import {icon} from '../../../../ui/icons'
 import {homeMarkup} from '../../../../ui/menu/home'
 
-const action=(key:string,label:string,ic:string)=>`<button data-act="${key}" class="tool" title="${label}" aria-label="${label}">${icon(ic,20)}</button>`
 export const shell=`
   <div id="shade"></div>
-  ${homeMarkup('yuquan','玉泉','杭州')}
+  ${homeMarkup('yuquan')}
   <section id="hud" class="layer" data-qs-ui hidden>
     ${hudShell({
       task:'<button id="task" class="hud-task" data-act="missions"></button>',
@@ -35,7 +34,7 @@ export const shell=`
         <button class="touch-btn sprint" data-key="ShiftLeft"></button>
         <button class="touch-btn" data-key="KeyQ"></button>
         <button class="touch-btn" data-key="KeyG"></button>`,
-      shortcuts:action('perspective','切换视角','eye')+action('garage','装备','bag')+action('reset','脱困','retry'),
+      toolbar:{thirdView:'远景',local:'progress'},
     })}
   </section>
   ${courtMarkup}
@@ -48,7 +47,7 @@ export const shell=`
     <div class="overlay-shade"></div>
     <div id="panel-root"></div>
     <div id="atlas" hidden role="dialog" aria-label="校园地图">${atlasView('玉泉校区',{
-      preview:true,extraMarks:[['委托','#ffa55a'],['纪念章','#ffba3b'],['猫','#ffa4d1'],['约位','#ffda90']]
+      rooms:false,extraMarks:[['委托','#ffa55a'],['纪念章','#ffba3b'],['猫','#ffa4d1'],['约位','#ffda90']]
     })}</div>
   </section>
   ${photoMarkup('玉泉',`

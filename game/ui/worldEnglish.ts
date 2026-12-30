@@ -9,6 +9,7 @@ const labels:Record<string,string>={
   '一带一路国际医学院':'Yiwu · International School of Medicine',
   '正大门':'Main Gate','图书馆':'Library','田径场':'Track','南门广场':'South Gate Plaza',
   '皮划艇码头':'Kayak Dock','启真塔':'Qizhen Tower','天目山路南门':'South Gate, Tianmushan Rd',
+  '西溪南门':'Xixi South Gate','西门 · 凯旋路':'West Gate, Kaixuan Rd',
   '世纪之光':'Light of the Century','图书馆北楼':'North Library','凯旋路西门':'West Gate, Kaixuan Rd',
   '植物园':'Botanical Garden','和平岛':'Heping Island','之江正门':'Main Gate','钟楼':'Clock Tower',
   '之江图书馆':'Zhijiang Library','情人桥':'Lovers’ Bridge','国际迎新广场':'Welcome Plaza',

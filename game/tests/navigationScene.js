@@ -45,12 +45,12 @@ export function landScene(campus, branchTraffic, furnishedRoom) {
     createSports(scene, data.sports, kit.colliders, 0.06)
     const routes = branchTraffic(campus)
     const { surfaceHeight } = branchGrounds(scene, kit, campus, entries, routes)
-    createTraffic(scene, kit, data, surfaceHeight, routes)
-    createBikes(scene, kit, data, surfaceHeight, routes.bikes)
+    const cars = createTraffic(scene, kit, data, surfaceHeight, routes)
+    const cycles = createBikes(scene, kit, data, surfaceHeight, routes.bikes)
     kit.finish()
     createInteriors(scene, kit, entries, { ...rooms, furnishedRoom })
     const network = createLandNetwork({ ...campus, colliders: kit.colliders, surfaceHeight })
-    return { network, entries, stops: campus.stops }
+    return { network, entries, stops: campus.stops, routes, cars, cycles, colliders: kit.colliders, surfaceHeight }
   })
 }
 

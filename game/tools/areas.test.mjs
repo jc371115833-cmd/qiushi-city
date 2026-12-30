@@ -5,7 +5,10 @@ import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {byId,checkId,linksFor,readAreas,validateCatalog} from './areas.mjs'
 
-const campus={id:'garden',name:'园区'}
+const campus={
+  id:'garden',name:'园区',city:'杭州',dispatch:false,vehicles:['bike'],
+  anchors:[{id:'gate',index:0,name:'南门'}],
+}
 const base={default:'garden',offline:'garden',published:[campus]}
 
 test('catalog uses stable URL IDs and safe unique display names',()=>{
@@ -25,6 +28,25 @@ const html='<html lang="zh"><meta charset="utf-8">'+
   '<div data-boot><span data-boot-status></span><button data-boot-retry></button><!-- area-links --></div>'+
   '<script type="module" src="./src/main.js"></script></html>'
 
+test('reject invalid anchors, duplicated fleet entries and unsafe registry fields',()=>{
+  const gate=campus.anchors[0]
+  const area=patch=>({...base,published:[{...campus,...patch}]})
+  const second={id:'hall',name:'礼堂',index:1}
+  validateCatalog(area({anchors:[gate,second],unlocks:[{id:'patrol',job:'race'}]}))
+  // The array order is public. The numeric index belongs to the local map.
+  validateCatalog(area({anchors:[{...gate,index:1},{...second,index:0}],shortName:'之江'}))
+  for(const anchors of [[],[second],[gate,gate],[gate,{...second,index:0}],
+    [gate,{...second,id:'constructor'}],[gate,{...second,name:'南门'}],
+    [gate,{...second,index:-1}],[gate,{...second,index:1.5}],[gate,{...second,ab:2}]]){
+    assert.throws(()=>validateCatalog(area({anchors})))
+  }
+  for(const patch of [{shortName:1},{shortName:''},{shortName:'<img>'},{city:'<img>'},{city:''},{vehicles:['bike','bike']},
+    {vehicles:[{}]},{vehicles:['/bad']},{dispatch:'true'},{unlocks:null},
+    {unlocks:[{id:'bike',job:'race'}]},{unlocks:[{id:'bus',job:''}]}]){
+    assert.throws(()=>validateCatalog(area(patch)))
+  }
+})
+
 function fixture(t){
   const dir=mkdtempSync(join(tmpdir(),'qiushi-catalog-'))
   t.after(()=>{
@@ -32,7 +54,7 @@ function fixture(t){
     rmSync(dir,{recursive:true,force:true,maxRetries:2})
   })
   const write=(name,data)=>writeFileSync(join(dir,name),data)
-  write('areas.json',JSON.stringify({...base,published:[campus,{id:'east',name:'东区'}]}))
+  write('areas.json',JSON.stringify({...base,published:[campus,{...campus,id:'east',name:'东区',shortName:'东'}]}))
   for(const id of ['garden','east','west']){
     const folder='areas/'+id+'/'
     mkdirSync(join(dir,folder,'src'),{recursive:true})
@@ -54,6 +76,9 @@ test('unlisted preview stays out of the default and portable editions',t=>{
   assert.deepEqual(linksFor(byId(known,'garden'),known).map(a=>a.id),['east'])
   assert.deepEqual(linksFor(west,preview).map(a=>a.href),['../index.html','../east/index.html'])
   const publicSite=readAreas({root})
+  assert.equal(byId(publicSite,'east').shortName,'东')
+  assert.equal(byId(publicSite,'east').name,'东区')
+  assert.equal(byId(publicSite,'garden').shortName,undefined)
   assert.throws(()=>byId(publicSite,'west'),/找不到/)
   assert.equal(linksFor(byId(publicSite,'garden'),publicSite)[0].href,'./east/index.html')
   const portable=readAreas({root,offline:true})

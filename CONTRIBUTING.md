@@ -34,7 +34,7 @@ git pull --ff-only upstream main
 git switch -c fix/terrace-landing
 ```
 
-按[入门教程](docs/tutorials/getting-started.md#启动玉泉)启动。一个改动解决一个问题，尽量一起交付资源、代码、测试和文档。开 PR 前运行 `git fetch upstream` 和 `git diff --stat upstream/main...HEAD` 确认范围。若主线变化，先同步并重跑相应测试，不改写共享历史。
+按[入门教程](docs/tutorials/getting-started.md#启动七校网页版)启动。一个改动解决一个问题，尽量一起交付资源、代码、测试和文档。开 PR 前运行 `git fetch upstream` 和 `git diff --stat upstream/main...HEAD` 确认范围。若主线变化，先同步并重跑相应测试，不改写共享历史。
 
 ## 代码和素材
 

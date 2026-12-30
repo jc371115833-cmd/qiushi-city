@@ -22,6 +22,19 @@ function checkExamples(file,raw,scripts,checkPath,catalog){
   }
 }
 
+// Keep the player-facing destinations in sync with the actual switches.
+// A station is identified within its own area: several campuses have a library.
+export function checkDestinations(guide,published){
+  const rows=guide.split('\n').filter(line=>line.startsWith('| [')).map(line=>line.split('|').map(s=>s.trim()))
+  for(const {id,name,shortName,anchors} of published){
+    const label=shortName??name.replace(/校区$/,'')
+    const row=rows.find(parts=>parts[1].startsWith('['+label)&&parts[3]?.includes(anchors[0].name))
+    const message='请同步 docs/player/guide.md 选站表中的 '+id+' 旅行落点'
+    assert.ok(row,message)
+    assert.deepEqual(row[3].split('、').map(s=>s.trim()),anchors.map(point=>point.name),message)
+  }
+}
+
 export function checkDocs(docs,assets,pkg,checkPath,catalog){
   const readme=read('README.md')
   assert.equal(readme.split(/\r?\n/)[0],'# GTA：求是之城')
@@ -39,9 +52,10 @@ export function checkDocs(docs,assets,pkg,checkPath,catalog){
   }
   for(const [,ref] of read('game/NOTICE.txt').matchAll(/\/blob\/main\/(docs\/\S+\.md)/g))checkPath('game/NOTICE.txt',ref,'.')
 
+  checkDestinations(pages.get('docs/player/guide.md'),JSON.parse(read('game/areas.json')).published)
   const testing=pages.get('docs/reference/test-suites.md')
   assert.ok(testing,'缺少浏览器测试组目录')
   const listed=new Set([...testing.matchAll(/^\|[^|\n]+\|\s*`([^`\n]+)`\s*\|/gm)].flatMap(([,names])=>names.split(/\s+/)))
   assert.deepEqual(new Set(selectSuites([...listed])),new Set(suites.keys()),'同步更新测试指南的浏览器组')
-  return checkLinks(pages,assets,checkPath)
+  return checkLinks(pages,assets,checkPath,catalog.areas.map(a=>'game/'+a.dir+'/README.md'))
 }

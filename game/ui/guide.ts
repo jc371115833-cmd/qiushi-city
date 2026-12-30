@@ -6,8 +6,8 @@ export type GuideSection=[string,...[string,string][]]
 
 // Content is authored in the game. The same vocabulary and current key
 // scheme are used whether this guide is a native dialog or a local panel.
-export function guideIntro(title:string,description:string){
-  return `<div class="welcome"><i>${icon('plane',36)}</i><div><h2>${title}</h2><p>${description}</p></div></div>`
+export function guideIntro(title:string,description:string,heading:'h2'|'h3'='h2'){
+  return `<div class="welcome"><i>${icon('plane',36)}</i><div><${heading}>${title}</${heading}><p>${description}</p></div></div>`
 }
 
 export function guideTable(sections:GuideSection[]){

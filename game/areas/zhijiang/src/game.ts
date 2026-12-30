@@ -1,11 +1,13 @@
+import {RecoveryTrail} from '../../../engine/physics/recovery'
 import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
 import {createJump} from '../../../engine/physics/jump.js'
 import {BICYCLE,driveWheels,stopWheels,type WheelState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
 import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
   type Building,type Destination,type Point,type Rect} from './campus'
-import {goalIds,type Journal,type View} from './journal'
+import {goalIds,readBookmark,type Journal,type View} from './journal'
 import type {Subject} from './photography'
+import {Flight} from './flight'
 import {Tour} from './tour'
 import {clear} from './route'
 import {nearbyTree} from './grove'
@@ -46,6 +48,7 @@ export class Game{
   facing=0
   pitch=.11
   speed=0
+  private readonly recovery=new RecoveryTrail()
   private vx=0
   private vz=0
   readonly leap=createJump()
@@ -66,7 +69,23 @@ export class Game{
   goal?:Destination
   checkpoint=-1
   elapsed=0
-  view:View=1
+  private mode:View=1
+  flight?:Flight
+  get view(){return this.mode}
+  set view(value:View){
+    if(this.mode===value)return
+    if(this.mode===3||value===3)this.clearStride()
+    // Aerial movement parks a manual ride in place. Keep race progress,
+    // remaining boost and the automatic shuttle's own itinerary intact.
+    if(value===3&&this.onBike){
+      stopWheels(this.cycle)
+      this.speed=this.steer=0
+    }else if(value===3&&this.tour&&!this.tour.automatic){
+      this.speed=this.tour.speed=this.tour.steering=0
+    }
+    this.mode=value
+    this.flight=value===3?new Flight(this):undefined
+  }
   glance=0
   get firstPerson(){return this.view===2}
   set firstPerson(on:boolean){this.view=on?2:1}
@@ -142,27 +161,46 @@ export class Game{
   }
   clearStride(){
     this.vx=this.vz=0
+    this.flight?.clear()
     if(!this.inVehicle)this.speed=0
   }
   resetMotion(){
+    this.recovery.clear()
     this.clearStride()
     this.leap.reset()
     stopWheels(this.cycle)
     this.speed=this.steer=0
     if(this.tour)this.tour.speed=0
   }
+  recover(){
+    // Keep the timer, waypoint, exact floor and any mounted vehicle. Only
+    // step backwards to a point reached on foot along a still-open segment.
+    const target=this.recovery.target({x:this.x,y:this.height,z:this.z})
+    if(!this.inVehicle&&target&&!this.leap.airborne){
+      const dx=target.x-this.x,dz=target.z-this.z
+      let clear=true
+      for(let i=1;i<=8&&clear;i++)clear=this.canMove(this.x+dx*i/8,this.z+dz*i/8)
+      if(clear){this.x=target.x;this.z=target.z}
+    }
+    this.resetMotion()
+    if(this.tour?.automatic)this.tour.stopped=true
+    this.view=this.room?2:1
+    this.yaw=this.facing;this.pitch=.11;this.glance=0
+  }
   mark(){
-    if(this.room||this.inVehicle||this.leap.airborne||!passable(this.x,this.z))return false
-    const {x,z,yaw,pitch,view}=this
-    this.journal.bookmark={x,z,yaw,pitch,view}
+    if(this.room||this.inVehicle||this.leap.airborne)return false
+    const point=readBookmark(this)
+    if(!point)return false
+    this.journal.bookmark=point
     return true
   }
   recall(){
-    const p=this.journal.bookmark
-    if(!p||this.checkpoint>=0||!passable(p.x,p.z))return false
+    const p=readBookmark(this.journal.bookmark)
+    if(!p||this.checkpoint>=0)return false
     this.travel(this.journal.anchor)
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.yaw
     this.pitch=p.pitch;this.view=p.view
+    if(this.flight&&p.flight)Object.assign(this.flight,p.flight)
     return true
   }
   travel(id:string,toDoor=false){
@@ -278,6 +316,12 @@ export class Game{
   step(dt:number,input:Input,wet=false){
     const {forward,right,run,brake=false}=input
     this.glance=Math.max(0,this.glance-dt)
+    if(this.flight){
+      this.flight.move(dt,right,forward,run)
+      this.leap.step(dt,this.height,false)
+      if(this.checkpoint>=0)this.elapsed+=dt
+      return this.arrival()
+    }
     if(this.tour){
       const ride=this.tour
       ride.step(dt,forward,right,run,brake)
@@ -333,7 +377,9 @@ export class Game{
       const stride=clipStride(this.vx,this.vz,this.x-start.x,this.z-start.z,dt)
       this.vx=stride.vx;this.vz=stride.vz
       this.speed=Math.hypot(this.vx,this.vz)
-      this.leap.step(dt,this.height,!!this.room)
+      const floor=this.height
+      this.leap.step(dt,floor,!!this.room)
+      if(!this.leap.airborne)this.recovery.record({x:this.x,y:floor,z:this.z})
     }
     if(this.checkpoint>=0){
       this.elapsed+=dt

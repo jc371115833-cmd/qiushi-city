@@ -60,8 +60,7 @@ async function check(browser,url,width,height,touch) {
   }
   const entered = async ()=>{
     await page.locator('#start[open]').waitFor()
-    if(touch && width<height) await page.locator('#wide').uncheck()
-    await click('#begin')
+    await click(touch && width < height ? '#portrait-start' : '#begin')
     await page.locator('#hud:not([inert])').waitFor()
   }
   try {

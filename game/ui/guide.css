@@ -1,4 +1,4 @@
-#guide.panel {
+#guide.panel, #panel.campus-guide {
   width:min(960px,94dvw);
   max-height:92dvh;
   background:var(--qs-panel);
@@ -9,6 +9,8 @@
   scrollbar-width:thin;
   scrollbar-color:#74939765 transparent;
 }
+/* The local panel is inside the rotated stage. A native dialog is outside it. */
+#panel.campus-guide {width:min(960px,100%);max-height:100%}
 #stage.rotated ~ #guide[open] {
   position:fixed;
   inset:50% auto auto 50%;
@@ -32,11 +34,22 @@
   align-items:center;
   gap:25px;
 }
+:is(#panel,#guide) .welcome>i>svg {width:36px;height:36px}
 .welcome>i {width:65px;height:65px;display:grid;place-items:center;background:#192e37;border-radius:16px;transform:rotate(-8deg);color:var(--qs-yellow);flex-shrink:0}
 :is(#panel,#guide) .welcome p {font-size:15px;line-height:1.72;margin-top:6px;color:inherit}
+:is(#panel,#guide) .welcome h3 {
+  color:inherit;font-size:21px;line-height:1.35;margin:0;border:0;padding:0;
+}
 .guide {margin-top:18px;columns:2;column-gap:16px}
 .key-card {break-inside:avoid;border:1px solid var(--qs-line);padding:19px 21px;border-radius:14px;background:#ffffff05;margin-bottom:16px}
-.key-card h3 {color:var(--qs-mint);margin:0 0 14px}
+:is(#panel,#guide) .key-card h3 {color:var(--qs-mint);margin:0 0 14px;border:0;padding:0}
+/* Multi-line actions keep an accessible term and description in both languages. */
+:is(#panel,#guide) .key-card dl {
+  display:grid;grid-template-columns:minmax(64px,26%) 1fr;gap:12px;
+  margin:0;font-size:14px;line-height:1.6;overflow-wrap:anywhere;
+}
+:is(#panel,#guide) .key-card dt {color:#ffdc67;font-weight:700}
+:is(#panel,#guide) .key-card dd {margin:0;color:#d9e4e8}
 .key-card>div {display:grid;grid-template-columns:78px 1fr;gap:14px;font-size:14px;margin:11px 0}
 .key-card kbd {min-height:24px;border:1px solid #ffffff33;color:#ffdc67;background:#0e1b22}
 :is(#panel,#guide) .key-card p {font-size:14px;color:#d9e4e8;margin-bottom:8px;line-height:1.8}
@@ -49,6 +62,10 @@
   .guide {columns:1}
   :is(#panel,#guide) .welcome {padding:16px;gap:9px}
   .welcome>i {display:none}
-  .welcome h2 {font-size:19px!important}
+  .welcome :is(h2,h3) {font-size:19px!important}
   :is(#panel,#guide) .welcome p {font-size:14px}
+}
+@container (max-width:420px) {
+  :is(#panel,#guide) .key-card dl {grid-template-columns:1fr;gap:4px}
+  .key-card dd + dt {margin-top:8px}
 }

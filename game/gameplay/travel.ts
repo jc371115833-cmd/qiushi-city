@@ -1,18 +1,13 @@
 import type {SaveStatus} from '../platform/storage'
+import { campuses } from './campuses'
 
 export const lastArea='qiushi.last-area.1'
 
-// These are public stop names, never world coordinates or deployment URLs.
-// Each destination resolves the ID against its own checked walkable points.
-export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>={
-  yuquan:{gate:'正大门',library:'图书馆',stadium:'田径场'},
-  zhoushan:{gate:'南门广场',dock:'皮划艇码头',tower:'启真塔'},
-  xixi:{gate:'天目山路南门',light:'世纪之光',library:'图书馆北楼'},
-  huajiachi:{gate:'凯旋路西门',garden:'植物园',island:'和平岛'},
-  zhijiang:{gate:'之江正门',clock:'钟楼',library:'之江图书馆',bridge:'情人桥'},
-  haining:{gate:'南门',bridge:'启尔桥',clock:'钟楼',college:'惟学书院'},
-  yiwu:{gate:'国际迎新广场',hall:'国际馆',library:'图书馆',tower:'科研楼 C'},
-}
+// Public labels have no coordinates or hostnames. Links still come from
+// the current build, so an offline page cannot jump to another campus.
+export const stops:Readonly<Record<string,Readonly<Record<string,string>>>>=Object.fromEntries(
+  campuses.map(area=>[area.id,Object.fromEntries(area.anchors.map(point=>[point.id,point.name]))])
+)
 
 export const anchorNames=(area:string)=>Object.hasOwn(stops,area)?stops[area]:{gate:'校门'}
 const landing=(area:string,id:string|null)=>id&&Object.hasOwn(anchorNames(area),id)?id:'gate'

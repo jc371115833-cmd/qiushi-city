@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {posix as path} from 'node:path'
 import {checkLinks,prose} from './doc-links.mjs'
+import {checkDestinations} from './check-docs.mjs'
 
 const badge='docs/images/badges/v(1).svg'
 const home='[![版本](docs/images/badges/v(1).svg)](docs/README.md)'
@@ -42,4 +43,27 @@ test('a map chapter must also be reachable from the map index',()=>{
   const link='[地图分册](map/campus.md)'
   assert.throws(()=>check(link,chapter),/docs\/map\/README.md 无法到达/)
   assert.equal(check(link,{...chapter,'docs/map/README.md':'[分册](campus.md)'}),6)
+})
+
+test('published travel rows follow the local anchor names and order, including short campus labels',()=>{
+  const areas=[
+    {id:'a',name:'甲校区',anchors:[{name:'正门'},{name:'图书馆'}]},
+    {id:'b',name:'乙国际校区',shortName:'乙',anchors:[{name:'东门'},{name:'图书馆'}]},
+  ]
+  const guide='| [甲路线](#甲) | 走路 | 正门、图书馆 |\n| [乙国际校区](#乙) | 参观 | 东门、图书馆 |'
+  checkDestinations(guide,areas)
+  assert.throws(()=>checkDestinations(guide.replace('东门、图书馆','东门'),areas),/b 旅行落点/)
+  assert.throws(()=>checkDestinations(guide.replace('正门、图书馆','图书馆、正门'),areas),/a 旅行落点/)
+})
+
+test('a link on the home page alone cannot replace the campus handoff in the docs index',()=>{
+  const file='game/areas/a/README.md'
+  const pages=new Map([
+    ['README.md','[文档](docs/README.md) [甲](game/areas/a/)'],
+    ['docs/README.md','[地图](map/)'],['docs/map/README.md','# 地图'],[file,'# 甲'],
+  ])
+  const run=()=>checkLinks(pages,[],(p,url)=>path.join(path.dirname(p),url).replace(/\/$/,''),[file])
+  assert.throws(run,/缺少校区交接链接/)
+  pages.set('docs/README.md','[地图](map/) [甲](../game/areas/a/)')
+  assert.equal(run(),4)
 })

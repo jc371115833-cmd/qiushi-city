@@ -3,7 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from '../../engine/avatar/appearance.js'
 import { updatePortrait } from '../../engine/avatar/faces.js'
 import { createGesture } from '../../engine/avatar/gestures.js'
-import { local, random } from '../../engine/scene/kit.js'
+import { random } from '../../engine/scene/kit.js'
 import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.js'
 import { clearPath } from './encounters.js'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
@@ -28,14 +28,17 @@ const nicknames = [
   .join(' ')
   .split(' ')
 
-function population(entries, walks) {
+// Allocate in a stable order so existing campuses keep their paths, clothing
+// and initial positions. New bystanders should be added after existing ones.
+export function population({permitted, paths = []}) {
   const people = []
   const rand = random(1018)
-  function add(points, speed = 0, facing = 0, floor) {
+  function add(points, speed = 0, facing = 0, floor, track) {
     const index = people.length
     const [x, z] = points[0]
     const segments = []
-    let length = 0
+    const {course, lane = 0, start = 0} = track ?? {}
+    let length = course?.length ?? 0
     for (let i = 1; i < points.length; i++) {
       const [px, pz] = points[i - 1]
       const [nx, nz] = points[i]
@@ -54,6 +57,7 @@ function population(entries, walks) {
     const gear = running || floor !== undefined ? ['', '', 'cap'] : ['bag', 'cap', '', 'both', 'bag']
     const p = {
       index,
+      permitted,
       name: nicknames[index] || '同学' + index,
       shirt: new THREE.Color(colors[(index * 5) % colors.length]),
       gear: gear[Math.floor(rand() * gear.length)],
@@ -72,8 +76,10 @@ function population(entries, walks) {
       rejoin: [],
       segments,
       length,
-      progress: length * rand(),
-      direction: index % 2 ? -1 : 1,
+      course,
+      lane,
+      progress: course ? start : length * rand(),
+      direction: !course && index % 2 ? -1 : 1,
       wait: 0,
     }
     if (speed) {
@@ -81,22 +87,29 @@ function population(entries, walks) {
       p.yaw = p.heading
     }
     people.push(p)
+    return p
   }
   const stand = (x, z, yaw) => add([[x, z]], 0, yaw)
-  for (const route of walks.paths) add(route.points, route.speed, route.facing)
-  stand(...walks.host)
-  for (const p of people) p.permitted = walks.permitted
-  Object.assign(people.at(-1), {
-    volunteer: true,
-    name: '小潮',
-    gear: 'cap',
-    shirt: new THREE.Color(0xe84132),
-    height: 0.966,
-  })
-  return people
+  for (const route of paths) add(route.points, route.speed, route.facing)
+  function welcome(pose, name = '小潮') {
+    return Object.assign(stand(...pose), {
+      volunteer: true, name, gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
+    })
+  }
+  return { people, rand, add, stand, welcome }
+}
+
+export function createPedestrians(scene, walker, colliders, surfaceHeight, walks) {
+  const roster = population(walks)
+  roster.welcome(walks.host, walks.hostName)
+  return createCrowd(scene, walker, colliders, surfaceHeight, roster.people)
 }
 
 function samplePath(person, distance, out) {
+  if (person.course) {
+    person.heading = person.course.sample(distance, out)
+    return
+  }
   const leg = person.segments.find((s) => distance <= s.end) || person.segments.at(-1)
   const along = distance - leg.start
   person.heading = Math.atan2(leg.dx * person.direction, leg.dz * person.direction)
@@ -141,6 +154,12 @@ function walkBack(p, dt, player, vehicles, surfaceHeight, next) {
 // Routes have disjoint footprints. Only vehicles, the avatar and temporary
 // recoil can move into a route. Never advance the stride while yielding.
 function advance(p, dt, player, vehicles, surfaceHeight, next) {
+  if (p.companion) {
+    // The active guide has already taken a collision-checked step with the
+    // player. Keep the pooled skeleton and its original outfit and gait.
+    turnToward(p,p.heading,dt,10)
+    return
+  }
   p.idleTime += dt
   const pos = p.position
   const act = p.action
@@ -168,10 +187,10 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
       p.motion = Math.max(0, p.motion - dt * 5)
     } else {
       const end = p.direction === 1 ? p.length - p.progress : p.progress
-      const braking = clamp(Math.sqrt(end / (p.speed * 0.32)), 0.12, 1)
+      const braking = p.course ? 1 : clamp(Math.sqrt(end / (p.speed * 0.32)), 0.12, 1)
       p.motion = Math.min(braking, p.motion + dt * 3.4)
-      const step = Math.min(end, p.speed * dt * p.motion)
-      const target = p.progress + p.direction * step
+      const step = Math.min(p.course ? Infinity : end, p.speed * dt * p.motion)
+      const target = p.course ? (p.progress + step) % p.length : p.progress + p.direction * step
       samplePath(p, target, next)
       next.y = pos.y
       const approaching =
@@ -186,7 +205,7 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
         p.progress = target
         p.distance += step
         pos.copy(next)
-        if (step >= end) {
+        if (!p.course && step >= end) {
           p.direction *= -1
           p.wait = 1.36 + 0.41 * (p.index % 4)
           p.heading += PI
@@ -198,7 +217,7 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
   if (p.floor === undefined && (act || p.speed)) pos.y = surfaceHeight(pos.x, pos.z) + 0.004
 }
 
-function makeActor(scene, walker) {
+function makeActor(scene, walker, pointToward) {
   const root = clone(walker.root)
   root.name = '校园行人'
   // We cull once per character. Individual skinned bounds are unreliable
@@ -214,6 +233,7 @@ function makeActor(scene, walker) {
   const walk = action('walk'),
     run = action('run')
   const gesture = createGesture(root)
+  const indication = pointToward?.(root)
   const fall = createFallPose(root)
   function pose(p, dt) {
     if (this.person !== p) {
@@ -229,7 +249,7 @@ function makeActor(scene, walker) {
     // Author the full rotation to avoid mirroring the NPC's heading.
     root.rotation.set(0, p.yaw, 0)
     const running = p.speed > 2 && !p.rejoin.length
-    const look = p.action ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
+    const look = p.action || p.companion ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
     idle.time = p.idleTime % idle.getClip().duration
     glance.time = p.idleTime % glance.getClip().duration
     idle.setEffectiveWeight(1 - p.motion - look)
@@ -241,21 +261,27 @@ function makeActor(scene, walker) {
     cycle.time = ((p.distance / stride) % 1) * cycle.getClip().duration
     fall.reset()
     gesture.reset()
+    indication?.reset()
     mixer.update(0)
-    updatePortrait(root, dt, p.action?.kind === 'wave')
+    const salute = p.companion?.wave
+    updatePortrait(root, dt, !!salute || p.action?.kind === 'wave')
+    indication?.aim(p.companion?.point, dt)
     if (p.action?.kind === 'fall') fall.apply(p)
+    else if (salute) gesture.apply('wave', 1.65-salute)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
   return { root, pose, person: null }
 }
 
-export function createPedestrians(scene, walker, colliders, surfaceHeight, entries, walks) {
-  const people = population(entries, walks)
-  const volunteer = people.find((p) => p.volunteer)
-  let greeted = false
+// The scene supplies paths, hosts and optional pointing gestures. A player
+// walking with a companion owns that companion's position until they part.
+export function createCrowd(scene, walker, colliders, surfaceHeight, people, pointToward) {
+  const volunteer = people.find(p => p.volunteer)
+  const guides = people.filter(p => p.volunteer || p.guide)
+  let greeted = null
   for (const p of people) {
     if (p.floor === undefined) p.position.y = surfaceHeight(p.position.x, p.position.z) + 0.004
-    p.carImpact = (car, probe) => launch(p, probe, car, colliders, surfaceHeight)
+    p.carImpact = (car, probe) => !p.companion && launch(p, probe, car, colliders, surfaceHeight)
   }
   const actors = [],
     nearby = [],
@@ -267,7 +293,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   const budget = globalThis.matchMedia?.('(pointer:coarse)').matches ? 9 : 13
 
   function react(p, kind, playerPos) {
-    if (!p || p.airborne || p.action?.kind === 'fall' || !['wave', 'hit', 'kick'].includes(kind)) return false
+    if (!p || p.companion || p.airborne || p.action?.kind === 'fall' || !['wave', 'hit', 'kick'].includes(kind)) return false
     if (Math.abs(p.position.y - playerPos.y) > 0.85 || !clearPath(playerPos, p.position, colliders))
       return false
     if (kind === 'kick' || kind === 'hit') {
@@ -285,22 +311,18 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     return true
   }
 
-  function canTalk(pos) {
-    return (
-      !volunteer.airborne &&
-      !volunteer.rejoin.length &&
-      (!volunteer.action || volunteer.action.kind === 'wave') &&
-      Math.abs(pos.y - volunteer.position.y) < 0.85 &&
-      volunteer.position.distanceToSquared(pos) <= 3.6 ** 2 &&
-      clearPath(pos, volunteer.position, colliders)
-    )
+  function guide(pos, range = 3.6) {
+    return guides.find(p => !p.companion && !p.airborne && !p.rejoin.length && (!p.action || p.action.kind === 'wave') &&
+      Math.abs(pos.y - p.position.y) < 0.85 && p.position.distanceToSquared(pos) <= range ** 2 &&
+      clearPath(pos, p.position, colliders))
   }
   function update(dt, camera) {
     const playerPos = walker.root.position
-    if (volunteer.position.distanceToSquared(playerPos) > 7 ** 2) greeted = false
-    if (!greeted && canTalk(playerPos)) {
-      greeted = true
-      react(volunteer, 'wave', playerPos)
+    if (greeted && greeted.position.distanceToSquared(playerPos) > 7 ** 2) greeted = null
+    const host = guide(playerPos)
+    if (host && greeted !== host) {
+      greeted = host
+      react(host, 'wave', playerPos)
     }
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -316,11 +338,11 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     for (const p of people) {
       advance(p, dt, player, vehicles, surfaceHeight, next)
       const dist = camera.position.distanceToSquared(p.position)
-      if (dist > 105 ** 2) continue
+      if (dist > (p.lane ? 212 : 105) ** 2) continue
       bounds.center.copy(p.position).y += 0.91
       const close = player.distanceToSquared(p.position) < 6.2 ** 2
       if (!close && !view.intersectsSphere(bounds)) continue
-      p.priority = dist - (close ? 220 : 0) - (p.action ? 440 : 0) - (p.rendered ? 16 : 0)
+      p.priority = dist - (p.companion ? 1200 : 0) - (close ? 220 : 0) - (p.action ? 440 : 0) - (p.rendered ? 16 : 0)
       nearby.push(p)
     }
     nearby.sort((a, b) => a.priority - b.priority)
@@ -336,12 +358,12 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     for (const p of nearby) {
       let actor = actors.find((a) => a.person === p) ?? actors.find((a) => !a.person)
       if (!actor) {
-        actor = makeActor(scene, walker)
+        actor = makeActor(scene, walker, pointToward)
         actors.push(actor)
       }
       actor.pose(p, dt)
       p.rendered = true
     }
   }
-  return { people, update, react, volunteer, canTalk }
+  return { people, update, react, guide, volunteer, canTalk: pos => !!guide(pos) }
 }

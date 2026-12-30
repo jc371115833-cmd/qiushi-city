@@ -1,5 +1,5 @@
 import {tenth} from '../../world/buildings/researchCourt'
-import {dist,heading,move,vec,type V2,type Point} from '../../math'
+import {dist,heading,vec,type V2,type Point} from '../../math'
 import {groundY} from '../../world/relief'
 
 export type Circuit='island'|'garage'
@@ -83,4 +83,3 @@ export function rampY(course:RCCourse|null,p:V2){
   }
   return 0
 }
-export function along(gate:RCGate,s:number){return move(gate,gate.yaw,s)}

@@ -3,11 +3,10 @@ import { playRoaming } from '../../../ui/roaming/play.js'
 import { $ } from '../../../ui/roaming/widgets.js'
 import { createTraffic } from '../../../gameplay/roaming/traffic.js'
 import { createBikes } from '../../../gameplay/roaming/bikes.js'
-import { bindSwitcher } from '../../../platform/switcher.ts'
-import { enableStats } from '../../../platform/analytics.ts'
+import { mountRoamingHome } from '../../../ui/menu/roaming'
 import { openSlot } from '../../../platform/storage.ts'
-import { campus, stops, nearbyStop, anchors } from './locations.js'
-import { language, bindLanguage, stationName, objectName, tr } from './language.js'
+import { campus, stops, nearbyStop } from './locations.js'
+import { language, bindLanguage, stationName, compactStation, wardrobeName, objectName, tr } from './language.js'
 import { campusMap } from './ui.js'
 import * as roomModel from './rooms.js'
 import { createPassport } from './gameRules.js'
@@ -22,7 +21,6 @@ import { branchGrounds } from './gardens.js'
 import { branchTraffic, campusWalks, labelFleet } from './routes.js'
 import { createPedestrians } from './pedestrians.js'
 import { encounters } from './encounters.js'
-import { createSpawn } from './spawn.js'
 import './selection.css'
 
 const { id, name, data, permitted } = campus
@@ -42,18 +40,33 @@ const views = {
 }
 
 playRoaming({
-  id, name, data, permitted, stops, nearbyStop, anchors, views, language, objectName, roomModel,
+  id, name, data, permitted, stops, nearbyStop, views, language, objectName, roomModel,
   sceneName: '义乌双江湖畔', sceneNameEn: 'the shore of Shuangjiang Lake',
   photo: {
-    campus: '义乌', campusEn: 'Yiwu',
+    campusEn: 'Yiwu',
     landmarkName: label => stationName(stops.find(stop => stop[0] === label)),
   },
-  spawnPicker: createSpawn,
+  labels: {
+    stationName, compactStation, wardrobeName,
+    stationTitle: stop => stationName(stop) + ' · ' + tr(stop[7], stop[0]),
+    car: () => tr('迎新蓝 M4 旁', 'Blue M4'),
+    carShort: () => tr('迎新蓝 M4', 'Blue M4'),
+  },
   findStart: key => stops.findIndex(stop => stop[6] === key),
   mountHome() {
-    bindSwitcher($('[data-switch-area]'))
-    const stats = enableStats($('#preferences label'), language)
     language.connect(passport)
+    const stats = mountRoamingHome(id, {
+      language, emblem: $('#loading img').src,
+      school: $('#loading h2').textContent,
+      subtitle: 'INTERNATIONAL SCHOOL OF MEDICINE · YIWU',
+      event: 'YIWU / GLOBAL WELCOME WEEK',
+      heading: '国际迎新周 · 选择起点',
+      hint: '<span data-en="In game · {missions} Passport · {character} Avatar · Y Travel">漫游时 · {missions} 交流护照 · {character} 角色 · Y 旅行</span> · ',
+    })
+    const reference = $('#mapSource').cloneNode(true)
+    reference.removeAttribute('id')
+    reference.removeAttribute('data-map-credit')
+    $('#choose p').append(reference)
     bindLanguage(document)
     return stats
   },
@@ -77,7 +90,7 @@ playRoaming({
       cameraActivity: kites,
       entries, waterUpdate, surfaceHeight, traffic, cycles, boosts: routes.boosts, encounters,
       pedestrians: walker => createPedestrians(
-        scene, walker, kit.colliders, surfaceHeight, entries, campusWalks(campus, kit.colliders),
+        scene, walker, kit.colliders, surfaceHeight, campusWalks(campus, kit.colliders),
       ),
       companion: ({ people, player, travelTo, changed }) => createWalks({
         scene, campus, people, surfaceHeight, walls: kit.colliders, player,

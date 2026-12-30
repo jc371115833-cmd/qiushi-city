@@ -1,4 +1,5 @@
-import {clamp,cos,sin,PI,type Point,type V3} from '../../math'
+import {indoorPlayer} from '../../../../../ui/map/render'
+import {clamp,cos,sin,type Point,type V3} from '../../math'
 import {axis,apron,baseY,bowlStart,doorHalf,doorU,entry,hallLocal,insideTheatre,landing,landingD,lobbyHalf,lobbyWall,rankWidth,screenD,seats,sideStairs,stageRun,stairD,stairU,tierFront,tierY,upperEnd} from '../../world/buildings/theatre'
 
 const ink='#0e2331',floor='#345763',rim='#b8cfd3',exit='#72f0cb',gold='#ffe085'
@@ -71,8 +72,5 @@ export function theatreMap(c:CanvasRenderingContext2D,p:Plan,yaw:number){
   label(upper?'楼座':'池座',0,upper?37.7:40.42,'#fff4e7')
   if(!upper){label('出口',0,entry-5.27,exit);label('舞台',0,60,gold)}
   for(const s of [-1,1])label(upper?'下':'上',s*11.52,25.94,exit)
-  c.save();c.translate(px,py)
-  c.fillStyle='#9cfbdf47';c.beginPath();c.moveTo(0,0);c.arc(0,0,38,-PI*.7,-PI*.3);c.fill()
-  shape([[0,-12.4],[9.8,10.6],[0,6],[-9.8,10.6]],'#fff',ink)
-  c.lineWidth=2.58;c.stroke();c.restore()
+  indoorPlayer(c,px,py)
 }

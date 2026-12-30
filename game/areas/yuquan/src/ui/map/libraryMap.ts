@@ -1,4 +1,5 @@
-import {cos,sin,TAU,PI,abs,type Point} from '../../math'
+import {indoorPlayer} from '../../../../../ui/map/render'
+import {cos,sin,TAU,abs,type Point} from '../../math'
 import {furnishings,slabs,flights,localLibrary} from '../../world/buildings/library'
 import {atLift,inLower,type Local} from '../../navigation/roomRoute'
 import type {Game} from '../../game'
@@ -70,8 +71,5 @@ export function libraryMap(c:CanvasRenderingContext2D,g:Game,yaw:number,time:num
     }
     c.restore()
   }
-  c.save();c.translate(95,95)
-  c.fillStyle='#abffec30';c.beginPath();c.moveTo(0,0);c.arc(0,0,41,-PI*.7,-PI*.3);c.fill()
-  c.beginPath();c.moveTo(0,-13);c.lineTo(10,11);c.lineTo(0,6);c.lineTo(-10,11);c.closePath()
-  c.strokeStyle=navy;c.lineWidth=2.5;c.fillStyle='#ffffff';c.fill();c.stroke();c.restore()
+  indoorPlayer(c,95,95)
 }

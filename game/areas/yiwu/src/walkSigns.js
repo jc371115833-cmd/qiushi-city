@@ -165,7 +165,7 @@ function clocks(root) {
     part(dial,new T.BoxGeometry(.029,.49,.029),ocean,0,.235,.01)
     return { dial, pivot }
   })
-  return (choice,t,progress) => {
+  return (choice,_time,progress) => {
     mark.position.x = choice ? 1.45 : -1.45
     faces.forEach(({dial,pivot},i)=>{
       const delay = i === choice ? 0 : .37

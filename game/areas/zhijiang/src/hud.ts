@@ -1,10 +1,12 @@
 import {phaseAt,phaseIcon} from '../../../engine/daylight'
 import {phaseAt as phaseIndex} from './session'
-import {keyLabel,type GameAction} from '../../../engine/controls'
+import {getControlScheme,keyLabel,type GameAction} from '../../../engine/controls'
 import {createTracker,showDirections} from '../../../ui/hud/directions'
 import {interactionButtons} from '../../../ui/hud/interaction'
 import {bindTouchHud,roamingHudSlots} from '../../../ui/hud/roaming'
-import {gauge,hudShell,updateClock} from '../../../ui/hud/shell'
+import {cycleGauge,cycleGear} from '../../../ui/hud/cycle'
+import {bindToolbar} from '../../../ui/hud/toolbar'
+import {gauge,hudShell,movementTip,updateClock} from '../../../ui/hud/shell'
 import {icon} from '../../../ui/icons'
 import {nearbyTree} from './grove'
 import {dist,nearConsole,places,race,times} from './campus'
@@ -55,14 +57,13 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       <button id="floor" hidden><kbd>L</kbd><span></span></button>
       <button id="leaveRoom" hidden><kbd data-binding="buildings"></kbd>出楼</button>
     </div>
-    <div class="tip" id="prompt"><div class="prompt-card"><kbd>W A S D</kbd> 移动 · 鼠标环视</div>
-      <div class="prompt-card gesture">左手摇杆移动 · 右手拖动转视角</div></div>
+    <div class="tip" id="prompt"><div class="prompt-card">${movementTip(false)}</div>
+      <div class="prompt-card gesture">${movementTip(true)}</div></div>
     <div id="social"><button id="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
       ${icon('profile')}<span>人像</span><kbd>6</kbd>
     </button></div>`,
     drive:`<div id="rideStatus" hidden>
-      <div id="drive">${gauge(0,'','<b id="gear"></b>','',
-        `<p hidden>${icon('bolt',17)}<span class="fuel">${'<i></i>'.repeat(14)}</span></p>`)}</div>
+      <div id="drive">${gauge(0,'','<b id="gear"></b>')}</div>
       <button id="brake" class="touch-btn">${icon('brake')}<span>停车</span><kbd>空格</kbd></button>
     </div>`,
   })
@@ -72,24 +73,32 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
   mission.dataset.bindingTitle='校园委托'
   const tracker=createTracker(mission)
   const choices=interactionButtons(get('action') as HTMLButtonElement,()=>act('e'),()=>act('f'))
-  const cameras=Array.from(get('modes').querySelectorAll('button'))
+  const toolbar=bindToolbar(hud)
+  const commands:Record<string,string>={
+    perspective:'v',garage:'garage',reset:'r',character:'c',anchor:'anchor',
+    weather:'settings',how:'h',buildings:'b',full:'full',view0:'1',view1:'2',view2:'3',
+  }
+  for(const button of hud.querySelectorAll<HTMLButtonElement>('[data-hud-action]')){
+    const key=commands[button.dataset.hudAction!]
+    if(key)button.onclick=()=>act(key)
+  }
   const period=get('time'),clock=get('clock'),speed=get('drive').querySelector('strong')!
-  const fuel=get('drive').querySelector('p')!,bars=fuel.querySelectorAll('i')
   const dash=get('run'),brake=get('brake'),jump=get('jump') as HTMLButtonElement
-  let segments=-1
+  const bicycle=cycleGauge(hud,dash,get('rideStatus'))
+  let otherBoost=false
   const buttons:Record<string,string>={
     missionHub:'n',map:'m',openMap:'m',time:'t',clock:'settings',hudPause:'escape',shot:'p',
-    buildings:'b',personal:'c',full:'full',help:'h',selfie:'6',jump:' ',brake:' ',
+    selfie:'6',jump:' ',brake:' ',
     toDesk:'g',floor:'l',leaveRoom:'b',
   }
   for(const [id,key] of Object.entries(buttons))get(id).onclick=()=>act(key)
-  cameras.forEach((button,i)=>button.onclick=()=>act(String(i+1)))
-  get('personal').dataset.bindingTitle='角色与穿搭'
-  get('personal').setAttribute('aria-label','角色与穿搭')
-  get('full').hidden=!document.fullscreenEnabled
   let previous=''
   function refreshKeys(){
     previous=''
+    const reset=hud.querySelector<HTMLButtonElement>('[data-hud-action=reset]')!
+    const legacy=getControlScheme()==='legacy'
+    reset.title=legacy?'就近复位':'就近复位（R）'
+    reset.ariaKeyShortcuts=legacy?null:'R'
     for(const node of hud.querySelectorAll<HTMLElement>('[data-binding]')){
       const key=keyLabel(node.dataset.binding as GameAction)
       if(node.dataset.bindingTitle)node.title=node.dataset.bindingTitle+(key?'（'+key+'）':'')
@@ -98,6 +107,7 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
   }
   function update(guide:Navigation,hour:number,selfie:boolean){
     const {near,station,inVehicle,checkpoint,room,tour,journal}=game
+    const flying=!!game.flight
     const door=room?undefined:game.nearDoor
     write(place,room?game.interior+(game.lower?' · 负一层':' · 一层'):
       door?door.name+'入口':near?.name??nearby(game))
@@ -109,11 +119,12 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       write(period.querySelector('span')!,times[phaseIndex(hour)])
       period.querySelector('i')!.innerHTML=icon(phaseIcon[phaseAt(hour)],16)
     }
-    const dialogue=interaction(game)
-    const ride=inVehicle?'下车':!room&&game.nearBike>=0?'骑单车':''
-    if(previous!==dialogue+'|'+ride){
-      previous=dialogue+'|'+ride
-      choices(dialogue,ride)
+    const dialogue=flying?'':interaction(game)
+    const ride=flying?'':inVehicle?'下车':!room&&game.nearBike>=0?'骑单车':''
+    const detail=dialogue+'|'+ride+'|'+!!tour
+    if(previous!==detail){
+      previous=detail
+      choices(dialogue,ride,tour?'car':'bike')
     }
     const counter=game.counter
     get('indoor').hidden=!dialogue&&!ride&&!counter
@@ -123,42 +134,34 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     if(game.floors)write(get('floor').querySelector('span')!,game.lower?'↑ 一楼 · '+game.floors[0]:'↓ 负一楼 · '+game.floors[1])
     get('leaveRoom').hidden=!game.atCounter
     get('modes').hidden=!!room
-    get('social').hidden=!!room||inVehicle
+    get('social').hidden=!!room||inVehicle||flying
     get('selfie').setAttribute('aria-pressed',String(selfie))
     if(hud.dataset.view!==String(game.view)){
       hud.dataset.view=String(game.view)
-      cameras.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===game.view-1)))
+      toolbar.selectView(game.view-1)
     }
-    hud.classList.toggle('driving',inVehicle)
-    get('rideStatus').hidden=!inVehicle
+    hud.classList.toggle('driving',inVehicle&&!flying)
+    get('rideStatus').hidden=!inVehicle||flying
     get('prompt').hidden=!!room||inVehicle
-    jump.hidden=!!room||inVehicle
+    jump.hidden=!!room||inVehicle||flying
     jump.disabled=!game.leap.ready
     dash.hidden=!!room
-    write(dash.querySelector('span')!,inVehicle?'加速':'跑')
-    const title=inVehicle?'按住加速（Shift）':'按住奔跑（Shift）'
-    if(dash.title!==title)dash.title=title
-    if(fuel.hidden===game.onBike){
-      fuel.hidden=!game.onBike
-      hud.classList.toggle('riding-bike',game.onBike)
-      if(game.onBike)dash.removeAttribute('aria-pressed')
-      else dash.setAttribute('aria-pressed','false')
+    bicycle.show(game.onBike&&!flying?game:null)
+    if(otherBoost!==(!!tour||flying)){
+      otherBoost=!!tour||flying
+      if(otherBoost){
+        write(dash.querySelector('span')!,'加速')
+        dash.title='按住加速（Shift）'
+      }else bicycle.labels()
     }
     if(inVehicle){
       const cycle=game.cycle
       write(speed,String(Math.round(Math.abs(game.speed)*3.6)))
-      write(get('gear'),game.speed<-.44?'R':cycle.sliding?'DRIFT':cycle.boosting?'BOOST':'')
+      write(get('gear'),cycleGear(game))
       write(hud.querySelector('.vehicle-name')!,tour?'山路观光车':'单车')
       brake.hidden=!!tour?.automatic&&tour.arrived
       brake.classList.toggle('applied',cycle.braking)
       write(brake.querySelector('span')!,tour?.automatic?(tour.stopped?'继续':'停车'):'刹车')
-      if(game.onBike){
-        const amount=Math.ceil(cycle.boost*bars.length/100)
-        if(segments!==amount){
-          segments=amount
-          bars.forEach((bar,i)=>bar.classList.toggle('on',i<amount))
-        }
-      }
     }
     const timed=checkpoint>=0
     const mission=!!station&&!game.goal
@@ -181,5 +184,5 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       tracker({title:'之江手记',hint:station?'校时 · '+station.name:'探索 '+journal.visited.length+' / '+places.length+' 处地点'})
     }
   }
-  return {refreshKeys,update}
+  return {refreshKeys,update,close:toolbar.close}
 }

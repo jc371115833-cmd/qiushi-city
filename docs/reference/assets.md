@@ -40,7 +40,7 @@
 | 资源 | 来源和处理 |
 | --- | --- |
 | Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../../game/package.json) 和[锁文件](../../game/package-lock.json) |
-| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼、义乌迎新广场和海宁湖桥，玩家指南含情人坡、舟山试驾及校区选择菜单，地图分册收录舟山南门、之江钟楼草坪、义乌国际馆和海宁启尔桥的同机位对照。后面三组在 1440 × 864 视口截取，使用项目现有游戏素材，沿用各校区署名。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
+| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼、[西溪世纪之光](../images/screenshots/xixi-century.jpg)、[华家池和平岛](../images/screenshots/huajiachi-island.jpg)、义乌迎新广场和海宁湖桥，玩家指南含情人坡、舟山试驾及校区选择菜单，地图分册收录舟山南门、之江钟楼草坪、义乌国际馆和海宁启尔桥的同机位对照。后面三组在 1440 × 864 视口截取，使用项目现有游戏素材，沿用各校区署名。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
 
 ## 舟山校区
 
@@ -56,7 +56,7 @@
 
 ## 西溪与华家池
 
-[西溪](../../game/areas/xixi/README.md)与[华家池](../../game/areas/huajiachi/README.md)由 [sadlywo](https://github.com/sadlywo) 维护。两校区的场景、校园手记、小游戏和明信片来自[同一份开发记录](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)，本次贡献的原创代码与文档采用本仓库的 MIT 许可。门楼、藤架、路牌及手记插图由程序绘制。校方照片、手绘地图和三维示意图用于核对比例和位置，未随游戏打包。
+[西溪](../../game/areas/xixi/README.md)与[华家池](../../game/areas/huajiachi/README.md)由 [sadlywo](https://github.com/sadlywo) 维护。两校区的场景、校园手记、小游戏和明信片来自[同一份开发记录](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)，本次贡献的原创代码与文档采用本仓库的 MIT 许可。门楼、藤架、路牌及手记插图由程序绘制。由上述贡献抽出的[室内陈设](../../game/engine/scene/furniture.js)、[交通路线](../../game/engine/scene/routes.js)、[手记存档](../../game/gameplay/notebook.js)与[明信片](../../game/ui/notebook/postcard.js)保留原作者署名。校方照片、手绘地图和三维示意图用于核对比例和位置，未随游戏打包。
 
 | 资源 | 来源和处理 |
 | --- | --- |

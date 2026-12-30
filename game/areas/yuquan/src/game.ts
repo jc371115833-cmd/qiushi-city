@@ -53,7 +53,7 @@ import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './
 import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
 import {underCherries} from './world/scenery/cherryBank'
 import {advanceHour} from '../../../engine/daylight'
-import {driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} from './world/places'
+import {approachPitch,driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} from './world/places'
 import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,defaults} from './save'
 import {addOnce,badgeCount,achievements} from './progress'
@@ -292,11 +292,18 @@ export class Game{
     }
     return changed
   }
-  begin(){
-    this.send({type:'camera',yaw:0,pitch:.042})
-    this.send({type:'place',placeId:0,name:'正大门',zone:'浙大路 38 号',first:false})
+  begin(landing=0){
+    // A direct arrival must never announce the gate before its real stop.
+    // As with map travel, the first simulation step records the visit.
+    this.gateCheck=0
+    const stop=PLACES[landing]
+    const arrived=landing>0&&stop&&this.travel(stop,stop.yaw,false,approachPitch[landing])
+    if(!arrived){
+      this.send({type:'camera',yaw:0,pitch:.042})
+      this.send({type:'place',placeId:0,name:'正大门',zone:'浙大路 38 号',first:false})
+    }
     if(!this.journal.intro){
-      this.introTime=60
+      if(!arrived)this.introTime=60
       this.journal.intro=true;this.save()
     }
   }

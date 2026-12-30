@@ -1,6 +1,10 @@
-import { keyLabel } from '../../../engine/controls.ts'
+import { getControlScheme, keyLabel, onControlChange } from '../../../engine/controls.ts'
 import { notice, version } from '../../../platform/distribution'
+import { viewport } from '../../../platform/viewport.ts'
 import { focusGame } from '../../../platform/gameKeys.ts'
+import { guideIntro, guideControls, guideTable } from '../../../ui/guide'
+import { icon } from '../../../ui/icons'
+import { openHomeSheet } from '../../../ui/menu/home'
 import { createTaskDialog } from '../../../ui/tasks/dialog'
 import { lampBoard } from './tasks.js'
 import { lamps } from './light.js'
@@ -9,14 +13,15 @@ import { byId, places, number } from './places.js'
 import { $ } from './hud.js'
 
 export function panels({ player, book, pause, action, go, finish, choose, preview }) {
-  const panel = $('#activity'), map = $('#atlas')
+  const panel = $('#activity'), map = $('#atlas'), help = $('#guide')
   const tasks = createTaskDialog('missionBoard', 'mission-title')
   const { board } = tasks
   function close() {
     panel.close()
     board.close()
     map.close()
-    focusGame($('#world'))
+    help.close()
+    if ($('#home').hidden) focusGame($('#world'))
   }
   function open(el) {
     pause()
@@ -25,13 +30,13 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
   }
   board.querySelector('.close').onclick = close
   // Native Escape and the shared dialog shortcuts must work on both layouts.
-  for (const el of [board, map, panel]) {
+  for (const el of [board, map, panel, help]) {
     el.oncancel = (e) => { e.preventDefault(); close() }
     el.addEventListener('close', () => {
-      if (!document.querySelector('dialog[open]')) focusGame($('#world'))
+      if ($('#home').hidden && !document.querySelector('dialog[open]')) focusGame($('#world'))
     })
   }
-  for (const el of [panel, map]) {
+  for (const el of [panel, map, help]) {
     el.onclick = (e) => { if (e.target === el || e.target.closest('[data-close]')) close() }
   }
   function show(title, body, style = '') {
@@ -80,6 +85,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       <div class="hn-footer"><label><input id="wide" type="checkbox" checked>横屏游玩</label>
       ${book.pin ? '<button id="recall">回到个人存点</button>' : ''}
       <button class="primary" id="depart">从这里出发</button></div>`)
+    if ($('#home').hidden) $('#wide').checked = viewport.width >= viewport.height
     let pending = byId(book.anchor)
     const buttons = panel.querySelectorAll('[data-spawn]')
     for (const button of buttons) button.onclick = () => {
@@ -94,30 +100,45 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
     $('#depart').onclick = () => leave(pending)
     if ($('#recall')) $('#recall').onclick = () => leave(book.pin)
   }
-  function guide() {
-    show('海宁操作指南', `<h3>漫游书院与湖岸</h3>
-      <p>WASD 移动，按住 Shift 奔跑，空格跳跃。入校后默认锁定鼠标，移动鼠标或按方向键环视。按住 Alt 点按钮，反引号切换锁定。解锁后拖动环视，点画面可重试。
-      手机用左侧摇杆移动，右侧滑动环视。双指或滚轮调整距离。</p>
-      <p>按 ${keyLabel('map')} 选地点、楼宇或找车。点名称预览，再选导航或快旅。点方向提示可取消导航。在南门附近按 ${keyLabel('mount')} 或数字 0 上下单车，骑车时按住 Shift 或「加速」消耗体力，松开恢复。按空格或「刹车」减速。雨天抓地力下降。上启尔桥请先下车。</p>
-      <p>${keyLabel('missions')} 打开书院灯影，到灯旁按 ${keyLabel('interact')}。斜镜可用手指点按，也可按方向键选镜、回车翻镜。</p>
-      <p>三站点亮后，从任务页或 11 站求真湖西岸看「湖桥映灯」。点桥孔、拖动滑杆或按左右键，
-      让荷灯落在亮弧的倒影上。Q 换岸，E 放灯。两岸看到的南北顺序相反。</p>
-      <p>R 直接看全景，E 暂停，拖动滑杆取景。P 保存照片，R 重新放灯，Esc 返回原地。放灯不计分。</p>
-      <p>${keyLabel('character')} 打开角色，${keyLabel('pin')} 保存步行位置，${keyLabel('reset')} 回到个人存点或起点。Y 跨校旅行。
-      1 / 2 切换跟随或第一人称，3 停在原地并用摇杆或 WASD 自由航拍，6 切换人像。P 取景，拖动调整角度，空格拍照，可保存明信片和原图。${keyLabel('hideHud')} 隐藏界面，Esc 暂停。</p>`)
+  help.innerHTML = `<div class="bar"><h2>操作指南</h2>
+    <button class="close" data-close aria-label="关闭">${icon('close')}</button></div>
+    ${guideIntro('漫游海宁国际校区', '从南门沿中央草坪走到求真湖，步行过启尔桥，去钟楼和惟学书院寻找另外两盏灯。', 'h3')}
+    <section class="guide"></section>`
+  const cards = help.querySelector('.guide')
+  function guideKeys() {
+    const legacy = getControlScheme() === 'legacy'
+    cards.innerHTML = guideTable([
+      ['步行与骑车', ['WASD', legacy ? '移动，方向键环视' : '移动，也可用方向键'],
+        ['Shift', '按住奔跑或骑车加速，松开恢复体力'], ['空格', '步行跳跃，骑车刹车'],
+        [keyLabel('interact'), '交谈、翻镜或到湖边看灯'],
+        [keyLabel('mount') + ' / 0', '上下单车。上启尔桥前请下车，雨天抓地力下降。'],
+        [keyLabel('pin'), '保存步行位置'], [keyLabel('reset'), '返回个人存点或本校起点']],
+      ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
+        ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '切换镜头，1 跟随、2 第一人称、3 自由航拍'],
+        ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
+        [keyLabel('hideHud'), '显示或隐藏界面']],
+      guideControls('找车，快旅至单车旁'),
+      ['书院灯影', [keyLabel('missions'), '选灯影任务，预览路线或快旅。到灯旁按 E 翻镜。'],
+        ['方向键', '选择镜片，按回车或点按翻转。三站点亮后，可从任务页或 11 站求真湖西岸看灯。']],
+      ['湖桥映灯', ['← →', '移动荷灯，对准亮弧的倒影。也可点桥孔或拖动滑杆。'],
+        ['Q / E', '换岸和放灯，东岸和西岸的南北方向相反。'],
+        ['R', '直接看全景，再按重放。全景中按 E 暂停或继续。'],
+        ['P / Esc', '保存无界面照片或返回原地。放灯不计分。']],
+    ]) + `<article class="key-card"><h3>触屏操作</h3>
+      <p>左手摇杆移动，右手拖动环视，双指缩放。点小地图找车或导航，点右上角更多操作可换装或重选起点。</p>
+      <p>航拍时人物和单车停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>`
   }
+  onControlChange(() => { if (help.open) guideKeys() })
+  function guide() { guideKeys(); open(help) }
   function credits() {
-    show('制作与来源', `<h3>求是之城　v${version}</h3>
+    const sheet = openHomeSheet('制作与来源')
+    sheet.insertAdjacentHTML('beforeend', `<h3>求是之城　v${version}</h3>
       <p>TanPass 提供海宁校园程序化模型与道路。荷花参考<a href="https://zulg.zju.edu.cn/info/1021/90667.htm" target="_blank" rel="noopener noreferrer">校方荷花池报道</a>。花丛位置、灯影活动、院落通道、照明和距离为游戏设计，不用于现实导航。</p>
       <p>道路表面来自 ambientCG，采用 CC0 1.0。<a href="https://www.intl.zju.edu.cn/zh-hans/about/campus-map" target="_blank" rel="noopener noreferrer">校方校园图</a></p>
-      <button id="licence">保存许可全文</button>`)
-    $('#licence').onclick = () => {
-      const link = document.createElement('a')
-      link.download = '求是之城-许可.txt'
-      link.href = URL.createObjectURL(new Blob([notice], { type: 'text/plain;charset=utf-8' }))
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 2000)
-    }
+      <a id="licence" download="YUQUAN.txt">保存许可全文</a>`)
+    const link = sheet.querySelector('#licence')
+    link.href = URL.createObjectURL(new Blob([notice], { type: 'text/plain;charset=utf-8' }))
+    sheet.addEventListener('close', () => URL.revokeObjectURL(link.href), { once: true })
   }
   return { journal, setup, guide, credits, open, close, play }
 }

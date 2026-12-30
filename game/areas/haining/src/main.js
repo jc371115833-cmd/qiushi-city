@@ -1,17 +1,17 @@
+import { reportCampusError } from '../../../platform/recovery'
 import * as T from 'three'
 import { createWalker } from '../../../engine/avatar/walker.js'
 import { loadPortraits } from '../../../engine/avatar/faces.js'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
 import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
-import { setControlScheme, keyLabel } from '../../../engine/controls.ts'
+import { keyLabel } from '../../../engine/controls.ts'
 import { openProfile } from '../../../gameplay/profile.ts'
-import { consumeArrival } from '../../../gameplay/travel.ts'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
 import { focusGame } from '../../../platform/gameKeys.ts'
 import { RenderPace } from '../../../platform/renderPace.ts'
-import { bindHome, refreshHome, consumeResume, rememberArea } from '../../../ui/menu/home'
+import { bindHome, refreshHome, consumeResume, createMuteToggle } from '../../../ui/menu/home'
 import { createPauseDialog } from '../../../ui/pause'
-import { createWorldMenu } from '../../../ui/world'
+import { createSession } from '../../../ui/session/index'
 import { createDisplay } from '../../../ui/roaming/display.js'
 import { createRoamingPhoto } from '../../../ui/photo/roaming'
 import { photoStops } from './navigation.js'
@@ -20,7 +20,7 @@ import { buildCampus, metres } from './model.js'
 import { buildGround } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
-import { distance, nearest, byId } from './places.js'
+import { distance, nearest, byId, places } from './places.js'
 import { lamps } from './light.js'
 import { landscape } from './landscape.js'
 import { landmarks } from './landmarks.js'
@@ -35,18 +35,15 @@ import { $, shell, notify, hud } from './hud.js'
 import './style.css'
 
 const area = 'haining'
-const failed = (detail) => window.dispatchEvent(new CustomEvent('campus-load-error', { detail }))
 const saveWarning = (status) => status === 'changed' ? '另一页已更新存档，请刷新后再试。'
   : status === 'blocked' ? '存储不可用，本次进度只在此页保留。' : ''
 
 async function start() {
-  shell()
+  const toolbar = shell(area)
   const canvas = $('#world'), stage = $('#stage'), display = new GameDisplay(stage)
   const profile = openProfile(area), stats = bindHome()
-  const loop = new GameLoop(canvas, (error) => {
-    console.error(error)
-    failed('海宁校园绘制中断，请刷新或切换校区重试。')
-  })
+  const toggleMute = createMuteToggle()
+  const loop = new GameLoop(canvas, reportCampusError)
   const { scene, camera, mobile, render, sample, resize, shadowSize } = createDisplay(canvas, new RenderPace(), () => {
     display.resize()
     return viewport
@@ -79,14 +76,13 @@ async function start() {
   const surveyor = survey(camera, canvas, () => {
     camera.near = eyeNear
     camera.updateProjectionMatrix()
-    $('#home').hidden = !title
-    $('#hud').hidden = title
-    if (!title) focusGame(canvas)
+    $('#home').hidden = playing()
+    $('#hud').hidden = !playing() || hidden
+    if (playing()) focusGame(canvas)
   })
-  const update = hud(book, player, prompt)
+  const update = hud(book, player, prompt, toolbar)
   const homeFocus = new T.Vector3(321 * metres, 0, 322 * metres)
-  let title = true, hidden = false, previousHud = -1, elapsed = 0
-  let ui, map, input, pause, menu, resized = false
+  let hidden = false, previousHud = -1, elapsed = 0, resized = false
   const lake = showcase({
     stage, camera, book, photograph,
     enter() {
@@ -100,50 +96,41 @@ async function start() {
       else { paint(0, false); focusGame(canvas) }
     },
   })
-  const active = () => !title && !surveyor.active && !lake.show.active &&
+  const active = () => playing() && !surveyor.active && !lake.show.active &&
     !photo.active && !document.hidden && !document.querySelector('dialog[open]')
   function clear() {
+    toolbar.close()
     input.clear()
     player.freeze()
-  }
-  function freeze() {
-    clear()
-    loop.pause()
     $('#toast').hidden = true
   }
-  function visit(id) {
-    if (!journal.visit(id, stats)) return
-    const issue = saveWarning(journal.save())
-    if (issue) notify(issue)
+  function freeze() {
+    session.pause()
   }
-  function save() {
-    if (title) return 'ok'
-    day.stage()
-    return journal.save()
+  function report(status) {
+    const issue = saveWarning(status)
+    // Finish the title or arrival transition before showing any save failure.
+    if (issue) queueMicrotask(() => notify(issue))
+  }
+  function visit(id) {
+    if (journal.visit(id, stats)) report(journal.save())
+  }
+  function titleControls() {
+    refreshHome(!!book.visited.length || profile.state.journey.visited.includes(area), display.portraitMenu, profile.state.volume)
   }
   function apply() {
     day.apply()
-    setControlScheme(profile.state.keys)
     player.avatar()
-    if (player.view !== profile.state.camera) player.portrait = null
     player.view = profile.state.camera
-    if (title) refreshHome(!!book.visited.length, display.portraitMenu, profile.state.volume)
-  }
-  function world(tab) {
-    if (!title) day.stage()
-    menu.open(tab)
+    if (!playing()) titleControls()
   }
   function titlePage() {
     photo.close()
     player.stop()
-    stats?.exit(performance.now())
-    title = true
     hidden = false
     $('#hud').hidden = true
     $('#home').hidden = false
-    display.leave()
-    resize()
-    apply()
+    titleControls()
   }
   function go(point) {
     player.travel(point, camera.aspect)
@@ -153,35 +140,22 @@ async function start() {
   }
   function choose(point, wide) {
     if (point.id) book.anchor = point.id
-    if (title) begin(point, wide)
-    else {
-      go(point)
-      const message = saveWarning(save())
-      if (message) notify(message)
-    }
+    begin(point, wide)
   }
   function begin(point, wide = true) {
-    if (!title || menu.active || surveyor.active) return
-    title = false
+    if (menu.active || surveyor.active) return
+    const fresh = session.enter(wide)
     $('#home').hidden = true
-    $('#hud').hidden = false
-    display.enter(wide)
-    resize()
-    rememberArea(area)
-    const status = profile.visit()
-    apply()
-    stats?.enter(performance.now())
+    $('#hud').hidden = hidden = false
     go(point)
-    input.enter()
-    const message = saveWarning(save()) || saveWarning(status)
-    if (message) notify(message)
-    menu.prompt()
+    if (!display.mobile) input.enter(fresh)
+    report(journal.save())
   }
   function finish(index, points) {
     journal.score(index, points)
-    const status = save()
-    const shared = profile.save()
-    return { remaining: book.best.findIndex((value) => !value), message: saveWarning(status) || saveWarning(shared) }
+    day.stage()
+    const local = journal.save(), shared = profile.save()
+    return { remaining: book.best.findIndex((value) => !value), message: saveWarning(local) || saveWarning(shared) }
   }
   function atLake() {
     const shore = byId('lakeside')
@@ -212,18 +186,17 @@ async function start() {
     switch (id) {
       case 'start': return begin(byId(book.anchor))
       case 'portrait': return begin(byId(book.anchor), false)
-      case 'setup': return ui.setup()
+      case 'anchor': case 'setup': return ui.setup()
       case 'full': return display.toggleFullscreen().catch(() => notify('当前设备不支持全屏，可继续游玩。'))
       case 'mute':
-        profile.update({ volume: profile.state.volume ? 0 : 0.58 })
-        return apply()
+        report(profile.update({ volume: toggleMute(profile.state.volume) }))
+        return titleControls()
       case 'how': return ui.guide()
       case 'credits': return ui.credits()
       case 'survey':
         freeze()
         $('#hud').hidden = $('#home').hidden = true
         return surveyor.open(view)
-      case 'exit': return titlePage()
       case 'travel': case 'settings': case 'character': return world(id)
       case 'weather': return world('settings')
       case 'escape':
@@ -273,7 +246,7 @@ async function start() {
       case 'pin': {
         if (player.bike || player.leap.airborne) return notify('下车站稳后再记下位置。')
         book.pin = { x: player.x, z: player.z, yaw: player.yaw }
-        return notify(saveWarning(save()) || '已记下位置 · ' + keyLabel('reset') + ' 返回')
+        return notify(saveWarning(journal.save()) || '已记下位置 · ' + keyLabel('reset') + ' 返回')
       }
       case 'reset': return go(book.pin ?? byId(book.anchor))
       case 'hideHud':
@@ -282,32 +255,32 @@ async function start() {
         if (hidden) $('#toast').hidden = true
     }
   }
-  input = controls(player, active, () => title && !surveyor.active, action, () => profile.state.sensitivity, prompt)
+  const input = controls(player, active, () => !playing() && !surveyor.active, action, () => profile.state.sensitivity, prompt)
   const photo = createRoamingPhoto({
-    area, campus: '海宁国际', canvas, camera, hud: $('#hud'), actor: walker.root,
+    area, canvas, camera, hud: $('#hud'), actor: walker.root,
     mode: () => player.view, portrait: () => !!player.portrait, stops: photoStops,
     profile, clear: freeze, notify,
   })
-  ui = panels({ player, book, pause: freeze, action, go, choose, finish, preview: (point) => map.show(point) })
-  map = campusMap({ scene, ground, model, player, book, open: ui.open, close: ui.close, travel: go, action })
-  menu = createWorldMenu({
-    area, profile, playing: () => !title, apply, applyPortrait: player.avatar,
-    map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
-    anchor: ui.setup, help: ui.guide, save, leave: titlePage, pause: freeze,
-    recallKey: (scheme) => keyLabel('reset', scheme),
-    explore: (id) => map.show(byId(id)),
+  const ui = panels({ player, book, pause: freeze, action, go, choose, finish, preview: (point) => map.show(point) })
+  const map = campusMap({ area, scene, ground, model, player, book, open: ui.open, close: ui.close, travel: go, action })
+  const session = createSession({
+    area, profile, display, stats, loop, resize, clear, apply, report,
+    checkpoint: journal.save, stage: day.stage, release: titlePage,
+    world: {
+      applyPortrait: player.avatar,
+      map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
+      anchor: ui.setup, help: ui.guide, recallKey: scheme => keyLabel('reset', scheme),
+    },
   })
-  pause = createPauseDialog(stage, () => ({
+  const { menu, playing, open: world } = session
+  const pause = createPauseDialog(stage, () => ({
     place: '海宁 · ' + nearest(player).short,
     task: { name: '书院灯影', detail: '已点亮 ' + book.best.filter(Boolean).length + ' / 3' },
-    extras: [['survey', '五景取景台', 'eye'], ['full', '全屏', 'full']],
-  }), action, () => {
-    const local = save(), shared = profile.save()
-    if (local === 'changed' || shared === 'changed') return saveWarning('changed')
-  })
+    extras: [['anchor', '本校起点', 'pin'], ['survey', '五景取景台', 'eye'], ['full', '全屏', 'full']],
+  }), action, session.confirmExit)
   window.addEventListener('resize', () => {
     resized = true
-    if (title) apply()
+    if (!playing()) titleControls()
   })
   document.addEventListener('keydown', (e) => {
     if (!surveyor.active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
@@ -315,7 +288,9 @@ async function start() {
     if (e.code === 'KeyU') $('#camera-nav').hidden = !$('#camera-nav').hidden
   })
   function suspend() {
-    if (!title && !menu.active) { save(); profile.save() }
+    if (!playing() || menu.active) return
+    report(journal.save())
+    session.suspend()
   }
   // A simple tab switch keeps the shot or lantern puzzle. Leaving the page
   // closes temporary cameras before the browser takes its history snapshot.
@@ -323,12 +298,10 @@ async function start() {
   window.addEventListener('pagehide', closeCameras)
   function restore() {
     pause.close()
-    profile.refresh()
-    menu.restore()
-    apply()
+    session.restore()
   }
   function paint(dt, moving, now = performance.now()) {
-    const screening = lake.show.active
+    const title = !playing(), screening = lake.show.active
     const tick = moving || title || (screening && !lake.show.paused) ? dt : 0
     elapsed += tick
     const overview = title || surveyor.active || screening
@@ -363,9 +336,9 @@ async function start() {
     render()
     scene.fog.density = density
   }
-  apply()
-  const arrival = consumeArrival(area), resume = consumeResume(area)
-  if (arrival || resume) begin(byId(arrival ?? book.anchor))
+  session.apply()
+  const arrival = session.arrival(), resume = consumeResume(area)
+  if (arrival !== null || resume) begin(places[arrival] ?? byId(book.anchor))
   else {
     const surveyView = new URLSearchParams(location.search).get('survey')
     if (surveyView !== null) action('survey', surveyView)
@@ -379,7 +352,7 @@ async function start() {
     interval() {
       if (document.documentElement.classList.contains('failed')) { loop.stop(); return Infinity }
       if (resized || surveyor.active || lake.show.active || photo.active) return 0
-      if (title) return 39
+      if (!playing()) return 39
       return !menu.active && document.querySelector('dialog[open]') ? Infinity : 0
     },
     before({ playing, stamp, delta }) { if (playing) sample(stamp, delta) },
@@ -401,6 +374,5 @@ async function start() {
 }
 
 start().catch((error) => {
-  console.error(error)
-  failed('海宁校园加载失败，请刷新或切换校区重试。')
+  reportCampusError(error, '海宁校园加载失败。请检查网络后重试，或切换校区。')
 })

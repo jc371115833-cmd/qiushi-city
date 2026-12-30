@@ -1,3 +1,4 @@
+import { searchRows, searchTopics, vehicleTerms } from '../../../ui/map/directory.ts'
 import { Guidance } from '../../../gameplay/navigation/guidance.ts'
 import { unavailable } from '../../../engine/navigation/network.ts'
 import { metres } from './model.js'
@@ -35,7 +36,18 @@ export function navigation(route, arrived) {
 
 const buildings = new Set(['clock', 'college', 'library', 'hall', 'zjui', 'zje', 'student', 'laitong', 'guantong'])
 const lake = new Set(['bridge', 'north', 'lakeside', 'south'])
-export const groups = ['全部', '灯影', '湖岸', '楼宇', '单车']
+const topics = searchTopics(places)
+export const groups = ['全部', '灯影', '湖岸', '楼宇', '单车', ...topics.keys()]
+
+export function searchStops(rows, query, group, here) {
+  const search = query.trim()
+  if (!search && group === '全部') return rows[group]
+  if (/^#?\d+$/.test(search)) {
+    const n = Number(search.replace('#', ''))
+    return rows[group].filter(row => Number(row.number) === n)
+  }
+  return searchRows(rows[group], query, here)
+}
 
 export function directoryRows(book, racks) {
   const row = (site, section) => {
@@ -45,7 +57,8 @@ export function directoryRows(book, racks) {
       : lamp >= 0 ? lamps[lamp].name + (book.best[lamp] ? ' · 已点亮' : ' · 待点亮') : site.note
     return {
       site, section, index: site.index, name: site.name, at: position(site), hint,
-      number: site.bike ? undefined : number(site), terms: site.aliases, status: site.bike ? '单车' : undefined,
+      number: site.bike ? undefined : number(site), terms: site.bike ? vehicleTerms(true) : site.aliases,
+      status: site.bike ? '单车' : undefined,
       symbol: site.bike ? 'bike' : entry ? 'gate' : lamp >= 0 ? 'stars' : 'pin',
       seen: book.visited.includes(site.id),
     }
@@ -55,6 +68,7 @@ export function directoryRows(book, racks) {
   const fleet = racks.map((s) => row(s, 'fleet'))
   return {
     landmark, building, fleet,
+    ...Object.fromEntries([...topics].map(([tag, sites]) => [tag, sites.map(site => landmark[site.index])])),
     '全部': [...landmark, ...fleet], '楼宇': building, '单车': fleet,
     '湖岸': landmark.filter((r) => lake.has(r.site.id)),
     '灯影': landmark.filter((r) => r.symbol === 'stars' || r.site.id === 'lakeside'),

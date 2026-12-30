@@ -19,6 +19,7 @@ export const icons:Record<string,string>={
   full:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   close:'<path d="m5 5 14 14M19 5 5 19"/>',
   map:'<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/>',
+  board:'<g transform="rotate(-18 12 12)"><path d="M2 8q1 3 4 3h12q3 0 4-3M7 11v2m10-2v2"/><circle cx="7" cy="15" r="2"/><circle cx="17" cy="15" r="2"/></g>',
   bike:'<circle cx="5" cy="16.5" r="3.8"/><circle cx="19" cy="16.5" r="3.8"/><path d="M5 16.5 9 9h7l-4.8 7.5H5M11.2 16.5 8 6H5m14 10.5L15 4h3.5"/>',
   flag:'<path d="M5 22V3q3-2 7 0t8 0v11q-4 2-8 0t-7 0"/>',
   plane:'<path d="m2 9 20-7-7 20-4-9zM11 13 22 2M11 13l-2 6 4-2"/>',

@@ -69,8 +69,17 @@ test('个人存点在刷新后恢复视角和位置，不能由计时赛、楼�
   assert.equal(game.recall(),false)
   game.travel('west')
   game.view=3;game.pitch=.2;game.yaw=-.7834
+  const camera=game.flight!
+  camera.turn(.9,-.4)
+  camera.zoom(2)
+  game.step(SIM_STEP,run)
+  const {x,z,yaw,pitch,distance}=camera
+  assert.ok(dist(camera,game)>0)
   assert.ok(game.mark())
+  camera.turn(.5,.4)
+  game.step(SIM_STEP,run)
   const point=game.journal.bookmark!
+  assert.deepEqual(point.flight,{x,z,yaw,pitch,distance})
   assert.equal(game.journal.anchor,'clock')
   const fresh=new Game(restore(JSON.stringify(game.journal)))
   assert.equal(fresh.near?.id,'clock')
@@ -80,6 +89,10 @@ test('个人存点在刷新后恢复视角和位置，不能由计时赛、楼�
   assert.ok(fresh.recall())
   assert.ok(!fresh.room&&!fresh.inVehicle&&dist(fresh,point)<.01)
   assert.equal(fresh.pitch,.2);assert.equal(fresh.yaw,-.7834);assert.equal(fresh.view,3)
+  fresh.step(SIM_STEP,idle)
+  assert.equal(fresh.flight!.x,x);assert.equal(fresh.flight!.z,z)
+  assert.equal(fresh.flight!.yaw,yaw);assert.equal(fresh.flight!.pitch,pitch)
+  assert.equal(fresh.flight!.distance,distance)
   fresh.jump();fresh.step(1/30,idle)
   assert.equal(fresh.mark(),false)
   for(const corrupt of [{view:0},{x:316,z:45},{x:82,z:32},{yaw:null},{x:9999},{pitch:2}]){
@@ -88,6 +101,23 @@ test('个人存点在刷新后恢复视角和位置，不能由计时赛、楼�
     assert.equal(data.bookmark,undefined)
     assert.ok(data.complete&&data.anchor==='dining')
   }
+})
+
+test('旧航拍存点或构图失效时保留原人物落点，普通视角不读取航拍数据',()=>{
+  const game=play()
+  game.travel('west')
+  assert.ok(game.mark())
+  const bookmark={...game.journal.bookmark!,view:3}
+  const frame={x:0,z:0,yaw:.1,pitch:-1,distance:200}
+  for(const flight of [undefined,{},null,{...frame,x:10000},{...frame,distance:-1},{...frame,pitch:0},{...frame,yaw:'NaN'}]){
+    const fresh=new Game(restore(JSON.stringify({bookmark:{...bookmark,flight}})))
+    assert.deepEqual(fresh.journal.bookmark,bookmark)
+    assert.ok(fresh.recall())
+    assert.equal(dist(fresh,bookmark),0)
+    assert.equal(dist(fresh.flight!,bookmark),0)
+  }
+  const restored=restore(JSON.stringify({bookmark:{...game.journal.bookmark,flight:frame}}))
+  assert.deepEqual(restored.bookmark,game.journal.bookmark)
 })
 
 test('三站校时必须按地点和时间依次校对，续读和重玩保留明信片',()=>{

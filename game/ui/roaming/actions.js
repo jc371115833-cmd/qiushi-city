@@ -1,4 +1,5 @@
 import { roamingControls } from '../../engine/controls/roaming'
+import { bindToolbar } from '../hud/toolbar'
 import { $, notify } from './widgets.js'
 
 /** Dialog campuses resolve touch and keyboard actions through one command table.
@@ -47,6 +48,10 @@ export function bindRoamingActions({
   })
   for (const id of ['wave', 'kick', 'punch', 'leftRoom', 'rightRoom', 'full', 'jump']) {
     $('#' + id).onclick = () => apply(id)
+  }
+  bindToolbar(hud)
+  for (const action of ['perspective', 'garage', 'reset', 'character', 'weather']) {
+    hud.querySelector(`[data-hud-action="${action}"]`).onclick = () => apply(action)
   }
   if (challenge) $('#challenge').onclick = () => apply('challenge')
   $('#shot').onclick = () => apply('photo')

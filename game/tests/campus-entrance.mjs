@@ -5,6 +5,14 @@ import {checkAvatarStudio} from './avatar-studio.mjs'
 // Exercise the real lobby, including the portable file:// version. No debug API.
 export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=false},offline=false,extended=false){
   const touch=offline
+  const retry=!offline&&extended&&catalog.areas.some(a=>a.id==='zhoushan')
+  const portrait=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2'))?.portrait)
+  async function checkPortrait(){
+    const profile=await portrait()
+    assert.equal(profile.name,'春晓')
+    assert.equal(profile.nose,100);assert.equal(profile.tipHeight,-100);assert.equal(profile.glasses,true)
+    return profile
+  }
   // Software WebGL can stall a click while it draws a 3072px shadow map.
   // Exercise standard settings in the entry smoke test. A full release
   // still runs high quality and the in-game editing suite in both modes.
@@ -66,11 +74,26 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     await click('#q-redo')
     await page.locator('[data-shape="nose"]').press('End')
     await page.fill('#q-name','春晓')
+    if(retry)await page.evaluate(()=>{
+      const write=Storage.prototype.setItem
+      Storage.prototype.setItem=function(key,value){
+        if(key==='qiushi.profile.2')throw new DOMException('Test quota','QuotaExceededError')
+        return write.call(this,key,value)
+      }
+      window.restoreWrite=()=>{Storage.prototype.setItem=write}
+    })
     await click('#q-save')
     await page.locator('.q-directory').waitFor()
-    const profile=await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait)
-    assert.equal(profile.name,'春晓')
-    assert.equal(profile.nose,100);assert.equal(profile.tipHeight,-100);assert.equal(profile.glasses,true)
+    let profile
+    if(retry){
+      const before=page.url()
+      await click('[data-campus="zhoushan"]')
+      await page.locator('#q-options[open] [role=alert]').filter({hasText:'尚未保存'}).waitFor()
+      assert.equal(page.url(),before)
+      assert.ok(!(await portrait()))
+      await click('#q-done')
+      await page.evaluate(()=>window.restoreWrite())
+    }else profile=await checkPortrait()
     assert.equal(await page.locator('.q-open a').count(),offline?1:catalog.areas.length)
     if(!offline&&extended){
       const photos=page.locator('.q-open img')
@@ -92,7 +115,9 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         if(!catalog.areas.some(a=>a.id===id))continue
         await click('[data-campus="'+id+'"]')
         const lake=id==='haining',mountain=id==='zhijiang',medical=id==='yiwu'
-        await page.locator(lake||mountain?'#title [data-act=start]':'#start[open]').waitFor()
+        await page.locator('#title [data-act=start]').waitFor()
+        // The first successful campus link must persist the draft before play.
+        profile??=await checkPortrait()
         // Haining creates the title behind its loading cover while the
         // weather and water materials are still being prepared.
         if(lake)await page.locator('[data-boot][hidden]').waitFor({state:'attached'})
@@ -105,14 +130,14 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
           await click('[data-area-picker][open] [data-lobby]')
           await page.locator('.q-directory').waitFor()
           await click('[data-campus="xixi"]')
-          await page.locator('#start[open]').waitFor()
+          await page.locator('#title [data-act=start]').waitFor()
         }
-        if(!medical&&!lake)await click('[data-home-setup]')
+        if(!lake)await click('[data-home-setup]')
         if(!lake)assert.equal(await page.locator('#faces [data-face="2"]').getAttribute('aria-pressed'),'true')
         await click('#begin')
         await page.locator(mountain?'#setup':lake?'#title':'#start').waitFor({state:'hidden'})
         await page.locator('#hud .hud-radar').waitFor()
-        assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait),profile,id)
+        assert.deepEqual(await portrait(),profile,id)
         if(!touch){
           assert.ok(await page.locator('#world').evaluate(canvas=>document.activeElement===canvas))
           await releaseMouse(page)
@@ -120,6 +145,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         await click('#time');await click('#time')
         if(id==='zhoushan'||mountain||lake||medical)await page.keyboard.press('y')
         else{
+          await click('#hudMore')
           await click('#personal')
           await click('[data-switch-area]')
         }
@@ -143,7 +169,9 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     for(const id of ['zijingang','zhijiang','yiwu','haining']){
       if(!offline&&catalog.areas.some(a=>a.id===id))continue
       await click('[data-campus="'+id+'"]')
-      await page.locator('.q-closed').waitFor()
+      const label=page.locator('.q-closed')
+      await label.waitFor()
+      assert.equal((await label.textContent()).trim(),offline?'查看网页版':'暂未开放')
       assert.equal(await page.locator('#q-play').count(),0)
       await click('.q-back')
     }

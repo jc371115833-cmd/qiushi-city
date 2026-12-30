@@ -10,11 +10,11 @@ import './selection.css'
 
 /** Xixi and Huajiachi supply their own routes, interior furnishings and games.
  * The notebook changes the content, never the lifecycle of a campus session. */
-export function playCampus({ campus, nearbyStop, branchTraffic, campusWalks, furnishedRoom, anchors, activity, mapData }) {
+export function playCampus({ campus, nearbyStop, branchTraffic, campusWalks, furnishedRoom, activity, mapData }) {
   const { id, name, data, frame, permitted, stops } = campus
   const { programs, roomName } = roomModel
   return playRoaming({
-    id, name, data, stops, nearbyStop, anchors, mapData, permitted,
+    id, name, data, stops, nearbyStop, mapData, permitted,
     map: { name, stops, frame, programs, roomName },
     roomModel: { ...roomModel, furnishedRoom },
     findStart: key => stops.findIndex(stop => stop[6] === key),
@@ -31,7 +31,7 @@ export function playCampus({ campus, nearbyStop, branchTraffic, campusWalks, fur
       return {
         entries, waterUpdate, surfaceHeight, traffic, cycles, boosts: routes.boosts,
         pedestrians: walker => createPedestrians(
-          scene, walker, kit.colliders, surfaceHeight, entries, campusWalks(campus, kit.colliders),
+          scene, walker, kit.colliders, surfaceHeight, campusWalks(campus, kit.colliders),
         ),
         missions: context => createAdventures({ ...context, campus, activity }),
       }

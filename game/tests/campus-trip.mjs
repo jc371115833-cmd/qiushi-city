@@ -71,6 +71,7 @@ export async function testTrip(session){
   assert.equal(await journal(),before)
   await checkJump(page)
   await releaseMouse(page)
+  await page.locator('#hudMore').click()
   await page.locator('#personal').click()
   // A draft is not a committed change, even after a cached round trip.
   await page.locator('#faces [data-face="0"]').click()
@@ -199,6 +200,7 @@ export async function testHangzhouTrip(session){
       await session.waitForEvents(e=>e.area===id&&e.event==='place'&&e.place===Number(profile.anchor),1,start)
     }
     await checkToolbar(page)
+    await page.locator('#hudMore').tap()
     await page.locator('#personal').tap()
     for(const selector of controls({face:0,look:0,anchor:'0'}))await page.locator(selector).tap()
     assert.deepEqual(await explorer(id),profile)

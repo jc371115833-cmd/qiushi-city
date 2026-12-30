@@ -122,23 +122,103 @@
   z-index: 4;
 }
 #touch-bar { position: absolute; top: calc(100% + var(--tool-gap)); right: 0 }
+.hud-tools:has(#hudMore[aria-expanded=true]) { z-index: 8 }
+#hudMore[aria-expanded=false] svg:last-child,
+#hudMore[aria-expanded=true] svg:first-child { display: none }
+#hudShortcuts {
+  --drawer-gap: 6px;
+  position: absolute;
+  top: calc(100% + var(--tool-gap));
+  right: 0;
+  width: min(297px, 100cqw - var(--safe-r) - var(--safe-l));
+  max-height: calc(100cqh - var(--safe-b) - var(--safe-t) - 2 * (var(--tool-size) + var(--tool-gap)));
+  padding: 9px;
+  background: var(--qs-panel);
+  border: 1px solid var(--qs-line);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px #06131f4f;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+#hudShortcuts[hidden] { display: none }
+#hudShortcuts:not([hidden]), #hudShortcuts #modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--drawer-gap);
+}
+#hudShortcuts #modes { grid-column: 1 / -1 }
+.hud-choice {
+  position: relative;
+  height: 63px;
+  border-radius: 9px;
+  background: #ffffff0d;
+  color: var(--qs-paper);
+  flex-direction: column;
+  gap: 6px;
+  font: 700 13px/1.1 var(--qs-font);
+}
+.hud-choice > svg { color: var(--qs-mint) }
+#hud .hud-choice kbd {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  min-width: 16px;
+  height: 16px;
+  color: #fffc;
+  background: #ffffff17;
+  border: none;
+  font-size: 10px;
+  padding: 0 3px;
+}
+#hud .hud-choice:focus-visible, #hud .tool:focus-visible {
+  outline: 2px solid var(--qs-yellow);
+  outline-offset: 1px;
+}
+#hud .hud-choice[aria-pressed=true] { background: var(--qs-mint); color: var(--qs-ink) }
+#hud .hud-choice[aria-pressed=true] svg { color: inherit }
+#hud .hud-choice[aria-pressed=true] kbd { background: #14323e29; color: inherit }
+#hud .hud-choice:active { background: #ffffff36 }
+@media (hover: hover) {
+  #hud .hud-choice:not([aria-pressed=true]):hover { background: #ffffff21 }
+}
+@container (max-width: 700px) or (max-height: 596px) {
+  #hudShortcuts { --drawer-gap: 4px; width: min(252px, 100cqw - var(--safe-r) - var(--safe-l)); padding: 7px }
+  .hud-choice { height: 49px; gap: 4px; font-size: 12px }
+  .hud-choice > svg { width: 17px; height: 17px }
+}
+/* On a short landscape display leave the right thumb room to run, brake and steer. */
+@container (min-width: 480px) and (max-height: 480px) and (orientation: landscape) {
+  .touch #hudShortcuts {
+    --right-actions: calc(var(--t) * 3.6 + var(--tool-gap));
+    right: var(--right-actions);
+    width: clamp(201px, 100cqw - var(--safe-r) - var(--safe-l) - var(--radar) - var(--right-actions) - 10px, 252px);
+  }
+}
 #hud .tool {
   display: grid;
   place-items: center;
   width: var(--tool-size);
   height: var(--tool-size);
   background: #10202dd9;
+  backdrop-filter: none;
   border: 1px solid #ffffff4d;
   border-radius: 50%;
   color: var(--qs-paper);
   box-shadow: 0 3px 12px #0c12142b;
 }
-#hud .tool:is(:active, [aria-pressed=true]) { color: var(--qs-ink); background: var(--qs-yellow); border-color: transparent }
+#hud .tool:is(:active, [aria-pressed=true], [aria-expanded=true]),
+#hud #touch-bar:has([data-mode="1"][aria-pressed=true]) [data-hud-action=perspective] {
+  color: var(--qs-ink);
+  background: var(--qs-yellow);
+  border-color: transparent;
+}
 @media (hover: hover) {
   #hud .tool:hover { color: var(--qs-ink); background: var(--qs-yellow); border-color: transparent }
 }
 .top-readout {
-  gap: 13px;
+  --clock-gap: 13px;
+  gap: var(--clock-gap);
   background: var(--hud-surface);
   border-radius: 26px;
   height: var(--tool-size);
@@ -243,6 +323,7 @@
 #prompt { bottom: calc(var(--safe-b) + 85px); max-width: min(57cqw, 510px) }
 #prompt .prompt-card { font-size: 14px; font-weight: 500; padding: 9px 16px; display: flex; align-items: center; justify-content: center }
 #prompt b { color: var(--qs-yellow) }
+.rotated .hud-gesture::before { content: '手机向左横放 · ' }
 
 #drive {
   position: absolute;
@@ -271,7 +352,7 @@
   #task b { font-size: 22px }
   .hud-task small { font-size: 12px }
   .hud-place { font-size: 14px }
-  .top-readout { font-size: 14px; gap: 10px }
+  .top-readout { font-size: 14px; --clock-gap: 10px }
 }
 @container (max-height: 596px) and (orientation: landscape) {
   #hud { --gap: 13px; --radar: 102px; --radar-stroke: 3px; --tool-size: 36px; --tool-gap: 6px }
@@ -302,7 +383,7 @@
   #task b { font-size: 18px }
   .hud-task small { font-size: 11px }
   .hud-tools { flex-direction: column; align-items: flex-end }
-  .top-readout { height: 31px; padding: 0 9px; gap: 7px; font-size: 12px; justify-content: center }
+  .top-readout { height: 34px; padding: 0 9px; --clock-gap: 7px; font-size: 12px; justify-content: center }
   .top-readout span svg { width: 14px; height: 14px }
   .top-readout > span, #clock { gap: 4px }
   #lower-left { bottom: auto; top: calc(var(--safe-t) + 102px); gap: 7px }

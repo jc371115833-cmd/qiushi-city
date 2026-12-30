@@ -1,3 +1,4 @@
+import { cover, saveCard } from './postcard.js'
 import { createTaskDialog } from '../tasks/dialog'
 import { createTracker } from '../hud/directions'
 import { openSlot } from '../../platform/storage.ts'
@@ -35,7 +36,7 @@ function flowerMarker(scene, surfaceHeight) {
 }
 
 export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceHeight, campus, activity }) {
-  const { createPassport, cover, saveCard, poem } = activity
+  const { createPassport, journal } = activity
   const key = campus.id + '.adventure.1'
   const slot = openSlot(key)
   const passport = createPassport(
@@ -52,7 +53,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   hub.dataset.bindingTitle = story.name
   const track = createTracker(hub)
   const { board, page, show: present, render } =
-    createTaskDialog('adventureBoard', 'adventureTitle', poem ? 'poetry' : 'lakeside')
+    createTaskDialog('adventureBoard', 'adventureTitle', journal.theme)
   const count = () => state.best.filter(Boolean).length
   let stopGame,
     lastPos,
@@ -108,8 +109,8 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     const goal = passport.goal
     const collected = count() === route.length
     const items = route.map(({ label }, i) => ({
-      id: String(i), title: story.pieces[i], subtitle: label, icon: poem ? 'book' : 'wave',
-      color: poem ? '#ffcc75' : '#70e1bf', active: i === state.next, complete: !!state.best[i],
+      id: String(i), title: story.pieces[i], subtitle: label, icon: journal.icon,
+      color: journal.color, active: i === state.next, complete: !!state.best[i],
     }))
     const steps = route.map(({ label }, i) => ({
       label: label + ' · ' + story.pieces[i], complete: !!state.best[i],
@@ -137,7 +138,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
         item: { ...items[index], title: story.title },
         category: story.game,
         byline: `第 ${index + 1} 站 · ${steps[index].label}`,
-        art: cover(poem),
+        art: cover(journal),
         quote: state.best[index] ? story.notes[index] : (invited ? '欢迎来' + campus.name + '！' : '') + story.intro,
         instructions, actions, steps, current: goal ? state.next : undefined,
         facts: `<span>${icon('medal', 16)}${steps[index].note ?? '完成本站收集「' + story.pieces[index] + '」'}</span>`,
@@ -160,7 +161,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       show(practice ? '练习完成' : done ? '手记集齐' : '收录 · ' + story.pieces[level], label)
       page.innerHTML = `
         <div class="storyCover result">
-          ${cover(poem)}
+          ${cover(journal)}
           <h3>${points} 分</h3><p>${practice ? '练习最佳 ' + state.practice + ' 分' : story.notes[level]}</p>
         </div>
         ${practice ? '' : stamps()}
@@ -188,7 +189,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       case 'close':
         return board.close()
       case 'card':
-        return saveCard(poem, passport).catch(() => {
+        return saveCard(journal, passport).catch(() => {
           button.textContent = '保存失败，重试'
         })
       case 'journal':

@@ -68,7 +68,6 @@ playRoaming({
   id: 'zhoushan', name: islandMap.name, map: islandMap, data, stops, nearbyStop,
   mapData: import.meta.env.DEV ? '/areas/zhoushan/src/osm.json' : '../zhoushan-osm-odbl.json',
   permitted: (x, z) => islandLand(data, x, z),
-  anchors: { gate: 0, dock: 3, tower: 2 },
   extra: [{ key: 'pool', label: '圆池馆', kind: 'round' }],
   roomModel, views, build, prepare: loadLighthouse, createPaddler, far: 2700,
   findStart: islandStart, afterStart,

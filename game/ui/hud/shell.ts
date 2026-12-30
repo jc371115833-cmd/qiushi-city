@@ -1,5 +1,6 @@
 import { phaseAt, phaseIcon } from '../../engine/daylight'
 import { icon } from '../icons'
+import { toolbarMarkup, type ToolbarOptions } from './toolbar'
 import './shell.css'
 import './touch.css'
 
@@ -18,7 +19,7 @@ interface HudSlots {
   drive: string
   stick: string
   actions: string
-  shortcuts: string
+  toolbar: ToolbarOptions
 }
 
 export function hudShell(slots: HudSlots) {
@@ -39,7 +40,7 @@ export function hudShell(slots: HudSlots) {
         <button class="tool" ${slots.photo} title="拍照 P" aria-label="拍照 P">${icon('camera')}</button>
         <button class="tool" ${slots.pause} title="暂停 Esc" aria-label="暂停 Esc">${icon('pause')}</button>
       </div>
-      <nav id="touch-bar" class="tools" aria-label="快捷操作">${slots.shortcuts}</nav>
+      ${toolbarMarkup(slots.toolbar)}
     </header>
     <div id="approach" aria-hidden="true" hidden></div>
     ${slots.scene}
@@ -57,6 +58,14 @@ export function hudShell(slots: HudSlots) {
       ${slots.stick}
       <div id="actions">${slots.actions}</div>
     </div>`
+}
+
+/** Give first-time players the same gestures on physical and CSS-rotated screens. */
+export function movementTip(touch: boolean, options?: {arrowWalk?: boolean; mouseLook?: boolean}) {
+  if (touch) return '<span class="hud-gesture">左手摇杆移动 · 右手拖动转视角</span>'
+  const keyboard = options?.arrowWalk !== false ? ' 或方向键' : ''
+  const pointer = options?.mouseLook !== false ? '移动鼠标' : '拖动'
+  return '<kbd>W A S D</kbd>' + keyboard + ' 移动 · ' + pointer + '转视角'
 }
 
 /** Keep the speed value and gear as individual nodes for live updates. */

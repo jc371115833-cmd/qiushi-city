@@ -10,10 +10,13 @@ import { anchorNames, consumeArrival, depart, travelURL, stops as travelStops } 
 import { cuts, measurements, preset, profileKey, shapeGroups } from '../../../platform/identity.ts'
 import { daytimeName, worldEnglish } from '../../../ui/worldEnglish.ts'
 import { openSlot } from '../../../platform/storage.ts'
-import { createPassport } from '../src/gameRules.js'
+import { activityCheckpoints, createPassport } from '../src/gameRules.js'
+import { kiteRecords, launches } from '../src/kiteRules.js'
+import { walkJournal } from '../src/walkRules.js'
 import { gameKey } from '../../../platform/gameKeys.ts'
 import { keyHints, language, wardrobeName } from '../src/language.js'
-import { anchors, campus, stops } from '../src/locations.js'
+import { campus, stops, nearbyStop } from '../src/locations.js'
+import { campuses, campusName, landingIndex } from '../../../gameplay/campuses.ts'
 
 const journalKey = 'yiwu.adventure.1'
 const anchorKey = 'yiwu.explorer.3'
@@ -29,11 +32,14 @@ function memory(initial = {}) {
 
 test('四个旅行落点与实景导览同名，保留原迎新入口，消费旅行参数不影响其他查询或书签', () => {
   const names = anchorNames('yiwu')
-  assert.deepEqual(Object.keys(anchors),Object.keys(names))
+  assert.equal(campusName('yiwu'), '义乌')
+  assert.deepEqual(Object.keys(names), ['gate','hall','library','tower'])
+  assert.equal(landingIndex('yiwu', 'unknown'), 0)
+  for (const [index, [, x, z]] of stops.entries()) assert.equal(nearbyStop(x, z), index)
   const base = 'https://game.example/areas/yuquan/'
   const to = { area:'yiwu', name:campus.name, href:'../yiwu/?time=dusk#tour' }
   for (const [id, label] of Object.entries(names)) {
-    const stop = stops[anchors[id]]
+    const stop = stops[landingIndex('yiwu', id)]
     assert.equal(stop[0], label)
     assert.equal(stop[6], id === 'gate' ? 'welcome' : id)
     assert.ok(campus.permitted(stop[1],stop[2]))
@@ -211,16 +217,54 @@ test('旅行前偶发读取失败不会新建空护照，也不改写未经游�
   }
 })
 
+test('标题与漫游共用护照、同行和风筝的重试，标题预览不创建任何活动存档', () => {
+  const walkKey = 'yiwu.walks.1', kiteKey = 'yiwu.kites.1'
+  for (const mode of ['titleCheckpoint','checkpoint']) {
+    const { get, save, read } = memory()
+    const writable = new Set()
+    const slot = key => openSlot(key,get,(k,value)=>writable.has(k) && save(k,value))
+    const passport = createPassport(campus,slot(journalKey))
+    const walks = walkJournal(slot(walkKey))
+    const kites = kiteRecords(slot(kiteKey))
+    const checkpoints = activityCheckpoints(passport,walks,kites)
+    const check = checkpoints[mode]
+    assert.equal(check(),'ok')
+    assert.deepEqual([journalKey,walkKey,kiteKey].map(get),[null,null,null])
+
+    assert.equal(passport.toggleLanguage(),false)
+    assert.equal(walks.record('hall',1,false),'blocked')
+    assert.equal(kites.finish({course:launches[0],phase:'finished',points:80}),'blocked')
+    assert.equal(check(),'blocked')
+    writable.add(journalKey)
+    assert.equal(check(),'blocked')
+    assert.equal(read(journalKey).language,'en')
+    writable.add(walkKey)
+    assert.equal(check(),'blocked')
+    assert.deepEqual(read(walkKey).pending,{hall:1})
+    writable.add(kiteKey)
+    assert.equal(check(),'ok')
+    assert.equal(read(kiteKey).bridge,80)
+
+    // A read-only preview must not lock a visitor out of the campus picker.
+    save(journalKey,JSON.stringify({language:'zh',next:1}))
+    assert.equal(checkpoints.titleCheckpoint(),'ok')
+    assert.equal(checkpoints.checkpoint(),'changed')
+    assert.deepEqual(read(journalKey),{language:'zh',next:1})
+  }
+})
+
 test('标题换语言时读取暂时失败，换校前重试原来未写入的选择', () => {
   const { get, save, read } = memory()
   let readable = true
   const passport = createPassport(campus, openSlot(journalKey, key => readable ? get(key) : undefined, save))
+  assert.equal(passport.titleCheckpoint(), 'ok')
+  assert.equal(get(journalKey), null)
   readable = false
   assert.equal(passport.toggleLanguage(), false)
-  assert.equal(passport.checkpoint(), 'blocked')
+  assert.equal(passport.titleCheckpoint(), 'blocked')
   assert.equal(get(journalKey), null)
   readable = true
-  assert.equal(passport.checkpoint(), 'ok')
+  assert.equal(passport.titleCheckpoint(), 'ok')
   assert.equal(read(journalKey).language, 'en')
 })
 
@@ -272,6 +316,7 @@ test('两套键位的指南、标题和 HUD 跟随偏好，英文包含四张面
 
 test('共享手册的控制、旅行、车库、角色和接力名称可切换英文，原有英文车名不变', () => {
   const labels = [
+    ...campuses.map(area => campusName(area.id)),
     ...Object.values(travelStops).flatMap(area => Object.values(area)),
     ...Object.values(vehicles),
     ...relay.flatMap(stage => [stage.title, stage.goal]),

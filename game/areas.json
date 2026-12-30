@@ -2,12 +2,79 @@
   "default": "yuquan",
   "offline": "yuquan",
   "published": [
-    { "id": "yuquan", "name": "玉泉校区" },
-    { "id": "zhoushan", "name": "舟山校区" },
-    { "id": "xixi", "name": "西溪校区" },
-    { "id": "huajiachi", "name": "华家池校区" },
-    { "id": "zhijiang", "name": "之江校区" },
-    { "id": "yiwu", "name": "一带一路国际医学院" },
-    { "id": "haining", "name": "海宁国际校区" }
+    {
+      "id": "yuquan", "name": "玉泉校区", "city": "杭州",
+      "anchors": [
+        {"id": "gate", "name": "正大门", "index": 0},
+        {"id": "library", "name": "图书馆", "index": 4},
+        {"id": "stadium", "name": "田径场", "index": 8}
+      ],
+      "dispatch": true,
+      "vehicles": ["bike", "scooter", "board", "shuttle", "coupe", "van"],
+      "unlocks": [{"id": "patrol", "job": "escape"}, {"id": "fork", "job": "cargo"}]
+    },
+    {
+      "id": "zhoushan", "name": "舟山校区", "city": "舟山",
+      "anchors": [
+        {"id": "gate", "name": "南门广场", "index": 0},
+        {"id": "dock", "name": "皮划艇码头", "index": 3},
+        {"id": "tower", "name": "启真塔", "index": 2}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga", "kayak"]
+    },
+    {
+      "id": "xixi", "name": "西溪校区", "city": "杭州",
+      "anchors": [
+        {"id": "gate", "name": "西溪南门", "index": 0},
+        {"id": "light", "name": "世纪之光", "index": 1},
+        {"id": "library", "name": "图书馆北楼", "index": 9}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+    },
+    {
+      "id": "huajiachi", "name": "华家池校区", "city": "杭州",
+      "anchors": [
+        {"id": "gate", "name": "西门 · 凯旋路", "index": 0},
+        {"id": "garden", "name": "植物园", "index": 1},
+        {"id": "island", "name": "和平岛", "index": 5}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+    },
+    {
+      "id": "zhijiang", "name": "之江校区", "city": "杭州",
+      "anchors": [
+        {"id": "gate", "name": "之江正门", "index": 1},
+        {"id": "clock", "name": "钟楼", "index": 0},
+        {"id": "library", "name": "之江图书馆", "index": 6},
+        {"id": "bridge", "name": "情人桥", "index": 7}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike", "bus"]
+    },
+    {
+      "id": "yiwu", "name": "一带一路国际医学院", "shortName": "义乌", "city": "义乌",
+      "anchors": [
+        {"id": "gate", "name": "国际迎新广场", "index": 0},
+        {"id": "hall", "name": "国际馆", "index": 1},
+        {"id": "library", "name": "图书馆", "index": 2},
+        {"id": "tower", "name": "科研楼 C", "index": 3}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike", "m4", "veloce", "fulmine", "brezza", "ombra", "lunga"]
+    },
+    {
+      "id": "haining", "name": "海宁国际校区", "shortName": "海宁", "city": "嘉兴",
+      "anchors": [
+        {"id": "gate", "name": "南门", "index": 0},
+        {"id": "bridge", "name": "启尔桥", "index": 1},
+        {"id": "clock", "name": "钟楼", "index": 2},
+        {"id": "college", "name": "惟学书院", "index": 3}
+      ],
+      "dispatch": false,
+      "vehicles": ["bike"]
+    }
   ]
 }

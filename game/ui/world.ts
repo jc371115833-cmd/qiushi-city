@@ -1,8 +1,9 @@
+import {campusName,campusInfo,campuses} from '../gameplay/campuses'
 import {gameKey} from '../platform/gameKeys'
 import {asset} from '../assets/catalog.js'
 import {faces,looks,portraitPath} from '../engine/avatar/wardrobe.js'
-import {controlHelp,keyAction,keyLabel,setControlScheme,skipShortcut,type GameAction} from '../engine/controls'
-import {availableVehicles,honours,notebooks,relay,relayProgress,seaJobs,seaScore,vehicles,windAndLeaves,windStops,yuquanCount} from '../gameplay/journey'
+import {controlHelp,keyAction,keyLabel,skipShortcut,type GameAction} from '../engine/controls'
+import {availableVehicles,honours,journeySummary,relay,relayProgress,vehicles,windAndLeaves,windStops} from '../gameplay/journey'
 import {PROFILE_KEY,type Preferences,type Profile} from '../gameplay/profile'
 import {anchorNames,depart,travelURL,type Departure,type Destination,type TravelHooks} from '../gameplay/travel'
 import {openStudio} from './avatar/studio'
@@ -18,6 +19,7 @@ export type WorldTab='travel'|'character'|'journal'|'settings'|'garage'|'help'
 export interface WorldHooks extends TravelHooks {
   area:string
   profile:Profile
+  refreshFromStorage:()=>SaveStatus
   english?:()=>boolean
   root?:HTMLElement
   playing?:()=>boolean
@@ -40,10 +42,10 @@ export interface WorldMenu {
   open(tab?:WorldTab):void
   restore():void
   prompt():void
+  checkpoint():SaveStatus
   destroy():void
 }
 
-const names:Readonly<Record<string,string>>={yuquan:'玉泉',zhoushan:'舟山',xixi:'西溪',huajiachi:'华家池',zhijiang:'之江',yiwu:'义乌',haining:'海宁'}
 const tabs:Record<WorldTab,string>={travel:'旅行',character:'角色',journal:'履历',garage:'车库',settings:'设置',help:'帮助'}
 const commands:Record<WorldTab,GameAction>={
   travel:'travel',character:'character',journal:'missions',garage:'garage',settings:'weather',help:'how',
@@ -85,7 +87,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   const english=()=>!!hooks.english?.()
   const tr=(text:string,en?:string)=>english()?en??worldEnglish(text):text
   const {element,button,row,heading,note}=menuElements(tr)
-  const areaName=(id:string)=>tr(Object.hasOwn(names,id)?names[id]:id)
+  const areaName=(id:string)=>tr(campusName(id))
   const destinationName=(d:Destination)=>d.area==='yiwu'?tr('义乌 · 国际医学院','Yiwu · ISM'):tr(d.name)
   const root=hooks.root??document.querySelector<HTMLElement>('#viewport,#stage')??document.body
   const links=destinations()
@@ -116,10 +118,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     message.textContent=tr(text)
     message.classList.toggle('qw-warning',error)
   }
-  const sync=profile.onChange(()=>{
-    setControlScheme(profile.state.keys)
-    hooks.apply?.()
-  })
+  const sync=profile.onChange(()=>hooks.apply?.())
   function changed(event:StorageEvent){
     if(album?.changed(event.key)&&event.key!==null){
       if(panel.open&&postOpen&&!pending)render()
@@ -132,7 +131,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       deferredSync=true
       return
     }
-    const status=profile.refresh()
+    const status=hooks.refreshFromStorage()
     if(panel.open&&!pending)render()
     if(panel.open&&status!=='ok')feedback(status)
   }
@@ -164,7 +163,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     panel.close()
     if(deferredSync){
       deferredSync=false
-      profile.refresh()
+      hooks.refreshFromStorage()
     }
     hooks.pause?.(false)
     last?.focus({preventScroll:true})
@@ -184,6 +183,10 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     play:hooks.tasks?()=>{close();hooks.tasks?.()}:undefined,
     open:()=>{postOpen=true;render()},back:backOrClose,go:plan,notify,
   })
+  // Title links and in-game journeys must protect the same puzzle progress.
+  function checkpoint():SaveStatus{
+    return album?.checkpoint()??'ok'
+  }
   function local(label:string,run:()=>void){
     return button(label,()=>{close();run()},'qw-link')
   }
@@ -236,7 +239,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       }catch{return notify(notes.unavailable,true)}
       go.disabled=true
       const outcome=depart(hooks,()=>{
-        const saved=album?.checkpoint()??'ok'
+        const saved=checkpoint()
         return saved==='ok'?profile.save():saved
       },abandon,()=>location.assign(href))
       if(outcome==='ok')return
@@ -455,31 +458,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       card.append(heading(areaName(id)),note(detail))
       list.append(card)
     }
-    const count=(id:string)=>j.collections.filter(label=>label.startsWith(id+'.')).length
-    display('yuquan',[
-      yuquanCount(j)+tr(' 项委托',' missions'),(j.scores['yuquan.score']??0)+tr(' 灵感',' inspiration'),
-      count('yuquan.seals')+tr(' 枚纪念章',' stamps'),count('yuquan.photos')+tr(' 张照片',' photos'),count('yuquan.cats')+tr(' 只猫',' cats'),
-    ].join(' · '))
-    const races=[...seaJobs,{id:'paddle',name:'自由计时'}].flatMap(({id,name})=>{
-      const t=j.times['zhoushan.'+id]
-      return t?[tr(name)+' '+t.toFixed(2)+tr(' 秒',' s')]:[]
-    })
-    display('zhoushan',[seaScore(j)+tr(' 积分',' points'),...races].join(' · '))
-    const best=j.times['zhijiang.ascent']
-    const mountain=[
-      j.collections.includes('zhijiang.chime')?tr('已敲钟','Bell rung'):tr('待校时','Clocks to set'),
-      tr('复拍 ','Photos ')+count('zhijiang.photos')+'/6',tr('速写 ','Sketches ')+count('zhijiang.sketches')+'/5',
-      tr('叶拓 ','Leaf prints ')+count('zhijiang.leaves')+'/2',
-      tr('藏书票 ','Bookplates ')+count('zhijiang.prints')+'/3',tr('放映筹备 ','Film tasks ')+count('zhijiang.clips')+'/5',
-    ]
-    if(best)mountain.push(tr('骑行 ','Ride ')+best.toFixed(2)+tr(' 秒',' s'))
-    const titles:Record<string,string>={xixi:tr('拾遗','Poetry'),huajiachi:tr('寻荷','Lotus'),yiwu:tr('交流护照','Passport'),haining:tr('书院灯影','College Lights')}
-    display('zhijiang',mountain.join(' · '))
-    for(const [id,stations] of Object.entries(notebooks)){
-      const results=stations.map(s=>j.scores[id+'.'+s]??0)
-      const letters=id==='yiwu'?' · '+tr('回信 ','Replies ')+count('yiwu.reply')+'/3 · '+tr('风筝 ','Kites ')+count('yiwu.kite')+'/3':''
-      display(id,titles[id]+' '+results.filter(Boolean).length+' / 3'+tr(' 站 · 各站最高 ',' stops · Best ')+results.join(' / ')+tr(' 分','')+letters)
-    }
+    for(const campus of campuses)display(campus.id,journeySummary(campus.id,j,tr))
     const awards=honours(j)
     body.append(list,heading('旅途成就'),note(awards.map(id=>tr(id)).join(' · ')||'继续漫游，收集你的第一枚成就。'))
   }
@@ -498,7 +477,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         const entry=element('div','qw-vehicle')
         const seen=j.rides.includes(id)
         const detail=element('div')
-        const where=id==='kayak'?'码头上艇':area==='yuquan'?'可叫车':'可借用'
+        const where=id==='kayak'?'码头上艇':campusInfo(area).dispatch?'可叫车':'可借用'
         detail.append(element('strong','',vehicleName(id)),element('small','',seen?'✓ 已试驾':where))
         entry.append(vehicleMark(id),detail)
         fleet.append(entry)
@@ -512,11 +491,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     function update(patch:Partial<Preferences>){
       const index=Array.from(body.querySelectorAll('button,input')).findIndex(n=>n===document.activeElement)
       const status=profile.update(patch,p)
-      const refreshed=status==='changed'&&profile.refresh()==='ok'
-      if(status!=='changed'){
-        setControlScheme(profile.state.keys)
-        hooks.apply?.()
-      }
+      const refreshed=status==='changed'&&hooks.refreshFromStorage()==='ok'
+      if(status!=='changed')hooks.apply?.()
       const scroll=body.scrollTop
       render()
       body.scrollTop=scroll
@@ -648,7 +624,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   panel.addEventListener('keyup',e=>e.stopPropagation())
   panel.addEventListener('click',e=>{if(e.target===panel)backOrClose()})
   return {
-    open,restore,get active(){return panel.open},
+    open,restore,checkpoint,get active(){return panel.open},
     prompt(){if(profile.needsChoice&&!panel.open){prompt=true;open('character')}},
     destroy(){
       prompt=false

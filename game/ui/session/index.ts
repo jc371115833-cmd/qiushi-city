@@ -1,0 +1,68 @@
+import { landingIndex } from '../../gameplay/campuses'
+import { consumeArrival } from '../../gameplay/travel'
+import { guardHomeTravel, rememberArea } from '../menu/home'
+import { createWorldMenu, type WorldHooks, type WorldTab } from '../world'
+import { createPlay, type PlayHooks } from './play'
+
+interface CampusHooks extends PlayHooks {
+  area: string
+  silence?(paused: boolean): void
+  world: Pick<WorldHooks, 'blocked' | 'abandon' | 'map' | 'garage' | 'tasks' | 'settings' | 'help' | 'recallKey' | 'anchor' | 'explore' | 'english' | 'applyPortrait'>
+}
+
+/** Bind the world's shared actions once. Only the destination scene can place
+ * the player, interpret a local activity or release its own vehicles. */
+export function createSession(hooks: CampusHooks) {
+  const {area, profile} = hooks
+  const play = createPlay(hooks)
+  const menu = createWorldMenu({
+    ...hooks.world, area, profile, playing: play.playing,
+    apply: () => play.apply(true),
+    refreshFromStorage: play.refreshFromStorage,
+    pause(open) {
+      play.pause(open)
+      hooks.silence?.(open)
+    },
+    save: play.checkpoint,
+    leave: () => play.leave(true),
+  })
+
+  guardHomeTravel(() => {
+    const local = play.checkpointTitle()
+    return local === 'ok' ? menu.checkpoint() : local
+  })
+
+  function open(tab: WorldTab) {
+    play.stage()
+    menu.open(tab)
+  }
+
+  function enter(landscape = true) {
+    if (!play.enter(landscape)) return false
+    rememberArea(area)
+    // Let direct links finish mounting a vehicle before opening the legacy
+    // outfit picker. A dialog would otherwise veto that first mount.
+    queueMicrotask(() => { if (play.playing()) menu.prompt() })
+    return true
+  }
+
+  // An embedded browser can refuse replaceState. Consume the URL only once
+  // so the next game still honours the spawn chosen on the title screen.
+  let checkedArrival = false
+  function arrival(fallback?: string) {
+    const anchor = (checkedArrival ? null : consumeArrival(area)) ?? fallback
+    checkedArrival = true
+    return anchor ? landingIndex(area, anchor) : null
+  }
+
+  function restore() {
+    // Never show an old departure confirmation after navigating back.
+    play.restore()
+    menu.restore()
+  }
+
+  return {
+    menu, open, enter, arrival, restore, playing: play.playing, apply: play.apply,
+    pause: play.pause, confirmExit: play.confirmExit, leave: play.leave, suspend: play.suspend,
+  }
+}

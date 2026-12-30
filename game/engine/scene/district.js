@@ -19,14 +19,14 @@ function facades({ points }) {
   return edges.filter((e) => e.width > 0.05).sort((a, b) => b.width - a.width)
 }
 
-function useFor(name, id) {
+function useFor(name, classroom) {
   if (/图书馆(?!裙)/.test(name)) return 'reading'
   if (/食堂/.test(name)) return 'canteen'
   if (/宾馆/.test(name)) return 'hotel'
   if (/医院/.test(name)) return 'medical'
   if (/体育馆/.test(name)) return 'sport'
   if (/行政楼/.test(name)) return 'office'
-  if (/教学楼|艺术楼|培训楼|大楼|科技馆/.test(name)) return id === 'xixi' ? 'humanities' : 'agriculture'
+  if (/教学楼|艺术楼|培训楼|大楼|科技馆/.test(name)) return classroom
 }
 
 // The shared first-floor kit needs a 21.2 m wide hall, two rooms and
@@ -53,23 +53,21 @@ export function buildDistrict(kit, scene, campus) {
   const { box, roof, glass, brick, stone, obstacle } = kit
   const entries = []
   const cap = new T.MeshLambertMaterial({ color: 0x868985, side: T.DoubleSide })
-  const xixi = campus.id === 'xixi'
+  const { architecture } = campus
   for (const b of campus.data.buildings) {
     if (b.custom) continue
     const edges = facades(b)
     const floors = Math.max(1, Math.min(16, b.floors || 4))
-    const kind = useFor(b.name, campus.id)
+    const kind = useFor(b.name, architecture.classroom)
     const door = kind && edges.find((e) => fits(e, b, campus))
     const library = kind === 'reading'
     const residential = !b.name || /宿舍|名苑|宾馆/.test(b.name)
-    const old = !library && floors <= 6 && (xixi ? !residential || rand() < 0.3 : rand() < 0.22)
+    const old = !library && floors <= 6 && architecture.oldFacade(residential, rand)
     const height = library ? 4.08 : residential ? 3.22 : 3.63
     const h = 4.2 + (floors - 1) * height
     const wall = old ? brick : stone
     const tint = old
-      ? xixi
-        ? 0xffe4d5
-        : 0xe6bead
+      ? architecture.brickTint
       : [0xfff4da, 0xfbf1dd, 0xe9e4db, 0xe5ddd1, 0xf7edda][Math.floor(rand() * 5)]
     const band = old ? 0xd4c8b0 : 0xdddacf
     const frame = old ? 0x665646 : 0x546066
@@ -149,8 +147,7 @@ export function buildDistrict(kit, scene, campus) {
       }
       if (library && e === door && floors > 1) {
         const high = h - 4.2
-        const mullion = xixi ? 0x695746 : 0x275049
-        const stonework = xixi ? 0xdfccb0 : 0xe6e4d9
+        const { mullion, stonework } = architecture
         for (let j = -3; j <= 3; j++) {
           part(j * 1.6, 4.2 + high / 2, 0.59, 1.59, high, 0.16, glass)
           for (const s of [-1, 1]) part(j * 1.6 + s * 0.78, 4.2 + high / 2, 0.71, 0.052, high, 0.1, mullion)
@@ -175,7 +172,7 @@ export function buildDistrict(kit, scene, campus) {
         // Mount the lettering at the lip of the canopy so it is legible from the path.
         const offset = e === door ? 3.65 : 0.53
         const y = e === door ? 4.59 : 4.78
-        const plate = old ? 0x654237 : library && !xixi ? 0x20463a : 0x244b51
+        const plate = old ? 0x654237 : library ? architecture.libraryPlate : 0x244b51
         part(0, y, offset, width, 1.25, 0.22, plate)
         for (const s of [-1, 1]) part(0, y + s * 0.58, offset + 0.114, width, 0.044, 0.025, 0xe2c895)
         const [X, Z] = at(0, offset + 0.13)

@@ -3,13 +3,13 @@ import type {Object3D,PerspectiveCamera} from 'three'
 import {keyAction,skipShortcut} from '../../engine/controls'
 import {scenePointers} from '../../engine/controls/pointer'
 import {frameCamera,type PhotoStop} from '../../engine/camera/roaming'
+import {campusName} from '../../gameplay/campuses'
 import type {Profile} from '../../gameplay/profile'
 import {PhotoView,photoMarkup} from './view'
 import {clearOnTurn} from '../rotation'
 
 interface RoamingPhoto {
   area:string
-  campus?:string
   campusEn?:string
   english?:()=>boolean
   landmarkName?:(name:string)=>string
@@ -27,9 +27,9 @@ interface RoamingPhoto {
 
 export function createRoamingPhoto({
   area,canvas,camera,hud,actor,mode,portrait,stops,profile,clear,notify,
-  campus:region,campusEn,english=()=>false,landmarkName=name=>name,
+  campusEn,english=()=>false,landmarkName=name=>name,
 }:RoamingPhoto){
-  const home=region??document.getElementById('start')!.dataset.campus!
+  const home=campusName(area)
   const campus=()=>english()&&campusEn?campusEn:home
   const place=document.getElementById('place')!,clock=document.getElementById('clock')!
   document.getElementById('stage')!.insertAdjacentHTML('beforeend',photoMarkup(home))

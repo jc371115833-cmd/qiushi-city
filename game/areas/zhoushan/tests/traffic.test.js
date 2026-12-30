@@ -11,6 +11,7 @@ import { northPoint } from '../src/northGate.js'
 import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
+import { grade, B1 } from '../src/garage.js'
 import { gearFor, tune, steeringLimit } from '../../../engine/vehicles/drivetrain.js'
 
 const data = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
@@ -138,6 +139,50 @@ test('找车列表前六辆为 M4 和五台超跑，可进驾驶舱、转向，�
     assert(!root.children[0].visible && root.children[1].visible)
     assert(cars.exit(car))
   }
+})
+
+test('独立车模与批量绘制的车身顺坡倾斜，南门首车保留接驳路面高度', () => {
+  const { cars, scene } = setup()
+  const [m4, exotic] = cars.cars
+  const suv = cars.cars.find((car) => car.type === 'suv' && !car.body.autonomous)
+  assert.deepEqual(m4.spawn, { x: -7.15, z: 316.1 })
+  for (const [i, car] of [m4, exotic, suv].entries()) {
+    Object.assign(car.body, { x: 157 + i * 3, z: 258, rot: 0 })
+  }
+  cars.update(0, null, null)
+  for (const [car, name] of [[m4, 'M4'], [exotic, exotic.type]]) {
+    const mesh = scene.getObjectByName('traffic/' + name)
+    assert.equal(mesh.position.y, ground(car.body.x, 258))
+    assert.equal(mesh.rotation.x, -grade(car.body.x, 258))
+  }
+  const matrix = new Matrix4()
+  const position = new Vector3()
+  for (let i = 0; i < suv.mesh.count; i++) {
+    suv.mesh.getMatrixAt(i, matrix)
+    position.setFromMatrixPosition(matrix)
+    if (position.x === suv.body.x && position.z === 258) break
+  }
+  assert.ok(position.distanceTo(new Vector3(suv.body.x, ground(suv.body.x, 258), 258)) < 1e-6)
+  const forward = new Vector3(0, 0, 1).transformDirection(matrix)
+  assert.ok(Math.abs(forward.y - Math.sin(grade(suv.body.x, 258))) < 1e-6)
+  Object.assign(m4.body, { x: 0, z: 326.5 })
+  cars.update(0, null, null)
+  assert.equal(m4.position.y, 0.039)
+})
+
+test('地下车位的下车探针沿用本车楼层，地面行人与车位只阻挡地面车辆', () => {
+  const probe = { x: 142, z: 219, w: 0.94, d: 0.94, rot: 0 }
+  const people = [{ position: new Vector3(142, 0, 219) }]
+  const colliders = []
+  const { blocked } = driving({ colliders }, data, ground, [])
+  assert.equal(blocked(probe, { y: B1 }, people), false)
+  assert.equal(blocked(probe, { y: 0 }, people), true)
+  colliders.push({ ...probe, vehicle: true, y: 0 })
+  assert.equal(blocked(probe, { y: B1 }, []), false)
+  assert.equal(blocked(probe, { y: 0 }, []), true)
+  colliders[0].y = B1
+  assert.equal(blocked(probe, { y: B1 }, []), true)
+  assert.equal(blocked(probe, { y: 0 }, []), false)
 })
 
 test('各车型分档加速，高速转向保持方向，制动后可倒车', () => {

@@ -4,9 +4,12 @@ import * as T from 'three'
 import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
 import {BICYCLE,driveWheels} from '../../../engine/physics/wheels'
+import {bounds,consoleDesk,dist,galleryRails,passable} from '../src/campus'
 import {Game} from '../src/game'
 import {restore} from '../src/journal'
 import {mountainLight} from '../src/lighting'
+import {staff} from '../src/gazette'
+import {grove} from '../src/grove'
 
 const play=()=>new Game(restore(null))
 const walk={forward:1,right:0,run:false}
@@ -150,4 +153,128 @@ test('钟楼沿同一太阳轨迹逐渐入夜，写生和室内光照结束后�
   assert.equal(scene.background,maps.skies[2])
   assert.ok(sun.position.equals(evening))
   close(sun.position.distanceTo(sun.target.position),104)
+  const density=lighting.fog.density
+  lighting.update(21,false,'sun',focus,330)
+  close(lighting.fog.density,density/2)
+  lighting.update(21,false,'sun',focus,0,0)
+  // placeSun snaps the focus to the light's shadow texel grid.
+  const texel=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x
+  assert.ok(Math.abs(sun.target.position.y)<=texel/2)
+  close(lighting.fog.density,density)
+})
+
+test('就近复位只回到同层已走过的路，个人存点、骑行计时与站点互不影响',()=>{
+  const g=play()
+  assert.ok(g.mark())
+  const saved=g.journal.bookmark!
+  g.travel('market',true)
+  assert.ok(g.enter()&&g.changeFloor())
+  for(let i=0;i<28;i++)g.step(dt,walk)
+  const start={x:g.x,z:g.z}
+  const floor=g.height
+  g.recover()
+  assert.ok(dist(start,g)>0&&dist(start,g)<=1)
+  assert.equal(g.height,floor)
+  assert.ok(g.lower&&g.firstPerson)
+  assert.equal(g.speed,0)
+  assert.equal(g.journal.bookmark,saved)
+  g.startRace()
+  for(let i=0;i<33;i++)g.step(dt,dash)
+  const timing=[g.x,g.z,g.riding,g.elapsed,g.checkpoint]
+  g.recover()
+  assert.deepEqual([g.x,g.z,g.riding,g.elapsed,g.checkpoint],timing)
+  assert.equal(g.speed,0)
+  assert.equal(g.recall(),false)
+})
+
+test('航拍独立移动，镜头被约束在底图范围，退出后人物与载具无漂移',()=>{
+  const g=play()
+  g.startRace()
+  const start=[g.x,g.z,g.yaw,g.pitch,g.facing,g.riding,g.checkpoint]
+  g.view=3
+  const flight=g.flight!
+  assert.equal(dist(flight,g),0)
+  flight.turn(.5,3)
+  assert.equal(flight.pitch,-1.54)
+  flight.zoom(.0001)
+  assert.equal(flight.distance,86)
+  for(let i=0;i<420;i++)g.step(dt,dash)
+  assert.equal(flight.x,bounds.right)
+  assert.equal(flight.z,bounds.top)
+  close(g.elapsed,7)
+  assert.deepEqual([g.x,g.z,g.yaw,g.pitch,g.facing,g.riding,g.checkpoint],start)
+  g.view=1
+  g.step(dt,idle)
+  assert.equal(g.flight,undefined)
+  assert.deepEqual([g.x,g.z,g.yaw,g.pitch,g.facing,g.riding,g.checkpoint],start)
+  g.view=3
+  g.travel('library')
+  assert.equal(g.flight,undefined)
+})
+
+test('骑行中切入航拍停稳单车，计时和路标继续保留，返回时不会冲出去',()=>{
+  const g=play()
+  g.startRace()
+  for(let i=0;i<65;i++)g.step(dt,dash)
+  assert.ok(g.speed>8&&g.cycle.boost<100)
+  const {x,z,riding,elapsed,checkpoint}=g,boost=g.cycle.boost
+  g.view=3
+  for(let i=0;i<420;i++)g.step(dt,idle)
+  close(g.elapsed,elapsed+7)
+  assert.equal(g.cycle.boost,boost)
+  g.view=1
+  for(let i=0;i<60;i++)g.step(dt,idle)
+  assert.deepEqual([g.x,g.z,g.riding,g.checkpoint],[x,z,riding,checkpoint])
+  assert.equal(g.speed,0)
+  g.step(dt,walk)
+  assert.ok(g.speed>0)
+})
+
+test('航拍只停下手动接管的观光车，自动游览从原位置继续',()=>{
+  const g=play()
+  g.startTour()
+  const tour=g.tour!
+  for(let i=0;i<30;i++)g.step(dt,idle)
+  const {metres,speed}=tour
+  assert.ok(speed>0)
+  g.view=3
+  g.step(dt,dash)
+  assert.ok(tour.automatic&&!tour.stopped)
+  assert.equal(tour.metres,metres)
+  assert.equal(tour.speed,speed)
+  g.view=1
+  g.step(dt,idle)
+  assert.ok(tour.metres>metres)
+  g.step(dt,{...walk,right:.3})
+  assert.ok(!tour.automatic&&tour.speed>0)
+  const {x,z}=g
+  g.view=3
+  g.step(dt,dash)
+  g.view=2
+  g.step(dt,idle)
+  assert.equal(g.tour,tour)
+  assert.deepEqual([g.x,g.z,tour.speed,tour.steering],[x,z,0,0])
+})
+
+test('旧存点迁出桥廊、操控桌、报摊与树干时独立保留有效航拍，坏镜头不影响返回',()=>{
+  const camera={x:-83,z:66,yaw:.65,pitch:-.83,distance:150}
+  const pins=[consoleDesk,...galleryRails,...staff,...grove.map(t=>({x:t.x+.7,z:t.z}))]
+  for(const {x,z} of pins){
+    assert.ok(!passable(x,z))
+    const pin={x,z,yaw:.4,pitch:.11,view:3}
+    for(const valid of [true,false]){
+      const flight=valid?{...camera,vx:17}:{...camera,distance:-1}
+      const journal=restore(JSON.stringify({anchor:'bookcart',bookmark:{...pin,flight}}))
+      const game=new Game(journal)
+      assert.ok(game.recall())
+      assert.equal(journal.anchor,'bookcart')
+      assert.ok(passable(game.x,game.z))
+      assert.equal(game.view,3)
+      assert.deepEqual(journal.bookmark?.flight,valid?camera:undefined)
+      assert.equal(game.flight?.x,valid?camera.x:game.x)
+      assert.equal(game.flight?.z,valid?camera.z:game.z)
+      game.step(dt,idle)
+      assert.equal(game.flight?.x,valid?camera.x:game.x)
+    }
+  }
 })

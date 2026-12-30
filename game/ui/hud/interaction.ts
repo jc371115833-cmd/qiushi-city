@@ -1,16 +1,16 @@
 import { interactionChoices, type InteractionChoice } from '../../engine/controls/roaming'
 import { icon } from '../icons'
 
-function contents(choice: InteractionChoice, symbol: string) {
+function contents(choice: InteractionChoice, symbol: string, mountIcon: string) {
   const label = choice.label.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  const glyph = choice.action === 'mount' ? 'car' : symbol
+  const glyph = choice.action === 'mount' ? mountIcon : symbol
   return `<kbd>${choice.key}</kbd>${icon(glyph, 19)}<span>${label}</span>`
 }
 
 /** For an area that delegates button clicks through its scene's data-act router. */
-export function interactionMarkup(dialogue: string, vehicle: string, symbol = 'check') {
+export function interactionMarkup(dialogue: string, vehicle: string, symbol = 'check', mountIcon = 'car') {
   return interactionChoices(dialogue, vehicle).map(choice =>
-    `<button class="hud-interaction" data-act="${choice.action}">${contents(choice, symbol)}</button>`
+    `<button class="hud-interaction" data-act="${choice.action}">${contents(choice, symbol, mountIcon)}</button>`
   ).join('')
 }
 
@@ -21,7 +21,7 @@ export function interactionButtons(primary: HTMLButtonElement, interact: () => v
   const buttons = [primary, secondary]
   secondary.hidden = true
   primary.after(secondary)
-  return (dialogue: string, vehicle: string) => {
+  return (dialogue: string, vehicle: string, mountIcon = 'car') => {
     const choices = interactionChoices(dialogue, vehicle)
     buttons.forEach((button, i) => {
       const choice = choices[i]
@@ -32,7 +32,7 @@ export function interactionButtons(primary: HTMLButtonElement, interact: () => v
       }
       button.classList.add('hud-interaction')
       button.onclick = choice.action === 'mount' ? mount : interact
-      button.innerHTML = contents(choice, 'check')
+      button.innerHTML = contents(choice, 'check', mountIcon)
     })
   }
 }

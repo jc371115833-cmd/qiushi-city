@@ -9,11 +9,13 @@ import { icon } from '../icons'
 import { $, notify } from '../roaming/widgets.js'
 import { atlasView } from './atlas'
 import { separatePins } from './chart.js'
-import { MapDirectory, matches } from './directory'
+import { MapDirectory, searchRows, searchTopics, vehicleTerms } from './directory'
 import { floorPlan } from './indoor.js'
 import { MapSurface } from './surface'
+import { bg, line, routeLine, destination, player } from './render'
+import { drawMarkers, selectedMarker, vehicleMark } from './markers'
+import { radarScale, radarView, radarNames } from './radar'
 import { vehicleWaypoint } from './waypoint'
-import { bg, ink, paper, lime, line, routeLine, marker, label, selection, destination, player, miniNorth } from './render'
 
 function paths(g) {
   return (points, color, width = 0) => {
@@ -73,11 +75,18 @@ class RoamingMap extends MapSurface {
       limit: { left: x - half, right: x + half, back: z - half, front: z + half },
     })
     this.campus = campus
-    this.state = { x, z, heading: 0 }
+    this.state = { x, z, heading: 0, facing: 0, scale: radarScale(0), pursuit: false, course: null, under: false }
     this.buildings = [...data.buildings, ...(campus.footprints ?? [])]
     this.layer = mapLayer(data, campus, this.buildings)
     this.rows = []
-    this.goal = this.pin = this.selected = null
+    this.goal = this.pin = this.selected = this.preview = null
+  }
+
+  refreshNames() {
+    const { campus } = this
+    this.names = [...(campus.labels ?? []), ...this.buildings]
+      .filter(b => b.name && !(b.w < 22))
+      .map(b => ({ x: b.x, z: b.z, name: campus.buildingName?.(b.name) ?? b.name }))
   }
 
   drawLayer(g, x, z, scale) {
@@ -93,51 +102,28 @@ class RoamingMap extends MapSurface {
   drawRoute(c, pt, small = false) {
     const preview = !small && this.selected
     const trip = preview ? this.preview : this.guidance.route
-    if (trip?.complete) routeLine(c, pt, trip.ride[0], trip.ride, trip.walk, small, !!preview)
+    if (trip?.complete) routeLine(c, pt, trip.ride[0], trip.ride, trip.walk, small, !!preview,
+      this.campus.translate?.('下车步行'))
   }
 
   small(canvas) {
     const g = canvas.getContext('2d')
-    const { x, z, heading } = this.state
-    const scale = 1.07
-    g.setTransform(canvas.width / 190, 0, 0, canvas.height / 190, 0, 0)
-    g.fillStyle = bg
-    g.fillRect(0, 0, 190, 190)
-    g.save()
-    g.translate(95, 95)
-    g.rotate(-heading)
+    const { x, z, heading, facing, scale, pursuit, under } = this.state
+    const { pt, finish } = radarView(g, this.state, heading, this.frame.north, scale)
+    const target = this.goal ?? this.pin?.at
     this.drawLayer(g, x, z, scale)
-    const pt = p => [(p.x - x) * scale, (p.z - z) * scale]
-    const names = [...(this.campus.labels ?? []), ...this.buildings]
-    const used = []
-    for (const b of names) {
-      if (!b.name || b.w < 22) continue
-      const [u, v] = pt(b)
-      if (Math.hypot(u, v) > 74) continue
-      const name = this.campus.buildingName?.(b.name) ?? b.name
-      const w = Math.min(name.length * 5, 33)
-      const dx = u * Math.cos(heading) + v * Math.sin(heading)
-      const dy = v * Math.cos(heading) - u * Math.sin(heading)
-      if (Math.abs(dx) < 12 + w && Math.abs(dy) < 16) continue
-      if (used.some(t => Math.abs(dx - t.dx) < w + t.w && Math.abs(dy - t.dy) < 13)) continue
-      used.push({ dx, dy, w })
-      g.save()
-      g.translate(u, v)
-      g.rotate(heading)
-      label(g, name.length > 7 ? name.slice(0, 6) + '…' : name, 0, 0, paper, 9)
-      g.restore()
-    }
-    for (const v of this.vehicles) {
-      if (!v.body.driven && Math.hypot(v.position.x - x, v.position.z - z) < 96) {
-        marker(g, ...pt(v.position), 2, '#e0f1f7', ink, 1)
+    if (!pursuit) {
+      if (!under) radarNames(g, pt, heading, this.names, target)
+      for (const v of this.vehicles) {
+        if (v.body.driven || (v.position.y < -2) !== under) continue
+        const [u, w] = pt(v.position)
+        if (Math.hypot(u, w) < 92) vehicleMark(g, u, w, true)
       }
     }
     this.drawRoute(g, pt, true)
-    if (this.pin && !this.goal) destination(g, ...pt(this.pin.at), true)
-    if (this.goal) destination(g, ...pt(this.goal), true)
-    player(g, 0, 0, heading)
-    g.restore()
-    miniNorth(g, this.frame.north - heading)
+    if (target) destination(g, ...pt(target), true)
+    player(g, 0, 0, facing)
+    finish()
   }
 
   render() {
@@ -150,43 +136,31 @@ class RoamingMap extends MapSurface {
     c.restore()
     const [px, py] = pt(this.state)
     this.labels.avoid(px, py, 14, 11)
-    if (this.selected) {
-      const [x, y] = pt(this.selected.at)
-      this.labels.avoid(x, y, 18)
-      this.labels.avoid(x, y - 30, (this.selected.caption ?? this.selected.name).length * 7)
+    const highlight = this.selected && selectedMarker(c, this.labels, pt(this.selected.at), this.selected.caption ?? this.selected.name)
+    if (this.section === 'landmark' && k > 1.1) {
+      this.vehicles.forEach((vehicle, index) => {
+        if (vehicle.body.driven || (vehicle.position.y < -2) !== this.state.under) return
+        const [x, y] = pt(vehicle.position)
+        if (this.labels.pin(fleetRow(vehicle, index, this.campus), x, y)) vehicleMark(c, x, y)
+      })
     }
-    for (const row of this.rows) this.labels.avoid(...pt(row.at), 4, 4)
-    for (const row of this.rows) {
-      const [x, y] = pt(row.at)
-      if (x < 0 || x > this.width || y < 0 || y > this.height) continue
-      const color = row.section === 'fleet' ? '#e0f1f7' : row.section === 'building' ? lime : '#caf0ed'
-      marker(c, x, y, 4, color, ink, 1.5)
-      if (this.selected?.section === row.section && this.selected.index === row.index) continue
-      const size = k < 0.7 ? 11 : 13
-      const caption = row.caption ?? row.name
-      const w = caption.length * size / 2 + 4
-      const spot = this.labels.place(row, x, y, w)
-      if (spot) label(c, caption, spot.x, spot.y, '#e2efed', size)
-    }
+    drawMarkers(c, this.labels, this.rows, pt, k,
+      row => this.selected?.section === row.section && this.selected.index === row.index)
     this.drawRoute(c, pt)
     if (this.pin && !this.goal) destination(c, ...pt(this.pin.at))
     if (this.goal) destination(c, ...pt(this.goal))
-    player(c, px, py, this.state.heading)
-    if (this.selected) selection(c, ...pt(this.selected.at), this.selected.caption ?? this.selected.name)
+    player(c, px, py, this.state.facing)
+    highlight?.()
     finish()
   }
 
   pick(v) {
     const hit = this.labels.pick(...this.projection.project(v))
     if (hit) return this.choose(hit)
-    let nearest, distance = 20 / this.size
-    for (const row of this.rows) {
-      const d = Math.hypot(row.at.x - v.x, row.at.z - v.z)
-      if (d < distance) { distance = d; nearest = row }
-    }
     const { left, right, back, front } = this.frame.limit
     const at = { x: Math.max(left, Math.min(right, v.x)), z: Math.max(back, Math.min(front, v.z)) }
-    this.choose(nearest ?? { section: 'pin', name: this.campus.translate?.('自定义标记') ?? '自定义标记', symbol: 'pin', at })
+    const name = this.campus.translate?.('自定义标记') ?? '自定义标记'
+    this.choose({ section: 'pin', name, symbol: 'pin', at })
   }
 }
 
@@ -203,12 +177,14 @@ function symbol(name) {
   return 'pin'
 }
 
-function fleetRow(v, index) {
+function fleetRow(v, index, campus) {
   const status = v.body.driven ? '驾驶中' : v.body.fallen ? '已倒地' :
     v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
   return {
-    section: 'fleet', index, at: v.position, name: v.name, hint: status, status,
+    section: 'fleet', index, at: v.position, name: campus.vehicleName?.(v) ?? v.name,
+    hint: campus.translate?.(status) ?? status, status,
     symbol: v.bike ? 'bike' : 'car', model: v.drawExotic ? v.type : undefined,
+    terms: [vehicleTerms(v.bike, v.type), v.name, v.en].join(' '),
   }
 }
 
@@ -242,18 +218,14 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   const distance = p => Math.hypot(p.x - map.state.x, p.z - map.state.z)
   const landmarks = stops.map(([title, x, z, , y], index) => ({
     section: 'landmark', index, name: title, at: { x, z, y }, symbol: symbol(title), hint: name,
+    terms: campus.aliases?.[title],
   }))
   const buildings = campus.buildingRows ?? entries.map((e, index) => ({
     section: 'building', index, name: buildingName(e.name), at: e, symbol: 'gate',
     hint: campus.programs[e.kind].slice(0, 2).filter(Boolean).join(' · '),
     terms: (campus.entryTerms?.(e) ?? [e.name, ...campus.programs[e.kind].slice(0, 3)]).join(' '),
   }))
-  const fleet = () => vehicles.map((vehicle, i) => {
-    const row = fleetRow(vehicle, i)
-    row.name = campus.vehicleName?.(vehicle) ?? row.name
-    row.hint = translate(row.hint)
-    return row
-  })
+  const fleet = () => vehicles.map((vehicle, i) => fleetRow(vehicle, i, campus))
   function transfer(row, porch = false) {
     if (row.reference) return
     // The pursuit guard runs in the capture phase. Only approved quick
@@ -264,25 +236,27 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     if (row.section === 'landmark') jump(row.index)
     if (row.section === 'building') visit(entries[row.index], porch ? 'outside' : 'inside')
   }
+  // Topic membership uses canonical place names even when entering in English.
+  // The same row objects later receive localized names and room hints.
+  const topics = searchTopics([...landmarks, ...buildings])
   const directory = new MapDirectory({
     rooms: true, translate,
-    groups: ['全部', '地点', '楼宇', '载具'],
+    groups: ['全部', '地点', '楼宇', '载具', ...topics.keys()],
     matchesEntry: campus.matchesEntry,
     position: () => map.state,
     search(query, group) {
-      const rows = []
+      const rows = [...(topics.get(group) ?? [])]
       if (group === '全部' || group === '地点') rows.push(...landmarks)
       if (group === '全部' || group === '楼宇') rows.push(...buildings)
       if (group === '载具' || (group === '全部' && query)) rows.push(...fleet())
-      return rows.filter(row => row.section === 'building' && campus.matchesEntry
-        ? campus.matchesEntry(row, query)
-        : matches(row, query))
+      return !query && group === '全部' ? rows : searchRows(rows, query, map.state, campus.matchesEntry)
     },
     list: (section, query = '') => section === 'building'
       ? campus.buildingRows && !query.trim() ? buildings.filter(row => !row.reference) : buildings
       : section === 'fleet' ? fleet() : landmarks,
     choose: row => map.choose(row, true),
     changed(section, rows) {
+      map.section = section
       campus.onRows?.(section, rows)
       map.rows = rows
       map.selected = map.preview = null
@@ -314,16 +288,17 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     return { x, z, y, label }
   }
   // The local programme may update its score while the atlas is closed.
-  function refreshLabels() {
+  function refreshLandmarks() {
     if (campus.landmarkLabels) landmarks.forEach((row, i) => {
       Object.assign(row, campus.landmarkLabels(stops[i], i))
     })
   }
   // A change of language updates the current journey without rebuilding the
   // map, replacing its controls, or moving an existing pin.
-  campus.bindLabels?.(atlas, () => {
+  function refreshLabels() {
     last = ''
-    refreshLabels()
+    map.refreshNames()
+    refreshLandmarks()
     if (!campus.buildingRows) buildings.forEach((row, i) => {
       row.name = buildingName(entries[i].name)
       row.hint = campus.programs[entries[i].kind].slice(0, 2).filter(Boolean).join(' · ')
@@ -337,7 +312,10 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
       guide.set(map.pin.at)
       present()
     }
-  })
+  }
+  if (campus.bindLabels) campus.bindLabels(atlas, refreshLabels)
+  else refreshLabels()
+
   function details() {
     const row = map.selected
     const target = row ? map.arrival : guide.target
@@ -382,13 +360,12 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
     map.selected = row
     map.arrival = arrival(row)
     map.preview = guide.preview(journey(map.state.heading), map.arrival)
-    if (zoom && map.preview.complete && lengthOf(map.preview.path) > 20) fitTrip()
-    else if (zoom) map.focus(row.at, 2.68)
+    if (zoom) map.previewAt(row.at, map.preview.complete ? lengthOf(map.preview.path) : 0, fitTrip)
     else map.render()
     details()
   }
   function open(section) {
-    refreshLabels()
+    refreshLandmarks()
     atlas.showModal()
     map.full = true
     directory.reset(section)
@@ -402,13 +379,9 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   atlas.addEventListener('click', e => {
     if (e.target === atlas && !atlas.matches(':hover')) { atlas.close(); return }
     const action = e.target.closest('button')?.dataset.act
+    if (map.tool(action, map.state, fitTrip, () => { map.selected = map.preview = null; details() })) return
     switch (action) {
       case 'back': atlas.close(); break
-      case 'zoomIn': map.changeZoom(1.38); break
-      case 'zoomOut': map.changeZoom(0.72); break
-      case 'locate': map.focus(map.state, 2.1); break
-      case 'fitTrip': fitTrip(); break
-      case 'mapHome': map.selected = map.preview = null; map.home(); details(); break
       case 'route': {
         const name = map.arrival.label
         const plan = map.preview
@@ -430,10 +403,14 @@ export function setupRoamingMap({ data, jump, entries, visit, vehicles, locateVe
   $('#map').onclick = $('#openMap').onclick = () => open('landmark')
   function update(x, z, heading, force = false, room = null, deck = false, course = null, under = false) {
     if (guide.target && !atlas.open && guide.tick(journey(heading), performance.now())) present()
-    const key = [campus.compact?.(), Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck, course?.next, under].join()
+    const { vehicle, speed, mode, pursuit, bodyAngle } = navigation.read()
+    const facing = mode === 2 ? heading : vehicle?.yaw ?? bodyAngle ?? heading
+    const scale = radarScale(vehicle?.speed ?? speed ?? 0, mode === 2, pursuit)
+    const key = [campus.compact?.(), Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), Math.round(facing * 40),
+      Math.round(scale * 100), room?.e.name, deck, course?.next, under, pursuit].join()
     if (last === key && !force) return
     last = key
-    map.state = { x, z, heading, course, under }
+    map.state = { x, z, heading, facing, scale, pursuit, course, under }
     const roomLabels = room && (campus.roomPrograms?.() ?? campus.programs)
     if (room) floorPlan(mini, room, heading, deck, roomLabels, translate('出口'))
     else map.small(mini)

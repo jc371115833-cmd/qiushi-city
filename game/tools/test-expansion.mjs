@@ -71,7 +71,10 @@ async function build(listed){
   await run('--import','tsx','tools/analytics-labels.ts')
   const labels=await json(join(temp,'deploy/analytics/labels.json'))
   assert.equal(!!labels.areas[id],listed)
-  if(listed)assert.equal(labels.areas[id].jobs.walk,'试走')
+  if(listed){
+    assert.equal(labels.areas[id].jobs.walk,'试走')
+    assert.deepEqual(labels.areas[id].places,['南门','湖边码头'])
+  }
   const {bundle,page}=await readRelease(release)
   assert.ok(!page.includes(marker))
   const files=unzipSync(bundle)
@@ -107,18 +110,19 @@ async function checkMenu(files,reducedMotion){
     await page.locator('[data-area-picker] button').tap()
     assert.equal(await page.locator('[data-area-picker][open]').count(),0)
     if(reducedMotion==='reduce'){
-      // A newly listed region with no custom stop table must get a safe gate.
+      // Register one destination in the catalogue and verify its actual landing.
       await page.locator('[data-act=start]').tap()
       await page.keyboard.press('y')
       const stops=page.locator('[data-world-area="'+id+'"] [data-world-anchor]')
       await stops.first().waitFor()
-      assert.deepEqual(await stops.evaluateAll(nodes=>nodes.map(n=>n.dataset.worldAnchor)),['gate'])
-      await stops.tap()
+      assert.deepEqual(await stops.evaluateAll(nodes=>nodes.map(n=>n.dataset.worldAnchor)),['gate','quay'])
+      await stops.nth(1).tap()
       await page.locator('[data-world-depart]').tap()
     }else await chooseArea(page,id,true)
     await page.locator('output').filter({hasText:marker}).waitFor()
     if(reducedMotion==='reduce'){
-      assert.equal(await page.locator('output').getAttribute('data-arrival'),'gate')
+      assert.equal(await page.locator('output').getAttribute('data-arrival'),'quay')
+      assert.equal(await page.locator('output').getAttribute('data-stop'),'1')
       assert.equal(new URL(page.url()).search,'')
     }
     await page.locator('[data-switch-area]').tap()
@@ -165,14 +169,17 @@ try{
   await write(draft+'/src/main.ts',[
     "import {bindSwitcher} from '../../../platform/switcher'",
     "import {consumeArrival} from '../../../gameplay/travel'",
-    "document.querySelector('output')!.dataset.arrival=consumeArrival('"+id+"')??''",
+    "import {landingIndex} from '../../../gameplay/campuses'",
+    "const anchor=consumeArrival('"+id+"')??''",
+    "document.querySelector('output')!.dataset.arrival=anchor",
+    "document.querySelector('output')!.dataset.stop=String(landingIndex('"+id+"',anchor))",
     "bindSwitcher(document.querySelector('[data-switch-area]'))",
     "document.querySelector('output')!.value='"+marker+"'",
     "document.querySelector<HTMLElement>('[data-boot]')!.hidden=true",
     "window.dispatchEvent(new Event('campus-ready'))"
   ].join('\n'))
   await write(draft+'/tests/load.test.js',"import test from 'node:test'\ntest('draft',()=>{})\n")
-  await write(draft+'/tools/labels.ts',"export const jobs=[{id:'walk',title:'试走'}],places=['南门']\n")
+  await write(draft+'/tools/labels.ts',"export const jobs=[{id:'walk',title:'试走'}],places=['南门','湖边码头']\n")
   await preview()
   await run('tools/test-areas.mjs','--area',id)
   await write(draft+'/src/draft.ts','const invalid:string=42')
@@ -181,7 +188,9 @@ try{
   if(values.keep)await writeFile(join(temp,'baseline.zip'),first.bundle)
   await rm(join(root,draft,'src/draft.ts'))
   console.log('未登记区域可预览与单测，草稿未进入成品或统计字典')
-  await write('areas.json',JSON.stringify({...registry,published:[...registry.published,{id,name:'临时校区'}]}))
+  const extra={id,name:'临时校区',city:'杭州',dispatch:false,vehicles:['bike'],
+    anchors:[{id:'gate',name:'南门',index:0},{id:'quay',name:'湖边码头',index:1}]}
+  await write('areas.json',JSON.stringify({...registry,published:[...registry.published,extra]}))
   await run('tools/check-types.mjs')
   const added=await build(true)
   assert.ok(added.page.equals(first.page),'注册新区域改变了单文件版')

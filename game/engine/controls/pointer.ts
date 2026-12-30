@@ -158,27 +158,27 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
 // browser cancellation and modal/blur resets are all safe to repeat.
 export function heldButton(button:HTMLElement, available:()=>boolean) {
   const held = new Set<number>()
-  let startedAsHold = false
+  function indicate(pressed:boolean) {
+    button.classList.toggle('held', pressed)
+    button.setAttribute('aria-pressed', String(pressed))
+  }
   button.onpointerdown = event => {
-    if (event.button !== 0) return
-    startedAsHold = available()
-    if (!startedAsHold) return
+    if (event.button !== 0 || !available()) return
     event.preventDefault()
     button.setPointerCapture(event.pointerId)
     held.add(event.pointerId)
-    button.classList.add('held')
+    indicate(true)
   }
   button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
-    if (held.delete(event.pointerId) && !held.size) button.classList.remove('held')
+    if (held.delete(event.pointerId) && !held.size) indicate(false)
   }
   return {
     get pressed() { return held.size > 0 },
-    get startedAsHold() { return startedAsHold },
     clear() {
       if (!held.size) return
       for (const id of held) if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
       held.clear()
-      button.classList.remove('held')
+      indicate(false)
     },
   }
 }
