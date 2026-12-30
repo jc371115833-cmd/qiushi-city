@@ -160,6 +160,9 @@ export class Hud{
       this.nextFrame=t+1/56
       this.project(yaw)
     }
+    // Clear the countdown on the same frame that input is restored.
+    // A running pursuit can keep the normal 24 Hz HUD cadence.
+    if(!g.heatLevel||t>=this.nextSmall)patrolDisplay(g,yaw)
     if(t<this.nextSmall)return
     this.nextSmall=t+1/24
     const a=g.active,j=a?.job,id=j?.id,r=p.ride?.kind
@@ -297,7 +300,6 @@ export class Hud{
     task.classList.toggle('tracking',tracking)
     if(tracking)extra+=meter||taskProgress(a.index,j.goals.length)
     update(task,taskContent(turn?manoeuvreIcon(turn.kind):icon(symbol,28),label+' '+tally,summary,extra))
-    patrolDisplay(g,yaw)
     const talk=act&&act.kind!=='ball'&&act.kind!=='car'?act:null
     // Follow Game.toggleRide: a dismount remains available in a pedestrian
     // area, but an airborne player or a locked challenge cannot change rides.
