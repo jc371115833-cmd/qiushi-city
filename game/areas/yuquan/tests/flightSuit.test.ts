@@ -18,7 +18,7 @@ function equip(g:Game){
   assert.equal(g.suit.fit,1)
 }
 
-test('8 assembles on foot, a second press queues launch, landing restores ordinary walking and jumping',()=>{
+test('8 assembles on foot, queues launch, then sheds the suit and lands on foot without G',()=>{
   const g=new Game(world),{p,suit}=g
   const {x,z,y}=p
   g.suit.toggle()
@@ -37,17 +37,17 @@ test('8 assembles on foot, a second press queues launch, landing restores ordina
   assert.equal(suit.phase,'fly')
   assert.ok(p.y>y+8)
   suit.toggle()
-  assert.equal(suit.phase,'land')
-  assert.ok(suit.airborne)
-  let bend=0
-  for(let i=0;i<180&&suit.phase!=='release';i++){
-    g.tick(1/60,neutral())
-    if(p.grounded)bend=Math.max(bend,suit.landing)
-  }
-  assert.ok(bend>.94&&p.grounded&&!p.gliding&&!p.boosting)
-  assert.equal(suit.phase,'release')
-  advance(g,1.1)
+  assert.equal(suit.phase,'shed')
+  advance(g,.24)
+  assert.ok(suit.airborne&&suit.fit>0&&suit.fit<1)
+  advance(g,.35)
+  assert.equal(suit.phase,'fall')
+  assert.ok(!p.grounded&&p.vy<0&&suit.airborne)
+  assert.equal(suit.fit,0)
+  for(let i=0;i<180&&!p.grounded;i++)g.tick(1/60,neutral())
+  assert.ok(p.grounded&&!p.gliding&&!p.boosting)
   assert.equal(suit.phase,'off')
+  assert.equal(g.journal.jumps,0)
   assert.equal(suit.targets.length,0)
   assert.equal(suit.fit,0)
   assert.ok(Math.abs(p.y-y)<.02)
@@ -56,6 +56,142 @@ test('8 assembles on foot, a second press queues launch, landing restores ordina
   assert.ok(p.z<z-.5)
   g.tick(1/60,{...neutral(),jump:true})
   assert.ok(!p.grounded&&p.vy>0&&!p.gliding)
+})
+
+test('G reverses an incomplete removal at its current coverage even during takeoff',()=>{
+  const g=new Game(world),{p,suit}=g
+  equip(g)
+  suit.toggle()
+  advance(g,.48)
+  assert.equal(suit.phase,'takeoff')
+  suit.toggle()
+  advance(g,.2)
+  const fit=suit.fit
+  assert.ok(fit>0&&fit<1)
+  g.toggleWings()
+  assert.equal(suit.phase,'refit')
+  assert.equal(suit.fit,fit)
+  advance(g,.1)
+  assert.ok(suit.fit>fit&&suit.fit<1)
+  const progress=suit.fit
+  g.toggleWings()
+  assert.equal(suit.fit,progress)
+  advance(g,1.7)
+  assert.equal(suit.phase,'fly')
+  assert.ok(!p.grounded&&suit.airborne&&suit.fit===1)
+})
+
+test('G catches a free fall, holds the recall position and relaunches once at multiple frame rates',()=>{
+  for(const hz of [24,60,120]){
+    const g=new Game(world),{p,suit}=g
+    equip(g)
+    suit.white=true
+    const targets=suit.targets
+    suit.toggle()
+    advance(g,1.4,{},hz)
+    advance(g,.35,{forward:1,fast:true},hz)
+    assert.ok(p.speed>15)
+    const z0=p.z
+    suit.toggle()
+    advance(g,.65,{aim:true,chest:true},hz)
+    assert.equal(suit.phase,'fall')
+    assert.ok(p.z<z0&&p.vy< -5&&!p.boosting)
+    assert.equal(suit.charge,0)
+    suit.toggle()
+    assert.equal(suit.phase,'fall')
+    const {x,y,z}=p
+    g.toggleWings()
+    assert.equal(suit.phase,'refit')
+    assert.equal(suit.fit,0)
+    let previous=0,ignitions=0
+    for(let i=0;i<2*hz;i++){
+      const wasRefitting=suit.recovering
+      g.tick(1/hz,neutral())
+      assert.ok(suit.airborne&&!p.grounded&&suit.fit>=previous)
+      previous=suit.fit
+      if(wasRefitting&&!suit.recovering){
+        assert.equal(suit.phase,'takeoff')
+        assert.ok(p.vy>0)
+        ignitions++
+      }
+    }
+    assert.equal(ignitions,1)
+    assert.equal(suit.phase,'fly')
+    assert.deepEqual([p.x,p.z],[x,z])
+    assert.ok(p.y>y+6&&suit.white)
+    assert.equal(suit.fit,1)
+    assert.equal(suit.targets,targets)
+    assert.equal(suit.shotId,0)
+    g.toggleWings()
+    assert.equal(suit.phase,'fly')
+  }
+})
+
+test('a late G above the ground arrests terminal velocity even on a long frame',()=>{
+  for(const hz of [10,30,60,120]){
+    const g=new Game(world),{p,suit}=g
+    equip(g)
+    suit.toggle()
+    advance(g,1.4)
+    suit.toggle()
+    advance(g,.7)
+    const floor=p.y-suit.height
+    // The next unbraked tick would cross the surface even at 120 Hz.
+    suit.height=.15
+    p.y=floor+suit.height
+    p.vy=-24
+    g.toggleWings()
+    for(let i=0;i<hz;i++){
+      g.tick(1/hz,neutral())
+      assert.ok(!p.grounded&&p.y>floor&&suit.airborne)
+    }
+    assert.equal(suit.phase,'takeoff')
+    assert.ok(p.y>floor+4&&p.vy>0)
+    advance(g,.6,{},hz)
+    assert.equal(suit.phase,'fly')
+  }
+})
+
+test('holding X keeps armour on during the descent and preserves the landing pose and ground release',()=>{
+  const g=new Game(world),{p,suit}=g
+  equip(g)
+  suit.toggle()
+  advance(g,1.6)
+  let bend=0
+  for(let i=0;i<240&&suit.phase!=='release';i++){
+    g.tick(1/60,{...neutral(),look:true})
+    assert.equal(suit.fit,1)
+    if(p.grounded)bend=Math.max(bend,suit.landing)
+  }
+  assert.ok(bend>.94&&p.grounded&&!p.gliding&&!p.boosting)
+  assert.equal(suit.phase,'release')
+  advance(g,1.1)
+  assert.equal(suit.phase,'off')
+})
+
+test('cinematic suit closes over 4.8s, skip launches only once, and the chosen finish survives release',()=>{
+  const g=new Game(world),{suit}=g
+  suit.cinematic=true
+  assert.equal(suit.white,false)
+  suit.toggle()
+  advance(g,2.4)
+  assert.equal(suit.phase,'equip')
+  assert.ok(Math.abs(suit.fit-.5)<.01)
+  advance(g,2.45)
+  assert.equal(suit.phase,'ready')
+  assert.equal(suit.targets.length,4)
+  suit.white=true
+  suit.unequip()
+  advance(g,1)
+  assert.equal(suit.phase,'off')
+  assert.equal(suit.white,true)
+  suit.toggle()
+  advance(g,.3)
+  suit.toggle()
+  advance(g,.1)
+  assert.equal(suit.phase,'takeoff')
+  assert.equal(suit.targets.length,4)
+  assert.ok(suit.airborne)
 })
 
 test('Space launches, WASD follows the camera, Shift accelerates, Space/X change altitude and idle hovers',()=>{

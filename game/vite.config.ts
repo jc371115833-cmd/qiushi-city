@@ -74,6 +74,7 @@ function areaPages(catalog:Catalog):Plugin{
 // Manual chunks must never combine two areas just because they both use art/.
 function webChunk(id:string){
   if(id.includes('/node_modules/three/build/'))return 'three'
+  if(id.includes('/node_modules/three/examples/jsm/')&&/\/(GLTFLoader|SkeletonUtils)\.js$/.test(id))return 'model-io'
   // The wardrobe, editor and gesture timing feed the shared menu and simulation.
   // Keep these out of the renderer chunk so neither chunk imports itself via the other.
   if(/\/ui\/avatar\/(studio|expressions)\.ts$/.test(id)||

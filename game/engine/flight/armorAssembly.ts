@@ -1,183 +1,169 @@
 import * as T from 'three'
-import {assemblyHeight} from './armorReveal'
+import {ArmorGeometry,type P3} from './armorGeometry'
 
-// Every effect is driven by the same 0..1 fitting progress as the plates.
-// No timers or world-space residue when the player teleports or disarms.
-const surface=`
-  varying vec2 st;
-  void main(){
-    st=uv;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-  }`
+const {smoothstep}=T.MathUtils
+const carbon=0x131e2c,steel=0x596172,silver=0xcbd7e0,red=0xdb1725,gold=0xffc364,light=0x59eaff
 
-const ground=`
-  vec2 p=st*2.-1.;
-  float radius=length(p);
-  float a=atan(p.y,p.x);
-  float open=smoothstep(0.,.22,fit);
-  float r=radius/(.47+.53*open);
-  float gap=fract(3.*a/6.28318-fit*.9);
-  float teeth=fract(a*14.32394+fit*4.);
-  float shade=smoothstep(.03,.12,gap)*(1.-smoothstep(.76,.97,gap));
-  float track=band(r-.69,.009)*shade+band(r-.717,.004);
-  track+=.65*band(r-.56,.051)*(1.-smoothstep(.08,.26,teeth));
-  track+=band(r-.596,.008)+.51*band(r-.34,.012)*step(.37,fract(gap*2.));
-  float spill=exp(-4.2*r*r)*.31+band(r-.66,.115)*.26;
-  float wave=band(radius-.94*smoothstep(.64,1.,fit),.028)*smoothstep(.64,.76,fit);
-  vec3 rgb=mix(amber,hot,clamp(track+wave,0.,1.));
-  gl_FragColor=vec4(rgb,fade*min(.98,track+spill+wave));`
-
-// A narrow travelling edge and three tapered arcs wrap around the actual
-// character. The opaque skin occludes the far side of each arc.
-const sweep=`
-  float around=fract(st.x*3.-fit*1.58);
-  float d=st.y-.5+.17*sin(st.x*12.56637+fit*6.28318);
-  float head=smoothstep(.02,.14,around)*(1.-smoothstep(.17,.96,around));
-  float line=band(d,.037)*head;
-  float tail=band(d+.072,.011)*head;
-  float glow=exp(-abs(d)*14.)*head;
-  float dash=band(d-.11,.024)*step(.53,fract(st.x*72.-fit*4.));
-  float strength=1.2*line+tail+.31*glow+.47*dash;
-  gl_FragColor=vec4(mix(amber,hot,line),min(strength,1.)*fade);`
-
-// The thin strips are expanded in view space so a spark keeps its width at
-// grazing angles. Each is a deterministic sample of a curved approach to
-// the chassis, followed by a short shower from the shoulder locks.
-const streakVertex=`
-  uniform float fit;
-  attribute vec4 path;
-  varying vec2 st;
-  varying float heat;
-  const float turn=6.283185;
-  vec3 at(float t){
-    float late=step(.5,path.w);
-    float a=turn*path.x+(1.-late)*(2.14*t-.22);
-    float r=mix(1.02+.58*path.z,.25+.13*path.y,t);
-    float y=.04+(.41+1.29*path.y)*t+.39*sin(t*3.14159);
-    r=mix(r,.23+t*(.24+.65*path.z),late);
-    y=mix(y,1.43+.24*path.y+t*(.48+path.z)-t*t*1.1,late);
-    return vec3(r*cos(a),y,r*sin(a));
-  }
-  void main(){
-    st=uv;
-    float late=step(.5,path.w);
-    float t=(fit-mix(.015+.41*path.y,.67+.12*path.y,late))/mix(.29+.19*path.z,.22,late);
-    float u=clamp(t-.12*(1.-uv.y),0.,1.);
-    vec4 p=modelViewMatrix*vec4(at(u),1.);
-    vec2 v=(mat3(modelViewMatrix)*(at(u+.01)-at(u))).xy;
-    p.xy+=vec2(-v.y,v.x)*inversesqrt(max(1.e-8,dot(v,v)))*(uv.x-.5)*(.008+.009*path.z);
-    heat=smoothstep(.0,.16,t)*(1.-smoothstep(.65,1.04,t));
-    gl_Position=projectionMatrix*p;
-  }`
-
-const streaks=`
-  float width=band(st.x-.5,.5);
-  float point=width*st.y;
-  gl_FragColor=vec4(mix(amber,hot,point),point*heat*fade);`
-
-const flareVertex=`
-  varying vec2 st;
-  void main(){
-    st=uv;
-    vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
-    p.xy+=position.xy;
-    gl_Position=projectionMatrix*p;
-  }`
-const flare=`
-  vec2 p=st*2.-1.;
-  float d=length(p*vec2(1.9,1.));
-  float core=exp(-19.*d*d);
-  float ray=exp(-abs(p.y)*56.)*band(p.x,.96);
-  float halo=exp(-4.3*d*d);
-  vec3 color=mix(vec3(.035,.54,1.),vec3(.88,1.,1.),core);
-  gl_FragColor=vec4(color,(core+.36*halo+.9*ray)*power*fade);`
-
-function paths(){
-  const positions=[],uv=[],path=[],indices=[]
-  for(let i=0;i<134;i++){
-    const j=i*4, a=(i*.618034)%1, b=(.46+i*.39447)%1, c=(.18+i*.71311)%1
-    for(let k=0;k<4;k++){
-      positions.push(0,0,0)
-      uv.push(k%2,k>>1)
-      path.push(a,b,c,i<90?0:1)
+// Millimetres from the garment surface, +Z towards the tapping hand.
+function trigger(){
+  const die=new ArmorGeometry()
+  const at=(r:number,a:number,z:number):P3=>[r*Math.cos(a),r*Math.sin(a),z]
+  // Turn a shallow bezel with a recessed lens and three interrupted locks.
+  let radius=46,depth=-8
+  for(const [r,z,paint,gap] of [
+    [46,3,carbon,0],[43,6,steel,0],[41,6,silver,0],[37,10,red,2],
+    [32,11,red,2],[31,10,gold,0],[30,8,carbon,0],[25,8,steel,0],
+    [24,11,gold,0],[21,11,gold,0],[20,10,carbon,0],[18,10,light,0],
+    [17,10,carbon,0],[15,9,silver,0],
+  ]){
+    for(let i=0;i<60;i++){
+      const a=i*Math.PI/30,b=(i+1)*Math.PI/30
+      die.quad(at(radius,a,depth),at(radius,b,depth),at(r,b,z),at(r,a,z),i%20<gap?carbon:paint)
     }
-    indices.push(j,j+1,j+2,j+2,j+1,j+3)
+    radius=r
+    depth=z
   }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.setAttribute('path',new T.Float32BufferAttribute(path,4))
-  g.setIndex(indices)
-  return g
+  for(let i=0;i<30;i++){
+    const a=(2*i+1)*Math.PI/30
+    die.quad(at(29,a-.056,8.3),at(29,a+.056,8.3),at(26,a+.077,8.3),at(26,a-.077,8.3),i%5?carbon:light)
+    if(i%10===0)die.rod(at(36,a,9),at(36,a,11),2.3,1.8,silver,6)
+  }
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24,b=(i+1)*Math.PI/24
+    die.quad(at(15,a,9),at(15,b,9),at(11,b,10),at(11,a,10),light)
+    die.tri(at(11,a,10),at(11,b,10),[0,0,10.4],light)
+  }
+  return die
 }
 
-export class ArmorAssembly {
+function cell(){
+  const die=new ArmorGeometry()
+  const point=(i:number,r:number,z:number):P3=>[r*Math.cos(i*Math.PI/3),r*Math.sin(i*Math.PI/3),z]
+  for(let i=0;i<6;i++){
+    const a=point(i,.82,2),b=point(i+1,.82,2)
+    die.quad(point(i,1,-4),point(i+1,1,-4),point(i+1,1,0),point(i,1,0),carbon)
+    die.quad(point(i,1,0),point(i+1,1,0),b,a,i===1?gold:steel)
+    die.tri(a,b,[0,0,2.6],red)
+  }
+  return die
+}
+
+// Deterministic small fronts spread over the breast before the main suit
+// reaches it. Cells unfold in place and are swallowed by the breastplate.
+function lattice(){
+  const cells=[]
+  for(let i=-11;i<=11;i++){
+    for(let j=-9;j<=9;j++){
+      const x=15*i,y=Math.sqrt(3)*10*(j+.5*(i&1))
+      const distance=Math.hypot(x,1.17*y)
+      if(Math.hypot(x,y)<46||distance>166)continue
+      const seed=((i+11)*.618+(j+9)*.346)%1
+      cells.push({x,y,start:.14+(distance-46)*.0008+.021*seed})
+    }
+  }
+  return cells
+}
+const cells=lattice()
+
+export class ArmorAssembly{
   readonly root=new T.Group()
-  readonly height={value:0}
-  private readonly progress={value:0}
-  private readonly meshes:T.Mesh<T.BufferGeometry,T.ShaderMaterial>[]=[]
-  private readonly scan=this.pass(new T.CylinderGeometry(.55,.55,.45,80,1,true),sweep)
-  private readonly spark=this.pass(paths(),streaks,streakVertex)
-  private readonly flashes=[-1,1].flatMap(side=>{
-    const core=this.pass(new T.PlaneGeometry(1.3,.6),flare,flareVertex)
-    const visor=this.pass(new T.PlaneGeometry(1.04,.36),flare,flareVertex)
-    core.position.set(0,1.36,side<0?-.33:.25)
-    visor.position.set(0,1.77,side<0?-.153:.175)
-    return [core,visor]
+  private readonly frost={value:0}
+  private readonly power={value:0}
+  private readonly metal=new T.MeshStandardMaterial({
+    vertexColors:true,metalness:.44,roughness:.28,side:T.DoubleSide,
   })
+  private readonly bezel=trigger().mesh(this.metal)
+  private readonly tiles=new T.InstancedMesh(cell().mesh(this.metal).geometry,this.metal,cells.length)
+  private readonly tile=new T.Object3D()
+  private readonly pulse=new T.Mesh(new T.PlaneGeometry(188,188),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{power:this.power},
+    vertexShader:`
+      varying vec2 p;
+      void main(){
+        p=uv*2.-1.;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform float power;
+      varying vec2 p;
+      void main(){
+        float r=length(p);
+        float halo=.42*exp(-6.*r*r)+.53*exp(-57.*r*r);
+        gl_FragColor=vec4(.32,.85,1.,halo*power);
+        #include <colorspace_fragment>
+      }`,
+  }))
+
   constructor(){
     this.root.name='Lingxiao assembly'
     this.root.visible=false
-    const pad=this.pass(new T.PlaneGeometry(2.66,2.66),ground)
-    pad.rotation.x=-Math.PI/2
-    pad.position.y=.076
-    this.spark.frustumCulled=false
+    this.root.scale.setScalar(.001)
+    this.setCore(0,1.32,.15)
+    this.metal.onBeforeCompile=shader=>{
+      shader.uniforms.whiteFinish=this.frost
+      shader.uniforms.charge=this.power
+      shader.fragmentShader='uniform float whiteFinish,charge;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`
+        #include <color_fragment>
+        if(vColor.r-vColor.b>.2){
+          vec3 ice=vColor.g<.2 ? vec3(.66,.78,.91) : vec3(.37,.53,.69);
+          diffuseColor.rgb=mix(diffuseColor.rgb,ice,whiteFinish);
+        }`).replace(
+        '#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(vColor.b>.99 && vColor.r<.2)
+          totalEmissiveRadiance+=vec3(.052,.59,1.1)*(.32+charge*1.62);`)
+    }
+    this.bezel.castShadow=this.bezel.receiveShadow=false
+    this.tiles.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.tiles.frustumCulled=false
+    this.pulse.position.z=12
+    this.root.add(this.bezel,this.tiles,this.pulse)
   }
-  private pass(geometry:T.BufferGeometry,body:string,vertexShader=surface){
-    const material=new T.ShaderMaterial({
-      uniforms:{fit:this.progress,power:{value:1}},
-      transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-      blending:T.AdditiveBlending,toneMapped:false,vertexShader,
-      fragmentShader:`
-        uniform float fit,power;
-        varying vec2 st;
-        ${body===streaks?'varying float heat;':''}
-        const vec3 amber=vec3(1.,.198,.012),hot=vec3(1.,.866,.47);
-        float band(float x,float w){return 1.-smoothstep(.0,w,abs(x));}
-        void main(){
-          float fade=smoothstep(.0,.085,fit)*(1.-smoothstep(.88,1.,fit));
-          ${body}
-          #include <colorspace_fragment>
-        }`
-    })
-    const mesh=new T.Mesh(geometry,material)
-    mesh.renderOrder=5
-    this.root.add(mesh)
-    this.meshes.push(mesh)
-    return mesh
+
+  setFinish(white:boolean){
+    this.frost.value=white?1:0
   }
+
+  setCore(x:number,y:number,z:number){
+    this.root.position.set(x,y,z)
+  }
+
   update(fit:number){
-    this.progress.value=fit
-    this.height.value=assemblyHeight(fit)
     this.root.visible=fit>0&&fit<1
-    if(!this.root.visible)return
-    const u=T.MathUtils.smoothstep(fit,.06,.96)
-    this.scan.position.y=Math.max(.12,this.height.value)
-    this.scan.scale.setScalar(.67+.44*Math.sin(Math.PI*u))
-    const light=1.27*Math.exp(-(((fit-.14)/.081)**2))
-    const lock=1.52*Math.exp(-(((fit-.91)/.058)**2))
-    for(let i=0;i<this.flashes.length;i++){
-      const flash=this.flashes[i]
-      const power=i%2?lock:light
-      flash.visible=power>.012
-      flash.material.uniforms.power.value=power
+    const sink=smoothstep(fit,.28,.36)
+    this.pulse.visible=this.bezel.visible=this.root.visible&&fit<.36
+    this.tiles.visible=fit>.14&&fit<.36
+    if(!this.bezel.visible)return
+    this.power.value=smoothstep(fit,.125,.145)*(1-.68*smoothstep(fit,.152,.21))*(1-sink)
+    this.bezel.rotation.z=.64*smoothstep(fit,.125,.2)
+    this.bezel.scale.setScalar(1-sink)
+    if(!this.tiles.visible)return
+    let count=0
+    for(const {x,y,start} of cells){
+      const t=fit-start
+      const size=smoothstep(t,0,.022)*(1-smoothstep(t,.015,.051))*(1-sink)
+      if(size<=0)continue
+      const tile=this.tile
+      // A tangent to the curved chest keeps neighbouring facets flush.
+      tile.position.set(x,y,5-.00225*x*x-.0011*y*y)
+      tile.rotation.set(-.0022*y,.0045*x,0)
+      tile.scale.set(9.8*size,9.8*size,size)
+      tile.updateMatrix()
+      this.tiles.setMatrixAt(count++,tile.matrix)
     }
+    this.tiles.count=count
+    this.tiles.instanceMatrix.needsUpdate=true
   }
+
   dispose(){
-    for(const mesh of this.meshes){
-      mesh.geometry.dispose()
-      mesh.material.dispose()
-    }
     this.root.removeFromParent()
+    this.tiles.dispose()
+    this.tiles.geometry.dispose()
+    this.bezel.geometry.dispose()
+    this.metal.dispose()
+    this.pulse.geometry.dispose()
+    this.pulse.material.dispose()
   }
 }

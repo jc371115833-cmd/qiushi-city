@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { aerialView, anchorView, stopView } from '../../../engine/scene/arrival.ts'
 import { createChaseCamera } from '../../../engine/camera/chase.js'
+import { guestRigOf } from '../../../engine/avatar/guests'
 import { driverFov, rideYaw } from '../../../engine/camera/views.ts'
 import { limits } from './ground.js'
 import { metres } from './model.js'
@@ -118,9 +119,7 @@ export function campusCamera(scene, kit, ground, floor, walker) {
     walker.update(dt, speed, facing, first, gesture,
       bike && (!first || Math.cos(facing - yaw) > 0.78) ? bike : null, null, null, leap)
     if (portrait) {
-      chase.portrait(head, fill, evening)
-      head.getWorldPosition(eye)
-      eye.y += 0.046
+      eye.copy(chase.portrait(head, fill, evening, guestRigOf(walker.root)))
       const scale = ground.tether(local(eye), local(camera.position))
       if (scale * eye.distanceTo(camera.position) < 0.49) return false
       if (scale < 1) {

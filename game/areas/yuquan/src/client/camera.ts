@@ -168,7 +168,7 @@ export class CameraRig{
     c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=true
   }
-  update(dt:number,lookBack=false){
+  update(dt:number,lookBack=false,selfieHeight=1.47){
     const {camera,world}=this.city,p=this.game.p,photo=this.photo||this.selfie
     this.seated=false
     if(this.game.rc.open){
@@ -289,7 +289,7 @@ export class CameraRig{
     // begins inside the dining collision box and collapses onto the chair.
     const dining=!photo&&!!this.game.canteen.place
     const basin=photo?-1:poolAudience(p)
-    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+1.47:flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
+    const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+(this.selfie?selfieHeight:1.47):flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
     const offset=dining?(first?.043:this.game.canteen.focus):first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
     let shift=photo&&!this.hidden?-Math.min(2.32,camera.aspect*1.22)*Math.min(1,this.photoZoom)*Math.min(1,this.photoFov/52):0

@@ -11,7 +11,7 @@ export type FlightPlayer=Point&{
   grounded:boolean,gliding:boolean,boosting:boolean,
   air?:number,airStart?:{x:number,z:number},action?:string,motion?:number
 }
-export type FlightSound='swoosh'|'whoosh'|'boost'|'ring'|'impact'|'clap'|'shoot'
+export type FlightSound='impact'
 export type FlightHost={
   readonly p:FlightPlayer
   readonly world:{
@@ -28,7 +28,7 @@ export type FlightHost={
   send(event:{type:'shake',power:number}):void
 }
 
-type Phase='off'|'equip'|'ready'|'takeoff'|'fly'|'land'|'release'
+type Phase='off'|'equip'|'ready'|'takeoff'|'fly'|'land'|'release'|'shed'|'fall'|'refit'
 type Weapon='palm'|'chest'
 type Point={x:number,y:number,z:number}
 export type Beacon=Point&{radius:number,cool:number}
@@ -39,6 +39,8 @@ export const chestCooldownSeconds=2.4
 // ray only once per discharge, after the camera and the arm have been posed.
 export class FlightSuit{
   phase:Phase='off'
+  white=false
+  cinematic=false
   progress=0
   height=0
   lift=0
@@ -61,13 +63,19 @@ export class FlightSuit{
   private queued=false
   private ascent=0
   private held=false
-  private descent=false
+  private refitTime=.85
   private cooldown=0
   private impact?:Impact
   constructor(private game:FlightHost){}
   get active(){return this.phase!=='off'}
-  get fit(){return this.phase==='equip'?this.progress:this.phase==='release'?1-this.progress:this.active?1:0}
-  get airborne(){return this.phase==='takeoff'||this.phase==='fly'||this.phase==='land'&&this.descent}
+  get falling(){return this.phase==='shed'||this.phase==='fall'}
+  get recovering(){return this.phase==='refit'}
+  get fit(){
+    if(this.phase==='equip'||this.recovering)return this.progress
+    if(this.phase==='release'||this.phase==='shed')return 1-this.progress
+    return this.active&&this.phase!=='fall'?1:0
+  }
+  get airborne(){return this.phase==='takeoff'||this.phase==='fly'||this.falling||this.recovering}
   get available(){return !this.active&&this.game.available()}
   private enter(next:Phase){
     this.phase=next;this.progress=0
@@ -83,28 +91,58 @@ export class FlightSuit{
     this.chestCooldown=this.power=0
     this.weapon=this.shotWeapon='palm'
     this.impact=undefined
-    this.targets=[];this.descent=false
+    this.targets=[]
   }
   toggle(){
     const g=this.game,p=g.p
     if(this.phase==='off'){
       if(!this.available){g.toast('凌霄 · 暂不可用',g.unavailableHint??'请结束活动，在步行漫游时穿甲');return}
+      // A wall immediately in front of the pilot can block the reverse
+      // angle. Keep the normal collision-aware follow camera in tight spaces.
+      if(this.cinematic){
+        for(let d=.35;d<=2.5;d+=.3){
+          if(g.world.hit(p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.18,p.y+.81,.76)){
+            this.cinematic=false
+            break
+          }
+        }
+      }
       this.enter('equip')
       if('action' in p)p.action='none'
       if('motion' in p)p.motion=0
       if(g.park)g.park.charge=0
-      g.sfx('swoosh',.82)
-    }else if(this.phase==='equip')this.queued=true
-    else if(this.phase==='ready')this.launch()
+    }else if(this.phase==='equip'){
+      this.queued=true
+      if(this.cinematic)this.progress=1
+    }else if(this.phase==='ready')this.launch()
     else if(this.phase==='fly'||this.phase==='takeoff'){
-      this.enter('land');this.descent=true;this.cancelInput()
-      g.sfx('whoosh',.55)
+      // Keep ownership of flight physics, including collisions and roof
+      // detection, until touchdown or a mid-air recall.
+      this.enter('shed');this.cancelInput()
+      p.boosting=false
+      this.boost=this.shot=this.aim=this.hit=0
+      this.impact=undefined
+      p.steer=p.lean=0
     }
+  }
+  rearm(){
+    const p=this.game.p
+    if(!this.falling||p.grounded)return
+    // Reverse immediately from the current coverage, even halfway through
+    // shedding. Lock the horizontal position, then brake before ignition.
+    const fitted=this.fit
+    this.cancelInput()
+    this.refitTime=.35+.5*clamp(this.height/5)
+    this.enter('refit')
+    this.progress=fitted
+    p.vx=p.vz=p.speed=p.steer=p.lean=0
+    p.vy=Math.min(0,p.vy)
+    this.game.send({type:'shake',power:.048})
   }
   // A separate ground exit also works in enclosed spaces.
   unequip(){
     if(this.phase!=='ready')return
-    this.cancelInput();this.enter('release');this.game.sfx('swoosh',.55)
+    this.cancelInput();this.enter('release')
   }
   private launch(){
     const g=this.game,p=g.p
@@ -118,7 +156,7 @@ export class FlightSuit{
     if('air' in p)p.air=0
     if('airStart' in p)p.airStart={x:p.x,z:p.z}
     p.vy=5;p.vx=p.vz=0
-    g.sfx('boost',.91);g.send({type:'shake',power:.12})
+    g.send({type:'shake',power:.12})
   }
   private markRange(yaw:number){
     const p=this.game.p,s=Math.sin(yaw),c=Math.cos(yaw)
@@ -129,7 +167,6 @@ export class FlightSuit{
   strike(b:Beacon){
     if(b.cool>0||!this.active)return
     b.cool=2.4;this.hit=1;this.hits++
-    this.game.sfx('ring',.73)
   }
   resolveShot(muzzle:Point,camera:Point,dir:Point):Impact{
     if(!this.shot)return {x:muzzle.x,y:muzzle.y,z:muzzle.z,travel:0,kind:'miss'}
@@ -188,9 +225,9 @@ export class FlightSuit{
     const phase=this.phase
     if(phase==='equip'){
       this.queued ||= input.jump
-      this.progress=clamp(this.progress+dt/1.45)
+      this.progress=clamp(this.progress+dt/(this.cinematic?4.8:1.45))
       if(this.progress===1){
-        this.enter('ready');g.sfx('clap',.45);this.markRange(input.yaw)
+        this.enter('ready');this.markRange(input.yaw)
         if(this.queued)this.launch()
       }
     }else if(phase==='ready'){
@@ -198,10 +235,20 @@ export class FlightSuit{
     }else if(phase==='takeoff'){
       this.progress=clamp(this.progress+dt/.86)
       if(this.progress===1)this.enter('fly')
-    }else if(phase==='land'&&!this.descent){
+    }else if(phase==='shed'){
+      this.progress=clamp(this.progress+dt/.48)
+      if(this.progress===1)this.enter('fall')
+    }else if(phase==='refit'){
+      this.progress=clamp(this.progress+dt/this.refitTime)
+      if(this.progress===1){
+        this.enter('takeoff')
+        p.vy=5
+        g.send({type:'shake',power:.16})
+      }
+    }else if(phase==='land'){
       this.progress=clamp(this.progress+dt/.72)
       this.landing=Math.sin(Math.PI*Math.sqrt(this.progress))
-      if(this.progress===1){this.landing=0;this.enter('release');g.sfx('swoosh',.61)}
+      if(this.progress===1){this.landing=0;this.enter('release')}
     }else if(phase==='release'){
       this.progress=clamp(this.progress+dt/.94)
       if(this.progress===1)this.reset()
@@ -224,7 +271,7 @@ export class FlightSuit{
         this.shotWeapon=this.weapon;this.impact=undefined
         this.power=this.charge;this.shot=1;this.shotId++;this.cooldown=heavy?.59:.21
         if(heavy)this.chestCooldown=chestCooldownSeconds
-        g.sfx('shoot',heavy?1:.7);g.send({type:'shake',power:heavy?.11+this.power*.14:.03+this.power*.08})
+        g.send({type:'shake',power:heavy?.11+this.power*.14:.03+this.power*.08})
       }
       this.charge=0
     }
@@ -235,6 +282,23 @@ export class FlightSuit{
     return {...input,forward:move?input.forward:0,x:move?input.x:0,jump:false,look:false,aim:false,release:false,chest:false,chestRelease:false}
   }
   steer(p:FlightPlayer,c:FlightInput,dt:number){
+    if(this.falling||this.recovering){
+      p.boosting=false
+      if(this.falling){
+        // Keep a little forward momentum on separation. Both rigs integrate
+        // this velocity against their own terrain and obstacle geometry.
+        p.vx*=Math.exp(-2.7*dt);p.vz*=Math.exp(-2.7*dt)
+        p.vy=Math.max(-24,p.vy-10.6*dt)
+      }else{
+        // Limit the first braking step to a fraction of remaining clearance,
+        // even if G was pressed just above a roof on a slow frame.
+        const clearance=Math.max(0,this.height-.12)
+        p.vy=Math.max(p.vy*Math.exp(-9*dt),-clearance*Math.min(4,.75/Math.max(.001,dt)))
+      }
+      p.speed=Math.hypot(p.vx,p.vz)
+      p.tilt=ease(p.tilt,0,9,dt)
+      return
+    }
     const flying=this.phase==='fly',launch=this.phase==='takeoff'
     const amount=Math.hypot(c.forward,c.x)
     p.boosting=flying&&(c.fast||this.turbo)&&(amount>.01||this.ascent>0)
@@ -248,7 +312,7 @@ export class FlightSuit{
     if(flying&&amount>.01||this.aim>.05)p.yaw=turn(p.yaw,c.yaw,18,dt)
     p.steer=ease(p.steer,c.x,8,dt);p.lean=p.steer*.45
     const above=p.y-this.game.groundY(p.x,p.z)
-    let rise=launch?14:flying?this.ascent*(9+this.boost*9):-clamp(this.height*2.7,3.4,24)
+    let rise=launch?14:this.ascent*(9+this.boost*9)
     if(above>91)rise=Math.min(rise,Math.max(0,(96-above)*3))
     p.vy=ease(p.vy,rise,launch?11:9,dt)
     p.tilt=ease(p.tilt,clamp(p.vy*.029,-.38,.38),7,dt)
@@ -256,8 +320,13 @@ export class FlightSuit{
   afterDrive(){
     const p=this.game.p
     if(this.airborne&&p.grounded){
-      this.enter('land');this.descent=false;this.cancelInput()
-      p.vx=p.vz=p.speed=this.boost=0;p.boosting=false
+      p.vx=p.vy=p.vz=p.speed=this.boost=0;p.boosting=p.gliding=false
+      if(this.falling){
+        this.reset()
+        this.game.send({type:'shake',power:.105})
+        return
+      }
+      this.enter('land');this.cancelInput()
       this.game.send({type:'shake',power:.17})
     }
   }

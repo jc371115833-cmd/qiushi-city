@@ -18,6 +18,7 @@ import { mountRoamingHome } from '../menu/roaming'
 import { createJump } from '../../engine/physics/jump.js'
 import * as T from 'three'
 import { dress, prepareCampusPortraits } from '../../engine/avatar/appearance.js'
+import { guestRigOf } from '../../engine/avatar/guests'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from './spawn.js'
 import { rideId, rideSymbol, transport } from './ride.js'
@@ -74,7 +75,7 @@ export async function playRoaming(campus) {
     const loop = new GameLoop(canvas, failed)
     const walker = createWalker(scene, campus.createPaddler)
     const model = campus.prepare?.()
-    const loader = loadCampus(loading, [walker.ready, prepareCampusPortraits(!!profile.state.portrait?.anime)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
+    const loader = loadCampus(loading, [walker.ready, prepareCampusPortraits(profile.portrait)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
     const sky = sceneryTexture('sky')
     sky.mapping = T.EquirectangularReflectionMapping
     const dusk = sceneryTexture('dusk')
@@ -748,7 +749,7 @@ export async function playRoaming(campus) {
       )
       if (selfie) {
         fill.distance = 2.8
-        view.portrait(head, fill, evening)
+        view.portrait(head, fill, evening, guestRigOf(walker.root))
       }
       drawSurroundings(dt, target)
       social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, companion?.pin())

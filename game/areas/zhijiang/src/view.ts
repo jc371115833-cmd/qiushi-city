@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createChaseCamera} from '../../../engine/camera/chase.js'
+import {guestRigOf} from '../../../engine/avatar/guests'
 import {driverFov,rideYaw} from '../../../engine/camera/views'
 import {createWeather} from '../../../engine/scene/weather.js'
 import type {Profile} from '../../../gameplay/profile'
@@ -110,7 +111,10 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   // renderer keeps the crowd, weather, lighting and original mixer alive.
   const pilot={
     root:person.model,active:false,hide:false,
-    update(_dt:number,_speed:number,_yaw:number,hide:boolean){this.hide=hide},
+    update(dt:number,_speed:number,yaw:number,hide:boolean){
+      this.hide=hide
+      person.animate(dt,hide,false,undefined,yaw)
+    },
     get distance(){return distance*5.65},
   }
   const art=new Art(scene,maps)
@@ -193,7 +197,9 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     const y=g.height
     if(Math.abs(steadyY-y)>.5||!inBox({x:82,z:155,w:11,d:37},x,z))steadyY=y
     steadyY+=(y-steadyY)*.28
-    eye.set(x,steadyY+(fp?1.61:1.5)+g.lift,z)
+    const guest=portrait&&guestRigOf(person.model)
+    if(guest)guest.faceCenter(eye)
+    else eye.set(x,steadyY+(fp?1.61:1.5)+g.lift,z)
     if(g.tour){
       eye.y+=fp?.094:.25
       if(fp){
@@ -316,7 +322,9 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
     const altitude=!boat&&!scenic&&(g.flight||pilot.active)?camera.position.y:0
     const sky=lighting.update(hour,inside,climate,focus,altitude,boat?0:undefined)
-    person.animate(dt,hide,!scenic&&g.firstPerson,drive(scenic?undefined:g.tour,dt))
+    const cart=drive(scenic?undefined:g.tour,dt)
+    person.animateCampus(dt)
+    if(!pilot.active)person.animate(dt,hide,!scenic&&g.firstPerson,cart)
     person.staffAt(dt,meeting,scenic||!!g.lens)
     displayIssues(g.journal.paper?.issues??[])
     marker(boat||scenic||g.room||g.lens||g.tour||clean?undefined:g.target??g.station,t)

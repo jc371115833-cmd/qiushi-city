@@ -185,8 +185,10 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
     p.vy=climbing?Math.min(10,(target.y-p.y)/dt):d>.01?0:-Math.min(24,3.4+2*(p.y-groundY(p.x,p.z)))
     p.boosting=false
   }
-  function move(p:FlightPlayer,dt:number){
+  function move(p:FlightPlayer,dt:number,recovering=false){
     if(dt<=0)return
+    // A recall cancels even an approach already started above water or a roof.
+    if(recovering&&guide)guide=undefined
     if(!last&&!guide)remember(p)
     p.grounded=false
     // Cars and bicycles may have moved since the approach was selected.
@@ -208,6 +210,9 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
       else p.vx=p.vz=0
       const y=p.y+p.vy*step,below=floor(p.x,p.z)+clearance
       if(p.vy<=0&&y<=below){
+        // Arrest a late recall just above the support without starting a
+        // landing detour. Ignition must remain over the recall position.
+        if(recovering){p.vy=0;break}
         if(!safe(p.x,p.z)){
           p.vx=p.vy=p.vz=0
           guide=redirect(p)

@@ -1,6 +1,12 @@
+import { MathUtils } from 'three'
+import { ThrusterAudio } from '../../engine/flight/thrusterAudio.ts'
 import { FlightSuit } from '../../engine/flight/flightSuit.ts'
 import { FlightView } from '../../engine/flight/flightView.ts'
-import { armorReveal } from '../../engine/flight/armorReveal.ts'
+import { ChestTap } from '../../engine/flight/chestTap.ts'
+import { syncGuest, guestRigOf } from '../../engine/avatar/guests.ts'
+import { DropPose } from '../../engine/flight/dropPose.ts'
+import { armorSize, seatCore, seatedAt } from '../../engine/flight/nanoFit.ts'
+import { armorReveal, pilotHiddenAt } from '../../engine/flight/armorReveal.ts'
 import { createFlightSpace } from '../../engine/flight/roamingSpace.ts'
 import { WALK } from '../../engine/physics/walking.ts'
 import { moveWithCollisions } from '../../engine/avatar/walker.js'
@@ -27,7 +33,7 @@ function flightInputs(canvas, suit, active, toggle) {
     if (code === 'Digit4' || code === 'Numpad4' || code === 'chest') chestRelease = true
   }
   window.addEventListener('keydown', e => {
-    if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typingIn(e.target) || !active()) return
+    if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typingIn(e.target) || !active() || document.querySelector('dialog[open]')) return
     const code = gameKey(e)
     const equip = code === 'Digit8' || code === 'Numpad8'
     if (!equip && !(suit.active && flightKeys.has(code))) return
@@ -35,7 +41,7 @@ function flightInputs(canvas, suit, active, toggle) {
     e.stopImmediatePropagation()
     if (e.repeat) return
     if (equip) return toggle()
-    if (code === 'KeyG') return suit.unequip()
+    if (code === 'KeyG') return suit.falling ? suit.rearm() : suit.unequip()
     if (code === 'Space') jump = true
     held.add(code)
   }, true)
@@ -74,31 +80,52 @@ function flightInputs(canvas, suit, active, toggle) {
   }
 }
 
-// Short, filtered mechanical transients. Create the audio context only on
-// a player gesture and keep the noise buffer for subsequent discharges.
+// A single context drives the jets and weapons on the current campus.
 function flightSound(profile) {
-  let ctx, buffer
-  return (name, volume) => {
-    volume *= profile.state.volume
-    if (!volume || !window.AudioContext) return
-    if (!ctx) {
-      try { ctx = new AudioContext() } catch { return }
-      buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-      const samples = buffer.getChannelData(0)
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  let ctx, bus, jets, volumeSetting
+  const stop = () => jets?.stop()
+  // Browsers may suspend the render loop before the first paused tick.
+  window.addEventListener('blur', stop)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+  window.addEventListener('pagehide', event => {
+    stop()
+    if (!event.persisted && ctx) {
+      void ctx.close().catch(() => {})
+      ctx = bus = jets = undefined
     }
-    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
-    source.buffer = buffer
-    const impact = name === 'impact' || name === 'boost'
-    const t = ctx.currentTime, duration = impact ? .64 : name === 'shoot' ? .3 : .15
-    filter.frequency.setValueAtTime(impact ? 1050 : 4600, t)
-    filter.frequency.exponentialRampToValueAtTime(impact ? 68 : 390, t + duration)
-    gain.gain.setValueAtTime((impact ? .45 : .14) * volume, t)
-    gain.gain.exponentialRampToValueAtTime(.0001, t + duration)
-    source.connect(filter).connect(gain).connect(ctx.destination)
-    source.start(t)
-    source.stop(t + duration)
+  })
+  function unlock() {
+    if (!window.AudioContext) return
+    if (!ctx) {
+      try {
+        ctx = new AudioContext()
+        bus = ctx.createGain()
+        volumeSetting = profile.state.volume
+        bus.gain.value = volumeSetting
+        bus.connect(ctx.destination)
+        jets = new ThrusterAudio(ctx, bus)
+      } catch {
+        void ctx?.close().catch(() => {})
+        ctx = bus = jets = undefined
+        return
+      }
+    }
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
   }
+  function impact(suit, level) {
+    if (profile.state.volume) jets?.impact(suit, level)
+  }
+  function update(suit, p) {
+    if (!ctx || document.hidden) return
+    const level = profile.state.volume
+    if (level !== volumeSetting) {
+      volumeSetting = level
+      bus.gain.setTargetAtTime(level, ctx.currentTime, .025)
+    }
+    if (level) jets.update(suit, p)
+    else jets.stop()
+  }
+  return { unlock, impact, update, stop }
 }
 
 export function createRoamingFlight({
@@ -111,10 +138,13 @@ export function createRoamingFlight({
     grounded: true, gliding: false, boosting: false }
   const { colliders, permitted } = terrain
   const space = createFlightSpace(terrain)
-  let view, mask, driver, base, shake = 0
+  const tap = new ChestTap()
+  const drop = new DropPose()
+  let view, mask, size, fittedRig, shake = 0
+  const sound = flightSound(profile)
   const suit = new FlightSuit({
     p, world: space, groundY: space.groundY, available, blocked: () => false,
-    sfx: flightSound(profile),
+    sfx: (_, level) => sound.impact(suit, level),
     toast(title, hint) {
       if (!english()) return notify(title + ' · ' + hint)
       notify(suit.active ? 'Move into the open to take off, or press G to remove the suit.'
@@ -138,19 +168,27 @@ export function createRoamingFlight({
       }
       view.root.visible = true
     }
+    if (suit.active || suit.available) sound.unlock()
     suit.toggle()
   }
 
   function restore() {
-    if (!mask) return
-    if (driver) driver.position.y = base
-    mask.dispose()
-    mask = driver = undefined
+    drop.restore()
+    tap.restore()
+    mask?.dispose()
+    mask = undefined
+  }
+  // Pause dialogs stop the simulation clock, so release the audio here as
+  // well as on touchdown. A resumed flight starts from its current velocity.
+  function clear() {
+    input.clear()
+    sound.stop()
   }
   function reset() {
     restore()
-    input.clear()
+    clear()
     shake = 0
+    size = fittedRig = undefined
     suit.reset()
     if (view) view.root.visible = false
     walker.root.visible = true
@@ -194,25 +232,43 @@ export function createRoamingFlight({
     shake *= Math.exp(-13 * dt)
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')
     const hide = first || camera.position.distanceToSquared(pos) < 2.25
-    walker.update(dt, 0, p.yaw, hide || suit.fit >= .82)
-    if (suit.fit > .24 && suit.fit < .83 && !hide) {
-      if (!mask) {
-        driver = walker.root.getObjectByName('casual-walker')?.parent
-        base = driver?.position.y
-        mask = armorReveal(walker.root)
+    drop.restore()
+    tap.restore()
+    walker.update(dt, 0, p.yaw, hide || suit.fit >= pilotHiddenAt)
+    const guest = guestRigOf(walker.root)
+    if (!size || guest !== fittedRig) {
+      mask?.dispose()
+      mask = undefined
+      fittedRig = guest
+      size = armorSize(walker.root, p.y + .04)
+    }
+    if (suit.falling || suit.recovering) {
+      drop.update(walker.root, time, 1 - MathUtils.smoothstep(suit.fit, .01, .28))
+      if (guest) syncGuest(walker.root)
+    }
+    let core
+    if (suit.fit > 0 && suit.fit < pilotHiddenAt && !hide) {
+      if (suit.fit < seatedAt) {
+        const point = tap.update(walker.root, suit.phase === 'equip' ? suit.fit : 0)
+        if (guest) syncGuest(walker.root)
+        core = seatCore(point, walker.root, p.y + .04, suit.fit, size)
       }
-      mask.update(suit.fit, p.y + .04)
-      if (driver) driver.position.y = base + mask.lift(suit.fit)
-    } else restore()
+      mask ??= armorReveal(walker.root)
+      mask.update(suit.fit, p.y + .04, size, core?.y)
+    } else if (mask) {
+      mask.dispose()
+      mask = undefined
+    }
     frame.clock = time
-    view.update(frame, camera, hide)
+    const wrist = suit.fit > .27 && suit.fit < .68 ? (guest?.right.hand ?? walker.root.getObjectByName('hand_R')) : undefined
+    view.update(frame, camera, hide, wrist, core, size)
   }
   function step(dt, time, playing, axes, run, yaw, pitch, mode, distance) {
     if (!suit.active) {
       show(frame, playing)
       return false
     }
-    if (!playing) { input.clear(); show(frame, false); return true }
+    if (!playing) { clear(); show(frame, false); return true }
     const assembling = suit.phase === 'equip'
     const c = suit.control(input.poll(axes, run, yaw, pitch), dt)
     if (!suit.active) { reset(); return false }
@@ -225,19 +281,25 @@ export function createRoamingFlight({
     if (suit.airborne) {
       const guiding = space.guiding
       suit.steer(p, c, dt)
-      space.move(p, dt)
+      space.move(p, dt, suit.recovering)
       if (!guiding && space.guiding) notify(english() ? 'Landing blocked. Moving to a clear spot.' : '着陆点受阻，正在移向附近空地')
       suit.height = Math.max(0, p.y - space.groundY(p.x, p.z))
       suit.afterDrive()
+      if (!suit.active) {
+        pos.set(p.x, p.y, p.z)
+        reset()
+        return false
+      }
     } else if (suit.phase === 'ready') walk(c, dt)
     else p.speed = p.vx = p.vz = 0
+    sound.update(suit, p)
     pos.set(p.x, p.y, p.z)
     pose(dt, time, yaw, pitch, mode, distance)
     show(frame, true)
     return true
   }
   return {
-    p, suit, reset, step, clear: input.clear,
+    p, suit, reset, step, clear,
     get active() { return suit.active },
     intercept: command => suit.active && onFoot.has(command),
   }

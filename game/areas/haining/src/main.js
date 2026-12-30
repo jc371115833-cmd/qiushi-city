@@ -70,7 +70,7 @@ async function start() {
   const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
   const journal = openBook(ground), { book } = journal
   const walker = createWalker(scene)
-  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, prepareCampusPortraits(!!profile.state.portrait?.anime)])
+  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, prepareCampusPortraits(profile.portrait)])
   await sceneryReady()
   if (loop.stopped || document.documentElement.classList.contains('failed')) return loop.stop()
 

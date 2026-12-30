@@ -1,9 +1,10 @@
-import { AnimationMixer, MathUtils, SkinnedMesh, type Color } from 'three'
+import { AnimationMixer, Group, MathUtils, SkinnedMesh, type Color } from 'three'
 import { loadStudentModel } from './studentModel'
 import { dress } from './appearance.js'
 import { removeHazumi, syncHazumi } from './hazumi'
+import { equipGuest, removeGuest, syncGuest } from './guests'
 import { fitSpine, walkingBuild } from './physique'
-import type { Profile } from '../../platform/identity'
+import { guestIndex, type Profile } from '../../platform/identity'
 import { loadPortraits, updatePortrait, releaseFace } from './faces.js'
 import { bindStudentPose, type PoseControls } from './pose'
 import { createGait, footPlant, MODEL_SCALE } from './walker.js'
@@ -28,7 +29,12 @@ export async function loadStudent(illustrated = true) {
     // rig and apply the same measurements after each sample.
     fitSpine(model, portrait)
     const driver = bindStudentPose(model, controls)
-    const rig = portrait?.hazumi ? {
+    const host = guestIndex(portrait) !== undefined ? new Group().add(model) : model
+    if (host !== model) equipGuest(host, model, portrait)
+    const rig = host !== model ? {
+      ...driver,
+      sync() { driver.sync(); syncGuest(host, 1 - controls.eyes.scale.y) },
+    } : portrait?.hazumi ? {
       ...driver,
       sync() { driver.sync(); syncHazumi(model) },
     } : driver
@@ -76,6 +82,7 @@ export async function loadStudent(illustrated = true) {
           updatePortrait(model,dt,action?.kind==='wave')
           if(action)gesture.apply(action.kind,action.time)
           if(portrait?.hazumi)syncHazumi(model)
+          if(host!==model)syncGuest(host)
         },
         stop(){
           if(!active)return
@@ -94,7 +101,7 @@ export async function loadStudent(illustrated = true) {
     body.frustumCulled = false
     let last = 0
     return {
-      model,
+      model: host,
       rig,
       createStride,
       animate(time: number, greeting: boolean) {
@@ -103,7 +110,8 @@ export async function loadStudent(illustrated = true) {
         last = time
       },
       dispose() {
-        model.removeFromParent()
+        host.removeFromParent()
+        removeGuest(host)
         removeHazumi(model)
         releaseFace(model)
         body.skeleton.dispose()

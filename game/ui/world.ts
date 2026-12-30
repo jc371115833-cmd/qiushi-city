@@ -2,7 +2,7 @@ import {campusName,campusInfo,campuses} from '../gameplay/campuses'
 import type {PersonalKind} from '../engine/physics/wheels'
 import {preferredView} from '../engine/camera/views'
 import {gameKey} from '../platform/gameKeys'
-import {portraitOptions} from './portraitMenu'
+import {guestStudents,portraitOptions,selectedPortrait} from './portraitMenu'
 import {faces,looks} from '../engine/avatar/wardrobe.js'
 import {controlHelp,keyAction,keyLabel,skipShortcut,type GameAction} from '../engine/controls'
 import {availableVehicles,honours,journeySummary,relay,relayProgress,vehicles,windAndLeaves,windStops} from '../gameplay/journey'
@@ -311,17 +311,23 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     else body.append(note('旅行前会保存进度。借用的车船留在原校区，到站后可在当地找车。'))
   }
   function character(){
+    const portable=import.meta.env.MODE==='portable'
+    let guest=portable?undefined:profile.portrait?.guest
+    const draft=()=>selectedPortrait(outfitAtOpen.portrait,face,guest)
+    const guestName=(id:number)=>english()?guestStudents[id].en:guestStudents[id].name
     const bar=row()
     bar.append(heading(prompt?'选一个主形象':'我的形象'))
     const wear=button(shared?'应用到所有校区':'应用形象',()=>{
-      const status=profile.choose(look,face,outfitAtOpen)
+      const portrait=draft()
+      const status=portrait?profile.sculpt(portrait,look,outfitAtOpen):profile.choose(look,face,outfitAtOpen)
       if(status!=='changed'){
         outfitAtOpen=profile.state
         hooks.apply?.()
       }
       if(status==='ok'&&prompt){prompt=false;close();return}
-      feedback(status,tr('已换上「'+looks[profile.look].name+'」'+(shared?'，各校通用':''),
-        'Wearing '+tr(looks[profile.look].name)+(shared?' on all campuses.':'.')))
+      const name=guest===undefined?tr(looks[profile.look].name):guestName(guest)
+      feedback(status,tr('已换上「'+name+'」'+(shared?'，各校通用':''),
+        'Wearing '+name+(shared?' on all campuses.':'.')))
     },'qw-primary')
     wear.dataset.worldWear=''
     const edit=button('精细捏脸',()=>{
@@ -336,7 +342,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
         show('character')
         feedback(status,'已保存角色形象。换装会保留捏脸，换脸可切回其他预设。')
         body.querySelector<HTMLElement>('[data-world-studio]')?.focus({preventScroll:true})
-      },english())
+      },english(),draft())
     },'qw-link')
     edit.dataset.worldStudio=''
     bar.append(wear,edit)
@@ -356,6 +362,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       presets.set(key,item)
     }
     const old=row(),portraits=element('div','qw-faces'),wardrobe=element('div','qw-looks')
+    const guests=element('div','qw-faces qw-guests')
+    const locked=note('在玉泉完成毕业巡游，可解锁毕业纪念外套。')
     const courier=!!profile.state.portrait?.hazumi
     const options=portraitOptions(false)
     // Keep all four stable base IDs addressable, even when a new template
@@ -364,9 +372,12 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       for(const item of portraitOptions(true,courier,profile.state.portrait?.natural))options[item.base]=item
     }
     const faceName=(id:number)=>options.find(item=>item.base===id)?.name??faces[id].name
+    let ticket=0
     function preview(){
+      const request=++ticket
+      for(const [i,node] of Array.from(guests.children).entries())select(node as HTMLButtonElement,guest===i)
       for(const [i,node] of Array.from(portraits.children).entries()){
-        select(node as HTMLButtonElement,options[i].base===face)
+        select(node as HTMLButtonElement,guest===undefined&&options[i].base===face)
         const image=node.firstElementChild as HTMLImageElement
         const url=options[i].image(look)
         if(image.getAttribute('src')!==url)image.src=url
@@ -374,15 +385,30 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       for(const [i,node] of Array.from(wardrobe.children).entries())select(node as HTMLButtonElement,i===look)
       for(const [i,node] of Array.from(old.children).entries()){
         const preset=[...presets.values()][i]
-        select(node as HTMLButtonElement,preset.face===face&&preset.look===look)
+        select(node as HTMLButtonElement,guest===undefined&&preset.face===face&&preset.look===look)
       }
-      wardrobe.hidden=courier&&face===2
+      wardrobe.hidden=guest!==undefined||courier&&face===2
+      locked.hidden=wardrobe.hidden||profile.unlocked(10)
+      wear.disabled=guest!==undefined
+      if(guest!==undefined){
+        const id=guest
+        notify(tr('正在载入整套角色…','Loading outfit…'))
+        // The renderer reads shared profile constants at startup. Load it
+        // only when the player picks a full outfit, after this menu is ready.
+        void import('../engine/avatar/guests').then(m=>m.prepareGuest(id)).catch(()=>false).then(ok=>{
+          if(ticket!==request||!wear.isConnected)return
+          wear.disabled=!ok
+          notify(ok?guestName(id)+tr(' · 确认后应用整套造型',' · Confirm to wear this outfit.'):
+            tr('模型载入失败，点选角色重试','Could not load this model. Select the card to retry.'),!ok)
+        })
+        return
+      }
       notify(tr(faceName(face))+' · '+tr(wardrobe.hidden?'纸鹤邮差':looks[look].name)+tr('　选好后点「'+wear.textContent+'」',' · Select “'+wear.textContent+'” to confirm.'))
     }
     if(presets.size){
       for(const preset of presets.values()){
         old.append(button(preset.areas.join(tr('、',', '))+' · '+tr(faceName(preset.face))+' / '+tr(looks[preset.look].name),()=>{
-          look=preset.look;face=preset.face;preview()
+          guest=undefined;look=preset.look;face=preset.face;preview()
         }))
       }
       const keep=profile.portrait?'保留自定义脸型和各校原来的衣服':'沿用各校原来的形象'
@@ -390,8 +416,8 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     }
     const custom=outfitAtOpen.portrait
     options.forEach(({name,base})=>{
-      const label=tr(name)+(custom?.base===base&&!custom.original?' · '+tr('自定'):'')
-      const b=button(label,()=>{face=base;preview()})
+      const label=tr(name)+(custom?.base===base&&!custom.original&&custom.guest===undefined?' · '+tr('自定'):'')
+      const b=button(label,()=>{guest=undefined;face=base;preview()})
       const img=element('img')
       img.alt=''
       img.draggable=false
@@ -408,8 +434,18 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
       b.prepend(swatch)
       wardrobe.append(b)
     })
-    body.append(portraits,wardrobe)
-    if(!profile.unlocked(10))body.append(note('在玉泉完成毕业巡游，可解锁毕业纪念外套。'))
+    body.append(portraits,wardrobe,locked)
+    if(!portable){
+      for(const item of guestStudents){
+        const b=button(guestName(item.guest),()=>{guest=item.guest;face=item.base;preview()})
+        b.dataset.guest=String(item.guest)
+        const img=element('img')
+        img.alt='';img.draggable=false;img.src=item.image
+        b.prepend(img)
+        guests.append(b)
+      }
+      body.append(heading(tr('整套角色','Full outfits')),guests)
+    }
     preview()
   }
   function windCard(){

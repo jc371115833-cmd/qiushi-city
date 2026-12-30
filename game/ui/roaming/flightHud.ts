@@ -1,4 +1,5 @@
 import {icon} from '../icons'
+import {gameKey,typingIn} from '../../platform/gameKeys'
 import {chestCooldownSeconds,type FlightSuit,type FlightPlayer} from '../../engine/flight/flightSuit'
 import './flightHud.css'
 
@@ -10,7 +11,10 @@ type FlightScene={
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 
-const phaseLabel={off:'',equip:'穿甲中',ready:'就绪',takeoff:'起飞中',fly:'飞行',land:'降落中',release:'卸甲中'}
+const phaseLabel={
+  off:'',equip:'穿甲中',ready:'就绪',takeoff:'起飞中',fly:'飞行',land:'降落中',release:'卸甲中',
+  shed:'空中卸甲',fall:'自由下坠',refit:'空中穿甲',
+}
 const compass=['北','东北','东','东南','南','西南','西','西北']
 const crest=`<svg viewBox="0 0 32 24" aria-hidden="true" width="25" height="19" fill="currentColor">
   <path d="M0 6 10 9 16 1 22 9 32 6 28 12 20 14 16 8 12 14 4 12Z"/>
@@ -42,7 +46,12 @@ const panel=`
     </svg>
     <b id="lx-charge"></b>
   </div>
-  <div id="lx-sequence"><div><strong></strong><b></b></div><i></i></div>
+  <div id="lx-sequence">
+    <div><strong></strong><b></b></div><i></i>
+    <button hidden id="lx-skip" aria-keyshortcuts="8"><kbd>8</kbd> 跳过并起飞</button>
+    <button hidden id="lx-drop" aria-keyshortcuts="8"><kbd>8</kbd> 空中卸甲</button>
+    <button hidden id="lx-rearm" aria-keyshortcuts="G"><kbd>G</kbd> 穿甲拉起</button>
+  </div>
   <div id="lx-guide">
     <div class="lx-keys">
       <span><kbd>WASD</kbd>方向</span>
@@ -55,6 +64,7 @@ const panel=`
     </div>
     <div class="lx-switch">
       <span class="lx-ground"><kbd>空格</kbd>起飞</span>
+      <button id="lx-finish" aria-keyshortcuts="7" title="切换冰瓷白与赤金装甲"><kbd>7</kbd><b></b></button>
       <button id="lx-release" aria-keyshortcuts="G"><kbd>G</kbd>卸甲</button>
     </div>
     <small>按住蓄能，松开发射</small>
@@ -133,7 +143,10 @@ const labels:Record<string,string>={
   '按住蓄力，松开发射':'Hold to charge, release to fire',
   '按住蓄能，松开发射':'Hold to charge, release to fire',
   '穿甲中':'Suiting up','就绪':'Ready','起飞中':'Launching','飞行':'Flying','降落中':'Landing','卸甲中':'Removing',
-  '蓄力':'Charging','松开发射':'Release to fire','起飞':'Take off','降落卸甲':'Land',
+  '蓄力':'Charging','松开发射':'Release to fire','起飞':'Launch','空中卸甲':'Eject','自由下坠':'Falling',
+  '空中穿甲':'Refitting','跳过并起飞':'Skip & launch','穿甲拉起':'Recover','回穿':'Refit','跳过':'Skip',
+  '拍击胸芯':'Core tap','胸背覆甲':'Torso','双臂覆甲':'Arms','腿甲成形':'Legs','头盔闭合':'Helmet',
+  '整装就绪':'Ready','冰瓷':'White','赤金':'Gold',
 }
 const compassEn=['N','NE','E','SE','S','SW','W','NW']
 
@@ -163,12 +176,13 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     const label=nodes.currentNode.nodeValue!
     if(Object.hasOwn(labels,label.trim()))fields.set(nodes.currentNode,label)
   }
-  const tr=(value:string)=>english()?labels[value]:value
+  const tr=(value:string)=>english()?(labels[value]??value):value
   let translated:boolean|undefined
   function translate(){
     translated=english()
     for(const [node,label] of fields)node.nodeValue=label.replace(label.trim(),tr(label.trim()))
     text(entryLabel,translated?'Suit':'机甲')
+    finish.title=translated?'Switch between white and gold armor':'切换冰瓷白与赤金装甲'
     delete entry.dataset.available
     for(const [key,name] of [['chest','胸炮'],['fire','手炮']]){
       root.querySelector('[data-lx="'+key+'"]')!.setAttribute('aria-label',tr(name)+' · '+tr('按住蓄能，松开发射'))
@@ -177,8 +191,28 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
   }
   const controls=holdButtons(root)
   let current:FlightSuit|undefined
+  const finish=el('lx-finish')
+  const changeFinish=()=>{if(current?.active)current.white=!current.white}
+  tap(finish,changeFinish)
+  window.addEventListener('keydown',e=>{
+    if(!current?.active||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+    const code=gameKey(e)
+    if(code!=='Digit7'&&code!=='Numpad7')return
+    if(typingIn(e.target)||hud.inert||document.querySelector('dialog[open]'))return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if(!e.repeat)changeFinish()
+  },true)
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  const skip=el('lx-skip'),drop=el('lx-drop'),rearm=el('lx-rearm')
+  tap(skip,()=>{if(current?.phase==='equip')toggle()})
+  tap(drop,()=>{if(current?.phase==='takeoff'||current?.phase==='fly')toggle()})
+  tap(rearm,()=>current?.rearm())
   tap(entry,()=>{if(current?.phase==='off')toggle()})
-  tap(action,()=>{if(current?.phase==='ready'||current?.phase==='fly')toggle()})
+  tap(action,()=>{
+    if(current?.falling)current.rearm()
+    else if(current?.active)toggle()
+  })
   tap(el('lx-release'),()=>current?.unequip())
 
   return (game:FlightScene,visible:boolean)=>{
@@ -191,6 +225,7 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     if(action.hidden===active)action.hidden=!active
     if(show&&!active){
       const available=suit.available
+      if(available)suit.cinematic=!reduced.matches
       if(entry.dataset.available!==String(available)){
         entry.dataset.available=String(available)
         // A tap on the dimmed control still asks the suit for the reason.
@@ -208,20 +243,34 @@ export function roamingFlightHud(toggle:()=>void,english=()=>false){
     controls(canFire&&(game.touch||hud.parentElement?.classList.contains('touch'))?suit:undefined)
     if(!active)return
 
+    text(finish.querySelector('b')!,tr(suit.white?'冰瓷':'赤金'))
+    const falling=suit.falling
     if(root.dataset.phase!==phase){
       root.dataset.phase=phase
       guide.hidden=!manual
       reticle.hidden=!canFire
       sequence.hidden=manual
+      skip.hidden=phase!=='equip'||!suit.cinematic
+      drop.hidden=phase!=='takeoff'
+      rearm.hidden=!falling
       text(sequence.querySelector('strong')!,tr(phaseLabel[phase]))
-      const label=tr(manual?(phase==='ready'?'起飞':'降落卸甲'):phaseLabel[phase])
-      action.disabled=!manual
-      action.title=manual?label+' · 8':label
+      const key=falling?'G':'8'
+      const label=tr(falling?'回穿':phase==='ready'?'起飞':phase==='equip'?'跳过':
+        phase==='fly'||phase==='takeoff'?'空中卸甲':phaseLabel[phase])
+      action.disabled=!(manual||falling||phase==='takeoff'||phase==='equip'&&suit.cinematic)
+      action.title=action.disabled?label:label+' · '+key
+      text(action.querySelector('kbd')!,key)
+      action.setAttribute('aria-keyshortcuts',key)
       action.setAttribute('aria-label',action.title)
-      text(actionLabel,manual?label:'…')
+      text(actionLabel,action.disabled?'…':label)
     }
     if(!manual){
-      const descent=phase==='land'&&suit.airborne
+      if(phase==='equip'&&suit.cinematic){
+        const stage=suit.progress<.145?'拍击胸芯':suit.progress<.36?'胸背覆甲':suit.progress<.57?'双臂覆甲':
+          suit.progress<.775?'腿甲成形':suit.progress<.94?'头盔闭合':'整装就绪'
+        text(sequence.querySelector('strong')!,tr(stage))
+      }
+      const descent=falling||phase==='land'&&suit.airborne
       text(percent,descent?suit.height.toFixed(1)+' m':Math.round(suit.progress*100)+'%')
       progress.hidden=descent
       progress.style.transform='scaleX('+suit.progress+')'

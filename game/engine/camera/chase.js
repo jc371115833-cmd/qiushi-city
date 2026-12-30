@@ -155,15 +155,19 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
     return true
   }
 
-  function portrait(head, fill, evening) {
-    head.getWorldPosition(focus)
-    focus.y += 0.046
+  function portrait(head, fill, evening, guest) {
+    if (guest) guest.faceCenter(focus)
+    else {
+      head.getWorldPosition(focus)
+      focus.y += 0.046
+    }
     camera.position.add(focus)
     camera.lookAt(focus)
     // Local soft fill keeps the eyes legible against backlit campus scenery.
     fill.position.copy(camera.position)
     fill.position.y += 0.28
     fill.intensity = (evening ? 0.89 : 1.42) * fill.position.distanceToSquared(focus)
+    return focus
   }
   return { aim, portrait }
 }

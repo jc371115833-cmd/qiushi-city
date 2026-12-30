@@ -6,6 +6,7 @@ import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
 import {walkingBuild} from '../../../engine/avatar/physique'
 import {syncHazumi} from '../../../engine/avatar/hazumi'
+import {syncGuest} from '../../../engine/avatar/guests'
 import {dress,prepareCampusPortraits} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
 import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
@@ -19,7 +20,7 @@ import type {Game} from './game'
 import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
-  const [{create,animations}]=await Promise.all([loadStudentModel(),prepareCampusPortraits(!!profile.state.portrait?.anime)])
+  const [{create,animations}]=await Promise.all([loadStudentModel(),prepareCampusPortraits(profile.portrait)])
   function student(proportion=1){
     const root=create()
     root.scale.setScalar(MODEL_SCALE*proportion)
@@ -98,8 +99,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     o.position.set(x,ground(x,z)+.01,z)
     o.rotation.set(-Math.atan2(dy,1.1),Math.PI-yaw,0,'YXZ')
   }
-  function animate(dt:number,hide:boolean,firstPerson:boolean,cart?:T.Group){
-    const {motion,running,phase}=gait.step(g.inVehicle?0:Math.abs(g.speed),dt)
+  function animateCampus(dt:number){
     const crank=g.rolled*1.28
     cycles.forEach(({root,update},i)=>{
       const bike=g.bikes[i]
@@ -140,6 +140,10 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       pedestrian(p.x,p.y,p.z,yaw,distance,runner?.phase,action,panic>0)
     }
     for(;n<crowd.length;n++)crowd[n].root.visible=false
+  }
+  function animate(dt:number,hide:boolean,firstPerson:boolean,cart?:T.Group,pilotYaw?:number){
+    const {motion,running,phase}=gait.step(g.inVehicle||pilotYaw!==undefined?0:Math.abs(g.speed),dt)
+    const crank=g.rolled*1.28
     model.visible=!hide
     const action=g.interaction.action
     const riding=g.onBike&&Math.cos(g.facing-g.yaw)>.78
@@ -162,7 +166,11 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     mixer.update(dt)
     build.apply(motion,running,phase,!action&&!g.inVehicle)
     updatePortrait(model,dt,action?.kind==='wave')
-    if(cart&&g.tour){
+    if(pilotYaw!==undefined){
+      // Flight has already positioned the pilot in world space. Only supply
+      // a neutral animated skeleton for the suit's chest and landing poses.
+      model.rotation.set(0,Math.PI-pilotYaw,0,'YXZ')
+    }else if(cart&&g.tour){
       rig.drive(g.tour.steering)
       model.position.copy(cart.position);model.quaternion.copy(cart.quaternion)
     }else if(g.onBike){
@@ -180,8 +188,9 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       if(action)gesture.apply(action.kind,action.time,firstPerson)
     }
     syncHazumi(body)
+    syncGuest(model)
     if(hands)sleeves?.(true)
     if(feet)legs?.(true)
   }
-  return {animate,applyPortrait,model,staffAt}
+  return {animate,animateCampus,applyPortrait,model,staffAt}
 }

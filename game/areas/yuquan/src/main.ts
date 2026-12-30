@@ -42,6 +42,7 @@ import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
 import {GameLoop,type SceneFrame} from '../../../engine/timing'
+import {prepareProfileGuest} from '../../../engine/avatar/guests'
 import {openProfile,type Profile} from '../../../gameplay/profile'
 import {arrival} from '../../../gameplay/travel'
 import type {WorldTab} from '../../../ui/world'
@@ -88,7 +89,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(options.quality==='high')options.quality='auto'
   }
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
+  const guestReady=prepareProfileGuest(profile.portrait)
   const city=await createCity(canvas,options.quality,progress)
+  if(guestReady)await Promise.all([guestReady,city.avatar.prepare(true)])
   if(loop.stopped||el('load').classList.contains('error'))return
   const {renderer,camera}=city
   const journal=openJournal()
@@ -342,7 +345,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     }
     if(state==='title'&&name==='character'){handbook('character');return}
     if(state==='concert'&&name!=='full'){concert.command(name);events();return}
-    if(!name.startsWith('orient.')&&!['mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
+    if(!name.startsWith('orient.')&&!['suit','mount','reset','wings','dance','interact','snap','mute','start','music'].includes(name))sound.play('tap',.4)
     if(name==='full'){
       void display.toggleFullscreen().catch(()=>hint('可在浏览器菜单切换全屏'))
       return
@@ -498,7 +501,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
-      rig.update(live==='panel'?0:dt,look)
+      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieHeight():undefined)
     }
     const frozen=live==='panel'||photo.album||flight.reviewing
     const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)

@@ -41,6 +41,26 @@ export class ArmorGeometry{
     this.vertex(d,n,paint,0,1)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
+  // Loft two rims with a continuous reflection across their shared edges.
+  loft(low:P3[],high:P3[],paint:Paint){
+    const edge=(i:number)=>{
+      const next=(i+1)%low.length
+      return this.face(low[i],low[next],high[next])
+    }
+    const start=this.positions.length/3
+    let n=edge(low.length-1)
+    for(let i=0;i<=low.length;i++){
+      const j=i%low.length,m=edge(j)
+      const normal=this.n.set(n[0]+m[0],n[1]+m[1],n[2]+m[2]).normalize().toArray()
+      this.vertex(low[j],normal,paint,i/low.length,0)
+      this.vertex(high[j],normal,paint,i/low.length,1)
+      n=m
+      if(i<low.length){
+        const k=start+i*2
+        this.indices.push(k,k+2,k+3,k,k+3,k+1)
+      }
+    }
+  }
   box(x:number,y:number,z:number,w:number,h:number,d:number,paint:Paint){
     const row=(v:number):P3[]=>[
       [x-w/2,v,z+d/2],[x+w/2,v,z+d/2],[x+w/2,v,z-d/2],[x-w/2,v,z-d/2]

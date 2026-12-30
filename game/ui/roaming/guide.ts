@@ -2,7 +2,7 @@ import {keyLabel,onControlChange} from '../../engine/controls'
 import {guideIntro,guideTable,guideControls,type GuideSection} from '../guide'
 import {icon} from '../icons'
 
-export const flightGuide:GuideSection=['凌霄机甲',['8','室外步行时穿甲，再按起飞或降落卸甲'],['G','地面卸甲'],['空格 / X','升高或下降'],['Shift','助推'],
+export const flightGuide:GuideSection=['凌霄机甲',['8','室外穿甲，再按起飞，空中再按卸甲下坠'],['G','下坠时穿甲拉起，地面卸甲'],['7','切换机甲涂装'],['空格 / X','升高或下降'],['Shift','助推'],
       ['Q / 左键','掌心炮，按住蓄力，松开发射'],['4 / 右键','胸炮，冷却 2.4 秒']]
 
 function keys(){
@@ -34,7 +34,7 @@ export function bindGuide(){
   tips.insertAdjacentHTML('beforeend',`
     <article class="key-card"><h3>触屏操作</h3>
       <p>左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可以自由移动，切回步行后回到人物所在位置。</p>
-      <p>点「机甲」穿甲，按屏幕提示起飞、开炮和降落。点小地图搜索地点、楼宇或车辆。选中后可查看路线、开始导航或快速旅行。点右上角暂停可查看任务、换装、调整设置或回标题。</p>
+      <p>点「机甲」穿甲，按屏幕提示起飞和开炮。空中卸甲后可点「穿甲拉起」。点小地图搜索地点、楼宇或车辆。选中后可查看路线、开始导航或快速旅行。点右上角暂停可查看任务、换装、调整设置或回标题。</p>
     </article>
     <article class="key-card"><h3>赶路与探索</h3>
       <p>室外用加速包可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充一包，最多三包。</p>

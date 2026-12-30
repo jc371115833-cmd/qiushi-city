@@ -390,7 +390,7 @@ export class Game{
   }
   toggleRide(){
     if(this.stopRemaining)return
-    if(this.suit.active){this.toast('卸甲后可以骑车','地面按 G，飞行时按 8 降落');return}
+    if(this.suit.active){this.toast('卸甲后可以骑车','地面按 G 卸甲，空中按 8 卸甲、G 穿甲拉起');return}
     if(this.lockedIn){this.toast('这次挑战有指定玩法','可从暂停菜单重试或退出');return}
     if(this.p.gliding||!this.p.grounded){this.toast('着地后再换车');return}
     if(this.p.ride){this.dismount();return}
@@ -431,6 +431,7 @@ export class Game{
   }
   toggleWings(){
     if(this.stopRemaining)return
+    if(this.suit.falling){this.suit.rearm();return}
     if(this.suit.active){this.suit.unequip();return}
     if(this.lockedIn){this.toast('挑战中暂时收好纸翼');return}
     const p=this.p
@@ -1601,7 +1602,8 @@ export class Game{
         p.ride.raised=max(2.231+.5*height,height+1.324)
       }
       const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a&&!this.suit.active,this.hike.surge>0||this.flavor===1||this.brew===1,gesture?.advance,this.suit)
-      if(this.suit.active)this.suit.afterDrive()
+      const wearingSuit=this.suit.active
+      if(wearingSuit)this.suit.afterDrive()
       if(p.grounded&&p.x>194&&p.x<278&&p.z> -28&&p.z< -3&&abovePad(p)<.552){
         const i=poolAt(p)
         if(i>=0){
@@ -1656,7 +1658,7 @@ export class Game{
           if(impact>8.2)this.trouble(9)
         }else if(impact>=IMPACT_SPEED&&stats.groundTag!=='跳台')this.reportIncident()
       }
-      if(stats.land>.47&&!this.suit.active){
+      if(stats.land>.47&&!wearingSuit){
         const jump=dist(p,p.airStart)
         if(jump>2.84){
           this.journal.jumps++;this.journal.longJump=max(this.journal.longJump,jump)

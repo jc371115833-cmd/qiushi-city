@@ -3,6 +3,30 @@ import {pathToFileURL} from 'node:url'
 import {readAreas} from '../tools/areas.mjs'
 import {startSession} from '../tools/live.mjs'
 
+// Use the lobby and a real saved portrait. The touch route keeps the default
+// pilot, so the same suite also covers the original cast without a save.
+const models=['student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2']
+async function chooseGuest(page,hosted){
+  await page.goto(hosted+'#studio',{waitUntil:'domcontentloaded'})
+  const at=selector=>page.locator(selector)
+  await at('#q-studio').waitFor()
+  await at('#q-progress').waitFor({state:'hidden'})
+  assert.equal(await at('[data-natural]').count(),2,'原有写实人物仍应可选')
+  await at('[data-cast=guests]').click()
+  for(const i of models.keys()){
+    const card=at('#q-guests [data-guest="'+i+'"]')
+    await card.click()
+    await at('#q-save:enabled').waitFor()
+    assert.equal(await card.getAttribute('aria-pressed'),'true')
+    assert.ok(await card.locator('img').evaluate(img=>img.naturalWidth>0))
+  }
+  await at('#q-stage').click()
+  await at('#q-stage-close').click()
+  await at('#q-name').fill('晨曦')
+  await at('#q-save').click()
+  await at('.q-directory').waitFor()
+}
+
 // Enter through real travel links and observe the instrument panel. No
 // simulation hooks: this also catches swallowed keys and unreachable buttons.
 export async function testLingxiao({browser,hosted},ids=[],touch=false){
@@ -25,21 +49,35 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
     })
     assert.ok(result.reachable,'机甲按钮必须可点且不被其他操作遮挡')
     anchor??=result
-    assert.ok(Math.abs(result.x-anchor.x)<1&&Math.abs(result.y-anchor.y)<1,'穿甲、起飞和降落应在七校共用同一位置')
+    assert.ok(Math.abs(result.x-anchor.x)<1&&Math.abs(result.y-anchor.y)<1,'穿甲、起飞、空中卸甲和回穿应在七校共用同一位置')
   }
   page.setDefaultTimeout(30000)
   try{
+    if(!touch)await chooseGuest(page,hosted)
     for(const {id,path} of areas){
       if(ids.length&&!ids.includes(id))continue
       console.log('Lingxiao',id,touch?'touch':'keyboard')
       await page.goto(hosted+path.slice(1)+'?travel='+id+'&anchor=gate',{waitUntil:'domcontentloaded'})
       await at('#lx-entry[data-available=true]').waitFor({timeout:90000})
       await checkAnchor(entry)
+      if(!touch){
+        const {guest,files}=await page.evaluate(()=>({
+          guest:JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait.guest,
+          files:performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname.split('/').pop())
+        }))
+        assert.equal(guest,models.length-1,'旅行后应保留工坊选择')
+        assert.deepEqual(models.filter(m=>files.some(f=>f.startsWith(m+'-')&&f.endsWith('.glb')||f===m+'.glb')),[models[guest]],id)
+      }
       assert.equal(await at('html').getAttribute('data-area'),id)
       if(touch)await entry.tap()
       else await page.keyboard.press('8')
       await phase('ready')
       await checkAnchor(at('#lx-toggle'))
+      const finish=at('#lx-finish b')
+      const color=await finish.textContent()
+      if(touch)await at('#lx-finish').tap()
+      else await page.keyboard.press('7')
+      await page.waitForFunction(prev=>document.querySelector('#lx-finish b').textContent!==prev,color)
       if(!touch){
         // An armored pilot must not get stuck at the aerial camera slot.
         for(const mode of [1,0]){
@@ -76,6 +114,15 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
         await page.keyboard.up('4')
       }
       await at('#lx-hud.lx-cooling').waitFor()
+      // Re-arm before touchdown and verify that physics returns to flight.
+      await toggle()
+      const recall=at('#lx-toggle[aria-keyshortcuts="G"]')
+      await recall.waitFor()
+      await checkAnchor(recall)
+      if(touch)await recall.tap()
+      else await page.keyboard.press('g')
+      await phase('fly')
+      await checkAnchor(at('#lx-toggle'))
       await toggle()
       await entry.waitFor()
       await checkAnchor(entry)

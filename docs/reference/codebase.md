@@ -49,7 +49,7 @@
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
-| 凌霄机甲 | [穿甲、飞行和双炮](../../game/engine/flight/flightSuit.ts)由七校复用。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区从[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)接入。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
+| 凌霄机甲 | [穿甲、空中回穿和双炮](../../game/engine/flight/flightSuit.ts)由七校复用。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区从[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)接入。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
 | 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)和[旋转展台](../../game/ui/avatar/turntable.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
 | 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`start`、`mode`、`act`、`loop.start`、`paint`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
