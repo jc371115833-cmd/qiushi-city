@@ -13,6 +13,10 @@ function kind(x, z, i, mobile) {
   }
   if (x >= 267 && x <= 352 && z >= 435 && z < 548 && (!mobile || i % 3 === 0))
     return i % 5 === 0 ? 'autumn' : 'camphor'
+  // Keep the remote belts cheap. Along the campus paths the shared trunk
+  // and crown remain recognisable when approached from the opposite bank.
+  if (!mobile && x >= 110 && x <= 500 && z >= 122 && z < 475 && i % 3 === 0)
+    return i % 4 === 0 ? 'redwood' : 'camphor'
   return null
 }
 

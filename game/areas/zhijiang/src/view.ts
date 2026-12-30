@@ -107,7 +107,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   const [maps,person]=await Promise.all([loadMaps(),actors(scene,g,profile)])
   const art=new Art(scene,maps)
   await phase('正在铺设山路、球场与林荫…')
-  const water=landscape(art,mobile)
+  const water=landscape(art,mobile,camera)
   const launch=modelBoat(scene,art)
   await phase('正在搭建同怀堂与红砖楼群…')
   const drive=shuttle(scene,maps)

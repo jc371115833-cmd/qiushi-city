@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addLeafWind } from './vegetation.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const TAU = Math.PI * 2
@@ -291,7 +292,7 @@ class Surface {
   }
 }
 
-function treeModel(kind) {
+export function treeModel(kind) {
   const wood = new Surface(),
     crown = new Surface(),
     fine = new Surface(),
@@ -611,19 +612,12 @@ function leafMaterial(kind, clock) {
      vec3 irradiance = (vec3(dotNL) + through) * directLight.color;`,
   )
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.foliageTime = clock
-    shader.vertexShader = 'uniform float foliageTime;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-       vec2 p = (instanceMatrix * vec4(position, 1.)).xz;
-       float phase = dot(p, vec2(.38,.15)) + foliageTime * 1.63;
-       float sway = sin(phase) + .39 * sin(phase * 2.45 + p.y);
-       transformed.xz += vec2(.005, .0025) * sway * uv.y * position.y * ${kind === 'grass' ? '10.' : '1.'};`,
-    )
+    addLeafWind(shader, clock, kind === 'grass' ? 'grass' : 'leaf')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', lighting)
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max(.59, diffuseColor.a);')
   }
+  material.customProgramCacheKey = () => 'foliage-' + kind
   return material
 }
 
