@@ -374,7 +374,7 @@ export class Panels{
     ${this.toggle('music','玉泉电台','骑行曲和追逐曲随情境切换',o.music)}</div>
     <div>${subhead('操作与辅助')}
     ${this.toggle('arrowWalk','方向键移动','开启时方向键和 WASD 都能走路。关闭后方向键转视角。',o.arrowWalk)}
-    ${this.toggle('mouseLook','鼠标跟随','移动鼠标即可环视，按住 Alt 可暂时停转。关闭后按住鼠标拖动。',o.mouseLook)}
+    ${this.toggle('mouseLook','鼠标跟随','F8 切换全屏。全屏漫游自动隐藏并锁定鼠标，按住 Alt 可停转。关闭跟随后拖动环视。',o.mouseLook)}
     ${slider('sensitivity','镜头灵敏度',Math.round(o.sensitivity*100),210,35,5)}
     ${this.toggle('assist','路线辅助','地面指引、镜头跟随、单车爬坡和叉车对位',o.assist)}
     ${this.toggle('shake','镜头震动','撞击时轻微晃动',o.shake)}

@@ -1,5 +1,6 @@
 玉泉校区 · Yuquan
 校园大厅和校区预览使用 OpenAI 图像生成工具制作的场景概念图。校区卡片来自本游戏实机画面。
+角色工坊的明远和书宁头像以及旧版头像由本游戏渲染，人物为虚构角色，来源见「共用角色与头像」。
 Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
 Adapted database under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
 Web: yuquan-osm-odbl.json. Standalone: 制作与来源 → 导出地图数据.

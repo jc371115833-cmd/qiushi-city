@@ -284,3 +284,7 @@
   .hud-task small { font-size: 10px }
   .top-readout .points svg { display: none }
 }
+/* Fullscreen gameplay owns pointer hits, even if the host denied Pointer Lock.
+   Key-controlled menus and the explicit release key remove this attribute. */
+html[data-campus-mouse], html[data-campus-mouse] * { cursor: none !important }
+html[data-campus-mouse] #hud, html[data-campus-mouse] #hud * { pointer-events: none !important }

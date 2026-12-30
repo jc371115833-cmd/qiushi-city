@@ -1,6 +1,6 @@
 import './welcome.css'
 import './studio.css'
-import {preset} from '../../../../platform/identity'
+import {animeTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
 import {openProfile,type Profile} from '../../../../gameplay/profile'
 import {lastArea} from '../../../../gameplay/travel'
 import {readLocal} from '../../../../platform/storage'
@@ -151,7 +151,10 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       try{history.pushState(null,'',location.protocol==='file:'?'#play'+url.search:url.href)}
       catch{return}
       e.preventDefault()
-      enterGameFullscreen()
+      // The canvas exists before the lazy campus chunk. Reserve the click
+      // for relative motion now, before fullscreen consumes activation.
+      const canvas=document.querySelector<HTMLCanvasElement>('#game')
+      enterGameFullscreen(canvas??undefined)
       listeners.abort()
       destroy?.()
       root.remove()
@@ -169,7 +172,23 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       root.innerHTML=header(previous(returning()?'#campuses':'#home','返回')+'<span class="q-studio-label">求是之城</span><span id="q-model" role="status"></span>')+'<div id="q-studio-slot"></div>'
       find('#q-profile').hidden=true
       find('#q-settings').hidden=true
-      destroy=studio(find('#q-studio-slot'),shared.state.portrait??preset(shared.face),p=>{
+      // A direct link previews a template once. Saving is still explicit,
+      // and returning from a campus must restore the edited character.
+      const url=new URL(location.href)
+      const student=url.searchParams.get('student')
+      let preview
+      if(student==='linchuan'||student==='suhe'){
+        preview=naturalTemplate(student==='linchuan'?0:1)
+      }else if(student==='mingyuan'||student==='shuning'){
+        preview=animeTemplate(student==='mingyuan'?0:1)
+      }
+      if(preview){
+        url.searchParams.delete('student')
+        history.replaceState(history.state,'',url)
+      }
+      const initial=preview??shared.state.portrait??(!returning()&&import.meta.env.MODE!=='portable'
+        ?hazumiTemplate():animeTemplate(shared.face>=2?1:0))
+      destroy=studio(find('#q-studio-slot'),initial,p=>{
         const result=shared.sculpt(p)
         if(result==='changed')return result
         status=result==='blocked'?'浏览器禁止保存设置，进入地图后可能使用默认角色。':''
@@ -177,6 +196,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         return result
       },shared.look)
       if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
+      else if(shared.state.portrait&&!shared.state.portrait.anime&&!shared.state.portrait.natural)find('#q-warning').textContent='旧角色已适配新版预览，确认后才会保存。'
     }else if(page==='campuses')select()
     else if(which&&(which.id==='yuquan'||!which.href))preview(which)
     else if(which)select()

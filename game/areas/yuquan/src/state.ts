@@ -10,10 +10,10 @@ export type Player=V3&{
 }
 export type Controls={
   x:number,forward:number,yaw:number,pitch:number,fast:boolean,brake:boolean,jump:boolean,aim:boolean,
-  release:boolean,look:boolean
+  release:boolean,look:boolean,chest:boolean,chestRelease:boolean
 }
-export function neutral(yaw=0):Controls{return {x:0,forward:0,yaw,pitch:0,fast:false,brake:false,jump:false,aim:false,release:false,look:false}}
-export type Sfx='tap'|'clap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'|'splash'
+export function neutral(yaw=0):Controls{return {x:0,forward:0,yaw,pitch:0,fast:false,brake:false,jump:false,aim:false,release:false,look:false,chest:false,chestRelease:false}}
+export type Sfx='tap'|'clap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'impact'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'|'splash'
 export type FXType='confetti'|'paper'|'spark'|'dust'|'air'|'firework'|'wave'|'leaf'|'heart'|'smoke'
 export type HillScore={pages:number,peak:number,chain:number,missed:number[]}
 export type Result={job:Job,calls?:number,cargo?:import('./activities/delivery/loader').CargoScore,climb?:import('./activities/sports/cycling').ClimbScore,hill?:HillScore,win:boolean,reason:string,time:number,best:boolean,prize:number,medal:number,first:boolean}

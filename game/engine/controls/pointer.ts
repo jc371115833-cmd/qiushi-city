@@ -72,7 +72,8 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom}:ScenePointers
   stick.addEventListener('pointermove',move)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('pointerdown',e=>{
-    if(!active()||document.pointerLockElement===canvas)return
+    if(!active()||document.pointerLockElement===canvas||
+      e.pointerType==='mouse'&&document.documentElement.dataset.campusMouse)return
     if(e.pointerType==='mouse')focusGame(canvas)
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)

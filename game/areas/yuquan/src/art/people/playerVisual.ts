@@ -16,7 +16,8 @@ export class PlayerVisual {
 
   get look() { return this.selection.look }
   get face() { return this.selection.face }
-  get name() { return looks[this.look].name }
+  get usesHazumi() { return !!this.selection.portrait?.hazumi }
+  get name() { return this.usesHazumi ? '羽澄 · 纸鹤邮差' : looks[this.look].name }
 
   select(look: number, face: number, portrait: Profile | null = null) {
     if (!Number.isInteger(look) || !looks[look]) look = 3

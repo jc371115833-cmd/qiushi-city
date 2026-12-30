@@ -1,3 +1,4 @@
+import { createRoamingFlight } from '../../../ui/roaming/flight.js'
 import '../../../ui/hud/roaming'
 import * as roomModel from './rooms.js'
 import { createPaddler } from './paddling.js'
@@ -122,6 +123,7 @@ async function start() {
   const boost = createBoost(scene, surfaceHeight)
   const rides = transport(traffic, cycles, kit.colliders, kayaking,
     car => car.type === 'm4' && car.position.distanceToSquared({ x: -9.2, y: 0, z: 316.2 }) < 4)
+  let flight
   let patrol, social,
     spawn,
     lastDrag = 0
@@ -164,6 +166,7 @@ async function start() {
     $('#selfie').setAttribute('aria-pressed', 'false')
   }
   $('#selfie').onclick = () => {
+    if (flight?.active) return notify('请先降落或按 G 卸甲')
     if (leap.airborne) return
     if (selfie) return endPortrait()
     if (basketball.playing) return notify('请先按 E 放球')
@@ -173,6 +176,7 @@ async function start() {
     $('#selfie').setAttribute('aria-pressed', 'true')
   }
   function setMode(to) {
+    if (flight?.active && to === 2) return notify('请先降落或按 G 卸甲')
     endPortrait()
     if (to === 2 && mode !== 2) {
       basketball.drop()
@@ -217,6 +221,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    flight?.reset()
     clearInput()
     recovery.clear()
     clock.reset()
@@ -340,6 +345,7 @@ async function start() {
     notify(p.name)
   }
   function perform(kind) {
+    if (flight?.active) return notify('请先降落或按 G 卸甲')
     if (leap.airborne) return
     if (basketball.playing) return notify('请先按 E 放球')
     if (mode !== 2 && !rides.vehicle && active()) {
@@ -384,6 +390,7 @@ async function start() {
     showTower()
   }
   function interact() {
+    if (flight?.active) return notify('请先降落或按 G 卸甲')
     if (mode === 2 || leap.airborne || !active()) return
     // A teleport and the next key press can share the same rendered frame.
     rides.refresh(pos, mode, room)
@@ -410,6 +417,7 @@ async function start() {
     else if (near) visit(near, 'inside')
   }
   function mount() {
+    if (flight?.active) return notify('请先降落或按 G 卸甲')
     if (patrol.stopped) return
     if (mode === 2 || leap.airborne || !active() || basketball.playing) return
     rides.refresh(pos, mode, room)
@@ -501,7 +509,7 @@ async function start() {
   // Window shortcuts bypass inert elements. Keep them locked with the HUD.
   const active = () => !hud.inert && !document.querySelector('dialog[open]')
   const jumpButton = $('#jump')
-  const canJump = () => !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
+  const canJump = () => !flight?.active && !patrol.stopped && mode !== 2 && !rides.vehicle && !basketball.playing
   function takeOff() {
     if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
     if (!leap.launch(pos.y, room || near)) return
@@ -526,6 +534,7 @@ async function start() {
   })
   // A tab change or a modal can swallow the final pointer-up event.
   function clearInput() {
+    flight?.clear()
     basketball.cancel()
     keys.clear()
     velocity.set(0, 0)
@@ -533,6 +542,7 @@ async function start() {
     rides.releaseBrake()
   }
   function recover() {
+    if (flight?.active) return notify('请先降落或按 G 卸甲')
     if (patrol.active) return notify(patrol.blocked())
     clearInput()
     leap.reset()
@@ -612,10 +622,31 @@ async function start() {
       (z >= 290 && z < 331 && x > -42 && x < 36)
     )
   }
+  function updateSurroundings(dt, target, evening) {
+    const mult = mode === 2 ? 3.6 : 1
+    sun.target.position.set(Math.round(target.x / 4) * 4, 0, Math.round(target.z / 4) * 4)
+    sun.position
+      .set(evening ? -192 : 178, evening ? 66 : 143, evening ? 79 : 83)
+      .multiplyScalar(mult)
+      .add(sun.target.position)
+    pedestrians.update(dt, camera)
+    traffic.update(dt, pos, camera, pedestrians.people)
+    cycles.update(dt, pos, camera, pedestrians.people)
+  }
   function update(dt, time, playing) {
     day.tick(playing ? dt : 0, missions.beaconActive || !!vista)
     const { evening, isNight } = day
     const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
+    if (flight.step(dt, time, playing, axes, run, yaw, pitch, mode, distance)) {
+      bodyAngle = flight.p.yaw
+      speed = flight.p.speed
+      updateSurroundings(dt, pos, evening)
+      lighthouse.update(dt, camera)
+        waterUpdate(time, camera)
+      day.draw(dt, camera, false, false)
+      drawMap()
+      return
+    }
     let u = axes.x, v = axes.forward
     if (!playing || patrol.stopped) {
       clearInput()
@@ -895,15 +926,7 @@ async function start() {
       fill.position.y += 0.28
       fill.intensity = (evening ? 0.89 : 1.42) * fill.position.distanceToSquared(focus)
     }
-    const mult = mode === 2 ? 3.6 : 1
-    sun.target.position.set(Math.round(target.x / 4) * 4, 0, Math.round(target.z / 4) * 4)
-    sun.position
-      .set(evening ? -192 : 178, evening ? 66 : 143, evening ? 79 : 83)
-      .multiplyScalar(mult)
-      .add(sun.target.position)
-    pedestrians.update(dt, camera)
-    traffic.update(dt, pos, camera, pedestrians.people)
-    cycles.update(dt, pos, camera, pedestrians.people)
+    updateSurroundings(dt, target, evening)
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
     basketball.draw(camera)
     kayaking.draw(camera, yaw)
@@ -951,7 +974,7 @@ async function start() {
     jump: travelTo,
     restore: setPosition,
     capture: () =>
-      mode === 2 || rides.vehicle || leap.airborne
+      flight?.active || mode === 2 || rides.vehicle || leap.airborne
         ? null
         : { x: pos.x, y: pos.y, z: pos.z, yaw, deck, name: $('#place').textContent },
     valid: (p) =>
@@ -980,6 +1003,20 @@ async function start() {
     blocked: () => patrol.blocked(), stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
     setNight: () => day.tick(0, true), setBeacon: lighthouse.setBeacon,
   })
+  flight = createRoamingFlight({
+    scene, canvas, walker, camera, mobile, active, notify, profile,
+    colliders: kit.colliders, entries, data, permitted, surfaceHeight,
+    available: () => mode !== 2 && !selfie && !rides.vehicle && !room && !leap.airborne &&
+      !basketball.playing && !patrol.active && !missions.active && !vista && !deck && !below(pos.x, pos.z, pos.y),
+    prepare() {
+      clearInput()
+      social.cancel()
+      speed = 0
+      pitch = -.015
+      bodyAngle = yaw
+      return yaw
+    },
+  })
   const apply = roamingControls({
     active, keys, shortcuts, clear: clearInput,
     mountTarget: () => {
@@ -988,6 +1025,7 @@ async function start() {
       return !!rides.vehicle || !!rides.label && !basketball.label && !pedestrians.canTalk(pos) && !near && !room
     },
     intercept: (command) => {
+      if (flight.intercept(command)) return true
       if (vista && command !== 'photo') {
         endVista()
         return true
@@ -1029,7 +1067,7 @@ async function start() {
     activity: () => basketball.playing ? '篮球将归还球场。' : kayaking.timing ? '出发将结束本次划艇计时。' : undefined,
   })
   if (import.meta.env.DEV && location.search.includes('inspect')) {
-    Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, apply, travelTo, mode: () => mode } })
+    Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, flight, apply, travelTo, mode: () => mode } })
   }
   runScene({
     name: '舟山校区', clock, hud, canvas, loading, stats, spawn, pos, sample, render, clearInput,

@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import test,{type TestContext} from 'node:test'
+import {Mesh,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {openProfile,usesDuo} from '../gameplay/profile'
+import {animeTemplate,naturalTemplate,template,decodeProfile} from '../platform/identity'
+import {editPortrait} from '../platform/faceFit'
+import {portraitOptions} from '../ui/portraitMenu'
+import {PlayerVisual} from '../areas/yuquan/src/art/people/playerVisual'
+
+function storage(){
+  const slots=new Map<string,string>()
+  return (area='yuquan')=>openProfile(area,k=>slots.get(k)??null,(key,value)=>{
+    slots.set(key,value)
+    return true
+  })
+}
+
+test('林川和苏禾复用基础脸编号，日常、原画及旧写实存档保持独立',()=>{
+  const options=portraitOptions(true,false,true)
+  assert.deepEqual(options.map(p=>[p.name,p.base]),[['林川',0],['苏禾',2]])
+  assert.deepEqual(portraitOptions(true).map(p=>p.name),['明远','书宁'])
+  const decode=(value:unknown)=>decodeProfile(JSON.stringify(value))
+  for(const id of [0,1]){
+    const saved=naturalTemplate(id)
+    assert.equal(saved.base,options[id].base)
+    assert.equal(saved.template,id)
+    assert.equal(saved.hair,id===0?4:2)
+    assert.ok(saved.natural&&saved.realistic&&!saved.anime)
+    assert.deepEqual(decode(saved),saved)
+    assert.deepEqual(decode({...template(id),realistic:true}),{...template(id),realistic:true})
+    assert.equal(decode({...saved,realistic:false})?.natural,undefined)
+    assert.equal(decode({...saved,base:1})?.natural,undefined)
+    const mixed=decode({...saved,anime:true})
+    assert.ok(mixed?.anime&&!mixed.natural&&!mixed.realistic)
+  }
+  assert.equal(decode({...template(3),realistic:true,natural:true})?.natural,undefined)
+})
+
+test('工坊确认后跨校区读取日常捏脸，切换同风格同学和服装不会覆盖编辑结果',()=>{
+  for(const id of [0,1]){
+    const open=storage()
+    const draft={...naturalTemplate(id),name:'小禾',jaw:73,eyeOpen:-25,glasses:true,dye:2,build:3,uniform:true}
+    const saved={...draft}
+    assert.equal(open().sculpt(draft),'ok')
+    draft.jaw=-12
+    const away=open('zhoushan')
+    assert.ok(usesDuo(away.state))
+    assert.deepEqual(away.portrait,saved)
+    const alternate=naturalTemplate(1-id)
+    assert.equal(away.choose(6,alternate.base),'ok')
+    const west=open('xixi')
+    assert.deepEqual(west.portrait,{...alternate,name:saved.name,uniform:true})
+    assert.deepEqual(west.state.portrait,saved)
+    assert.equal(west.choose(3,saved.base),'ok')
+    assert.deepEqual(open().portrait,saved)
+    const anime={...animeTemplate(id),expression:2,intensity:73}
+    assert.equal(open().sculpt(anime),'ok')
+    assert.deepEqual(open().portrait,anime)
+    assert.equal(open().sculpt(saved),'ok')
+    assert.deepEqual(open().portrait,saved)
+  }
+})
+
+// Node has no browser image decoder. Read the actual asset files, parse the
+// GLBs and bind their skeletons, replacing only the DOM and image APIs.
+function loadAssets(t:TestContext){
+  const brush=new Proxy({},{get:()=>()=>{}})
+  const globals={
+    self:globalThis,createImageBitmap:async()=>({}),Path2D:class {},
+    document:{createElement:()=>({getContext:()=>brush})},
+  }
+  for(const [key,value] of Object.entries(globals)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>{
+      if(old)Object.defineProperty(globalThis,key,old)
+      else Reflect.deleteProperty(globalThis,key)
+    })
+  }
+  const read=(path:string)=>readFileSync(new URL('../assets/'+path,import.meta.url))
+  t.mock.method(TextureLoader.prototype,'loadAsync',async(path:string)=>{
+    assert.ok(read(path).length>0)
+    return new Texture()
+  })
+  t.mock.method(GLTFLoader.prototype,'loadAsync',function(this:GLTFLoader,path:string){
+    return this.parseAsync(Uint8Array.from(read(path)).buffer,'')
+  })
+}
+
+test('日常角色载入游戏后保留捏脸和蒙皮，切回原画再切回日常不串模型',async t=>{
+  loadAssets(t)
+  const visual=new PlayerVisual()
+  await visual.prepare(true)
+  for(const id of [0,1]){
+    const open=storage()
+    const portrait={...naturalTemplate(id),name:'新同学',chin:-28,glasses:true}
+    assert.equal(open().sculpt(portrait),'ok')
+    const player=open()
+    visual.select(player.look,player.face,player.portrait)
+    const actor=visual.create(),low=visual.create(true)
+    assert.deepEqual(low.root.userData.appearance,portrait)
+    const part=(name:string)=>{
+      const obj=actor.root.getObjectByName(name)
+      assert.ok(obj instanceof Mesh&&obj.visible,name)
+      const pos=obj.geometry.attributes.position
+      assert.ok(pos.count>0&&pos.array.every(Number.isFinite),name)
+      return obj
+    }
+    const skin=part('Skin'),hair=part('Hair'),outfit=part('Campus wardrobe')
+    part('Fringe')
+    assert.ok(actor.root.getObjectByName('Jewellery')?.visible)
+    assert.equal(skin.geometry.attributes.studyUv.count,skin.geometry.attributes.position.count)
+    assert.equal(actor.root.getObjectByName('Scholar'),undefined)
+    assert.ok(outfit instanceof SkinnedMesh)
+    assert.equal(outfit.skeleton,(actor.root.getObjectByName('casual-walker') as SkinnedMesh).skeleton)
+    for(const mode of ['idle','run','ride','glide'] as const){
+      actor.pose(mode,.38,1)
+      actor.root.updateMatrixWorld(true)
+      const point=outfit.getVertexPosition(0,new Vector3())
+      assert.ok(point.toArray().every(Number.isFinite))
+    }
+    const before=skin.geometry.attributes.position.array.slice()
+    const editor=editPortrait(actor.root)!
+    editor.update({...portrait,chin:78,eyes:65})
+    assert.ok(editor.skin.geometry.attributes.position.array.some((v:number,i:number)=>v!==before[i]))
+    editor.dispose()
+    visual.select(3,portrait.base,animeTemplate(id))
+    const anime=visual.create()
+    assert.ok(anime.root.getObjectByName('Scholar locks'))
+    assert.notEqual((anime.root.getObjectByName('Campus wardrobe') as Mesh).geometry,outfit.geometry)
+    visual.select(3,portrait.base,open().portrait)
+    const restored=visual.create()
+    assert.equal((restored.root.getObjectByName('Hair') as Mesh).geometry,hair.geometry)
+    const after=(restored.root.getObjectByName('Skin') as Mesh).geometry.attributes.position.array
+    assert.ok(after.length===before.length&&after.every((v,i)=>v===before[i]))
+    for(const model of [actor,low,anime,restored])model.dispose()
+  }
+})
+
+test('日常两位学生换校服后仍符合原模型身材比例，行走和跑步的鞋底高度正常',async t=>{
+  const {studentMeasurements}=await import('../platform/studentMeasurements')
+  loadAssets(t)
+  const visual=new PlayerVisual()
+  await visual.prepare(true)
+  for(const id of [0,1])for(const uniform of [false,true]){
+    const source=studentMeasurements[id]
+    await t.test(source.id+(uniform?' 校服':' 日常'),ctx=>{
+      const profile={...naturalTemplate(id),uniform}
+      visual.select(3,profile.base,profile)
+      const actor=visual.create()
+      ctx.after(()=>actor.dispose())
+      actor.pose('idle',.5)
+      // Level the head while retaining the natural resting position of the
+      // shoulders, arms and hips. Measure the visible GLB, not the driver.
+      const head=actor.controls.head
+      head.parent!.getWorldQuaternion(head.quaternion).invert()
+      actor.syncModel?.()
+      actor.root.updateMatrixWorld(true)
+      const body=actor.root.getObjectByName('casual-walker')
+      assert.ok(body instanceof SkinnedMesh)
+      const point=new Vector3()
+      const sole=(side:string)=>{
+        let y=Infinity
+        for(const index of body.userData.soles[side])
+          y=Math.min(y,body.getVertexPosition(index,point).applyMatrix4(body.matrixWorld).y)
+        return y
+      }
+      const left=sole('_L'),right=sole('_R'),floor=Math.min(left,right)
+      const joint=(name:string)=>actor.root.getObjectByName(name)!.getWorldPosition(new Vector3())
+      const level=(name:string)=>(joint(name+'_L').y+joint(name+'_R').y)/2-floor
+      const span=(a:string,b:string)=>['_L','_R'].reduce((sum,s)=>sum+joint(a+s).distanceTo(joint(b+s)),0)/2
+      const front=joint('Skin').z+.05
+      let crown=-Infinity,chin=Infinity
+      for(const name of ['Skin','Hair','Fringe']){
+        const part=actor.root.getObjectByName(name)
+        assert.ok(part instanceof Mesh&&part.visible,name)
+        const vertices=part.geometry.attributes.position
+        for(let i=0;i<vertices.count;i++){
+          point.fromBufferAttribute(vertices,i).applyMatrix4(part.matrixWorld)
+          crown=Math.max(crown,point.y)
+          if(name==='Skin'&&point.z>front)chin=Math.min(chin,point.y)
+        }
+      }
+      const height=crown-floor
+      const ratios={
+        shoulder:level('upperarm'),width:joint('upperarm_L').distanceTo(joint('upperarm_R')),
+        hip:level('thigh'),knee:level('calf'),ankle:level('foot'),
+        upper:span('upperarm','forearm'),lower:span('forearm','hand'),
+        thigh:span('thigh','calf'),shin:span('calf','foot'),
+      }
+      const errors:string[]=[]
+      function compare(label:string,actual:number,expected:number,tolerance:number){
+        if(!(Math.abs(actual-expected)<tolerance))errors.push(label+' '+actual.toFixed(5)+' vs '+expected.toFixed(5))
+      }
+      compare('idle left sole',left,0,.016)
+      compare('idle right sole',right,0,.016)
+      compare('heads',height/(crown-chin),source.height/(source.height-source.chin),.08)
+      for(const key of Object.keys(ratios) as (keyof typeof ratios)[])
+        compare(key,ratios[key]/height,source[key]/source.height,.014)
+      for(const mode of ['walk','run'] as const){
+        const levels:number[]=[]
+        for(let i=0;i<12;i++){
+          actor.pose(mode,i/12,1)
+          actor.root.updateMatrixWorld(true)
+          levels.push(Math.min(sole('_L'),sole('_R')))
+        }
+        // Running has a flight phase. Both cycles must make ground contact.
+        compare(mode+' lowest sole',Math.min(...levels),0,.016)
+        const peak=Math.max(...levels)
+        if(!(peak<(mode==='run'?.16:.016)))errors.push(mode+' highest sole '+peak.toFixed(5))
+      }
+      assert.deepEqual(errors,[])
+    })
+  }
+})

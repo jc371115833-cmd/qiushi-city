@@ -10,7 +10,7 @@ import {clamp} from '../math'
 import {el,hint} from '../ui/ui'
 type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const localKeys:Record<string,string>={
-  Digit9:'life',Numpad9:'life',KeyL:'bookGuide',KeyG:'wings',Tab:'map',Enter:'enter',NumpadEnter:'enter'
+  Digit8:'suit',Numpad8:'suit',Digit9:'life',Numpad9:'life',KeyL:'bookGuide',KeyG:'wings',Tab:'map',Enter:'enter',NumpadEnter:'enter'
 }
 const freeKeys:Record<string,string>={KeyN:'music',KeyV:'dance'}
 const legacyKeys:Record<string,string>={KeyO:'music',KeyZ:'dance'}
@@ -28,6 +28,9 @@ export class Input{
   private pointers:ReturnType<typeof scenePointers>
   private pointerKeys=new Map<number,string>()
   private jump=false
+  private palm=false
+  private chest=false
+  private chestRelease=false
   private release=false
   private touchMode=false
   get touch(){return this.touchMode||this.g.options.touch}
@@ -124,6 +127,11 @@ export class Input{
         return
       }
       if(tab==='map'&&k==='Slash')return
+      if(mode==='game'&&this.g.suit.active&&(k==='Digit4'||k==='Numpad4')){
+        e.preventDefault()
+        if(!e.repeat){this.down.add(k);this.keyboard.add(k)}
+        return
+      }
       const command=(tab==='pause'&&this.pauseAction(k))||this.command(k)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
@@ -141,7 +149,7 @@ export class Input{
       if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||typingIn(e.target)||document.querySelector('dialog[open]'))return
       if(e.target instanceof Element&&e.target.closest('dialog,[data-boot],select,input'))return
       const code=gameKey(e)
-      if(code==='Escape'&&exitGameFullscreen()){
+      if(code==='Escape'&&this.mode()==='game'&&!this.g.swim&&!this.g.seminar.round&&!this.g.rc.open&&!this.g.hoops&&exitGameFullscreen()){
         e.preventDefault();e.stopPropagation();return
       }
       if(this.mode()==='game'&&/^Key[WASDEF]$/.test(code)){
@@ -167,14 +175,36 @@ export class Input{
       if(command){this.dispatch(command);node.blur()}
     })
     const canvas=el<HTMLCanvasElement>('game')
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='mouse'||this.mode()!=='game'||!this.g.suit.active)return
+      if(e.button===0)this.palm=true
+      if(e.button===2)this.chest=true
+    })
+    // With both mouse buttons down, releasing the first trigger generates
+    // pointermove. Only the last button generates pointerup.
+    const releaseButton=(e:PointerEvent)=>{
+      if(e.pointerType!=='mouse'||!this.palm&&!this.chest)return
+      const firing=this.mode()==='game'&&this.g.suit.active
+      if(this.palm&&!(e.buttons&1)){this.palm=false;this.release ||= firing}
+      if(this.chest&&!(e.buttons&2)){this.chest=false;this.chestRelease ||= firing}
+    }
+    window.addEventListener('pointerup',releaseButton,true)
+    window.addEventListener('pointermove',releaseButton,true)
+    const cancelMouse=()=>{
+      if(!this.palm&&!this.chest)return
+      this.palm=this.chest=false
+      this.g.suit.cancelInput()
+    }
+    window.addEventListener('pointercancel',cancelMouse)
+    document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)cancelMouse()})
     this.pointers=scenePointers({
       canvas,stick:el('stick'),
       active:()=>!document.querySelector('dialog[open]')&&['game','camera','drone'].includes(this.mode()),
       walk:()=>this.mode()!=='camera',
       turn:(x,y)=>this.rotate(x,y),zoom:delta=>this.scroll(delta)
     })
-    bindGameMouse(canvas,()=>this.mode()==='game'&&!this.g.swim&&!this.g.seminar.round&&!this.g.rc.open&&!document.querySelector('dialog[open]'),
-      (x,y)=>this.rotate(x,y),hint,()=>this.g.options.mouseLook&&!this.pointers.dragging)
+    bindGameMouse(canvas,()=>this.mode()==='game'&&!this.g.swim&&!this.g.seminar.round&&!this.g.rc.open&&!this.g.hoops&&!document.querySelector('dialog[open]'),
+      (x,y)=>this.rotate(x,y),hint,()=>this.g.options.mouseLook&&!this.touch&&!this.pointers.dragging)
     for(const b of document.querySelectorAll<HTMLButtonElement>('#actions button,#shoot-hoop,#swim-stroke,#swim-free button[data-key],#cast-plane,#rc-buttons button[data-key],#air-hands button[data-key]')){
       b.addEventListener('pointerdown',e=>{
         e.preventDefault();b.setPointerCapture(e.pointerId)
@@ -271,10 +301,12 @@ export class Input{
       return
     }
     if(k==='KeyQ'&&this.mode()==='game'&&!this.g.p.ride)this.release=true
+    if((k==='Digit4'||k==='Numpad4')&&this.mode()==='game'&&this.g.suit.active)this.chestRelease=true
   }
   clear(){
     this.down.clear();this.keyboard.clear();this.pointers.clear();this.pointerKeys.clear()
     this.jump=this.release=false
+    this.palm=this.chest=this.chestRelease=false;this.g.suit.cancelInput()
     this.g.hoops?.cancelCharge()
     for(const b of document.querySelectorAll('#touch .held,#shoot-hoop.held,#swim-stroke.held,#swim-free .held,#cast-plane.held,#rc-buttons .held,#air-hands .held'))b.classList.remove('held')
   }
@@ -311,8 +343,11 @@ export class Input{
     Object.assign(input,moveAxes(this.down,this.pointers.x,this.pointers.forward,!!vehicle,!!vehicle||this.g.options.arrowWalk))
     input.brake=!this.g.hoops&&this.down.has('Space')
     input.jump=this.jump
-    input.aim=this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')
+    input.aim=this.palm&&this.g.suit.active||this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')
     input.release=this.release
+    input.chest=this.g.suit.active&&(this.chest||this.down.has('Digit4')||this.down.has('Numpad4'))
+    input.chestRelease=this.chestRelease
+    this.chestRelease=false
     input.look=this.down.has('KeyX')
     input.pitch=this.rig.pitch
     this.jump=this.release=false

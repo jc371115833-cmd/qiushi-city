@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 
 // Bike and kayak targets are expressed in the rider's frame (+Z forward).
 // Both overlays run after the walk mixer and restore the original pose.
@@ -106,7 +106,11 @@ export function createCyclist(root) {
   function foot(s, suffix, phase) {
     const c = Math.cos(phase) * s,
       t = Math.sin(phase) * s
-    const tilt = 0.155 * c + 0.085 * t
+    // Shorter legs finish the downstroke on the ball of the foot. Pivot
+    // around the axle rather than stretching the shin or moving the seat.
+    const length = bones.get('calf' + suffix).position.length() + bones.get('foot' + suffix).position.length()
+    const extension = Math.max(0, .783 - length) / .128
+    const tilt = .155 * c + .085 * t + extension * MathUtils.smoothstep(c, .54, .93)
     const ankle = bones.get('foot' + suffix)
     // The ball of the shoe stays over the axle as the heel lifts.
     target.set(0.163 * s, 0.325 - 0.172 * c + 0.09 + 0.128 * tilt, -0.084 - 0.172 * t - 0.128 + 0.072 * tilt)

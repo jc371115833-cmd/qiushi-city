@@ -1,8 +1,10 @@
 import { solidAt } from '../physics/levels.js'
 import * as THREE from 'three'
+import { syncHazumi } from './hazumi.ts'
 import { updatePortrait } from './faces.js'
 import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
+import { walkingBuild } from './physique.ts'
 import { createGesture } from './gestures.js'
 import { createJumpPose } from '../physics/jump.js'
 import { asset } from '../../assets/catalog.js'
@@ -143,30 +145,60 @@ function footPlant(model, side) {
 // Keep the head and backpack out of the camera, including when looking down.
 function firstPersonLimbs(root, scene, pattern) {
   const body = root.getObjectByName('casual-walker')
-  const source = body.geometry
-  const geo = new THREE.BufferGeometry()
-  Object.assign(geo.attributes, source.attributes)
-  const indices = []
-  const a = geo.attributes.skinIndex
-  const limbs = body.skeleton.bones.map((b) => pattern.test(b.name))
-  for (let i = 0; i < source.index.count; i += 3) {
-    const tri = [source.index.getX(i), source.index.getX(i + 1), source.index.getX(i + 2)]
-    if (tri.every((v) => limbs[a.getX(v)])) indices.push(...tri)
-  }
-  geo.setIndex(indices)
-  const mesh = new THREE.SkinnedMesh(geo, body.material)
-  mesh.bind(body.skeleton, body.bindMatrix)
-  mesh.matrixAutoUpdate = false
-  mesh.frustumCulled = false
-  scene.add(mesh)
-  return (enabled) => {
-    mesh.visible = enabled
-    if (enabled) {
-      geo.attributes.position = body.geometry.attributes.position
-      root.updateMatrixWorld(true)
-      mesh.matrix.copy(body.matrixWorld)
+  const limbs = body.skeleton.bones.map(b => pattern.test(b.name))
+  // The illustrated outfits and the original suit have different index sets.
+  // Keep only the limbs in both submeshes, retaining the fabric/skin groups.
+  function mirror() {
+    let mesh, sourceIndex
+    return source => {
+      if (!source) {
+        if (mesh) mesh.visible = false
+        return
+      }
+      if (!mesh) {
+        mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), source.material)
+        mesh.bind(body.skeleton, body.bindMatrix)
+        mesh.matrixAutoUpdate = false
+        mesh.frustumCulled = false
+        scene.add(mesh)
+      }
+      const { index, attributes, groups } = source.geometry
+      const geo = mesh.geometry
+      if (sourceIndex !== index) {
+        const { skinIndex, skinWeight } = attributes
+        const mask = new Uint8Array(skinIndex.count)
+        for (let i = 0; i < mask.length; ++i) {
+          let joint = 0
+          for (let j = 1; j < 4; ++j)
+            if (skinWeight.getComponent(i, j) > skinWeight.getComponent(i, joint)) joint = j
+          if (limbs[skinIndex.getComponent(i, joint)]) mask[i] = 1
+        }
+        const indices = []
+        geo.clearGroups()
+        for (const { start, count, materialIndex } of groups.length ? groups : [{ start: 0, count: index.count }]) {
+          const begin = indices.length
+          for (let i = start; i < start + count; i += 3) {
+            const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2)
+            if (mask[a] && mask[b] && mask[c]) indices.push(a, b, c)
+          }
+          if (groups.length && begin < indices.length) geo.addGroup(begin, indices.length - begin, materialIndex)
+        }
+        geo.setIndex(indices)
+        sourceIndex = index
+      }
+      Object.assign(geo.attributes, attributes)
+      mesh.visible = true
+      mesh.material = source.material
+      mesh.matrix.copy(source.matrixWorld)
       mesh.matrixWorldNeedsUpdate = true
     }
+  }
+  const base = mirror(), wardrobe = mirror()
+  return enabled => {
+    if (enabled) root.updateMatrixWorld(true)
+    const layer = enabled && body.getObjectByName('Campus wardrobe')
+    base(enabled && body)
+    wardrobe(layer?.visible && layer)
   }
 }
 
@@ -176,7 +208,7 @@ export function createWalker(scene, createPaddler) {
   const contact = contactShadow()
   const clips = {}
   scene.add(root)
-  let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper
+  let driver, mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper, build
   let motion = 0,
     running = 0,
     still = 0,
@@ -187,8 +219,10 @@ export function createWalker(scene, createPaddler) {
   const url = asset('character/student.glb')
   const ready = new GLTFLoader().loadAsync(url).then(({ scene: model, animations }) => {
     for (const clip of animations) clips[clip.name] = clip
+    driver = model
     model.scale.setScalar(MODEL_SCALE)
     spine = model.getObjectByName('spine')
+    build = walkingBuild(model)
     left = footPlant(model, '_L')
     right = footPlant(model, '_R')
     model.traverse((obj) => {
@@ -258,8 +292,10 @@ export function createWalker(scene, createPaddler) {
     left.restore()
     right.restore()
     jumper.reset()
+    build.restore()
     spine.rotateZ(-bank)
     mixer.update(dt)
+    build.apply(motion, running, phase, !(action || bike || ball || kayak || leap?.airborne))
     bank = damp(bank, clamp(turn, -5, 5) * motion * (0.008 + 0.019 * running), 10, dt)
     spine.rotateZ(bank)
     jumper.apply(leap?.lift ?? 0, tuck, compression)
@@ -276,6 +312,7 @@ export function createWalker(scene, createPaddler) {
       paddler ??= createPaddler(root, scene)
       paddler.apply(kayak, firstPerson)
     }
+    if (root.visible) syncHazumi(driver)
     const hands = !!(firstPerson && (action || bike || ball || kayak || leap?.airborne))
     if (hands && !sleeves)
       sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)

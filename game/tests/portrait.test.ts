@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,FogExp2} from 'three'
-import {preset,displayName,decodeProfile,sculptPoint,measurements,shapeGroups,heads,type Measure} from '../platform/identity'
+import {hazumiTemplate,hazumiExpressions,hazumiMorphs,animeTemplate,preset,template,templates,buildNames,displayName,decodeProfile,sculptPoint,measurements,shapeGroups,heads,type Measure} from '../platform/identity'
 import {fitPart} from '../platform/faceFit'
 import {pixelBudget} from '../platform/graphics'
 import {weatherFog} from '../engine/scene/weather.js'
+
+test('羽澄的表情编号与强度可回读，不接受旧角色的发型或换装参数',()=>{
+  const saved={...hazumiTemplate(),expression:27,intensity:43,name:'纸鹤'}
+  const load=(fields:Record<string,unknown>)=>decodeProfile(JSON.stringify({...saved,...fields}))
+  assert.equal(hazumiMorphs.length,28)
+  assert.equal(hazumiExpressions.length,hazumiMorphs.length)
+  assert.deepEqual(load({hair:2,build:5,uniform:true,glasses:true}),saved)
+  assert.deepEqual(load({expression:-4,intensity:250}),{...saved,expression:0,intensity:100})
+  assert.equal(load({intensity:0})?.intensity,0)
+  assert.equal(load({expression:2.5})?.expression,0)
+  assert.equal(load({base:0})?.hazumi,undefined)
+  assert.equal(load({anime:false})?.hazumi,undefined)
+  assert.equal(load({template:2})?.hazumi,undefined)
+})
+
+test('明远与书宁保留各自的基础头模，旧档仍可回读',()=>{
+  for(const id of [0,1]){
+    const saved={...animeTemplate(id),glasses:true,uniform:true,build:3,chin:73}
+    for(const expression of hazumiMorphs.keys()){
+      const face={...saved,expression,intensity:42}
+      assert.deepEqual(decodeProfile(JSON.stringify(face)),face)
+    }
+    assert.deepEqual(decodeProfile(JSON.stringify({...saved,expression:28,intensity:-1})),{...saved,intensity:0})
+    assert.deepEqual(decodeProfile(JSON.stringify(saved)),saved)
+    assert.deepEqual(decodeProfile(JSON.stringify({...saved,realistic:true})),saved)
+    assert.equal(decodeProfile(JSON.stringify({...saved,base:1}))?.anime,undefined)
+  }
+  for(const id of [2,3,4,5]){
+    assert.deepEqual(animeTemplate(id),animeTemplate(0))
+    const old={...template(id),realistic:true}
+    assert.deepEqual(decodeProfile(JSON.stringify({...old,anime:true})),old)
+  }
+})
 
 test('角色档案校验类型、索引与极限值，不把姓名作为页面标签',()=>{
   for(const raw of [undefined,null,'','{','[]','{"base":-1}','{"base":"0"}','{"base":4}'])assert.equal(decodeProfile(raw),null)
@@ -13,6 +46,40 @@ test('角色档案校验类型、索引与极限值，不把姓名作为页面�
   const result=decodeProfile(JSON.stringify({...p,name:'    <阿>禾  ',hair:10,dye:'4',chin:-345,nose:342.1,eyes:24.7,glasses:'false'}))
   assert.deepEqual(result,{...p,name:'阿禾',chin:-100,nose:100,eyes:25,glasses:false})
   assert.equal(displayName('新'.repeat(30)),'新'.repeat(12))
+})
+
+test('六套标准脸型可分别编辑，切换或恢复身形不会改变五官，坏索引回退到原来的底模',()=>{
+  assert.deepEqual(templates.map(p=>p.country+p.gender),['中国男','中国女','日本男','日本女','韩国男','韩国女'])
+  const profiles=templates.map((_,i)=>template(i))
+  const noses=new Set<string>()
+  for(const [i,p] of profiles.entries()){
+    assert.equal(p.template,i)
+    assert.equal(p.build,undefined)
+    assert.deepEqual(decodeProfile(JSON.stringify(p)),p)
+    const uniform={...p,uniform:true}
+    const natural={...p,realistic:true,uniform:true}
+    assert.deepEqual(decodeProfile(JSON.stringify(natural)),natural)
+    assert.deepEqual(decodeProfile(JSON.stringify({...p,realistic:1})),p)
+    assert.deepEqual(decodeProfile(JSON.stringify({...preset(p.base),realistic:true})),preset(p.base))
+    assert.deepEqual(decodeProfile(JSON.stringify(uniform)),uniform)
+    assert.deepEqual(decodeProfile(JSON.stringify({...p,uniform:'true'})),p)
+    assert.deepEqual(decodeProfile(JSON.stringify({...preset(p.base),uniform:true})),preset(p.base))
+    const n=sculptPoint(0,-31,112,p)
+    noses.add(n.join('/'))
+    for(const build of buildNames.keys()){
+      const next={...p,build,name:'同学',chin:31,eyes:11}
+      assert.deepEqual(decodeProfile(JSON.stringify(next)),next)
+      const body={...p,build}
+      assert.deepEqual(sculptPoint(0,-31,112,body),n)
+    }
+    const invalid=decodeProfile(JSON.stringify({...p,build:99,template:i^1}))!
+    assert.equal(invalid.base,p.base)
+    assert.equal(invalid.template,undefined)
+    assert.equal(invalid.build,undefined)
+    p.nose=100
+    assert.notEqual(template(i).nose,p.nose)
+  }
+  assert.equal(noses.size,6)
 })
 
 test('旧版的八个参数和四组预设保持原值，新参数默认中性，存档往返不丢失',()=>{

@@ -1,3 +1,4 @@
+import type {FlightSuit} from './flightSuit'
 import {driveWheels} from '../../../../engine/physics/wheels'
 import {WALK,jumpRise,strideBlend,walkSpeed} from '../../../../engine/physics/walking'
 import type {Player,Controls,Ride,Dispatch} from '../state'
@@ -51,7 +52,7 @@ export function ridePoint(p:Player,r:Ride){
   const front=move(r,r.yaw,l),back=move(r,r.yaw,-l)
   return min(dist(p,r),dist(p,front),dist(p,back))
 }
-export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,moon:boolean,unlimited:boolean,wet=false,stunts=false,surge=false){
+export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,moon:boolean,unlimited:boolean,wet=false,stunts=false,surge=false,suit?:FlightSuit){
   const ride=p.ride,spec=ride?vehicleSpecs[ride.kind]:null,model=ride?rides[ride.kind]:null
   const prevBoost=p.boosting,oldSpeed=speedOf(p),lastX=p.x,lastZ=p.z
   const input=clamp(hypot(c.forward,c.x))
@@ -60,7 +61,9 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   if(p.motion>0){p.motion-=dt;if(p.motion<=0)p.action='none'}
   if(p.action==='bench'&&(input>.1||c.jump)){p.action='none';p.motion=0}
   p.sliding=false;p.braking=false
-  if(p.gliding){
+  if(p.gliding&&suit?.airborne){
+    suit.steer(p,c,dt)
+  }else if(p.gliding){
     p.steer=ease(p.steer,c.x,6.9,dt)
     p.yaw+=p.steer*1.84*dt
     p.lean=ease(p.lean,p.steer*.61,6,dt)
@@ -186,5 +189,6 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
   }
   p.clock+=dt*(p.ride||p.speed<.2?1:clamp(p.speed/(p.speed>2.7?3.95:1.49),.57,1.56))
   p.stuck=input>.41&&hypot(p.x-lastX,p.z-lastZ)<dt*.75&&p.grounded?p.stuck+dt:0
+  if(suit?.active)suit.height=max(0,p.y-floor)
   return {impact,land,groundTag,edge,moved:hypot(lastX-p.x,lastZ-p.z)}
 }

@@ -1,3 +1,6 @@
+import {canopy} from '../../../../engine/avatar/canopy'
+import {armorReveal} from './armorReveal'
+import {FlightView} from './flightView'
 import {freightYard} from './retail/freightYard'
 import type {Profile} from '../../../../platform/identity'
 import {onCourse} from '../activities/sports/downhill'
@@ -160,6 +163,9 @@ export class Actors {
   private avatarRevision:number
   private flower?:ReturnType<typeof catchFlower>
   private heroShade=shadow(1.26,1.02)
+  private forest?:ReturnType<typeof canopy>
+  private suit?:FlightView
+  private reveal?:ReturnType<typeof armorReveal>
   private glider=aircraft()
   private goldGlider=aircraft(true)
   cab?:Cockpit
@@ -326,9 +332,11 @@ export class Actors {
   update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null){
     const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
-    city.avatar.prepare(!light&&location.protocol!=='file:')
+    city.avatar.prepare((!light||city.avatar.usesHazumi)&&location.protocol!=='file:')
     if(this.avatarRevision!==city.avatar.revision){
       this.cab?.leave()
+      this.reveal?.dispose();this.reveal=undefined
+      this.forest?.dispose();this.forest=undefined
       this.hero.root.removeFromParent()
       this.hero.dispose()
       this.avatarRevision=city.avatar.revision
@@ -348,13 +356,28 @@ export class Actors {
     this.yard.update(p,active?.cargo,time)
     const hero=this.hero,five=active?.meetup?.greeting
     const h=hero.root
+    if(h.userData.appearance?.natural){
+      this.forest??=canopy(h)
+      this.forest.density.value=night||rain||inside||!outside(p.x,p.z,p.y)?0:portrait?.77:.31
+    }
     if(!inside||!p.ride)this.cab?.leave()
-    h.visible=!hideAvatar||inside
+    const fit=menu?0:game.suit.fit
+    if(fit>0&&fit<1&&!this.reveal)this.reveal=armorReveal(h)
+    this.reveal?.update(fit,p.y+.04)
+    h.visible=(!hideAvatar||inside)&&fit<.82
+    if(game.suit.active&&!menu){
+      if(!this.suit){
+        this.suit=new FlightView()
+        this.root.add(this.suit.root)
+      }
+      this.suit.root.visible=true
+      this.suit.update(game,city.camera,hideAvatar)
+    }else if(this.suit)this.suit.root.visible=false
     const catchIt=h.visible&&portrait?.pose.mode==='petal'
     if(catchIt)this.flower??=catchFlower()
     this.flower?.(catchIt?hero.rightHand:null,time)
-    this.glider.visible=p.gliding&&!hideAvatar&&!game.seminar.gold
-    this.goldGlider.visible=p.gliding&&!hideAvatar&&game.seminar.gold
+    this.glider.visible=p.gliding&&!game.suit.active&&!hideAvatar&&!game.seminar.gold
+    this.goldGlider.visible=p.gliding&&!game.suit.active&&!hideAvatar&&game.seminar.gold
     const floor=p.grounded?p.y:walkingSurface(p.x,p.z)
     this.heroShade.visible=!hideAvatar&&!p.ride&&p.y-floor<2.3
     this.heroShade.position.set(p.x,floor+.119,p.z)
@@ -363,12 +386,13 @@ export class Actors {
       mountTo(h,this.root)
       const bench=p.action==='bench'
       h.position.set(p.x,p.y+(game.seminar.seated?-.354:game.books.reading?-.321:bench?-.196:.076),p.z)
+      if(this.reveal&&fit>0&&h.visible)h.position.y+=this.reveal.lift(fit)
       h.rotation.set(0,PI-p.yaw,0)
       let mode:PersonMode=menu?'idle':game.seminar.round?.phase==='ready'?'present':game.seminar.seated?'listen':game.books.reading?'read':p.gliding?'glide':!p.grounded?'jump':p.action!=='none'?p.action:p.speed>2.6?'run':p.speed>.24?'walk':'idle'
       if(bench&&game.canteen.eating)mode='dine'
       const held=!menu&&(mode==='idle'||mode==='walk'||mode==='run')?
         game.rc.run||game.aerial?12:game.canteen.carrying?trayItem+game.canteen.order:game.books.active?9+game.books.chapter:game.parcels?.index?2+game.parcels.index:game.teaActive?(game.drink>2?game.drink+3:game.drink):-1:-1
-      const umbrella=held<12&&(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
+      const umbrella=!game.suit.active&&held<12&&(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
       if(portrait){
         h.rotation.y=PI-heading(p,city.camera.position)
         hero.pose(portrait.pose.mode,time)

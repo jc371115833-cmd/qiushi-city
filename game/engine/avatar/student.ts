@@ -5,6 +5,8 @@ import { asset } from '../../assets/catalog.js'
 import { dress } from './appearance.js'
 import { loadPortraits, releasePortrait, updatePortrait } from './faces.js'
 import { bindStudentPose, type PoseControls } from './pose'
+import { equipHazumi, removeHazumi, syncHazumi } from './hazumi'
+import { fitSpine } from './physique'
 import type { Profile } from '../../platform/identity'
 
 /** Load the shared art once. The live player and a photo cast need independent skeletons. */
@@ -21,8 +23,14 @@ export async function loadStudent() {
     const body = model.getObjectByName('casual-walker')
     if (!(body instanceof SkinnedMesh)) throw new Error('角色模型缺少蒙皮')
     dress(model, look, { face, portrait })
-    const rig = bindStudentPose(model, controls)
-    rig.sync()
+    fitSpine(model, portrait)
+    const driver = bindStudentPose(model, controls)
+    driver.sync()
+    if (portrait?.hazumi) equipHazumi(model, portrait)
+    const rig = portrait?.hazumi ? {
+      ...driver,
+      sync() { driver.sync(); syncHazumi(model) },
+    } : driver
     // Poses range from tucked jumps to outstretched gliding. Avoid computing
     // a bound from just the first rendered pose (or all vertices every frame).
     body.frustumCulled = false
@@ -32,11 +40,12 @@ export async function loadStudent() {
       rig,
       animate(time: number, greeting: boolean) {
         rig.sync()
-        updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
+        if (!portrait?.hazumi) updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
         last = time
       },
       dispose() {
         model.removeFromParent()
+        removeHazumi(model)
         releasePortrait(model)
         body.skeleton.dispose()
         // dress() allocates the colour attribute per body. The decal, atlas,

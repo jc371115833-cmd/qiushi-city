@@ -3,6 +3,16 @@ import { faces, defaultFace, wearFace } from './faces.js'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
 import { complexions } from '../../platform/identity.ts'
 import { tintHair } from '../../platform/faceFit.ts'
+import { physique, studentFrame } from './physique.ts'
+import { tailorFit } from './tailoring.js'
+import { wearOutfit } from './campusWear.js'
+import { panelCloth, traceCloth } from './campusDetails.js'
+import { trainers, canvasTrainers, paintDaypack, outlines } from './scholarAccessories.js'
+import { naturalCloth } from './naturalClothes.js'
+import { knit, weaveUV } from './knit.js'
+import { skinDetail } from './complexion.js'
+import { wearTote } from './campusProps.js'
+import { hairMaterial, hairstyle, hairCards } from './hairstyle.js'
 export { looks } from './wardrobe.js'
 
 const styles = [
@@ -72,6 +82,7 @@ function components({ attributes: { position }, index }) {
 const parts = {
   head: 120,
   hands: [1996, 2838],
+  ankles: [3690, 3767],
   shoes: [4309, 5258],
   trousers: 6197,
   sweater: 10278,
@@ -99,6 +110,8 @@ function tailor(body) {
   cloth.color.setScalar(1)
   cloth.roughness = 0.88
   const attributes = fitInseam(geometry.attributes, index, labels)
+  attributes.uv1 = weaveUV(attributes.position, labels, parts)
+  knit(cloth)
   const source = { labels, index, cloth, attributes, fits: [] }
   originals.set(attributes.skinIndex, source)
   originals.set(key, source)
@@ -214,7 +227,7 @@ function fit({ labels, attributes }, look) {
   return pos
 }
 
-function outfit(body, look, shirt, tone) {
+function outfit(body, look, shirt, tone, profile) {
   const source = tailor(body)
   const { labels, cloth, fits } = source
   let geometry = uniforms.get(body)
@@ -226,14 +239,56 @@ function outfit(body, look, shirt, tone) {
     uniforms.set(body, geometry)
   }
   const cut = look === 2 ? 2 : 0
-  geometry.setAttribute('position', (fits[look] ??= fits[cut] ??= fit(source, cut)))
+  const original = (fits[look] ??= fits[cut] ??= fit(source, cut))
+  const frame = physique(profile)
+  body.userData.bodyTemplate = profile?.build ?? profile?.template
+  const custom = (source.custom ??= new Map())
+  const campusFit = body.userData.campusFit = !!(profile?.anime || profile?.natural)
+  body.userData.studentIndex = studentFrame(profile)?.id
+  const size = cut + ':' + body.userData.bodyTemplate + (body.userData.studentIndex != null ? '/student' : campusFit ? '/campus' : '')
+  if (frame && !custom.has(size)) custom.set(size, tailorFit(source, original, parts, frame, campusFit))
+  const fitted = frame && custom.get(size)
+  const collection = frame && profile.template != null && !profile.uniform ? profile.template : null
+  if (collection != null && !source.accessories) {
+    const keep = [...parts.hands, ...parts.shoes, ...parts.ankles]
+    source.accessories = new T.BufferAttribute(source.index.array.filter(i => keep.includes(labels[i])), 1)
+  }
+  // The old textured glove and the painted forearm have different lighting.
+  // Use two material groups so the wrist and fingers use the same
+  // pigment, including in the first-person mesh.
+  const separateHands = campusFit && collection != null
+  geometry.clearGroups()
+  if (separateHands) {
+    if (!source.painted) {
+      const ids = source.accessories.array
+      const hands = ids.filter(i => parts.hands.includes(labels[i]))
+      const shoes = ids.filter(i => !parts.hands.includes(labels[i]))
+      const joined = new ids.constructor(ids.length)
+      joined.set(shoes)
+      joined.set(hands, shoes.length)
+      source.painted = { index: new T.BufferAttribute(joined, 1), split: shoes.length }
+    }
+    const { index, split } = source.painted
+    geometry.setAttribute('shoeCut', source.attributes.position)
+    geometry.setIndex(index)
+    geometry.addGroup(0, split, 0)
+    geometry.addGroup(split, index.count - split, 1)
+  } else {
+    geometry.deleteAttribute('shoeCut')
+    geometry.setIndex(collection != null ? source.accessories : source.index)
+  }
+  geometry.setAttribute('position', fitted?.position ?? original)
+  geometry.setAttribute('normal', fitted?.normal ?? source.attributes.normal)
   const data = geometry.attributes.color
   const style = styles[look]
   const jacket = (shirt?.clone() ?? color(style.shirt)).multiplyScalar(4.85)
   const trim = color(style.trim).multiplyScalar(4.85)
   const pants = color(style.pants).multiply(new T.Color(38, 19.5, 7))
   const skin = color(tone).multiply(new T.Color(1.18, 1.75, 2.15))
+  if (collection != null) skin.multiply(new T.Color(.91, .97, 1.08))
   const white = color('#ffffff')
+  const shoeTrim = color(profile?.natural ? (collection === 1 ? '#527571' : '#253854')
+    : collection === 1 ? '#719185' : '#566680')
   const tint = color('#ffffff')
   const old = source.attributes.position
   for (let i = 0; i < labels.length; i++) {
@@ -250,19 +305,30 @@ function outfit(body, look, shirt, tone) {
       if (part === parts.hood) tint.multiplyScalar(0.87)
     } else if (part === parts.trousers) tint.copy(pants)
     else if (parts.cords.includes(part)) tint.copy(y < 0.506 ? color(style.trim) : color('#f9f0da'))
-    else if (parts.hands.includes(part)) tint.copy(skin)
+    else if (parts.hands.includes(part)) {
+      if (separateHands) {
+        const fingers = smoothstep(x, .62, .76)
+        tint.setRGB(.92 + .04 * fingers, .92 - .022 * fingers, .92 - .049 * fingers)
+      } else tint.copy(skin)
+    }
+    else if (separateHands && parts.shoes.includes(part)) tint.copy(shoeTrim)
     else if (
       parts.shoes.includes(part) &&
       y > -0.96 &&
       (z < -0.083 || (z > 0.013 && z < 0.061 && y < -0.922))
     )
       tint.copy(look === 2 ? jacket : trim).multiplyScalar(0.23)
+    if (fitted) tint.multiplyScalar(fitted.shade[i])
     data.setXYZ(i, tint.r, tint.g, tint.b)
   }
   data.needsUpdate = true
   body.geometry = geometry
-  body.material = cloth
+  body.material = !separateHands ? cloth : profile.natural ? [canvasTrainers, naturalCloth(tone)[1]]
+    : [trainers, panelCloth(tone)[1]]
+  traceCloth(body, separateHands && profile.anime, outlines)
   embroidery(body, source, look)
+  body.getObjectByName('Varsity').visible = collection == null
+  wearOutfit(body, source, parts, fitted, frame, collection, tone, campusFit, profile?.natural)
 }
 
 // Additional meshes use millimetres in head/bag local coordinates. Swap their
@@ -293,26 +359,83 @@ export function dress(root, index, options = {}) {
   bag.visible = !options.npc || ['bag', 'both'].includes(options.gear)
   const face = Number.isInteger(options.face) && faces[options.face] ? options.face : defaultFace(look)
   const profile = !options.npc && options.portrait?.base === face ? options.portrait : null
+  const illustration = profile?.template != null && !profile.uniform
+  bag.userData.stowed = illustration && (!!profile.natural || profile.template !== 0)
+  if (bag.userData.stowed) bag.visible = false
   const tone = profile ? complexions[profile.skin] : faces[face].tone
-  outfit(body, look, options.shirt, tone)
+  outfit(body, look, options.shirt, tone, profile)
   const style = headStyle(look, face)
   const cut = profile?.hair ?? style
   // The neck shares the face's tint. Glasses belong to the portrait, independent of the haircut.
-  const gear = profile ? (profile.glasses ? 1 : style === 2 ? 2 : 0) : style
-  const key = style + ':' + gear + ':' + tone
+  const gear = profile ? (profile.glasses ? 1 : profile.anime && profile.template === 1 ? 4 : illustration ? (profile.template === 5 ? 3 : 0) : style === 2 ? 2 : 0) : style
+  const summer = illustration && profile.natural
+  const key = style + ':' + gear + ':' + tone + (gear === 2 ? ':' + face : '') + (summer ? ':summer' : '')
   let set = collections.get(key)
   if (!set) {
-    set = collection(style, tone, gear)
+    set = collection(style, tone, gear, face, summer)
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
   wearFace(root, head, face, profile)
-  attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
-  const hairKey = cut + (hat ? 3 : 0)
-  const material = tintHair(hairMaterial(), profile, styles[cut].hair)
-  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(cut, hat)), material)
+  const scholar = head.getObjectByName('Scholar')
+  const neck = attach(root.getObjectByName('neck'), 'Collar', set.neck, scholar ? throat(tone, profile.template) : profile?.anime ? neckPaint : profile?.template != null && !profile.realistic ? neckInk : collarSkin())
+  // The off-shoulder gown has one continuous skinned surface from the
+  // collarbones to the jaw, including the nape exposed by the bun.
+  neck.visible = !(summer && profile.template === 1)
+  neck.scale.x = profile?.natural ? (profile.template === 1 ? .000815 : .000884)
+    : profile?.anime ? (profile.template === 0 ? .00096 : .000885) : .001
+  if (!head.getObjectByName('Scholar locks')) {
+    const swatch = styles[cut === 3 || cut === 5 ? 2 : cut === 4 ? 0 : cut].hair
+    const cards = !hat && hairCards(new Surface(), cut, swatch, profile?.template, profile?.realistic, profile?.anime, profile?.natural)
+    const hairKey = cut * 2 + Number(!!hat)
+    const material = tintHair(hairMaterial(!!cards), profile, swatch)
+    if (cards) {
+      attach(head, 'Hair', cards.geometry, tintHair(cards.material, profile, swatch))
+      const wisp = cards.fringeMaterial ? tintHair(cards.fringeMaterial, profile, swatch) : material
+      const fringe = attach(head, 'Fringe', cards.fringe, wisp)
+      fringe.visible = true
+      fringe.castShadow = !cards.fringeMaterial
+    } else {
+      const fringe = head.getObjectByName('Fringe')
+      if (fringe) fringe.visible = false
+      attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(new Surface(), cut, hat, swatch)), material)
+    }
+  }
   attach(head, 'Jewellery', set.detail, set.solid).visible = gear !== 0
-  luggage(bag, cap, look)
+  // Keep the pivots and first-person camera on the original skeleton.
+  // The chin is about 48 mm below the head joint in bind space. Keep the
+  // face, eye sockets, hair and glasses in register while seating the jaw
+  // closer to the clavicles. Cinematic and campus cameras share this fit.
+  const male = profile?.template === 0
+  const student = studentFrame(profile)
+  const scale = student ? student.headScale : profile?.natural ? (male ? .001095 : .001081) : profile?.anime ? (male ? .001164 : .001146)
+    : profile?.realistic ? .001018 : profile?.template != null ? .001089 : .001
+  const height = student ? student.headOffset : profile?.natural ? (male ? -.036 : -.044) : profile?.anime ? (male ? -.036 : -.044)
+    : profile?.realistic ? -.026 : profile?.template != null ? -.012 : 0
+  for (const part of head.children) {
+    if (!part.isMesh || part === cap) continue
+    part.scale.setScalar(scale)
+    // Follow the higher student eye line with both rims and nose pads.
+    part.position.y = height + (profile?.natural && gear === 1 && part.name === 'Jewellery' ? .009 : 0)
+    if (scholar) {
+      if (part.name === 'Jewellery') {
+        part.scale.setScalar(male ? .001075 : .001045)
+        part.position.y = male ? -.045 : -.052
+      } else if (part.name === 'Hair' || part.name === 'Fringe') {
+        // The legacy cuts sit on a shallower crown than the layered heads.
+        part.position.y += .009
+        part.scale.z *= 1.052
+      }
+    }
+  }
+  luggage(bag, cap, illustration ? styles.length : look)
+  paintDaypack(bag, illustration && profile?.anime && profile.template === 0)
+  const frame = physique(profile)
+  wearTote(root, illustration && profile.template === 3, frame)
+  if (frame) {
+    bag.scale.set(frame.chest * .96, (illustration ? .86 : .958) + .88 * frame.trunk, .63 + .36 * frame.chest)
+    if (profile?.anime && illustration && profile.template === 0) bag.scale.z *= .79
+  } else bag.scale.setScalar(1)
 }
 
 // Parametric surfaces share one draw call per opaque accessory group.
@@ -397,33 +520,120 @@ function section(rows, y) {
 
 const haircuts = []
 const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 })
-function collection(look, tone, gear) {
+const neckInk = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 })
+neckInk.onBeforeCompile = shader => {
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float level=clamp(length(outgoingLight)*1.81,.24,1.);
+    vec3 bounce=pow(diffuseColor.rgb,vec3(.72,.735,.73))*vec3(1.42,1.11,.94);
+    outgoingLight=mix(outgoingLight,bounce*level,.75);
+    #include <opaque_fragment>`)
+}
+// Match the warm face shadows at the jaw. Use the rest height on the
+// collar bone to keep the throat shadow in place through a head turn.
+const throatPaints = new Map()
+function throat(tone, id) {
+  const key = tone + '/' + id
+  if (!throatPaints.has(key)) {
+    const color = new T.Color(tone).multiply(new T.Color(id ? '#ffe4cf' : '#ffdac1'))
+    color.r /= .913
+    color.g /= .624
+    color.b /= .468
+    const paint = new T.MeshToonMaterial({color, toneMapped: false, name: 'Jaw shadow'})
+    paint.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec3 vRest;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nvRest=position;')
+      shader.fragmentShader = 'varying vec3 vRest;\n' + shader.fragmentShader.replace(
+        /#include <lights_toon_fragment>[\s\S]+?vec3 outgoingLight = [^;]+;/, `
+        vec3 outgoingLight = diffuseColor.rgb;
+        float edge = 75. + .47*abs(vRest.x) - .17*vRest.x + .09*vRest.z;
+        float jawShade = smoothstep(edge-2.,edge+2.,vRest.y);
+        float hollow = smoothstep(32.,72.,vRest.y);
+        outgoingLight *= mix(vec3(1.,.973,.96), vec3(.86,.60,.58),jawShade);
+        outgoingLight *= 1.-.065*hollow;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 key=directionalLights[0].color;
+          float peak=max(.001,max(key.r,max(key.g,key.b)));
+          outgoingLight *= mix(vec3(1.),key/peak,.39)*mix(.58,1.,smoothstep(.02,2.65,peak));
+        #endif`)
+    }
+    throatPaints.set(key, paint)
+  }
+  return throatPaints.get(key)
+}
+
+const neckPaint = new T.MeshStandardMaterial({vertexColors:true,roughness:.95,toneMapped:false})
+neckPaint.onBeforeCompile = shader => {
+  shader.vertexShader='varying float vThroat;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\nvThroat=position.y;')
+  shader.fragmentShader='varying float vThroat;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 light=outgoingLight/max(diffuseColor.rgb,vec3(.01));
+    float en=dot(light,vec3(.25,.63,.12));
+    float edge=smoothstep(70.,128.,vThroat);
+    float level=.24+.62*smoothstep(.026,.45,en)+.15*smoothstep(.16,.86,en);
+    vec3 base=diffuseColor.rgb*mix(vec3(1.47,1.43,1.34),vec3(1.27,1.09,1.06),edge);
+    outgoingLight=base*level*mix(vec3(1.),clamp(light/max(.15,en),vec3(.51),vec3(1.54)),.38);
+    #include <opaque_fragment>`)
+}
+let skinSurface
+function collarSkin() {
+  return (skinSurface ??= new T.MeshStandardMaterial({
+    vertexColors: true, roughness: .61, normalMap: skinDetail(), normalScale: new T.Vector2(.23, .23),
+  }))
+}
+function collection(look, tone, gear, face, summer = false) {
   const neck = new Surface()
   const profile = [
-    [-19, 124, 3, 75],
-    [16, 108, 8, 77],
-    [49, 77, 11, 69],
-    [82, 51, 10, 53],
-    [125, 46, 8, 49],
+    ...(summer ? [[-49,70,9,43],[-12,86,9,58],[16,78,9,60],[49,60,10,56]]
+      : [[-19,124,3,75],[16,96,8,76],[49,64,10,66]]),
+    [82, 44, 8, 47],
+    [107, 43, 7, 46],
+    [125, 45, 8, 49],
     [179, 48, 8, 48],
   ]
   const skin = color(tone)
-  neck.grid(36, 24, (u, v) => {
-    const y = lerp(-19, 179, v),
+  neck.grid(60, 34, (u, v) => {
+    const y = lerp(summer ? -49 : -19, 179, v),
       a = PI * 2 * (u - 0.5)
     const [r, c, d] = section(profile, y)
-    // Ease the jaw shadow into the same tone as the lower head texture.
-    const occlusion = 0.24 * bell((y - 116) / 42) + 0.2 * bell((y - 52) / 18)
-    const shade = 0.7 + 0.075 * cos(a) - occlusion + 0.028 * cos(5 * a)
-    const tint = skin.clone().multiplyScalar(lerp(shade, 0.56, smoothstep(y, 90, 140)))
-    return [vec(r * sin(a) * (look === 2 ? 0.92 : 1), y, c + d * cos(a)), tint]
+    // The two neck tendons diverge from the collarbone towards the ears.
+    // Feather their relief into the nape where the face atlas takes over.
+    const height = bell((y - 79) / 42)
+    const angle = abs(a) - .28 - 1.12 * smoothstep(y, 36, 135)
+    const tendon = height * bell(angle / .23)
+    const hollow = height * bell((angle + .29) / .26)
+    const throat = bell(a / .29) * bell((y - 85) / 13)
+    const relief = 2.6 * tendon - 1.5 * hollow + (look === 2 ? 1 : 2.5) * throat
+    const jaw = bell((y - 111) / 22) * smoothstep(cos(a), -.1, .72)
+    const shade = .69 - .24 * jaw - .21 * bell((y - 50) / 17) + .045 * tendon - .059 * hollow
+    const tint = skin.clone().multiplyScalar(lerp(shade, .56, smoothstep(y, 98, 134)))
+    tint.g *= 1 - .039 * height
+    tint.b *= 1 + .023 * height
+    return [vec((r + relief) * sin(a) * (look === 2 ? .9 : 1), y, c + (d + relief) * cos(a)), tint, u, v * .4]
   })
   const detail = new Surface()
   for (const s of [-1, 1]) {
     const mirror = (pts) => pts.map(([x, y, z]) => [s * x, y, z])
+    if (gear === 4) {
+      // Gilt studs on the lobes, with a small jade drop under the wire.
+      detail.oval('#bf8844', 71 * s, 14, 17, 2.2, 2.2, 2.6)
+      detail.oval('#fff2ce', 71 * s, 14.4, 18.3, 1.5, 1.5, 1.8)
+      detail.stroke('#e6ba77', .57, mirror([[71,14,17],[72,10,17],[72,6,17]]), 8)
+      detail.oval('#47827c', 72 * s, 5, 17, 2.4, 3.65, 2.3)
+      detail.oval('#d3fff0', 72.5 * s, 6, 19, .79, 1.03, .52)
+    }
+    if (gear === 3) {
+      const hoop = Array.from({length: 31}, (_,i) => {
+        const a = i * PI / 15
+        return [s * (71 + 4.3 * cos(a)), 7 + 6.2 * sin(a), 21 + 2.2 * cos(a)]
+      })
+      detail.stroke('#d6a363', .83, hoop, 32)
+      detail.oval('#ffedca', s * 71, 13, 21, 1.4, 1.4, 1.2)
+    }
     if (gear === 2) {
-      detail.oval('#f9edd3', 79 * s, 16, 14, 3.2, 3.5, 3.4)
-      detail.oval('#dab77b', 79 * s, 10, 15, 1.9, 4, 1.8)
+      // The lobes of the four GLB heads sit at different depths and widths.
+      const [x, y, z] = [[75, 13, 11], [76, 11, 8], [71, 13, 17], [76, 15, 22]][face]
+      detail.oval('#f9edd3', x * s, y, z, 2.6, 2.6, 2.8)
+      detail.oval('#dab77b', x * s, y - 4, z, 1.3, 2.8, 1.4)
     }
     if (gear === 1) {
       const frame = []
@@ -433,6 +643,8 @@ function collection(look, tone, gear) {
         frame.push([x * s, 47 + 20 * sin(t), 111 - 0.17 * (x - 35)])
       }
       detail.stroke('#342c2b', 1.5, frame, 36)
+      detail.stroke('#8d7151', .75, mirror([[10, 48, 114], [9, 45, 107], [9, 42, 100]]), 8)
+      detail.oval('#cda88b', 9 * s, 42, 99, 1.6, 4.5, 2)
       detail.stroke(
         '#4c4131',
         1.4,
@@ -458,463 +670,6 @@ function collection(look, tone, gear) {
     detail: detail.geometry(),
     solid,
   }
-}
-
-// Fine strands follow the UV direction of each swept lock. Keep the noise
-// stable as the head rotates, and use mipmaps at normal walking distances.
-let fibers
-function hairMaterial() {
-  if (fibers) return fibers
-  const width = 256,
-    height = 128
-  const data = new Uint8Array(width * height * 4)
-  let seed = 2437
-  const grain = Array.from({ length: width }, () => (seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const t = y / height
-      const p = x + 3 * sin(0.124 * x + 5 * t) + 1.3 * cos(0.28 * x - 4 * t) + width
-      const sample = Math.floor(p),
-        f = p - sample
-      const strand = lerp(grain[sample % width], grain[(sample + 1) % width], f)
-      const value = 53 + 177 * strand + 23 * sin(10 * t + cos(p * 0.22))
-      data.set([value, value, value, 255], (y * width + x) * 4)
-    }
-  }
-  const map = new T.DataTexture(data, width, height)
-  map.wrapS = T.RepeatWrapping
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.anisotropy = 4
-  map.needsUpdate = true
-  fibers = new T.MeshPhysicalMaterial({
-    color: new T.Color(1.7, 1.65, 1.59),
-    map,
-    vertexColors: true,
-    roughness: 0.74,
-    specularIntensity: 0.31,
-  })
-  return fibers
-}
-
-function hairstyle(look, cap) {
-  const base = color(styles[look].hair)
-  const hair = new Surface()
-  const waves = (a, t) => sin(a * 21 + 3 * t) + 0.4 * cos(a * 32 - t)
-  function crown(a, t) {
-    const front = smoothstep(cos(a), 0.23, 0.86)
-    const hem = lerp(41 + 49 * cos(a), cap ? 106 : look === 1 ? 117 : 107, front)
-    const phi = Math.acos((hem + 4 * waves(a, 1) - 86) / 117) * t
-    const r = sin(phi) * (1 + 0.011 * waves(a, t))
-    return vec(
-      (cap ? 82 : 88) * r * sin(a),
-      86 + (cap ? 109 : 117) * cos(phi),
-      -4 + (cos(a) > 0 ? 112 : cap ? 111 : 121) * r * cos(a),
-    )
-  }
-  hair.grid(82, 26, (u, v) => {
-    const a = (u - 0.5) * PI * 2
-    return [crown(a, 1 - v), base.clone().multiplyScalar(0.68 + 0.09 * waves(a, 1 - v)), u * 6, v]
-  })
-  // Tapered locks follow the curvature of the head. The section's short axis
-  // stays normal to the scalp while its long axis fans out along the part.
-  function lock(points, w, d, shade = 1, outward = null, steps = 16) {
-    const curve = new T.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : vec(...p))))
-    const centre = vec(0, 86, 0)
-    let p, normal, side
-    const frames = []
-    hair.grid(13, steps, (u, t) => {
-      if (u === 0) {
-        p = curve.getPoint(t)
-        const tangent = curve.getTangent(t)
-        side = vec()
-          .crossVectors(tangent, outward || p.clone().sub(centre))
-          .normalize()
-        normal = vec().crossVectors(side, tangent).normalize()
-        frames.push({ p, side, normal })
-      }
-      // Put the split UV edge on the underside to avoid a hard glint
-      // running down the middle of every lock.
-      const a = (u - 0.5) * PI * 2
-      const size = (0.57 + 0.58 * sin(t * PI)) * (1 - t ** 2.45)
-      const q = p
-        .clone()
-        .addScaledVector(side, w * size * sin(a))
-        .addScaledVector(normal, d * size * cos(a))
-      const roots = 0.5 + 0.5 * smoothstep(t, 0, 0.27)
-      const light = roots * (0.82 + 0.25 * sin(PI * t) + 0.14 * cos(a) + 0.105 * sin(a * 5 + t))
-      return [q, base.clone().multiplyScalar(shade * light), u, t]
-    })
-    if (cap || w < 4) return
-    // Vary the tips of the fine outer strands to break up the silhouette.
-    for (let j = 0; j < 6; j++) {
-      const sign = j % 2 ? 1 : -1
-      const bend = sin(2.3 * j + w)
-      hair.grid(2, steps, (u, t) => {
-        const { p, side, normal } = frames[Math.round(t * steps)]
-        const theta = sign * (0.16 + j * 0.2 + 0.24 * sin(4 * t + j + w))
-        const taper = (0.57 + 0.58 * sin(t * PI)) * (1 - t ** 2.45)
-        const tip = (u - 0.5) * (1.75 + 0.38 * bend) * (1 - t ** 6)
-        const q = p
-          .clone()
-          .addScaledVector(side, sin(theta) * (w * taper + (2.2 + 1.2 * bend) * t) + tip)
-          .addScaledVector(normal, cos(theta) * (d * taper + 2 * t) + (0.62 - u) * tip)
-          .addScaledVector(vec(0, -1, 0), (1 + 2 * bend) * t ** 5)
-        return [q, base.clone().multiplyScalar(shade * (0.88 + 0.33 * bend)), 0.03 * u + j * 0.11, t]
-      })
-    }
-  }
-  // Around the nape and ears. Shorter sideburns tuck below the brim.
-  const step = cap ? 0.275 : 0.19
-  for (let a = 1.08; a <= 2 * PI - 0.97; a += step) {
-    const drift = 0.09 * sin(6 * a)
-    const end = crown(a, 1)
-    end.x *= 0.87
-    end.z *= 0.82
-    end.y -= 4 + 8 * sin(21 * a)
-    lock(
-      [crown(a + drift, 0.14), crown(a + drift, 0.44), crown(a, 0.72), crown(a - drift * 0.5, 0.88), end],
-      15,
-      cap ? 3 : 8,
-      0.74 + 0.16 * cos(15 * a),
-    )
-  }
-  for (const s of [-1, 1]) {
-    lock(
-      [
-        [61 * s, 138, 20],
-        [79 * s, 96, 40],
-        [76 * s, 58, 34],
-        [72 * s, 27, 29],
-      ],
-      13,
-      7,
-      0.91,
-    )
-    lock(
-      [
-        [70 * s, 133, 9],
-        [80 * s, 81, 11],
-        [78 * s, 58, 28],
-        [75 * s, 29, 21],
-      ],
-      10,
-      5,
-      0.72,
-    )
-    if (!cap) {
-      lock(
-        [
-          [28 * s, 184, 14],
-          [75 * s, 153, 41],
-          [87 * s, 100, 37],
-          [80 * s, 57, 6],
-        ],
-        19,
-        10,
-        0.89,
-      )
-      lock(
-        [
-          [49 * s, 159, 72],
-          [75 * s, 132, 73],
-          [83 * s, 95, 45],
-          [79 * s, 55, 27],
-        ],
-        16,
-        11,
-        0.99,
-      )
-    }
-  }
-  if (cap) {
-    lock(
-      [
-        [-65, 119, 57],
-        [-65, 94, 67],
-        [-44, 70, 85],
-      ],
-      14,
-      4,
-    )
-    lock(
-      [
-        [42, 116, 93],
-        [58, 80, 77],
-        [68, 58, 49],
-      ],
-      12,
-      4,
-    )
-  } else if (look === 1) {
-    // Raised side part swept from the right.
-    for (let j = 0; j < 7; j++) {
-      const t = j / 6
-      lock(
-        [
-          [22, 194 - 41 * t, 29 + 55 * t],
-          [0, 200 - 83 * t, 55 + 59 * t],
-          [-53, 168 - 83 * t, 66 + 36 * t],
-          [-81 + 19 * t, 111 - 44 * t, 25 + 41 * t],
-          [-81 + 9 * t, 84 - 26 * t, 4 + 43 * t],
-        ],
-        20 - 7 * t,
-        14 - 4 * t,
-        0.82 + 0.11 * sin(j * 2),
-      )
-    }
-    lock(
-      [
-        [25, 175, 71],
-        [18, 121, 118],
-        [-26, 86, 114],
-        [-56, 66, 81],
-      ],
-      12,
-      8,
-      1.06,
-    )
-    lock(
-      [
-        [25, 148, 99],
-        [21, 121, 113],
-        [3, 94, 113],
-        [-29, 75, 104],
-      ],
-      6,
-      5,
-      1.1,
-    )
-    lock(
-      [
-        [20, 182, 24],
-        [60, 174, 40],
-        [79, 122, 42],
-        [73, 62, 30],
-      ],
-      24,
-      12,
-    )
-    lock(
-      [
-        [25, 169, 60],
-        [54, 155, 87],
-        [78, 110, 61],
-        [79, 64, 28],
-      ],
-      20,
-      14,
-    )
-    lock(
-      [
-        [26, 143, 84],
-        [54, 119, 99],
-        [65, 95, 74],
-        [72, 55, 42],
-      ],
-      16,
-      9,
-    )
-  } else {
-    // Wispy asymmetric curtains. The ponytail has a lighter, narrower fringe.
-    const split = look === 2 ? 0 : -9
-    for (const s of [-1, 1]) {
-      // Stagger the two sides of the part. The roots meet below the next
-      // layer, instead of a vertical stack of open circular lock ends.
-      const flip = (pts) => pts.map(([x, y, z], i) => {
-        if (i || x > 10) return [split + x * s, y, z]
-        const drift = 2.7 * sin(y * 0.28)
-        return [split + drift + (x - 4) * s, y - 5 + s * drift, z - 3]
-      })
-      lock(
-        flip([
-          [34, 150, 72],
-          [61, 126, 82],
-          [73, 92, 71],
-          [69, 68, 51],
-        ]),
-        17,
-        11,
-        0.92,
-      )
-      const shift = s === 1 ? 8 : 0
-      lock(
-        flip([
-          [0, 182, 38],
-          [31, 190, 65],
-          [65, 158, 69],
-          [80, 101, 61],
-          [73, 53, 44],
-        ]),
-        21,
-        13,
-        0.87,
-      )
-      lock(
-        flip([
-          [3, 175, 44],
-          [31, 167, 91],
-          [63, 123, 92],
-          [72, 84, 57],
-          [75, 49, 30],
-        ]),
-        22,
-        13,
-        0.93,
-      )
-      lock(
-        flip([
-          [0, 162, 64],
-          [18, 153, 106],
-          [53, 113, 103],
-          [65, 82, 77],
-          [67, 58, 50],
-        ]),
-        17,
-        10,
-        1.02,
-      )
-      lock(
-        flip([
-          [0, 159, 71],
-          [18, 126, 113],
-          [46, 93, 104],
-          [63, 64, 72],
-        ]),
-        14,
-        9,
-        0.94,
-      )
-      if (look === 2) {
-        lock(
-          flip([
-            [6, 170, 55],
-            [5, 138, 105],
-            [21, 99, 113],
-            [38, 71, 95],
-          ]),
-          8,
-          6,
-          1.08,
-        )
-        lock(
-          flip([
-            [12, 146, 84],
-            [12, 116, 111],
-            [24, 75, 109],
-            [37, 55, 92],
-          ]),
-          4,
-          3,
-          0.87,
-        )
-        lock(
-          flip([
-            [58, 126, 68],
-            [76, 74, 49],
-            [64, 22, 66],
-            [71, -40, 27],
-          ]),
-          8,
-          5,
-          1.02,
-        )
-        lock(
-          flip([
-            [61, 100, 57],
-            [73, 65, 59],
-            [62, 21, 63],
-            [66, -17, 41],
-          ]),
-          3,
-          3,
-          1.15,
-        )
-      } else {
-        lock(
-          flip([
-            [0, 177, 51],
-            [9, 154, 106],
-            [32, 122, 116],
-            [51, 86 - shift, 98],
-            [49, 66 - shift, 86],
-          ]),
-          15,
-          12,
-          1.08,
-        )
-        lock(
-          flip([
-            [-1, 146, 87],
-            [10, 115, 117],
-            [29, 85 - shift, 113],
-            [41, 65 - shift, 96],
-          ]),
-          11,
-          7,
-          0.95,
-        )
-        lock(
-          flip([
-            [1, 130, 93],
-            [7, 107, 119],
-            [19, 82 - shift, 116],
-            [16, 64 - shift, 105],
-          ]),
-          8,
-          5,
-          1.15,
-        )
-        lock(
-          flip([
-            [8, 190, 10],
-            [35, 188, 76],
-            [78, 139, 71],
-            [90, 86, 34],
-            [89, 74, 23],
-          ]),
-          11,
-          8,
-          1.01,
-        )
-        lock(
-          flip([
-            [25, 145, 106],
-            [43, 106, 114],
-            [55, 75, 95],
-            [53, 54, 80],
-          ]),
-          5,
-          4,
-          0.83,
-        )
-      }
-    }
-    if (look === 2) {
-      hair.oval(styles[look].hair, 0, 142, -110, 34, 31, 36)
-      hair.oval('#b55360', 0, 141, -130, 29, 31, 16)
-      for (let j = -3; j <= 3; j++) {
-        const t = j / 3
-        lock(
-          [
-            [0, 141, -128],
-            [26 * t, 145, -150 + 8 * t * t],
-            [38 * t, 104, -183 + 25 * t * t],
-            [31 * t, 24, -168 + 17 * t * t],
-            [33 * t, -55, -195 + 23 * t * t],
-            [13 + 38 * t, -95 + 21 * t, -181 + 15 * t * t],
-          ],
-          15,
-          17,
-          0.88 + 0.1 * cos(j * 3),
-          vec(0, 0, -1),
-          22,
-        )
-      }
-    }
-  }
-  return hair.geometry()
 }
 
 function graphic(w, h, paint) {
@@ -963,6 +718,40 @@ function jacketPrint(c, style, graduation) {
   c.lineTo(.65, .90)
   c.closePath()
   c.fill()
+  // The yoke seam follows the original shoulder panel in the same UVs.
+  c.strokeStyle = 'rgba(0,14,34,.23)'
+  c.lineWidth = .0035
+  c.stroke()
+  c.strokeStyle = 'rgba(255,255,255,.57)'
+  c.lineWidth = .0018
+  c.setLineDash([.006,.003])
+  c.beginPath()
+  c.moveTo(-.226, .484)
+  c.quadraticCurveTo(0, .408, .226, .484)
+  c.stroke()
+  c.setLineDash([])
+  // Rib binding around the sweatshirt neck and the two drawstring eyelets.
+  c.beginPath()
+  c.moveTo(-.103, .714)
+  c.quadraticCurveTo(0, .602, .103, .714)
+  c.lineWidth = .023
+  c.strokeStyle = 'rgba(4,20,36,.13)'
+  c.stroke()
+  c.lineWidth = .014
+  c.strokeStyle = panel
+  c.stroke()
+  c.strokeStyle = 'rgba(4,20,36,.24)'
+  c.lineWidth = .007
+  c.setLineDash([.0015, .003])
+  c.stroke()
+  c.setLineDash([])
+  for (const sign of [-1, 1]) {
+    c.beginPath()
+    c.arc(.035 * sign, .664, .007, 0, 2 * PI)
+    c.lineWidth = .003
+    c.strokeStyle = 'rgba(21,34,45,.46)'
+    c.stroke()
+  }
   for (const side of [-1, 1]) {
     c.save()
     c.scale(side, 1)
@@ -1003,7 +792,10 @@ function embroidery(body, source, look) {
     for (let i = 0; i < labels.length; i++) {
       const x = p.getX(i),
         y = p.getY(i)
-      if (jacket) map.setXY(i, (512 + 690 * x) / 1024, (48 + 610 * y) / 512)
+      if (jacket) {
+        const back = p.getZ(i) < -.06 && abs(x) < .115
+        map.setXY(i, (512 + 690 * x) / 1024, (48 + 610 * (back ? Math.min(.6, y) : y)) / 512)
+      }
       else if (abs(x) < 0.2) map.setXY(i, 0.25 + x * 1.98, (y - 0.26) * 3.52)
       else map.setXY(i, 0.75, 0.5 - ((abs(x) - y + 0.812) / 2 - 0.319) * 6)
     }
@@ -1026,7 +818,7 @@ function embroidery(body, source, look) {
       triangles.push(a, b, c)
     }
     geometry.setIndex(triangles)
-    for (const key of ['normal', 'skinIndex', 'skinWeight']) geometry.setAttribute(key, attributes[key])
+    for (const key of ['normal', 'skinIndex', 'skinWeight', 'uv1']) geometry.setAttribute(key, attributes[key])
     geometry.setAttribute('position', source.fits[look])
     geometry.setAttribute('uv', map)
     const material = graphic(1024, 512, (c) => {
@@ -1042,6 +834,7 @@ function embroidery(body, source, look) {
       c.fillStyle = look === 0 ? '#5c9baf' : css(style.trim)
       c.fillRect(573, 286, 360, 19)
     })
+    knit(material)
     patches[look] = { geometry, material }
   }
   const { geometry, material } = patches[look]
@@ -1054,8 +847,24 @@ function embroidery(body, source, look) {
     decal.bind(body.skeleton, body.bindMatrix)
     body.add(decal)
   }
-  decal.geometry = geometry
+  // A classmate wearing the same print may have a different build.
+  // Share the design, but follow this wearer's actual skinned surface.
+  const pos = body.geometry.attributes.position
   decal.material = material
+  if (pos === geometry.attributes.position) {
+    decal.geometry = geometry
+    return
+  }
+  const variants = (patches[look].variants ??= new WeakMap())
+  if (!variants.has(pos)) {
+    const fitted = new T.BufferGeometry()
+    Object.assign(fitted.attributes, geometry.attributes)
+    fitted.setIndex(geometry.index)
+    fitted.setAttribute('position', pos)
+    fitted.setAttribute('normal', body.geometry.attributes.normal)
+    variants.set(pos, fitted)
+  }
+  decal.geometry = variants.get(pos)
 }
 
 const bags = new WeakMap()
@@ -1064,7 +873,9 @@ function luggage(bag, cap, look) {
   if (!bags.has(key)) bags.set(key, { bag: bag.geometry, cap: cap.geometry, variants: [] })
   const original = bags.get(key)
   const style = styles[look]
-  const [strap, body, seam, pocket, tag] = style.pack.map(css)
+  const [strap, body, seam, pocket, tag] = style ? style.pack.map(css) : look === styles.length + 1 ?
+    ['#363a3c','#60635e','#262625','#4d524e','#c48a4e'] :
+    ['#343238','#464454','#232127','#414153','#8b837a']
   if (!original.variants[look]) {
     const swatches = [
       '#162638',
@@ -1093,8 +904,14 @@ function luggage(bag, cap, look) {
         const x = p.getX(i),
           y = p.getY(i),
           z = p.getZ(i)
-        const lift = isBag ? 0.0015 * smoothstep(y, 0.177, 0.25) * smoothstep(abs(x), 0.062, 0.097) : 0
-        pos.setXYZ(i, x, y + lift, z)
+        // Narrow the webbing around its centreline; keep the buckle on it
+        // and taper back to the original geometry at both attachment points.
+        const web = isBag ? smoothstep(z, -.115, -.064) : 0
+        const centre = .106 + .017 * smoothstep(y, .098, .26) + .046 * (1 - smoothstep(y, -.123, -.053))
+        const strapX = Math.sign(x) * (centre + (abs(x) - centre) * .7 + .004)
+        const lift = -.001 * smoothstep(y, .189, .29)
+        pos.setXYZ(i, lerp(x, strapX, web), y + web * lift, z + .002 * web * smoothstep(z, .09, .148))
+        if (web) v.multiplyScalar(1 + web * (.34 - .59 * smoothstep(abs(abs(x) - centre), .018, .03)))
         if (isBag) v.multiplyScalar(0.91 + 0.13 * smoothstep(y, -0.18, 0.19))
         attr.setXYZ(i, v.r, v.g, v.b)
       }
@@ -1121,8 +938,20 @@ function luggage(bag, cap, look) {
       c.fillText(look >= 3 ? 'Q I U S H I   •   1 8 9 7' : 'O C E A N   •   1 8 9 7', 318, 178)
     })
     const detail = new Surface()
+    const dyedBag = dye(original.bag, true)
     // Edge binding, zipper pulls and a small enamel pin on the outer pocket.
     for (const s of [-1, 1]) {
+      // Rows in the source bag use nine vertices per loop. Trace the
+      // raised seams on the front of the padded section, above the clip.
+      const web = dyedBag.attributes.position
+      const binding = color(strap).lerp(color('#a0aec0'), .09)
+      for (const edge of [5, 7]) {
+        const path = []
+        for (let i = 1800 + edge; i <= 1890 + edge; i += 9) {
+          path.push([1000 * web.getX(i) * s, 1000 * web.getY(i), 1000 * web.getZ(i)])
+        }
+        detail.stroke(binding, 1.1, path, 22)
+      }
       detail.stroke(seam, 1.5, [
         [136 * s, -166, -270],
         [134 * s, -54, -268],
@@ -1156,7 +985,7 @@ function luggage(bag, cap, look) {
       [78, -87, -318],
     ])
     original.variants[look] = {
-      bag: dye(original.bag, true),
+      bag: dyedBag,
       cap: dye(original.cap, false),
       label,
       patch: new T.PlaneGeometry(133, 61).rotateY(PI).translate(0, 81, -289),

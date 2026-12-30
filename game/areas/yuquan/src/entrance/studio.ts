@@ -1,10 +1,13 @@
-import {complexions,cuts,dyes,faces,measurements,shapeGroups,preset,displayName,type Profile,type Measure} from '../../../../platform/identity'
-import {asset} from '../../../../assets/catalog.js'
-import {portraitPath} from '../../../../engine/avatar/wardrobe.js'
+import {buildNames,complexions,cuts,dyes,animeTemplate,naturalTemplate,hazumiTemplate,measurements,shapeGroups,preset,template,displayName,type Profile,type Measure} from '../../../../platform/identity'
+import {hazumiPortrait,portraitOptions,students,naturalStudents} from '../../../../ui/portraitMenu'
+import {builds} from '../../../../engine/avatar/physique'
 import {icon} from './symbols'
+import {expressionPanel,expressionsMarkup} from './expressions'
 
 const pick=(n:number)=>Math.floor(Math.random()*n)
 const measures=Object.keys(measurements) as Measure[]
+const appearance=[...measures,'template','build','uniform','anime','natural','base','hair','skin','dye','glasses','hazumi','expression','intensity'] as const
+const bodyTab=shapeGroups.length+1
 const colors=(id:string,values:string[],labels:string[])=>values.map((c,i)=>
   `<button class="q-swatch" style="--tone:${c}" data-${id}="${i}" aria-label="${labels[i]}" title="${labels[i]}">${icon('check')}</button>`).join('')
 const options=(key:string,values:string[])=>values.map((label,i)=>`<button data-${key}="${i}">${label}</button>`).join('')
@@ -14,7 +17,75 @@ const slider=(k:Measure)=>`<div class="q-slide">
   <button data-restore="${k}" title="还原${measurements[k]}" aria-label="还原${measurements[k]}"></button>
 </div>`
 const lights=[['day','sun','日光'],['shade','shade','树荫'],['evening','sunset','夕阳']] as const
-const cameras=[['front','正面'],['three','45°'],['side','侧面'],['full','全身']] as const
+const cameras=[['art','人像'],['front','正面'],['three','45°'],['side','侧面'],['half','半身'],['full','全身']] as const
+const oldPortraits=import.meta.glob<string>('./{face,natural}-*.webp',{eager:true,query:'?url',import:'default'})
+const defaults=(p:Profile)=>p.natural?naturalTemplate(p.template??0):animeTemplate(p.template??0)
+
+// Remap only the editor draft. Preserve slider edits relative to the previous
+// sculpt, and keep accessories, colour edits and the player's nickname.
+function studioPortrait(p:Profile){
+  if(p.anime||p.natural)return {...p}
+  const old=p.template===undefined?preset(p.base):template(p.template)
+  const next=animeTemplate(p.base>=2?1:0)
+  for(const k of measures)next[k]=Math.max(-100,Math.min(100,next[k]+p[k]-old[k]))
+  for(const k of ['hair','skin','dye'] as const)if(p[k]!==old[k])next[k]=p[k]
+  if(p.build!==undefined)next.build=p.build
+  if(p.uniform)next.uniform=true
+  next.name=p.name
+  next.glasses=p.glasses
+  return next
+}
+
+// Use the rig's proportions for the selector icons without loading six models.
+function silhouette(i:number){
+  const {legs,trunk,shoulder,hip,waist,calf}=builds[i]
+  const belt=51-legs*65,neck=belt-29-trunk*65
+  const s=shoulder*62,w=waist*10,h=hip*12
+  const half=`<path d="M0 ${neck-3} H3 Q3 ${neck} ${s} ${neck+2}
+    Q${s+3} ${neck+3} ${s+5} ${belt+7} l-3 1 -5 -21
+    Q${w} ${belt-6} ${h} ${belt} H0 Z"/>
+    <path fill-opacity=".62" d="M0 ${belt+1} H${h} L${7+calf*3} 101 H${7-calf*3} L0 ${belt+7} Z M5 102 H9 L13 106 H5 Z"/>`
+  return `<svg aria-hidden="true" viewBox="-26 0 52 110" fill="currentColor">
+    <ellipse cx="0" cy="${neck-10}" rx="5.5" ry="6.5"/>
+    ${half}<g transform="scale(-1 1)">${half}</g></svg>`
+}
+
+function buildLibrary(){
+  const details=['肩腰平衡','窄肩细腰','线条清瘦','骨架小巧','肩背宽阔','双腿修长']
+  return `<div hidden data-page="${bodyTab}" class="q-build-panel">
+    <div class="q-group-tools">
+      <span id="q-build-hint" role="status"></span>
+      <button id="q-build-auto" title="恢复随脸模切换的身形">${icon('rotate')}恢复默认</button>
+    </div>
+    <div class="q-builds" role="group" aria-label="选择身形">
+      ${buildNames.map((name,i)=>`<button data-build="${i}">${silhouette(i)}
+        <span>${name}<small>${details[i]}</small></span>${icon('check')}
+      </button>`).join('')}
+    </div>
+  </div>`
+}
+
+function faceLibrary(look:number){
+  const card=(key:string,name:string,image:string,label:string)=>
+    `<button ${key} aria-label="${label}">
+      <img src="${image}" alt="" draggable="false">
+      <strong>${name}</strong>${icon('check')}
+    </button>`
+  const anime=portraitOptions(true).map(({name,image},i)=>
+    card(`data-template="${i}"`,name,image(look),`动漫 · ${name} · ${students[i].gender}生`))
+  const natural=naturalStudents.map(({name,image},i)=>
+    card(`data-natural="${i}"`,name,image,`写实 · ${name} · ${students[i].gender}生`))
+  return `<div class="q-styles">
+      <div>动漫</div>
+      <div>写实<button id="q-more-looks" aria-label="查看发型、发色、肤色和眼镜">更多造型 ${icon('arrow')}</button></div>
+    </div>
+    <div role="group" aria-label="选择角色" class="q-cast">
+      ${card('id="q-hazumi"','羽澄',hazumiPortrait,'羽澄 · 纸鹤邮局')}
+      ${anime.join('')}
+      ${natural.join('')}
+    </div>
+    <p class="q-hazumi-notice" hidden role="status"></p>`
+}
 
 function layout(look:number){
   return `<section class="q-studio">
@@ -22,8 +93,13 @@ function layout(look:number){
       <canvas id="q-figure" tabindex="0" aria-label="拖动旋转角色，滚轮缩放"></canvas>
       <div class="q-points"></div>
       <div class="q-preview-top">
-        <div class="q-switch" role="group" aria-label="预览光线">${lights.map(([k,i,s])=>`<button data-light="${k}">${icon(i)}${s}</button>`).join('')}</div>
+        <div class="q-switch" role="group" aria-label="预览光线">${lights.map(([k,i,s])=>`<button data-light="${k}" title="${s}" aria-label="${s}">${icon(i)}${s}</button>`).join('')}</div>
         <button id="q-compare" title="按住查看编辑前的角色">${icon('compare')}按住对比</button>
+        <button id="q-stage" disabled title="在 360° 展台查看角色">${icon('rotate')}360° 展台</button>
+        <div id="q-outfits" class="q-switch" role="group" aria-label="选择穿搭">
+          <button data-uniform="0" aria-label="原画穿搭" title="随脸模切换原画穿搭">原画<span>穿搭</span></button>
+          <button data-uniform="1" aria-label="校园装" title="使用校园配色">校园<span>装</span></button>
+        </div>
       </div>
       <span id="q-progress" role="status">正在准备 3D 角色…</span>
       <div class="q-preview-bottom">
@@ -44,19 +120,21 @@ function layout(look:number){
         <label class="q-nickname">昵称<input id="q-name" maxlength="12" placeholder="怎么称呼你？" autocomplete="off" spellcheck="false"></label>
         <button id="q-random" title="随机生成一套造型">${icon('shuffle')}随机</button>
       </div>
-      <nav aria-label="编辑部位" class="q-tabs">${options('tab',['造型',...shapeGroups.map(g=>g.name)])}</nav>
+      <nav aria-label="编辑部位" class="q-tabs" id="q-parts">${options('tab',['造型',...shapeGroups.map(g=>g.name),'身形'])}</nav>
       <div class="q-editor-fields">
         <div data-page="0">
-          <div class="q-bases">${faces.map((face,i)=>`<button data-base="${i}"><img src="${asset(portraitPath(look,i))}" alt="">${face}</button>`).join('')}</div>
+          ${faceLibrary(look)}
+          ${expressionsMarkup()}
           <div class="q-field"><span>发型</span><div>${options('hair',cuts)}</div></div>
           <div class="q-field"><span>发色</span><div>${colors('dye',dyes,['墨黑','浓咖','栗棕','浅棕','蓝灰'])}</div></div>
           <div class="q-field"><span>肤色</span><div>${colors('skin',complexions,['瓷白','米杏','暖杏','蜂蜜','古铜'])}</div></div>
           <div class="q-field"><span>眼镜</span><div>${options('glasses',['无','黑框'])}</div></div>
         </div>
-        ${shapeGroups.map(({keys},i)=>`<div hidden data-page="${i+1}">
+        ${shapeGroups.map(({keys},i)=>`<div hidden data-page="${i+1}" class="q-sliders">
           <div class="q-group-tools"><span>点击数值可还原单项</span><button data-clear="${i}">${icon('rotate')}还原本组</button></div>
           ${keys.map(slider).join('')}
         </div>`).join('')}
+        ${buildLibrary()}
       </div>
       <p id="q-warning" role="status"></p>
       <button class="q-primary" id="q-save">确认角色，选择校区 ${icon('arrow')}</button>
@@ -64,7 +142,8 @@ function layout(look:number){
   </section>`
 }
 
-export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string,look:number){
+export function studio(root:HTMLElement,saved:Profile,save:(p:Profile)=>string,look:number){
+  const profile=studioPortrait(saved)
   let actor:ReturnType<typeof import('./portrait').portrait>|undefined,closed=false
   const q=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!
   const all=(selector:string)=>root.querySelectorAll<HTMLButtonElement>(selector)
@@ -75,19 +154,29 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
   if(model)model.textContent='正在载入模型…'
   const name=q<HTMLInputElement>('#q-name'),bar=q('#q-warning'),status=q('#q-progress')
   const undo=q<HTMLButtonElement>('#q-undo'),redo=q<HTMLButtonElement>('#q-redo')
-  const feedback=q('#q-feedback'),pinControl=q('#q-pins')
+  const feedback=q('#q-feedback'),pinControl=q('#q-pins'),outfits=q('#q-outfits')
+  const hazumi=q<HTMLButtonElement>('#q-hazumi'),notice=q('.q-hazumi-notice')
+  const random=q<HTMLButtonElement>('#q-random'),confirm=q<HTMLButtonElement>('#q-save')
+  let ready:boolean|undefined
   let draft={...profile},tab=0,pins=false,comparing=false
-  let view='front',light:typeof lights[number][0]='day'
+  type Camera=typeof cameras[number][0]
+  let view:Camera='front',faceView:Camera='front',light:typeof lights[number][0]='day'
   const zoomHint=matchMedia('(pointer: coarse)').matches?'双指缩放':'滚轮缩放'
   name.value=draft.name
   function pressed(key:string,value:string|number){
     for(const btn of all('[data-'+key+']'))btn.setAttribute('aria-pressed',String(btn.dataset[key]===String(value)))
   }
   function hint(){
-    feedback.textContent=comparing?'编辑前的外观':pins&&view!=='full'?'拖动亮点调整五官 · 拖动空白处旋转':'左右拖动旋转 · '+zoomHint
+    outfits.hidden=comparing||pins||draft.template===undefined||!!draft.hazumi
+    feedback.textContent=comparing?'编辑前的外观':pins?'拖动亮点调整五官 · 拖动空白处旋转':'左右拖动旋转 · '+zoomHint
   }
-  function markView(v:string){
-    view=v;pressed('view',v);hint()
+  function markView(v:Camera|'free'){
+    // Dragging changes the angle but preserves the framing for outfit previews.
+    if(v!=='free'){
+      view=v
+      if(tab!==bodyTab&&v!=='full'&&v!=='half')faceView=v
+    }
+    pressed('view',v);hint()
   }
   function showPins(on:boolean){
     pins=on
@@ -96,11 +185,14 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
     hint()
   }
   function showTab(n:number){
+    const fromBody=tab===bodyTab,previous=faceView
     tab=n
     for(const node of root.querySelectorAll<HTMLElement>('[data-page]'))node.hidden=Number(node.dataset.page)!==n
     pressed('tab',n)
     q('.q-editor-fields').scrollTop=0
-    showPins(n>0)
+    showPins(n>0&&n!==bodyTab)
+    if(n===bodyTab)actor?.view('full')
+    else if(fromBody&&!pins)actor?.view(previous)
   }
   const sliders=new Map<Measure,HTMLInputElement>()
   function updateSlider(k:Measure){
@@ -109,8 +201,67 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
     s.style.setProperty('--pct',(v+100)/2+'%')
     s.nextElementSibling!.textContent=v>0?'+'+v:String(v)
   }
+  const stage=q<HTMLButtonElement>('#q-stage')
+  function loading(){
+    confirm.disabled=!!draft.hazumi&&ready===undefined
+    const waiting=!!draft.natural&&ready===undefined&&preview.dataset.model!=='detailed'
+    preview.classList.toggle('q-waiting',waiting)
+    if(waiting)preview.style.setProperty('--preview-face','url("'+naturalStudents[draft.template??0].image+'")')
+    if(preview.dataset.model){
+      stage.disabled=confirm.disabled||waiting
+      status.hidden=!confirm.disabled&&!waiting
+    }
+  }
+  stage.onclick=()=>{if(!comparing)actor?.stage()}
+  q('#q-more-looks').onclick=()=>{
+    q('[data-hair][aria-pressed=true]').focus({preventScroll:true})
+    q('.q-field').scrollIntoView({block:'start'})
+  }
+  function setExpression(id:number){
+    if(!draft.anime||!ready)return
+    draft.expression=id
+    if(!id||!draft.intensity)draft.intensity=100
+    if(view==='full'||view==='half')actor?.view('art')
+    sync();finish()
+  }
+  const expressions=expressionPanel(q('.q-expression'),setExpression,value=>{
+    draft.intensity=value
+    expressions(draft,true)
+    actor?.change(draft)
+  },finish)
+  function library(){
+    const active=!!draft.hazumi
+    if(active&&tab!==0)showTab(0)
+    if(active&&pins)showPins(false)
+    hazumi.setAttribute('aria-pressed',String(active))
+    hazumi.disabled=ready===false
+    hazumi.title=ready===false?'羽澄需要网页版精细模型':'羽澄 · 纸鹤邮局'
+    hazumi.setAttribute('aria-label',hazumi.title)
+    pressed('template',active||draft.natural?-1:draft.template??0)
+    pressed('natural',draft.natural?draft.template??0:-1)
+    const outfit=q('[data-uniform="0"]')
+    const label=draft.natural?'日常':'原画'
+    outfit.firstChild!.nodeValue=label
+    outfit.setAttribute('aria-label',label+'穿搭')
+    outfit.title='随角色切换'+label+'穿搭'
+    pinControl.hidden=q('#q-parts').hidden=q('#q-more-looks').hidden=active
+    for(const field of root.querySelectorAll<HTMLElement>('.q-field'))field.hidden=active
+    expressions(draft,ready===true)
+    random.disabled=active&&!ready
+    random.title=active?'随机切换表情':'随机生成一套造型'
+    notice.hidden=!active||ready===true
+    notice.textContent=ready===false?'羽澄暂未载入，当前以书宁代替。可刷新重试或选择其他角色。':'正在加载羽澄的造型与表情…'
+    loading()
+  }
   function sync(){
-    for(const k of ['base','hair','skin','dye','glasses'] as const)pressed(k,Number(draft[k]))
+    library()
+    pressed('build',draft.build??draft.template??-1)
+    pressed('uniform',draft.uniform?1:0)
+    preview.toggleAttribute('data-illustrated',draft.template!==undefined&&!draft.uniform)
+    q('#q-build-hint').textContent=draft.build!==undefined?'更换角色会保留所选身形':
+      '身形跟随角色变化'
+    q<HTMLButtonElement>('#q-build-auto').disabled=draft.build===undefined
+    for(const k of ['hair','skin','dye','glasses'] as const)pressed(k,Number(draft[k]))
     for(const k of measures)updateSlider(k)
     actor?.change(draft)
   }
@@ -119,7 +270,7 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
   const history=[{...profile}]
   let cursor=0
   function finish(){
-    if((Object.keys(draft) as (keyof Profile)[]).some(k=>history[cursor][k]!==draft[k])){
+    if(appearance.some(k=>history[cursor][k]!==draft[k])){
       history.splice(cursor+1,history.length,{...draft})
       if(history.length>81)history.shift()
       cursor=history.length-1
@@ -145,13 +296,37 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
     if(k==='z'||k==='y'){e.preventDefault();step(k==='y'||e.shiftKey?1:-1)}
   },{signal:listeners.signal})
   for(const btn of all('[data-tab]'))btn.onclick=()=>showTab(Number(btn.dataset.tab))
-  for(const key of ['base','hair','skin','dye','glasses','clear'] as const){
+  function changeBuild(id?:number){
+    if(id===undefined)delete draft.build
+    else draft.build=id
+    actor?.view('full');sync();finish()
+  }
+  q('#q-build-auto').onclick=()=>changeBuild()
+  for(const btn of all('[data-build]'))btn.onclick=()=>changeBuild(Number(btn.dataset.build))
+  for(const btn of all('[data-uniform]'))btn.onclick=()=>{
+    if(btn.dataset.uniform==='1')draft.uniform=true
+    else delete draft.uniform
+    if(view!=='full'&&view!=='half')actor?.view('half')
+    sync();finish()
+  }
+  function choose(next:Profile){
+    if(draft.build!==undefined)next.build=draft.build
+    if(draft.uniform&&next.template!==undefined)next.uniform=true
+    draft=next
+  }
+  hazumi.onclick=()=>{
+    if(draft.hazumi)return
+    draft=hazumiTemplate()
+    sync();finish()
+  }
+  for(const key of ['template','natural','hair','skin','dye','glasses','clear'] as const){
     for(const btn of all('[data-'+key+']'))btn.onclick=()=>{
       const n=Number(btn.dataset[key])
-      if(key==='base')draft=preset(n)
+      if(key==='template')choose(animeTemplate(n))
+      else if(key==='natural')choose(naturalTemplate(n))
       else if(key==='glasses')draft.glasses=!!n
       else if(key==='clear'){
-        const base=preset(draft.base)
+        const base=defaults(draft)
         for(const k of shapeGroups[n].keys)draft[k]=base[k]
       }else draft[key]=n
       sync();finish()
@@ -162,31 +337,46 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
     sliders.set(k,s)
     s.oninput=()=>edit(k,Number(s.value))
     s.onchange=finish
-    q('[data-restore="'+k+'"]').onclick=()=>{edit(k,preset(draft.base)[k]);finish()}
+    q('[data-restore="'+k+'"]').onclick=()=>{edit(k,defaults(draft)[k]);finish()}
   }
-  q('#q-random').onclick=()=>{
-    draft=preset(pick(faces.length))
-    draft.hair=pick(cuts.length);draft.skin=pick(complexions.length);draft.dye=pick(dyes.length);draft.glasses=pick(5)===0
-    for(const k of measures)draft[k]+=pick(91)-45
+  random.onclick=()=>{
+    if(draft.hazumi){
+      const choices=[1,2,3,4,5,6,7,8].filter(i=>i!==draft.expression)
+      setExpression(choices[pick(choices.length)])
+      return
+    }
+    choose(draft.natural?naturalTemplate(pick(naturalStudents.length)):animeTemplate(pick(students.length)))
+    draft.skin=pick(complexions.length);draft.dye=pick(dyes.length);draft.glasses=pick(5)===0
+    for(const k of measures)draft[k]=Math.max(-100,Math.min(100,draft[k]+pick(53)-26))
     sync();finish()
   }
   q('#q-reset').onclick=()=>{draft={...profile};sync();finish()}
   for(const [v] of cameras)q('[data-view="'+v+'"]').onclick=()=>{
-    if(v==='full')showPins(false)
+    if(v==='art'||v==='full'||v==='half')showPins(false)
     actor?.view(v)
   }
   function lighting(k:typeof light){
     light=k;preview.dataset.lightMode=k;pressed('light',k);actor?.light(k)
   }
   for(const [k] of lights)q('[data-light="'+k+'"]').onclick=()=>lighting(k)
-  pinControl.onclick=()=>showPins(!pins)
+  pinControl.onclick=()=>{
+    if(tab===bodyTab)showTab(0)
+    showPins(!pins)
+  }
   const compare=q('#q-compare')
+  if(saved.template!==undefined&&!saved.anime&&!saved.natural){
+    const img=new Image()
+    img.alt=''
+    img.src=oldPortraits['./'+(saved.realistic?'natural':'face')+'-'+saved.template+'.webp']
+    compare.prepend(img)
+    compare.title='按住查看旧存档中的角色'
+  }
   function original(show:boolean){
     if(comparing===show)return
     comparing=show
     compare.setAttribute('aria-pressed',String(show))
     points.hidden=show
-    actor?.change(show?profile:draft);hint()
+    actor?.change(show?saved:draft);hint()
   }
   compare.onpointerdown=e=>{if(e.button===0){compare.setPointerCapture(e.pointerId);original(true)}}
   compare.onlostpointercapture=compare.onblur=()=>original(false)
@@ -194,23 +384,31 @@ export function studio(root:HTMLElement,profile:Profile,save:(p:Profile)=>string
   compare.onkeyup=()=>original(false)
   window.addEventListener('blur',()=>original(false),{signal:listeners.signal})
   const submit=()=>{
+    if(confirm.disabled)return
     const result=save({...draft,name:displayName(name.value)||'新同学'})
     if(result==='changed')bar.textContent='另一页已改过角色，请刷新后再编辑。'
   }
   name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit()}
-  q('#q-save').onclick=submit
-  showTab(0);sync();finish();markView('front');lighting('day')
+  confirm.onclick=submit
+  showTab(0);sync();finish();markView('art');lighting('day')
   void import('./portrait').then(({portrait})=>{
     if(closed)return
     actor=portrait(q<HTMLCanvasElement>('#q-figure'),draft,look,points,{
       edit,finish,view:markView,model:detailed=>{
         preview.dataset.model=detailed?'detailed':'light'
-        status.hidden=true
+        loading()
       },
-      prepared:detailed=>{if(model)model.textContent=detailed?'精细模型':'轻量模型'},
+      prepared:(detailed,hazumiReady)=>{
+        ready=hazumiReady
+        library()
+        if(model)model.textContent=detailed?'精细模型':'轻量模型'
+      },
     })
     actor.light(light);actor.pins(pins,tab-1)
+    if(!pins)actor.view(tab===bodyTab?'full':view)
   }).catch(()=>{
+    ready=false
+    library()
     if(model)model.textContent='预览不可用'
     status.textContent='3D 预览未能启动。请检查 WebGL 2 或刷新重试。'
   })

@@ -23,7 +23,7 @@ export function enterDisplay(display, canvas, resize, first) {
     else display.leave()
     resize()
   } else {
-    if (first) enterGameFullscreen()
+    if (first) enterGameFullscreen(canvas)
     focusGame(canvas)
   }
 }

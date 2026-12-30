@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {looks,faces} from '../engine/avatar/wardrobe.js'
-import {openProfile,PROFILE_KEY} from '../gameplay/profile'
-import {preset,profileKey} from '../platform/identity'
+import {openProfile,PROFILE_KEY,usesDuo} from '../gameplay/profile'
+import {animeTemplate,preset,profileKey} from '../platform/identity'
 
 function memory(slots:Record<string,unknown>={}){
   const data=new Map(Object.entries(slots).map(([key,v])=>[key,JSON.stringify(v)]))
@@ -40,6 +40,25 @@ test('stable wardrobe IDs keep both old index spaces distinct and support a full
   assert.equal(store.writes.length,writes,'unmodified saves do not advance the revision')
   assert.equal(later.state.revision,writes)
   assert.equal(store.writes.every(k=>k===PROFILE_KEY),true)
+})
+
+test('new campus selectors offer the same pair without overwriting a saved sculpt',()=>{
+  const store=memory()
+  const player=store.open()
+  assert.equal(usesDuo(player.state),true)
+  assert.equal(player.portrait?.template,0)
+  assert.equal(player.state.portrait,null)
+  assert.equal(store.writes.length,0)
+  const saved={...animeTemplate(1),name:'云舒',eyes:65,glasses:true}
+  assert.equal(player.sculpt(saved),'ok')
+  assert.equal(player.choose(4,0),'ok')
+  const away=store.open('zhoushan')
+  assert.deepEqual(away.portrait,{...animeTemplate(0),name:'云舒'})
+  assert.deepEqual(away.state.portrait,saved)
+  assert.equal(away.choose(5,2),'ok')
+  assert.deepEqual(store.open('xixi').portrait,saved)
+  assert.equal(usesDuo(memory({'zhoushan.explorer.3':{face:3,look:1}}).open().state),false)
+  assert.equal(usesDuo(memory({[profileKey]:preset(2)}).open().state),false)
 })
 
 test('old presets survive skip, a subsequent decision, and changes to old anchor records',()=>{

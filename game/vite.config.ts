@@ -65,7 +65,8 @@ function areaPages(catalog:Catalog):Plugin{
 // Manual chunks must never combine two areas just because they both use art/.
 function webChunk(id:string){
   if(id.includes('/node_modules/three/build/'))return 'three'
-  if(/\/engine\/avatar\//.test(id)&&!id.endsWith('/wardrobe.js'))return 'character'
+  // The wardrobe and silhouette picker only need dimensions, not the GLB loader.
+  if(/\/engine\/avatar\//.test(id)&&!id.endsWith('/wardrobe.js')&&!id.endsWith('/physique.ts'))return 'character'
   if(/\/(engine|gameplay|ui|platform)\/[^/]+\.[jt]s$/.test(id)&&!id.includes('/areas/'))return 'world'
   const match=/\/areas\/([^/]+)\/src\/(.+)/.exec(id)
   if(!match)return

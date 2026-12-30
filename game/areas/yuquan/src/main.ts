@@ -47,6 +47,7 @@ import {consumeArrival,arrival} from '../../../gameplay/travel'
 import {createWorldMenu,type WorldTab} from '../../../ui/world'
 import {PLACES,approachPitch} from './world/places'
 import {createCity} from './art/city'
+import {flightHud} from './client/flightHud'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
 import {Actors} from './art/actors'
@@ -100,6 +101,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const g=new Game(city.world,journal.state,options)
   const rig=new CameraRig(city,g),map=new Cartography(g,el('mini'),el('big-map'))
   const actors=new Actors(city,g),fx=new Effects(city,g)
+  const showSuit=flightHud(()=>act('suit'))
   const sound=new AudioBus(g),hud=new Hud(g,rig,map),photo=new PhotoStudio(g,rig)
   let home=true,now=0,last=performance.now(),background=false,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
@@ -258,6 +260,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     life.start(stop?null:plan)
     events()
   }
+  function startFromClick(landscape=true,anchor?:string){
+    start(landscape,anchor)
+    if(!display.mobile)enterGameFullscreen(!input.touch&&options.mouseLook&&mode()==='game'?canvas:undefined)
+  }
   function openPhoto(blossom=false){input.clear();look=false;photo.show(blossom);sound.play('tap',.6)}
   function closePhoto(){
     shutter=false;photo.close();input.clear();resume()
@@ -360,13 +366,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
       return
     }
     if(state==='title'){
-      if(['enter','start'].includes(name)){
-        if(!display.mobile)enterGameFullscreen()
-        start()
-      }
+      if(['enter','start'].includes(name))startFromClick()
       else if(name==='lobby')location.assign(location.href.split(/[?#]/)[0]+'#campuses')
-      else if(name==='portrait')start(false)
-      else if(name==='setup')chooseAnchor('yuquan',(key,wide)=>start(wide,key))
+      else if(name==='portrait')startFromClick(false)
+      else if(name==='setup')chooseAnchor('yuquan',(key,wide)=>startFromClick(wide,key))
       else if(name==='how')handbook('help')
       else if(name==='weather'||name==='settings')handbook('settings')
       else if(name==='credits')panel.open('credits')
@@ -431,6 +434,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='dance')g.emote()
     else if(name==='mount')g.toggleRide()
     else if(name==='interact')g.interact()
+    else if(name==='suit'&&state==='game')g.suit.toggle()
     else if(name==='wings')g.toggleWings()
     else if(name==='perspective'||/^view[012]$/.test(name)){
       const camera=name==='perspective'?(cameraModes[g.cameraMode]+1)%3:Number(name.slice(-1))
@@ -487,7 +491,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(playing){
       input.look(dt)
       simulation.advance(dt,step=>{
-        const ctrl=input.sample();look=ctrl.look
+        const ctrl=input.sample();look=ctrl.look&&!g.suit.active
         if(g.seminar.round)defense.control(ctrl)
         g.tick(step,ctrl)
         if(g.events.length)events()
@@ -533,6 +537,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(g.seminar.round)defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch)
     if(g.swim)swim.sync(g.swim,g.journal.swimBest)
     if(g.hoops)court.sync(g.hoops,g.journal.hoopsBest)
+    showSuit(g,playing&&!el('hud').hidden&&!el('hud').classList.contains('hud-off'))
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
       el('hud').classList.toggle('chasing',g.heat>0)

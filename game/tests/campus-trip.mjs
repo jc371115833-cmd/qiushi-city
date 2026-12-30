@@ -60,13 +60,13 @@ export async function testTrip(session){
   await enterWhileLoading(page,errors,session)
   assert.match(await page.locator('[data-home-resume]').innerText(),/玉泉/)
   await page.locator('[data-home-setup]').click()
-  await page.locator('#faces [data-face="3"]').click()
+  await page.locator('#faces [data-face="2"]').click()
   await page.locator('#looks [data-look="1"]').click()
   await page.locator('#choices [data-point="3"]').click()
   await page.locator('#begin').click()
   assert.equal(await page.evaluate(()=>document.querySelector('#start').contains(document.activeElement)),false)
   const saved=await explorer()
-  assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
+  assert.deepEqual(JSON.parse(saved),{face:2,look:1,anchor:'3',custom:null})
   assert.equal(await journal(),before)
   await checkJump(page)
   await page.locator('#personal').click()
@@ -96,7 +96,7 @@ export async function testTrip(session){
   await chooseArea(page,'zhoushan')
   await page.locator('#start[open]').waitFor({timeout:90000})
   await page.locator('[data-home-setup]').click()
-  for(const selector of ['#faces [data-face="3"]','#looks [data-look="1"]','#choices [data-point="3"]']){
+  for(const selector of ['#faces [data-face="2"]','#looks [data-look="1"]','#choices [data-point="3"]']){
     assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',selector)
   }
   await page.locator('#begin').click()
@@ -154,7 +154,7 @@ export async function testHangzhouTrip(session){
     await page.locator('[data-home-setup]').tap()
   }
   const profiles=[
-    ['xixi','世纪之光',{face:1,look:1,anchor:'1',custom:null}],
+    ['xixi','世纪之光',{face:0,look:1,anchor:'1',custom:null}],
     ['huajiachi','紫藤长廊',{face:2,look:2,anchor:'2',custom:null}]
   ]
   const controls=({face,look,anchor})=>[

@@ -35,6 +35,11 @@ function nearest(editor:NonNullable<Editor>,point:Landmark,base:number){
     x=Math.sign(x)*face.eye
     y=-4 // the lower lid, away from the brow handles
   }
+  if(editor.skin.userData.scholar){
+    x=x/(base===0?840:790)
+    y=1.469+y/(base===0?1200:1070)-47
+    z=z/960
+  }
   const rest=editor.rest
   let distance=Infinity,index=0
   for(let i=0;i<rest.count;i++){
