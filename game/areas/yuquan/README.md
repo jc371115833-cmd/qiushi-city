@@ -1,6 +1,6 @@
 # 玉泉校区
 
-[文档索引](../../../docs/README.md) · [玉泉攻略](../../../docs/player/guide.md#玉泉放学路线) · [七校操作](../../../docs/player/guide.md) · [从哪里改](#从哪里改) · [存档与旅行](#存档与旅行) · [最短复测](#最短复测) · [地图依据](../../../docs/map/README.md#玉泉分册) · [来源和许可](NOTICE.txt)
+[文档索引](../../../docs/README.md) · [玉泉攻略](../../../docs/player/guide.md#玉泉放学路线) · [七校操作](../../../docs/player/guide.md#随时能用的操作) · [从哪里改](#从哪里改) · [存档与旅行](#存档与旅行) · [最短复测](#最短复测) · [地图依据](../../../docs/map/README.md#玉泉分册) · [来源和许可](NOTICE.txt)
 
 网页版根入口 `/` 和单文件离线版默认从正大门出发。按 **J** 接委托，**9** 打开校园生活。送片儿川、寻猫、踩长板下山，完成五项不同的常规委托可解锁毕业巡游「把夏天开到永谦」。网页版按 **Y** 去其他校区。
 
@@ -13,11 +13,12 @@
 | 启动、输入和退出 | [index.html](index.html) → [main.ts](src/main.ts)，先看 `launch`、`begin`、`start`、`act`、`loop.start`、`paint` 和 `checkpoint`。[本区输入](src/client/input.ts)读取[共用键位](../../engine/controls.ts)。`?inspect` 只在本地开发时开放 |
 | 七校界面与本地面板 | [标题与起点](../../ui/menu/home.ts)、[快捷栏](../../ui/hud/toolbar.ts)由七校共用。玉泉的[页面结构](src/ui/templates.ts)、[状态栏](src/ui/hud.ts)、[面板](src/ui/panels.ts)接入本校地图、委托、叫车和足迹 |
 | 角色与跨校旅行 | [角色与旅行菜单](../../ui/world.ts)、[目的地与离校检查](../../gameplay/travel.ts)、[人物与动作](src/art/actors.ts)、[模型切换](src/art/people/playerVisual.ts)、[动作接入](src/simulation/gestures.ts)、[巡逻车](src/simulation/pursuit.ts)。[角色素材](../../assets/character/CREDITS.md)按需加载，流畅画质和单文件版用轻量人物 |
+| 可选人物和机甲 | 网页[创意工坊](../../ui/workshop/)管理安装与开关。[形象回退](../../engine/avatar/selection.ts)保留旧选择。[本校飞行适配](src/simulation/flightSuit.ts)连接地形和人物，装配与音效从[机甲入口](../../expansions/lingxiao/index.ts)按需加载。单文件版只提供基础玩法 |
 | 委托、车辆和结算 | [game.ts](src/game.ts) 组织[活动](src/activities/)和[模拟](src/simulation/)，[内容表](src/content.ts)定义委托与载具。[本区车辆](src/art/vehicles/vehicles.ts)保留玉泉标牌、车灯和远景，车体[几何工具](../../engine/vehicles/vehiclesGeometry.ts)与[自行车、电驴、长板](../../engine/vehicles/vehiclesCycles.ts)供各校区复用 |
 | 建筑、坡道和导航 | [世界规则](src/world/)给[模型](src/art/)和[路线](src/navigation/)提供尺寸与高度。普通路树接入共享树形，[特殊树形与远景](src/art/landscape/trees.ts)沿用本区布局。先改共同依据，再核对镜头、碰撞和模型 |
 | 发布 | [数据库导出](tools/database.ts)、[统计名称](tools/labels.ts)、[成品验收](tools/release.mjs)。保留[共用字体与许可](../../assets/fonts/)，浏览器通用能力见 [platform](../../platform/) |
 
-大厅和游戏内角色页共用[角色工坊](../../ui/avatar/studio.ts)、[人物预览](../../ui/avatar/portrait.ts)和[拖动点](../../ui/avatar/portraitPins.ts)。[造型参数](../../platform/identity.ts)兼容旧档中的 8 项数值，精细头模使用[脸部形变](../../platform/faceFit.ts)。离线版的轻量模型读取同一份档案。
+大厅和游戏内角色页共用[角色工坊](../../ui/avatar/studio.ts)、[人物预览](../../ui/avatar/portrait.ts)和[拖动点](../../ui/avatar/portraitPins.ts)。[造型参数](../../platform/identity.ts)兼容旧档中的 8 项数值，精细头模使用[脸部形变](../../platform/faceFit.ts)。离线版用相同格式，在本地文件自己的存储里读取。
 
 [地理投影](tools/map/bake_map.py)以正门附近东经 120.120742°、北纬 30.2636136° 为原点，按教学大草坪轴线旋转 20.1°。单位为米，面向图书馆为 −Z，向右为 +X，向上为 +Y。建筑基面、地面和玩家脚底使用不同的[高度基准](../../../docs/reference/codebase.md#坐标与高度)。坡度和室内布局含估算，按分册核对。
 

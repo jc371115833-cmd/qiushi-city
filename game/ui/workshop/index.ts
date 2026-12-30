@@ -1,5 +1,5 @@
 import {workshop,type ModuleCard} from '../../gameplay/workshop/index'
-import {requestModule} from '../../platform/workshop/access'
+import {requestModule,type WorkshopRequest} from '../../platform/workshop/access'
 import {busy,isGuest,progress,size,tr} from './cards'
 import {browse,shell,subpage,type Page,type Tab} from './view'
 import '../theme.css'
@@ -94,16 +94,20 @@ export function installWorkshop(onPause?:(open:boolean)=>void){
     }
   }
 
-  function open(id?:string){
+  function open({id,source}:WorkshopRequest){
+    if(panel.open)return
     const cards=workshop.list()
     const target=id&&cards.find(c=>c.id===id)
-    if(id&&(!target||!target.installed&&workshop.suppressed(id)))return
-    if(panel.open)return
+    if(id&&!target)return
+    // A muted shortcut stays silent. Deliberately choosing an outfit still
+    // opens its details without restoring the prompt or starting a download.
+    const muted=target&&!target.installed&&workshop.suppressed(target.id)
+    if(muted&&source!=='selection')return
     previous=document.activeElement instanceof HTMLElement?document.activeElement:null
     tab='featured'
     trail=[]
     signature=''
-    page=id?{kind:'prompt',id}:{kind:'browse'}
+    page=id?{kind:muted?'detail':'prompt',id}:{kind:'browse'}
     panel.lang=document.documentElement.lang
     panel.setAttribute('aria-label',tr('求是创意工坊','Qiushi Workshop'))
     panel.innerHTML=shell(cards)
@@ -248,7 +252,7 @@ export function installWorkshop(onPause?:(open:boolean)=>void){
     e.stopPropagation()
     requestModule()
   },true)
-  window.addEventListener('qiushi-workshop',event=>open((event as CustomEvent<{id?:string}>).detail?.id))
+  window.addEventListener('qiushi-workshop',event=>open((event as CustomEvent<WorkshopRequest>).detail??{}))
   window.addEventListener('pagehide',close)
   workshop.subscribe(sync)
   void workshop.refresh().catch(failed)

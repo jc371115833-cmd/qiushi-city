@@ -12,8 +12,9 @@ import {verifySite} from './site.mjs'
 import {testEntrance} from '../tests/campus-entrance.mjs'
 
 const args=process.argv.slice(2)
-assert.ok(!args.length||args.length===1&&args[0]==='--smoke','用法 node tools/release-test.mjs [--smoke]')
-const smoke=args.length>0
+assert.ok(!args.length||args.length===1&&['--smoke','--workshop'].includes(args[0]),
+  '用法 node tools/release-test.mjs [--smoke | --workshop]')
+const smoke=args[0]==='--smoke'
 const catalog=readAreas(),portable=readAreas({offline:true})
 const {bundle}=await readRelease(releaseDir)
 const data=unzipSync(bundle)
@@ -99,12 +100,24 @@ async function checkRecovery({browser,hosted},area){
   }finally{await page.close()}
 }
 
-const server=await serveSite(data,analytics)
-let browser
-try{
-  browser=await startBrowser()
-  const session={...server,browser,analytics,catalog,data,offlineUrl,smoke,
-    webNotice:notices(catalog),offlineNotice:notices(portable)}
+// These cases need the packaged entry manifest, nested paths and real cache.
+// Run them independently as well as in the complete release suite.
+async function checkWorkshop(session){
+  assert.equal(catalog.home,'yuquan','工坊验收从玉泉大厅开始')
+  const {testWorkshop,testWorkshopCache,testWorkshopUpdate}=await import('../tests/workshop.mjs')
+  await testWorkshop(session,!catalog.areas.some(a=>a.id==='yiwu'))
+  await testWorkshopCache(session)
+  await testWorkshopUpdate(session)
+  const {checkOptionalPortrait}=await import('../tests/avatar-studio.mjs')
+  const {setModule}=await import('../tests/lingxiao.mjs')
+  const page=await session.browser.newPage()
+  try{
+    await checkOptionalPortrait(page,session.hosted,(id,on)=>setModule(page,id,on))
+    console.log('Workshop legacy portrait restored without overwriting the save')
+  }finally{await page.close()}
+}
+
+async function checkGame(session){
   if(catalog.home==='yuquan'){
     await testEntrance(session,false,!smoke)
     await testEntrance(session,true)
@@ -121,6 +134,7 @@ try{
       await testRelease(session)
     }
   }
+  if(!smoke&&catalog.home==='yuquan')await checkWorkshop(session)
   if(!smoke&&['yuquan','zhoushan'].every(id=>catalog.areas.some(a=>a.id===id))){
     const {testTrip}=await import('../tests/campus-trip.mjs')
     await testTrip(session)
@@ -128,10 +142,6 @@ try{
   if(!smoke&&['yuquan','zhoushan','xixi','huajiachi'].every(id=>catalog.areas.some(a=>a.id===id))){
     const {testCampusControls}=await import('../tests/campus-controls.mjs')
     const {testLingxiao}=await import('../tests/lingxiao.mjs')
-    const {testWorkshop,testWorkshopCache,testWorkshopUpdate}=await import('../tests/workshop.mjs')
-    await testWorkshop(session)
-    await testWorkshopCache(session)
-    await testWorkshopUpdate(session)
     await testCampusControls(session)
     await testLingxiao(session,[],true)
     const {testInterface}=await import('../tests/interface.mjs')
@@ -148,6 +158,16 @@ try{
       await testExchangeTrip(session)
     }
   }
+}
+
+const server=await serveSite(data,analytics)
+let browser
+try{
+  browser=await startBrowser()
+  const session={...server,browser,analytics,catalog,data,offlineUrl,smoke,
+    webNotice:notices(catalog),offlineNotice:notices(portable)}
+  if(args[0]==='--workshop')await checkWorkshop(session)
+  else await checkGame(session)
   if(!analytics)assert.deepEqual(server.collected,[])
 }finally{
   server.close()

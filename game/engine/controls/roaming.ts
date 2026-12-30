@@ -85,7 +85,12 @@ export function roamingControls(input: RoamingInput) {
   document.addEventListener('focusin', event => {
     if (event.target instanceof Element && event.target.closest('dialog[open]')) clear()
   })
-  return apply
+  return (command: Command) => {
+    // The handbook can open mid-flight. Its return button must respect
+    // the same movement restriction as Shift+R without blocking menu actions.
+    if (command === 'recall' && input.intercept?.(command)) return
+    return apply(command)
+  }
 }
 
 export interface InteractionChoice {

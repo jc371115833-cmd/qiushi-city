@@ -10,11 +10,11 @@
 
 | 检查 | 覆盖范围 |
 | --- | --- |
-| `npm run check:project` | 核对版本与许可、七校到达点与[玩家指南的玉泉放学路线](../player/guide.md#玉泉放学路线)中的数量、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、重复导入、运行时循环依赖、跨校区引用和未连接的源码或资源 |
+| `npm run check:project` | 核对版本与许可、各校旅行落点与[玩家选站表](../player/guide.md#选站和出发)的名称和顺序、入口、文档路径与标题锚点、示例脚本、机位名与浏览器组、测试工具的导入、重复导入、运行时循环依赖、跨校区引用和未连接的源码或资源 |
 | `npm run test:tools` | 测试提交说明校验和 AI 指南里的提交范例、文档链接、浏览器组和用例筛选、打包目录与成品校验清单 |
 | `npm run test:analytics` | 独立验证可选统计服务的事件校验、去重与报表，见[统计与隐私](#统计与隐私) |
 | `npm run build` | 先用 `npm run check` 检查公开区域、平台、测试、TS 工具和 Vite 配置，再生成 `dist/`、署名、地图数据库与逐文件清单 |
-| `npm test` | 先扫公共测试，再逐校执行 `tests/` 下的 `.test.ts` 和 `.test.js`。校区内的测试可以模拟玩法、地图和存档，无需绘制场景 |
+| `npm test` | 依次运行公共 `tests/`、`expansions/` 和各公开校区 `tests/` 下的 `.test.ts` 与 `.test.js`。校区内的测试可以模拟玩法、地图和存档，无需绘制场景 |
 | `npm run test:routes` | 依次执行已登记校区的 `route-audit.ts`，按当地路网检查步行、载具或楼门接驳。具体范围见[地图和建模](#地图和建模) |
 
 失败时按第一条错误和执行目录单独重跑。通过后重新运行 `npm run verify`，确认后续步骤也实际执行。
@@ -39,7 +39,7 @@
 
 ## 浏览器实测
 
-改工坊时运行 `node tests/workshop.mjs`。使用 `--lobby` 可只验大厅的取消、损坏重试、合集和设置。按[扩展验收](workshop.md#验收)复查无安装时的流量、缓存清除与旧档。
+改工坊时从 `node tests/workshop.mjs --lobby` 开始，检查取消、重试、合集和设置。去掉 `--lobby` 可覆盖义乌英文界面和旋转视口。要验证正式资源、缓存或旧人物存档，请用[成品验收](#交付包与七校旅行)。
 
 改凌霄机甲、人物装配或飞行输入时，在 `game/` 运行 `node tests/lingxiao.mjs`，逐校从校门穿甲、起飞、蓄力发射胸炮、空中卸甲、回穿拉起和落地。触屏专项可用 `node tests/lingxiao.mjs --touch yuquan zhoushan zhijiang haining`，省略校区参数覆盖七校。
 
@@ -73,6 +73,14 @@ npm run test:browser -- --all
 ### 交付包与七校旅行
 
 `npm run release` 先运行 `npm run package:local`（含 `verify`），再做浏览器隐私检查和[成品验收](../../game/tools/release-test.mjs)。它在本机子路径运行解包后的网页，断网打开玉泉单文件版，不会发布到服务器。
+
+有本次构建的 `release/` 成品后，可单独重跑以下检查。源码、资源或打包脚本有变化时，先运行 `npm run package:local` 更新两份成品。单独验收不会重新构建。
+
+| 命令 | 使用场景 |
+| --- | --- |
+| `node tools/release-test.mjs --smoke` | 与 CI 相同，检查七校启动、缺失样式时的恢复、玉泉大厅与离线版 |
+| `node tools/release-test.mjs --workshop` | 从 ZIP 启动工坊，测试下载、损坏或清除缓存、更新失败后保留旧版、禁用服务工作线程、旧存档人物回退和恢复 |
+| `node tools/release-test.mjs` | 完整成品验收，包含工坊、操作与旅行，耗时更长。单独的 `npm run test:privacy` 检查统计隐私 |
 
 - [启动与重试](../../game/platform/boot.js)的样式随入口内嵌。成品测试逐校拦截外部样式，在 320 × 480 和 568 × 320 下确认重试和换校入口可点。玉泉还会在鼠标锁定时模拟图形上下文丢失，确认能释放鼠标。
 - [跨区测试](../../game/tests/campus-trip.mjs)检查延迟加载、照片、换装、出生点和驾驶舱。另核对西溪、华家池的触屏换校和「继续上次」。

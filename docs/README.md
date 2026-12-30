@@ -35,39 +35,66 @@
 
 ## 从症状找到代码
 
-命令从 `game/` 运行。单测示例为 `node --import tsx --test tests/campuses.test.ts`。浏览器专项使用[已登记的组名](reference/test-suites.md)，如 `npm run test:browser -- zhoushan:tour haining:smoke`。不带校区前缀的旧组名指向玉泉。下表只列定位问题的起点，改完还要按[测试指南](how-to/testing.md)做完整检查。
+先判断问题出现在哪一层。所有校区都遇到时先查共享实现。只有一校出现时，用[七校交接](#七校交接)对照本校入口。命令从 `game/` 运行，表中给出能复现问题的第一项检查，提交前还要按[测试指南](how-to/testing.md)验证。
+
+[启动与发布](#启动与发布) · [操控与表现](#操控与表现) · [人物与工坊](#人物与工坊) · [旅行与存档](#旅行与存档) · [地图与校区玩法](#地图与校区玩法)
+
+### 启动与发布
+
+| 症状或任务 | 代码与说明 | 优先复测 |
+| --- | --- | --- |
+| 载入失败、字体或地面纹理缺失 | [公共启动](../game/platform/boot.js) · [图形与场景报错](../game/platform/recovery.ts) · [网页构建](../game/vite.config.ts) · [本校入口](#七校交接) · [排障](how-to/testing.md#启动与显示排障) | `npm run test:interface`，成品异常另跑 `npm run release` |
+| 切换入口错误、公开范围不符或需要增加校区 | [公开名单](../game/areas.json) · [入口生成](../game/vite.config.ts) · [切换按钮](../game/platform/switcher.ts) · [接入步骤](how-to/add-area.md) | `npm run test:expansion`、`npm run release` |
+| 手机内存不足或掉帧 | [画布分配](../game/platform/drawing.ts) · [绘制节奏](../game/platform/renderPace.ts) | `npm run test:browser -- touch landscape light`，对照同一机位与真机 |
+| 统计数字异常或关闭后仍上报 | [客户端](../game/platform/analytics.ts) · [统计服务](../deploy/analytics/) · [测试指南](how-to/testing.md#统计与隐私) | `node --import tsx --test tests/analytics.test.ts`、`npm run test:analytics`、`npm run test:privacy` |
+| 打包失败、缺文件或子路径不能运行 | [构建入口](../game/tools/build.mjs) · [网页清单](../game/tools/site.mjs) · [离线和 ZIP 验收](../game/tools/release-test.mjs) | `npm run package:local` 后运行 `node tools/release-test.mjs --smoke`，再按[交付检查](how-to/testing.md#交付包与七校旅行)复测 |
+
+### 操控与表现
+
+| 症状或任务 | 代码与说明 | 优先复测 |
+| --- | --- | --- |
+| 七校开局、地图面板或暂停体验不同 | [首页](../game/ui/menu/) · [游玩界面](../game/ui/hud/) · [地图](../game/ui/map/) · [暂停](../game/ui/pause.ts) · [操作指南](../game/ui/guide.ts) | `npm run test:interface` |
+| 取板、车库、存点或触控按钮位置不同 | [七校操作约定](explanation/architecture.md#七校操作约定) · [镜头](../game/engine/camera/views.ts) · [车库与生活](../game/ui/world.ts) | `node tests/campus-controls.mjs`，可在命令后追加校区 ID |
+| 任务板错位、导航挡住交互、拍照后无法返回 | [任务板](../game/ui/tasks/) · [方向卡](../game/ui/hud/directions.ts) · [取景与保存](../game/ui/photo/) | `npm run test:interface`、`node tests/photo.mjs` |
+| 横屏或地图点选错位 | [场景手势](../game/engine/controls/pointer.ts) · [玉泉输入](../game/areas/yuquan/src/client/input.ts) · [视口](../game/platform/viewport.ts) · [手势](../game/ui/map/gesture.ts) | `npm run test:browser -- touch landscape finder court` |
+| 切回页面后跳帧、误计时或按键粘住 | [帧调度](../game/platform/frames.ts) · [游戏循环](../game/engine/timing.ts) · [漫游入口](../game/ui/roaming/play.js) | `node --import tsx --test tests/gameLoop.test.ts`、`npm run test:interface` |
+| 出招、受击或下车后姿势异常 | [动作判定](../game/gameplay/interaction.ts) · [角色骨架](../game/engine/avatar/studentModel.ts) · [骑乘姿态](../game/engine/avatar/cycling.js) | `node --import tsx --test tests/interaction.test.ts tests/avatar.test.ts tests/personal.test.ts` |
+| 车停不住、骑行碰撞、追逐提示不符 | [物理](../game/engine/physics/) · [车辆操作](../game/ui/roaming/ride.js) · [追逐规则](../game/gameplay/pursuit.ts) · [巡逻提示](../game/ui/hud/pursuit.ts) | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`、`npm run test:browser -- cycle pursuit zhoushan:tour` |
+| 落点视角异常、穿墙或昼夜变化突兀 | [到站视角](../game/engine/scene/arrival.ts) · [跟随镜头](../game/engine/camera/chase.js) · [昼夜计算](../game/engine/daylight.ts) · [室外光照](../game/engine/scene/lighting.ts) | `node --import tsx --test tests/arrival.test.ts tests/daylight.test.js`、`npm run test:browser -- weather light` |
+
+### 人物与工坊
+
+| 症状或任务 | 代码与说明 | 优先复测 |
+| --- | --- | --- |
+| 大厅、捏脸、角色同步或旧档迁移异常 | [首页与剧情](../game/areas/yuquan/src/entrance/) · [形象工作室](../game/ui/avatar/studio.ts) · [单档合并规则](reference/codebase.md#存档兼容) | `node --import tsx --test tests/profile.test.ts tests/identity.test.ts`、`npm run test:browser -- entrance` |
+| 跨校换装、按键或相机不一致 | [角色驱动](../game/engine/avatar/) · [统一动作](../game/engine/controls.ts) · [世界手册](../game/ui/world.ts) | `npm test`、`npm run test:browser -- cockpit touch zhoushan:tour` |
+| 模块下载、缓存、启停或更新异常 | [目录与生命周期](../game/gameplay/workshop/) · [本机存储](../game/platform/workshop/) · [工坊面板](../game/ui/workshop/) | `node tests/workshop.mjs`，再查[成品缓存测试](how-to/workshop.md#验收) |
+| 穿甲后无法操作、停用仍在飞或丢失相机 | [热键与挂接](../game/ui/workshop/flight.ts) · [凌霄入口](../game/expansions/lingxiao/index.ts) · [飞行状态](../game/engine/flight/) | `node tests/lingxiao.mjs`、`node tests/lingxiao.mjs --touch` |
+
+### 旅行与存档
+
+| 症状或任务 | 代码与说明 | 优先复测 |
+| --- | --- | --- |
+| 重开游戏、快捷栏、来回切换与一局统计 | [一局的状态](../game/ui/session/play.ts) · [快捷栏](../game/ui/hud/toolbar.ts) · [漫游适配](../game/ui/roaming/session.js) | `npm run test:interface`、[会话测试](../game/tests/campus-session.test.ts)。核对上报时另跑[启用统计的成品验收](how-to/testing.md#统计与隐私) |
+| 旅行落点、旧角色冲突、盖章或成绩异常 | [档案](../game/gameplay/profile.ts) · [旅行](../game/gameplay/travel.ts) · [履历](../game/gameplay/journey.ts) · [会话](../game/ui/session/index.ts) · [落点目录](../game/gameplay/campuses.ts) | `npm run release` 内的[四校往返](../game/tests/world-trip.mjs)和[七校旅行](../game/tests/campus-exchange.mjs) |
+| 旧档兼容、奖励重复、多标签页冲突 | [存档约定](reference/codebase.md#存档兼容) · [保存与重试](../game/platform/storage.ts) · [修改存档和成就](how-to/gameplay.md#修改存档和成就) | `node --import tsx --test tests/profile.test.ts tests/campus-session.test.ts`，玉泉另测 `yuquan:storage` |
+| 七校景片、错接或换版 | [任务与环线](../game/gameplay/postcards.ts) · [手册](../game/ui/postcards.ts) | `node --import tsx --test tests/postcards.test.ts` |
+
+### 地图与校区玩法
 
 | 症状或任务 | 代码与说明 | 优先复测 |
 | --- | --- | --- |
 | 选点后没有路线、指向错误或穿楼 | [路网与转向](../game/engine/navigation/) · [地形和引导](../game/gameplay/navigation/) · [地图](../game/ui/map/) | `npm run test:routes`、`npm run test:interface` |
-| 任务板错位、导航挡住交互、拍照后无法返回 | [任务板](../game/ui/tasks/) · [方向卡](../game/ui/hud/directions.ts) · [取景与保存](../game/ui/photo/) | `npm run test:interface`、`node tests/photo.mjs` |
-| 切回页面后跳帧、误计时或按键粘住 | [帧调度](../game/platform/frames.ts) · [游戏循环](../game/engine/timing.ts) · [漫游入口](../game/ui/roaming/play.js) | `npx tsx --test tests/gameLoop.test.ts`、`npm run test:interface` |
-| 出招、受击或下车后姿势异常 | [动作判定](../game/gameplay/interaction.ts) · [角色骨架](../game/engine/avatar/studentModel.ts) · [骑乘姿态](../game/engine/avatar/cycling.js) | `node --import tsx --test tests/interaction.test.ts tests/avatar.test.ts tests/personal.test.ts` |
-| 车停不住、骑行碰撞、追逐提示不符 | [物理](../game/engine/physics/) · [车辆操作](../game/ui/roaming/ride.js) · [追逐规则](../game/gameplay/pursuit.ts) · [巡逻提示](../game/ui/hud/pursuit.ts) | `npx tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`、`npm run test:browser -- cycle pursuit zhoushan:tour` |
-| 树木悬空、树干挡路或变焦时枝叶消失 | [植被模型](../game/engine/scene/landscape.js) · [本区树位与例外](reference/codebase.md#源码入口) | [近树与远景复测](how-to/testing.md#多校区变更) |
-| 落点视角异常、穿墙或昼夜变化突兀 | [到站视角](../game/engine/scene/arrival.ts) · [跟随镜头](../game/engine/camera/chase.js) · [昼夜计算](../game/engine/daylight.ts) · [室外光照](../game/engine/scene/lighting.ts) | `npx tsx --test tests/arrival.test.ts tests/daylight.test.js`、`npm run test:browser -- weather light` |
-| 大厅、捏脸、角色同步或旧档迁移异常 | [首页与剧情](../game/areas/yuquan/src/entrance/) · [形象工作室](../game/ui/avatar/studio.ts) · [单档合并规则](reference/codebase.md#存档兼容) | `npx tsx --test tests/profile.test.ts tests/identity.test.ts`、`npm run test:browser -- entrance` |
-| 取板、车库、机甲、存点或触控按钮位置不同 | [七校操作约定](explanation/architecture.md#七校操作约定) · [镜头](../game/engine/camera/views.ts) · [车库与生活](../game/ui/world.ts) | 运行 [七校操控和机甲验收](reference/test-suites.md)，可在命令后追加校区 ID |
-| 跨校换装、按键或相机不一致 | [角色驱动](../game/engine/avatar/) · [统一动作](../game/engine/controls.ts) · [世界手册](../game/ui/world.ts) | `npm test`、`npm run test:browser -- cockpit touch zhoushan:tour` |
-| 重开游戏、快捷栏、来回切换与一局统计 | [一局的状态](../game/ui/session/play.ts) · [快捷栏](../game/ui/hud/toolbar.ts) · [漫游适配](../game/ui/roaming/session.js) | `npm run test:interface`、[会话测试](../game/tests/campus-session.test.ts)。核对上报时另跑[启用统计的成品验收](how-to/testing.md#统计与隐私) |
-| 旅行落点、旧角色冲突、盖章或成绩异常 | [档案](../game/gameplay/profile.ts) · [旅行](../game/gameplay/travel.ts) · [履历](../game/gameplay/journey.ts) · [会话](../game/ui/session/index.ts) · [落点目录](../game/gameplay/campuses.ts) | `npm run release` 内的[四校往返](../game/tests/world-trip.mjs)和[七校旅行](../game/tests/campus-exchange.mjs) |
-| 切换入口错误、公开范围不符或需要增加校区 | [公开名单](../game/areas.json) · [入口生成](../game/vite.config.ts) · [切换按钮](../game/platform/switcher.ts) · [接入步骤](how-to/add-area.md) | `npm run test:expansion`、`npm run release` |
-| 载入失败、字体或地面纹理缺失 | [公共启动](../game/platform/boot.js) · [图形与场景报错](../game/platform/recovery.ts) · [网页构建](../game/vite.config.ts) · [本校入口](#七校交接) · [排障](how-to/testing.md#启动与显示排障) | `npm run test:interface`，成品异常另跑 `npm run release` |
-| 手机内存不足或掉帧 | [画布分配](../game/platform/drawing.ts) · [绘制节奏](../game/platform/renderPace.ts) | `touch landscape light`，对照同一机位与真机 |
-| 玉泉退出后仍在飞、坐着或蓄力 | [游戏状态](../game/areas/yuquan/src/game.ts) · [会话测试](../game/areas/yuquan/tests/session.test.ts) | `session.test.ts` |
-| 七校开局、地图面板或暂停体验不同 | [首页](../game/ui/menu/) · [游玩界面](../game/ui/hud/) · [地图](../game/ui/map/) · [暂停](../game/ui/pause.ts) · [操作指南](../game/ui/guide.ts) | `npm run test:interface` |
-| 横屏或地图点选错位 | [场景手势](../game/engine/controls/pointer.ts) · [玉泉输入](../game/areas/yuquan/src/client/input.ts) · [视口](../game/platform/viewport.ts) · [手势](../game/ui/map/gesture.ts) | `touch landscape finder court` |
 | 搜不到地名、导航绕路、行人卡住 | [地图目录](../game/ui/map/directory.ts) · [漫游行人](../game/gameplay/roaming/pedestrians.js) · [玉泉搜索](../game/areas/yuquan/src/ui/finder.ts) · [玉泉人群](../game/areas/yuquan/src/simulation/crowd.ts) | `npm run test:routes`、`npm run test:interface`，玉泉另测 `yuquan:finder` |
+| 树木悬空、树干挡路或变焦时枝叶消失 | [植被模型](../game/engine/scene/landscape.js) · [本区树位与例外](reference/codebase.md#源码入口) | [近树与远景复测](how-to/testing.md#多校区变更) |
 | 建筑、坡地、碰撞或取景偏差 | [选择校区分册](map/README.md) → [修改地图](how-to/modify-map.md) | [到达、复拍和实走](how-to/testing.md#地图和建模) |
+| 改委托、载具、奖励或界面 | [修改玩法](how-to/gameplay.md) · [任务板](../game/ui/tasks/board.ts) · [本校交接](#七校交接) | 对应校区单测与[玩法专项](reference/test-suites.md) |
+| 玉泉退出后仍在飞、坐着或蓄力 | [游戏状态](../game/areas/yuquan/src/game.ts) · [会话测试](../game/areas/yuquan/tests/session.test.ts) | `node --import tsx --test areas/yuquan/tests/session.test.ts` |
 | 舟山地图、跳跃、出生点或委托异常 | [场景入口](../game/areas/zhoushan/src/main.js) · [地点坐标](../game/areas/zhoushan/src/locations.js) · [委托](../game/areas/zhoushan/src/missionJournal.js) | `npm run test:area -- zhoushan` · [往返验收](how-to/deploy.md#3-访问和验收) |
+| 校园手记、驻车点或楼宇入口异常 | [西溪交接](../game/areas/xixi/README.md) · [华家池交接](../game/areas/huajiachi/README.md) · [地图依据](map/README.md) | `npm run test:area -- xixi`、`npm run test:area -- huajiachi` |
 | 之江坡道、观光车、楼层、借版、叶拓、巡桥或校刊异常 | [之江交接](../game/areas/zhijiang/README.md) · [山路与碰撞](../game/areas/zhijiang/src/campus.ts) · [地点目录](../game/areas/zhijiang/src/directory.ts) | `npm run test:area -- zhijiang`、[之江浏览器专项](reference/test-suites.md) |
 | 义乌语言、交流护照、同行、风筝或地球时区异常 | [义乌交接](../game/areas/yiwu/README.md) · [双语界面](../game/areas/yiwu/src/language.js) · [护照任务板](../game/areas/yiwu/src/passportBoard.js) | `npm run test:area -- yiwu`、`npm run test:browser -- yiwu:adventure yiwu:kites yiwu:walks` |
 | 海宁过桥、书院灯影和湖桥映灯 | [海宁交接](../game/areas/haining/README.md) · [地图校核](map/haining.md) | `npm run test:area -- haining`、`npm run test:browser -- haining:smoke` |
-| 七校景片、错接或换版 | [任务与环线](../game/gameplay/postcards.ts) · [手册](../game/ui/postcards.ts) | `node --import tsx --test tests/postcards.test.ts` |
-| 校园手记、驻车点或楼宇入口异常 | [西溪交接](../game/areas/xixi/README.md) · [华家池交接](../game/areas/huajiachi/README.md) · [地图依据](map/README.md) | `npm run test:area -- xixi`、`npm run test:area -- huajiachi` |
-| 改委托、载具、奖励或界面 | [修改玩法](how-to/gameplay.md) · [任务板](../game/ui/tasks/board.ts) · [本校交接](#七校交接) | 对应校区单测与[玩法专项](reference/test-suites.md) |
-| 旧档兼容、奖励重复、多标签页冲突 | [存档约定](reference/codebase.md#存档兼容) · [保存与重试](../game/platform/storage.ts) · [修改存档和成就](how-to/gameplay.md#修改存档和成就) | `node --import tsx --test tests/profile.test.ts tests/campus-session.test.ts`，玉泉另测 `yuquan:storage` |
-| 统计数字异常或关闭后仍上报 | [客户端](../game/platform/analytics.ts) · [统计服务](../deploy/analytics/) · [测试指南](how-to/testing.md#统计与隐私) | `analytics.test.ts`、`npm run test:analytics`、`npm run test:privacy` |
 
 ## 维护这套文档
 

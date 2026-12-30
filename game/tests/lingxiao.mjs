@@ -95,6 +95,8 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
         assert.ok(models.filter(m=>files.some(f=>f.startsWith(m+'-')&&f.endsWith('.glb')||f===m+'.glb')).every(m=>m===models[guest]),id)
       }
       assert.equal(await at('html').getAttribute('data-area'),id)
+      const checkRecall=!touch&&id==='zhoushan'
+      if(checkRecall)await page.keyboard.press('o')
       if(touch)await entry.tap()
       else await page.keyboard.press('8')
       await phase('ready')
@@ -123,6 +125,17 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       await phase('fly')
       await checkAnchor(at('#lx-toggle'))
       await page.waitForFunction(()=>Number(document.querySelector('#lx-alt').textContent)>1)
+      if(checkRecall){
+        // A button reached through the character menu must obey the same
+        // flight restrictions as Shift+R. Neither shortcut should strip the suit.
+        await page.keyboard.press('Shift+r')
+        await phase('fly')
+        await page.keyboard.press('k')
+        await at('dialog[open] [data-world-tab=journal]').click()
+        await at('dialog[open] [data-spot=recall]').click()
+        await at('dialog[data-world-menu][open]').waitFor({state:'hidden'})
+        await phase('fly')
+      }
       if(touch){
         const button=at('[data-lx="chest"]')
         await button.tap({trial:true})

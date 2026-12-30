@@ -8,6 +8,8 @@
 
 | 玩家想做什么 | 从哪里改 | 先验证什么 |
 | --- | --- | --- |
+| 修改七校共用的捏脸、服装或外观 | [角色编辑器](../../game/ui/avatar/studio.ts)、[档案解析](../../game/gameplay/profile.ts)、[外观回退](../../game/engine/avatar/selection.ts) | 换装、旧档、跨校、停用与恢复、离线玉泉 |
+| 调整机甲、羽澄或整套人物 | [工坊接入指南](workshop.md)、[模块入口](../../game/expansions/)、[机甲接线](../../game/ui/workshop/flight.ts) | 未安装时无专属请求，只下载时不接管输入，启用后可用，禁用或卸载后恢复原操作 |
 | 在玉泉接委托、参加现场活动或推进校园生活 | [委托配置](../../game/areas/yuquan/src/content.ts)、[活动](../../game/areas/yuquan/src/activities/)、[模拟](../../game/areas/yuquan/src/game.ts) | 到达、接取、失败重试、首次奖励、回标题 |
 | 在舟山送件、划艇或点灯 | [委托记录](../../game/areas/zhoushan/src/missionJournal.js)、[委托册](../../game/areas/zhoushan/src/missions.js)、[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) | 自由计时和委托各自结算，点灯后恢复原时段 |
 | 在西溪拾遗或华家池寻荷 | [手记流程](../../game/ui/notebook/adventures.js)、[西溪规则](../../game/areas/xixi/src/gameRules.js)、[华家池规则](../../game/areas/huajiachi/src/gameRules.js) | 试玩、三站推进、刷新续玩、明信片 |
@@ -55,6 +57,8 @@ npm run test:browser -- end
 ## 调整载具和第一人称
 
 [车轮计算](../../game/engine/physics/wheels.ts)处理动力与制动，[公共单车](../../game/gameplay/roaming/bikes.js)处理车队与上下车，[漫游车流](../../game/gameplay/roaming/traffic.js)按本校配置计算行车、停靠与地面倾斜，[跟随镜头](../../game/engine/camera/chase.js)提供跟随、第一人称和航拍构图。各区提供路面、车辆与碰撞。修改共用逻辑后，分别检查之江坡道与观光车、海宁桥面、舟山车库与登艇，以及西溪、华家池、义乌路口的上下车。检查转屏、进菜单、下车后有没有残留输入。车库可见车型与解锁条件由[登记表](../../game/areas.json)声明。
+
+跨校视角先看 [chooseView 与 preferredView](../../game/engine/camera/views.ts)。C 只切换跟随和第一人称。按 3 临时构图，再按 3 或 C 应恢复之前的偏好。用旧档 `camera: 2` 换校应回到跟随，之江的本地航拍存点仍可单独恢复。
 
 玉泉的车内视角还要核对仪表、驾驶员和后视镜。
 
@@ -105,5 +109,6 @@ npm run test:browser -- storage weather
 ```sh
 node --import tsx --test tests/viewport.test.ts tests/mapGesture.test.ts tests/mapAtlas.test.ts tests/hud.test.js tests/ride.test.js
 npm run test:interface
+node tests/campus-controls.mjs
 npm run test:browser -- touch landscape finder court
 ```

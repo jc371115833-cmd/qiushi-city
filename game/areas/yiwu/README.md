@@ -36,7 +36,7 @@ To approach a building on foot, choose **15** (Science Gallery, **#20**) or **16
 
 For the three exhibitions, use **I** to go inside and walk straight down the middle of the lobby. At **#16** you can learn four ways to say “thank you” and trace the cities on maps. **#01** shows the time in all four cities when it is 17:00 in Yiwu. At **#19** the kite designs point to their numbered launch stops on the **M** map.
 
-Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. Choose **Starting point** there or in **More actions** to reopen the Yiwu location picker. On the title screen, use **Campuses → Campus lobby · Edit avatar**. During play, press **Y** and choose **Lobby · Edit avatar**.
+Use **Workshop** on the title or pause screen to download and enable optional characters or the flight suit. Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. Choose **Starting point** there or in **More actions** to reopen the Yiwu location picker. On the title screen, use **Campuses → Campus lobby · Edit avatar**. During play, press **Y** and choose **Lobby · Edit avatar**.
 
 Move the mouse to look around. Hold **Alt** to move the pointer without turning. The backtick key to the left of **1** locks or releases the pointer. Drag to look around when the pointer is free, in Portrait view or on a touchscreen. Click the scene to lock the pointer again. Press **Y** to travel, **T** for time, weather and controls, or **H** for help. Switch languages on the start screen, in Controls or in your passport. On mobile, tap the map and choose **Travel**, or select the matching on-screen controls.
 
@@ -91,22 +91,11 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 默认使用[统一键位](../../../docs/player/guide.md#切回原分校键位)。按 T 切换「原分校键位」，操作指南和按键提示同步更新。屏幕上的时段按钮依次切换白天、黄昏与夜间。白天显示所选的晴昼、阵雨、薄雾、春日或金秋。时区任务使用自己的活动时钟，不受天气和校园时钟影响。
 
-按 K 打开角色页，点「精细捏脸」可在义乌调整 36 项脸部参数及昵称。换装会保留当前自定义脸型。切换到其他面孔后，再选回原面孔即可恢复。选择「出生点」或打开「更多操作」里的「本校起点」即可更换起点。标题页点「切换校区 → 返回校园大厅 · 编辑角色」。已经进校时选角页的「切换校区」会打开旅行页，也可按 Y 选「返回大厅 · 编辑角色」。
+按 J 打开护照，原分校键位用 N。活动内按 L 切换语言，自由步行时 L 是飞踢。两种键位、视角和触屏操作见[玩家指南](../../../docs/player/guide.md#随时能用的操作)。
 
-移动鼠标环视，按住 Alt 可暂停跟随。按数字 1 左边的反引号键锁定或释放鼠标。解锁后拖动环视，单击画面恢复锁定。人像模式下拖动取景。触屏可用左手摇杆移动，右手拖动环视，双指缩放。起跳后，跳跃按钮会在落地缓冲结束时恢复。
+按 K 进入「角色」，点「精细捏脸」可留在义乌编辑形象。选「出生点」或「更多操作 → 本校起点」更换起点。选角页点「切换校区」会打开旅行页。安装可选人物和机甲请用[创意工坊](../../../docs/player/guide.md#求是创意工坊)，检查中英文下的安装状态和切换后返回位置。
 
-| 操作 | 统一键位 | 原分校键位 |
-| --- | --- | --- |
-| 与伙伴交流、进出楼宇 | E | E |
-| 上下车 | F 或 0 | E 或 0 |
-| 护照、角色与出生点 | J、K | N、C |
-| 地图、查楼、车库 | M、I、B | M、B、I |
-| 旅行、天气、操作指南 | Y、T、H | Y、T、/ |
-| 视角、保存锚点、就近复位 | C、O、R | V、K、R |
-| 招呼、挥拳、飞踢 | G、Z、L | G、J、L |
-| 隐藏界面 | U | H |
-
-旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 可把当前步行位置设为起点。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。连续击中行人或高速撞停引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
+旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 保存当前步行位置，Shift+R 返回。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。连续击中行人或高速撞停引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
 
 ### 地图与楼号
 
@@ -180,4 +169,4 @@ npm run test:browser -- yiwu:adventure yiwu:walks yiwu:kites
 
 ## 统计范围
 
-本区只在公共匿名统计开启时报告访问、进入、时长、退出和到访地点。每十帧从 12 米内的快旅点选最近的一处，每次进入只计一次。交流护照的语言、任务、印章、分数、纪念卡、同行选择和风筝会成绩都留在本机。
+启用[公共匿名统计](../../../docs/reference/codebase.md#可选的游玩统计)时，义乌沿用七校访问、游玩时长和工坊事件，另报到访地点。每十帧从 12 米内的快旅点选最近的一处，每次进入只计一次。交流护照的语言、任务、印章、分数、纪念卡、同行选择和风筝会成绩都留在本机。

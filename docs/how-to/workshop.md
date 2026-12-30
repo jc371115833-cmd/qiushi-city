@@ -10,7 +10,7 @@
 | --- | --- |
 | 点击没有提示，或操作没有交还 | [平台开关](../../game/platform/workshop/access.ts)、[工坊弹窗](../../game/ui/workshop/index.ts)、[机甲挂接](../../game/ui/workshop/flight.ts) |
 | 文件缺失、下载或更新失败 | [构建脚本](../../game/tools/workshop.mjs)、[存储与校验](../../game/platform/workshop/storage.ts)、[缓存读取](../../game/platform/workshop/worker.js) |
-| 启用状态、依赖或版本异常 | [目录](../../game/gameplay/workshop/catalog.json)、[规则](../../game/gameplay/workshop/rules.ts)、[队列与生命周期](../../game/gameplay/workshop/index.ts) |
+| 启用状态、依赖或版本异常 | [目录](../../game/gameplay/workshop/catalog.json)、[规则](../../game/gameplay/workshop/rules.ts)、[资源清单与旧版兼容](../../game/gameplay/workshop/bundles.ts)、[队列与生命周期](../../game/gameplay/workshop/index.ts) |
 | 换人、换校后外观错误 | [外观降级](../../game/engine/avatar/selection.ts)、[模型加载](../../game/engine/avatar/characterAsset.ts)、[共享档案](../../game/gameplay/profile.ts) |
 
 ## 接入步骤
@@ -25,7 +25,7 @@
 
 | 调用 | 行为 |
 | --- | --- |
-| `requestModule(id?)` | 传 ID 只提示安装或启用，省略时打开工坊。不能代替玩家选择 |
+| `requestModule(id?, source?)` | 省略 ID 打开工坊。快捷键尊重「不再提示」。主动点角色卡传 `selection`，即使关闭提示也可查看详情。两者均不会自行下载 |
 | `isModuleEnabled(id)`、`moduleSettings(id)`、`moduleAsset(id, name)` | 读取已校验且生效的快照。禁用时不能请求文件 |
 | `onModulesChanged(fn)` | 返回取消订阅函数。宿主也要在创建时检查当前状态，异步完成后再检查本次挂接是否仍有效 |
 | `reportModuleError(id,error)` | 出错时撤下模块并报告本地错误。游戏继续运行，不上报错误原文 |
@@ -40,6 +40,6 @@
 
 ## 验收
 
-- `npm run verify` 检查依赖、文档、模块测试与各校路线。运行 `node tests/workshop.mjs` 验证取消、失败、合集、权限、横屏和英文。运行 `npm run test:privacy` 复查匿名统计。
+- `node --import tsx --test tests/workshop.test.ts` 核对目录损坏、缓存记录和旧入口兼容。`npm run verify` 检查依赖、文档、模块测试与各校路线。运行 `node tests/workshop.mjs` 验证取消、失败、合集、权限、横屏和英文。运行 `npm run test:privacy` 复查匿名统计。
 - `node tests/campus-controls.mjs` 用空档走七校并检查未安装时没有模块文件请求。`node tests/lingxiao.mjs` 测试合集、工坊与机甲，追加 `--touch` 验证触控。
-- `npm run package:local` 后执行 `node tools/release-test.mjs --smoke`，检查七校和离线玉泉。浏览器打开 `/game/` 子路径，按网络面板里的实际传输量比较首次访问和跨校复用。停用后刷新，观察选中角色和存档。再删除工坊缓存中的一个文件，确认基础游戏和其他模块仍可用。
+- `npm run package:local` 后执行 `node tools/release-test.mjs --workshop`，用 ZIP 验证缓存丢失、更新回退、旧存档恢复和禁用后的外观。`--smoke` 只验收入口与离线玉泉。比较下载量时分别记录首次访问、安装和换校的实际传输量，详见[成品验收](testing.md#交付包与七校旅行)。

@@ -29,7 +29,7 @@ server {
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
-    gzip_types text/plain text/css application/javascript application/json;
+    gzip_types text/plain text/css application/javascript application/json model/gltf-binary;
 
     proxy_set_header Host $host;
     proxy_set_header Connection "";

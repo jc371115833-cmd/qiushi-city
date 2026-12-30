@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import {gameDir,localPath} from './areas.mjs'
 
 const bytes=path=>readFileSync(localPath(gameDir,path))
 const hash=data=>createHash('sha256').update(data).digest('hex')
 const modules=JSON.parse(bytes('gameplay/workshop/catalog.json'))
 const spec=(url,data)=>({url,size:data.length,sha256:hash(data)})
+const assetPath=(resource,digest)=>'assets/'+resource.replace(/\.(glb|mp3)$/,'-'+digest.slice(0,8)+'.$1')
+const prefix=entry=>entry.includes('/')?'../':'./'
 export function resources(){
   return modules.flatMap(m=>[m.resource,'NOTICE.txt'].map(f=>'expansions/'+m.id+'/'+f))
 }
 function embed(html,entry,bundles){
-  const prefix=entry.includes('/')?'../':'./'
   const json=JSON.stringify(bundles).replaceAll('<','\\u003c')
-  return html.replace('</head>','<script type="application/json" id="qiushi-modules" data-root="'+prefix+'">'+json+'</script></head>')
+  return html.replace('</head>','<script type="application/json" id="qiushi-modules" data-root="'+prefix(entry)+'">'+json+'</script></head>')
 }
 // Vite dev uses source modules. Only the shipped build installs immutable JS.
 const dev=new Map()
@@ -28,7 +28,7 @@ export function devWorkshop(html,entry){
   return embed(html,entry,catalog)
 }
 
-export function attachWorkshop(files,output,areas){
+export function attachWorkshop(files,output,areas,read=bytes){
   const bundles={}
   const chunks=output.filter(x=>x.type==='chunk')
   const byName=new Map(chunks.map(c=>[c.fileName,c]))
@@ -39,8 +39,8 @@ export function attachWorkshop(files,output,areas){
     assert.ok(item,'缺少工坊入口 '+key)
     dedicated.add(item.fileName)
     const code=[item.fileName,...(item.viteMetadata?.importedCss??[])]
-    const data=bytes('expansions/'+m.id+'/'+m.resource)
-    const file='assets/'+m.resource.replace(/\.(glb|mp3)$/,'-'+hash(data).slice(0,8)+'.$1')
+    const data=read('expansions/'+m.id+'/'+m.resource)
+    const file=assetPath(m.resource,hash(data))
     files[file]=data
     bundles[m.id]={entry:item.fileName,files:[...code.map(k=>spec(k,files[k])),{...spec(file,data),asset:m.resource}]}
   }
@@ -54,5 +54,35 @@ export function attachWorkshop(files,output,areas){
   }
   for(const c of chunks)if(c.isEntry)walk(c.fileName)
   for(const area of areas)files[area.entry]=Buffer.from(embed(files[area.entry].toString(),area.entry,bundles))
-  files['workshop-sw.js']=readFileSync(join(gameDir,'platform/workshop/worker.js'))
+  files['workshop-sw.js']=read('platform/workshop/worker.js')
+}
+
+// The ZIP inventory validates what was written. Also check the independent
+// download manifest a browser actually reads, even on nested campus pages.
+export function verifyWorkshop(files,areas){
+  let catalog
+  for(const {entry} of areas){
+    const html=Buffer.from(files[entry]).toString()
+    const matches=[...html.matchAll(/<script type="application\/json" id="qiushi-modules" data-root="([^"]*)">([^<]*)<\/script>/g)]
+    assert.equal(matches.length,1,entry+' 工坊清单缺失或重复')
+    const [,base,json]=matches[0]
+    assert.equal(base,prefix(entry),entry+' 工坊根目录错误')
+    catalog??=json
+    assert.ok(json===catalog,entry+' 工坊清单与其他校区不一致')
+  }
+  const bundles=JSON.parse(catalog)
+  assert.deepEqual(Object.keys(bundles).sort(),modules.map(m=>m.id).sort(),'工坊模块与登记不一致')
+  const checked=new Map()
+  for(const {id,source,resource} of modules){
+    const {entry,files:items}=bundles[id]
+    assert.ok(entry.startsWith('assets/module-'+source+'-')&&entry.endsWith('.js')&&items[0]?.url===entry,id+' 工坊入口错误')
+    assert.equal(new Set(items.map(f=>f.url)).size,items.length,id+' 工坊文件重复')
+    assert.deepEqual(items.filter(f=>f.asset).map(f=>f.asset),[resource],id+' 工坊资源与登记不一致')
+    for(const {url,size,sha256,asset} of items){
+      assert.ok(files[url]?.length,id+' 工坊文件缺失 '+url)
+      if(!checked.has(url))checked.set(url,hash(files[url]))
+      assert.ok(size===files[url].length&&sha256===checked.get(url),id+' 工坊文件大小或摘要错误 '+url)
+      assert.ok(asset?url===assetPath(resource,sha256):/\.(js|css)$/.test(url),id+' 工坊文件路径错误 '+url)
+    }
+  }
 }

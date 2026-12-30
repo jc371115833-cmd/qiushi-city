@@ -15,8 +15,9 @@ export function moduleAsset(id:string,name:string):string{
   if(!url)throw Error('未启用扩展资源 '+id+'/'+name)
   return url
 }
-export function requestModule(id?:string){
-  if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('qiushi-workshop',{detail:{id}}))
+export type WorkshopRequest={id?:string,source?:'action'|'selection'}
+export function requestModule(id?:string,source:WorkshopRequest['source']='action'){
+  if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent<WorkshopRequest>('qiushi-workshop',{detail:{id,source}}))
 }
 export function reportModuleError(id:string,error:unknown){
   if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('qiushi-module-error',{detail:{id,error}}))

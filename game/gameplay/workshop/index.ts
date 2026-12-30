@@ -1,4 +1,5 @@
-import {definitions,validateCatalog,accepts,mayEnable,options,type Definition} from './rules'
+import {parseBundles,usable,validBundle} from './bundles'
+import {definitions,accepts,mayEnable,options,type Definition} from './rules'
 import {publishModules,type ActiveModule,type Options} from '../../platform/workshop/access'
 import {readRecord,writeRecord,usage,scope,download,verified,discard,fileURL,ensureWorker,
   type FileSpec,type Bundle} from '../../platform/workshop/storage'
@@ -13,22 +14,10 @@ type State={master:boolean,items:Record<string,Local>,revision?:string}
 const idle=()=>({status:'idle' as const,progress:0,speed:0,loaded:0,error:'',errorEn:''})
 const sum=(files:FileSpec[])=>files.reduce((v,f)=>v+f.size,0)
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
-// Keep verified artwork usable during a failed content update. Never execute
-// an old chunk against the new base game, even if a save contains its URL.
-function usable(saved:Bundle,current:Bundle){
-  return !!current&&saved.entry===current.entry&&same(saved.files.filter(f=>!f.asset),current.files.filter(f=>!f.asset))&&
-    current.files.every(f=>!f.asset||saved.files.some(old=>old.asset===f.asset))
-}
 const browser=typeof document!=='undefined'
 const lock='qiushi-modules:'+scope
 const version=import.meta.env?.QIUSHI_VERSION??'4.4.0'
-function catalog():Record<string,Bundle>{
-  try{
-    validateCatalog(definitions)
-    return JSON.parse(document.getElementById('qiushi-modules')?.textContent||'{}')
-  }catch{return {}}
-}
-const bundles=catalog()
+const bundles:Record<string,Bundle>=browser?parseBundles(document.getElementById('qiushi-modules')?.textContent||'{}'):{}
 const available=browser&&location.protocol!=='file:'&&definitions.every(m=>bundles[m.id]?.files?.length)
 const cards=new Map<string,ModuleCard>()
 const ready=new Map<string,FileSpec>()
@@ -73,18 +62,13 @@ function problem(id:string,error:unknown){
   track('error',id)
   notify()
 }
-function validBundle(value:Bundle){
-  return Array.isArray(value?.files)&&value.files.length>0&&value.files.every(f=>
-    /^(?:assets\/[\w.-]+-[\w-]{8}|expansions\/[\w-]+\/[\w.-]+)\.(?:js|css|glb|mp3)$/.test(f.url)
-    &&Number.isSafeInteger(f.size)&&f.size>0&&/^[0-9a-f]{64}$/.test(f.sha256))
-}
 async function loadState(){
   const previous=await readRecord<State>('modules')
   const next:State={master:previous?.master!==false,items:{},revision:previous?.revision}
   for(const m of definitions){
     const item=previous?.items?.[m.id]
     if(!item)continue
-    const bundle=item.bundle&&validBundle(item.bundle)?item.bundle:undefined
+    const bundle=item.bundle&&validBundle(item.bundle,m)?item.bundle:undefined
     next.items[m.id]={enabled:!!bundle&&item.enabled===true,bundle,version:item.version,settings:options(m,item.settings??{})}
   }
   return next
@@ -207,7 +191,7 @@ function install(id:string,enable=true){
     try{
       if(signal.aborted)return
       if(enable)allowed(card)
-      if(!validBundle(bundle)||!accepts(version,card.game))throw Error('compatibility')
+      if(!accepts(version,card.game))throw Error('compatibility')
       track('start',id)
       card.status='checking'
       notify()
