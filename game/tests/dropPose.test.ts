@@ -60,7 +60,7 @@ test('漫游下坠同步原始 GLB 和羽澄的短臂骨架，恢复后无残留
     })
   }
   t.mock.method(GLTFLoader.prototype, 'loadAsync', function (this: GLTFLoader, path: string) {
-    const model = readFileSync(new URL('../assets/' + path, import.meta.url))
+    const model = readFileSync(new URL((path.startsWith('expansions/') ? '../' : '../assets/') + path, import.meta.url))
     return this.parseAsync(Uint8Array.from(model).buffer, '')
   })
   const walker = createWalker(new Group(), undefined)

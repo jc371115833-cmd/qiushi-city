@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
 import {createServer} from 'node:http'
 import {setTimeout as delay} from 'node:timers/promises'
 
@@ -7,6 +8,7 @@ const mime={json:'application/json',txt:'text/plain;charset=utf-8',html:'text/ht
 
 // Serve only the bytes in the ZIP. Use a subpath to catch absolute asset URLs.
 export async function serveSite(data,analytics=false){
+  const compressed=new Map()
   let pending
   function holdModels(match){
     assert.ok(!pending)
@@ -36,7 +38,14 @@ export async function serveSite(data,analytics=false){
     if(!Object.hasOwn(data,key)){res.writeHead(404);res.end();return}
     if(pending&&pending.match(key))await pending.promise
     const f=data[key],type=mime[key.split('.').pop()]||'application/octet-stream'
-    res.writeHead(200,{'Content-Type':type,'Content-Length':f.length});res.end(f)
+    // Mirror the Docker origin's gzip types and minimum size. Integrity is
+    // checked against decoded bytes, just as it is on the deployed site.
+    const gzip=f.length>=1024&&/\.(html|css|js|json|txt|glb)$/.test(key)&&
+      /\bgzip\b/.test(req.headers['accept-encoding']??'')
+    if(gzip&&!compressed.has(key))compressed.set(key,gzipSync(f,{level:1}))
+    const payload=gzip?compressed.get(key):f
+    if(gzip)res.setHeader('Content-Encoding','gzip')
+    res.writeHead(200,{'Content-Type':type,'Content-Length':payload.length,'Vary':'Accept-Encoding'});res.end(payload)
   })
   await new Promise((resolve,reject)=>{
     server.once('error',reject)

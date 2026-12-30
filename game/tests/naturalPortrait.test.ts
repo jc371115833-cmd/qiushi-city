@@ -4,9 +4,13 @@ import test,{type TestContext} from 'node:test'
 import {Mesh,PerspectiveCamera,PointLight,Scene,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {openProfile,usesDuo} from '../gameplay/profile'
-import {animeTemplate,naturalTemplate,guestTemplate,guestIndex,guestNames,guestFiles,template,decodeProfile} from '../platform/identity'
+import {animeTemplate,naturalTemplate,hazumiTemplate,guestTemplate,guestIndex,guestNames,guestFiles,template,decodeProfile} from '../platform/identity'
 import {editPortrait} from '../platform/faceFit'
-import {guestStudents,portraitOptions} from '../ui/portraitMenu'
+import {guestStudents,portraitOptions,requestCharacter} from '../ui/portraitMenu'
+import {publishModules} from '../platform/workshop/access'
+import {visiblePortrait,characterModule} from '../engine/avatar/selection'
+import {prepareHazumi} from '../engine/avatar/hazumi'
+import {loadPortraits} from '../engine/avatar/faces.js'
 import {PlayerVisual} from '../areas/yuquan/src/art/people/playerVisual'
 import {dress,prepareCampusPortraits} from '../engine/avatar/appearance.js'
 import {guestRigOf,prepareGuest} from '../engine/avatar/guests'
@@ -92,7 +96,7 @@ test('工坊确认后跨校区读取日常捏脸，切换同风格同学和服�
 
 // Node has no browser image decoder. Read the actual asset files, parse the
 // GLBs and bind their skeletons, replacing only the DOM and image APIs.
-function loadAssets(t:TestContext){
+function loadAssets(t:TestContext,requests?:string[]){
   const brush=new Proxy({},{get:()=>()=>{}})
   const globals={
     self:globalThis,createImageBitmap:async()=>({}),Path2D:class {},
@@ -106,7 +110,10 @@ function loadAssets(t:TestContext){
       else Reflect.deleteProperty(globalThis,key)
     })
   }
-  const read=(path:string)=>readFileSync(new URL('../assets/'+path,import.meta.url))
+  const read=(path:string)=>{
+    requests?.push(path)
+    return readFileSync(new URL((path.startsWith('expansions/') ? '../' : '../assets/') + path, import.meta.url))
+  }
   t.mock.method(TextureLoader.prototype,'loadAsync',async(path:string)=>{
     assert.ok(read(path).length>0)
     return new Texture()
@@ -115,6 +122,39 @@ function loadAssets(t:TestContext){
     return this.parseAsync(Uint8Array.from(read(path)).buffer,'')
   })
 }
+
+test('玉泉首次进入保留完整经典人像，切换日常才取备用脸型和肤色贴图',async t=>{
+  const requests:string[]=[]
+  loadAssets(t,requests)
+  const visual=new PlayerVisual()
+  const count=(file:string)=>requests.filter(p=>p==='character/'+file).length
+  await visual.prepare(true,'selected')
+  const classic=visual.create()
+  assert.ok(classic.root.getObjectByName('Skin'))
+  classic.dispose()
+  for(const file of ['student.glb','heads.glb','hair-cards.glb'])assert.equal(count(file),1,file)
+  for(const file of ['studies.glb','portrait-atlas.png','dawn.png','scholar-head.glb'])assert.equal(count(file),0,file)
+  await loadPortraits(false,'study')
+  assert.equal(count('portrait-atlas.png'),0)
+  visual.select(3,2,naturalTemplate(1))
+  const stale=visual.prepare(true,'selected')
+  const pending=visual.create()
+  assert.ok(!(pending.root.getObjectByName('Skin') as Mesh).geometry.attributes.studyUv)
+  pending.dispose()
+  visual.select(3,0,null)
+  const revision=visual.revision
+  await Promise.all([stale,visual.prepare(true,'selected')])
+  assert.equal(visual.revision,revision+1,'迟到的人像不应让当前角色再重建一次')
+  visual.select(3,2,naturalTemplate(1))
+  await visual.prepare(true,'selected')
+  const student=visual.create()
+  assert.ok((student.root.getObjectByName('Skin') as Mesh).geometry.attributes.studyUv)
+  student.dispose()
+  visual.select(3,0,null)
+  await visual.prepare(true,'selected')
+  for(const file of ['student.glb','heads.glb','hair-cards.glb','studies.glb','portrait-atlas.png'])assert.equal(count(file),1,file)
+  assert.equal(count('dawn.png'),0)
+})
 
 test('同一整模独立驱动漫游与玉泉，骑行、换回日常和迟到的下载都不串模',async t=>{
   loadAssets(t)
@@ -161,7 +201,7 @@ test('日常角色载入游戏后保留捏脸和蒙皮，切回原画再切回�
   const loader=loadAssets(t)
   const visual=new PlayerVisual()
   await visual.prepare(true)
-  const illustratedLoads=()=>loader.mock.calls.filter(c=>String(c.arguments[0]).endsWith('hazumi.glb')).length
+  const illustratedLoads=()=>loader.mock.calls.filter(c=>String(c.arguments[0]).endsWith('scholar-head.glb')).length
   assert.equal(illustratedLoads(),0,'经典造型不应预载原画模型')
   for(const id of [0,1]){
     const open=storage()
@@ -199,6 +239,7 @@ test('日常角色载入游戏后保留捏脸和蒙皮，切回原画再切回�
     visual.select(3,portrait.base,animeTemplate(id))
     await visual.prepare(true)
     assert.equal(illustratedLoads(),1,'切换原画角色只需加载一次')
+    assert.ok(!loader.mock.calls.some(c=>String(c.arguments[0]).includes('hazumi.glb')))
     const anime=visual.create()
     assert.ok(anime.root.getObjectByName('Scholar locks'))
     assert.notEqual((anime.root.getObjectByName('Campus wardrobe') as Mesh).geometry,outfit.geometry)
@@ -286,4 +327,63 @@ test('日常两位学生换校服后仍符合原模型身材比例，行走和�
       assert.deepEqual(errors,[])
     })
   }
+})
+
+test('未安装角色不下载或改档，启用、禁用、卸载后保留七校形象和昵称',async t=>{
+  const browser=new EventTarget()
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'window')
+  Object.defineProperty(globalThis,'window',{value:browser,configurable:true})
+  const disable=()=>publishModules(new Map())
+  t.after(()=>{
+    disable()
+    if(previous)Object.defineProperty(globalThis,'window',previous)
+    else Reflect.deleteProperty(globalThis,'window')
+  })
+  disable()
+  const enable=(id:string)=>publishModules(new Map([[id,{
+    settings:{},assets:{[id+'.glb']:'expansions/'+id+'/'+id+'.glb'},
+  }]]))
+  const loader=loadAssets(t)
+  const requests:string[]=[]
+  browser.addEventListener('qiushi-workshop',e=>requests.push((e as CustomEvent).detail.id))
+  const open=storage()
+  for(const portrait of [hazumiTemplate(),...guestFiles.map((_,id)=>guestTemplate(id))]){
+    const saved={...portrait,name:'小求',expression:5,intensity:79}
+    const id=characterModule(saved)!
+    assert.equal(open().sculpt(saved),'ok')
+    const original=open().portrait!
+    for(const area of ['yuquan','zhoushan','haining','yiwu','zhijiang','huajiachi','xixi']){
+      const away=open(area)
+      const visible=visiblePortrait(away.portrait)
+      assert.equal(visible?.name,'小求')
+      assert.equal(characterModule(visible),undefined)
+      assert.deepEqual(away.portrait,original)
+    }
+    assert.equal(await (portrait.hazumi?prepareHazumi():prepareGuest(portrait.guest!)),false)
+    assert.equal(requests.length,0)
+    assert.equal(requestCharacter(id),false)
+    assert.deepEqual(requests.splice(0),[id])
+    enable(id)
+    assert.equal(requestCharacter(id),true)
+    assert.deepEqual(visiblePortrait(open('haining').portrait),original)
+    disable()
+    assert.deepEqual(open().portrait,original)
+  }
+  assert.equal(loader.mock.callCount(),0)
+  const id=guestFiles[0]
+  enable(id)
+  const cancelled=prepareGuest(0)
+  disable()
+  assert.equal(await cancelled,false)
+  assert.equal(loader.mock.callCount(),0)
+  enable(id)
+  assert.equal(await prepareGuest(1),false)
+  assert.equal(await prepareGuest(0),true)
+  assert.equal(await prepareGuest(0),true)
+  assert.equal(loader.mock.callCount(),1)
+  disable()
+  assert.equal(await prepareGuest(0),false)
+  enable(id)
+  assert.equal(await prepareGuest(0),true)
+  assert.equal(loader.mock.callCount(),2)
 })

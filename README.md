@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v4.3.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v4.4.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -29,13 +29,13 @@
 | ![义乌国际馆和迎新广场](docs/images/screenshots/yiwu-hall.jpg) | ![海宁求真湖与桥灯倒影](docs/images/screenshots/haining-reflections.jpg) |
 | 跟 Amani、Dilnoza 或 Mali 同行，学一句当地的「谢谢」，到湖边放飞鱼鸢。 | 去启尔桥、钟楼和惟学书院转动镜片。再沿湖放荷灯，换到对岸看十五孔桥亮起。 |
 
-在角色工坊选一位同学，进校后步行按 **8** 穿上[凌霄机甲](docs/player/guide.md#凌霄机甲)，再按一次飞到屋顶上方。空中按 **8** 卸甲，落地前按 **G** 重新穿甲拉起。网页版新增九款写实角色，七个校区都能飞。
+打开[求是创意工坊](docs/player/guide.md#求是创意工坊)，按需安装凌霄机甲、羽澄或九款写实人物。基础版可直接玩遍七校。安装并启用机甲后，在室外步行按 **8** 穿上[凌霄机甲](docs/player/guide.md#凌霄机甲)，再按一次飞到屋顶上方。空中按 **8** 卸甲，落地前按 **G** 重新穿甲拉起。七个校区都能飞。想制作新模块，参阅[扩展接入指南](docs/how-to/workshop.md)。
 
 想试一条跨校路线，可以先完成[四校接力](docs/player/guide.md#四校接力)。再打开「履历」里的[七校拼景](docs/player/guide.md#七校拼景)，旋转景片接通金线，完成各校活动上色，保存晨光、晚霞和夜色三幅纪念画。
 
 ## 快速开始
 
-**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v4.3.0 · 七校同行](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
+**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v4.4.0 · 求是创意工坊](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
 
 | 走动 | 跑 | 互动 | 上下车船 | 地图 | 任务 | 取景 | 角色 | 旅行 | 帮助 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

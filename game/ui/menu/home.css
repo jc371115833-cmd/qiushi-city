@@ -25,7 +25,21 @@
   padding:0 14px;font-size:14px;backdrop-filter:blur(8px);
 }
 #title .home-tools .tool{width:42px;padding:0}
-.home-tools [data-switch-area] svg{color:var(--qs-yellow)}
+.home-tools :is([data-switch-area],[data-workshop]) svg{color:var(--qs-yellow)}
+@container home (max-width:660px) {
+  #title .home-tools [data-workshop]{width:37px;padding:0}
+  #title .home-tools [data-workshop] span{display:none}
+}
+@container home (max-width:450px) {
+  #title .home-tools{--edge:7px;gap:4px}
+  #title .home-tools [data-switch-area] span{display:none}
+  #title .home-tools button[data-switch-area] svg{display:block}
+  #title .home-tools [data-switch-area]{padding:0;width:37px}
+}
+@container home (max-width:360px) {
+  #title .home-tools button:is(.tool,[data-switch-area],[data-workshop]){width:32px}
+  #title .home-tools #portrait-start{padding-inline:6px}
+}
 #title .home-tools button:hover{background:var(--qs-yellow);color:var(--qs-ink)}
 .home-tools button:hover svg{color:inherit}
 .home-main{

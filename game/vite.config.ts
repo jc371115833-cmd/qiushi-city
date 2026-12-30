@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {defineConfig,normalizePath,type Plugin} from 'vite'
 import {gameDir,linksFor,notices,readAreas} from './tools/areas.mjs'
+import {devWorkshop} from './tools/workshop.mjs'
 import {version} from './package.json'
 
 type Catalog=ReturnType<typeof readAreas>
@@ -62,7 +63,7 @@ function areaPages(catalog:Catalog):Plugin{
           }
           const area=byUrl.get(path.endsWith('/')?path+'index.html':path)
           if(!area)return next()
-          const body=await server.transformIndexHtml('/'+area.entry,render(area),req.url)
+          const body=await server.transformIndexHtml('/'+area.entry,devWorkshop(render(area),area.entry),req.url)
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'})
           res.end(body)
         }catch(error){next(error)}
@@ -75,10 +76,14 @@ function areaPages(catalog:Catalog):Plugin{
 function webChunk(id:string){
   if(id.includes('/node_modules/three/build/'))return 'three'
   if(id.includes('/node_modules/three/examples/jsm/')&&/\/(GLTFLoader|SkeletonUtils)\.js$/.test(id))return 'model-io'
+  const expansion=/\/expansions\/(lingxiao|hazumi|characters)\//.exec(id)
+  if(expansion)return 'module-'+expansion[1]
+  if(id.includes('/engine/flight/')||/\/ui\/roaming\/flight(?:Hud)?\.[jt]s$/.test(id))return 'module-lingxiao'
+  if(/\/(ui|platform|gameplay)\/workshop\/[^/]+\.ts$/.test(id))return 'world'
   // The wardrobe, editor and gesture timing feed the shared menu and simulation.
   // Keep these out of the renderer chunk so neither chunk imports itself via the other.
   if(/\/ui\/avatar\/(studio|expressions)\.ts$/.test(id)||
-     /\/engine\/avatar\/(wardrobe\.js|gestures\.js|physique\.ts)$/.test(id))return 'world'
+     /\/engine\/avatar\/(wardrobe\.js|gestures\.js|physique\.ts|selection\.ts)$/.test(id))return 'world'
   if(/\/engine\/avatar\/[^/]+$/.test(id))return 'character'
   if(/\/(engine|gameplay|ui|platform)\/[^/]+\.[jt]s$/.test(id)&&!id.includes('/areas/'))return 'world'
   const match=/\/areas\/([^/]+)\/src\/(.+)/.exec(id)

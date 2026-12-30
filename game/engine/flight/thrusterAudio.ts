@@ -1,5 +1,6 @@
 import {clips} from './suitClips'
-import type {FlightPlayer,FlightSuit} from './flightSuit'
+import type {FlightOptions,FlightPlayer,FlightSuit} from './flightSuit'
+import {moduleAsset,reportModuleError} from '../../platform/workshop/access'
 
 type Flight = Pick<FlightSuit,'airborne'|'phase'|'boost'|'height'|'progress'>
 type Velocity = Pick<FlightPlayer,'vx'|'vy'|'vz'>
@@ -18,16 +19,13 @@ export function jetMix(s:Flight,p:Velocity){
   return {wind,thrust}
 }
 
-// Decode once while the menu is up, even on campuses which only create the
-// live context on the first press of 8. Vite embeds the MP3 in the offline HTML.
-async function loadRecording(){
+// Only the enabled module's verified URL may supply the recording.
+async function loadRecording(signal?:AbortSignal){
   if(typeof OfflineAudioContext==='undefined')return
-  const url=new URL('../../assets/flight/suit.mp3',import.meta.url)
-  const response=await fetch(url)
+  const response=await fetch(moduleAsset('lingxiao','suit.mp3'),{signal})
   if(!response.ok)throw Error('机甲音效载入失败')
   return new OfflineAudioContext(1,1,48000).decodeAudioData(await response.arrayBuffer())
 }
-export const suitRecording=loadRecording().catch(()=>undefined)
 type Clip=keyof typeof clips
 type Voice={source:AudioBufferSourceNode,gain:GainNode}
 type Suit=Pick<FlightSuit,'phase'|'progress'|'airborne'|'boost'|'height'|'shotId'|'shot'|
@@ -58,16 +56,31 @@ export class ThrusterAudio{
   private shotId=0
   private charging?:Suit['weapon']
   private output:DynamicsCompressorNode
+  private level:GainNode
+  private volume=100
 
-  constructor(private ctx:BaseAudioContext,bus:AudioNode){
+  constructor(private ctx:BaseAudioContext,bus:AudioNode,private settings?:FlightOptions,signal?:AbortSignal){
     this.output=ctx.createDynamicsCompressor()
     this.output.threshold.value=-6
     this.output.knee.value=5
     this.output.ratio.value=9
     this.output.attack.value=.002
     this.output.release.value=.14
-    this.output.connect(bus)
-    void suitRecording.then(buffer=>this.buffer=buffer)
+    this.level=ctx.createGain()
+    this.level.gain.value=(this.volume=settings?.volume??100)/100
+    this.output.connect(this.level)
+    this.level.connect(bus)
+    signal?.addEventListener('abort',()=>{
+      this.stop()
+      this.output.disconnect()
+      this.level.disconnect()
+      this.buffer=undefined
+    },{once:true})
+    void loadRecording(signal).then(buffer=>{
+      if(!signal?.aborted&&buffer)this.buffer=buffer
+    }).catch(error=>{
+      if(!signal?.aborted)reportModuleError('lingxiao',error)
+    })
   }
   private play(clip:Clip,level:number,rate=1,loop=false,delay=0,skip=0){
     if(!this.buffer)return
@@ -126,6 +139,10 @@ export class ThrusterAudio{
       .94+Math.random()*.12,false,.061+.115*(1-unit(level)))
   }
   update(s:Suit,p:Velocity){
+    if(this.settings&&this.volume!==this.settings.volume){
+      this.volume=this.settings.volume
+      this.level.gain.setTargetAtTime(this.volume/100,this.ctx.currentTime,.025)
+    }
     if(!this.buffer)return
     if(s.phase==='off'){
       if(this.phase!=='off')this.stop()

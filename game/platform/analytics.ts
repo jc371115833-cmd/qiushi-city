@@ -106,11 +106,19 @@ export function enableStats(anchor:Element|null,language?:StatsLanguage):PlaySta
     }
     send({event:'view'})
   }
+  // Only record the action. A character selection, nickname, URL and
+  // workshop settings must never be included in the analytics payload.
+  window.addEventListener('qiushi-workshop-stats',event=>{
+    const action=(event as CustomEvent).detail?.action
+    if(['open','detail','start','success','error','enable','disable','uninstall'].includes(action)){
+      send({event:'workshop_'+action})
+    }
+  })
   button.style.marginInline='10px'
   button.onclick=()=>{
     const question=tr(
-      '仅统计访问、设备类别、游玩时长、委托结果和到访地标。随机浏览器标识保留 90 天，不读取姓名、学号或存档。\n\n确定'+(disabled?'开启':'关闭')+'匿名统计？',
-      'Anonymous analytics record visits, device type, play time, mission outcomes and landmarks visited. A random browser ID lasts 90 days. We do not read your name, student ID or saved game.\n\nTurn '+(disabled?'on':'off')+' analytics?')
+      '仅统计访问、设备类别、游玩时长、委托结果、到访地标和工坊操作。随机浏览器标识保留 90 天，不读取姓名、学号或存档。\n\n确定'+(disabled?'开启':'关闭')+'匿名统计？',
+      'Anonymous analytics record visits, device type, play time, mission outcomes, landmarks visited and workshop actions. A random browser ID lasts 90 days. We do not read your name, student ID or saved game.\n\nTurn '+(disabled?'on':'off')+' analytics?')
     if(!confirm(question))return
     disabled=!disabled
     forget()

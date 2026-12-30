@@ -1,6 +1,7 @@
 import { faces, looks } from '../../../../../engine/avatar/wardrobe.js'
 import { Color } from 'three'
 import type { StudentFactory } from '../../../../../engine/avatar/student'
+import { visiblePortrait } from '../../../../../engine/avatar/selection'
 import { guestIndex, guestNames, type Profile } from '../../../../../platform/identity'
 import { createPerson, type Person } from './people'
 
@@ -12,7 +13,7 @@ export class PlayerVisual {
   private selection: {look: number, face: number, portrait: Profile | null} = { look: 3, face: 0, portrait: null }
   private student?: StudentFactory
   private loading?: Promise<void>
-  private illustrated = false
+  private prepared=''
   private detailed = false
   revision = 0
 
@@ -26,34 +27,38 @@ export class PlayerVisual {
     if (!Number.isInteger(look) || !looks[look]) look = 3
     if (!Number.isInteger(face) || !faces[face]) face = 0
     if (portrait?.base !== face || portrait.original) portrait = null
+    portrait = visiblePortrait(portrait)
     if (look === this.look && face === this.face && JSON.stringify(portrait) === JSON.stringify(this.selection.portrait)) return
     this.selection = { look, face, portrait: portrait && { ...portrait } }
     this.revision++
   }
 
   // Never delay entry or overwrite the wardrobe when a model cannot load.
-  prepare(enabled: boolean): Promise<void> | undefined {
+  prepare(enabled: boolean, scope: 'selected'|'library'='library'): Promise<void> | undefined {
     if (import.meta.env?.MODE === 'portable') return undefined
     if (this.detailed !== enabled) {
       this.detailed = enabled
       if (this.student) this.revision++
     }
     if (!enabled) return undefined
-    // Selecting a saved illustrated portrait can happen after the lighter
-    // campus cast is already running, e.g. when another tab saves a face.
-    const illustrated = !!this.selection.portrait?.anime
-    if (this.loading && (!illustrated || this.illustrated)) return this.loading
-    this.illustrated = illustrated
-    this.loading = import('../../../../../engine/avatar/student')
-      .then(({ loadStudent }) => loadStudent(illustrated))
+    const {portrait}=this.selection
+    const illustrated=!!portrait?.anime
+    const family=scope==='library'?'library':portrait?.template==null?'classic':
+      illustrated?'anime':portrait.realistic?'realistic':'study'
+    const key=family+(illustrated?'-illustrated':'')
+    if(this.loading&&this.prepared===key)return this.loading
+    this.prepared=key
+    const request:Promise<void> = import('../../../../../engine/avatar/student')
+      .then(({ loadStudent }) => loadStudent(illustrated,family))
       .then(factory => {
+        if(this.loading!==request)return
         this.student = factory
         if (this.detailed) this.revision++
       })
       .catch(error => {
         console.warn('角色模型加载失败，继续使用轻量造型', error)
       })
-    return this.loading
+    return this.loading=request
   }
 
   // Borrow the same student rig for close pedestrians, with the shirt and

@@ -13,7 +13,7 @@ import {clamp} from '../math'
 import {el,hint} from '../ui/ui'
 type Mode='drone'|'airAlbum'|'concert'|'wave'|'title'|'game'|'panel'|'camera'|'album'|'celebrate'
 const localKeys:Record<string,string>={
-  Digit8:'suit',Numpad8:'suit',Tab:'map',Enter:'enter',NumpadEnter:'enter'
+  Tab:'map',Enter:'enter',NumpadEnter:'enter'
 }
 const freeKeys:Record<string,string>={KeyN:'music',KeyV:'dance'}
 const legacyKeys:Record<string,string>={KeyO:'music',KeyZ:'dance'}
@@ -25,9 +25,7 @@ export class Input{
   private pointers:ReturnType<typeof scenePointers>
   private pointerKeys=new Map<number,string>()
   private jump=false
-  private palm=false
-  private chest=false
-  private chestRelease=false
+  suitInput?:{clear():void;poll(input:Controls,run:boolean,yaw:number,pitch:number):Controls}
   private release=false
   private armored=false
   private touchMode=false
@@ -124,11 +122,6 @@ export class Input{
         return
       }
       if(tab==='map'&&k==='Slash')return
-      if(mode==='game'&&this.g.suit.active&&(k==='Digit4'||k==='Numpad4')){
-        e.preventDefault()
-        if(!e.repeat){this.down.add(k);this.keyboard.add(k)}
-        return
-      }
       const command=(tab==='pause'&&pauseAction(k))||this.command(k,false,e.shiftKey)
       if(!command&&!controlKeys.includes(k))return
       if(mode!=='game'&&k==='Tab')return
@@ -156,28 +149,6 @@ export class Input{
       if(command){this.dispatch(command);node.blur()}
     })
     const canvas=el<HTMLCanvasElement>('game')
-    canvas.addEventListener('pointerdown',e=>{
-      if(e.pointerType!=='mouse'||e.altKey||document.pointerLockElement!==canvas||this.mode()!=='game'||!this.g.suit.active)return
-      if(e.button===0)this.palm=true
-      if(e.button===2)this.chest=true
-    })
-    // With both mouse buttons down, releasing the first trigger generates
-    // pointermove. Only the last button generates pointerup.
-    const releaseButton=(e:PointerEvent)=>{
-      if(e.pointerType!=='mouse'||!this.palm&&!this.chest)return
-      const firing=this.mode()==='game'&&this.g.suit.active
-      if(this.palm&&!(e.buttons&1)){this.palm=false;this.release ||= firing}
-      if(this.chest&&!(e.buttons&2)){this.chest=false;this.chestRelease ||= firing}
-    }
-    window.addEventListener('pointerup',releaseButton,true)
-    window.addEventListener('pointermove',releaseButton,true)
-    const cancelMouse=()=>{
-      if(!this.palm&&!this.chest)return
-      this.palm=this.chest=false
-      this.g.suit.cancelInput()
-    }
-    window.addEventListener('pointercancel',cancelMouse)
-    document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)cancelMouse()})
     this.pointers=scenePointers({
       canvas,stick:el('stick'),
       mouse:{enabled:()=>this.mode()==='game'&&this.g.options.mouseLook&&!this.rig.selfie&&!this.g.hoops&&
@@ -221,7 +192,7 @@ export class Input{
     }
   }
   private command(k:string,touch=false,shift=false){
-    if(k==='KeyX'&&this.mode()==='game'&&!this.g.p.ride&&!this.g.suit.active&&!this.g.p.gliding&&!this.g.lockedIn)return 'boost'
+    if(k==='KeyX'&&this.mode()==='game'&&!this.g.p.ride&&!this.g.suit?.active&&!this.g.p.gliding&&!this.g.lockedIn)return 'boost'
     if(controlKeys.includes(k))return undefined
     if(localKeys[k])return localKeys[k]
     const g=this.g,m=this.mode()
@@ -252,8 +223,8 @@ export class Input{
     if(command==='reset'||this.g.p.ride!==before)this.clear()
   }
   private syncSuit(){
-    if(this.armored===this.g.suit.active)return
-    this.armored=this.g.suit.active
+    if(this.armored===!!this.g.suit?.active)return
+    this.armored=!!this.g.suit?.active
     // A held trigger belongs to the mode that received the original press.
     // Leave movement keys alone when equipping or landing.
     for(const k of ['KeyQ','KeyX','Digit4','Numpad4']){
@@ -261,13 +232,13 @@ export class Input{
       for(const [id,key] of this.pointerKeys)if(key===k)this.pointerKeys.delete(id)
       document.querySelectorAll(`[data-key="${k}"].held`).forEach(b=>b.classList.remove('held'))
     }
-    this.palm=this.chest=this.chestRelease=this.release=false
+    this.release=false
     this.g.park.charge=0
-    this.g.suit.cancelInput()
+    this.suitInput?.clear()
   }
   private canHoldQ(){
     const g=this.g
-    return g.suit.active||!!g.hoops||g.rc.open||!!g.seminar.round||g.active?.job.id==='football'||
+    return g.suit?.active||!!g.hoops||g.rc.open||!!g.seminar.round||g.active?.job.id==='football'||
       !this.rig.selfie&&g.canThrowPlane
   }
   private press(k:string,command?:string){
@@ -299,13 +270,12 @@ export class Input{
       return
     }
     if(k==='KeyQ'&&this.mode()==='game'&&!this.g.p.ride&&this.canHoldQ())this.release=true
-    if((k==='Digit4'||k==='Numpad4')&&this.mode()==='game'&&this.g.suit.active)this.chestRelease=true
   }
   clear(){
     this.down.clear();this.keyboard.clear();this.pointers.clear();this.pointerKeys.clear()
     this.drivePad.clear()
     this.jump=this.release=false
-    this.palm=this.chest=this.chestRelease=false;this.g.suit.cancelInput()
+    this.suitInput?.clear()
     this.g.hoops?.cancelCharge()
     for(const b of document.querySelectorAll('#touch .held,#paper.held,#shoot-hoop.held,#swim-stroke.held,#swim-free .held,#cast-plane.held,#rc-buttons .held,#air-hands .held'))b.classList.remove('held')
   }
@@ -341,11 +311,8 @@ export class Input{
     Object.assign(input,moveAxes(this.down,this.pointers.x,this.pointers.forward,!!vehicle,!!vehicle||this.g.options.arrowWalk))
     input.brake=!this.g.hoops&&this.down.has('Space')
     input.jump=this.jump
-    input.aim=this.palm&&this.g.suit.active||this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')
+    input.aim=this.down.has('KeyQ')||!!this.g.hoops&&this.down.has('Space')
     input.release=this.release
-    input.chest=this.g.suit.active&&(this.chest||this.down.has('Digit4')||this.down.has('Numpad4'))
-    input.chestRelease=this.chestRelease
-    this.chestRelease=false
     input.look=this.drivePad.pressed||this.down.has('KeyX')
     if(this.rig.selfie&&(Math.hypot(input.x,input.forward)>.04||input.jump||input.aim||input.look)){
       this.rig.endSelfie()
@@ -353,6 +320,6 @@ export class Input{
     }
     input.pitch=this.rig.pitch
     this.jump=this.release=false
-    return input
+    return this.g.suit?.active&&this.suitInput?this.suitInput.poll(input,false,input.yaw,input.pitch):input
   }
 }

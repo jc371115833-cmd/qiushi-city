@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Line,Mesh,MeshStandardMaterial,Points,Sprite,Vector3,type Object3D} from 'three'
 import {SkyArmor} from '../../../engine/flight/skyArmor'
-import {armorReveal} from '../src/art/armorReveal'
+import {armorReveal} from '../../../engine/flight/armorReveal'
 
 // Include hidden parts so a new set of effects on every activation cannot
 // pass simply by hiding the previous set.

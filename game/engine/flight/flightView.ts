@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {FlightPlayer,FlightSuit} from './flightSuit'
+import type {FlightOptions,FlightPlayer,FlightSuit} from './flightSuit'
 import {AirRecall} from './airRecall'
 import {SkyArmor} from './skyArmor'
 import {AssemblyCamera} from './assemblyCamera'
@@ -49,10 +49,28 @@ export class FlightView{
   private end=new T.Vector3()
   private gun=new T.Vector3()
   private shotAxis=new T.Vector3()
-  constructor(){
+  constructor(private settings?:FlightOptions){
     this.armor.root.add(this.recall.root)
     this.root.add(this.armor.root,this.jets.root,this.cannon.root,this.impacts.root)
     for(const mark of this.marks)this.root.add(mark.root)
+  }
+  dispose(){
+    this.root.removeFromParent()
+    this.jets.dispose()
+    this.root.add(this.recall.root)
+    this.armor.dispose()
+    const materials=new Set<T.Material>()
+    const geometries=new Set<T.BufferGeometry>()
+    this.root.traverse(node=>{
+      if(node instanceof T.InstancedMesh)node.dispose()
+      if(node instanceof T.Mesh||node instanceof T.Points||node instanceof T.Line){
+        geometries.add(node.geometry)
+        for(const m of Array.isArray(node.material)?node.material:[node.material])materials.add(m)
+      }
+    })
+    for(const m of materials)m.dispose()
+    for(const geometry of geometries)geometry.dispose()
+    this.root.clear()
   }
   private discharge(game:FlightFrame,camera:T.Camera){
     const {suit}=game
@@ -60,7 +78,7 @@ export class FlightView{
     const impact=suit.resolveShot(this.muzzle,camera.position,this.gun)
     this.end.set(impact.x,impact.y,impact.z)
     this.shotAxis.subVectors(this.end,this.muzzle).normalize()
-    if(impact.kind!=='miss')this.impacts.strike(game.clock,this.end,this.muzzle,camera,
+    if(this.settings?.effects!==false&&impact.kind!=='miss')this.impacts.strike(game.clock,this.end,this.muzzle,camera,
       impact.kind==='ground',suit.shotWeapon==='chest',suit.power)
   }
   private firstPerson(camera:T.Camera,chest:boolean){
@@ -86,19 +104,21 @@ export class FlightView{
     const pitch=-p.tilt*(1-aim)-Math.asin(clamp(this.gun.y,-1,1))*aim
     const recoil=chest?Math.sin(Math.PI*clamp((1-s.shot)*2.65,0,1)):0
     a.update(time,s.fit,this.forward,s.boost,aim,pitch,s.landing,p.grounded?p.speed:0,chestAim,recoil,pilotWrist,core)
-    this.recall.update(s,dt)
+    const effects=this.settings?.effects!==false
+    if(effects)this.recall.update(s,dt)
+    else this.recall.root.visible=false
     a.root.visible=!hide&&s.fit>0
     a.root.updateMatrixWorld(true)
     if(s.cinematic)this.assemblyCamera.update(camera,p,s,hide,a.root.scale.y)
     const thrust=s.falling?0:s.recovering?T.MathUtils.smoothstep(s.fit,.77,.97)
       :s.airborne?s.phase==='takeoff'?1:clamp(.56+s.boost*.44+Math.abs(p.vy)*.026,0,1):0
-    this.jets.update(time,dt,a.jets,thrust,s.boost,s.fit,s.landing,p.y-s.height)
-    if(hide)this.jets.root.visible=false
+    if(effects)this.jets.update(time,dt,a.jets,thrust,s.boost,s.fit,s.landing,p.y-s.height)
+    if(hide||!effects)this.jets.root.visible=false
     if(s.charge>0){
       if(hide)this.firstPerson(camera,charging)
       else (charging?a.crystal:a.right).getWorldPosition(this.muzzle)
     }
-    this.cannon.windup(time,camera,this.muzzle,charging,s.charge,hide)
+    if(effects)this.cannon.windup(time,camera,this.muzzle,charging,s.charge,hide)
     // Always resolve the ray from the actual hardpoint, even if the
     // first-person projection needs an emitter in front of the camera.
     let shot=s.shot
@@ -111,8 +131,9 @@ export class FlightView{
       // its target. The explosion stays at the original point of contact.
       if(this.end.dot(this.shotAxis)<=this.muzzle.dot(this.shotAxis))shot=0
     }
-    this.cannon.fire(time,camera,this.muzzle,this.end,chest,s.power,shot,hide)
-    this.impacts.update(time,s.phase==='equip')
+    if(effects)this.cannon.fire(time,camera,this.muzzle,this.end,chest,s.power,shot,hide)
+    else this.cannon.root.visible=false
+    this.impacts.update(time,!effects||s.phase==='equip')
     for(let i=0;i<this.marks.length;i++){
       const m=this.marks[i],b=s.targets[i]
       m.root.visible=!changing&&!!b&&b.cool<=0&&s.phase!=='release'&&s.phase!=='land'

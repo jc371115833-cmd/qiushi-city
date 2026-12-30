@@ -4,14 +4,14 @@ import test from 'node:test'
 import { AnimationMixer, Box3, Group, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createPerson } from '../areas/yuquan/src/art/people/people'
-import { bindGuestRig } from '../engine/avatar/guestRig'
+import { bindGuestRig } from '../expansions/characters/index'
 import { bindStudentPose } from '../engine/avatar/pose'
 import { DropPose } from '../engine/flight/dropPose'
 import { guestFiles, guestTemplate } from '../platform/identity'
 
 const point = (bone: Object3D) => bone.getWorldPosition(new Vector3())
 const load = (file: string) => {
-  const data = readFileSync(new URL('../assets/character/' + file + '.glb', import.meta.url))
+  const data = readFileSync(new URL(file === 'student' ? '../assets/character/student.glb' : '../expansions/' + file + '/' + file + '.glb', import.meta.url))
   return new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')
 }
 
@@ -29,7 +29,7 @@ test('九套服装在玉泉动作与漫游骨架上保持原始身高、鞋底�
   const heights: number[] = []
   for (const [index, name] of guestFiles.entries()) {
     const { scene: driver, animations } = await load('student')
-    const { scene: model } = await load('guests/' + name)
+    const { scene: model } = await load(name)
     const scene = new Group().add(driver, model)
     scene.updateMatrixWorld(true)
     const original = new Box3().setFromObject(model, true).getSize(new Vector3()).y

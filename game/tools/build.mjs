@@ -1,3 +1,4 @@
+import {attachWorkshop} from './workshop.mjs'
 import {build} from 'vite'
 import {lstatSync,existsSync} from 'node:fs'
 import {mkdir,mkdtemp,rename,rm,writeFile} from 'node:fs/promises'
@@ -11,6 +12,7 @@ process.chdir(gameDir)
 const catalog=readAreas()
 const {output}=await build({build:{write:false}})
 const files=collectOutput(output,catalog)
+attachWorkshop(files,output,catalog.areas)
 files['YUQUAN.txt']=Buffer.from(notices(catalog))
 for(const {id,dir} of catalog.areas){
   const url=new URL('../'+dir+'/tools/database.ts',import.meta.url)

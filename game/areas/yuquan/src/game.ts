@@ -53,7 +53,7 @@ import {striking,type Gesture} from '../../../gameplay/interaction'
 import {shopFloor} from './world/streets/service'
 import {blocksLine} from './world/streets/perimeter'
 import {Playground} from './simulation/playground'
-import {FlightSuit} from './simulation/flightSuit'
+import type {FlightSuit} from './simulation/flightSuit'
 import {drive,radiusOf,ridePoint,parkedY,speedOf,startGlide,stopPlayer} from './simulation/motion'
 import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,rng,nearestAlong,line,lerp,type V2} from './math'
 import {underCherries} from './world/scenery/cherryBank'
@@ -79,7 +79,7 @@ import {LUNCH_TARGET} from './activities/dining/lunch'
 export {ESCAPE_TIME} from '../../../gameplay/pursuit'
 export const RIVAL_TIME=48
 export class Game{
-  readonly suit=new FlightSuit(this)
+  suit?:FlightSuit
   concert:Encore|null=null
   wave:WaveRun|null=null
   aerial:Flight|null=null
@@ -273,7 +273,7 @@ export class Game{
   get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
   private get handsFree(){
     const p=this.p
-    return !this.stopRemaining&&!this.suit.active&&p.grounded&&!p.ride&&!p.gliding&&p.action==='none'&&!this.lockedIn&&!this.books.available&&
+    return !this.stopRemaining&&!this.suit?.active&&p.grounded&&!p.ride&&!p.gliding&&p.action==='none'&&!this.lockedIn&&!this.books.available&&
       !this.canteen.carrying&&!this.hike.running&&!this.tower.guiding&&!this.tower.landing
   }
   get canGesture(){return this.handsFree&&!this.park.charge}
@@ -390,7 +390,7 @@ export class Game{
   }
   toggleRide(){
     if(this.stopRemaining)return
-    if(this.suit.active){this.toast('卸甲后可以骑车','地面按 G 卸甲，空中按 8 卸甲、G 穿甲拉起');return}
+    if(this.suit?.active){this.toast('卸甲后可以骑车','地面按 G 卸甲，空中再按穿甲键卸甲、G 穿甲拉起');return}
     if(this.lockedIn){this.toast('这次挑战有指定玩法','可从暂停菜单重试或退出');return}
     if(this.p.gliding||!this.p.grounded){this.toast('着地后再换车');return}
     if(this.p.ride){this.dismount();return}
@@ -400,7 +400,7 @@ export class Game{
   }
   summon(kind:RideKind,force=false,at:V2=this.p,yaw=this.p.yaw){
     if(this.stopRemaining&&!force)return false
-    if(this.suit.active&&!force){this.toast('请先降落并卸甲');return false}
+    if(this.suit?.active&&!force){this.toast('请先降落并卸甲');return false}
     if(!force&&(this.lockedIn||this.p.gliding||!this.p.grounded)){this.toast('当前无法换车');return false}
     if(!force&&!this.canCollectRide())return false
     if(kind==='fork'&&!this.journal.jobs.cargo&&!force){
@@ -431,8 +431,8 @@ export class Game{
   }
   toggleWings(){
     if(this.stopRemaining)return
-    if(this.suit.falling){this.suit.rearm();return}
-    if(this.suit.active){this.suit.unequip();return}
+    if(this.suit?.falling){this.suit.rearm();return}
+    if(this.suit?.active){this.suit.unequip();return}
     if(this.lockedIn){this.toast('挑战中暂时收好纸翼');return}
     const p=this.p
     if(p.gliding){p.gliding=false;this.toast('已收起纸翼','再次展开可滑翔');return}
@@ -469,7 +469,7 @@ export class Game{
   // location. Pause reading before replacing the player so its bookmark lives.
   private leaveLocation(){
     this.interaction.cancel()
-    this.suit.reset()
+    this.suit?.reset()
     this.studyExit=undefined
     this.exitCourt();this.leaveSwim();this.leaveConcert();this.leaveWave();this.leaveFlight();this.rc.leave()
     this.seminar.leave();this.seminar.stand();this.books.pause(false);this.canteen.reset()
@@ -526,7 +526,7 @@ export class Game{
   recallSpot(){
     const pin=this.journal.pin
     if(!pin){this.toast('步行时按 '+keyLabel('pin')+' 保存个人存点');return false}
-    if(this.suit.active||this.hike.running||this.tower.guiding||this.tower.landing||this.canteen.carrying){
+    if(this.suit?.active||this.hike.running||this.tower.guiding||this.tower.landing||this.canteen.carrying){
       this.toast('请先结束当前活动或卸甲');return false
     }
     if(!this.travel(pin,pin.yaw))return false
@@ -536,7 +536,7 @@ export class Game{
   rescue(){
     if(this.heatLevel&&!this.active){this.toast('请先摆脱追逐');return}
     this.interaction.cancel()
-    this.suit.reset()
+    this.suit?.reset()
     if(this.active?.meetup?.greeting)return
     if(this.swim){this.leaveSwim();return}
     if(this.concert){this.leaveConcert();return}
@@ -1035,7 +1035,7 @@ export class Game{
     return {kind:'studySeat',ref:index,label:seats[index].study?'坐下自习':'坐下听课 · '+(wing?.title??studyCourses[hall.no][level-1])}
   }
   action():Action|null{
-    if(this.stopRemaining||this.suit.active)return null
+    if(this.stopRemaining||this.suit?.active)return null
     const p=this.p,a=this.active
     if(p.action==='bench')return {kind:'stand',ref:0,label:this.canteen.eating?'吃完起身':'起身'}
     if(p.gliding||!p.grounded)return null
@@ -1481,7 +1481,7 @@ export class Game{
   tick(dt:number,input:Controls){
     this.incidents.step(dt,this.freePlay)
     if(this.interaction.action&&!this.canGesture)this.interaction.cancel()
-    if(this.suit.active)input=this.suit.control(input,dt)
+    if(this.suit?.active)input=this.suit.control(input,dt)
     if(this.wave||this.aerial||this.concert||this.swim?.paused)return
     const p=this.p,a=this.active
     const walking=!a&&!this.lockedIn&&!p.ride&&!p.gliding&&p.grounded&&this.journal.life.plan==='day'&&this.journal.life.day==='run'
@@ -1601,9 +1601,9 @@ export class Game{
         const height=a?.cargo?.lift??this.fork.lift
         p.ride.raised=max(2.231+.5*height,height+1.324)
       }
-      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a&&!this.suit.active,this.hike.surge>0||this.flavor===1||this.brew===1,gesture?.advance,this.suit)
-      const wearingSuit=this.suit.active
-      if(wearingSuit)this.suit.afterDrive()
+      const stats=drive(p,input,dt,this.world,this.send,(this.moon&&!a)||this.flavor===0||this.brew===0,!a?.climb&&((this.endless&&!a)||this.flavor===3||this.brew===3),!a&&this.options.weather==='rain',this.options.stunts&&!a&&!this.suit?.active,this.hike.surge>0||this.flavor===1||this.brew===1,gesture?.advance,this.suit)
+      const wearingSuit=this.suit?.active
+      if(wearingSuit)this.suit?.afterDrive()
       if(p.grounded&&p.x>194&&p.x<278&&p.z> -28&&p.z< -3&&abovePad(p)<.552){
         const i=poolAt(p)
         if(i>=0){

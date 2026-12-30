@@ -1,3 +1,5 @@
+import {FlightSuit} from '../../../engine/flight/flightSuit'
+import {flightHost} from '../src/simulation/flightSuit'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game} from '../src/game'
@@ -10,7 +12,11 @@ const world=new Campus()
 function advance(g:Game,seconds:number,keys:Partial<Controls>={},hz=60){
   for(let i=0;i<Math.round(seconds*hz);i++)g.tick(1/hz,{...neutral(),...keys})
 }
-function equip(g:Game){
+function equippedGame(){
+  const g=new Game(world)
+  return Object.assign(g,{suit:new FlightSuit(flightHost(g))})
+}
+function equip(g:ReturnType<typeof equippedGame>){
   g.suit.toggle()
   assert.equal(g.suit.phase,'equip')
   advance(g,1.55)
@@ -19,7 +25,7 @@ function equip(g:Game){
 }
 
 test('8 assembles on foot, queues launch, then sheds the suit and lands on foot without G',()=>{
-  const g=new Game(world),{p,suit}=g
+  const g=equippedGame(),{p,suit}=g
   const {x,z,y}=p
   g.suit.toggle()
   advance(g,.55,{forward:1})
@@ -59,7 +65,7 @@ test('8 assembles on foot, queues launch, then sheds the suit and lands on foot 
 })
 
 test('G reverses an incomplete removal at its current coverage even during takeoff',()=>{
-  const g=new Game(world),{p,suit}=g
+  const g=equippedGame(),{p,suit}=g
   equip(g)
   suit.toggle()
   advance(g,.48)
@@ -83,7 +89,7 @@ test('G reverses an incomplete removal at its current coverage even during takeo
 
 test('G catches a free fall, holds the recall position and relaunches once at multiple frame rates',()=>{
   for(const hz of [24,60,120]){
-    const g=new Game(world),{p,suit}=g
+    const g=equippedGame(),{p,suit}=g
     equip(g)
     suit.white=true
     const targets=suit.targets
@@ -129,7 +135,7 @@ test('G catches a free fall, holds the recall position and relaunches once at mu
 
 test('a late G above the ground arrests terminal velocity even on a long frame',()=>{
   for(const hz of [10,30,60,120]){
-    const g=new Game(world),{p,suit}=g
+    const g=equippedGame(),{p,suit}=g
     equip(g)
     suit.toggle()
     advance(g,1.4)
@@ -153,7 +159,7 @@ test('a late G above the ground arrests terminal velocity even on a long frame',
 })
 
 test('holding X keeps armour on during the descent and preserves the landing pose and ground release',()=>{
-  const g=new Game(world),{p,suit}=g
+  const g=equippedGame(),{p,suit}=g
   equip(g)
   suit.toggle()
   advance(g,1.6)
@@ -170,7 +176,7 @@ test('holding X keeps armour on during the descent and preserves the landing pos
 })
 
 test('cinematic suit closes over 4.8s, skip launches only once, and the chosen finish survives release',()=>{
-  const g=new Game(world),{suit}=g
+  const g=equippedGame(),{suit}=g
   suit.cinematic=true
   assert.equal(suit.white,false)
   suit.toggle()
@@ -196,7 +202,7 @@ test('cinematic suit closes over 4.8s, skip launches only once, and the chosen f
 
 test('Space launches, WASD follows the camera, Shift accelerates, Space/X change altitude and idle hovers',()=>{
   for(const hz of [30,60]){
-    const g=new Game(world),{p,suit}=g
+    const g=equippedGame(),{p,suit}=g
     equip(g)
     g.tick(1/hz,{...neutral(),jump:true,brake:true})
     advance(g,2,{},hz)
@@ -220,7 +226,7 @@ test('Space launches, WASD follows the camera, Shift accelerates, Space/X change
 })
 
 test('the clinic porch blocks takeoff, the wall stops boosted flight, and the canopy supports landing',()=>{
-  const g=new Game(world),{p,suit}=g
+  const g=equippedGame(),{p,suit}=g
   g.travel(medical.spot(entryU,1.41))
   equip(g)
   suit.toggle()
@@ -247,7 +253,7 @@ test('the clinic porch blocks takeoff, the wall stops boosted flight, and the ca
 })
 
 test('Q charges and fires once on release, respects cooldown, and does not charge a football kick',()=>{
-  const g=new Game(world),s=g.suit
+  const g=equippedGame(),s=g.suit
   equip(g)
   advance(g,.93,{aim:true})
   assert.equal(s.charge,1)
@@ -282,7 +288,7 @@ test('Q charges and fires once on release, respects cooldown, and does not charg
 })
 
 test('the chest pulse owns its charge, fires on release and cools down independently of the palm',()=>{
-  const g=new Game(world),s=g.suit
+  const g=equippedGame(),s=g.suit
   equip(g)
   advance(g,.6,{chest:true})
   assert.ok(s.charge>.45&&s.charge<.5)
@@ -318,7 +324,7 @@ test('the chest pulse owns its charge, fires on release and cools down independe
 })
 
 test('airborne touch charging can be cancelled, fired once, and cleared by landing',()=>{
-  const g=new Game(world),s=g.suit
+  const g=equippedGame(),s=g.suit
   equip(g)
   s.toggle()
   advance(g,1.6)
@@ -350,7 +356,7 @@ test('airborne touch charging can be cancelled, fired once, and cleared by landi
 })
 
 test('aim uses the nearest available crosshair beacon, resolves once per shot and gives the chest longer reach',()=>{
-  const g=new Game(world),s=g.suit
+  const g=equippedGame(),s=g.suit
   equip(g)
   const camera={x:g.p.x,y:g.p.y+3,z:g.p.z},dir={x:0,y:1,z:0}
   const muzzle={...camera,x:camera.x+.45}
@@ -387,7 +393,7 @@ test('aim uses the nearest available crosshair beacon, resolves once per shot an
 })
 
 test('palm impacts stop at ground level and the clinic wall occludes a chest shot without awarding a hit',()=>{
-  const g=new Game(world),s=g.suit
+  const g=equippedGame(),s=g.suit
   equip(g)
   const start={x:g.p.x,y:g.p.y+1.4,z:g.p.z}
   g.tick(1/60,{...neutral(),release:true})
@@ -410,7 +416,7 @@ test('palm impacts stop at ground level and the clinic wall occludes a chest sho
 })
 
 test('8 stays disabled while riding, jumping, wanted, on a mission or in a locked activity',()=>{
-  const g=new Game(world)
+  const g=equippedGame()
   function blocked(){
     assert.equal(g.suit.available,false)
     g.suit.toggle()

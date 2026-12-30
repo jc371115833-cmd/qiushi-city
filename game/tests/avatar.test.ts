@@ -41,7 +41,7 @@ function artwork(t: TestContext) {
       else Reflect.deleteProperty(globalThis, name)
     })
   }
-  const read = (path: string) => readFileSync(new URL('../assets/' + path, import.meta.url))
+  const read = (path: string) => readFileSync(new URL((path.startsWith('expansions/') ? '../' : '../assets/') + path, import.meta.url))
   t.mock.method(TextureLoader.prototype, 'loadAsync', async (path: string) => {
     assert.ok(read(path).length > 1000)
     return new Texture()

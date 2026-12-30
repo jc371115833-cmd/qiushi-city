@@ -1,8 +1,7 @@
 import {canopy} from '../../../../engine/avatar/canopy'
 import {reactionFrame} from '../../../../gameplay/reaction'
 import {guestRigOf} from '../../../../engine/avatar/guests'
-import {armorReveal,pilotHiddenAt,ChestTap,seatCore,seatedAt,armorSize,DropPose} from './armorReveal'
-import {FlightView} from './flightView'
+import type {FlightPilot} from '../../../../engine/flight/pilot'
 import {freightYard} from './retail/freightYard'
 import type {Profile} from '../../../../platform/identity'
 import {onCourse} from '../activities/sports/downhill'
@@ -167,11 +166,7 @@ export class Actors {
     return guest?clamp(guest.faceCenter(this.face).y-root.position.y-.10,1.15,1.95):undefined
   }
   private forest?:ReturnType<typeof canopy>
-  private suit?:FlightView
-  private tap=new ChestTap()
-  private drop=new DropPose()
-  private armorSize?:T.Vector3
-  private reveal?:ReturnType<typeof armorReveal>
+  flight?:FlightPilot
   private glider=aircraft()
   private goldGlider=aircraft(true)
   cab?:Cockpit
@@ -339,12 +334,11 @@ export class Actors {
   update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null,dt=0){
     const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
-    city.avatar.prepare((!light||city.avatar.usesHazumi||city.avatar.guest!==undefined)&&location.protocol!=='file:')
-    this.drop.restore()
-    this.tap.restore()
+    city.avatar.prepare((!light||city.avatar.usesHazumi||city.avatar.guest!==undefined)&&location.protocol!=='file:','selected')
+    this.flight?.restore()
     if(this.avatarRevision!==city.avatar.revision){
       this.cab?.leave()
-      this.reveal?.dispose();this.reveal=undefined;this.armorSize=undefined
+      this.flight?.invalidate()
       this.guestLoaded=false
       this.forest?.dispose();this.forest=undefined
       this.hero.root.removeFromParent()
@@ -371,27 +365,19 @@ export class Actors {
       // Build the reveal mask and the leaf-light pass on the visible mesh.
       if(!this.guestLoaded&&guestRigOf(h)){
         this.guestLoaded=true
-        this.reveal?.dispose();this.reveal=undefined;this.armorSize=undefined
+        this.flight?.invalidate()
       }
       if(city.avatar.guest===undefined||this.guestLoaded)this.forest??=canopy(h)
       if(this.forest)this.forest.density.value=night||rain||inside||!outside(p.x,p.z,p.y)?0:portrait?.77:.31
     }
     if(!inside||!p.ride)this.cab?.leave()
-    const fit=menu?0:game.suit.fit
-    if(fit>0&&fit<1&&!this.reveal)this.reveal=armorReveal(h)
-    h.visible=(!hideAvatar||inside)&&fit<pilotHiddenAt
-    if(game.suit.active&&!menu){
-      if(!this.suit){
-        this.suit=new FlightView()
-        this.root.add(this.suit.root)
-      }
-      this.suit.root.visible=true
-    }else if(this.suit)this.suit.root.visible=false
+    const covered=this.flight?.prepare(h,menu)
+    h.visible=(!hideAvatar||inside)&&!covered
     const catchIt=h.visible&&portrait?.pose.mode==='petal'
     if(catchIt)this.flower??=catchFlower()
     this.flower?.(catchIt?hero.rightHand:null,time)
-    this.glider.visible=p.gliding&&!game.suit.active&&!hideAvatar&&!game.seminar.gold
-    this.goldGlider.visible=p.gliding&&!game.suit.active&&!hideAvatar&&game.seminar.gold
+    this.glider.visible=p.gliding&&!game.suit?.active&&!hideAvatar&&!game.seminar.gold
+    this.goldGlider.visible=p.gliding&&!game.suit?.active&&!hideAvatar&&game.seminar.gold
     const floor=p.grounded?p.y:walkingSurface(p.x,p.z)
     this.heroShade.visible=!hideAvatar&&!p.ride&&p.y-floor<2.3
     this.heroShade.position.set(p.x,floor+.119,p.z)
@@ -405,8 +391,8 @@ export class Actors {
       if(bench&&game.canteen.eating)mode='dine'
       const held=!menu&&(mode==='idle'||mode==='walk'||mode==='run')?
         game.rc.run||game.aerial?12:game.canteen.carrying?trayItem+game.canteen.order:game.books.active?9+game.books.chapter:game.parcels?.index?2+game.parcels.index:game.teaActive?(game.drink>2?game.drink+3:game.drink):-1:-1
-      const umbrella=!game.suit.active&&held<12&&(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
-      if(game.suit.active)hero.pose('idle',time)
+      const umbrella=!game.suit?.active&&held<12&&(held<3||held>=6)&&rain&&(mode==='idle'||mode==='walk'||mode==='wave')&&outside(p.x,p.z,p.y)
+      if(game.suit?.active)hero.pose('idle',time)
       else if(portrait){
         h.rotation.y=PI-heading(p,city.camera.position)
         hero.pose(portrait.pose.mode,time)
@@ -431,27 +417,14 @@ export class Actors {
       }else if(hero.stride&&!umbrella&&held<0&&(mode==='idle'||mode==='walk'||mode==='run')){
         hero.stride(menu?0:p.speed,dt)
       }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held)
-      if(p.gliding&&!game.suit.active){
+      if(p.gliding&&!game.suit?.active){
         this.glider.position.set(p.x,p.y+2.11,p.z)
         this.glider.rotation.set(-p.tilt,PI-p.yaw,-p.lean,'YXZ')
         this.goldGlider.position.copy(this.glider.position);this.goldGlider.quaternion.copy(this.glider.quaternion)
         h.rotation.z=-p.lean*.75
       }
     }
-    const guest=game.suit.active&&h.userData.appearance?.natural?guestRigOf(h):undefined
-    let core:T.Vector3|undefined
-    if(game.suit.active&&!menu)this.armorSize??=armorSize(h,p.y+.04,hero.controls)
-    if(game.suit.falling||game.suit.recovering){
-      this.drop.update(h,time,1-T.MathUtils.smoothstep(fit,.01,.28),hero.controls)
-      hero.syncModel?.()
-    }
-    if(fit>0&&fit<seatedAt&&h.visible){
-      const point=this.tap.update(h,game.suit.phase==='equip'?fit:0,hero.controls)
-      hero.syncModel?.()
-      core=seatCore(point,h,p.y+.04,fit,this.armorSize)
-    }
-    this.reveal?.update(fit,p.y+.04,this.armorSize,core?.y)
-    if(this.suit?.root.visible)this.suit.update(game,city.camera,hideAvatar,guest?.right.hand??hero.rightHand,core,this.armorSize)
+    this.flight?.update(hero,time,p,game.clock,city.camera,hideAvatar)
     for(const [ride,body] of this.bodies)if(!crowd.parked.includes(ride)){
       body.v.root.removeFromParent();body.shade.removeFromParent();this.bodies.delete(ride)
     }

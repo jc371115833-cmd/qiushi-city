@@ -1,0 +1,9 @@
+凌霄机甲 · Lingxiao flight suit
+
+原作者 khfsqwe818-jpg
+PR #20 引入校园角色穿甲和飞行玩法，PR #25 扩展空中回穿、角色动作、分段音效及穿甲镜头。
+https://github.com/jc371115833-cmd/qiushi-city/pull/20
+https://github.com/jc371115833-cmd/qiushi-city/pull/25
+
+模块代码沿用项目的 MIT 许可。再分发请保留原作者署名与项目 LICENSE。
+suit.mp3 包含原作者使用 OpenAI Sound 生成并剪辑、分层合成的原创音效。

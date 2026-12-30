@@ -1,5 +1,60 @@
 import assert from 'node:assert/strict'
 
+// Run on a fresh web page. The workshop suite owns installation controls.
+// Exercise the same save both before the module exists and after disabling it.
+export async function checkOptionalPortrait(page,hosted,setEnabled){
+  const at=selector=>page.locator(selector)
+  const assetRequests=[]
+  const record=req=>{if(/\/hazumi(?:-[\w-]+)?\.glb/.test(req.url()))assetRequests.push(req.url())}
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).portrait)
+  const rendered=id=>at('.q-preview[data-model=detailed][data-character="'+id+'"]').waitFor()
+  page.on('request',record)
+  try{
+    await page.goto(hosted+'?student=shuning#studio',{waitUntil:'domcontentloaded'})
+    await rendered('base')
+    await at('#q-name').fill('春晓')
+    await at('#q-save').click()
+    await at('.q-directory').waitFor()
+    const saved=await page.evaluate(()=>{
+      const key='qiushi.profile.2',value=JSON.parse(localStorage.getItem(key))
+      value.portrait={...value.portrait,hazumi:true,expression:2,intensity:71}
+      localStorage.setItem(key,JSON.stringify(value))
+      return value.portrait
+    })
+    await page.goto(hosted+'?restore=old#studio',{waitUntil:'domcontentloaded'})
+    const fallback=async()=>{
+      await rendered('base')
+      assert.equal(await at('#q-hazumi').getAttribute('aria-pressed'),'true')
+      assert.equal(await at('#q-name').inputValue(),'春晓')
+      assert.ok(await at('#q-save').isDisabled())
+      assert.deepEqual(await read(),saved)
+    }
+    await fallback()
+    assert.deepEqual(assetRequests,[],'Opening an old profile must not install its model')
+    await at('#q-hazumi').click()
+    const prompt=at('[data-workshop-panel][open]')
+    await prompt.locator('[data-id=hazumi][data-action=install]').waitFor()
+    await prompt.locator('[data-action=close]').click()
+    assert.deepEqual(assetRequests,[],'Viewing a module prompt must not start the download')
+    await setEnabled('hazumi',true)
+    await rendered('hazumi')
+    await at('#q-save:enabled').waitFor()
+    assert.equal(await at('#q-intensity').inputValue(),'71')
+    await at('[data-expression="6"]').click()
+    await at('#q-intensity').press('ArrowLeft')
+    assert.equal(await at('#q-intensity').inputValue(),'70')
+    await at('#q-reset').click()
+    assert.equal(await at('[data-expression="2"]').getAttribute('aria-pressed'),'true')
+    assert.equal(await at('#q-intensity').inputValue(),'71')
+    await setEnabled('hazumi',false)
+    await fallback()
+    assetRequests.length=0
+    await page.reload({waitUntil:'domcontentloaded'})
+    await fallback()
+    assert.deepEqual(assetRequests,[],'A disabled module must not load on refresh')
+  }finally{page.off('request',record)}
+}
+
 // Enter after the lobby has saved the student's portrait. Leave the same
 // student in the same scene, ready to continue the chosen campus story.
 export async function checkAvatarStudio(page,{touch=false}={}){

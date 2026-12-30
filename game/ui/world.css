@@ -92,6 +92,14 @@ dialog.qs-world {
 .qs-world button[aria-pressed=true]{color:var(--qw-gold);border-color:var(--qw-gold);background:#ffdc5712}
 .qs-world button.qw-primary{background:var(--qw-gold);border-color:transparent;color:var(--qw-ink)}
 .qs-world button.qw-link{color:var(--qw-mint);border-color:#80e5ce63}
+.qs-world button.qw-workshop{margin-left:auto;min-height:38px;padding:0 10px;color:var(--qs-yellow)}
+.qs-world .qw-top .qw-workshop span{color:inherit;padding:0;border:none}
+.qs-world button.qw-workshop + .qw-close{margin-left:0}
+@container world (width < 530px) {
+  .qs-world .qw-top .qw-workshop span{display:none}
+  .qs-world .qw-top>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .qs-world .qw-top>b,.qs-world .qw-top button{flex-shrink:0}
+}
 .qs-world button.qw-close{
   margin-left:auto;
   border-radius:50%;
@@ -287,6 +295,8 @@ dialog.qs-world {
   .qs-world .qw-top{position:absolute;top:var(--qw-top);right:var(--qw-right);padding:3px 8px}
   .qs-world .qw-top b,.qs-world .qw-top span{display:none}
   .qs-world .qw-tabs{margin-right:57px;min-height:44px}
+  .qs-world .qw-sheet:has(.qw-workshop) .qw-tabs{margin-right:108px}
+  .qs-world .qw-sheet:has(.qw-tabs[hidden]) .qw-workshop{display:none}
   .qs-world .qw-sheet:has(.qw-tabs[hidden]) .qw-body{padding-right:57px}
   .qs-world .qw-sheet{font-size:13px}
   .qs-world .qw-campus{padding:6px 10px}

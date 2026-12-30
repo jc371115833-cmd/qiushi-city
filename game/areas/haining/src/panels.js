@@ -124,7 +124,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
-      flightGuide,
+      flightGuide(),
       guideControls('取用随身载具，或点「本校用车」找车'),
       ['书院灯影', [keyLabel('missions'), '选灯影任务，预览路线或快旅。到灯旁按 E 翻镜。'],
         ['方向键', '选择镜片，按回车或点按翻转。三站点亮后，可从任务页或 11 站求真湖西岸看灯。']],

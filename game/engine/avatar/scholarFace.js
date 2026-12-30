@@ -1,9 +1,18 @@
 import * as T from 'three'
 import {animeTemplate,complexions,hazumiMorphs,measurements,sculptPoint} from '../../platform/identity.ts'
 import {layeredFaces} from '../../platform/faceFit.ts'
-import {cloneFaceSource} from './hazumi.ts'
-import {paintHazumi} from './hazumiPaint.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {asset} from '../../assets/catalog.js'
+import {paintHazumi} from './illustratedPaint.js'
 import {makeScholarHair} from './scholarHair.js'
+
+let source, preparing
+export function prepareScholar(){
+  if(import.meta.env?.MODE==='portable'||typeof self==='undefined')return
+  return preparing??=new GLTFLoader(new T.LoadingManager()).loadAsync(asset('character/scholar-head.glb'))
+    .then(({scene})=>{source=scene;return true})
+    .catch(error=>{preparing=undefined;console.warn('面部素材加载失败，保留备用造型',error)})
+}
 
 const fields=Object.keys(measurements)
 const smooth=T.MathUtils.smoothstep
@@ -157,7 +166,7 @@ function editable(mesh,id){
 }
 
 export function makeScholarFace(head,profile){
-  const face=cloneFaceSource()
+  const face=source?.clone()
   if(!face)return
   const id=profile.template,mount=new T.Group()
   mount.name='Scholar'

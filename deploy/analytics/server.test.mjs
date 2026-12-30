@@ -84,6 +84,14 @@ test('Umami receives the registered area route, never navigation parameters',asy
   const [payload]=await sent
   assert.equal(payload.url,'/zhoushan/')
   assert.deepEqual(payload.data,{place:'南门'})
+  const workshop={area:'zhoushan',visitor:data.visitor,page:data.page,event:'workshop_success'}
+  assert.equal((await post({...workshop,name:'nickname'})).status,400)
+  assert.equal((await post({...workshop,event:'workshop_unknown'})).status,400)
+  const next=once(upstream,'sent',{signal:AbortSignal.timeout(4000)})
+  assert.equal((await post(workshop)).status,204)
+  const [action]=await next
+  assert.equal(action.name,'workshop_success')
+  assert.equal(action.data,undefined)
 })
 
 test('admin checks host, origin, role, password state and fresh authorization on each report',async t=>{

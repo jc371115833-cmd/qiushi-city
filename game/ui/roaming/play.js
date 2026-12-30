@@ -10,7 +10,7 @@ import { createRoamingPhoto } from '../photo/roaming'
 import { bindRoamingActions } from './actions.js'
 import { RecoveryTrail } from '../../engine/physics/recovery.ts'
 import { GameLoop } from '../../engine/timing.ts'
-import { createRoamingFlight } from './flight.js'
+import { bindRoamingFlight } from '../workshop/flight'
 import { createFootKit } from './footKit.js'
 import { createDisplay, loadCampus } from './display.js'
 import { RenderPace } from '../../platform/renderPace.ts'
@@ -559,9 +559,9 @@ export async function playRoaming(campus) {
         return
       }
       const axes = moveAxes(keys, pointers.x, pointers.forward, !!rides.vehicle && mode !== 2, true)
-      if (flight.step(dt, time, playing, axes, rides.running, yaw, pitch, mode, distance)) {
-        bodyAngle = flight.p.yaw
-        speed = flight.p.speed
+      if (flight.current?.step(dt, time, playing, axes, rides.running, yaw, pitch, mode, distance)) {
+        bodyAngle = flight.current.p.yaw
+        speed = flight.current.p.speed
         drawSurroundings(dt, pos)
         observation?.update(dt, camera)
         world.update?.(time, day, missions, fill)
@@ -846,12 +846,18 @@ export async function playRoaming(campus) {
     })
     // Suit ownership is transient. Travelling, respawning and returning to
     // the title clear it without ever writing airborne positions to the save.
-    flight = createRoamingFlight({
+    flight = bindRoamingFlight({
       scene, canvas, walker, camera, mobile, notify, profile, english,
       active: () => active() && !photo.active && !cameraActivity?.active && !observation?.cinematic,
-      terrain: { colliders: kit.colliders, entries, data, permitted, surfaceHeight },
+      terrain: () => ({ colliders: kit.colliders, entries, data, permitted, surfaceHeight }),
+      landed(p) {
+        clearInput()
+        bodyAngle = p.yaw
+        speed = 0
+        setMode(mode)
+      },
       available: () => mode !== 2 && !selfie && !rides.vehicle && !leap.airborne && !patrol.active &&
-        freePlay() && !observation?.cinematic && !cameraActivity?.active && !deck && !below(pos.x, pos.z, pos.y),
+        freePlay() && !patrol.stopped && !striking(social.action) && !observation?.cinematic && !cameraActivity?.active && !deck && !below(pos.x, pos.z, pos.y),
       prepare() {
         clearInput()
         social.cancel()

@@ -28,6 +28,7 @@ export function homeMarkup(area:string){
     <div class="home-tools">
       ${import.meta.env.MODE==='portable'?'':`<button data-switch-area hidden>${icon('plane',17)}<span></span></button>`}
       ${area==='yuquan'?tool('lobby','校园大厅与剧情','pin'):''}
+      ${import.meta.env.MODE==='portable'?'':`<button type="button" data-workshop aria-label="求是创意工坊" title="求是创意工坊">${icon('parcel',19)}<span data-en="Workshop">创意工坊</span></button>`}
       ${tool('world.character','角色与穿搭','person')}
       <button data-act="portrait" id="portrait-start" hidden><svg width="14" height="18" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2.5"/><path d="M6 16h4"/></svg><span data-en="Portrait">竖屏玩</span></button>
       ${tool('mute','声音','speaker')}${tool('full','全屏','full')}
@@ -147,6 +148,11 @@ export function refreshHome(visited:boolean,portrait:boolean,volume:number,langu
   if(start)start.textContent=tr((portrait?'横屏':'')+(visited?'继续探索':'进入校园'),
     (visited?'Continue':'Play')+(portrait?' · Landscape':''))
   root.querySelector<HTMLButtonElement>('#portrait-start')!.hidden=!portrait
+  const workshop=root.querySelector<HTMLButtonElement>('[data-workshop]')
+  if(workshop){
+    workshop.title=tr('求是创意工坊','Qiushi Workshop')
+    workshop.setAttribute('aria-label',workshop.title)
+  }
   const character=root.querySelector<HTMLButtonElement>('[data-act="world.character"]')!
   const avatar=tr('角色与穿搭','Avatar and outfits')
   character.title=avatar+' '+keyLabel('character')

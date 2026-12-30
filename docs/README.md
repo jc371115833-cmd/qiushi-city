@@ -9,6 +9,7 @@
 | 我想做什么 | 先看这里 |
 | --- | --- |
 | 进游戏、挑起点、换校或保存照片 | [七校路线和 24 个落点](player/guide.md#选站和出发) · [键鼠与触控](player/guide.md#随时能用的操作) · [七校拼景](player/guide.md#七校拼景) |
+| 下载或管理机甲与角色 | [玩家操作](player/guide.md#求是创意工坊) · [接入模块、存储和排错](how-to/workshop.md) |
 | 第一次跑项目并复现一个问题 | [从启动到第一次回归测试](tutorials/getting-started.md) |
 | 在新会话接手，查清哪些文件可以改 | [仓库约定](../AGENTS.md) → [确认现场与交接](how-to/develop-with-ai.md) |
 | 查源码、生成物及模块职责 | [仓库目录](reference/codebase.md#仓库目录) · [源码入口](reference/codebase.md#源码入口) · [运行原理](explanation/architecture.md) |

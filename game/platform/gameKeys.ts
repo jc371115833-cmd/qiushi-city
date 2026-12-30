@@ -13,7 +13,7 @@ export function gameKey(e:KeyData):string{
   if(/^[0-9]$/.test(key))return (e.location===3?'Numpad':'Digit')+key
   if(key==='Shift')return e.location===2?'ShiftRight':'ShiftLeft'
   if(key===' '||key==='Spacebar')return 'Space'
-  if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space|F8)$/.test(key))return key
+  if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space|F[789])$/.test(key))return key
   if(key==='`'||key==='~')return 'Backquote'
   if(key==='/')return 'Slash'
   if(key==='+'||key==='=')return key==='+'&&e.location===3?'NumpadAdd':'Equal'
@@ -26,7 +26,7 @@ export function gameKey(e:KeyData):string{
   if(n>=37&&n<=40)return ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'][n-37]
   if(n===13)return 'Enter'
   if(n===27)return 'Escape'
-  if(n===119)return 'F8'
+  if(n>=118&&n<=120)return 'F'+(n-111)
   if(n===107)return 'NumpadAdd'
   if(n===109)return 'NumpadSubtract'
   if(n===187)return 'Equal'
@@ -63,14 +63,26 @@ export function bindScopedKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void,
   },options)
 }
 
+// The active campus can register a workshop shortcut with the existing input
+// route. No module-specific window listeners are needed before installation.
+let workshopKey: ((code:string,repeat:boolean) => boolean) | undefined
+export function setWorkshopKey(handler: typeof workshopKey) { workshopKey=handler }
+
 // Keep movement responsive if a host webview also registers document shortcuts.
-// Only take these six keys in the scene. Let dialogs and the IME handle their own keys.
+// Only take movement, use and the configured workshop key in the scene. Let dialogs and the IME handle their own keys.
 export function bindPlayKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void){
   window.addEventListener('keydown',e=>{
     if(!active()||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||e.isComposing)return
-    if(!/^Key[WASDEF]$/.test(gameKey(e))||typingIn(e.target))return
+    const code=gameKey(e)
+    if(typingIn(e.target))return
     if(e.target instanceof Element&&e.target.closest('dialog,[data-boot],select,input'))return
     if(document.querySelector('dialog[open]'))return
+    if(workshopKey?.(code,e.repeat)){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      return
+    }
+    if(!/^Key[WASDEF]$/.test(code))return
     route(e)
     e.stopPropagation()
   },true)

@@ -42,7 +42,9 @@ export function pauseSheet({place,task,activity=[],extras=[]}:PauseState,english
   const items=shortcuts.filter(enabled).map<Shortcut>(([id,label,symbol,key])=>
     [id,english?englishLabels[id]:label,symbol,key])
   return `<section class="qs-pause" data-qs-ui aria-label="${english?'Game paused':'游戏暂停'}">
-    <div class="qp-head"><i>${icon('pause',21)}</i><div><span>${text(place)}</span><h2>${english?'Paused':'暂停一下'}</h2></div></div>
+    <div class="qp-head"><i>${icon('pause',21)}</i><div><span>${text(place)}</span><h2>${english?'Paused':'暂停一下'}</h2></div>
+      ${import.meta.env.MODE==='portable'?'':`<button type="button" data-workshop>${icon('parcel',18)}${english?'Workshop':'创意工坊'}</button>`}
+    </div>
     <button type="button" class="qp-resume" data-act="back" autofocus>${icon('play',18)}${english?'Resume':'继续游戏'}<kbd>Esc</kbd></button>
     ${task?`<div class="qp-task"><strong>${text(task.name)}</strong>${task.detail?`<p>${text(task.detail)}</p>`:''}</div>`:''}
     ${activity.length?`<div class="qp-activity">${activity.map(option).join('')}</div>`:''}

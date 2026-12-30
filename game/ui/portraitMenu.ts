@@ -1,6 +1,7 @@
 import {asset} from '../assets/catalog.js'
 import {faces,portraitPath} from '../engine/avatar/wardrobe.js'
-import {guestNames,guestTemplate,naturalTemplate,templates,type Profile} from '../platform/identity'
+import {guestFiles,guestNames,guestTemplate,naturalTemplate,templates,type Profile} from '../platform/identity'
+import {isModuleEnabled,requestModule} from '../platform/workshop/access'
 
 const portraits=import.meta.env?import.meta.glob<string>('../assets/character/anime-*.webp',{eager:true,query:'?url',import:'default'}):{}
 const courier=import.meta.env?import.meta.glob<string>('../assets/character/hazumi.webp',{eager:true,query:'?url',import:'default'}):{}
@@ -19,8 +20,16 @@ const guestCards=import.meta.env&&import.meta.env.MODE!=='portable'?import.meta.
 const guestLabels=['Knit sweater','Pleated skirt','Tall student','Business 01','Business 02','Firefighter 03','Firefighter 01','Cadet 01','Cadet 02']
 export const guestStudents=guestNames.map((name,guest)=>{
   const {base}=guestTemplate(guest)
-  return {name,guest,base,en:guestLabels[guest],image:guestCards['../assets/character/guests/'+guest+'.webp']??asset(portraitPath(3,base))}
+  return {name,guest,base,module:guestFiles[guest],en:guestLabels[guest],image:guestCards['../assets/character/guests/'+guest+'.webp']??asset(portraitPath(3,base))}
 })
+
+// Call only on a deliberate selection. Opening an old save must not trigger
+// a workshop dialog, a download or any write to the player's profile.
+export function requestCharacter(id?:string){
+  if(!id||isModuleEnabled(id))return true
+  requestModule(id)
+  return false
+}
 
 /** Selecting a base shared with a guest must explicitly restore an editable
  * student. Merely changing the wardrobe's base ID would keep that guest. */

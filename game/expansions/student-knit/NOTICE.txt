@@ -1,0 +1,10 @@
+求是之城 · student-knit
+适配与整合贡献者 khfsqwe818-jpg
+https://github.com/jc371115833-cmd/qiushi-city/pull/25
+
+https://github.com/ammosu/open-characters/tree/main/light
+Open Characters Light v1.0 · student-knit.
+Models, textures and rig fitting released under CC0 1.0. Includes MakeHuman core assets
+and fabrics based on Poly Haven scans. Source face textures use AI-generated references.
+https://creativecommons.org/publicdomain/zero/1.0/
+游戏使用模型和蒙皮。原库的动作片段未随包分发。

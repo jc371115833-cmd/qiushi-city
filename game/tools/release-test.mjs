@@ -128,6 +128,10 @@ try{
   if(!smoke&&['yuquan','zhoushan','xixi','huajiachi'].every(id=>catalog.areas.some(a=>a.id===id))){
     const {testCampusControls}=await import('../tests/campus-controls.mjs')
     const {testLingxiao}=await import('../tests/lingxiao.mjs')
+    const {testWorkshop,testWorkshopCache,testWorkshopUpdate}=await import('../tests/workshop.mjs')
+    await testWorkshop(session)
+    await testWorkshopCache(session)
+    await testWorkshopUpdate(session)
     await testCampusControls(session)
     await testLingxiao(session,[],true)
     const {testInterface}=await import('../tests/interface.mjs')

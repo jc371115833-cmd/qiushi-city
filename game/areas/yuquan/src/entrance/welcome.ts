@@ -1,5 +1,7 @@
 import './welcome.css'
 import './studio.css'
+import {installWorkshop} from '../../../../ui/workshop/index'
+import {icon as sharedIcon} from '../../../../ui/icons'
 import {animeTemplate,guestTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
 import {lastArea} from '../../../../gameplay/travel'
 import {readLocal} from '../../../../platform/storage'
@@ -33,6 +35,7 @@ const previous=(href:string,name:string)=>`<a class="q-back" href="${href}">${ic
 
 export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   const offline=import.meta.env.MODE==='portable'
+  if(!offline)installWorkshop()
   const listeners=new AbortController()
   const {signal}=listeners
   const desktop=()=>!matchMedia('(pointer:coarse)').matches
@@ -53,6 +56,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   const find=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!
   function header(left:string){
     return `<header class="q-header">${left}<div class="q-tools">
+      ${offline?'':`<button type="button" data-workshop aria-label="求是创意工坊" title="求是创意工坊">${sharedIcon('parcel')}<span>创意工坊</span></button>`}
       <a href="#studio" id="q-profile" aria-label="编辑角色">${icon('person')}<span>${esc(shared.state.portrait?.name||(returning()?'编辑角色':'创建角色'))}</span></a>
       <button id="q-settings" aria-label="画质设置">${icon('settings')}<span>${qualityLabels[mode]}</span></button>
     </div></header>`
@@ -202,7 +206,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         status=result==='blocked'?'角色暂未保存。换校时会重试，也可在本页进入玉泉。':''
         location.hash='campuses'
         return result
-      },shared.look,undefined,false,preview??(!returning()?(offline?animeTemplate(0):hazumiTemplate()):undefined))
+      },shared.look,undefined,false,preview??(!returning()?animeTemplate(0):undefined))
       if(offline&&(guest!==undefined||shared.portrait?.guest!==undefined))find('#q-warning').textContent='整套角色仅在网页版提供，原存档会保留到你主动保存。'
       else if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
       else if(shared.state.portrait&&!shared.state.portrait.anime&&!shared.state.portrait.natural)find('#q-warning').textContent='已保留旧角色，确认后才会保存修改。'

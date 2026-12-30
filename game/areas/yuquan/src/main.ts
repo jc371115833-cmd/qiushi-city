@@ -49,7 +49,8 @@ import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {type Quality} from './environment'
 import {createCity} from './art/city'
-import {flightHud} from './client/flightHud'
+import {watchFlight} from '../../../ui/workshop/flight'
+import {flightHost} from './simulation/flightSuit'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
 import {Actors} from './art/actors'
@@ -91,14 +92,16 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
   const guestReady=prepareProfileGuest(profile.portrait)
   const city=await createCity(canvas,options.quality,progress)
-  if(guestReady)await Promise.all([guestReady,city.avatar.prepare(true)])
+  if(guestReady){
+    city.avatar.select(profile.look,profile.face,profile.portrait)
+    await Promise.all([guestReady,city.avatar.prepare(true,'selected')])
+  }
   if(loop.stopped||el('load').classList.contains('error'))return
   const {renderer,camera}=city
   const journal=openJournal()
   const g=new Game(city.world,journal.state,options)
   const rig=new CameraRig(city,g),map=new Cartography(g,el('mini'),el('big-map'))
   const actors=new Actors(city,g),fx=new Effects(city,g)
-  const showSuit=flightHud(()=>act('suit'))
   const sound=new AudioBus(g),hud=new Hud(g,rig,map),photo=new PhotoStudio(g,rig)
   let now=0,look=false
   let curtain=0,deferred:Result|null=null,shutter=false
@@ -122,6 +125,40 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     allowed:()=>mode()==='game'&&!rig.selfie&&g.canThrowPlane&&!g.park.charge,
   })
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()},()=>!!life.action)
+  const armor=watchFlight((module,settings,signal)=>{
+    const suit=g.suit=new module.FlightSuit(flightHost(g),settings)
+    let launch:{x:number,z:number,yaw:number}|undefined
+    function toggle(){
+      if(mode()!=='game')return
+      if(suit.available){
+        launch={x:g.p.x,z:g.p.z,yaw:g.p.yaw}
+        suit.cinematic=settings.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+      }
+      sound.unlock()
+      act('suit')
+    }
+    const show=module.roamingFlightHud(toggle,()=>false,settings,signal)
+    input.suitInput=module.flightInputs(canvas,suit,()=>mode()==='game',signal)
+    sound.setFlightAudio((ctx,master)=>new module.ThrusterAudio(ctx,master,settings,signal))
+    actors.flight=new module.FlightPilot(actors.root,settings,suit)
+    return {suit,toggle,show,dispose(){
+      if(suit.active){
+        // Keep raised floors and stepped roofs when grounded. In mid-air
+        // only the last take-off point is guaranteed to be walkable.
+        if(!g.p.grounded||g.p.gliding)g.travel(launch??g.p,launch?.yaw??g.p.yaw,true)
+        suit.reset()
+        input.clear()
+        look=false
+        rig.snap(g.p.yaw)
+        actors.hero.root.visible=true
+      }
+      actors.flight?.dispose()
+      actors.flight=undefined
+      input.suitInput=undefined
+      sound.setFlightAudio()
+      g.suit=undefined
+    }}
+  })
   const flight:FlightStudio=new FlightStudio(city,g,input)
   const panel:Panels=new Panels(g,map,{
     home,resume,clear:()=>{input.clear();loop.reset();look=false},
@@ -334,7 +371,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     const state=mode()
     if(life.open){life.command(name);events();return}
     if(name==='boost'){footKit.activate();return}
-    if(state==='game'&&g.suit.active&&(name==='life'||name==='selfie'))return
+    if(state==='game'&&g.suit?.active&&(name==='life'||name==='selfie'))return
     if(state==='game'&&rig.selfie&&!['photo','hideHud','full'].includes(name)){
       rig.endSelfie()
       if(name==='selfie'||name==='escape')return
@@ -446,7 +483,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='dance')g.emote()
     else if(name==='mount')g.toggleRide()
     else if(name==='interact')g.interact()
-    else if(name==='suit'&&state==='game')g.suit.toggle()
+    else if(name==='suit'&&state==='game')g.suit?.toggle()
     else if(name==='wings')g.toggleWings()
     else if(name==='wave'||name==='punch'||name==='kick')g.perform(name,rig.yaw)
     else if(name==='perspective'||name==='view0'||name==='view1'||name==='view2'){
@@ -525,7 +562,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(g.seminar.round)defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch)
     if(g.swim)swim.sync(g.swim,g.journal.swimBest)
     if(g.hoops)court.sync(g.hoops,g.journal.hoopsBest)
-    showSuit(g,playing&&!el('hud').hidden&&!el('hud').classList.contains('hud-off'))
+    armor.current?.show({p:g.p,suit:armor.current.suit,touch:input.touch},playing&&!el('hud').hidden&&!el('hud').classList.contains('hud-off'))
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
       el('hud').classList.toggle('chasing',g.heat>0)
@@ -582,7 +619,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     },
     update(step){
       if(rig.selfie&&!g.canGesture)rig.endSelfie()
-      const ctrl=input.sample();look=ctrl.look&&!g.suit.active
+      const ctrl=input.sample();look=ctrl.look&&!g.suit?.active
       ctrl.dash=footKit.update(step,g.p,rig.yaw,!ctrl.aim,Math.hypot(ctrl.x,ctrl.forward)>.04)
       if(g.seminar.round)defense.control(ctrl)
       g.tick(step,ctrl)

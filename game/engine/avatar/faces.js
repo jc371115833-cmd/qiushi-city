@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { bindComplexion, eyeSurface, skinDetail } from './complexion.js'
-import { makeScholarFace } from './scholarFace.js'
-import { prepareHazumi } from './hazumi.ts'
+import { makeScholarFace, prepareScholar } from './scholarFace.js'
 import { loadHair } from './hairCards.js'
 import { illustratedPart, traceFace } from './illustration.js'
 import { templates, heads } from '../../platform/identity.ts'
@@ -48,42 +47,60 @@ function lineMouth(geometry) {
   }
 }
 
-// Keep a single neutral atlas even if the studio opens while a campus loads.
-let loading
-export async function loadPortraits(illustrated = true) {
+// A classic player and the crowd only need the base atlas. The editor can
+// request the full library later without fetching the same mesh twice.
+let loading, neutralHeads, skinAtlas, fallbackPainting
+export async function loadPortraits(illustrated = true, family = 'library') {
   loading ??= preparePortraits().catch(error => {
     loading = undefined
     throw error
   })
-  // Only the three illustrated characters need the 26.9 MB source model.
-  // The editor can request it later, even after the neutral atlas is cached.
-  await Promise.all([loading, illustrated && prepareHazumi()])
+  const library=family==='library'
+  const details=library||family==='realistic'||family==='study'
+  const [,scholar]=await Promise.all([
+    loading,
+    illustrated && prepareScholar(),
+    (library||family==='classic') && loadHair(),
+    details && loadStudies(),
+    (library||family==='realistic') && (skinAtlas??=read('portrait-atlas.png')
+      .then(map=>{studyMap=map}).catch(()=>{skinAtlas=undefined})),
+  ])
+  // The painting is only used when the original layered faces cannot load.
+  if(illustrated&&!scholar){
+    await Promise.all([loadStudies(),fallbackPainting??=read('dawn.png')
+      .then(map=>{dawnMap=map}).catch(()=>{fallbackPainting=undefined})])
+  }
+}
+
+function loadStudies(){
+  return neutralHeads??=new GLTFLoader(manager).loadAsync(url('studies.glb')).then(({scene})=>{
+    for(const node of scene.children){
+      const p=node.geometry.attributes.position
+      taperNeck(p)
+      studies[Number(node.name.slice(5))]=p
+    }
+  }).catch(()=>{neutralHeads=undefined})
+}
+
+// Optional details cannot hold the campus loading manager open, or report
+// a missing eyebrow texture as a failed map.
+const manager = new T.LoadingManager()
+const loader = new T.TextureLoader(manager)
+async function read(name) {
+  const map = await loader.loadAsync(url(name))
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
 }
 
 async function preparePortraits() {
-  // Optional details cannot hold the campus loading manager open, or report
-  // a missing eyebrow texture as a failed map.
-  const manager = new T.LoadingManager()
-  const loader = new T.TextureLoader(manager)
-  const read = async (name) => {
-    const map = await loader.loadAsync(url(name))
-    map.colorSpace = T.SRGBColorSpace
-    map.anisotropy = 4
-    return map
-  }
-  const [{ scene }, iris, lash, skins, brows, heads, detail, painting] = await Promise.all([
+  const [{ scene }, iris, lash, skins, brows] = await Promise.all([
     new GLTFLoader(manager).loadAsync(url('heads.glb')),
     read('iris.jpg'),
     read('lashes.png'),
     Promise.all(faces.map((face) => read('skin-' + face.skin + '.jpg'))),
     Promise.all(faces.map((face) => read('brow' + face.brow + '.png'))),
-    new GLTFLoader(manager).loadAsync(url('studies.glb')).catch(() => null),
-    read('portrait-atlas.png').catch(() => null),
-    read('dawn.png').catch(() => null),
-    loadHair(),
   ])
-  dawnMap=painting
-  studyMap=detail
   const strands = (map) =>
     new T.MeshStandardMaterial({
       map,
@@ -160,12 +177,6 @@ async function preparePortraits() {
       return { name, geometry: mesh.geometry, material: [skin, eyes, brow, lashes][k] }
     })
   }
-  studies.length = 0
-  if (heads) for (const node of heads.scene.children) {
-    const p = node.geometry.attributes.position
-    taperNeck(p)
-    studies[Number(node.name.slice(5))] = p
-  }
 }
 
 function taperNeck(p) {
@@ -217,7 +228,9 @@ function study(part, profile) {
   const result = painted ? dawnSkin({...part,geometry},profile.template,tone,dawnMap) : profile.realistic
     ? studyMap ? portraitSkin({...part,geometry},profile.template,profile.base,tone,studyMap,profile.natural) : {...part,geometry}
     : illustratedPart({...part,geometry}, profile.base, tone, profile.template)
-  cache.set(source,result)
+  // Switching portraits can rebuild the player between the mesh and atlas
+  // downloads. Don't keep that temporary unpainted face after the atlas arrives.
+  if (!profile.realistic || studyMap) cache.set(source,result)
   return result
 }
 

@@ -1,7 +1,12 @@
 /* 角色工坊 */
 #welcome.q-edit{--frame:min(93vw,1380px);--pad:clamp(14px,2.15vw,38px);--muted:#59706f;--line:#dce5e1;background:linear-gradient(130deg,#eff2ea,#f7f6ef 50%,#e6eeea)}
 #welcome.q-edit .q-header{width:var(--frame);padding:max(8px,env(safe-area-inset-top)) 0 8px;margin-inline:auto;justify-content:flex-start;gap:18px}
-#welcome.q-edit .q-tools{display:none}
+#welcome.q-edit .q-tools:not(:has([data-workshop])){display:none}
+#welcome.q-edit .q-tools [data-workshop]{min-height:30px;padding:4px 9px}
+@media (max-width:540px){
+  #welcome.q-edit .q-header{gap:8px}
+  #welcome.q-edit .q-studio-label{display:none}
+}
 #welcome #q-model{margin-left:auto;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}
 #welcome #q-model:before{content:'';width:7px;height:7px;border-radius:50%;background:#288570}
 #welcome .q-studio-label{border-left:1px solid #bacac4;padding-left:18px;color:#496966;font-size:14px;font-weight:650;letter-spacing:.15em}
@@ -43,6 +48,7 @@
   #welcome .q-brand{font-size:13px;gap:6px;letter-spacing:.14em}
   #welcome .q-brand svg{width:22px;height:22px}
   #welcome.q-home .q-tools a span{display:none}
+  #welcome .q-tools [data-workshop] span{display:none}
   #welcome .q-footer{font-size:11px;letter-spacing:0;padding-bottom:max(17px,env(safe-area-inset-bottom))}
   #welcome .q-footer span{gap:4px}
   #welcome.q-landscape:before{background-position:62% 45%}
@@ -69,6 +75,10 @@
   #welcome .q-future a{flex-direction:column;gap:4px;align-items:center;padding:11px 0;font-size:13px}
   #welcome .q-future a svg:last-child{display:none}
   #welcome .q-note{font-size:12px;margin-top:16px}
+}
+@media (max-width:520px){
+  #welcome .q-tools>*{padding-inline:8px}
+  #welcome .q-tools :is(a,#q-settings) span{display:none}
 }
 @media (max-height:560px) and (orientation:landscape){
   #welcome{--edge:4vw}

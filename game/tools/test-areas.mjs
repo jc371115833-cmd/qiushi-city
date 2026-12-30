@@ -22,5 +22,5 @@ function run(dir){
   if(result.error)throw result.error
   if(result.status!==0)process.exit(result.status??1)
 }
-if(!id)run('tests')
+if(!id){run('tests');run('expansions')}
 for(const area of id?[byId(catalog,id)]:catalog.areas)run(area.dir+'/tests')

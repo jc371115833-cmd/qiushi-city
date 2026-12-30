@@ -9,7 +9,8 @@ export async function testCampusControls({browser,hosted:base},args=[]){
   const {areas}=readAreas()
   const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:844,height:390}})
   const at=s=>page.locator(s)
-  const errors=[]
+  const errors=[],requests=[]
+  page.on('request',r=>requests.push(r.url()))
   page.on('pageerror',e=>errors.push(e.message))
   const center=async locator=>{
     await locator.waitFor()
@@ -28,7 +29,18 @@ export async function testCampusControls({browser,hosted:base},args=[]){
       if(args.length&&!args.includes(id))continue
       console.log('Controls',id)
       await page.goto(base+path.slice(1)+'?travel='+id+'&anchor=gate',{waitUntil:'domcontentloaded'})
-      await at('#lx-entry[data-available=true]').waitFor({timeout:90000})
+      await at('#life-tracker').waitFor({timeout:90000})
+      assert.equal(await at('#lx-entry:visible').count(),0,'基础版不挂载机甲快捷栏')
+      const files=await page.evaluate(()=>{
+        const node=document.querySelector('#qiushi-modules')
+        const root=new URL(node.dataset.root,location.href)
+        return Object.values(JSON.parse(node.textContent)).flatMap(m=>m.files.map(f=>new URL(f.url,root).href))
+      })
+      await page.keyboard.press('8')
+      const prompt=at('dialog[data-workshop-panel][open]')
+      await prompt.locator('[data-action=dismiss]').tap()
+      await prompt.waitFor({state:'hidden'})
+      assert.deepEqual(requests.filter(url=>files.includes(url)),[],id+' 不自动取扩展文件')
       await page.keyboard.press('1')
       await view(0)
       await page.keyboard.press('c')

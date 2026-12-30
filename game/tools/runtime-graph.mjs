@@ -12,6 +12,15 @@ const rank=file=>layers.indexOf(file.split('/')[1])
 export function checkBoundary(file,target){
   // One read-only public catalogue. Never expose a whole area to a shared layer.
   if(file==='game/gameplay/campuses.ts'&&target==='game/areas.json')return
+  const expansion=/^game\/expansions\/([\w-]+)\//.exec(file)
+  const optional=/^game\/expansions\/([\w-]+)\//.exec(target)
+  if(optional){
+    if(expansion?.[1]===optional[1]&&!target.includes('/tests/'))return
+    const entry={'game/ui/workshop/flight.ts':'lingxiao','game/engine/avatar/hazumi.ts':'hazumi',
+      'game/engine/avatar/guests.ts':'characters'}[file]
+    if(entry===optional[1]&&/\/index(?:\.ts)?$/.test(target))return
+  }
+  if(expansion&&rank(target)>=0&&target.startsWith('game/'))return
   const level=rank(target)
   if(level>=0&&target.startsWith('game/')&&(areaOf(file)||level<=rank(file)))return
   const id=areaOf(file)

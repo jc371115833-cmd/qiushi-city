@@ -4,6 +4,8 @@
 
 从 `game/` 运行 `npm run test:browser -- --list` 查看当前组名。一次可选多个，例如 `npm run test:browser -- finder court`。完整名称由区域 ID 和组名组成，如 `yuquan:court`。省略前缀时选择默认区域玉泉，表中同一组可能覆盖多个问题。
 
+工坊专项 `node tests/workshop.mjs` 验证按需安装、取消与重试、存储、禁用、卸载和英文入口。键鼠机甲专项先从大厅安装合集和机甲，触控专项只安装机甲。
+
 七校自由漫游在 `game/` 运行 `node tests/campus-controls.mjs`，检查 C、眼睛按钮、3 临时镜头、F、0、触屏载具按钮位置、6 人像、9 校园生活、存点、步行道具、三种个人载具和驾驶切镜。运行 `node tests/lingxiao.mjs --touch` 检查穿甲、起飞、空中卸甲的固定位置，以及触屏蓄力和回穿。两项均可在末尾追加校区 ID 缩小范围。去掉 --touch 验证机甲键鼠操作，完整 npm run release 会在网页成品复查操控和机甲触屏。
 
 跨校操作另有[界面与取景专项](../how-to/testing.md#多校区变更)。`npm run test:interface` 和 `node tests/photo.mjs` 逐校运行，独立于下方的 `--all` 测试组。

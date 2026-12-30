@@ -21,7 +21,7 @@ import { photoStops } from './navigation.js'
 import { campusDay } from '../../../ui/roaming/day.js'
 import { buildCampus, metres } from './model.js'
 import { createFootKit } from '../../../ui/roaming/footKit.js'
-import { createRoamingFlight } from '../../../ui/roaming/flight.js'
+import { bindRoamingFlight } from '../../../ui/workshop/flight'
 import { buildGround, campusAirspace } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
@@ -295,10 +295,17 @@ async function start() {
     mode: () => player.view, portrait: () => !!player.portrait, stops: photoStops,
     profile, clear: freeze, notify,
   })
-  const flight = createRoamingFlight({
+  const flight = bindRoamingFlight({
     canvas, scene, walker, camera, mobile, active, notify, profile,
-    terrain: campusAirspace(model, ground, metres, land.kit.colliders),
-    available: () => player.view !== 2 && !player.portrait && !player.bike && !player.leap.airborne && !player.patrol.active,
+    landed(p) {
+      input.clear()
+      player.pilot(0, p.yaw)
+      player.freeze()
+      player.pitch = player.view === 1 ? 0 : -.096
+    },
+    terrain: () => campusAirspace(model, ground, metres, land.kit.colliders),
+    available: () => player.view !== 2 && !player.portrait && !player.bike && !player.leap.airborne && !player.patrol.active &&
+      !player.patrol.stopped && !player.attacking && !lake.show.active && !surveyor.active && !photo.active,
     prepare() {
       input.clear()
       player.freeze()
@@ -428,8 +435,8 @@ async function start() {
     update(step) {
       day.tick(step, false)
       const axes = input.read(step)
-      if (flight.step(step, elapsed, true, axes, axes.fast, player.yaw, player.pitch, player.view, player.distance)) {
-        player.pilot(step, flight.p.yaw)
+      if (flight.current?.step(step, elapsed, true, axes, axes.fast, player.yaw, player.pitch, player.view, player.distance)) {
+        player.pilot(step, flight.current.p.yaw)
       } else {
         axes.dash = kit.update(step, walker.root.position, player.yaw, true, Math.hypot(axes.x, axes.forward) > .04)
         player.tick(step, axes)

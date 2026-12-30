@@ -4,7 +4,9 @@ import {faces,portraitPath} from '../../engine/avatar/wardrobe.js'
 import {portraitDraft,type PlayerState,type Profile as Wardrobe} from '../../gameplay/profile'
 import type {SaveStatus} from '../../platform/storage'
 import {icon} from '../icons'
-import {guestStudents,hazumiPortrait,portraitOptions,students,naturalStudents} from '../portraitMenu'
+import {guestStudents,hazumiPortrait,portraitOptions,requestCharacter,students,naturalStudents} from '../portraitMenu'
+import {characterModule,visiblePortrait} from '../../engine/avatar/selection'
+import {isModuleEnabled,onModulesChanged} from '../../platform/workshop/access'
 import {builds} from '../../engine/avatar/physique'
 import {expressionPanel,expressionsMarkup} from './expressions'
 import {worldEnglish} from '../worldEnglish'
@@ -13,6 +15,7 @@ import './editor.css'
 const portable=import.meta.env.MODE==='portable'
 const workshopEnglish:Record<string,string>={
   '校园角色':'Students','整套角色':'Full outfits','选择角色风格':'Character style',
+  '创意工坊':'Workshop','已保留原造型，点击角色卡可前往创意工坊启用。':'Your saved look is preserved. Select the card to enable it in the Workshop.',
   '正在载入整套角色…':'Loading outfit…','模型载入失败，点选角色重试':'Could not load this model. Select the card to retry.',
   '随机切换整套角色':'Try another outfit','整套角色使用固定造型，切换到校园角色可捏脸换装。':'Full outfits are fixed. Select Students to edit a face or clothing.',
   ...Object.fromEntries(guestStudents.map(item=>[item.name,item.en])),
@@ -158,7 +161,7 @@ function layout(look:number,local:boolean,tr:Translate){
 export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number,save:(p:Profile)=>SaveStatus,look=3,cancel?:()=>void,english=false,previewProfile?:Profile){
   const saved=portraitDraft(opened,face)
   const initial=previewProfile??saved
-  const profile={...portable&&initial.guest!==undefined?naturalTemplate(initial.template??0):initial,name:saved.name}
+  const profile={...initial,name:saved.name}
   const tr=(text:string)=>english?workshopEnglish[text]??worldEnglish(text):text
   let actor:ReturnType<typeof import('./portrait').portrait>|undefined,closed=false
   const q=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!
@@ -179,6 +182,11 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
   let studentChoice=saved.guest===undefined?{...saved}:naturalTemplate(saved.template??0)
   let wasGuest=profile.guest!==undefined
   let draft={...profile},tab=0,pins=false,comparing=false
+  const blocked=()=>{
+    const id=characterModule(draft)
+    return !!id&&!isModuleEnabled(id)
+  }
+  const appearance=()=>visiblePortrait(comparing?profile:draft)!
   type Camera=typeof cameras[number][0]
   let view:Camera='front',faceView:Camera='front',light:typeof lights[number][0]='day'
   const zoomHint=tr(matchMedia('(pointer: coarse)').matches?'双指缩放':'滚轮缩放')
@@ -226,8 +234,8 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     const guest=draft.guest
     const state=guestStatus?.id===guest?guestStatus?.state:undefined
     const failed=guest!==undefined&&state==='error'
-    const waiting=guest!==undefined?state!=='ready':!!draft.natural&&ready===undefined&&preview.dataset.model!=='detailed'
-    confirm.disabled=!!draft.hazumi&&ready===undefined||guest!==undefined&&waiting
+    const waiting=!blocked()&&(guest!==undefined?state!=='ready':!!draft.natural&&ready===undefined&&preview.dataset.model!=='detailed')
+    confirm.disabled=blocked()||!!draft.hazumi&&ready!==true||guest!==undefined&&waiting
     preview.classList.toggle('q-waiting',waiting)
     if(waiting){
       const image=guest===undefined?naturalStudents[draft.template??0].image:guestStudents[guest].image
@@ -235,7 +243,7 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     }
     status.textContent=tr(failed?'模型载入失败，点选角色重试':guest!==undefined?'正在载入整套角色…':'正在准备 3D 角色…')
     stage.disabled=confirm.disabled||waiting||!preview.dataset.model
-    status.hidden=!stage.disabled
+    status.hidden=blocked()||!stage.disabled
   }
   stage.onclick=()=>{if(!comparing)actor?.stage()}
   q('#q-more-looks').onclick=()=>{
@@ -266,8 +274,8 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     q('#q-anime').hidden=guest
     q('#q-guests').hidden=!guest
     hazumi.setAttribute('aria-pressed',String(active))
-    hazumi.disabled=ready===false
-    hazumi.title=tr(ready===false?'羽澄需要网页版精细模型':'羽澄 · 纸鹤邮局')
+    hazumi.disabled=portable
+    hazumi.title=tr(portable?'羽澄需要网页版精细模型':'羽澄 · 纸鹤邮局')
     hazumi.setAttribute('aria-label',hazumi.title)
     pressed('template',active||!draft.anime?-1:draft.template??0)
     pressed('natural',!guest&&draft.natural?draft.template??0:-1)
@@ -279,12 +287,16 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     outfit.title=tr(label+'穿搭')
     pinControl.hidden=q('#q-parts').hidden=q('#q-more-looks').hidden=locked
     for(const field of root.querySelectorAll<HTMLElement>('.q-field'))field.hidden=locked
-    expressions(draft,ready===true)
+    expressions(draft,ready===true&&!blocked())
     q('.q-bases').hidden=locked
-    random.disabled=active&&!ready
+    random.disabled=active&&(!ready||blocked())||guest&&!guestStudents.some(item=>item.guest!==draft.guest&&isModuleEnabled(item.module))
     random.title=tr(active?'随机切换表情':guest?'随机切换整套角色':'随机生成一套造型')
     notice.hidden=!guest&&(!active||ready===true)
     notice.textContent=tr(guest?'整套角色使用固定造型，切换到校园角色可捏脸换装。':ready===false?'羽澄暂未载入，当前以书宁代替。可刷新重试或选择其他角色。':'正在加载羽澄的造型与表情…')
+    if(blocked()){
+      notice.hidden=false
+      notice.textContent=tr(portable?'羽澄需要网页版精细模型':'已保留原造型，点击角色卡可前往创意工坊启用。')
+    }
     loading()
   }
   function sync(){
@@ -300,7 +312,7 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     for(const k of measures)updateSlider(k)
     if(cancel)bar.textContent=draft.original&&opened.portrait?.base===draft.base&&!opened.portrait.original?
       tr('已预览基础脸型，保存后清除自定义造型。'):''
-    if(!comparing)actor?.change(draft)
+    if(!comparing)actor?.change(appearance())
     const guest=draft.guest!==undefined
     if(guest!==wasGuest){
       wasGuest=guest
@@ -384,11 +396,14 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     sync();finish()
   }
   for(const btn of all('[data-guest]'))btn.onclick=()=>{
-    draft=guestTemplate(Number(btn.dataset.guest))
+    const id=Number(btn.dataset.guest)
+    if(!requestCharacter(guestStudents[id].module))return
+    draft=guestTemplate(id)
     sync();finish()
   }
   hazumi.onclick=()=>{
-    if(draft.hazumi)return
+    if(!requestCharacter('hazumi')||draft.hazumi)return
+    ready=undefined
     draft=opened.portrait?.hazumi?{...opened.portrait}:hazumiTemplate()
     sync();finish()
   }
@@ -421,7 +436,9 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
   }
   random.onclick=()=>{
     if(draft.guest!==undefined){
-      draft=guestTemplate((draft.guest+1+pick(guestStudents.length-1))%guestStudents.length)
+      const choices=guestStudents.filter(item=>item.guest!==draft.guest&&isModuleEnabled(item.module))
+      if(!choices.length)return
+      draft=guestTemplate(choices[pick(choices.length)].guest)
       sync();finish()
       return
     }
@@ -463,7 +480,7 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     comparing=show
     compare.setAttribute('aria-pressed',String(show))
     points.hidden=show
-    actor?.change(show?profile:draft);hint()
+    actor?.change(appearance());hint()
   }
   compare.onpointerdown=e=>{if(e.button===0){compare.setPointerCapture(e.pointerId);original(true)}}
   compare.onpointerup=compare.onpointercancel=compare.onlostpointercapture=compare.onblur=()=>original(false)
@@ -471,7 +488,7 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
   compare.onkeyup=()=>original(false)
   window.addEventListener('blur',()=>original(false),{signal:listeners.signal})
   const submit=()=>{
-    if(confirm.disabled)return
+    if(confirm.disabled||blocked())return
     const result=save({...draft,name:displayName(name.value)||tr('新同学')})
     if(result==='changed')bar.textContent=tr('另一页已改过角色，请刷新后再编辑。')
   }
@@ -479,12 +496,23 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     if(e.key==='Enter'&&!e.repeat&&!e.isComposing){e.preventDefault();submit()}
   }
   confirm.onclick=submit
-  showTab(0);sync();finish();markView(profile.guest!==undefined?'full':profile.template===undefined?'front':'art');lighting('day')
+  function modulesChanged(){
+    for(const btn of [hazumi,...all('[data-guest]')]){
+      const id=btn===hazumi?'hazumi':guestStudents[Number(btn.dataset.guest)].module
+      if(!portable&&!isModuleEnabled(id))btn.dataset.optional=tr('创意工坊')
+      else delete btn.dataset.optional
+    }
+    if(blocked()){guestStatus=undefined;ready=undefined}
+    sync()
+  }
+  const stopModules=onModulesChanged(modulesChanged)
+  showTab(0);modulesChanged();finish();markView(profile.guest!==undefined?'full':profile.template===undefined?'front':'art');lighting('day')
   void import('./portrait').then(({portrait})=>{
     if(closed)return
-    actor=portrait(q<HTMLCanvasElement>('#q-figure'),comparing?profile:draft,look,points,{
-      edit,finish,tr,label:k=>tr(measurements[k]),view:markView,model:detailed=>{
+    actor=portrait(q<HTMLCanvasElement>('#q-figure'),appearance(),look,points,{
+      edit,finish,tr,label:k=>tr(measurements[k]),view:markView,model:(detailed,character)=>{
         preview.dataset.model=detailed?'detailed':'light'
+        preview.dataset.character=character??'base'
         loading()
       },
       guest:(id,state)=>{
@@ -507,7 +535,7 @@ export function studio(root:HTMLElement,opened:Readonly<PlayerState>,face:number
     if(model)model.textContent=tr('预览不可用')
     status.textContent=tr('3D 预览未能启动。请检查 WebGL 2 或刷新重试。')
   })
-  return ()=>{closed=true;listeners.abort();actor?.destroy()}
+  return ()=>{closed=true;stopModules();listeners.abort();actor?.destroy()}
 }
 
 /** Keep the handbook modal underneath so Esc and cancellation return to
