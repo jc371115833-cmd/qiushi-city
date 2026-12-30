@@ -251,11 +251,15 @@ export class Batch {
   }
 }
 
-// All markings are fictional and share one texture. No photographs or remote fonts.
-let decal: T.MeshStandardMaterial | undefined
-function decalMaterial() {
-  if (decal) return decal
-  decal = new T.MeshStandardMaterial({ alphaTest: .42, roughness: .58 })
+// One atlas per set of fictional markings. A campus can override its own
+// route names without changing bikes created for another campus.
+const campusSigns = { plate: '求是  038', line: '校 园 专 线', basket: '求 是' }
+const atlases = new WeakMap<typeof campusSigns, T.MeshStandardMaterial>()
+function decalMaterial(signs: typeof campusSigns) {
+  const cached = atlases.get(signs)
+  if (cached) return cached
+  const decal = new T.MeshStandardMaterial({ alphaTest: .42, roughness: .58 })
+  atlases.set(signs, decal)
   if (typeof document === 'undefined') { decal.visible = false; return decal }
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
@@ -278,9 +282,9 @@ function decalMaterial() {
     ctx.fillText(s, x + 256, y + 70, 480)
   }
   text(0, '浙Ｕ·１８９７', '#fff', '#18499c')
-  text(1, '玉泉  038', '#20363c', '#7ce5ae', 87)
+  text(1, signs.plate, '#20363c', '#7ce5ae', 87)
   text(2, '校 园 接 驳 车', '#164b80', '', 89)
-  text(3, '玉泉  ·  紫金港', '#ffd469', '#0c1c28', 76)
+  text(3, signs.line, '#ffd469', '#0c1c28', 76)
   text(4, '校 园 巡 查', '#fff', '#144c77', 88)
   text(5, '求是速递', '#123e68', '', 106, true)
   text(6, 'QIUSHI EXPRESS', '#fff', '', 75, true)
@@ -292,7 +296,7 @@ function decalMaterial() {
   text(12, '小白 · 011', '#1f394f', '#f2f6f5', 82)
   text(13, '校 园 巡 查', '#ffdd72', '#0d2637', 86)
   text(14, '求是  012', '#223938', '#c3edb2', 83)
-  text(15, '玉 泉', '#fff', '', 108)
+  text(15, signs.basket, '#fff', '', 108)
   decal.map = new T.CanvasTexture(canvas)
   decal.map.colorSpace = T.SRGBColorSpace
   decal.map.anisotropy = 4
@@ -334,7 +338,7 @@ export class Rig {
     return part
   }
 
-  finish() {
+  finish(signs = campusSigns) {
     for (const part of this.subs) {
       if (part.root.name !== 'arch' && part.root.name !== 'mudguard') continue
       part.root.updateMatrix()
@@ -353,9 +357,9 @@ export class Rig {
     attach(this.tail, lens, 'tail', false)
     attach(this.beaconA, lampMaterials.beacon, 'amberA', false)
     attach(this.beaconB, lampMaterials.beaconDim, 'amberB', false)
-    if (this.decals.count) attach(this.decals, decalMaterial(), 'decals', false)
+    if (this.decals.count) attach(this.decals, decalMaterial(signs), 'decals', false)
     for (const child of this.subs) {
-      if (child.root.name !== 'arch' && child.root.name !== 'mudguard') this.root.add(child.finish())
+      if (child.root.name !== 'arch' && child.root.name !== 'mudguard') this.root.add(child.finish(signs))
     }
     return this.root
   }

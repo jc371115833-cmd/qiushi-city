@@ -7,6 +7,8 @@ import { showDirections } from '../hud/directions'
 import { drawingContext } from '../../platform/drawing'
 import { icon } from '../icons'
 import { $, notify } from '../roaming/widgets.js'
+import { rideId, rideSymbol } from '../roaming/ride.js'
+import { personalName } from '../../engine/physics/wheels.ts'
 import { atlasView } from './atlas'
 import { separatePins } from './chart.js'
 import { MapDirectory, searchRows, searchTopics, vehicleTerms } from './directory'
@@ -179,12 +181,12 @@ function symbol(name) {
 
 function fleetRow(v, index, campus) {
   const status = v.body.driven ? '驾驶中' : v.body.fallen ? '已倒地' :
-    v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+    v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? personalName(rideId(v)) : '停放'
   return {
     section: 'fleet', index, at: v.position, name: campus.vehicleName?.(v) ?? v.name,
     hint: campus.translate?.(status) ?? status, status,
-    symbol: v.bike ? 'bike' : 'car', model: v.drawExotic ? v.type : undefined,
-    terms: [vehicleTerms(v.bike, v.type), v.name, v.en].join(' '),
+    symbol: rideSymbol(v), model: v.drawExotic ? v.type : undefined,
+    terms: [vehicleTerms(v.bike, rideId(v)), v.name, v.en].join(' '),
   }
 }
 

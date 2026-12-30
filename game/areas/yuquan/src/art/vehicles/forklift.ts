@@ -1,4 +1,4 @@
-import {type Rig,type Batch,PI,TAU,sides,black,tire,trim,chrome,alloy,white,amber,red,shade} from './vehiclesGeometry'
+import {type Rig,type Batch,PI,TAU,sides,black,tire,trim,chrome,alloy,white,amber,red,shade} from '../../../../../engine/vehicles/vehiclesGeometry'
 import {steering} from './vehiclesUtility'
 
 function wheels(rig:Rig,s:number,rear:boolean){

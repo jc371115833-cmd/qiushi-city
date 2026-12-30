@@ -1,4 +1,4 @@
-import { Rig, type Batch, alloy, amber, black, chrome, cream, glass, red, sides, tire, trim, white } from './vehiclesGeometry'
+import { Rig, type Batch, alloy, amber, black, chrome, cream, glass, red, sides, tire, trim, white } from '../../../../../engine/vehicles/vehiclesGeometry'
 import { distantFork } from './forklift'
 import type { RideKind } from '../../simulation/vehicleSpecs'
 

@@ -76,8 +76,8 @@ export function hud(book, player, nextAction, toolbar, action) {
     })
     text(score, String(book.best.reduce((a, b) => a + b, 0)))
     text($('#place'), nearest(player).short)
-    const { dialogue, vehicle } = nextAction()
-    const html = interactionMarkup(dialogue, vehicle, 'check', 'bike')
+    const { dialogue, vehicle, board } = nextAction()
+    const html = interactionMarkup(dialogue, vehicle, 'check', board ? 'board' : 'bike')
     if (html !== previous) {
       previous = html
       context.hidden = !html
@@ -100,7 +100,13 @@ export function hud(book, player, nextAction, toolbar, action) {
       text(speed, Math.round(Math.abs(bike.speed) * 3.6).toString())
       text(gear, cycleGear(bike))
       gear.hidden = !gear.textContent
-      brake.classList.toggle('applied', !!bike.brake)
+      const label = board ? '起跳' : '刹车'
+      if (brake.dataset.label !== label) {
+        brake.dataset.label = label
+        brake.innerHTML = icon(board ? 'jump' : 'brake') + '<span>' + label + '</span><kbd>空格</kbd>'
+        brake.title = label + '（空格）'
+      }
+      brake.classList.toggle('applied', board ? !!bike.cycle?.lift : !!bike.brake)
     }
     social.hidden = !!player.bike || aerial
     gestures(!social.hidden)

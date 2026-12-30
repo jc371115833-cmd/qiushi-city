@@ -157,6 +157,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     },
     mount() {
       if (p.bike) {
+        if (p.bike.cycle?.lift) return notify('请等长板落地再下板')
         const foot = cycles.exit(p.bike)
         if (!foot) { notify('请在开阔处停稳再下车'); return }
         p.bike = null
@@ -167,7 +168,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         return
       }
       const bike = p.nearBike()
-      if (!bike || !cycles.enter(bike)) { notify('靠近单车，或在地图中选择「找车」'); return }
+      if (!bike || !cycles.enter(bike)) { notify('靠近载具，或在地图中选择「找车」'); return }
       const destination = p.goal?.bike === bike ? null : p.goal
       p.stop()
       p.bike = bike
@@ -176,8 +177,9 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       pos.copy(bike.position)
       Object.assign(p, localPoint(pos))
       p.guide(destination)
-      profile.ride('bike')
-      notify('前后骑行 · 左右转向 · 空格刹车 · 桥面请步行')
+      profile.ride(bike.kind)
+      notify(bike.kind === 'board' ? '前后滑行 · 左右转向 · 空格起跳 · 桥面请步行'
+        : '前后骑行 · 左右转向 · 空格刹车 · 桥面请步行')
     },
     lamp() {
       if (p.bike || leap.airborne) return -1

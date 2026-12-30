@@ -13,7 +13,7 @@
 | 启动、输入和退出 | [index.html](index.html) → [main.ts](src/main.ts)，先看 `launch`、`begin`、`start`、`act`、`loop.start`、`paint` 和 `checkpoint`。[本区输入](src/client/input.ts)读取[共用键位](../../engine/controls.ts)。`?inspect` 只在本地开发时开放 |
 | 七校界面与本地面板 | [标题与起点](../../ui/menu/home.ts)、[快捷栏](../../ui/hud/toolbar.ts)由七校共用。玉泉的[页面结构](src/ui/templates.ts)、[状态栏](src/ui/hud.ts)、[面板](src/ui/panels.ts)接入本校地图、委托、叫车和足迹 |
 | 角色与跨校旅行 | [角色与旅行菜单](../../ui/world.ts)、[目的地与离校检查](../../gameplay/travel.ts)、[人物与动作](src/art/actors.ts)、[模型切换](src/art/people/playerVisual.ts)。[角色素材](../../assets/character/CREDITS.md)按需加载，流畅画质和单文件版用轻量人物 |
-| 委托、车辆和结算 | [game.ts](src/game.ts) 组织[活动](src/activities/)和[模拟](src/simulation/)，[内容表](src/content.ts)定义委托与载具 |
+| 委托、车辆和结算 | [game.ts](src/game.ts) 组织[活动](src/activities/)和[模拟](src/simulation/)，[内容表](src/content.ts)定义委托与载具。[本区车辆](src/art/vehicles/vehicles.ts)保留玉泉标牌、车灯和远景，车体[几何工具](../../engine/vehicles/vehiclesGeometry.ts)与[自行车、电驴、长板](../../engine/vehicles/vehiclesCycles.ts)供各校区复用 |
 | 建筑、坡道和导航 | [世界规则](src/world/)给[模型](src/art/)和[路线](src/navigation/)提供尺寸与高度。先改共同依据，再核对镜头、碰撞和模型 |
 | 发布 | [数据库导出](tools/database.ts)、[统计名称](tools/labels.ts)、[成品验收](tools/release.mjs)。保留[共用字体与许可](../../assets/fonts/)，浏览器通用能力见 [platform](../../platform/) |
 

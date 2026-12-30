@@ -1,4 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { crank, handlebar } from '../vehicles/cycleFit.ts'
 
 // Bike and kayak targets are expressed in the rider's frame (+Z forward).
 // Both overlays run after the walk mixer and restore the original pose.
@@ -103,35 +104,37 @@ export function createCyclist(root) {
   const target = new Vector3(),
     hint = new Vector3(),
     side = new Vector3()
-  function foot(s, suffix, phase) {
-    const c = Math.cos(phase) * s,
-      t = Math.sin(phase) * s
-    const tilt = 0.155 * c + 0.085 * t
+  // Aim the ball of the shoe at the support point. A board rider's feet
+  // turn across the deck while the cyclist flexes an ankle on each stroke.
+  function foot(s, suffix, x, y, z, yaw, tilt) {
+    const c = Math.cos(yaw), t = Math.sin(yaw)
     const ankle = bones.get('foot' + suffix)
-    // The ball of the shoe stays over the axle as the heel lifts.
-    target.set(0.163 * s, 0.325 - 0.172 * c + 0.09 + 0.128 * tilt, -0.084 - 0.172 * t - 0.128 + 0.072 * tilt)
+    const offset = 0.128 - 0.072 * tilt
+    target.set(x - offset * t, y + 0.093 + 0.161 * tilt, z - offset * c)
     reach(
       bones.get('thigh' + suffix),
       bones.get('calf' + suffix),
       ankle,
       target,
-      hint.set(0.165 * s, 0, 1),
-      side.set(-1, 0, 0),
+      hint.set(t + 0.165 * s * c, 0, c - 0.165 * s * t),
+      side.set(-c, 0, t),
     )
+    const toe = Math.cos(0.42 + tilt)
     aim(
       ankle,
-      hint.set(0.028 * s, -Math.sin(0.42 + tilt), Math.cos(0.42 + tilt)),
-      side.set(-0.96, -0.263 * s, -0.08 * s),
+      hint.set(0.028 * s * c + toe * t, -Math.sin(0.42 + tilt), toe * c - 0.028 * s * t),
+      side.set(-0.96 * c - 0.08 * s * t, -0.263 * s, 0.96 * t - 0.08 * s * c),
     )
-    aim(bones.get('toe' + suffix), hint.set(0.03 * s, -0.05 - tilt, 1), side.set(-0.364, -0.931 * s, 0))
+    aim(bones.get('toe' + suffix), hint.set(t + 0.03 * s * c, -0.05 - tilt, c - 0.03 * s * t),
+      side.set(-0.364 * c, -0.931 * s, 0.364 * t))
   }
 
-  function grip(s, suffix, steer) {
+  function grip(s, suffix, steer, bar) {
     const c = Math.cos(steer),
       t = Math.sin(steer)
     const hand = bones.get('hand' + suffix)
-    // Pivot at the front axle. Keep the wrist slightly behind and above the grip.
-    target.set(0.285 * s * c - 0.208 * t, 1.115, 0.55 - 0.208 * c - 0.285 * s * t)
+    const x = s * bar.gripX, z = bar.gripZ - 0.072
+    target.set(x * c + z * t, bar.gripY + 0.04, bar.pivot + z * c - x * t)
     reach(
       bones.get('upperarm' + suffix),
       bones.get('forearm' + suffix),
@@ -144,9 +147,51 @@ export function createCyclist(root) {
     grasp(s, suffix)
   }
 
-  function apply(phase, steer) {
+  function pedal(s, suffix, phase) {
+    const c = Math.cos(phase) * s, t = Math.sin(phase) * s
+    foot(s, suffix, crank.pedalX * s, crank.y - crank.radius * c, crank.z - crank.radius * t, 0, 0.155 * c + 0.085 * t)
+  }
+
+  function scooter(steer) {
+    start(0, 0.898, -0.195)
+    torso('hips', 0.1, 0, 0)
+    torso('spine', 0.19, 0.15 * steer, 0)
+    torso('spine1', 0.25, 0.25 * steer, 0)
+    torso('chest', 0.32, 0.44 * steer, 0.06 * steer)
+    torso('neck', 0.2, 0.63 * steer, 0)
+    torso('head', 0.05, 0.8 * steer, 0)
+    foot(1, '_L', 0.106, 0.306, 0.215, 0.06, 0)
+    foot(-1, '_R', -0.106, 0.306, 0.215, -0.06, 0)
+    grip(1, '_L', steer, handlebar.scooter)
+    grip(-1, '_R', steer, handlebar.scooter)
+  }
+
+  function board(steer) {
+    // Regular stance, left foot toward the nose. Turn the shoulders back
+    // toward the road and use the arms to balance through the carve.
+    const bank = -0.34 * steer
+    start(0.045 * steer, 0.937 - 0.045 * Math.abs(steer), -0.008)
+    torso('hips', 0.18, -1.22, bank)
+    torso('spine', 0.21, -1.02, bank)
+    torso('spine1', 0.23, -0.88, bank)
+    torso('chest', 0.21, -0.76, bank)
+    torso('neck', 0.13, -0.36, 0.5 * bank)
+    torso('head', 0.07, 0.55 * steer, 0.24 * bank)
+    foot(1, '_L', -0.036, 0.097, 0.238, -0.95, 0)
+    foot(-1, '_R', -0.045, 0.097, -0.23, -1.52, 0)
+    for (const s of [-1, 1]) {
+      const suffix = s > 0 ? '_L' : '_R'
+      aim(bones.get('upperarm' + suffix), hint.set(0.58 * s, -0.72 + s * bank, 0.56 * s), side.set(-1, 0, 0))
+      aim(bones.get('forearm' + suffix), hint.set(0.5 * s - 0.21, -0.62 + s * bank, 0.53 * s + 0.2), side.set(-1, 0, 0))
+      aim(bones.get('hand' + suffix), hint.set(0.39 * s - 0.14, -0.46, 0.48 * s), side.set(0, 1, 0))
+    }
+  }
+
+  function apply(phase, steer, kind = 'bike') {
+    if (kind === 'scooter') return scooter(steer)
+    if (kind === 'board') return board(steer)
     const sway = Math.sin(phase) * 0.023
-    start(sway * 0.22, 1.058 - 0.003 * Math.cos(2 * phase), -0.242)
+    start(sway * 0.22, 1.004 - 0.003 * Math.cos(2 * phase), -0.242)
     if (bag) bag.position.y -= 0.012
     torso('hips', 0.2, sway, 0.5 * sway)
     const lean = 0.38 * Math.abs(steer)
@@ -155,10 +200,10 @@ export function createCyclist(root) {
     torso('chest', 0.58 + lean, 0.41 * steer, 1.25 * sway + 0.09 * steer)
     torso('neck', 0.33 + lean * 0.4, 0.63 * steer, 0.78 * sway)
     torso('head', 0.094, 0.8 * steer, 0.3 * sway)
-    foot(1, '_L', phase)
-    foot(-1, '_R', phase)
-    grip(1, '_L', steer)
-    grip(-1, '_R', steer)
+    pedal(1, '_L', phase)
+    pedal(-1, '_R', phase)
+    grip(1, '_L', steer, handlebar.bike)
+    grip(-1, '_R', steer, handlebar.bike)
   }
   return { reset, apply }
 }

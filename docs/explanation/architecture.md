@@ -42,6 +42,7 @@
 | --- | --- |
 | 进入、暂停、查按键 | [标题](../../game/ui/menu/home.ts)、[暂停](../../game/ui/pause.ts)、[指南](../../game/ui/guide.ts)、[快捷栏](../../game/ui/hud/toolbar.ts)读取当前键位方案。义乌提供双语选角和[英文手册](../../game/ui/worldEnglish.ts)，之江提供观光车与放映说明 |
 | 移动、骑行、切换面板 | [摇杆](../../game/engine/controls/pointer.ts)处理移动和转向，[地图手势](../../game/ui/map/gesture.ts)处理拖动和缩放。之江和海宁共用[骑行仪表](../../game/ui/hud/cycle.ts)。切面板时释放触点与按键 |
+| 单车、电动车与长板 | [车轮和参数](../../game/engine/physics/wheels.ts)、[车架](../../game/engine/vehicles/personal.ts)和[骑姿](../../game/engine/avatar/cycling.js)共享。玉泉保留叫车与腾空特技，其余校区按可用车位分配车型。识别车型读取 kind，bike 布尔值仅区分小型载具与汽车的通行规则 |
 | 角色与步态 | [学生骨架](../../game/engine/avatar/studentModel.ts)只加载一次，每人单独克隆。精细玩家的 [步态](../../game/engine/avatar/walker.js)按实际米速更新，短暂停步时落脚。玉泉保留轻量人物和手持道具姿态，近处优先分配精细角色 |
 | 打招呼、挥拳与飞踢 | [动作判定](../../game/gameplay/interaction.ts)统一时间、米制距离与朝向。校区提供行人和遮挡查询，每帧依次计时、按本地碰撞移动、结算。离开步行状态时取消动作。[动作按钮](../../game/ui/hud/gestures.ts)读取同一份按键表 |
 | 查地点、预览与快旅 | [地图外框](../../game/ui/map/atlas.ts)、[坐标变换](../../game/ui/map/surface.ts)、[目录](../../game/ui/map/directory.ts)、[雷达](../../game/ui/map/radar.ts)和[图钉](../../game/ui/map/markers.ts)共享。四区使用[漫游地图](../../game/ui/map/roaming.js)，[玉泉](../../game/areas/yuquan/src/ui/map/map.ts)、[之江](../../game/areas/zhijiang/src/atlas.ts)和[海宁](../../game/areas/haining/src/map.js)各自适配楼层与地形。预览地点与确认快旅分开，参考点不能快旅 |

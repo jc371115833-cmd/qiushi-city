@@ -340,11 +340,12 @@
 #special {
   gap: 8px;
   margin: 18px 0;
+  flex-wrap: wrap;
 }
 #special button {
   border: 1px solid var(--qs-line);
   border-radius: 12px;
-  flex: 1;
+  flex: 1 0 auto;
   gap: 6px;
   font-size: 13px;
   padding: 10px 4px;
@@ -448,6 +449,8 @@
   #choose p { margin-top: 6px }
 }
 @container picker (max-width: 960px) {
+  #special { gap: 4px }
+  #special svg { display: none }
   #choose {
     padding: 19px 20px 15px;
   }

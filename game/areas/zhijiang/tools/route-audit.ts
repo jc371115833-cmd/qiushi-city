@@ -32,4 +32,4 @@ for(const bike of [false,true]){
   console.log('之江'+(bike?'骑行':'步行')+'路线通过 '+count+' 条')
 }
 console.log('之江通过 | 车道 '+roads.length+' · 步道 '+walks.length+' · 快旅 '+places.length+
-  ' · 入口 '+rooms.length+' · 单车 '+rentals.length+' · 上山路标 '+(race.length-1))
+  ' · 入口 '+rooms.length+' · 骑行车位 '+rentals.length+' · 上山路标 '+(race.length-1))

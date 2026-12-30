@@ -1,9 +1,34 @@
 // Dynamics extracted from Yuquan. All velocities are in m/s and headings use +X, −Z.
+import {jumpRise, WALK} from './walking'
+
 const {abs, min, sin, cos} = Math
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const ease = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt))
 
 export const BICYCLE = { top: 10.7, power: 6.8, reverse: 3, turn: 2.74, grip: 11, mass: 0.72 } as const
+
+export const SCOOTER = { top: 16.1, power: 9.5, reverse: 4.6, turn: 2.26, grip: 8.4, mass: 1 } as const
+export const BOARD = { top: 12.4, power: 7.6, reverse: 3.8, turn: 2.98, grip: 7.4, mass: .61 } as const
+export const PERSONAL_RANGE = 3.8
+export const BOARD_IMPULSE = 5.65
+const fleet = ['bike', 'scooter', 'board'] as const
+export type PersonalKind = typeof fleet[number]
+export const personalKind = (index: number): PersonalKind => fleet[index % fleet.length]
+const specs = { bike: BICYCLE, scooter: SCOOTER, board: BOARD }
+const names = { bike: '单车', scooter: '小电驴', board: '长板' }
+export const personalName = (kind: PersonalKind) => names[kind]
+export const personalSpec = (kind: PersonalKind) => specs[kind]
+
+// The player and the deck share one arc above the local road surface.
+// A held brake is a single takeoff, including across low-frame-rate landings.
+export function boardLift(state: { lift?: number, vertical?: number, heldJump?: boolean }, brake: boolean, dt: number) {
+  let v = state.vertical ?? 0
+  if (!state.lift && brake && !state.heldJump) v = BOARD_IMPULSE
+  state.heldJump = brake
+  state.lift = Math.max(0, (state.lift ?? 0) + jumpRise(v, dt))
+  state.vertical = state.lift ? v - WALK.gravity * dt : 0
+  return state.lift
+}
 
 interface Model { top: number, power: number, reverse: number, turn: number, grip: number }
 export interface WheelState {

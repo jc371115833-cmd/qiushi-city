@@ -1,4 +1,5 @@
-import {matches,type MapRow,type Section} from '../../../ui/map/directory'
+import {matches,vehicleTerms,type MapRow,type Section} from '../../../ui/map/directory'
+import {personalName} from '../../../engine/physics/wheels'
 import {byId,collection,dist,entrance,places,rooms,serviceFloors,type Destination,type Place} from './campus'
 import type {Game} from './game'
 import {route} from './route'
@@ -79,11 +80,12 @@ export function mountainDirectory(game:Game){
   function list(section:Section,theme?:Theme):MapRow[]{
     if(section==='fleet'){
       const nearby:MapRow[]=game.bikes.map((at,index)=>({
-        section,index,at,name:'单车 '+label(index),symbol:'bike',model:'bike',status:'单车',
-        hint:game.riding===index?'骑行中':'可导航到车旁或直接骑上',terms:'自行车 找车',
+        section,index,at,name:personalName(at.kind)+' '+label(index),symbol:at.kind==='board'?'board':'bike',
+        model:at.kind,status:personalName(at.kind),terms:vehicleTerms(true,at.kind),
+        hint:game.riding===index?'骑行中':at.kind==='board'?'可直接上板 · 空格起跳':'可导航到车旁或直接骑上',
       }))
       nearby.sort((a,b)=>dist(a.at,game)-dist(b.at,game))
-      if(!game.onBike)nearby[0].hint='距离最近 · 可直接骑上'
+      if(!game.onBike)nearby[0].hint=nearby[0].model==='board'?'距离最近 · 可直接上板':'距离最近 · 可直接骑上'
       const shuttle:MapRow={section,index:-1,at:byId('gate'),name:'山路观光车',symbol:'car',model:'bus',
         hint:game.tour?'从正门重新乘坐':'从正门出发 · 自动游览',terms:'巴士 校车 情人桥'}
       nearby.splice(1,0,shuttle)

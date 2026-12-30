@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {makeBicycle} from './bicycle'
+import {makePersonal} from '../../../engine/vehicles/personal'
+import {wheelRadius} from '../../../engine/vehicles/cycleFit'
 import {rider} from './cycling.js'
 import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
@@ -22,10 +23,10 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     root.traverse(o=>{if(o instanceof T.SkinnedMesh)o.frustumCulled=false})
     return root
   }
-  const model=student()
-  const bicycle=makeBicycle()
-  const cycles=g.bikes.map(()=>bicycle.parked.clone())
-  scene.add(...cycles,bicycle.root)
+  const body=student(),model=new T.Group()
+  model.add(body)
+  const cycles=g.bikes.map(b=>makePersonal(b.kind))
+  scene.add(...cycles.map(c=>c.root))
   const crowd=Array.from({length:crowdSize},(_,i)=>{
     const proportion=.92+i*.035,root=student(proportion)
     dress(root,[1,6,3,2][i],{npc:true,face:i,gear:i===1?'cap':'bag'})
@@ -66,11 +67,11 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       updatePortrait(root,dt,here||meet)
     }
   }
-  const mixer=new T.AnimationMixer(model)
+  const mixer=new T.AnimationMixer(body)
   const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
   const walk=motion('walk'),idle=motion('idle'),run=motion('run')
-  const rig=rider(model),leap=createJumpPose(model),gesture=createGesture(model)
-  const gait=createGait(),left=footPlant(model,'_L'),right=footPlant(model,'_R')
+  const rig=rider(model),leap=createJumpPose(body),gesture=createGesture(model)
+  const gait=createGait(),left=footPlant(body,'_L'),right=footPlant(body,'_R')
   function resetPose(){
     rig.reset();gesture.reset();left.restore();right.restore();leap.reset()
   }
@@ -96,17 +97,15 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   }
   function animate(dt:number,hide:boolean,firstPerson:boolean,cart?:T.Group){
     const {motion,running,phase}=gait.step(g.inVehicle?0:Math.abs(g.speed),dt)
-    cycles.forEach((cycle,i)=>{
-      cycle.visible=g.riding!==i
-      if(cycle.visible)orient(cycle,g.bikes[i],g.bikes[i].yaw)
+    const crank=g.rolled*1.28
+    cycles.forEach(({root,update},i)=>{
+      const bike=g.bikes[i]
+      if(g.riding!==i){orient(root,bike,bike.yaw);return}
+      orient(root,g,g.facing)
+      root.position.y+=g.lift
+      root.rotation.z=g.cycle.lean
+      update(g.rolled/wheelRadius[bike.kind],g.steer,crank)
     })
-    let crank=0
-    bicycle.root.visible=g.onBike
-    if(g.onBike){
-      orient(bicycle.root,g,g.facing)
-      bicycle.root.rotation.z=g.cycle.lean
-      crank=bicycle.pose(g.rolled,g.steer)
-    }
     let n=0
     const pedestrian=(x:number,y:number,z:number,yaw:number,distance:number,phase?:number,
       action?:{kind:'wave'|'hit',time:number})=>{
@@ -135,7 +134,8 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     for(;n<crowd.length;n++)crowd[n].root.visible=false
     model.visible=!hide
     const action=g.interaction.action
-    const hands=firstPerson&&!!action,feet=hands&&action?.kind==='kick'
+    const riding=g.onBike&&Math.cos(g.facing-g.yaw)>.78
+    const hands=firstPerson&&(!!action||riding),feet=hands&&(action?.kind==='kick'||g.rideKind==='board')
     if(hands)sleeves??=firstPersonLimbs(model,scene,/^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
     if(feet)legs??=firstPersonLimbs(model,scene,/^(thigh|calf|foot|toe)/)
     if(!hands)sleeves?.(false)
@@ -157,8 +157,9 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       rig.drive(g.tour.steering)
       model.position.copy(cart.position);model.quaternion.copy(cart.quaternion)
     }else if(g.onBike){
-      rig.apply(crank,g.steer)
-      model.position.copy(bicycle.root.position);model.quaternion.copy(bicycle.root.quaternion)
+      const vehicle=cycles[g.riding].root
+      rig.apply(crank,g.steer,g.rideKind)
+      model.position.copy(vehicle.position);model.quaternion.copy(vehicle.quaternion)
     }else{
       leap.apply(g.lift,g.leap.tuck,compression)
       model.position.set(g.x,g.height+.02,g.z)
@@ -168,9 +169,9 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
         left.solve();right.solve()
       }
       if(action)gesture.apply(action.kind,action.time,firstPerson)
-      if(hands)sleeves?.(true)
-      if(feet)legs?.(true)
     }
+    if(hands)sleeves?.(true)
+    if(feet)legs?.(true)
   }
   return {animate,applyPortrait,model,staffAt}
 }

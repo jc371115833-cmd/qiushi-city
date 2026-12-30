@@ -170,7 +170,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
     const note=p?(building?directions(p):p.note):row.hint
     const tag=(row.number?row.number+' · ':'')+row.name
     const bus=row.model==='bus'
-    const direct=fleet?bus?'乘坐':'骑上单车':building?'到门口':'快旅'
+    const direct=fleet?bus?'乘坐':row.model==='board'?'上长板':'骑上'+row.status:building?'到门口':'快旅'
     const canGuide=game.checkpoint<0&&(!fleet||!game.onBike||row.index<0)
     const quick=!row.reference&&(fleet||!!p)
     const trail=preview.walk.length?[...preview.ride,...preview.walk.slice(1)]:preview.ride
@@ -216,7 +216,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
           if(row.index>=0)b.dataset.bike=String(row.index)
           const quick=b.parentElement?.querySelector<HTMLButtonElement>('[data-map-transfer]')
           if(quick){
-            const verb=row.model==='bus'?'乘坐':'骑上'
+            const verb=row.model==='bus'?'乘坐':row.model==='board'?'上板':'骑上'
             quick.textContent=verb
             quick.setAttribute('aria-label',verb+' · '+row.name)
           }

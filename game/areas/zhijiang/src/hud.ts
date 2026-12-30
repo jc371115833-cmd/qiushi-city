@@ -1,6 +1,7 @@
 import {phaseAt,phaseIcon} from '../../../engine/daylight'
 import {phaseAt as phaseIndex} from './session'
 import {getControlScheme,keyLabel,type GameAction} from '../../../engine/controls'
+import {personalName} from '../../../engine/physics/wheels'
 import {createTracker,showDirections} from '../../../ui/hud/directions'
 import {interactionButtons} from '../../../ui/hud/interaction'
 import {bindTouchHud,roamingHudSlots} from '../../../ui/hud/roaming'
@@ -124,11 +125,13 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       period.querySelector('i')!.innerHTML=icon(phaseIcon[phaseAt(hour)],16)
     }
     const dialogue=flying?'':interaction(game)
-    const ride=flying?'':inVehicle?'下车':!room&&game.nearBike>=0?'骑单车':''
+    const kind=inVehicle?game.rideKind:game.bikes[game.nearBike]?.kind
+    const board=kind==='board'
+    const ride=flying?'':inVehicle?board?'下板':'下车':!room&&kind?board?'上长板':'骑'+personalName(kind):''
     const detail=dialogue+'|'+ride+'|'+!!tour
     if(previous!==detail){
       previous=detail
-      choices(dialogue,ride,tour?'car':'bike')
+      choices(dialogue,ride,tour?'car':board?'board':'bike')
     }
     const counter=game.counter
     get('indoor').hidden=!dialogue&&!ride&&!counter
@@ -163,10 +166,15 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
       const cycle=game.cycle
       write(speed,String(Math.round(Math.abs(game.speed)*3.6)))
       write(get('gear'),cycleGear(game))
-      write(hud.querySelector('.vehicle-name')!,tour?'山路观光车':'单车')
+      write(hud.querySelector('.vehicle-name')!,tour?'山路观光车':personalName(game.rideKind))
       brake.hidden=!!tour?.automatic&&tour.arrived
-      brake.classList.toggle('applied',cycle.braking)
-      write(brake.querySelector('span')!,tour?.automatic?(tour.stopped?'继续':'停车'):'刹车')
+      brake.classList.toggle('applied',board?game.lift>0:cycle.braking)
+      const label=tour?.automatic?(tour.stopped?'继续':'停车'):board?'起跳':'刹车'
+      if(brake.dataset.label!==label){
+        brake.dataset.label=label
+        brake.innerHTML=icon(board?'jump':'brake')+'<span>'+label+'</span><kbd>空格</kbd>'
+        brake.title=label+'（空格）'
+      }
     }
     const timed=checkpoint>=0
     const mission=!!station&&!game.goal

@@ -19,7 +19,7 @@ import { dress } from '../../engine/avatar/appearance.js'
 import { loadPortraits } from '../../engine/avatar/faces.js'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from './spawn.js'
-import { transport } from './ride.js'
+import { rideId, rideSymbol, transport } from './ride.js'
 import { grandTourers } from '../../engine/vehicles/drivetrain.js'
 import { sceneryReady, sceneryTexture } from '../../engine/scene/scenery.js'
 import { GameDisplay, viewport } from '../../platform/viewport.ts'
@@ -365,7 +365,7 @@ export async function playRoaming(campus) {
       }
       if (rides.label && rides.board()) {
         const ride = rides.vehicle
-        profile.ride(ride.kayak ? 'kayak' : ride.bike ? 'bike' : ride.type)
+        profile.ride(rideId(ride))
         social.cancel()
         clearInput()
         recovery.clear()
@@ -421,7 +421,7 @@ export async function playRoaming(campus) {
             ? Number(room.x > 0)
             : -1
       const ride = rides.vehicle ?? rides.nearby
-      const symbol = ride?.bike ? 'bike' : ride?.kayak ? 'kayak' : 'car'
+      const symbol = rideSymbol(ride)
       const key = (language?.code ?? '') + label + vehicle + symbol + getControlScheme() + (room?.e.kind || '') + side
       if (key === actionKey) return
       actionKey = key
@@ -546,8 +546,10 @@ export async function playRoaming(campus) {
         u = v = 0
       }
       if (vehicle && mode !== 2) {
-        rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people,
-          axes.fast, profile.state.weather === 'rain')
+        // A brake applied by a menu must never launch a longboard.
+        if (vehicle.kind !== 'board' || playing && !patrol.stopped)
+          rides.drive(dt, v, u, keys.has('Space') || !playing || patrol.stopped, pedestrians.people,
+            axes.fast, profile.state.weather === 'rain')
         pos.copy(vehicle.position)
         bodyAngle = vehicle.yaw
         if (performance.now() - lastDrag > 1200 && !pointers.dragging) {
@@ -758,7 +760,7 @@ export async function playRoaming(campus) {
       },
     })
     spawn = createSpawn(walker, map, {
-      area, profile, stops, extra, language, labels: campus.labels,
+      area, profile, stops, extra, language, labels: campus.labels, cycle: rides.cycle,
       blocked: () => patrol.blocked(),
       arrived: () => { if (profile.state.camera) setMode(profile.state.camera) },
       beginPlay: () => session.enter(),
@@ -773,7 +775,8 @@ export async function playRoaming(campus) {
         const roomKey = extra.find(item => item.key === key)
         if (roomKey) return visit(entries.find(e => e.kind === roomKey.kind), 'inside')
         rides.leave(true)
-        const point = rides.getPoint(key === 'bike')
+        const cycle = rides.cycle(key)
+        const point = rides.getPoint(!!cycle, cycle)
         if (point) setPosition(point)
         else {
           travelTo(0)
@@ -832,7 +835,7 @@ export async function playRoaming(campus) {
         if (target !== null) return spawn.startAt(target)
         const start = new URLSearchParams(location.search).get('start')
         const car = traffic.cars.find(v => v.type === start && grandTourers[v.type])
-        const bike = start === 'bike' && cycles.bikes[0]
+        const bike = rides.cycle(start)
         const index = car || bike || start === 'gate' ? 0 : campus.findStart(start)
         if (index === -1) return spawn.open()
         spawn.startAt(index)

@@ -1,7 +1,7 @@
 import {
   Rig, Batch, type V, PI, TAU, alloy, amber, black, chrome, cream,
   dark, glass, red, shade, sides, tire, trim, white,
-} from './vehiclesGeometry'
+} from '../../../../../engine/vehicles/vehiclesGeometry'
 import { wiperPair } from './wipers'
 
 type AxleStyle = 'sport' | 'electric' | 'van'

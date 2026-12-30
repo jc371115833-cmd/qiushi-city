@@ -5,6 +5,7 @@ import { loadPortraits } from '../../../engine/avatar/faces.js'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
 import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
 import { keyLabel } from '../../../engine/controls.ts'
+import { personalName } from '../../../engine/physics/wheels.ts'
 import { openProfile } from '../../../gameplay/profile.ts'
 import { GameDisplay, viewport } from '../../../platform/viewport.ts'
 import { focusGame } from '../../../platform/gameKeys.ts'
@@ -163,10 +164,15 @@ async function start() {
       distance(player, shore) < 2.8 && ground.clear(player, shore)
   }
   function prompt() {
-    if (player.bike) return { dialogue: '', vehicle: player.view === 2 ? '' : '下车' }
+    if (player.bike) {
+      const board = player.bike.kind === 'board'
+      return { dialogue: '', vehicle: player.view === 2 ? '' : board ? '下板' : '下车', board }
+    }
     const lamp = player.lamp()
     const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
-    return { dialogue, vehicle: player.view !== 2 && player.nearBike() ? '骑单车' : '' }
+    const bike = player.view === 2 ? null : player.nearBike()
+    const board = bike?.kind === 'board'
+    return { dialogue, vehicle: !bike ? '' : board ? '上长板' : '骑' + personalName(bike.kind), board }
   }
   // The lake show has a scripted camera and its own P shortcut. Keep the
   // instantaneous clean JPEG here; free-roam photos use the shared album.

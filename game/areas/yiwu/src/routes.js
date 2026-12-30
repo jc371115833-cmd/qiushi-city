@@ -80,7 +80,7 @@ export function labelFleet(routes, traffic, cycles) {
       car.en = car.line.en + ' · ' + type + ' ' + (car.convoy.indexOf(car) + 1)
     } else car.en = cars.get(car.type)
   }
-  for (const bike of cycles.bikes) bike.en = bikes.get(bike.name)
+  for (const bike of cycles.bikes) bike.en ??= bikes.get(bike.name)
 }
 
 export function campusWalks({ stops, data, permitted }, walls) {

@@ -1,5 +1,5 @@
 import {type RideKind} from '../../simulation/vehicleSpecs'
-import {type Rig,trim,black} from './vehiclesGeometry'
+import {type Rig,trim,black} from '../../../../../engine/vehicles/vehiclesGeometry'
 import {cos,TAU} from '../../math'
 
 export type Windshield='coupe'|'van'|'patrol'|'shuttle'

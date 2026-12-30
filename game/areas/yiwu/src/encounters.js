@@ -83,7 +83,8 @@ export function encounters(peds, pos, walls, notify) {
     }
     if (vehicle) {
       carPin.textContent = vehicle.bike
-          ? tr('单车', 'Bike')
+          ? vehicle.kind === 'board' ? tr('长板', 'Longboard')
+            : vehicle.kind === 'scooter' ? tr('小电驴', 'Scooter') : tr('单车', 'Bike')
           : vehicle.type === 'm4'
             ? tr('迎新蓝 M4', 'Blue M4')
             : vehicle.body.autonomous

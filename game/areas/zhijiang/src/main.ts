@@ -8,6 +8,7 @@ import {openSlot,type SaveStatus} from '../../../platform/storage'
 import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {keyLabel} from '../../../engine/controls'
+import {personalName} from '../../../engine/physics/wheels'
 import {GameLoop} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
 import {byId,dist,nearConsole,places,type Place} from './campus'
@@ -116,6 +117,11 @@ async function launch(){
     game.checkpoint=-1;game.resetMotion()
     reportRaceExit()
   }
+  function recordRide(){
+    const kind=game.rideKind
+    profile.ride(kind)
+    notify(kind==='board'?'已上长板 · 空格起跳，遇台阶请下板':'已骑上'+personalName(kind)+' · 留意台阶和狭窄山路')
+  }
   function reportRaceExit(){
     stats?.job('ascent','abort')
     notify('已结束骑行计时')
@@ -200,12 +206,11 @@ async function launch(){
     },
     stopRace,ring,
     ride(index){
-      if(game.riding===index){notify('你已在这辆单车上');return}
+      if(game.riding===index){notify('正在使用这件载具');return}
       stopRace()
       if(game.borrow(index)){
-        applyCamera();profile.ride('bike')
-        notify('已骑上单车 · 留意台阶和狭窄山路')
-      }else notify('此处无法骑行，请选择另一辆单车')
+        applyCamera();recordRide()
+      }else notify('此处无法骑行，请选择其他载具')
     },
     tour(){
       stopRace()
@@ -459,9 +464,9 @@ async function launch(){
       case 'f':{
         const change=game.ride()
         if(change){input.reset();loop.reset();updateHud()}
-        if(!change)notify(game.onBike?'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
+        if(!change)notify(game.onBike?game.lift?'请等长板落地':'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
         else if(change==='aborted')reportRaceExit()
-        else if(change==='bike')profile.ride('bike')
+        else if(change==='bike')recordRide()
         break
       }
       case 'e':
@@ -477,7 +482,7 @@ async function launch(){
         else if(game.nearBike>=0)act('f')
         else if(atHouse(game))ui.drawHouse()
         else if(game.near)notify(game.near.note)
-        else notify('靠近门口、单车或金色路标后互动')
+        else notify('靠近门口、载具或金色路标后互动')
         break
     }
   }

@@ -1,4 +1,4 @@
-import {driveWheels,forwardSpeed,stopWheels} from '../../../../engine/physics/wheels'
+import {BOARD_IMPULSE,driveWheels,forwardSpeed,stopWheels} from '../../../../engine/physics/wheels'
 import {WALK,jumpRise,walkStep} from '../../../../engine/physics/walking'
 import type {Player,Controls,Ride,Dispatch} from '../state'
 import {inShallows} from '../world/scenery/jadePond'
@@ -83,7 +83,7 @@ export function drive(p:Player,c:Controls,dt:number,world:Campus,send:Dispatch,m
       yaw=>sin(grade(p.x,p.z,yaw,Math.max(.86,spec.length*.397))),
       world.surface(p.x,p.z,1.8)?1:.85,wet)
     if(ride.kind==='board'&&p.grounded&&c.jump&&!p.jumpLock){
-      p.grounded=false;p.vy=moon?8.8:5.65;p.jumpLock=.4;liftOff=true
+      p.grounded=false;p.vy=moon?8.8:BOARD_IMPULSE;p.jumpLock=.4;liftOff=true
     }
   }else{
     p.lean=ease(p.lean,0,15,dt);p.boosting=false;p.steer=0

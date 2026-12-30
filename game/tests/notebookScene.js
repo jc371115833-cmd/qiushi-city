@@ -98,7 +98,7 @@ export function testNotebookScene(campus, { branchTraffic, campusWalks, furnish,
     )
     assert.deepEqual(
       cycles.bikes.map((v) => v.name),
-      routes.bikes.map((p) => p[0]),
+      routes.bikes.map(([name], index) => name.replace(/(青蓝|明黄)单车$/, ['$&', '小电驴', '长板'][index % 3])),
     )
     for (const [api, vehicles] of [
       [cars, cars.cars],

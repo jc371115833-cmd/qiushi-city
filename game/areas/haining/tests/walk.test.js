@@ -238,7 +238,7 @@ test('17 × 17 校内路径不中断，桥堍与大讲堂台阶连续且不会�
   }
 })
 
-test('步行人群沿可通行线路往返，单车各有真实下车点', () => {
+test('步行人群沿可通行线路往返，十处载具各有真实下车点', () => {
   for (const [, ...list] of walks) {
     const points = list.map(([x, z]) => ({ x, z }))
     for (let i = 1; i < points.length; i++) assert.ok(ground.clear(points[i - 1], points[i]))
@@ -264,7 +264,7 @@ test('海宁旅行登记与站号、可通行落点及照片短名一致', () =>
   const { anchors, city, vehicles } = campusInfo('haining')
   assert.equal(city, '嘉兴')
   assert.equal(campusName('haining'), '海宁')
-  assert.deepEqual(vehicles, ['bike'])
+  assert.deepEqual(vehicles, ['bike', 'scooter', 'board'])
   assert.deepEqual(anchors.map(a => a.id), ['gate', 'bridge', 'clock', 'college'])
   for (const anchor of anchors) {
     const place = places[landingIndex('haining', anchor.id)]
@@ -275,7 +275,7 @@ test('海宁旅行登记与站号、可通行落点及照片短名一致', () =>
   assert.equal(landingIndex('haining', 'unknown'), 0)
 })
 
-test('共用目录的楼宇、地名别称和可快旅单车都落在室外可通行点', () => {
+test('共用目录的楼宇、地名别称和可快旅载具都落在室外可通行点', () => {
   const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
     { ride() {} }, route, () => {}, () => {})
   player.travel(byId('gate'))
@@ -283,7 +283,8 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   const rows = directoryRows(book, player.racks())
   assert.equal(rows.landmark.length, 17)
   assert.equal(rows.fleet.length, 10)
-  assert.ok(rows.fleet.every((row) => row.status === '单车'))
+  assert.equal(rows.fleet[0].status, '单车')
+  assert.deepEqual(rows.fleet.slice(0, 3).map(row => row.model), ['bike', 'scooter', 'board'])
   const find = (query, group = '全部') => searchStops(rows, query, group, position(player))
   assert.deepEqual(find(''), rows['全部'])
   for (const [query, id] of [['#04', 'college'], ['浙江大学伊利诺伊', 'zjui'], ['浙大爱丁堡', 'zje'],
@@ -297,8 +298,9 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   }
   assert.deepEqual(find('十五孔').map(r => r.site.id), ['bridge', 'lakeside'])
   assert.equal(find('#02', '楼宇').length, 0)
-  assert.equal(find('bike').length, 10)
-  assert.equal(find('自行车', '单车').length, 10)
+  assert.equal(find('自行车', '载具').length, 4)
+  assert.equal(find('电动车', '载具').length, 3)
+  assert.equal(find('滑板', '载具').length, 3)
   assert.deepEqual(rows['灯影'].map((r) => r.site.id), ['bridge', 'clock', 'college', 'lakeside'])
   assert.ok(rows.landmark[1].seen)
   assert.match(rows.landmark[1].hint, /已点亮/)
@@ -309,6 +311,24 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   }
   player.mount()
   assert.equal(player.racks().length, 9)
+})
+
+test('海宁从地图落到对应车位，试驾记录按车型区分，长板可起跳', () => {
+  const rides = []
+  const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
+    { ride(kind) { rides.push(kind) } }, route, () => {}, () => {})
+  for (const rack of player.racks().slice(0, 3)) {
+    player.travel(rack)
+    player.mount()
+    assert.equal(player.bike, rack.bike)
+    for (let i = 0; i < 12; i++) player.tick(SIM_STEP, { forward: 0, x: 0, brake: true })
+    if (rack.bike.kind === 'board') assert.ok(player.bike.position.y > 0.5 + ground.height(player.x, player.z) * metres)
+    else assert.equal(player.bike.cycle.braking, true)
+    for (let i = 0; i < 60; i++) player.tick(SIM_STEP, { forward: 0, x: 0, brake: false })
+    player.mount()
+    assert.equal(player.bike, null)
+  }
+  assert.deepEqual(rides, ['bike', 'scooter', 'board'])
 })
 
 test('海宁导航以米显示，预览不覆盖目标，上下车重排路线，抵达后只提示一次', () => {

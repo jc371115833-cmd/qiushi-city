@@ -212,7 +212,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       const flight=g.flight,angle=flight?.yaw??yaw
       if(flight)fly.set(flight.x,ground(flight.x,flight.z),flight.z)
       chase.aim({
-        pos:pos.set(x,steadyY,z),yaw:angle,pitch:flight?.pitch??-pitch,bodyAngle:g.facing,
+        pos:pos.set(x,steadyY+(g.onBike?g.lift:0),z),yaw:angle,pitch:flight?.pitch??-pitch,bodyAngle:g.facing,
         mode:g.view-1,room:null,deck:false,basement:false,tight:0,vehicle:g.onBike?bike:null,
         cramped:false,distance:amount,fly,drone:flight?.distance??0,selfie:null,kick:g.interaction.action,
         leap:g.leap,s:Math.sin(angle),c:Math.cos(angle),

@@ -1,6 +1,6 @@
 // Campus vehicle controller by sadlywo. The host supplies road access, levels and body contacts.
 import * as T from 'three'
-import { BICYCLE, driveWheels, gradeSpeed, stopWheels } from './wheels.ts'
+import { PERSONAL_RANGE, boardLift, personalSpec, driveWheels, gradeSpeed, stopWheels } from './wheels.ts'
 import { incline } from './walking.ts'
 
 const PI = Math.PI
@@ -44,7 +44,7 @@ export function containsPerson(b, p, r = stoppingGap) {
 // Cars yield before reaching a pedestrian. Include that stopping gap in the
 // boarding distance so a player in front of a stopped bus can still board.
 export function boardingRange(v) {
-  return v.body.autonomous ? v.body.d * 0.5 + 2.85 : v.type === 'bus' ? 5 : 4.5
+  return v.bike ? PERSONAL_RANGE : v.body.autonomous ? v.body.d * 0.5 + 2.85 : v.type === 'bus' ? 5 : 4.5
 }
 
 /** Stop the actual vehicle, including the bicycle's cached world velocity.
@@ -62,6 +62,9 @@ export function resetVehicleMotion(car) {
   car.bump = null
   if (car.cycle) {
     stopWheels(car.cycle)
+    car.cycle.vertical = car.cycle.lift = 0
+    car.cycle.heldJump = false
+    car.cycle.grounded = true
     car.cycle.turn = 0
   }
 }
@@ -81,9 +84,11 @@ function pedal(car, dt, throttle, steer, brake, height) {
     state.vx = Math.sin(yaw) * car.speed
     state.vz = -Math.cos(yaw) * car.speed
   }
+  const kind = car.kind ?? 'bike'
   state.yaw = yaw
+  state.grounded = kind !== 'board' || boardLift(state, brake, dt) === 0
   driveWheels(state, { forward: throttle, x: steer, brake, fast: !!car.sprint },
-    dt, BICYCLE, 'bike', true, angle => incline(b, angle, height, 0.86), 1, !!car.wet)
+    dt, personalSpec(kind), kind, true, angle => incline(b, angle, height, 0.86), 1, !!car.wet)
   car.speed = state.speed
   car.brake = state.braking
   car.steer = -state.steer * 0.4
@@ -120,7 +125,7 @@ export function createDriver({
     return true
   }
   function exit(car, force = false) {
-    if (!available.includes(car)) return null
+    if (!available.includes(car) || (!force && car.cycle?.lift)) return null
     const b = car.body,
       c = Math.cos(b.rot),
       s = Math.sin(b.rot)
@@ -147,7 +152,10 @@ export function createDriver({
     if (active === car) {
       car.body.driven = car.body.moving = false
       resetVehicleMotion(car)
-      if (car.bike) car.cycle = null
+      if (car.bike) {
+        car.cycle = null
+        car.position.y = surfaceHeight(b.x, b.z, b.y)
+      }
       active = null
     }
     return result || car.position.clone()
@@ -221,7 +229,7 @@ export function createDriver({
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
       if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
     }
-    car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
+    car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0) + (cycle?.lift ?? 0), b.z)
     car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
   }
   return {

@@ -1,3 +1,4 @@
+import {PERSONAL_RANGE} from '../../../engine/physics/wheels'
 import {oldFoyer} from './world/buildings/gateHalls'
 import {keyLabel} from '../../../engine/controls'
 import {spectator} from './world/sports/stadium'
@@ -362,9 +363,12 @@ export class Game{
     if(announce)this.toast(joining?'接续步行导航':'已下车',joining?'穿过老和山门，沿求是小路上山':r.kind==='board'?'长板随时可取':'停在原地的车可以再骑')
   }
   nearestRide(){
-    let best=3.32,index=-1
+    let best=PERSONAL_RANGE,index=-1
     for(let i=0;i<this.crowd.parked.length;i++){
-      const ride=this.crowd.parked[i],d=ridePoint(this.p,ride)
+      const ride=this.crowd.parked[i]
+      const personal=ride.kind==='bike'||ride.kind==='scooter'||ride.kind==='board'
+      const d=personal?dist(this.p,ride):ridePoint(this.p,ride)
+      if(!personal&&d>=3.32)continue
       if(d<best&&abs(parkedY(ride)-this.p.y)<1.24&&!blocksLine(this.p,ride)){best=d;index=i}
     }
     return index

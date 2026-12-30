@@ -12,7 +12,8 @@ import {clear,route} from '../src/route'
 import {arrows,Navigation,pathLength,reliefProfile} from '../src/navigation'
 import {aim,collect,subjects} from '../src/photography'
 import {cartFits,tourLength} from '../src/tour'
-import {makeBicycle} from '../src/bicycle'
+import {makePersonal} from '../../../engine/vehicles/personal'
+import {wheelRadius} from '../../../engine/vehicles/cycleFit'
 import {callouts,hit} from '../src/callouts'
 import {findPlaces,themes} from '../src/directory'
 import {Cinema,cuts} from '../src/cinema'
@@ -487,19 +488,23 @@ test('放映机按时换镜头，可停、跳转、按减少动态效果设置�
 })
 
 test('车把回正、轮胎滚动、倒车与脚踏相位取自实际位移，停车后不滑转',()=>{
-  const g=play(),bike=makeBicycle()
-  assert.ok(g.ride())
+  const g=play(),bike=makePersonal('bike')
+  assert.ok(g.borrow(0))
   const start={x:g.x,z:g.z}
   g.step(.1,{...run,right:.65})
   assert.equal(g.rolled,dist(g,start))
   assert.ok(g.steer<0)
-  const phase=bike.pose(g.rolled,g.steer)
-  const [,fork,rear,crank]=bike.root.children
+  const phase=g.rolled*1.28
+  bike.update(g.rolled/wheelRadius.bike,g.steer,phase)
+  const fork=bike.root.getObjectByName('steer')!,crank=bike.root.getObjectByName('crank')!
+  const wheels=bike.root.getObjectsByProperty('name','axle')
+  const pedals=bike.root.getObjectsByProperty('name','pedal')
   assert.equal(fork.rotation.y,g.steer)
-  assert.equal(rear.rotation.x,fork.children[0].rotation.x)
-  assert.equal(rear.rotation.x,g.rolled/.347)
-  assert.equal(crank.rotation.x,phase)
-  for(const p of crank.children)assert.equal(crank.rotation.x+p.rotation.x,0)
+  assert.equal(wheels.length,2)
+  for(const axle of wheels)assert.equal(axle.rotation.x,g.rolled/wheelRadius.bike)
+  assert.equal(crank.rotation.x,phase+Math.PI)
+  assert.equal(pedals.length,2)
+  for(const p of pedals)assert.equal(crank.rotation.x+p.rotation.x,0)
   const before=g.rolled
   g.step(SIM_STEP,idle)
   assert.ok(g.rolled>before,'松开油门后单车应滑行')

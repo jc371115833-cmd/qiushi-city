@@ -109,16 +109,16 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
     const legacy = getControlScheme() === 'legacy'
     cards.innerHTML = guideTable([
       ['步行与骑车', ['WASD', legacy ? '移动，方向键环视' : '移动，也可用方向键'],
-        ['Shift', '按住奔跑或骑车加速，松开恢复体力'], ['空格', '步行跳跃，骑车刹车'],
+        ['Shift', '按住奔跑或骑车加速，松开恢复体力'], ['空格', '步行和长板起跳，单车和电动车刹车'],
         [keyLabel('interact'), '交谈、翻镜或到湖边看灯'],
         [[keyLabel('wave'), keyLabel('punch'), keyLabel('kick')].join(' / '), '步行时面向同学，打招呼、挥拳或飞踢'],
-        [keyLabel('mount') + ' / 0', '上下单车。上启尔桥前请下车，雨天抓地力下降。'],
+        [keyLabel('mount') + ' / 0', '上下单车、电动车或长板。上启尔桥前请下车，雨天抓地力下降。'],
         [keyLabel('pin'), '保存步行位置'], [keyLabel('reset'), '返回个人存点或本校起点']],
       ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
         ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '切换镜头，1 跟随、2 第一人称、3 自由航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
-      guideControls('找车，快旅至单车旁'),
+      guideControls('找车，快旅至载具旁'),
       ['书院灯影', [keyLabel('missions'), '选灯影任务，预览路线或快旅。到灯旁按 E 翻镜。'],
         ['方向键', '选择镜片，按回车或点按翻转。三站点亮后，可从任务页或 11 站求真湖西岸看灯。']],
       ['湖桥映灯', ['← →', '移动荷灯，对准亮弧的倒影。也可点桥孔或拖动滑杆。'],
@@ -127,7 +127,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         ['P / Esc', '保存无界面照片或返回原地。放灯不计分。']],
     ]) + `<article class="key-card"><h3>触屏操作</h3>
       <p>左手摇杆移动，右手拖动环视，双指缩放。右下角可打招呼、挥拳或飞踢。点小地图找车、导航或跨校旅行，点右上角更多操作可换装或重选起点。</p>
-      <p>航拍时人物和单车停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>`
+      <p>航拍时人物和载具停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>`
   }
   onControlChange(() => { if (help.open) guideKeys() })
   function guide() { guideKeys(); open(help) }

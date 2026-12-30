@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
-import {BICYCLE,driveWheels} from '../../../engine/physics/wheels'
+import {driveWheels,personalSpec} from '../../../engine/physics/wheels'
 import {bounds,consoleDesk,dist,galleryRails,passable,track} from '../src/campus'
 import {Game} from '../src/game'
 import {restore} from '../src/journal'
@@ -131,17 +131,20 @@ test('共享起跳、落地恢复、进门与上车互斥，切换场景不残�
   assert.equal(g.speed,0)
 })
 
-test('相同输入下单车跟随统一转向与雨天抓地，按住刹车优先于冲刺，帧率不影响轨迹',()=>{
-  for(const wet of [false,true]){
+test('单车和小电驴跟随统一转向与雨天抓地，按住刹车优先于冲刺，帧率不影响轨迹',()=>{
+  for(const index of [0,1])for(const wet of [false,true]){
     for(const fps of [10,30,60,144]){
       const g=play(),clock=new FixedClock()
+      // Compare both vehicles on the same flat ground at the bell tower.
+      Object.assign(g.bikes[index],{x:g.x,z:g.z})
       assert.equal(g.ride(),'bike')
+      assert.equal(g.rideKind,index===0?'bike':'scooter')
       const state={...g.cycle,yaw:g.yaw}
       let {x,z}=g
       let count=0
       for(let i=0;i<fps;i++)clock.advance(1/fps,step=>{
         const brake=count++>=36
-        driveWheels(state,{x:.22,forward:1,fast:true,brake},dt,BICYCLE,'bike',true,()=>0,1,wet)
+        driveWheels(state,{x:.22,forward:1,fast:true,brake},dt,personalSpec(g.rideKind),g.rideKind,true,()=>0,1,wet)
         x+=state.vx*step;z+=state.vz*step
         g.step(step,{...dash,brake,right:.22},wet)
         close(g.x,x);close(g.z,z);close(g.yaw,state.yaw);close(g.speed,state.speed)
@@ -155,6 +158,27 @@ test('相同输入下单车跟随统一转向与雨天抓地，按住刹车优�
       assert.ok(!g.cycle.braking&&!g.cycle.sliding&&!g.cycle.vx&&!g.cycle.vz&&!g.steer)
     }
   }
+})
+
+test('之江长板按住空格只跳一次，落地才可下板，开赛切回零号单车',()=>{
+  const g=play()
+  assert.ok(g.borrow(2))
+  assert.equal(g.rideKind,'board')
+  for(let i=0;i<10;i++)g.step(dt,{...idle,brake:true})
+  assert.ok(g.lift>0&&!g.cycle.grounded)
+  assert.equal(g.ride(),false)
+  for(let i=0;i<50;i++)g.step(dt,{...idle,brake:true})
+  assert.equal(g.lift,0)
+  assert.equal(g.ride(),'foot')
+  assert.ok(g.borrow(2))
+  g.step(dt,{...idle,brake:true})
+  assert.ok(g.lift>0)
+  g.view=3
+  assert.equal(g.lift,0)
+  g.startRace()
+  assert.equal(g.rideKind,'bike')
+  assert.equal(g.riding,0)
+  assert.ok(g.cycle.grounded)
 })
 
 test('碰撞不穿过山路边界，重新开赛复位冲刺与车速，观光车接管后可以按住刹车',()=>{

@@ -5,7 +5,13 @@ import { clearPath } from '../../gameplay/roaming/encounters.js'
 import { boardingRange, resetVehicleMotion } from '../../engine/physics/driver.js'
 import { gearFor, grandTourers } from '../../engine/vehicles/drivetrain.js'
 import { cycleGauge, cycleGear } from '../hud/cycle.ts'
+import { icons } from '../icons.ts'
 import { $, notify } from './widgets.js'
+
+// Older campus fixtures only identify a bicycle with the bike flag.
+export const rideId = v => v.kayak ? 'kayak' : v.bike ? v.kind ?? 'bike' : v.type
+export const rideSymbol = v => v?.kayak ? 'kayak' : !v?.bike ? 'car'
+  : v.kind === 'board' ? 'board' : v.kind === 'scooter' ? 'bolt' : 'bike'
 
 export function transport(traffic, cycles, walls, paddling, gateHint, language) {
   const tr = language?.tr ?? ((zh) => zh)
@@ -24,7 +30,12 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     gauge.labels()
     if (!mount) return
     vehicleName.textContent = tr(mount.name, mount.en ?? mount.name)
-    stop.querySelector('span').textContent = mount.kayak ? tr('停艇', 'Stop') : tr('刹车', 'Brake')
+    const board = mount.kind === 'board'
+    const label = board ? tr('起跳', 'Jump') : mount.kayak ? tr('停艇', 'Stop') : tr('刹车', 'Brake')
+    stop.querySelector('svg').innerHTML = icons[board ? 'jump' : 'brake']
+    stop.querySelector('span').textContent = label
+    stop.setAttribute('aria-label', label)
+    stop.title = label + tr('（空格）', ' (Space)')
   }
   const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
   const range = (v) => (v.kayak ? 5.34 : boardingRange(v))
@@ -75,7 +86,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       if (gear.textContent !== modeLabel) gear.textContent = modeLabel
       const text = ((mount.kayak ? mount.speed : Math.abs(mount.speed)) * 3.6).toFixed(mount.kayak ? 1 : 0)
       if (speed.textContent !== text) speed.textContent = text
-      stop.classList.toggle('applied', mount.brake === true)
+      stop.classList.toggle('applied', mount.kind === 'board' ? mount.cycle?.lift > 0 : mount.brake === true)
     } else if (!indoor && mode !== 2) {
       if (
         preferred &&
@@ -108,6 +119,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
   const current = new T.Vector3()
   return {
     vehicles,
+    cycle: kind => cycles.bikes.find(v => rideId(v) === kind),
     releaseButtons,
     get running() {
       return !mount && sprint.pressed
@@ -120,10 +132,15 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       return nearby
     },
     get label() {
-      if (mount) return mount.kayak ? tr('返岸下艇', 'Return to shore') : tr('下车', 'Get off')
+      if (mount) return mount.kayak ? tr('返岸下艇', 'Return to shore')
+        : mount.kind === 'board' ? tr('下板', 'Step off') : tr('下车', 'Get off')
       if (!canEnter()) return ''
       if (nearby.kayak) return tr('上艇 · 0', 'Kayak · 0') + nearby.number
-      if (nearby.bike) return nearby.body.fallen ? tr('扶起骑行', 'Lift and ride') : tr('骑单车', 'Ride bike')
+      if (nearby.bike) {
+        if (nearby.kind === 'board') return nearby.body.fallen ? tr('扶起长板', 'Lift board') : tr('滑长板', 'Ride board')
+        if (nearby.kind === 'scooter') return nearby.body.fallen ? tr('扶起小电驴', 'Lift scooter') : tr('骑小电驴', 'Ride scooter')
+        return nearby.body.fallen ? tr('扶起骑行', 'Lift and ride') : tr('骑单车', 'Ride bike')
+      }
       if (nearby.body.autonomous) return nearby.type === 'bus' ? tr('接管巴士', 'Take over bus') : tr('接管车辆', 'Take over car')
       if (nearby.drawExotic) return tr('驾驶 ', 'Drive ') + grandTourers[nearby.type].label
       return nearby.type === 'm4' ? tr('驾驶 M4', 'Drive M4')
@@ -154,7 +171,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
       const takeover = nearby.body?.autonomous
       if (!controls(nearby).enter(nearby)) {
-        if (nearby.body?.fallen) notify(tr('请等单车停稳、周围腾出空间再扶起', 'Wait for the bike to stop and leave room to lift it.'))
+        if (nearby.body?.fallen) notify(tr('请等载具停稳、周围腾出空间再扶起', 'Wait for the ride to stop and leave room to lift it.'))
         return false
       }
       releaseButtons()
@@ -165,12 +182,17 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       updateLabels()
       const nearGate = gateHint?.(mount)
       if (!mount.kayak) notify((takeover ? tr('已接管 ', 'Driving ') : '') + tr(mount.name, mount.en ?? mount.name) +
-        (nearGate ? tr(' · 先向左转，从石墙左侧入校', ' · Turn left to enter beside the stone wall')
+        (mount.kind === 'board' ? tr(' · 空格或点「起跳」越过低坎', ' · Press Space or tap Jump to ollie')
+          : nearGate ? tr(' · 先向左转，从石墙左侧入校', ' · Turn left to enter beside the stone wall')
           : tr(' · 前后移动，左右转向', ' · Up/down to move, left/right to steer')))
       return true
     },
     leave(force = false) {
       if (!mount) return null
+      if (!force && mount.cycle?.lift > 0) {
+        notify(tr('落地后再下板', 'Land before stepping off.'))
+        return null
+      }
       const p = controls(mount).exit(mount, force)
       if (!p) {
         notify(tr('旁边空间不足，请移到空旷处再下车', 'Move to an open space to get off.'))

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {type Game} from '../../game'
 import {type City} from '../city'
-import {type V} from './vehiclesGeometry'
+import {type V} from '../../../../../engine/vehicles/vehiclesGeometry'
 import {PI,TAU,move,cos,sin} from '../../math'
 
 /** Both wing mirrors and the cabin mirror sample a single reversed rear

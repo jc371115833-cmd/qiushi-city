@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { Rig, lampMaterials, shadeFittings, TAU } from './vehiclesGeometry'
-import { bicycle, scooter, longboard } from './vehiclesCycles'
+import { Rig, lampMaterials, shadeFittings, TAU } from '../../../../../engine/vehicles/vehiclesGeometry'
+import { bicycle, scooter, longboard, cyclePaint } from '../../../../../engine/vehicles/vehiclesCycles'
 import { forklift } from './forklift'
 import { cart } from './vehiclesUtility'
 import { coupe, van } from './vehiclesCars'
@@ -15,10 +15,11 @@ const factory: Record<RideKind, (rig: Rig, paint: number) => void> = {
   patrol: (rig, paint) => cart(rig, paint, true),
 }
 const defaults: Record<RideKind, number> = {
-  fork: 0xf3a723, bike: 0x168ada, scooter: 0x80e1c2, board: 0xff6c28, coupe: 0xff5929,
+  fork: 0xf3a723, ...cyclePaint, coupe: 0xff5929,
   shuttle: 0xf8faf8, patrol: 0xf7faf9, van: 0xf1f4f6,
 }
 const models = new Map<string, T.Group>()
+const signs = { plate: '玉泉  038', line: '玉泉  ·  紫金港', basket: '玉 泉' }
 function paintColor(kind: RideKind, paint?: string) {
   return paint ? new T.Color(paint).getHex() : defaults[kind]
 }
@@ -29,7 +30,7 @@ function instance(kind: RideKind, paint?: string) {
   if (!source) {
     const rig = new Rig()
     factory[kind](rig, color)
-    source = rig.finish()
+    source = rig.finish(signs)
     source.name = kind
     shadeFittings(source)
     models.set(key, source)

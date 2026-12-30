@@ -491,10 +491,14 @@ describe('义乌实景与道路', () => {
       cars.cars.filter((v) => v.body.autonomous).length,
       routes.lines.flatMap((l) => l.fleet).length,
     )
-    assert.deepEqual(
-      cycles.bikes.map((v) => v.name),
-      routes.bikes.map((p) => p[0]),
-    )
+    assert.deepEqual(cycles.bikes.map(v => v.kind), ['bike','scooter','board','bike','scooter','board'])
+    for (const [i,v] of cycles.bikes.entries()) {
+      const [name,,,,,en] = routes.bikes[i]
+      const labels = { bike:['单车','bike'], scooter:['小电驴','Scooter'], board:['长板','Longboard'] }[v.kind]
+      assert.equal(v.name.split(' · ')[0], name.split(' · ')[0])
+      assert.equal(v.en.split(' · ')[0], en.split(' · ')[0])
+      assert.ok(v.name.endsWith(labels[0]) && v.en.endsWith(labels[1]))
+    }
     for (const [api, vehicles] of [
       [cars, cars.cars],
       [cycles, cycles.bikes],

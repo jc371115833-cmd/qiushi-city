@@ -1,4 +1,4 @@
-import {BICYCLE} from '../../../engine/physics/wheels'
+import {BICYCLE,BOARD,SCOOTER} from '../../../engine/physics/wheels'
 import {lap as runLap,raceStart,northGoal,shootingU,rotation,fieldPoint} from './world/sports/athletics'
 import {foreman,freightGoals,yardStart} from './activities/delivery/freight'
 import {climbs,type ClimbId} from './activities/sports/cycling'
@@ -7,8 +7,8 @@ import type {RideKind} from './simulation/vehicleSpecs'
 import {PI,type V2} from './math'
 export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:number,reverse:number,turn:number,grip:number,mass:number,color:string}>={
   bike:{name:'蓝色单车',flavour:'没有电量焦虑，只有早八焦虑。',...BICYCLE,color:'#35b4e0'},
-  scooter:{name:'薄荷小电驴',flavour:'满格出发，穿过求是路的树影。',top:16.1,power:9.5,reverse:4.6,turn:2.26,grip:8.4,mass:1,color:'#56dfc3'},
-  board:{name:'老和山长板',flavour:'随身携带。空格起跳，落地继续滑。',top:12.4,power:7.6,reverse:3.8,turn:2.98,grip:7.4,mass:.61,color:'#ffac57'},
+  scooter:{name:'薄荷小电驴',flavour:'满格出发，穿过求是路的树影。',...SCOOTER,color:'#56dfc3'},
+  board:{name:'老和山长板',flavour:'随身携带。空格起跳，落地继续滑。',...BOARD,color:'#ffac57'},
   shuttle:{name:'串门小白车',flavour:'从紫金港借来的，今天不走固定路线。',top:15.4,power:7.8,reverse:5.1,turn:1.46,grip:5.9,mass:2.4,color:'#f7f8ec'},
   coupe:{name:'落日 GT',flavour:'把弯道留给手刹，把直道留给风。',top:27.8,power:13,reverse:7.8,turn:1.82,grip:7.5,mass:2.85,color:'#ff6836'},
   fork:{name:'玉泉小铲',flavour:'电动叉车。空格起落，叉起纸箱后按 Q 抛出去。',top:7.3,power:6.94,reverse:4.536,turn:2.36,grip:13,mass:2.91,color:'#ffbd4d'},

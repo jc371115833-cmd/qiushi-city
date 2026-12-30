@@ -1,4 +1,5 @@
 import { solidAt } from '../../engine/physics/levels.js'
+import { personalName } from '../../engine/physics/wheels.ts'
 import { Vector3 } from 'three'
 import { createInteraction, selectTarget } from '../interaction.ts'
 import { moveWithCollisions } from '../../engine/avatar/walker.js'
@@ -127,7 +128,7 @@ export function encounters(peds, pos, walls, notify) {
       carPin.textContent = vehicle.kayak
         ? vehicle.name
         : vehicle.bike
-          ? '单车'
+          ? personalName(vehicle.kind ?? 'bike')
           : vehicle.type === 'm4'
             ? '郭少的 M4'
             : vehicle.body.autonomous
