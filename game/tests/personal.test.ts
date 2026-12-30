@@ -80,3 +80,11 @@ test('实物尺寸骨架在转向、踩踏和换车时保持鞋底与腕部对�
     assert.ok(point(name).distanceTo(initial[i]) < 1e-6)
   }
 })
+
+test('同款单车按车漆复用，换校不覆盖明黄和青蓝车架', () => {
+  const geometry = (paint: number) => makePersonal('bike', paint).root.getObjectsByProperty('isMesh', true)
+    .map(obj => (obj as Mesh).geometry)
+  const yellow = geometry(0xf3b21a), teal = geometry(0x13acba)
+  assert.ok(yellow.length && yellow[0] !== teal[0])
+  assert.equal(yellow[0], geometry(0xf3b21a)[0])
+})

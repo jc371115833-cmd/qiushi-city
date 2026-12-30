@@ -1,6 +1,6 @@
 // Campus vehicle controller by sadlywo. The host supplies road access, levels and body contacts.
 import * as T from 'three'
-import { PERSONAL_RANGE, boardLift, personalSpec, driveWheels, gradeSpeed, stopWheels } from './wheels.ts'
+import { PERSONAL_RANGE, parkPersonal, ridePersonal, gradeSpeed, stopWheels } from './wheels.ts'
 import { incline } from './walking.ts'
 
 const PI = Math.PI
@@ -61,10 +61,10 @@ export function resetVehicleMotion(car) {
   car.lift = 0
   car.bump = null
   if (car.cycle) {
-    stopWheels(car.cycle)
-    car.cycle.vertical = car.cycle.lift = 0
-    car.cycle.heldJump = false
-    car.cycle.grounded = true
+    // The last frame baked deck height into the world position. An aerial
+    // camera freezes simulation, so undo it before clearing the jump state.
+    if (car.cycle.lift) car.position.y -= car.cycle.lift
+    parkPersonal(car.cycle)
     car.cycle.turn = 0
   }
 }
@@ -86,9 +86,8 @@ function pedal(car, dt, throttle, steer, brake, height) {
   }
   const kind = car.kind ?? 'bike'
   state.yaw = yaw
-  state.grounded = kind !== 'board' || boardLift(state, brake, dt) === 0
-  driveWheels(state, { forward: throttle, x: steer, brake, fast: !!car.sprint },
-    dt, personalSpec(kind), kind, true, angle => incline(b, angle, height, 0.86), 1, !!car.wet)
+  ridePersonal(state, { forward: throttle, x: steer, brake, fast: !!car.sprint },
+    dt, kind, angle => incline(b, angle, height, 0.86), !!car.wet)
   car.speed = state.speed
   car.brake = state.braking
   car.steer = -state.steer * 0.4
@@ -209,8 +208,10 @@ export function createDriver({
         })
       ) {
         if (step.blocker) roadside?.impact(car, probe, step.blocker, false)
-        if (bike) resetVehicleMotion(car)
-        else {
+        if (bike) {
+          resetVehicleMotion(car)
+          cycle.heldJump = brake
+        } else {
           car.speed = 0
           if (car.bump) roadside?.rollOver(car, (dt * (n - i)) / n)
         }

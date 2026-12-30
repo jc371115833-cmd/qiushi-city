@@ -18,8 +18,8 @@ function pose(group, bike) {
   group.position.z -= shift * Math.sin(bike.body.rot)
 }
 
-function cycleModel(scene, kind) {
-  const { root, update } = makePersonal(kind)
+function cycleModel(scene, kind, paint) {
+  const { root, update } = makePersonal(kind, kind === 'bike' ? paint : undefined)
   root.name = kind === 'bike' ? '校园自行车' : personalName(kind)
   scene.add(root)
   return bike => {
@@ -60,7 +60,7 @@ export function createBikes(scene, kit, data, height, bays, driver = driving) {
   const controls = driver(kit, data, height, bikes)
   const impacts = createBikeImpacts(controls, height)
   if (kit.parkedBikeMeshes?.length) attachParked(kit, impacts)
-  function add(name, x, z, rot, _paint, en) {
+  function add(name, x, z, rot, paint, en) {
     // Use the next accessible bay. A blocked parking space must not remove
     // a type from the fleet or change the first bicycle's travel link.
     const kind = personalKind(bikes.length)
@@ -83,7 +83,7 @@ export function createBikes(scene, kit, data, height, bays, driver = driving) {
       spin: 0,
       steer: 0,
       yaw: Math.atan2(Math.sin(rot), -Math.cos(rot)),
-      sync: cycleModel(scene, kind),
+      sync: cycleModel(scene, kind, paint),
     }
     impacts.attach(bike)
     bikes.push(bike)

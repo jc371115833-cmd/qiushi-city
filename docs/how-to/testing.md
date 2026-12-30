@@ -28,8 +28,10 @@
 | 站点、旅程、成就、七校拼景与标题换校 | `node --import tsx --test tests/campuses.test.ts tests/campus-session.test.ts tests/journey.test.ts tests/postcards.test.ts`。检查站名与落点、任务解锁、旧档、写入失败后重试和取消出发 |
 | 跨页换装、捏脸和存档冲突 | `node --import tsx --test tests/profile.test.ts tests/identity.test.ts tests/storage.test.ts`。检查旧外观迁移、过期选择和存储禁用，再跑 `npm run test:browser -- entrance` 验收[大厅](../../game/tests/campus-entrance.mjs)与[工作室](../../game/tests/avatar-studio.mjs) |
 | 页面隐藏、恢复和 WebGL 异常 | `node --import tsx --test tests/gameLoop.test.ts`。检查帧调度、输入释放和计时。另在浏览器切到后台再返回，检查镜头与移动 |
-| 移动、载具与追逐 | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`。再用 `npm run test:browser -- cycle pursuit zhoushan:tour` 检查骑行、刹车、追逐和下车 |
-| 远景、行人和拍照 | `node --import tsx --test tests/avatar.test.ts areas/zhoushan/tests/landscapeMovement.test.js areas/zhoushan/tests/foliage.test.js areas/zhoushan/tests/facades.test.js` 核对倒伏、换脸、长焦与亚像素窗棂。再跑 `node tests/photo.mjs zhoushan xixi huajiachi yiwu haining`，检查变焦、导出与返回 |
+| 人物、动作与骑乘姿态 | `node --import tsx --test tests/interaction.test.ts tests/avatar.test.ts tests/personal.test.ts`。检查换脸、目标移开、隔墙、实际命中、脚踏相位与下车复位。游戏中用键盘和触屏各试一次招呼、挥拳、飞踢 |
+| 移动、载具与追逐 | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`。再用 `npm run test:browser -- cycle pursuit zhoushan:tour` 检查骑行、刹车、追逐和下车。改任务豁免或拦停时补测 [玉泉](../../game/areas/yuquan/tests/pursuit.test.ts)、[之江](../../game/areas/zhijiang/tests/patrol.test.ts)和[海宁](../../game/areas/haining/tests/walk.test.js) |
+| 近树与远景 | `node --import tsx --test areas/yuquan/tests/streetTrees.test.ts areas/zhijiang/tests/woods.test.ts areas/zhoushan/tests/landscapeMovement.test.js areas/zhoushan/tests/foliage.test.js`。核对碰撞位置、古树避让、倒伏、变焦和远景切换 |
+| 建筑与拍照 | `node --import tsx --test areas/zhoushan/tests/facades.test.js` 核对远处窗棂。再跑 `node tests/photo.mjs zhoushan xixi huajiachi yiwu haining`，检查变焦、导出与返回 |
 | 起点镜头、昼夜与天气 | `node --import tsx --test tests/arrival.test.ts tests/daylight.test.js tests/weather.test.js tests/graphics.test.ts`。再用 `npm run test:browser -- light weather zhijiang:cinema` 检查能见度、光照与放映结束后的恢复 |
 | 导览、手势与导航 | `node --import tsx --test tests/mapAtlas.test.ts tests/mapGesture.test.ts tests/mapProjection.test.ts tests/navigation.test.ts`。核对预览、快旅、触点取消与目标优先级 |
 

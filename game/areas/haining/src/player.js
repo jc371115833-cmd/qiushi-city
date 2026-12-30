@@ -48,11 +48,11 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     people: () => social.people,
     // Bridge rails and gate piers use survey units. Parked bicycles use metres.
     clear: (a, b) => visible(a, b) && clearPath(a, b, kit.colliders),
+    onStrike() { if (freePlay()) patrol.strike() },
     react(person, kind, origin) {
-      if (!social.react(person, kind, origin)) return
+      if (!social.react(person, kind, origin)) return false
       const reply = kind === 'wave' ? '一起去求真湖看灯吧！' : kind === 'kick' ? '哇！' : '哎呀！'
       notify(person.name + ' · ' + reply)
-      if (kind !== 'wave' && freePlay()) patrol.strike()
     },
     notify,
   })

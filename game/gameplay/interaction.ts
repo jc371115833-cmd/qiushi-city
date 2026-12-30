@@ -10,6 +10,8 @@ type World<T extends Participant> = {
   people: () => readonly T[]
   clear: Clear
   react: (person: T, reaction: Reaction, origin: Point) => boolean | void
+  /** Called once per accepted punch or kick, after the local reaction. */
+  onStrike?: () => void
   notify: (message: string) => void
   translate?: (zh: string, en: string) => string
 }
@@ -100,7 +102,8 @@ export function createInteraction<T extends Participant>(world: World<T>) {
     }
     if (p && available(p, pos) && distance(pos, p.position) < (wave ? 6.24 : kick ? 1.28 : 1.13)
       && clear(pos, p.position) && people().includes(p)) {
-      world.react(p, wave ? 'wave' : kick ? 'kick' : 'hit', pos)
+      const accepted = world.react(p, wave ? 'wave' : kick ? 'kick' : 'hit', pos)
+      if (!wave && accepted !== false) world.onStrike?.()
     } else if (wave) notify(tr('挥手 · 面向附近的同学可收到回应', 'Face a nearby student and wave to say hi.'))
     else notify(p ? tr('距离太远，再走近些', 'Move closer.')
       : kick ? tr('飞踢 · 前方无人', 'Kick · No one ahead') : tr('挥拳 · 前方无人', 'Punch · No one ahead'))

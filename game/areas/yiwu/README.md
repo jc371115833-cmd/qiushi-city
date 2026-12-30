@@ -103,9 +103,10 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 | 地图、查楼、车库 | M、I、B | M、B、I |
 | 旅行、天气、操作指南 | Y、T、H | Y、T、/ |
 | 视角、保存锚点、就近复位 | C、O、R | V、K、R |
-| 隐藏界面、挥拳 | U、Z | H、J |
+| 招呼、挥拳、飞踢 | G、Z、L | G、J、L |
+| 隐藏界面 | U | H |
 
-旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 可把当前步行位置设为起点。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。在高速连续碰撞引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
+旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 可把当前步行位置设为起点。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。连续击中行人或高速撞停引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
 
 ### 地图与楼号
 
@@ -129,7 +130,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 - [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[公共标题](../../ui/menu/roaming.ts)、[选角](../../ui/roaming/spawn.js)、[快捷栏](../../ui/hud/toolbar.ts)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](../../ui/map/roaming.js)、[地图译名与指南](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
 - [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/session/index.ts)、[漫游接入](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
-- [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[共享单车](../../gameplay/roaming/bikes.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
+- [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[单车、小电驴与长板](../../gameplay/roaming/bikes.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
 - [任务规则](src/gameRules.js)、[护照任务卡](src/passportBoard.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
 - [共用路面与绿化](../../engine/scene/gardens.js)接收[义乌的远山、花坛和湖面](src/gardens.js)。[双语房间](src/rooms.js)和[楼牌与四城画廊](src/wayfinding.js)使用[共用室内坐标和布局](../../engine/scene/rooms.js)与[家具](../../engine/scene/furniture.js)。
 - [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[本区行人动作](src/pedestrians.js)和[共享碰撞击退](../../gameplay/roaming/knockback.js)。

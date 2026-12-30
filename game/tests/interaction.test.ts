@@ -69,3 +69,26 @@ test('剧情招手不误触普通行人，手动挥手只触发一次', () => {
   actions.resolve()
   assert.deepEqual(replies, ['wave'])
 })
+
+test('只有被校区接收的真实命中触发一次巡逻报告', () => {
+  let hits = 0, accepted = false
+  const target = { position: { x:0, y:0, z:-1 } }
+  const actions = createInteraction({
+    position: () => ({x:0, y:0, z:0}), people: () => [target], clear: () => true,
+    react: () => accepted, onStrike: () => { hits++ }, notify: () => {},
+  })
+  function play(kind: 'wave' | 'punch') {
+    assert.ok(actions.begin(kind, 0))
+    for (let i = 0; i < 160; i++) {
+      actions.tick(1/60)
+      actions.resolve()
+      actions.resolve()
+    }
+  }
+  play('punch')
+  accepted = true
+  play('wave')
+  assert.equal(hits, 0)
+  play('punch')
+  assert.equal(hits, 1)
+})

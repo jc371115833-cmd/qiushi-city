@@ -182,7 +182,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
       updateLabels()
       const nearGate = gateHint?.(mount)
       if (!mount.kayak) notify((takeover ? tr('已接管 ', 'Driving ') : '') + tr(mount.name, mount.en ?? mount.name) +
-        (mount.kind === 'board' ? tr(' · 空格或点「起跳」越过低坎', ' · Press Space or tap Jump to ollie')
+        (mount.kind === 'board' ? tr(' · 空格或点「起跳」腾空', ' · Press Space or tap Jump to ollie')
           : nearGate ? tr(' · 先向左转，从石墙左侧入校', ' · Turn left to enter beside the stone wall')
           : tr(' · 前后移动，左右转向', ' · Up/down to move, left/right to steer')))
       return true

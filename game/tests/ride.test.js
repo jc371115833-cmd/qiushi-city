@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { createDriver } from '../engine/physics/driver.js'
+import { createDriver, resetVehicleMotion } from '../engine/physics/driver.js'
 
 // Only the control surface is faked. Pointer sequences use the production
 // transport, bicycle controller, gear and stamina readouts.
@@ -191,4 +191,19 @@ test('航拍停艇保留六门挑战的计时、已过浮标与艇位', async t 
   rides.drive(1 / 60, 0, 0, false, [])
   assert(boat.position.equals(point))
   assert(course.race.next === 1 && course.race.elapsed > race.elapsed)
+})
+
+test('长板腾空切换航拍立即落回当前楼层，二次复位不重复扣除离地高度', () => {
+  const car = {
+    bike: true, kind: 'board', speed: 7, position: new Vector3(17, 3.95, -2),
+    cycle: {lift: .95, vertical: 1, grounded: false, heldJump: true, boost: 61},
+  }
+  resetVehicleMotion(car)
+  resetVehicleMotion(car)
+  assert.equal(car.position.y, 3)
+  assert.equal(car.cycle.lift, 0)
+  assert.equal(car.cycle.vertical, 0)
+  assert.equal(car.cycle.heldJump, false)
+  assert.equal(car.cycle.boost, 61)
+  assert.equal(car.cycle.grounded, true)
 })

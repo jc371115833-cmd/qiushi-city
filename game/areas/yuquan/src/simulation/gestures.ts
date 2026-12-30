@@ -34,12 +34,12 @@ export function campusInteraction(g:Game,onStrike:()=>void){
     position:()=>g.p,
     people:()=>actors.filter(({peer})=>(!peer.npc||!g.active)&&dist(peer,g.p)<6.3),
     clear:(a,b)=>traceSight(g.world,{...a,y:a.y+1.1},{...b,y:b.y+1.1})>=dist(a,b)-.01,
+    onStrike,
     react:({peer:n},kind,from)=>{
       n.angle=heading(n,from)
       n.moving=false
       n.talk=n.panic=0
       n.reaction={kind:kind==='kick'?'fall':kind,time:0}
-      if(kind!=='wave')onStrike()
       g.send({type:'bubble',x:n.x,y:2.16,z:n.z,text:kind==='wave'?'嗨，同学！':kind==='hit'?'哎哟！':'这招体育课教过吗？'})
       g.sfx(kind==='wave'?'pop':kind==='hit'?'clap':'kick',.63)
     },

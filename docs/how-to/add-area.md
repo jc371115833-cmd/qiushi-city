@@ -104,6 +104,8 @@ npm run test:area -- zijingang
 | 独立模拟或特殊地形 | 参照[玉泉](../../game/areas/yuquan/src/main.ts)、[之江](../../game/areas/zhijiang/src/main.ts)或[海宁](../../game/areas/haining/src/main.js)，自行连接 [GameLoop](../../game/engine/timing.ts)、[共享会话](../../game/ui/session/index.ts)与[界面](../explanation/architecture.md#七校共享界面) |
 
 - **启动与输入**　首帧可见且输入已绑定后隐藏启动层并派发 `campus-ready`。不可恢复的错误派发 `new CustomEvent('campus-load-error',{detail:'可执行的恢复提示'})`。若页面已有 `html.failed`，停止迟到的成功回调。使用[动作表](../../game/engine/controls.ts)，关闭面板、失焦和转屏时清除按键与触点。
+- **动作与追逐**　复用漫游入口时传入行人、地面和遮挡。独立场景参照[之江模拟](../../game/areas/zhijiang/src/game.ts)和[巡逻接入](../../game/areas/zhijiang/src/patrol.ts)，按固定步长依次推进动作、处理移动、结算接触。只上报实际命中或撞停前的速度，明确任务豁免，把追逐限制接到本地快旅与跨校出发两处。
+- **模型与环境**　从[源码入口](../reference/codebase.md#源码入口)定位共用骨架、车架、树木和光照。用同一组位置生成树干与碰撞，检查上坡、变焦及切换昼夜后的画面。新增特色树或载具时保留本区几何与规则，复用通用部件。
 - **到达与地图**　用 `session.arrival()` 取得本区索引。用 `index !== null` 分辨旅行与普通开始，保留有效的 0。各落点都要实测脚下高度、朝向、碰撞和出路。验证[地图](../../game/ui/map/)的预览、导航、取消和快旅，以及[任务板](../../game/ui/tasks/board.ts)预览时不会接取任务。
 - **会话与保存**　独立场景用 [openProfile](../../game/gameplay/profile.ts) 接入共享档案，向 [createSession](../../game/ui/session/index.ts) 提供输入清理、时间暂存、保存、恢复和退出回调。沿用漫游入口时复用它已有的会话与循环。用本区前缀和[稳定编号](../reference/codebase.md#存档兼容)读写本地记录。仅在需要跨校解锁时扩展[履历](../../game/gameplay/journey.ts)校验。检查取消旅行、写入失败、跨页修改、退出回标题和重选起点。
 - **地图与资源**　将来源、日期和未核实项写入[地图分册](../map/README.md#校核记录模板)，补[素材清单](../reference/assets.md)和本区署名。用相对导入、字面量 `import.meta.glob` 或 `new URL('./model.glb',import.meta.url)` 引用资源。新增格式同步核对[构建规则](../../game/tools/site.mjs)、[容器白名单](../../deploy/.dockerignore)与[媒体类型](../../deploy/nginx.conf)。
@@ -151,7 +153,7 @@ export const jobs: {id: string, title: string}[] = []
 
 **正式接入**　使用可玩场景登记。`npm run verify` 里的[跨校契约测试](../../game/tests/campuses.test.ts)核对落点、地图名称、车库和成绩。
 
-1. 从[文档索引](../README.md)链接新区域的交接页，在[选站表](../player/guide.md#选站和出发)填写校区名和用顿号分隔的全部落点，更新玩家路线、版本记录和署名。完整的 `npm run release` 会对每个正式校区运行[共享界面测试](../../game/tests/interface.mjs)。核对标题、地图、任务板、[取景](../../game/tests/photo.mjs)和旅行。新校区的骑行方式若有不同，同步调整单车与转屏用例。
+1. 从[文档索引](../README.md)链接新区域的交接页，在[选站表](../player/guide.md#选站和出发)填写校区名和用顿号分隔的全部落点，更新玩家路线、版本记录和署名。完整的 `npm run release` 会对每个正式校区运行[共享界面测试](../../game/tests/interface.mjs)。核对标题、地图、任务板、[取景](../../game/tests/photo.mjs)和旅行。新校区的骑行方式若有不同，同步调整骑行、刹车或起跳以及转屏用例。
 2. 按[测试与排障](testing.md)运行本区专项、`npm run test:browser -- --all` 和含 `verify` 的 `npm run release`，从子目录直达新区域，验证新旧校区往返、换装与旧档。断网打开玉泉单文件版，确认只能进入玉泉。其余介绍卡标为「查看网页版」，离线包不内置在线开放名单。若启用统计，再按[交付指南](deploy.md)生成新名称表并验收统计包。
 3. 改公共工具时可用 `npm run test:expansion -- --browser` 在临时副本重演新增、按需加载、取消切换和撤回，完成后自动清理。无浏览器时用 `npm run test:expansion` 只验证预览、构建和打包。
 4. 撤回新增区域时从 `published` 删除对应项，撤掉它在公开索引、测试表和菜单说明中的登记，重新生成成品。确认旧网址返回 404，保留存档键与旧版统计名称表备份。不要复用旧 ID。

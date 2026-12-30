@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v3.6.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v4.0.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -33,12 +33,13 @@
 
 ## 快速开始
 
-**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v3.6.0 · 同一片天空](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
+**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v4.0.0 · 走遍七校](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
 
 | 走动 | 跑 | 互动 | 上下车船 | 地图 | 任务 | 取景 | 角色 | 旅行 | 帮助 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WASD 或方向键 | 按住 Shift | E | F 或 0 | M | J | P | K | Y | H |
 
+- **七校通用**　步行时按 G 打招呼、Z 挥拳、L 飞踢。按 B 找单车、小电驴或长板，靠近后按 F 上下车。长板用空格起跳。连续命中或高速撞停可能引来巡逻，绕过楼角就有机会脱身。
 - **电脑**　进校后鼠标默认锁定并隐藏。按住 Alt 操作界面，按反引号键切换锁定。浏览器拒绝锁定时可拖动环视。
 - **手机**　默认横屏，左手推摇杆，右手拖动视角。标题页也可选「竖屏玩」。查看[触控与键位](docs/player/guide.md#随时能用的操作)。
 - **统计**　源码默认关闭统计。启用统计的站点使用随机浏览器标识记录游玩时间、委托和地标到访。在标题页点「匿名统计」可关闭。详见[指标与隐私](docs/how-to/deploy.md#指标与隐私)。

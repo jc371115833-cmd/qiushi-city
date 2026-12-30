@@ -19,9 +19,12 @@ const names = { bike: '单车', scooter: '小电驴', board: '长板' }
 export const personalName = (kind: PersonalKind) => names[kind]
 export const personalSpec = (kind: PersonalKind) => specs[kind]
 
+interface Deck { lift?: number, vertical?: number, heldJump?: boolean }
+export type PersonalState = WheelState & Deck
+
 // The player and the deck share one arc above the local road surface.
 // A held brake is a single takeoff, including across low-frame-rate landings.
-export function boardLift(state: { lift?: number, vertical?: number, heldJump?: boolean }, brake: boolean, dt: number) {
+export function boardLift(state: Deck, brake: boolean, dt: number) {
   let v = state.vertical ?? 0
   if (!state.lift && brake && !state.heldJump) v = BOARD_IMPULSE
   state.heldJump = brake
@@ -40,6 +43,21 @@ interface Controls { forward: number, x: number, fast: boolean, brake: boolean }
 export function stopWheels(p: WheelState) {
   p.vx = p.vz = p.speed = p.steer = p.lean = 0
   p.braking = p.boosting = p.sliding = false
+}
+
+// Map adapters supply the ground probe. Yuquan also has ramps, launch pads
+// and ceilings, so its full 3D solver applies the same impulse independently.
+export function ridePersonal(state: PersonalState, controls: Controls, dt: number, kind: PersonalKind,
+  slope: (yaw: number) => number, wet: boolean) {
+  state.grounded = kind !== 'board' || boardLift(state, controls.brake, dt) === 0
+  driveWheels(state, controls, dt, personalSpec(kind), kind, true, slope, 1, wet)
+}
+
+export function parkPersonal(state: PersonalState) {
+  stopWheels(state)
+  state.vertical = state.lift = 0
+  state.heldJump = false
+  state.grounded = true
 }
 
 export function forwardSpeed(p: WheelState) {

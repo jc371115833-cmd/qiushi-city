@@ -235,7 +235,9 @@ export function createWalker(scene, createPaddler) {
     const tuck = leap?.tuck ?? 0
     const compression = action || bike || ball || kayak ? 0 : leap?.compression ?? 0
     const gait = 1 - Math.max(smoothstep(tuck, 0, 0.68), compression)
-    contact.material.opacity = 1 - 0.72 * smoothstep(leap?.lift ?? 0, 0, 1.15)
+    const deckHeight = bike?.cycle?.lift ?? 0
+    contact.position.y = 0.012 - deckHeight
+    contact.material.opacity = 1 - 0.72 * smoothstep(deckHeight || leap?.lift || 0, 0, 1.15)
     const { motion, running, phase, still } = steps.step(speed, dt)
     contact.scale.z = 1 + 0.4 * motion
     const attention = smoothstep(still, 4, 5.5) * (1 - smoothstep(still, 11, 13))
@@ -281,7 +283,7 @@ export function createWalker(scene, createPaddler) {
     if (hands && !sleeves)
       sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
     sleeves?.(hands)
-    const showLegs = !!(firstPerson && (action?.kind === 'kick' || kayak || leap?.airborne))
+    const showLegs = !!(firstPerson && (action?.kind === 'kick' || bike?.kind === 'board' || kayak || leap?.airborne))
     if (showLegs && !legs) legs = firstPersonLimbs(root, scene, /^(thigh|calf|foot|toe)/)
     legs?.(showLegs)
   }

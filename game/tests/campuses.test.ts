@@ -95,3 +95,14 @@ test('本机、局域网与离线入口只能生成纪念卡',()=>{
     assert.ok(invitationURL(target,'gate','https://'+host+'/game/'),host)
   for(const base of ['file:///game.html','about:blank',''])assert.equal(invitationURL(target,'gate',base),null)
 })
+
+test('七校基础车库无需解锁，专属载具留在原校', () => {
+  const personal = ['bike', 'scooter', 'board']
+  for (const id of ['yuquan', 'zhoushan', 'xixi', 'huajiachi', 'zhijiang', 'yiwu', 'haining']) {
+    if (!campuses.some(area => area.id === id)) continue
+    const fleet = campusInfo(id).vehicles
+    for (const kind of personal) assert.ok(fleet.includes(kind), id + ' 缺少 ' + kind)
+    assert.equal(fleet.includes('kayak'), id === 'zhoushan')
+    assert.equal(fleet.includes('bus'), id === 'zhijiang')
+  }
+})

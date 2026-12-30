@@ -4,19 +4,20 @@ import { bicycle, scooter, longboard, cyclePaint } from './vehiclesCycles'
 
 const build = { bike: bicycle, scooter, board: longboard }
 export type PersonalKind = keyof typeof build
-const models = new Map<PersonalKind, Group>()
+const models = new Map<string, Group>()
 
 /** +Z is forward, +X is left. Each clone has independent joints and shares
  * geometry, markings and materials with the parked vehicles of its kind. */
-export function makePersonal(kind: PersonalKind) {
-  let source = models.get(kind)
+export function makePersonal(kind: PersonalKind, paint: number = cyclePaint[kind]) {
+  const key = kind + '/' + paint
+  let source = models.get(key)
   if (!source) {
     const rig = new Rig()
-    build[kind](rig, cyclePaint[kind])
+    build[kind](rig, paint)
     source = rig.finish()
     source.name = kind
     shadeFittings(source)
-    models.set(kind, source)
+    models.set(key, source)
   }
   const root = source.clone()
   const wheels = root.getObjectsByProperty('name', 'axle')
