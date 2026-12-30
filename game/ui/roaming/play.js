@@ -558,7 +558,7 @@ export async function playRoaming(campus) {
         }
         u = v = 0
       }
-      if (playing) patrol.tick(dt, vehicle, speed, !missions.active && !missions.goal && !basketball.playing && !room && !vehicle?.kayak)
+      if (playing) patrol.tick(dt, vehicle, speed, freePlay() && !vehicle?.kayak)
       const n = Math.hypot(u, v),
         c = Math.cos(yaw),
         s = Math.sin(yaw)
@@ -748,7 +748,10 @@ export async function playRoaming(campus) {
     const pedestrians = world.pedestrians(walker)
     const host = pedestrians.guide
     const exhibit = () => !room && world.exhibit?.at(pos)
-    social = (world.encounters ?? encounters)(pedestrians, pos, kit.colliders, notify)
+    const freePlay = () => !missions.active && !missions.goal && !basketball.playing && !room && !companion?.active
+    social = (world.encounters ?? encounters)(pedestrians, pos, kit.colliders, notify, () => {
+      if (freePlay()) patrol.strike()
+    })
     const report = createPursuitDisplay($('#heat'), $('#approach'), notify, english)
     patrol = createPatrol({
       scene, walker, pos, people: pedestrians.people, colliders: kit.colliders,

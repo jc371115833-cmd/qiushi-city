@@ -1,3 +1,4 @@
+import {Vector3} from 'three'
 import {durations} from '../../../engine/avatar/gestures.js'
 import type {Reaction} from '../../../gameplay/interaction'
 import {dist,ground,track,walkers,type Point} from './campus'
@@ -7,7 +8,7 @@ import {runners,runnerAt} from './track'
 // Keep identities and path clocks in the simulation. A pooled model may
 // change owner while a kick is in flight, but the intended target must not.
 class Classmate{
-  readonly position={x:0,y:0,z:0}
+  readonly position=new Vector3()
   yaw=0
   distance=0
   private time=0

@@ -57,6 +57,32 @@ test('飞踢不会穿墙移动或隔墙命中',()=>{
   assert.equal(student.reaction,undefined)
 })
 
+test('挥手和打空不计入追逐，连续命中后出动，免打扰与清除热度会中断累计',()=>{
+  const {g,student,step}=scene(.91)
+  student.npc=true // A stationary quest giver stays in reach after recoil.
+  const swing=(yaw=0)=>{
+    assert.ok(g.perform('punch',yaw))
+    step(42)
+  }
+  assert.ok(g.perform('wave',0))
+  step(18)
+  swing(Math.PI)
+  swing()
+  assert.equal(g.heat,0)
+  g.friendly=true
+  swing();swing()
+  g.friendly=false
+  swing()
+  assert.equal(g.heat,0)
+  g.clearHeat()
+  swing()
+  assert.equal(g.heat,0)
+  assert.ok(g.perform('kick',0))
+  step(30)
+  assert.equal(g.heatLevel,1)
+  assert.equal(g.crowd.police.length,1)
+})
+
 test('轻量造型的挥手、挥拳、飞踢及受击姿态均有有效的骨骼变换',()=>{
   const actor=createPerson(0,true)
   for(const mode of ['wave','punch','kick','hit','idle'] as const){

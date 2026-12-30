@@ -20,7 +20,7 @@ export function walkingSurface(x:number,z:number){
   return excess>0?Math.max(soil,padY(x,z)+excess):soil
 }
 
-export function campusInteraction(g:Game){
+export function campusInteraction(g:Game,onStrike:()=>void){
   // Keep identity across frames, but sample the current height only for nearby people.
   const actors=g.crowd.peers.map(peer=>({
     peer,
@@ -39,6 +39,7 @@ export function campusInteraction(g:Game){
       n.moving=false
       n.talk=n.panic=0
       n.reaction={kind:kind==='kick'?'fall':kind,time:0}
+      if(kind!=='wave')onStrike()
       g.send({type:'bubble',x:n.x,y:2.16,z:n.z,text:kind==='wave'?'嗨，同学！':kind==='hit'?'哎哟！':'这招体育课教过吗？'})
       g.sfx(kind==='wave'?'pop':kind==='hit'?'clap':'kick',.63)
     },

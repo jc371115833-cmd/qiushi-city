@@ -7,6 +7,7 @@ import {GameDisplay,viewport} from '../../../platform/viewport'
 import {openSlot,type SaveStatus} from '../../../platform/storage'
 import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
+import {createPursuitDisplay} from '../../../ui/hud/pursuit'
 import {keyLabel} from '../../../engine/controls'
 import {personalName} from '../../../engine/physics/wheels'
 import {GameLoop} from '../../../engine/timing'
@@ -15,6 +16,7 @@ import {byId,dist,nearConsole,places,type Place} from './campus'
 import {mountainTime} from './session'
 import {finish,restore,saveKey} from './journal'
 import {Game} from './game'
+import {mountainPatrol} from './patrol'
 import {atHouse} from './sketches'
 import {nearbyTree} from './grove'
 import {aim,collect,subjects} from './photography'
@@ -83,6 +85,12 @@ async function launch(){
   let centering=false,hideHud=false
   const input=bindInput(game,()=>exploring()&&!shot&&!celebrate,act,
     ()=>profile.state.sensitivity,view,notify)
+  const report=createPursuitDisplay(get<HTMLButtonElement>('heat'),get('approach'),notify)
+  const patrol=game.patrol=await mountainPatrol(game,view.actor.parent!,notify,input.reset,reading=>{
+    get('hud').classList.toggle('chasing',!!reading)
+    if(reading?.bearing!==undefined)reading.bearing-=game.flight?.yaw??game.yaw
+    report(reading)
+  })
   const photo=createRoamingPhoto({
     area:'zhijiang',canvas,camera:view.camera,hud:get('hud'),actor:view.actor,
     mode:()=>game.view-1,portrait:()=>view.portrait,stops:places.map(p=>[p.name,p.x,p.z,p.view]),
@@ -128,6 +136,7 @@ async function launch(){
     if(game.station)stats?.job('chime','start')
   }
   function travel(p:Place,toDoor=false){
+    if(patrol.restrict())return
     stopRace()
     view.pose(false)
     game.travel(p.id,toDoor)
@@ -264,11 +273,13 @@ async function launch(){
     report:showStatus,apply:applyProfile,
     release(){
       photo.close()
+      patrol.reset()
       game.travel(journal.anchor)
       titlePage()
     },
     world:{
       applyPortrait:view.applyPortrait,
+      blocked:patrol.blocked,
       explore:id=>ui.locationMenu(byId(id),false,'古树寻访'),
       abandon:()=>game.checkpoint>=0?'出发会中止本次骑行计时，原有最佳成绩仍会保留。':undefined,
       recallKey:scheme=>scheme==='legacy'?'R':'Shift+R',
@@ -298,6 +309,7 @@ async function launch(){
     }
   },session.confirmExit)
   function chooseOrigin(){
+    if(patrol.restrict())return
     const playing=session.playing()
     if(playing){
       day.stage()
@@ -384,6 +396,15 @@ async function launch(){
     if(game.flight&&(key==='e'||key==='f'||key===' ')){
       notify('航拍中 · 切换到跟随或第一人称后再互动')
       return
+    }
+    if(patrol.stopped&&key!=='escape'&&key!=='full'&&key!=='hide')return
+    if(patrol.active){
+      if(key==='k'||key==='recall'||key==='r'||key==='b'){patrol.restrict();return}
+      if(key==='e'){
+        if(game.inVehicle||game.nearBike>=0)act('f')
+        else patrol.restrict()
+        return
+      }
     }
     if(!game.room&&(key==='g'||key==='l'||key==='punch')){
       if(game.perform(key==='g'?'wave':key==='l'?'kick':'punch'))view.pose(false)

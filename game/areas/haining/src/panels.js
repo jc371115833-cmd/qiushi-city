@@ -127,7 +127,9 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         ['P / Esc', '保存无界面照片或返回原地。放灯不计分。']],
     ]) + `<article class="key-card"><h3>触屏操作</h3>
       <p>左手摇杆移动，右手拖动环视，双指缩放。右下角可打招呼、挥拳或飞踢。点小地图找车、导航或跨校旅行，点右上角更多操作可换装或重选起点。</p>
-      <p>航拍时人物和载具停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>`
+      <p>航拍时人物和载具停在原地。用摇杆移动镜头，切回跟随或第一人称返回人物身边。</p></article>
+      <article class="key-card"><h3>校园巡逻</h3>
+      <p>连续击中行人或高速撞停会引来巡逻员。转弯拉开距离，或停下接受劝导。追逐结束后恢复快旅和跨校旅行。三处灯影和湖桥映灯活动区不会触发新追逐。</p></article>`
   }
   onControlChange(() => { if (help.open) guideKeys() })
   function guide() { guideKeys(); open(help) }

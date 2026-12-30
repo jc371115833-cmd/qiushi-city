@@ -6,6 +6,7 @@ import {driverEye,spotted,traceSight,visionFan} from '../src/simulation/sight'
 import {groundY} from '../src/world/relief'
 import {alertLevel,visibility} from '../src/simulation/pursuit'
 import {cleanPass,playerContact,solidBody} from '../src/simulation/patrolMotion'
+import {vehicleSpecs} from '../src/simulation/vehicleSpecs'
 import {neutral} from '../src/state'
 import {blocksLine} from '../src/world/streets/perimeter'
 import {PLACES} from '../src/world/places'
@@ -21,6 +22,23 @@ function waiting(w=world){
   g.horn();g.horn();g.tick(1/60,neutral())
   return g
 }
+
+test('四种载具低速碰撞与首次高速碰撞不报警，连续高速碰撞启动巡逻车',()=>{
+  for(const kind of ['bike','scooter','board','coupe'] as const){
+    const w=new Campus(false),g=new Game(w)
+    assert.ok(g.summon(kind,true,base,0))
+    const {x,z}=g.p
+    w.solid(rect(x,z-vehicleSpecs[kind].length*.486-.1,5,.08),5,'测试围挡')
+    for(const [speed,level] of [[6,0],[10,0],[10,1]]){
+      Object.assign(g.p,{x,z,yaw:0,vx:0,vz:-speed,speed})
+      g.events.length=0
+      for(let i=0;i<38;i++)g.tick(1/60,neutral())
+      assert.equal(g.events.filter(e=>e.type==='sfx'&&e.name==='crash').length,1,kind)
+      assert.equal(g.heatLevel,level,kind)
+    }
+    assert.equal(g.crowd.police.length,1,kind)
+  }
+})
 
 test('patrol vision has a front sector, close rear awareness and weather-dependent range',()=>{
   assert.deepEqual([0,1,34,34.1,68,68.1,100].map(alertLevel),[0,1,1,2,2,3,3])

@@ -13,6 +13,7 @@ import { RenderPace } from '../../../platform/renderPace.ts'
 import { bindHome, refreshHome, consumeResume, createMuteToggle } from '../../../ui/menu/home'
 import { createPauseDialog } from '../../../ui/pause'
 import { createSession } from '../../../ui/session/index'
+import { createPursuitDisplay } from '../../../ui/hud/pursuit'
 import { createDisplay } from '../../../ui/roaming/display.js'
 import { createRoamingPhoto } from '../../../ui/photo/roaming'
 import { photoStops } from './navigation.js'
@@ -21,7 +22,7 @@ import { buildCampus, metres } from './model.js'
 import { buildGround } from './ground.js'
 import { createRoutes } from './routes.js'
 import { openBook } from './book.js'
-import { distance, nearest, byId, places } from './places.js'
+import { nearest, byId, places } from './places.js'
 import { lamps } from './light.js'
 import { landscape } from './landscape.js'
 import { landmarks } from './landmarks.js'
@@ -73,7 +74,14 @@ async function start() {
   const ornaments = landmarks(land.district, land.kit, model.flagRuns)
   const illuminate = illuminateLake(land.district, land.water)
   const day = campusDay({ scene, ...land, sun, ambient, mobile, profile })
-  const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify)
+  const pursuit = createPursuitDisplay($('#heat'), $('#approach'), notify)
+  const player = visitor(scene, land.kit, ground, walker, profile, route, visit, notify, {
+    release: () => input.clear(),
+    alert(reading) {
+      $('#hud').classList.toggle('chasing', !!reading)
+      pursuit(reading)
+    },
+  })
   const surveyor = survey(camera, canvas, () => {
     camera.near = eyeNear
     camera.updateProjectionMatrix()
@@ -134,12 +142,13 @@ async function start() {
     titleControls()
   }
   function go(point) {
-    player.travel(point, camera.aspect)
+    if (!player.travel(point, camera.aspect)) return
     previousHud = -1
     notify('抵达 · ' + (point.name ?? '个人存点'))
     focusGame(canvas)
   }
   function choose(point, wide) {
+    if (player.patrol.active) return notify(player.patrol.blocked())
     if (point.id) book.anchor = point.id
     begin(point, wide)
   }
@@ -158,12 +167,9 @@ async function start() {
     const local = journal.save(), shared = profile.save()
     return { remaining: book.best.findIndex((value) => !value), message: saveWarning(local) || saveWarning(shared) }
   }
-  function atLake() {
-    const shore = byId('lakeside')
-    return !player.bike && !player.leap.airborne && book.best.every(Boolean) &&
-      distance(player, shore) < 2.8 && ground.clear(player, shore)
-  }
+  const atLake = () => book.best.every(Boolean) && player.atLake()
   function prompt() {
+    if (player.patrol.stopped) return { dialogue: '', vehicle: '' }
     if (player.bike) {
       const board = player.bike.kind === 'board'
       return { dialogue: '', vehicle: player.view === 2 ? '' : board ? '下板' : '下车', board }
@@ -188,6 +194,7 @@ async function start() {
     } catch { return false }
   }
   function action(id, view) {
+    if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin'].includes(id)) return notify(player.patrol.blocked())
     if (id.startsWith('world.')) return world(id.slice(6))
     switch (id) {
       case 'start': return begin(byId(book.anchor))
@@ -276,6 +283,7 @@ async function start() {
     area, profile, display, stats, loop, resize, clear, apply, report,
     checkpoint: journal.save, stage: day.stage, release: titlePage,
     world: {
+      blocked: () => player.patrol.blocked(),
       applyPortrait: player.avatar,
       map: () => map.show(), garage: () => map.show(undefined, 'fleet'), tasks: ui.journal,
       anchor: ui.setup, help: ui.guide, recallKey: scheme => keyLabel('reset', scheme),

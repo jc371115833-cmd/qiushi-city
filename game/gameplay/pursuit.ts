@@ -1,4 +1,25 @@
 // Shared time and distance rules. The host decides what a patrol can actually see.
+export const IMPACT_SPEED = 8
+
+/** Only separate incidents in free play can summon a patrol. Count simulation
+ * time, so a hidden tab or paused menu cannot start or extend a chain. */
+export function createIncidentWindow() {
+  let elapsed = Infinity
+  function reset() { elapsed = Infinity }
+  function step(dt: number, eligible = true) {
+    if (!eligible) reset()
+    else if (Number.isFinite(dt) && dt > 0) elapsed += dt
+  }
+  function record(active: boolean) {
+    // One crash can move a whole row of parked bikes over multiple ticks.
+    if (elapsed < .45 - 1e-8) return 0
+    const repeated = elapsed <= 6 + 1e-8
+    elapsed = 0
+    return repeated || active ? 24 : 0
+  }
+  return { step, record, reset }
+}
+
 export const ESCAPE_TIME = 8
 export const alertLevel = (heat: number) => heat > 68 ? 3 : heat > 34 ? 2 : heat > 0 ? 1 : 0
 

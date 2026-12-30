@@ -3,6 +3,7 @@ import {clipStride,incline,WALK,walkStep} from '../../../engine/physics/walking'
 import {createJump} from '../../../engine/physics/jump.js'
 import {createInteraction,type Gesture} from '../../../gameplay/interaction'
 import {Classmates} from './classmates'
+import type {mountainPatrol} from './patrol'
 import {PERSONAL_RANGE,boardLift,driveWheels,personalKind,personalSpec,stopWheels,type WheelState} from '../../../engine/physics/wheels'
 import {readingObstacles} from './reading-plan'
 import {collection,entryYaw,roomPoint,roomDepth,byId,dist,door,entrance,ground,hoops,inBox,lowerStorey,passable,places,race,rentals,rooms,serviceFloors,
@@ -100,20 +101,23 @@ export class Game{
   plannedSpan=0
   tour?:Tour
   readonly classmates=new Classmates()
+  patrol?:Awaited<ReturnType<typeof mountainPatrol>>
   readonly interaction
   constructor(readonly journal:Journal,notify:(text:string)=>void=()=>{}){
     this.interaction=createInteraction({
       position:()=>({x:this.x,y:this.height,z:this.z}),
       people:()=>this.classmates.visible,clear,
       react:(p,kind,from)=>{
-        if(p.react(kind,from))notify(kind==='wave'?'同学也向你挥了挥手':kind==='kick'?'飞踢命中':'挥拳命中')
+        if(!p.react(kind,from))return
+        notify(kind==='wave'?'同学也向你挥了挥手':kind==='kick'?'飞踢命中':'挥拳命中')
+        if(kind!=='wave')this.patrol?.strike()
       },
       notify,
     })
     this.travel(journal.anchor)
   }
   perform(kind:Gesture){
-    if(this.room||this.inVehicle||this.flight||this.lens||this.film||this.voyage||this.leap.airborne)return false
+    if(this.patrol?.stopped||this.room||this.inVehicle||this.flight||this.lens||this.film||this.voyage||this.leap.airborne)return false
     this.classmates.step(0,this)
     if(!this.interaction.begin(kind,this.yaw))return false
     this.facing=this.interaction.action!.angle
@@ -217,7 +221,7 @@ export class Game{
     this.yaw=this.facing;this.pitch=.11;this.glance=0
   }
   mark(){
-    if(this.room||this.inVehicle||this.leap.airborne)return false
+    if(this.patrol?.active||this.room||this.inVehicle||this.leap.airborne)return false
     const point=readBookmark(this)
     if(!point)return false
     this.journal.bookmark=point
@@ -225,7 +229,7 @@ export class Game{
   }
   recall(){
     const p=readBookmark(this.journal.bookmark)
-    if(!p||this.checkpoint>=0)return false
+    if(this.patrol?.active||!p||this.checkpoint>=0)return false
     this.travel(this.journal.anchor)
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.yaw
     this.pitch=p.pitch;this.view=p.view
@@ -233,6 +237,8 @@ export class Game{
     return true
   }
   travel(id:string,toDoor=false){
+    if(this.patrol?.active)return false
+    this.patrol?.reset()
     const p=byId(id)
     this.lastVisit=undefined
     this.glance=0
@@ -250,11 +256,12 @@ export class Game{
       this.x=target.x;this.z=target.z;this.yaw=this.facing=entryYaw(rooms.find(b=>b.room===id)!);this.pitch=-.1
     }
     this.resetMotion()
+    return true
   }
   borrow(index:number){
     const bike=this.bikes[index]
     if(!bike||!passable(bike.x,bike.z,.57,true))return false
-    this.travel(this.journal.anchor)
+    if(!this.travel(this.journal.anchor))return false
     this.riding=index;this.x=bike.x;this.z=bike.z;this.facing=this.yaw=bike.yaw
     this.pitch=.12
     return true
@@ -262,7 +269,7 @@ export class Game{
   // Report a race exit only when a free landing was found. Callers must
   // never cancel a timed run while the player is still pinned on the bike.
   ride():false|'bike'|'foot'|'aborted'{
-    if(this.room||this.leap.airborne||this.board.lift>0)return false
+    if(this.patrol?.stopped||this.room||this.leap.airborne||this.board.lift>0)return false
     if(this.tour){
       // The cabin is returned when leaving the ride, so there is always
       // a clear landing inside its collision envelope.
@@ -292,6 +299,7 @@ export class Game{
     return 'bike'
   }
   enter(){
+    if(this.patrol?.active)return false
     if(this.room&&this.exit){
       this.lower=false
       this.x=this.exit.x;this.z=this.exit.z
@@ -319,16 +327,16 @@ export class Game{
     return true
   }
   jump(){
-    if(!this.inVehicle&&!this.room&&!this.interaction.action)return this.leap.launch(this.height,false)
+    if(!this.patrol?.stopped&&!this.inVehicle&&!this.room&&!this.interaction.action)return this.leap.launch(this.height,false)
     return false
   }
   startTour(){
-    this.travel('gate')
+    if(!this.travel('gate'))return
     const tour=this.tour=new Tour()
     this.x=tour.x;this.z=tour.z;this.yaw=this.facing=tour.yaw;this.pitch=.18
   }
   startRace(){
-    this.travel('gate')
+    if(!this.travel('gate'))return
     this.cycle.boost=100
     this.riding=0;this.checkpoint=1;this.elapsed=0;this.yaw=this.facing=0
     this.x=race[0].x;this.z=race[0].z
@@ -343,8 +351,13 @@ export class Game{
     return passable(x,z,this.onBike?.57:.37,this.onBike)
   }
   step(dt:number,input:Input,wet=false){
-    const {forward,right,run,brake=false}=input
     this.classmates.step(dt,this)
+    const result=this.patrol?.stopped?undefined:this.move(dt,input,wet)
+    this.patrol?.tick(dt)
+    return result
+  }
+  private move(dt:number,input:Input,wet:boolean){
+    const {forward,right,run,brake=false}=input
     this.interaction.tick(dt)
     const action=this.interaction.action
     this.glance=Math.max(0,this.glance-dt)
@@ -407,6 +420,7 @@ export class Game{
       this.rolled+=travelled*Math.sign(this.speed)
       Object.assign(this.bikes[this.riding],{x:this.x,z:this.z,yaw:this.facing})
       if(travelled<Math.hypot(dx,dz)*.6){
+        this.patrol?.report(this.speed)
         stopWheels(this.cycle)
         this.speed=this.steer=0
       }

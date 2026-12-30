@@ -463,6 +463,76 @@ test('动作受南门柱脚阻挡，航拍、骑车、跳跃和快旅不会遗�
   assert.equal(player.perform('punch'), false)
 })
 
+function patrolScene(site) {
+  const scene = new T.Scene()
+  const walker = { root: new T.Group(), clips: {
+    idle: new T.AnimationClip('idle', 1, []), run: new T.AnimationClip('run', 1, []),
+  } }
+  const alerts = [], releases = []
+  const player = visitor(scene, { colliders: [] }, ground, walker, { ride() {} }, route, () => {}, () => {}, {
+    alert: reading => alerts.push(reading), release: () => releases.push(true),
+  })
+  player.travel(byId(site))
+  player.yaw = 0
+  const step = (n, forward = 0) => {
+    for (let i = 0; i < n; i++) player.tick(SIM_STEP, { x: 0, forward })
+  }
+  const people = player.social.people
+  people.splice(2)
+  for (const [i, person] of people.entries()) {
+    person.position.copy(walker.root.position)
+    person.position.z -= 0.96
+    person.position.x += i ? 0.28 : -0.28
+  }
+  const strike = () => {
+    assert.ok(player.perform('punch'))
+    const target = player.gesture.target
+    assert.ok(target)
+    step(40)
+    assert.ok(target.action?.kind === 'fall' || target.action?.kind === 'hit')
+  }
+  return { scene, player, alerts, releases, strike, step }
+}
+
+test('海宁连续两次命中触发巡逻，上车不清状态，拦停后解锁旅行', () => {
+  const { scene, player, alerts, releases, strike, step } = patrolScene('gate')
+  assert.ok(player.perform('wave'))
+  step(20)
+  strike()
+  assert.ok(!player.patrol.active)
+  strike()
+  const guard = scene.getObjectByName('校园巡逻员')
+  assert.ok(guard?.visible && player.patrol.active)
+  assert.ok(ground.clear(player, localPoint(guard.position)))
+  assert.ok(alerts.at(-1).bearing !== undefined)
+  assert.equal(player.travel(byId('college')), false)
+  player.mount()
+  assert.ok(player.bike && player.patrol.active)
+  for (let i = 0; i < 360 && !player.patrol.stopped; i++) step(1)
+  assert.ok(player.patrol.stopped)
+  const parked = player.bike.position.clone()
+  player.mount()
+  step(35, 1)
+  assert.ok(player.bike.position.equals(parked))
+  assert.equal(releases.length, 1)
+  step(100)
+  assert.equal(releases.length, 2)
+  assert.ok(!player.patrol.active && !guard.visible)
+  assert.equal(alerts.at(-1), undefined)
+  assert.ok(player.travel(byId('college')))
+})
+
+test('三处灯影站与映灯岸边不触发巡逻，活动仍可进入', () => {
+  for (const [i, site] of ['bridge', 'clock', 'college', 'lakeside'].entries()) {
+    const { player, strike } = patrolScene(site)
+    strike()
+    strike()
+    assert.ok(!player.patrol.active, site)
+    if (site === 'lakeside') assert.ok(player.atLake())
+    else assert.equal(player.lamp(), i)
+  }
+})
+
 test('桥面坡度按米计算，上坡减速，撞到石栏后能立即反向离开', () => {
   const root = new T.Group()
   const player = visitor(new T.Scene(), { colliders: [] }, ground, { root },

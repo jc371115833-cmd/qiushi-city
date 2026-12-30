@@ -152,6 +152,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   function transfer(row:MapRow,porch=false){
     if(row.reference||row.section!=='fleet'&&row.index<0)return
     close()
+    if(game.patrol?.restrict())return
     if(row.section==='fleet'){
       if(row.model==='bus')actions.tour()
       else actions.ride(row.index)

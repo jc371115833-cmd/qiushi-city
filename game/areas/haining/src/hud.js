@@ -90,8 +90,10 @@ export function hud(book, player, nextAction, toolbar, action) {
     selfie.disabled = !!player.bike || player.leap.airborne || player.attacking
     const aerial = player.view === 2
     const bike = aerial ? null : player.bike
+    const stopped = player.patrol.stopped
     jump.hidden = !!bike || aerial
-    jump.disabled = !player.leap.ready || player.attacking
+    jump.disabled = stopped || !player.leap.ready || player.attacking
+    run.disabled = brake.disabled = stopped
     status.hidden = !bike
     hud.classList.toggle('driving', !!bike)
     gauge.show(bike)
@@ -108,7 +110,7 @@ export function hud(book, player, nextAction, toolbar, action) {
       }
       brake.classList.toggle('applied', board ? !!bike.cycle?.lift : !!bike.brake)
     }
-    social.hidden = !!player.bike || aerial
+    social.hidden = stopped || !!player.bike || aerial
     gestures(!social.hidden)
     prompt.hidden = !!bike || !!player.portrait || aerial
   }

@@ -63,7 +63,7 @@ export function separatePeople(pos, people, walls) {
       moveWithCollisions(pos, d ? dx * (0.685 / d - 1) : 0.685, d ? dz * (0.685 / d - 1) : 0, walls)
   }
 }
-export function encounters(peds, pos, walls, notify) {
+export function encounters(peds, pos, walls, notify, strike = () => {}) {
   let phrase = '',
     clock = 0,
     subject = null
@@ -86,6 +86,7 @@ export function encounters(peds, pos, walls, notify) {
     react(p, reaction) {
       const greeting = reaction === 'wave', kick = reaction === 'kick'
       if (peds.react(p, reaction, pos) === false) return
+      if (reaction !== 'wave') strike()
       phrase = greeting
         ? ['你好呀！', '嗨，同学！', '一起去湖边吧！', '今天风真舒服！'][p.name.charCodeAt(0) % 4]
         : kick

@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 import { createInteraction } from '../../../gameplay/interaction.ts'
 import { clearPath, targetFor } from '../../../gameplay/roaming/encounters.js'
 
-export function encounters(peds, pos, walls, notify) {
+export function encounters(peds, pos, walls, notify, strike = () => {}) {
   let phrase = '',
     impact = false,
     clock = 0,
@@ -35,6 +35,7 @@ export function encounters(peds, pos, walls, notify) {
     react(p, reaction) {
       const greeting = reaction === 'wave', kick = reaction === 'kick'
       if (peds.react(p, reaction, pos) === false) return
+      if (reaction !== 'wave') strike()
       impact = !greeting
       phrase = greeting
         ? p.profile?.greeting ?? tr(p.greeting,p.greetingEn)

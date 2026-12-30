@@ -3,9 +3,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from '../../engine/avatar/appearance.js'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
 import { clearPath } from './encounters.js'
-import { advancePursuit, clearAlert, raiseAlert } from '../pursuit.ts'
+import { createIncidentWindow, IMPACT_SPEED, advancePursuit, clearAlert, raiseAlert } from '../pursuit.ts'
 
-const impactSpeed = 8
 const stopSeconds = 2
 
 // Reuse the loaded student skeleton, without changing a pedestrian's route or the player mesh.
@@ -39,10 +38,10 @@ function makeGuard(scene, walker) {
   }
 }
 
-// A foot patrol is dispatched only for separate, high-speed impacts in free play.
+// A patrol responds to separate close-range strikes or high-speed impacts in free play.
 // Advance after the player vehicle and position have been updated, never while a dialog is open.
 export function createPatrol({
-  scene, walker, alert, pos, people, colliders, surfaceHeight, permitted, notify, clear, english = () => false,
+  scene, walker, alert, pos, people, colliders, surfaceHeight, permitted, notify, clear, english = () => false, sightClear = (_from, _to) => true,
 }) {
   const tr = (zh, en) => english() ? en : zh
   const state = { heat: 0, cooling: 0, capture: 0, seen: false }
@@ -51,9 +50,11 @@ export function createPatrol({
   const bikes = colliders.filter(body => body.bike)
   const fallen = new Set(bikes.filter(body => body.fallen))
   let guard, previousCar, previousSpeed = 0
-  let sinceImpact = Infinity, stop = 0, stalled = 0
+  const incidents = createIncidentWindow()
+  let stop = 0, stalled = 0
 
   function sight(from, vehicle) {
+    if (!sightClear(from, pos)) return false
     if (Math.abs(from.y - pos.y) > 2.4 || !clearPath(from, pos, colliders, vehicle?.body)) return false
     // Shorelines and abrupt changes of floor can separate two points with no wall between them.
     const n = Math.ceil(from.distanceTo(pos))
@@ -86,18 +87,21 @@ export function createPatrol({
   }
 
   function report(speed) {
-    // A single impact may hit several parked bicycles and a wall in consecutive substeps.
-    if (!Number.isFinite(speed) || Math.abs(speed) < impactSpeed || sinceImpact < 0.45 || stop > 0) return
-    const repeat = sinceImpact <= 6
-    sinceImpact = 0
-    if (!repeat && !state.heat) return
+    if (Number.isFinite(speed) && Math.abs(speed) >= IMPACT_SPEED) record(false)
+  }
+
+  function record(strike) {
+    if (stop > 0) return
+    const points = incidents.record(state.heat > 0)
+    if (!points) return
     target.copy(pos)
     if (!guard?.root.visible) dispatch(previousCar)
     if (!state.heat) {
       lastPosition.copy(pos)
-      notify(tr('连续高速碰撞 · 巡逻员出动', 'Repeated impacts · Campus patrol alerted'))
+      notify(strike ? tr('连续出手 · 巡逻员出动', 'Repeated strikes · Campus patrol alerted')
+        : tr('连续高速碰撞 · 巡逻员出动', 'Repeated impacts · Campus patrol alerted'))
     }
-    raiseAlert(state, 24)
+    raiseAlert(state, points)
   }
 
   function observe(vehicle, eligible) {
@@ -105,10 +109,13 @@ export function createPatrol({
     const last = vehicle === previousCar ? previousSpeed : 0
     previousCar = vehicle
     previousSpeed = speed
-    if (!eligible) sinceImpact = Infinity
-    if (!vehicle?.body?.driven || vehicle.kayak || vehicle.bike) return
+    if (!vehicle?.body?.driven || vehicle.kayak) return
     // A wall stops the vehicle in a single physics step. Normal braking takes multiple steps.
-    let hit = !speed && vehicle.brake && last >= impactSpeed
+    let hit = !speed && vehicle.brake && last >= IMPACT_SPEED
+    if (vehicle.bike) {
+      if (hit && eligible) report(last)
+      return
+    }
     for (const bike of bikes) {
       if (!bike.fallen) fallen.delete(bike)
       else if (!fallen.has(bike)) {
@@ -152,7 +159,7 @@ export function createPatrol({
 
   function reset() {
     stop = stalled = 0
-    sinceImpact = Infinity
+    incidents.reset()
     clearAlert(state)
     if (guard) guard.root.visible = false
     alert()
@@ -175,7 +182,7 @@ export function createPatrol({
   function tick(dt, vehicle, speed, eligible = true) {
     if (!Number.isFinite(dt) || dt <= 0) return
     const previousCapture = state.capture
-    sinceImpact += dt
+    incidents.step(dt, eligible)
     if (stop > 0) {
       halt(vehicle)
       stop = stop - dt < 1e-9 ? 0 : stop - dt
@@ -211,7 +218,7 @@ export function createPatrol({
   }
 
   return {
-    tick, report, reset,
+    tick, report, reset, strike: () => record(true),
     get active() { return state.heat > 0 },
     get stopped() { return stop > 0 },
     blocked: () => stop ? tr('请等待停车劝导结束。', 'Wait for the patrol stop to finish.') : state.heat ? tr('请先摆脱追逐，再旅行。', 'Travel is unavailable during a pursuit.') : undefined,

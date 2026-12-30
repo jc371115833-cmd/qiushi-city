@@ -5,7 +5,7 @@ import {spectator} from './world/sports/stadium'
 import {northGoal,fieldAt,shootingU} from './world/sports/athletics'
 import {Reading,pages} from './activities/study/reading'
 import {alertLevel} from './simulation/pursuit'
-import {advancePursuit,clearAlert,raiseAlert} from '../../../gameplay/pursuit'
+import {advancePursuit,clearAlert,createIncidentWindow,IMPACT_SPEED,raiseAlert} from '../../../gameplay/pursuit'
 import {WaveRun} from './activities/study/pendulum'
 import {inMathHall,waveSpot,liftStops,terraceLift,mathDatum,decks,foyer,onMathTerrace,maths} from './world/buildings/mathCentre'
 import {pedestrianArea} from './world/access'
@@ -110,6 +110,7 @@ export class Game{
     return this.afterGate.path
   }
   heat=0
+  private readonly incidents=createIncidentWindow()
   cooling=0
   capture=0
   seen=false
@@ -236,7 +237,7 @@ export class Game{
   private lastPlace=0
   constructor(public world:Campus,public journal:Journal=fresh(),public options:Options=defaults()){
     this.nav=new Navigator(world);this.crowd=new Crowd(world,this.nav)
-    this.interaction=campusInteraction(this)
+    this.interaction=campusInteraction(this,()=>this.reportIncident())
     this.nav.setParking(this.crowd.parked)
     this.park=new Playground(world)
     this.hour=options.clock
@@ -1322,6 +1323,15 @@ export class Game{
     if(this.clock-this.lastSound<1.71)this.trouble(8)
     this.lastSound=this.clock
   }
+  private get freePlay(){
+    return !this.friendly&&!this.active&&!this.lockedIn&&!this.books.active&&!this.hike.running&&
+      !this.tower.guiding&&!this.tower.landing&&!this.canteen.carrying
+  }
+  private reportIncident(){
+    if(!this.freePlay)return
+    const delta=this.incidents.record(this.heat>0)
+    if(delta)this.trouble(delta)
+  }
   private trouble(delta:number){
     if(this.active?this.active.job.id!=='escape':this.friendly)return
     const old=this.heatLevel
@@ -1333,6 +1343,7 @@ export class Game{
     }
   }
   clearHeat(){
+    this.incidents.reset()
     clearAlert(this);this.crowd.patrol.reset()
   }
   private chase(dt:number){
@@ -1418,6 +1429,7 @@ export class Game{
     if(this.awardAchievements())this.queueSave()
   }
   tick(dt:number,input:Controls){
+    this.incidents.step(dt,this.freePlay)
     if(this.interaction.action&&!this.canGesture)this.interaction.cancel()
     if(this.wave||this.aerial||this.concert||this.swim?.paused)return
     const p=this.p,a=this.active
@@ -1577,7 +1589,11 @@ export class Game{
         this.sfx('crash',min(.96,impact*.083));this.bigImpact=.43
         this.send({type:'shake',power:clamp(impact*.018,.059,.34)})
         this.fx('spark',p,p.y+.49)
-        if(impact>8.2)this.trouble(9)
+        // The cone course has its own heat budget. Landing or catching a
+        // stunt ramp is not a second road collision during free exploration.
+        if(a?.job.id==='escape'){
+          if(impact>8.2)this.trouble(9)
+        }else if(impact>=IMPACT_SPEED&&stats.groundTag!=='跳台')this.reportIncident()
       }
       if(stats.land>.47){
         const jump=dist(p,p.airStart)

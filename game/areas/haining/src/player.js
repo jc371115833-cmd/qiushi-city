@@ -5,6 +5,7 @@ import { resetVehicleMotion } from '../../../engine/physics/driver.js'
 import { dress } from '../../../engine/avatar/appearance.js'
 import { createInteraction } from '../../../gameplay/interaction.ts'
 import { clearPath } from '../../../gameplay/roaming/encounters.js'
+import { createPatrol } from '../../../gameplay/roaming/patrol.js'
 import { pinLanding } from './ground.js'
 import { byId, distance, places } from './places.js'
 import { localPoint, streets } from './streets.js'
@@ -18,27 +19,47 @@ function turnTo(yaw, target, dt, rate) {
   return yaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-rate * dt))
 }
 
-export function visitor(scene, kit, ground, walker, profile, route, onVisit, notify) {
+const lightSites = lamps.map(lamp => byId(lamp.place))
+const lakeside = byId('lakeside')
+
+export function visitor(scene, kit, ground, walker, profile, route, onVisit, notify, { alert = () => {}, release } = {}) {
   const { social, cycles, floor } = streets(scene, walker, kit, ground)
   const views = campusCamera(scene, kit, ground, floor, walker)
   const pos = walker.root.position, leap = createJump()
   const navigator = navigation(route, (name) => notify('已到达 · ' + name))
+  const visible = (a, b) => ground.clear(localPoint(a), localPoint(b))
+  const near = (spot, radius) => distance(spot, p) < radius && ground.clear(p, spot)
+  const lampIndex = () => lightSites.findIndex(spot => near(spot, 2.4))
+  // Keep new incidents out of the three light puzzles and the lantern landing.
+  // Arriving there during a pursuit must not dismiss an existing patrol.
+  const freePlay = () => mode !== 2 && lampIndex() < 0 && !near(lakeside, 2.8)
+  const patrol = createPatrol({
+    scene, walker, pos, people: social.people, colliders: kit.colliders, surfaceHeight: floor, notify,
+    permitted: (x, z) => ground.can(x / metres, z / metres),
+    sightClear: visible,
+    clear() { release?.(); p.freeze(); leap.reset() },
+    alert(reading) {
+      if (reading?.bearing !== undefined) reading.bearing -= mode === 2 ? p.fly.yaw : p.yaw
+      alert(reading)
+    },
+  })
   const interaction = createInteraction({
     position: () => pos,
     people: () => social.people,
     // Bridge rails and gate piers use survey units. Parked bicycles use metres.
-    clear: (a, b) => ground.clear(localPoint(a), localPoint(b)) && clearPath(a, b, kit.colliders),
+    clear: (a, b) => visible(a, b) && clearPath(a, b, kit.colliders),
     react(person, kind, origin) {
       if (!social.react(person, kind, origin)) return
       const reply = kind === 'wave' ? '一起去求真湖看灯吧！' : kind === 'kick' ? '哇！' : '哎呀！'
       notify(person.name + ' · ' + reply)
+      if (kind !== 'wave' && freePlay()) patrol.strike()
     },
     notify,
   })
   let vx = 0, vz = 0, facing = 0, speed = 0, signature = '', refresh = 0
   let mode = 0, lookAround = 0
   const p = {
-    x: 0, z: 0, yaw: 0, pitch: 0, bike: null, leap, social, navigator,
+    x: 0, z: 0, yaw: 0, pitch: 0, bike: null, leap, social, navigator, patrol,
     portrait: null, overview: 0, distance: 6.15, fov: 52, fly: aerialCamera(),
     get view() { return mode },
     set view(next) {
@@ -60,7 +81,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     get gesture() { return interaction.action },
     get attacking() { return !!p.gesture && p.gesture.kind !== 'wave' },
     perform(kind) {
-      if (p.bike || mode === 2 || leap.airborne || !interaction.begin(kind, p.yaw)) return false
+      if (patrol.stopped || p.bike || mode === 2 || leap.airborne || !interaction.begin(kind, p.yaw)) return false
       p.portrait = null
       p.overview = 0
       if (kind === 'punch') { vx *= 0.1; vz *= 0.1 }
@@ -113,6 +134,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       if (p.bike) resetVehicleMotion(p.bike)
     },
     stop() {
+      patrol.reset()
       if (p.bike) cycles.exit(p.bike, true)
       p.bike = null
       p.guide(null)
@@ -124,6 +146,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       navigator.set(target ? waypoint(target) : null)
     },
     travel(target, aspect = 1) {
+      if (patrol.active) { notify(patrol.blocked()); return false }
       p.stop()
       target = pinLanding(target, ground) ?? places[0]
       p.x = target.x
@@ -138,6 +161,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       pos.set(p.x * metres, ground.height(p.x, p.z) * metres, p.z * metres)
       p.fly.reset(pos)
       if (target.id) onVisit(target.id)
+      return true
     },
     racks() {
       return cycles.bikes.flatMap((bike, index) => {
@@ -156,6 +180,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       return bike && ground.clear(p, localPoint(bike.position)) ? bike : null
     },
     mount() {
+      if (patrol.stopped) return
       if (p.bike) {
         if (p.bike.cycle?.lift) return notify('请等长板落地再下板')
         const foot = cycles.exit(p.bike)
@@ -170,7 +195,9 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       const bike = p.nearBike()
       if (!bike || !cycles.enter(bike)) { notify('靠近载具，或在地图中选择「找车」'); return }
       const destination = p.goal?.bike === bike ? null : p.goal
-      p.stop()
+      p.freeze()
+      leap.reset()
+      p.portrait = null
       p.bike = bike
       p.yaw = facing = bike.yaw
       p.pitch = mode === 1 ? -0.23 : -0.145
@@ -182,13 +209,15 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         : '前后骑行 · 左右转向 · 空格刹车 · 桥面请步行')
     },
     lamp() {
-      if (p.bike || leap.airborne) return -1
-      return lamps.findIndex((lamp) => {
-        const spot = byId(lamp.place)
-        return distance(spot, p) < 2.4 && ground.clear(p, spot)
-      })
+      return p.bike || leap.airborne || patrol.active ? -1 : lampIndex()
     },
+    atLake() { return !p.bike && !leap.airborne && !patrol.active && near(lakeside, 2.8) },
     tick(dt, axes) {
+      if (patrol.stopped) {
+        patrol.tick(dt, p.bike, 0, false)
+        cycles.update(dt, social.people)
+        return
+      }
       const { forward, x, fast, brake } = axes
       if (p.overview && (p.overview < 1 || p.bike || lookAround || leap.airborne || Math.hypot(x, forward) > 0.04)) {
         p.overview = Math.max(0, p.overview - dt / 1.4)
@@ -230,6 +259,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         leap.step(dt, pos.y, false)
         interaction.resolve()
       }
+      patrol.tick(dt, p.bike, speed, freePlay())
       cycles.update(dt, social.people)
       refresh -= dt
       if (refresh > 0) return
@@ -248,7 +278,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       social.update(dt, camera)
     },
     jump() {
-      if (p.bike || mode === 2 || p.attacking || !leap.launch(pos.y, false)) return
+      if (patrol.stopped || p.bike || mode === 2 || p.attacking || !leap.launch(pos.y, false)) return
       p.portrait = null
       interaction.cancel()
     },
@@ -256,7 +286,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       return p.canTalk() && social.react(social.volunteer, 'wave', pos)
     },
     canTalk() {
-      return !p.bike && !p.attacking && !leap.airborne && social.canTalk(pos) &&
+      return !patrol.stopped && !p.bike && !p.attacking && !leap.airborne && social.canTalk(pos) &&
         ground.clear(p, localPoint(social.volunteer.position))
     },
   }
