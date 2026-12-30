@@ -90,6 +90,8 @@ try{
     }
     await cycle()
     await page.waitForFunction(()=>!client.rig.seated&&!client.actors.cab.active)
+    assert.equal(await page.evaluate(()=>client.g.cameraMode),0)
+    await key('3')
     assert.equal(await page.evaluate(()=>client.g.cameraMode),1)
     await cycle()
     assert.equal(await page.evaluate(()=>client.g.cameraMode),0)

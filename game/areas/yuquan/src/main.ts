@@ -1,4 +1,5 @@
 import './ui/styles/style.css'
+import {chooseView,preferredView} from '../../../engine/camera/views'
 import './ui/styles/panels.css'
 import './ui/styles/guide.css'
 import './ui/styles/flight.css'
@@ -128,7 +129,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   function applyProfile(persist:boolean){
     const {camera,clock,autoTime,weather,volume,music,sensitivity}=profile.state
     Object.assign(options,{clock,autoTime,weather,volume,music,sensitivity})
-    g.hour=clock;g.cameraMode=cameraModes[camera]
+    g.hour=clock;g.cameraMode=cameraModes[preferredView(camera)]
     actors.setAppearance(profile.look,profile.face,profile.portrait)
     configure(false)
     if(persist)saveOptions()
@@ -414,10 +415,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='suit'&&state==='game')g.suit.toggle()
     else if(name==='wings')g.toggleWings()
     else if(name==='wave'||name==='punch'||name==='kick')g.perform(name,rig.yaw)
-    else if(name==='perspective'||/^view[012]$/.test(name)){
-      const camera=name==='perspective'?(cameraModes[g.cameraMode]+1)%3:Number(name.slice(-1))
+    else if(name==='perspective'||name==='view0'||name==='view1'||name==='view2'){
+      const camera=chooseView(cameraModes[g.cameraMode],profile.state.camera,name)
       g.cameraMode=cameraModes[camera]
-      profile.update({camera})
+      if(camera!==2)profile.update({camera})
       if(g.canteen.place)g.canteen.frame()
       else rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
       g.toast(['标准跟随','远景跟随','第一人称'][g.cameraMode])

@@ -15,10 +15,9 @@ export const shell=`
   <section id="hud" class="layer" data-qs-ui hidden>
     ${hudShell({
       task:'<button id="task" class="hud-task" data-act="missions"></button>',
-      alerts:`<div class="hud-shortcuts">
+      campusTools:`
         <button id="library-lift" data-act="bookFloors" aria-label="电梯选层" aria-keyshortcuts="I" hidden>${icon('lift',18)}电梯选层<kbd>I</kbd></button>
-        <button id="life-tracker" data-act="life" aria-label="校园生活" aria-keyshortcuts="9" title="校园生活 9">${icon('plane',16)}<span>校园生活</span><kbd>9</kbd></button>
-      </div>`,
+        <button id="life-tracker" data-act="life" aria-label="校园生活" aria-keyshortcuts="9" title="校园生活 9">${icon('plane',16)}<span>校园生活</span><kbd>9</kbd></button>`,
       scoreLabel:'灵感',
       photo:'data-act="photo"',
       pause:'data-act="pause"',
@@ -27,7 +26,7 @@ export const shell=`
         <div id="combo"></div><div id="lane-guide"></div><div id="countdown"></div>
         <div id="locality"></div><div id="messages"></div>`,
       interactions:'<div id="context" class="hud-context"></div><div id="prompt"></div>',
-      drive:'<div id="drive"></div><div id="foot-tools"><div id="tips"></div><div id="social"></div></div>',
+      drive:'<div id="drive"></div><div id="tips"></div><div id="social"></div>',
       stick:'<div id="stick" class="hud-stick"><i></i></div>',
       actions:`<button class="touch-btn" data-key="KeyF"></button>
         <button class="touch-btn jump" data-key="Space"></button>

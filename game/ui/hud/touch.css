@@ -68,8 +68,8 @@
   width: calc(var(--t) * 1.28);
   height: calc(var(--t) * 1.28);
 }
-.touch-btn[data-key=KeyQ] { bottom: 47%; left: 18% }
-.touch-btn[data-key=KeyG] { bottom: 87%; left: 42% }
+.touch-btn[data-key=KeyQ] { bottom: 47%; left: 3% }
+.touch-btn[data-key=KeyG] { bottom: 47%; left: 34% }
 .touch-btn:is(.held, .applied, :disabled, [aria-pressed=true]) { background: #f5fdf1fa; color: var(--qs-ink); transform: scale(.93) }
 .touch #hud {
   --context-bottom: 38px;
@@ -92,7 +92,7 @@
 .touch .gauge .fuel { width: 91px }
 .touch .gauge .fuel i { height: 5px }
 .touch .hud-context { bottom: calc(var(--safe-b) + var(--context-bottom)); max-width: var(--context-width) }
-.touch .hud-context button, .touch #actions .hud-board {
+.touch .hud-context button {
   background: var(--qs-yellow);
   color: var(--qs-ink);
   font-size: var(--context-size);
@@ -100,24 +100,33 @@
   padding: var(--context-pad);
   min-height: 40px;
 }
-/* Use the same anchor and button geometry for direct pointer bindings as
-   for native click actions. Never create a second mount control. */
-.touch #actions .hud-board {
-  left: auto;
-  right: calc(50cqw - var(--safe-r));
-  bottom: var(--context-bottom);
-  transform: translateX(50%);
-  max-width: var(--context-width);
-  width: max-content;
-  height: auto;
-  flex-direction: row;
-  gap: 9px;
-  border-radius: 8px;
-  border-color: #ffffff30;
-  line-height: 1.4;
-  white-space: normal;
+/* The dialogue stays centered. Align the separate mount action with
+   KeyF on the movement pad, even when both prompts are present. */
+.touch #hud:not(.driving) .hud-context button[data-mount] {
+  position: absolute;
+  left: calc(50% + 50cqw - var(--safe-r) - var(--t) * 3.492);
+  bottom: calc(var(--t) * .087 - var(--context-bottom));
+  width: var(--t);
+  height: var(--t);
+  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.1;
+  background: #102533bb;
+  color: white;
+  border: 1px solid #ffffff96;
+  border-radius: 50%;
+  touch-action: none;
 }
-.touch #actions .hud-board:active { background: var(--qs-mint) }
+.touch #hud:not(.paddling) .hud-context [data-mount] span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.touch #hud:not(.paddling) .hud-context [data-mount]::after { content: attr(data-mount) }
 .touch #hud.driving .touch-btn.sprint { bottom: calc(var(--t) * 1.27) }
 .touch #prompt { bottom: calc(var(--safe-b) + 108px) }
 .touch #prompt .prompt-card { font-size: 13px }

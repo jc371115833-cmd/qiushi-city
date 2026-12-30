@@ -161,12 +161,14 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     }
     return !lower && people.some((p) => containsPerson(probe, p.position))
   }
-  return createDriver({
+  const controls = createDriver({
     available, colliders: kit.colliders, roadside, surfaceHeight, chassisHeight, clearPath,
     blocked, accelerate, steeringLimit,
     restricted: (b) => onRamp(b.x, b.z) || below(b.x, b.z, b.y),
     below: (b) => below(b.x, b.z, b.y),
   })
+  controls.drivable = land
+  return controls
 }
 
 export function createTraffic(scene, kit, data, surfaceHeight, routes) {

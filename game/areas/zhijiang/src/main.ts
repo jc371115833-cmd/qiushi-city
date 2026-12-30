@@ -1,4 +1,5 @@
 import {reportCampusError} from '../../../platform/recovery'
+import {chooseView,preferredView} from '../../../engine/camera/views'
 import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
 import {createRoamingFlight} from '../../../ui/roaming/flight.js'
@@ -11,7 +12,7 @@ import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {createPursuitDisplay} from '../../../ui/hud/pursuit'
 import {keyLabel} from '../../../engine/controls'
-import {personalName} from '../../../engine/physics/wheels'
+import {personalName,type PersonalKind} from '../../../engine/physics/wheels'
 import {GameLoop} from '../../../engine/timing'
 import {openProfile} from '../../../gameplay/profile'
 import {byId,dist,nearConsole,places,type Place} from './campus'
@@ -279,7 +280,7 @@ async function launch(){
   })
   function applyCamera(){
     if(game.room||game.film||game.lens||game.voyage||shot||suit.active)return
-    game.view=profile.state.camera===2?3:profile.state.camera===1?2:1
+    game.view=preferredView(profile.state.camera)===1?2:1
   }
   function applyProfile(){
     view.applyPortrait()
@@ -386,7 +387,7 @@ async function launch(){
     applyCamera()
     input.reset()
   }
-  function act(key:string){
+  function act(key:string,kind?:PersonalKind){
     if(menu.active||paused.active||photo.active||home.active)return
     if(ui.open){if(key==='escape')ui.close();return}
     if(key==='anchor'){chooseOrigin();return}
@@ -417,7 +418,6 @@ async function launch(){
       return
     }
     if(suit.active){
-      if(key==='v'&&game.view===2)key='1'
       if(['e','f',' ','punch','g','l','3','6','b','r','recall','k'].includes(key))return
     }
     if(game.flight&&(key==='e'||key==='f'||key===' ')){
@@ -428,7 +428,7 @@ async function launch(){
     if(patrol.active){
       if(key==='k'||key==='recall'||key==='r'||key==='b'){patrol.restrict();return}
       if(key==='e'){
-        if(game.inVehicle||game.nearBike>=0)act('f')
+        if(profile.state.keys==='legacy'&&(game.inVehicle||game.nearBike>=0))act('f')
         else patrol.restrict()
         return
       }
@@ -462,12 +462,14 @@ async function launch(){
         break
       case 'v':case '1':case '2':case '3':
         if(!game.room){
-          if(game.flight||key==='3'||key==='v'&&game.view===2)input.reset()
+          if(game.flight||key==='3')input.reset()
           view.pose(false)
-          game.view=key==='v'?game.view===1?2:game.view===2?3:1:key==='1'?1:key==='2'?2:3
+          const action=({v:'perspective',1:'view0',2:'view1',3:'view2'} as const)[key]
+          const mode=chooseView(game.view-1,profile.state.camera,action)
+          game.view=([1,2,3] as const)[mode]
           day.stage()
-          profile.update({camera:game.view-1})
-          notify(['跟随视角','第一人称','航拍 · 移动镜头，1 或 2 返回'][game.view-1])
+          if(mode!==2)profile.update({camera:mode})
+          notify(['跟随视角','第一人称','航拍 · 移动镜头，再按 3 返回'][mode])
           updateHud()
         }else notify('进楼后使用第一人称，出楼后可切换镜头')
         break
@@ -511,15 +513,15 @@ async function launch(){
         else{input.reset();get('toast').hidden=true;applyCamera()}
         break
       case 'f':{
-        const change=game.ride()
+        const change=game.ride(kind)
         if(change){input.reset();loop.reset();updateHud()}
-        if(!change)notify(game.onBike?game.lift?'请等长板落地':'请移到开阔处再下车':'按 '+keyLabel('garage')+' 打开地图找车')
+        if(!change)notify(game.inVehicle?game.lift?'请等长板落地':'请移到开阔处再下车':'请到室外可骑行的开阔处取车，台阶请步行')
         else if(change==='aborted')reportRaceExit()
         else if(change==='bike')recordRide()
         break
       }
       case 'e':
-        if(game.inVehicle)act('f')
+        if(game.inVehicle){if(profile.state.keys==='legacy')act('f')}
         else if(game.atCounter)ui.interact()
         else if(game.room)act('b')
         else if(game.atStation)ui.clock()
@@ -528,10 +530,11 @@ async function launch(){
         else if(game.nearBasket)ui.basketball()
         else if(nearConsole(game)||game.near?.id==='gallery')ui.voyage()
         else if(nearbyTree(game))ui.rubLeaf()
-        else if(game.nearBike>=0)act('f')
+        else if(profile.state.keys==='legacy'&&game.nearBike>=0)act('f')
         else if(atHouse(game))ui.drawHouse()
         else if(game.near)notify(game.near.note)
-        else notify('靠近门口、载具或金色路标后互动')
+        else if(profile.state.keys==='legacy'&&game.canTake)act('f')
+        else notify('靠近门口或金色路标后互动')
         break
     }
   }

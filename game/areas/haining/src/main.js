@@ -1,4 +1,5 @@
 import { reportCampusError } from '../../../platform/recovery'
+import { chooseView, preferredView } from '../../../engine/camera/views'
 import * as T from 'three'
 import { createWalker } from '../../../engine/avatar/walker.js'
 import { loadPortraits } from '../../../engine/avatar/faces.js'
@@ -132,7 +133,7 @@ async function start() {
   function apply() {
     day.apply()
     player.avatar()
-    if (!flight.active || profile.state.camera !== 2) player.view = profile.state.camera
+    player.view = preferredView(profile.state.camera)
     if (!playing()) titleControls()
   }
   function titlePage() {
@@ -181,8 +182,9 @@ async function start() {
     const lamp = player.lamp()
     const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
     const bike = player.view === 2 ? null : player.nearBike()
-    const board = bike?.kind === 'board'
-    return { dialogue, vehicle: !bike ? '' : board ? '上长板' : '骑' + personalName(bike.kind), board }
+    const take = !bike && !flight.active && player.canTake()
+    const board = take || bike?.kind === 'board'
+    return { dialogue, vehicle: take ? '取长板' : !bike ? '' : board ? '上长板' : '骑' + personalName(bike.kind), board }
   }
   // The lake show has a scripted camera and its own P shortcut. Keep the
   // instantaneous clean JPEG here; free-roam photos use the shared album.
@@ -242,16 +244,15 @@ async function start() {
         return photo.open()
       case 'show': if (active()) lake.start(); return
       case 'perspective': case 'view0': case 'view1': case 'view2': {
-        const mode = id === 'perspective' ? (player.view + 1) % (flight.active ? 2 : 3) : Number(id.at(-1))
+        const mode = chooseView(player.view, profile.state.camera, id)
         if ((player.view === 2) !== (mode === 2)) input.clear()
         player.portrait = null
         player.view = mode
         previousHud = -1
-        profile.update({ camera: mode })
+        if (mode !== 2) profile.update({ camera: mode })
         return
       }
       case 'mount':
-        if (player.view === 2) action('view0')
         input.clear()
         previousHud = -1
         return player.mount()
@@ -261,7 +262,7 @@ async function start() {
         if (site >= 0) return ui.play(site)
         if (atLake()) return lake.start()
         if (player.canTalk() && player.greet()) return ui.journal()
-        if (player.bike || player.nearBike()) return action('mount')
+        if (profile.state.keys === 'legacy' && (player.bike || player.nearBike())) return action('mount')
         return
       }
       case 'pin': {

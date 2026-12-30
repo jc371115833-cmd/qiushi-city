@@ -303,7 +303,7 @@ export class Hud{
     const parked=g.crowd.parked[nearby]?.kind
     const target=r||parked||'board'
     const mountIcon=target==='bike'||target==='scooter'?'bike':target==='fork'||target==='board'?target:'car'
-    const vehicle=parked?'使用'+rides[parked].name:canMount&&r?'下车':''
+    const vehicle=parked?'使用'+rides[parked].name:canMount?r?'下车':'取长板':''
     const glyph=talk?.kind==='meetup'&&talk.ref===0?'phone':talk?.kind==='concert'?'music':talk?.kind==='cat'?'paw':
       talk?.kind==='diningChair'||talk?.kind==='buffet'?'bowl':talk?.kind==='photo'||talk?.kind==='springPhoto'||talk?.kind==='aerial'?'camera':
       talk?.kind==='street'?'navigation':'check'
@@ -424,8 +424,8 @@ export class Hud{
       bind('Shift','奔跑')+bind('空格','跳跃')+bind('Q','纸飞机')+bind(keyLabel('garage'),'叫车'):
       `<button data-act="garage">${key(keyLabel('garage'))}装备</button><button data-act="how">${key(keyLabel('how'))}操作</button>`))
     if(touch){
-      const central=!!parked&&!talk&&!chapterAction,ball=g.park.nearBall(p)
-      const labels=[central?vehicle:r?'下车':parked?'上车':'长板',r&&r!=='board'?'刹车':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'奔跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']
+      const ball=g.park.nearBall(p)
+      const labels=[r?'下车':target==='board'?'长板':'上车',r&&r!=='board'?'刹车':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'奔跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']
       if(g.canJetJump)labels[1]='起飞'
       if(r==='fork'){
         labels[1]=a?.cargo?a.cargo.carrying?'码放':'叉起':g.fork.load?'落叉':g.fork.near?'叉起':g.fork.lift>.1?'落叉':'起叉'
@@ -433,12 +433,11 @@ export class Hud{
       }
       const flying=g.canTakeOff||p.y-groundY(p.x,p.z)>1.58
       const footOnly=inside||!!hall&&!a
-      const state=[...labels,mountIcon,vehicle,canMount,flying,g.lockedIn,!!a?.descent,!!a?.cargo,footOnly,g.studying,central].join()
+      const state=[...labels,mountIcon,vehicle,canMount,flying,g.lockedIn,!!a?.descent,!!a?.cargo,footOnly,g.studying].join()
       if(this.touchLabels!==state){
         const syms=[mountIcon,r==='fork'?'fork':r&&r!=='board'?'brake':'jump','bolt',r==='fork'&&g.fork.load?'plane':a?.climb?'bell':r?'speaker':ball?'ball':'plane','plane']
         el('actions').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>{
           if(i===0){
-            b.classList.toggle('hud-board',central)
             b.setAttribute('aria-label',vehicle||'使用长板')
           }
           if(i===2){
@@ -446,7 +445,7 @@ export class Hud{
             if(a?.climb)b.setAttribute('aria-pressed',String(a.climb.autoSprint))
             else b.removeAttribute('aria-pressed')
           }
-          update(b,icon(syms[i],i===0&&central?19:21)+'<span>'+labels[i]+'</span>')
+          update(b,icon(syms[i],21)+'<span>'+labels[i]+'</span>')
           if(footOnly)b.hidden=i===0||i===4||i===3&&g.studying
           else if(a?.descent)b.hidden=i!==1
           else if(a?.cargo)b.hidden=i!==1&&i!==2

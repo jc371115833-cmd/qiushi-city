@@ -3,7 +3,27 @@ import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { anchorView, aerialView, roomView, stopView } from '../engine/scene/arrival'
 import { createChaseCamera } from '../engine/camera/chase.js'
+import { chooseView, preferredView } from '../engine/camera/views'
+import { keyAction } from '../engine/controls'
 import { registerLevels } from '../engine/physics/levels.js'
+
+test('普通镜头只在跟随与第一人称间轮换，旧档航拍不随旅行恢复', () => {
+  assert.equal(keyAction('KeyC', false, 'unified'), 'perspective')
+  assert.equal(keyAction('KeyV', false, 'legacy'), 'perspective')
+  assert.equal(preferredView(2), 0)
+  for (const saved of [0, 1, 2]) {
+    const normal = preferredView(saved)
+    assert.equal(chooseView(normal, saved, 'perspective'), 1 - normal)
+    assert.equal(chooseView(1 - normal, saved, 'perspective'), normal)
+    assert.equal(chooseView(normal, saved, 'view2'), 2)
+    assert.equal(chooseView(2, saved, 'view2'), normal)
+    assert.equal(chooseView(2, saved, 'perspective'), normal)
+    for (const current of [0, 1, 2]) {
+      assert.equal(chooseView(current, saved, 'view0'), 0)
+      assert.equal(chooseView(current, saved, 'view1'), 1)
+    }
+  }
+})
 
 test('普通起点、楼内侧室、锚点及航拍使用同一视角约定', () => {
   const stops = [['门', 1, 2, 3], ['车库', 6, 7, 8, -5, 0]] as const

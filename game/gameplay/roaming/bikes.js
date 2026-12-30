@@ -106,5 +106,25 @@ export function createBikes(scene, kit, data, height, bays, driver = driving) {
     if (p) bike.sync(bike)
     return p
   }
-  return { bikes, update, drive, exit, nearest: controls.nearest, enter: impacts.enter }
+  // Reuse an existing ride and its collider. Keep the first rental bay available
+  // for scripted starts, and never move a bike that is sliding after an impact.
+  function canTake(pos) {
+    return !controls.active && controls.drivable(pos.x, pos.z) &&
+      Math.abs(height(pos.x, pos.z, pos.y) - pos.y) < 0.5
+  }
+  function take(kind, pos, yaw, people) {
+    if (!canTake(pos)) return null
+    const bike = [...bikes].reverse().find(v => v.kind === kind && !v.body.fallen)
+    if (!bike) return null
+    const { x, z } = pos, y = height(x, z, pos.y)
+    const rot = Math.PI - yaw
+    const probe = { ...bike.body, x, y, z, rot }
+    if (controls.blocked(probe, bike.body, people) || !impacts.enter(bike)) return null
+    Object.assign(bike.body, { x, y, z, rot })
+    bike.position.set(x, y, z)
+    bike.yaw = yaw
+    bike.sync(bike)
+    return bike
+  }
+  return { bikes, update, drive, exit, nearest: controls.nearest, enter: impacts.enter, canTake, take }
 }

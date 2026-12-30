@@ -100,14 +100,14 @@ export function createDriver({
   accelerate, steeringLimit, restricted = () => false, below = () => false,
 }) {
   let active = null, lastPeople = []
-  function nearest(p) {
+  function nearest(p, reachable = () => true) {
     let best = null,
       dist = Infinity
     if (active) return null
     for (const car of available) {
       if (p.y !== undefined && Math.abs(p.y - car.position.y) > 1.65) continue
       const d = Math.hypot(car.body.x - p.x, car.body.z - p.z)
-      if (d <= dist && d <= boardingRange(car)) {
+      if (d <= dist && d <= boardingRange(car) && reachable(car)) {
         dist = d
         best = car
       }

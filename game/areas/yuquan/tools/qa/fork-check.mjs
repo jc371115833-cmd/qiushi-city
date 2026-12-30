@@ -33,7 +33,9 @@ try{
       if(!i){
         await perspective();await snap('cargoSeat'+width,528)
         assert.equal(await page.evaluate(()=>client.g.cameraMode),2)
-        await perspective();await snap('cargoHigh'+width,721)
+        await perspective()
+        assert.equal(await page.evaluate(()=>client.g.cameraMode),0)
+        await page.keyboard.press('3');await snap('cargoHigh'+width,721)
         assert.equal(await page.evaluate(()=>client.g.cameraMode),1)
         await perspective()
         assert.equal(await page.evaluate(()=>client.g.cameraMode),0)

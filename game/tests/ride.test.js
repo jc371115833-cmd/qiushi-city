@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Vector3 } from 'three'
+import { Scene, Vector3 } from 'three'
 import { createDriver, resetVehicleMotion } from '../engine/physics/driver.js'
 
 // Only the control surface is faked. Pointer sequences use the production
@@ -39,6 +39,30 @@ function controls(t) {
   t.mock.method(globalThis, 'setTimeout', () => 0)
   return node
 }
+
+test('漫游就地取车保留地图索引和碰撞体，禁骑或有人占位不搬动车辆', async t => {
+  const { createBikes } = await import('../gameplay/roaming/bikes.js')
+  const colliders = [], pos = new Vector3(0, 0, 0)
+  const cycles = createBikes(new Scene(), { colliders }, { drivable: x => x >= 0 }, () => 0,
+    [10, 20, 30].map(x => ['单车', x, 0, Math.PI, 0xcccccc]))
+  controls(t)
+  const { transport } = await import('../ui/roaming/ride.js')
+  const rides = transport({ cars: [] }, cycles, colliders)
+  const board = cycles.bikes[2]
+  rides.refresh(pos, 0, null)
+  assert.equal(rides.canTake(), true)
+  assert.equal(rides.board('board', 0, []), false, '车身不能跨过禁骑边界')
+  pos.x = 4
+  rides.refresh(pos, 0, null)
+  assert.equal(rides.board('board', 0, [{ position: pos }]), false)
+  assert.equal(board.position.x, 30)
+  assert.equal(rides.board('board', 0, []), true)
+  assert.equal(rides.vehicle, board)
+  assert.equal(rides.vehicles[2], board)
+  assert.equal(board.body.x, pos.x)
+  assert.equal(colliders.length, 3)
+  assert.ok(rides.leave())
+})
 
 test('骑行优先可上车目标，双指按住、失焦、复位和下车不残留加速或刹车', async t => {
   const node = controls(t)

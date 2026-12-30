@@ -176,12 +176,16 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     },
     nearBike() {
       if (p.bike || leap.airborne) return null
-      const bike = cycles.nearest(pos)
-      return bike && ground.clear(p, localPoint(bike.position)) ? bike : null
+      return cycles.nearest(pos, bike => ground.clear(p, localPoint(bike.position)))
     },
-    mount() {
+    canTake() {
+      return !p.bike && !leap.airborne && mode !== 2 && cycles.canTake(pos)
+    },
+    mount(kind) {
       if (patrol.stopped) return
+      if (leap.airborne || mode === 2) return notify('请先回到地面再取车')
       if (p.bike) {
+        if (kind) return notify('请先下车')
         if (p.bike.cycle?.lift) return notify('请等长板落地再下板')
         const foot = cycles.exit(p.bike)
         if (!foot) { notify('请在开阔处停稳再下车'); return }
@@ -192,8 +196,10 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         p.guide(p.goal)
         return
       }
-      const bike = p.nearBike()
-      if (!bike || !cycles.enter(bike)) { notify('靠近载具，或在地图中选择「找车」'); return }
+      const nearby = kind ? null : p.nearBike()
+      const bike = nearby ?? cycles.take(kind ?? 'board', pos, p.yaw, social.people)
+      if (!bike) return notify('请到可骑行的开阔处取车，启尔桥只允许步行')
+      if (nearby && !cycles.enter(bike)) return notify('请等载具停稳、周围腾出空间再扶起')
       const destination = p.goal?.bike === bike ? null : p.goal
       p.freeze()
       leap.reset()

@@ -19,6 +19,25 @@ const dash={...walk,run:true}
 const idle={...walk,forward:0}
 const close=(value:number,target:number)=>assert.ok(Math.abs(value-target)<1e-7,value+' ≠ '+target)
 
+test('之江就地取板复用现有车辆，附近多辆时骑最近的可达车辆',()=>{
+  const g=play()
+  g.travel('gate')
+  const count=g.bikes.length,{x,z}=g
+  assert.equal(g.nearBike,-1)
+  assert.equal(g.ride(),'bike')
+  assert.equal(g.rideKind,'board')
+  assert.deepEqual([g.x,g.z,g.bikes.length],[x,z,count])
+  assert.equal(g.ride(),'foot')
+  Object.assign(g.bikes[0],{x:g.x+2,z:g.z})
+  Object.assign(g.bikes[1],{x:g.x+.4,z:g.z})
+  assert.equal(g.ride(),'bike')
+  assert.equal(g.riding,1)
+  assert.equal(g.ride('board'),false)
+  assert.equal(g.ride(),'foot')
+  assert.equal(g.ride('bike'),'bike')
+  assert.equal(g.rideKind,'bike')
+})
+
 test('凌霄机甲在山地按实际地面高度起飞，保护钟楼和桥廊的通道与顶盖',()=>{
   const terrain=mountainAirspace(),sky=createFlightSpace(terrain)
   for(const {x,z,name} of places){

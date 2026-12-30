@@ -8,7 +8,7 @@ import './touch.css'
  * to the same elements across viewport rotations and vehicle changes. */
 interface HudSlots {
   task: string
-  alerts?: string
+  campusTools?: string
   timeControl?: string
   scoreLabel: string
   photo: string
@@ -27,7 +27,7 @@ export function hudShell(slots: HudSlots) {
   return `
     <div class="top-left">
       <div class="hud-objectives">${slots.task}</div>
-      ${slots.alerts ?? ''}
+      ${slots.campusTools ? `<div class="hud-shortcuts">${slots.campusTools}</div>` : ''}
       <button type="button" id="heat" data-patrol title="查看巡逻提示" hidden></button>
     </div>
     <header class="hud-tools">
@@ -37,6 +37,7 @@ export function hudShell(slots: HudSlots) {
         <span class="points" title="${slots.scoreLabel}">${icon('stars',16)}<b id="score">0</b></span>
       </div>
       <div class="tools">
+        <div id="hud-suit" hidden></div>
         <button class="tool" ${slots.photo} title="拍照 P" aria-label="拍照 P">${icon('camera')}</button>
         <button class="tool" ${slots.pause} title="暂停 Esc" aria-label="暂停 Esc">${icon('pause')}</button>
       </div>
