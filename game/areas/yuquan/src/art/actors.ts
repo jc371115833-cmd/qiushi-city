@@ -166,6 +166,7 @@ export class Actors {
   private meals=diningTrays()
   private guests:{person:Person,sitting:boolean,shift:number}[]=[]
   private walkers:Person[]
+  private visitors=new Map<number,NonNullable<ReturnType<City['avatar']['visitor']>>>()
   private walkersShade:T.Mesh[]
   private cats:ReturnType<typeof createCat>[]
   private patrols:{v:Vehicle,driver:Person,shade:T.Mesh,glow:T.Sprite}[]=[]
@@ -315,7 +316,7 @@ export class Actors {
     }
     return body
   }
-  update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null){
+  update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null,dt=0){
     const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
     city.avatar.prepare(!light&&location.protocol!=='file:')
@@ -376,13 +377,14 @@ export class Actors {
       }else if(!menu&&game.interaction.action){
         const {angle,kind,time:phase,lift}=game.interaction.action
         h.rotation.y=PI-angle
-        if(hero.gesture){
-          hero.pose('idle',phase)
-          hero.gesture.apply(kind,phase)
+        if(hero.stride){
+          hero.stride(0,dt,game.interaction.action)
         }else{
           h.position.y+=lift
           hero.pose(kind,phase)
         }
+      }else if(hero.stride&&!umbrella&&held<0&&(mode==='idle'||mode==='walk'||mode==='run')){
+        hero.stride(menu?0:p.speed,dt)
       }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held)
       if(p.gliding){
         this.glider.position.set(p.x,p.y+2.11,p.z)
@@ -475,13 +477,27 @@ export class Actors {
         if(person.root.visible)person.pose(sitting?'bench':sin(time*.86+shift)>.73?'wave':'idle',time+shift)
       }
     }
+    // A bounded close-up cast. Spread new skeletons over frames and leave a
+    // gap between entry/exit thresholds to avoid rebuilding on camera bob.
+    let added=false
     for(let i=0;i<this.walkers.length;i++){
       const n=crowd.peers[i],u=this.walkers[i],d=dist(cam,n)
       const visible=d>.46&&d<(light?47:82)&&(!active?.descent||!onCourse(n))&&(!n.npc||!active)&&(!menu||d>6.4)&&(!menu||n.z<2||abs(n.x)>9)
       u.root.visible=visible
       this.walkersShade[i].visible=visible&&d<38
+      let visitor=this.visitors.get(i)
+      if(visitor&&(light||rain||d>17)){
+        visitor.release()
+        this.visitors.delete(i)
+        visitor=undefined
+      }
       if(!visible)continue
       const foot=walkingSurface(n.x,n.z)
+      if(!visitor&&!added&&!light&&!rain&&d<12&&this.visitors.size<6){
+        visitor=city.avatar.visitor(u)
+        if(visitor){this.visitors.set(i,visitor);added=true}
+      }
+      const speed=visitor&&n.moving&&dt>0?min(6,dist(u.root.position,n)/dt):0
       u.root.position.set(n.x,foot+.072,n.z)
       this.walkersShade[i].position.set(n.x,foot+.109,n.z)
       this.walkersShade[i].rotation.set(-PI/2-grade(n.x,n.z,0),0,grade(n.x,n.z,PI/2),'ZXY')
@@ -493,11 +509,14 @@ export class Actors {
           u.root.rotation.x=-1.46*down
           u.root.position.y+=.158*down
         }
-        u.pose(kind==='wave'?'wave':'hit',kind==='fall'?min(.27,t):t)
+        const reaction={kind:kind==='wave'?'wave':'hit',time:kind==='fall'?min(.27,t):t} as const
+        if(visitor)visitor.step(0,dt,reaction)
+        else u.pose(reaction.kind,reaction.time)
         continue
       }
       const mode:PersonMode=menu&&n.npc?'idle':n.talk>0||n.npc&&d<9?'wave':n.panic>0?'panic':!n.moving?'idle':n.running?'run':'walk'
-      u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
+      if(visitor)visitor.step(speed,dt,mode==='wave'?{kind:'wave',time:n.clock%1.8}:undefined)
+      else u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
     }
     for(let i=0;i<this.cats.length;i++){
       const c=this.cats[i],v=crowd.pets[i]

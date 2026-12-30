@@ -10,6 +10,8 @@
 
 从[主循环](src/main.ts)查当前状态。标题、快捷栏、角色和旅行沿用七校共用组件。山地镜头、进楼换层、活动判定与存档迁移在本区处理。
 
+[角色模型](../../engine/avatar/studentModel.ts)和[步态、脚底贴地](../../engine/avatar/walker.js)由七校共用。[本区角色](src/actors.ts)负责换装、校刊职员和骑乘姿态，行人与跑者按各自路线里程推进步态。
+
 | 目标 | 文件 |
 | --- | --- |
 | 页面、手记和控制 | [入口](index.html) → [标题](../../ui/menu/home.ts)、[起点](src/home.ts)、[游玩界面](src/hud.ts)、[共享会话](../../ui/session/index.ts)、[进入与退出](../../ui/session/play.ts)、[时段与键位](src/session.ts)、[指针和按键](src/input.ts)、[面板](src/panels.ts)、[活动进度](src/activities.ts)、[样式](src/style.css) |

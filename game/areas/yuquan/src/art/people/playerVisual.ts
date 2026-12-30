@@ -1,5 +1,5 @@
 import { faces, looks } from '../../../../../engine/avatar/wardrobe.js'
-import { createGesture } from '../../../../../engine/avatar/gestures.js'
+import { Color } from 'three'
 import type { StudentFactory } from '../../../../../engine/avatar/student'
 import type { Profile } from '../../../../../platform/identity'
 import { createPerson, type Person } from './people'
@@ -49,20 +49,44 @@ export class PlayerVisual {
     return this.loading
   }
 
+  // Borrow the same student rig for close pedestrians, with the shirt and
+  // accessories of their lightweight counterpart. Never use the player's face.
+  visitor(actor:Person) {
+    if(!this.detailed||!this.student)return
+    const {outer,cap,pack,female,variant}=actor.clothing
+    const look=female?2:Math.floor(variant/2)%2
+    const face=(female?2:0)+Math.floor(variant/3)%2
+    const gear=cap?(pack?'both':'cap'):pack?'bag':''
+    const {model,createStride,dispose}=this.student(actor.controls,look,face,null,{shirt:new Color(outer),gear})
+    const {step}=createStride()
+    actor.pose('idle',0)
+    actor.root.add(model)
+    actor.body.layers.disableAll()
+    return {step,release:()=>{dispose();actor.body.layers.set(0)}}
+  }
+
   create(lightweight = false): Person {
     const actor = createPerson(0, true, Math.max(0, this.look - 3), this.selection)
     if (lightweight || !this.detailed || !this.student) return actor
     try {
-      const { model, rig, animate, dispose } = this.student(actor.controls, this.look, this.face, this.selection.portrait)
+      const { model, rig, animate, dispose, createStride } = this.student(actor.controls, this.look, this.face, this.selection.portrait)
       actor.root.add(model)
       // Keep the named control bones and their children active for props. The
       // cockpit draws only the generated lower body plus the articulated gloves.
       actor.body.layers.disableAll()
       const move = actor.pose
-      const gesture = actor.gesture = createGesture(model)
+      let stride:ReturnType<typeof createStride>|undefined
+      let walking=false
+      actor.stride = (speed,dt,action) => {
+        if(!walking)move('idle',0) // Stow the last prop, including rain gear.
+        walking=true
+        stride ??= createStride()
+        stride.step(speed,dt,action)
+      }
       const release = actor.dispose
       actor.pose = (mode, time, ...args) => {
-        gesture.reset()
+        stride?.stop()
+        walking=false
         move(mode, time, ...args)
         if (model.visible) animate(time, mode === 'wave' || mode === 'cheer' || mode === 'five')
       }

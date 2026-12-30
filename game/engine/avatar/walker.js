@@ -83,14 +83,36 @@ function contactShadow() {
 
 // Distances travelled during the full left-to-left cycles in student.glb.
 // The shared model scale is applied before the per-person proportions.
-const MODEL_SCALE = 0.98
+export const MODEL_SCALE = 0.98
 export function strideLength(running) {
   return MODEL_SCALE * THREE.MathUtils.lerp(1.58, 3.32, running)
 }
 
+// Each rig owns its phase. Feed actual ground speed in metres per second.
+export function createGait() {
+  const { damp, smoothstep } = THREE.MathUtils
+  const state = { motion: 0, running: 0, phase: 0, still: 0 }
+  function step(speed, dt) {
+    state.motion = damp(state.motion, smoothstep(speed, 0.04, 1.05), 15, dt)
+    state.running = damp(state.running, smoothstep(speed, 2.05, 3.8), 12, dt)
+    state.still = speed > 0.04 ? 0 : (state.still + dt) % 18
+    let { motion, running, phase, still } = state
+    // Both gaits start at the same heel strike. Speed controls the distance
+    // travelled, even when a wall or a tight turn interrupts the movement.
+    if (still > 0.4 && motion < 0.003) phase = (Math.round(phase * 2) * 0.5) % 1
+    // Lengthen the stride before increasing cadence at sprint speeds. The
+    // boost is intentionally faster than human running, so cap the animation.
+    const cadence = 1.76 + 0.34 * smoothstep(speed, 5.3, 8.2) + 0.28 * smoothstep(speed, 8.2, 15.5)
+    phase = (phase + dt * Math.min(cadence, speed / strideLength(running))) % 1
+    state.phase = phase
+    return state
+  }
+  return { step }
+}
+
 // Blending two valid poses can straighten the knee enough to put the sole
 // underground. Re-bend that leg while preserving the foot angle and hip height.
-function footPlant(model, side) {
+export function footPlant(model, side) {
   const skin = model.getObjectByName('casual-walker')
   const sole = skin.userData.soles?.[side] ?? []
   const bones = ['thigh', 'calf', 'foot'].map((name) => model.getObjectByName(name + side))
@@ -176,11 +198,8 @@ export function createWalker(scene, createPaddler) {
   const clips = {}
   scene.add(root)
   let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper
-  let motion = 0,
-    running = 0,
-    still = 0,
-    phase = 0,
-    glance = 0,
+  const steps = createGait()
+  let glance = 0,
     bank = 0,
     lastHeading
   const ready = loadStudentModel().then(({ create, animations }) => {
@@ -217,10 +236,8 @@ export function createWalker(scene, createPaddler) {
     const compression = action || bike || ball || kayak ? 0 : leap?.compression ?? 0
     const gait = 1 - Math.max(smoothstep(tuck, 0, 0.68), compression)
     contact.material.opacity = 1 - 0.72 * smoothstep(leap?.lift ?? 0, 0, 1.15)
-    motion = damp(motion, smoothstep(speed, 0.04, 1.05), 15, dt)
-    running = damp(running, smoothstep(speed, 2.05, 3.8), 12, dt)
+    const { motion, running, phase, still } = steps.step(speed, dt)
     contact.scale.z = 1 + 0.4 * motion
-    still = speed > 0.04 ? 0 : (still + dt) % 18
     const attention = smoothstep(still, 4, 5.5) * (1 - smoothstep(still, 11, 13))
     glance = damp(glance, attention, 6, dt)
     look.time = idle.time = (idle.time + dt) % idle.getClip().duration
@@ -229,13 +246,6 @@ export function createWalker(scene, createPaddler) {
     walk.setEffectiveWeight(gait * motion * (1 - running))
     run.setEffectiveWeight(gait * motion * running)
 
-    // Both gaits start at the same heel strike. Speed controls the distance
-    // travelled, even when a wall or a tight turn interrupts the movement.
-    if (still > 0.4 && motion < 0.003) phase = (Math.round(phase * 2) * 0.5) % 1
-    // Lengthen the stride before increasing cadence at sprint speeds. The
-    // boost is intentionally faster than human running, so cap the animation.
-    const cadence = 1.76 + 0.34 * smoothstep(speed, 5.3, 8.2) + 0.28 * smoothstep(speed, 8.2, 15.5)
-    phase = (phase + dt * Math.min(cadence, speed / strideLength(running))) % 1
     walk.time = phase * walk.getClip().duration
     run.time = phase * run.getClip().duration
     // Bank only the torso, so a turn doesn't tilt the supporting foot.

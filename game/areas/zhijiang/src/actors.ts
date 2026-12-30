@@ -1,14 +1,11 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {makeBicycle} from './bicycle'
 import {rider} from './cycling.js'
-import {asset} from '../../../assets/catalog.js'
-import {WALK} from '../../../engine/physics/walking'
+import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
 import {dress} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
-import {firstPersonLimbs} from '../../../engine/avatar/walker.js'
+import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
 import {loadPortraits,updatePortrait} from '../../../engine/avatar/faces.js'
 import type {Profile} from '../../../gameplay/profile'
 import {ground,dist,type Point} from './campus'
@@ -18,38 +15,35 @@ import type {Game} from './game'
 import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
-  const [{scene:model,animations}]=await Promise.all([
-    new GLTFLoader().loadAsync(asset('character/student.glb')),loadPortraits()
-  ])
+  const [{create,animations}]=await Promise.all([loadStudentModel(),loadPortraits()])
+  function student(proportion=1){
+    const root=create()
+    root.scale.setScalar(MODEL_SCALE*proportion)
+    root.traverse(o=>{if(o instanceof T.SkinnedMesh)o.frustumCulled=false})
+    return root
+  }
+  const model=student()
   const bicycle=makeBicycle()
   const cycles=g.bikes.map(()=>bicycle.parked.clone())
   scene.add(...cycles,bicycle.root)
-  // Animations and contiguous clothing pieces are from the bundled Casual Walker rig.
-  model.scale.setScalar(.98)
-  model.traverse(o=>{
-    if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true
-    if(o instanceof T.SkinnedMesh)o.frustumCulled=false
-  })
   const crowd=Array.from({length:crowdSize},(_,i)=>{
-    const root=clone(model)
+    const proportion=.92+i*.035,root=student(proportion)
     dress(root,[1,6,3,2][i],{npc:true,face:i,gear:i===1?'cap':'bag'})
     const bag=root.getObjectByName('Daypack')!
     const hat=root.getObjectByName('Baseball_cap')!
-    root.scale.setScalar(.9+i*.035)
     scene.add(root)
     const mixer=new T.AnimationMixer(root)
     const walk=mixer.clipAction(T.AnimationClip.findByName(animations,'walk')!).play()
     const run=mixer.clipAction(T.AnimationClip.findByName(animations,'run')!).play()
     const idle=mixer.clipAction(T.AnimationClip.findByName(animations,'idle')!).play()
-    run.paused=true
-    return {root,mixer,walk,run,idle,hat,bag,gesture:createGesture(root)}
+    walk.paused=run.paused=true
+    return {root,mixer,walk,run,idle,hat,bag,proportion,gesture:createGesture(root)}
   })
   // Use a stationary character for each local desk, independent of the
   // moving crowd. Only people within earshot need to turn toward the reader.
   const editors=staff.map((desk,i)=>{
-    const root=clone(model),at=reporter(desk)
+    const root=student([1,.98,1.02][i]),at=reporter(desk)
     dress(root,[5,6,7][i],{npc:true,face:[3,2,0][i],gear:i===1?'cap':i===2?'bag':''})
-    root.scale.setScalar([.978,.961,1][i])
     root.position.set(at.x,ground(desk.x,desk.z)+.041,at.z)
     const forward=desk.face===1?0:Math.PI
     root.rotation.y=forward
@@ -76,16 +70,20 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   const motion=(name:string)=>mixer.clipAction(T.AnimationClip.findByName(animations,name)!).play()
   const walk=motion('walk'),idle=motion('idle'),run=motion('run')
   const rig=rider(model),leap=createJumpPose(model),gesture=createGesture(model)
+  const gait=createGait(),left=footPlant(model,'_L'),right=footPlant(model,'_R')
+  function resetPose(){
+    rig.reset();gesture.reset();left.restore();right.restore();leap.reset()
+  }
   let sleeves:ReturnType<typeof firstPersonLimbs>|undefined,legs:typeof sleeves
   scene.add(model)
-  let phase=0,signature=''
+  let signature=''
   // A sculpt may change without changing the outfit or base face. Resolve
   // the whole appearance on profile refresh, never in the animation loop.
   function applyPortrait(){
     const {look,face,portrait}=profile
     const next=JSON.stringify([look,face,portrait])
     if(signature===next)return
-    gesture.reset();leap.reset();rig.reset()
+    resetPose()
     dress(model,look,{face,portrait})
     signature=next
   }
@@ -97,8 +95,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     o.rotation.set(-Math.atan2(dy,1.1),Math.PI-yaw,0,'YXZ')
   }
   function animate(dt:number,hide:boolean,firstPerson:boolean,cart?:T.Group){
-    const running=g.speed>WALK.speed*1.12
-    if(!g.inVehicle)phase+=dt*Math.abs(g.speed)*(running?1.83:3.64)
+    const {motion,running,phase}=gait.step(g.inVehicle?0:Math.abs(g.speed),dt)
     cycles.forEach((cycle,i)=>{
       cycle.visible=g.riding!==i
       if(cycle.visible)orient(cycle,g.bikes[i],g.bikes[i].yaw)
@@ -113,7 +110,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     let n=0
     const pedestrian=(x:number,y:number,z:number,yaw:number,distance:number,phase?:number,
       action?:{kind:'wave'|'hit',time:number})=>{
-      const {root,mixer,walk,run,idle,bag,hat,gesture}=crowd[n++]
+      const {root,mixer,walk,run,idle,bag,hat,gesture,proportion}=crowd[n++]
       const running=phase!==undefined
       root.visible=true;bag.visible=!running&&n%2===1;hat.visible=running?n===2:n!==2
       root.position.set(x,y+(running?.035:0),z);root.rotation.y=yaw
@@ -121,7 +118,9 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       walk.setEffectiveWeight(!action&&!running?1:0)
       run.setEffectiveWeight(!action&&running?1:0)
       idle.setEffectiveWeight(action?1:0)
-      if(running)run.time=run.getClip().duration*((distance/3.12+phase)%1)
+      const clip=running?run:walk
+      const stride=strideLength(running?1:0)*proportion
+      clip.time=clip.getClip().duration*((distance/stride+(phase??n*.27))%1)
       mixer.update(dt)
       if(action)gesture.apply(action.kind,action.time,false)
     }
@@ -142,14 +141,15 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     if(!hands)sleeves?.(false)
     if(!feet)legs?.(false)
     if(hide&&!hands)return
-    gesture.reset();leap.reset();rig.reset()
-    const moving=!g.inVehicle&&Math.abs(g.speed)>.12
-    idle.setEffectiveWeight(moving?0:1)
-    walk.setEffectiveWeight(moving&&!running?1:0)
-    run.setEffectiveWeight(moving&&running?1:0)
+    resetPose()
+    const compression=action||g.inVehicle?0:g.leap.compression
+    const moving=g.inVehicle?0:motion*(1-Math.max(T.MathUtils.smoothstep(g.leap.tuck,0,.68),compression))
+    idle.setEffectiveWeight(1-moving)
+    walk.setEffectiveWeight(moving*(1-running))
+    run.setEffectiveWeight(moving*running)
     for(const clip of [walk,run]){
       clip.paused=true
-      clip.time=(phase/(Math.PI*2)%1)*clip.getClip().duration
+      clip.time=phase*clip.getClip().duration
     }
     mixer.update(dt)
     updatePortrait(model,dt,action?.kind==='wave')
@@ -160,9 +160,13 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       rig.apply(crank,g.steer)
       model.position.copy(bicycle.root.position);model.quaternion.copy(bicycle.root.quaternion)
     }else{
-      leap.apply(g.lift,g.leap.tuck,action?0:g.leap.compression)
+      leap.apply(g.lift,g.leap.tuck,compression)
       model.position.set(g.x,g.height+.02,g.z)
       model.rotation.set(0,Math.PI-g.facing,0,'YXZ')
+      if(!firstPerson&&(compression||motion>.005&&motion<.995||running>.005&&running<.995)){
+        model.updateMatrixWorld(true)
+        left.solve();right.solve()
+      }
       if(action)gesture.apply(action.kind,action.time,firstPerson)
       if(hands)sleeves?.(true)
       if(feet)legs?.(true)

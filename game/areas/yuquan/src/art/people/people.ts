@@ -1,5 +1,6 @@
 import type { PoseControls } from '../../../../../engine/avatar/pose'
-import {contactAt,durations,kickContact,type createGesture} from '../../../../../engine/avatar/gestures.js'
+import {contactAt,durations,kickContact} from '../../../../../engine/avatar/gestures.js'
+import type {Stride} from '../../../../../engine/avatar/student'
 import {palms} from '../../activities/study/highFive'
 import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
@@ -15,7 +16,7 @@ export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wa
   'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'dine' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
 
 export interface Person {
-  gesture?:ReturnType<typeof createGesture>
+  stride?:Stride
   root: Group
   body: SkinnedMesh
   controls: PoseControls

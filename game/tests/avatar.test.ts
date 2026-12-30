@@ -12,7 +12,7 @@ import { complexions, measurements, preset, sculptPoint } from '../platform/iden
 import { dress } from '../engine/avatar/appearance.js'
 import { loadPortraits } from '../engine/avatar/faces.js'
 import { createCrowd, population } from '../gameplay/roaming/pedestrians.js'
-import { createWalker } from '../engine/avatar/walker.js'
+import { createGait, createWalker, strideLength } from '../engine/avatar/walker.js'
 import { loadStudent } from '../engine/avatar/student'
 import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
@@ -135,6 +135,12 @@ test('玉泉用真实学生骨架换脸、换装，合影角色与玩家互不�
   low.dispose()
   await avatar.prepare(true)
   assert.equal(loader.mock.callCount(), 2)
+  for (let i = 0; i < 50; i++) player.stride!(3.5, 1 / 60)
+  player.stride!(0, 1 / 60, { kind: 'kick', time: .45 })
+  player.pose('ride', .7)
+  player.stride!(0, 1 / 60)
+  player.root.updateMatrixWorld(true)
+  player.root.traverse(o => assert.ok(o.matrixWorld.elements.every(Number.isFinite), o.name))
   player.dispose()
 })
 
@@ -397,4 +403,21 @@ test('远处行人共用轻量面孔，长焦、拍照和复用角色可还原�
   assert.equal(skin(visitor).morphTargetDictionary?.blink, 0)
   assert.ok(skin(visitor).morphTargetInfluences!.every(Number.isFinite))
   assert.equal(skin(walker.root).geometry, hero)
+})
+
+test('七校步频按实际位移，停步落脚、冲刺限频且不串角色', () => {
+  for (const hz of [20, 60, 144]) {
+    const a = createGait(), b = createGait()
+    const step = (speed: number) => {
+      for (let i = 0; i < hz; i++) a.step(speed, 1 / hz)
+      return { ...a.step(speed, 0) }
+    }
+    assert.ok(Math.abs(step(strideLength(0) / 2).phase - .5) < 1e-6)
+    const stop = step(0)
+    assert.equal(stop.phase, .5)
+    assert.ok(stop.motion < .001)
+    const sprint = step(30)
+    assert.ok(Math.abs(sprint.phase - .88) < 1e-6 && sprint.running > .99)
+    assert.equal(b.step(0, .1).phase, 0)
+  }
 })

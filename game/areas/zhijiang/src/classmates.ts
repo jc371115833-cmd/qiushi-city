@@ -27,7 +27,8 @@ class Classmate{
       if(!this.action)this.yaw=at.yaw
     }else{
       const {a,b}=walkers[this.index]
-      const t=(this.time*1.32/dist(a,b)+Math.abs(a.x)*.214)%2,u=1-Math.abs(t-1)
+      this.distance=this.time*1.32
+      const t=(this.distance/dist(a,b)+Math.abs(a.x)*.214)%2,u=1-Math.abs(t-1)
       p.x=a.x+(b.x-a.x)*u;p.z=a.z+(b.z-a.z)*u
       if(!this.action)this.yaw=Math.atan2(b.x-a.x,b.z-a.z)+(t>=1?Math.PI:0)
     }
