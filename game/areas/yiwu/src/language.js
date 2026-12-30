@@ -1,4 +1,6 @@
+import { campusName } from '../../../gameplay/campuses.ts'
 import { worldEnglish } from '../../../ui/worldEnglish.ts'
+import { refreshToolbarTitles } from '../../../ui/hud/toolbar.ts'
 import { keyLabel, onControlChange } from '../../../engine/controls.ts'
 
 // A single live passport owns the preference. Change labels in place so a
@@ -82,50 +84,45 @@ export function bindLanguage(root) {
   control('#clock', 'Time and weather')
   control('#shot', 'Camera (P)')
   control('#hudPause', 'Pause (Esc)')
-  control('#personal', 'Character and starting point', 'Character and starting point ({character})')
-  control('#full', 'Full screen')
-  control('#help', 'Controls', 'Controls ({how})')
-  control('#buildings', 'Buildings', 'Buildings ({buildings})')
+  control('#title [data-act="full"]', 'Full screen')
+  field(root.querySelector('#title .game-logo'), 'ariaLabel', 'GTA: Qiushi City')
+  field(root.querySelector('#title .home-foot div span'), 'textContent', 'Yiwu / ZJU International School of Medicine')
+  field(root.querySelector('#studio .studioTitle b'), 'textContent', 'ZJU International School of Medicine')
+  field(root.querySelector('#studio .studioTitle small'), 'textContent', 'ZHEJIANG UNIVERSITY · YIWU')
   control('#map', 'Campus map (M)')
   control('#openMap', null, 'Open campus map')
   control('#jump', 'Jump', 'Jump (Space)')
-  for (const [index, label] of ['Follow', 'First person', 'Aerial'].entries())
-    control('[data-mode="' + index + '"]', label, label + ' (' + (index + 1) + ')')
   for (const [id, label, key] of [['wave','Wave','G'], ['selfie','Portrait','6'], ['kick','Kick','L'], ['punch','Punch','{punch}']]) {
     control('#' + id, label, label + ' (' + key + ')')
     field(root.querySelector('#' + id + ' span'), 'textContent', label)
   }
-  field(root.querySelector('#modes'), 'ariaLabel', 'Camera views')
-  field(root.querySelector('#touch-bar'), 'ariaLabel', 'Shortcuts')
   field(root.querySelector('.top-readout .points'), 'title', 'Campus score')
   field(root.querySelector('#scoreboard small'), 'textContent', 'Basketball')
   field(root.querySelector('#scoreboard strong').lastChild, 'textContent', ' pts')
   field(root.querySelector('#jump span'), 'textContent', 'Jump')
   field(root.querySelector('#shoot kbd').previousSibling, 'textContent', 'Shoot')
   field(root.querySelector('#putBall').firstChild, 'textContent', 'Drop')
-  field(root.querySelector('#prompt .prompt-card').lastChild, 'textContent', ' Move · Mouse to look')
-  field(root.querySelector('#prompt .gesture'), 'textContent', 'Left stick to move · Drag to look')
+  field(root.querySelector('#prompt .prompt-card').lastChild, 'textContent', ' or arrows to move · Move mouse to look')
+  field(root.querySelector('#prompt .hud-gesture'), 'textContent', 'Left stick to move · Drag to look')
   for (const cap of root.querySelectorAll('#brake kbd, #shoot kbd')) field(cap, 'textContent', 'Space')
-  const destinations = {
-    yuquan:'Yuquan', zhoushan:'Zhoushan', xixi:'Xixi', huajiachi:'Huajiachi', haining:'Haining', zhijiang:'Zhijiang',
-  }
+  const destination = link => worldEnglish(campusName(link.dataset.destination))
   const picker = root.querySelector('[data-area-picker]')
   const change = root.querySelector('[data-switch-area]')
-  const links = root.querySelectorAll('[data-areas] [data-destination]')
-  const switchLabel = picker ? 'Campuses' : destinations[links[0]?.dataset.destination]
-  field(change,'textContent',switchLabel)
-  field(change,'ariaLabel',switchLabel)
-  field(picker?.querySelector('[data-lobby]'),'textContent','Campus lobby · Edit avatar')
+  const first = root.querySelector('[data-areas] [data-destination]')
+  const campusLabel = picker ? 'Campuses' : first && destination(first)
+  field(change?.querySelector('span') ?? change,'textContent',campusLabel)
+  field(change,'ariaLabel',campusLabel)
   const travelNotice = 'Your character travels with you. Each campus keeps its own activities and starting points.'
   field(change,'title',travelNotice)
   field(picker,'ariaLabel','Switch campus')
   field(picker?.querySelector('h2'),'textContent','Choose a campus')
   field(picker?.querySelector('p'),'textContent',travelNotice)
   field(picker?.querySelector('button'),'textContent','Stay here')
+  field(picker?.querySelector('[data-lobby]'),'textContent','Campus lobby · Edit avatar')
   // The shared travel guide reads canonical names from the startup links.
   // Translate only the picker clone, which is the visible set on this page.
   for (const link of picker?.querySelectorAll('[data-destination]') ?? [])
-    field(link,'textContent',destinations[link.dataset.destination])
+    field(link.lastChild,'textContent',destination(link))
   const toggles = root.querySelectorAll('[data-language]')
   for (const button of toggles) button.onclick = () => {
     const saved = language.toggle()
@@ -134,6 +131,7 @@ export function bindLanguage(root) {
   function render() {
     root.documentElement.lang = tr('zh-CN','en')
     for (const {element,property,zh,en} of fields) element[property] = keyHints(tr(zh,en))
+    refreshToolbarTitles(root)
     const clock = root.querySelector('#clock')
     if (clock?.textContent) clock.setAttribute('aria-label', clock.title + ' · ' + clock.textContent)
     for (const button of toggles) {

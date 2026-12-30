@@ -439,6 +439,14 @@
 #guide dl {
   row-gap: 11px;
 }
+/* Leave space below the list for outfit and start actions on short laptops. */
+@container picker (min-height: 681px) and (max-height: 795px) and (min-width: 961px) {
+  #choose { padding-block: 14px 10px }
+  .spawn-heading { margin-bottom: 8px }
+  #special { margin-block: 9px }
+  #again { margin-bottom: 7px }
+  #choose p { margin-top: 6px }
+}
 @container picker (max-width: 960px) {
   #choose {
     padding: 19px 20px 15px;
@@ -715,6 +723,10 @@
   #special { margin: 6px 0 }
   #preferences { flex-wrap: wrap; row-gap: 0 }
   #choose p { margin-top: 2px }
+}
+/* A 390px-tall phone can fit all six rows of the island picker. */
+@container picker (min-width: 740px) and (max-height: 520px) {
+  #choices { grid-auto-rows: minmax(27px, 1fr) }
 }
 @container picker (max-width: 650px) and (orientation: portrait) {
   .startGrid {

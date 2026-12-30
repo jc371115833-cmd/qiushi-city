@@ -11,7 +11,7 @@
 .pace-card.ready i{background:#0d283b;color:var(--accent)}
 .pace-card.precise{--accent:#ffe067}
 .pace-card.lost{background:#b1422e;padding-left:15px}
-#hud.cycling #locality,#hud.cycling #touch-bar [data-act=garage]{display:none}
+#hud.cycling #locality,#hud.cycling #touch-bar [data-hud-action=garage]{display:none}
 #hud.cycling .touch-btn[data-key=ShiftLeft]{background:#102637d9;border:2px solid #ffda54;color:#ffdf68}
 #hud.cycling.auto-sprint .touch-btn[data-key=ShiftLeft]{background:#ffda54;color:#122e3a;box-shadow:0 0 0 3px #fff6ce}
 #hud.cycling .touch-btn[data-key=KeyQ]{color:#68ffda;background:#0c2a3ddd;border:2px solid currentColor;left:9%;bottom:43%;width:calc(var(--t)*1.26);height:calc(var(--t)*1.26)}

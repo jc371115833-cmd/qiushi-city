@@ -11,21 +11,22 @@ const labels = {
   任务: 'Tasks', 本校任务: 'Local tasks', 足迹: 'Journal', 探索足迹: 'Journal',
   旅行: 'Travel', 跨校区旅行: 'Travel to another campus', 关闭地图: 'Close map', 返回: 'Back',
   关闭地点搜索: 'Close search', 查找地点: 'Find a place', 输入地点或别名: 'Place or alias', 收起: 'Close',
-  '地名、别名或关键词': 'Place, alias or keyword', 直线距离: 'Distance',
+  '地名、别名或载具': 'Place, alias or vehicle', 直线距离: 'Distance',
   选择地点预览路线: 'Select to preview route', 查找楼宇或房间: 'School map number or name',
   搜索楼宇或房间: 'School map number or name', 选择楼宇预览路线: 'Select to preview route',
   '快旅到车旁 · 行驶车辆临停 10 秒': 'Travel to a ride · Traffic stops for 10 s',
-  '校园地图，可拖动、缩放或点击标记': 'Campus map. Drag, zoom or tap a marker.',
+  '校园地图，可拖动、缩放或点击标记。方向键平移，加减键缩放': 'Campus map. Drag, zoom or tap a marker. Use arrows to pan and + or − to zoom.',
+  校门: 'Gates', 吃喝: 'Food', 服务: 'Services', 教学: 'Study', 宿舍: 'Housing', 运动: 'Sports',
   全部: 'All', 我: 'You', 目标: 'Goal', 载具: 'Rides', 放大: 'Zoom in', 缩小: 'Zoom out',
   我的位置: 'My location', 全图: 'Overview', 查看全程: 'Show route', 推荐地点: 'Suggested',
-  匹配地点: 'Matches', 没有匹配的结果: 'No matching building or room', 没有匹配的地点: 'No matching places',
+  匹配结果: 'Matches', 没有匹配的结果: 'No matching building or room', 没有匹配的地点: 'No matching places',
   换个地名或关键词试试: 'Try another name or keyword.', 出口: 'Exit', 门口: 'Door',
   驾驶中: 'In use', 已倒地: 'Fallen', 主车: 'Main', 超跑: 'Supercar',
   可接管: 'Take over', 单车: 'Bike', 停放: 'Parked',
   自定义标记: 'Custom pin', 标记: 'Mark', 快旅: 'Travel', 进楼: 'Enter',
   导航: 'Go', 稍后导航: 'Queue', 取消导航: 'End route', 取消个人导航: 'Clear queued route',
   已到达: 'Arrived', 导航至: 'Route to', 任务结束后导航至: 'After this task, go to',
-  骑行: 'Cycle', 乘车: 'Drive', 步行: 'Walk', 到门口: 'To door', 路线: 'Route', 直线: 'Direct',
+  骑行: 'Cycle', 乘车: 'Drive', 步行: 'Walk', 下车步行: 'Walk from here', 到门口: 'To door', 路线: 'Route', 直线: 'Direct',
   标记时位置: 'Last position', '仅导航到当前位置，车辆会继续行驶': 'This vehicle keeps moving',
   '无安全路线 · 仅显示方位': 'No safe route · Bearing only', 目标位置不可用: 'Invalid destination',
   切回地面视角后规划路线: 'Return to ground view', 出楼后规划路线: 'Go outside for directions',
@@ -115,7 +116,7 @@ export function campusMap(campus, entries, kiteBest) {
         button.setAttribute('aria-description',row.hint)
       })
     },
-    overlay(g, path) {
+    overlay(_g, path) {
       for (const course of launches) {
         const {x,z} = course
         const lit = decorated(kiteBest(course))

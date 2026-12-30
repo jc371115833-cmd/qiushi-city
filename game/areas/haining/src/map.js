@@ -1,5 +1,8 @@
+import { campusInfo } from '../../../gameplay/campuses'
+import { drawMarkers, selectedMarker, vehicleMark } from '../../../ui/map/markers'
+import { radarNames, radarScale, radarView } from '../../../ui/map/radar'
 import { atlasView } from '../../../ui/map/atlas'
-import { MapDirectory, matches } from '../../../ui/map/directory'
+import { MapDirectory } from '../../../ui/map/directory'
 import { MapSurface } from '../../../ui/map/surface'
 import { marker, player as drawPlayer, routeLine, destination } from '../../../ui/map/render'
 import { roadArrows } from '../../../engine/navigation/arrows'
@@ -10,7 +13,7 @@ import { metres } from './model.js'
 import { lamps } from './light.js'
 import { places, distance } from './places.js'
 import { localPoint } from './streets.js'
-import { directoryRows, groups, journey, position, waypoint } from './navigation.js'
+import { directoryRows, groups, journey, position, searchStops, waypoint } from './navigation.js'
 import { $, notify } from './hud.js'
 
 function basemap(model) {
@@ -80,12 +83,32 @@ function basemap(model) {
   return map
 }
 
-function draw(c, base, k, pt, player, trip, preview, small = false) {
+function drawLayer(c, base, k, pt) {
   const [x, y] = pt({ x: 0, z: 0 })
   c.drawImage(base, x, y, k * metres * base.width / 3, k * metres * base.height / 3)
-  const here = position(player)
-  if (trip?.complete) routeLine(c, pt, here, trip.ride, trip.walk, small, preview)
-  drawPlayer(c, ...pt(here), player.yaw)
+}
+
+const names = places.map(site => ({ ...position(site), name: site.short }))
+const lights = lamps.map(lamp => names[places.findIndex(site => site.id === lamp.place)])
+
+function radar(c, base, player) {
+  const { route, target } = player.navigator
+  const here = position(player), aerial = player.view === 2
+  const yaw = aerial ? player.fly.yaw : player.yaw
+  const k = radarScale(player.speed, aerial)
+  const { pt, finish } = radarView(c, here, yaw, 0, k)
+  drawLayer(c, base, k, pt)
+  radarNames(c, pt, yaw, names, target)
+  for (const bike of player.bikes) {
+    if (bike === player.bike) continue
+    const [x, y] = pt(bike.position)
+    if (Math.hypot(x, y) < 92) vehicleMark(c, x, y, true)
+  }
+  for (const stop of lights) marker(c, ...pt(stop), 3.2, '#ff8965')
+  if (route?.complete) routeLine(c, pt, here, route.ride, route.walk, true, false)
+  if (target) destination(c, ...pt(target), true)
+  drawPlayer(c, 0, 0, player.facing)
+  finish()
 }
 
 class SchoolMap extends MapSurface {
@@ -97,14 +120,14 @@ class SchoolMap extends MapSurface {
     this.base = base
     this.player = player
     this.select = select
+    this.selected = null
+    this.preview = null
     this.stops = []
   }
   pick(point) {
     const [x, y] = this.projection.project(point)
-    const hit = this.labels.pick(x, y) ?? this.stops.reduce((best, row) => {
-      const d = distance(row.at, point)
-      return d * this.size < 18 && (!best || d < distance(best.at, point)) ? row : best
-    }, null)
+    if (!this.labels.visible(x, y)) return
+    const hit = this.labels.pick(x, y)
     if (hit) this.select(hit, false)
     else this.select({ at: point, section: 'pin', site: { ...localPoint(point), short: '自定义标记' } }, false)
   }
@@ -113,40 +136,31 @@ class SchoolMap extends MapSurface {
     if (!layer) return
     const { c, k, pt, finish } = layer
     const guide = this.player.navigator
-    draw(c, this.base, k, pt, this.player, this.preview ?? guide.route, !!this.preview)
-    c.font = 'bold 12px system-ui'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    const chosen = (row) => row === this.selected
-    const ordered = [...this.stops].sort((a, b) => Number(chosen(b)) - Number(chosen(a)))
-    for (const row of ordered) {
-      const [x, y] = pt(row.at)
-      marker(c, x, y, chosen(row) ? 6 : 4.4, chosen(row) ? '#ffdc5f' : row.site.bike ? '#e0f1f7'
-        : row.symbol === 'stars' ? '#ff8965' : '#91efd1')
-      this.labels.avoid(x, y, 5, 5)
+    drawLayer(c, this.base, k, pt)
+    const here = position(this.player), [x, y] = pt(here)
+    this.labels.avoid(x, y, 14, 11)
+    const selection = this.selected
+    const highlight = selection && selectedMarker(c, this.labels, pt(selection.at), selection.site.short)
+    drawMarkers(c, this.labels, this.stops, pt, k, row => row.site === selection?.site)
+    for (const row of this.stops) {
+      if (row.symbol !== 'stars') continue
+      const [u, v] = pt(row.at)
+      if (this.labels.visible(u, v)) marker(c, u, v, 4, '#ff8965')
     }
-    for (const row of ordered) {
-      const [x, y] = pt(row.at), w = c.measureText(row.site.short).width / 2 + 6
-      const box = this.labels.place(row, x, y, w, [0, 2])
-      if (!box) continue
-      c.fillStyle = chosen(row) ? '#ffdc5f' : '#112c38ec'
-      c.beginPath()
-      c.roundRect(box.x - w, box.y - 9, w * 2, 18, 5)
-      c.fill()
-      c.fillStyle = chosen(row) ? '#13263b' : '#fcfbef'
-      c.fillText(row.site.short, box.x, box.y)
-    }
-    const target = this.selected?.at ?? guide.target
-    if (target) destination(c, ...pt(target))
+    const trip = this.preview ?? guide.route
+    if (trip?.complete) routeLine(c, pt, here, trip.ride, trip.walk, false, !!this.preview)
+    if (!selection && guide.target) destination(c, ...pt(guide.target))
+    drawPlayer(c, x, y, this.player.facing)
+    highlight?.()
     finish()
   }
 }
 
-export function campusMap({ scene, ground, model, player, book, open, close, travel, action }) {
+export function campusMap({ area, scene, ground, model, player, book, open, close, travel, action }) {
   const base = basemap(model), guide = player.navigator
   const mini = $('#locator'), ctx = mini.getContext('2d')
   const panel = $('#atlas')
-  panel.innerHTML = atlasView('海宁国际校区', { preview: true, extraMarks: [['灯影', '#ff8965']] })
+  panel.innerHTML = atlasView(campusInfo(area).name, { rooms: false, extraMarks: [['灯影', '#ff8965']] })
   // This plan is drawn directly from the area's surveyed model.
   panel.querySelector('.map-note').textContent = 'TanPass · 海宁校园模型 · 距离为游戏估算'
   const map = new SchoolMap($('#big-map'), base, player, select)
@@ -157,17 +171,11 @@ export function campusMap({ scene, ground, model, player, book, open, close, tra
   const directory = new MapDirectory({
     groups, position: () => position(player),
     list: (section) => rows[section],
-    search(query, group) {
-      if (/^#?\d+$/.test(query.trim())) {
-        const n = Number(query.trim().replace('#', ''))
-        return rows[group].filter((r) => Number(r.number) === n)
-      }
-      return rows[group].filter((r) => matches(r, query))
-    },
+    search: (query, group) => searchStops(rows, query, group, position(player)),
     choose: select,
     transfer(row) { close(); travel(row.site) },
     changed(section, visible) {
-      map.stops = visible
+      map.stops = visible.map(row => ({ ...row, name: row.site.short }))
       for (const button of $(list[section]).querySelectorAll('[data-row]')) {
         button.dataset.id = visible[Number(button.dataset.row)].site.id
       }
@@ -263,21 +271,7 @@ export function campusMap({ scene, ground, model, player, book, open, close, tra
     assist(visible) { arrows.mesh.visible = visible && !!arrows.mesh.count },
     update(now) {
       if (guide.tick(journey(player), now) || shown !== guide.info) present()
-      const k = 3.35 / metres, o = mini.width / 2, here = position(player)
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.fillStyle = '#203d40'
-      ctx.fillRect(0, 0, mini.width, mini.height)
-      const pt = (p) => [o + k * (p.x - here.x), o + k * (p.z - here.z)]
-      draw(ctx, base, k, pt, player, guide.route, false, true)
-      for (const stop of places) {
-        if (distance(stop, player) < 3) continue
-        marker(ctx, ...pt(position(stop)), 6, lamps.some((item) => item.place === stop.id) ? '#ff9868' : '#a8f9de')
-      }
-      if (guide.target) {
-        const [x, y] = pt(guide.target)
-        const scale = Math.min(1, (o - 16) / Math.hypot(x - o, y - o))
-        marker(ctx, o + (x - o) * scale, o + (y - o) * scale, 10, '#ffda43')
-      }
+      radar(ctx, base, player)
     },
   }
 }

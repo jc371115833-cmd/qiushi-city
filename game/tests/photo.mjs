@@ -33,7 +33,7 @@ async function checkPhotoTurn(page){
 
 // Shared by the release run and standalone checks. Start and finish in free roam.
 export async function checkPhoto(page,area){
-  const campus=area.id==='yiwu'?'义乌':area.name.replace(/校区$/,'')
+  const campus=area.shortName??area.name.replace(/校区$/,'')
   const at=selector=>page.locator(selector)
   const key=k=>page.keyboard.press(k)
   const tap=action=>at(`:is(#photo,#album):visible [data-act="${action}"]`).tap()
@@ -164,7 +164,7 @@ export async function testPhoto({browser,hosted,catalog},only=[]){
       await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined})
       await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
       await page.locator('[data-boot].done').waitFor({state:'attached',timeout:90000})
-      await page.locator(area.id==='yiwu'?'#begin':'#title [data-act=start]').tap()
+      await page.locator('#title [data-act=start]').tap()
       await page.locator('.rotated .hud-radar').waitFor()
       await checkPhoto(page,area)
       if(area.id!=='yuquan')await checkModes(page)

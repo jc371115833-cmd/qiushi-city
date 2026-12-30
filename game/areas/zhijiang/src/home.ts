@@ -1,4 +1,4 @@
-import {bindHome,homeMarkup,openHomeSheet,refreshHome} from '../../../ui/menu/home'
+import {bindHome,createMuteToggle,homeMarkup,openHomeSheet,refreshHome} from '../../../ui/menu/home'
 import {notice,version} from '../../../platform/distribution'
 import {gameKey} from '../../../platform/gameKeys'
 import {keyAction,skipShortcut} from '../../../engine/controls'
@@ -36,6 +36,7 @@ interface HomeActions {
   portrait:()=>boolean
   open:(tab:WorldTab)=>void
   full:()=>void
+  cancel:()=>void
   start:(wide:boolean,point:Place)=>void
   resume:(point:Place)=>void
   preview:(canvas:HTMLCanvasElement,point:Place)=>void
@@ -46,7 +47,7 @@ interface HomeActions {
 // cancelling setup must never overwrite a personal bookmark or appearance.
 export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
   const home=get('home'),book=game.journal
-  home.innerHTML=homeMarkup('zhijiang','之江','杭州')+`
+  home.innerHTML=homeMarkup('zhijiang')+`
     <section id="setup" data-qs-ui hidden aria-label="之江起点与装束">
       <div class="trail-card">
         <header><div><small>ZHIJIANG　/　月轮山</small><h2>选择起点</h2></div>
@@ -79,7 +80,8 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
   title.querySelector('.home-nav')!.append(next)
   const chart=get<HTMLCanvasElement>('trailMap')
   let selected=byId(book.anchor),outfit=starterOutfit(profile)
-  let volume=.58,edited=false
+  const toggleMute=createMuteToggle()
+  let edited=false
   const points=places.map((p,i)=>{
     const button=document.createElement('button')
     button.dataset.point=String(i)
@@ -135,8 +137,10 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     profile.refresh()
     edited=false;outfit=starterOutfit(profile)
   }
-  function show(open=false){
+  function show(open=false,playing=false,landscape=true){
     resetOutfit()
+    setup.toggleAttribute('data-playing',playing)
+    wide.checked=landscape
     home.hidden=false;title.hidden=open;setup.hidden=!open
     next.hidden=!game.station
     next.textContent=game.station?'继续校时 · '+game.station.name+'  →':''
@@ -150,9 +154,13 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     }else{
       title.querySelector('.home-nav')!.prepend(play)
       play.innerHTML=startLabel
-      wide.checked=true
     }
     refresh()
+  }
+  function hide(){
+    home.hidden=true
+    setup.hidden=true
+    setup.removeAttribute('data-playing')
   }
   function go(landscape:boolean){
     if(!setup.hidden&&edited){
@@ -176,8 +184,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     else if(id==='settings'||id==='weather')actions.open('settings')
     else if(id==='full')actions.full()
     else if(id==='mute'){
-      if(profile.state.volume)volume=profile.state.volume
-      profile.update({volume:profile.state.volume?0:volume})
+      profile.update({volume:toggleMute(profile.state.volume)})
       actions.apply();refresh()
     }
   }
@@ -186,7 +193,10 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     if(button)act(button.dataset.act!)
   }
   play.onclick=()=>go(wide.checked)
-  get('back').onclick=()=>{show();title.querySelector<HTMLButtonElement>('[data-home-setup]')!.focus()}
+  get('back').onclick=()=>{
+    if(setup.hasAttribute('data-playing'))return actions.cancel()
+    show();title.querySelector<HTMLButtonElement>('[data-home-setup]')!.focus()
+  }
   window.addEventListener('keydown',e=>{
     if(home.hidden||e.defaultPrevented||skipShortcut(e)||e.repeat||document.querySelector('dialog[open]'))return
     if(!setup.hidden){
@@ -198,5 +208,5 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
       e.preventDefault();act(command)
     }
   })
-  return {stats,show,refresh,play}
+  return {stats,show,hide,refresh,play,get active(){return !setup.hidden}}
 }

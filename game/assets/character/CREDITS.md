@@ -28,8 +28,9 @@
 - 在脚本中混合脸型与五官参数，细分曲面，重映射头部 UV，调整头颈连接，并生成眨眼与微笑的形态键。眉睫、眼睛和皮肤单独着色。发型与首饰由项目绘制，portrait 系列缩略图为角色预览实机渲染。
 - 仓库已附带构建好的模型和贴图。若要重建网格，在舟山原项目根目录执行 `node ./tools/character/bake-faces.mjs <MakeHuman源代码中的makehuman/data目录> <解压的系统素材目录>`。第二个参数下应有 eyes、eyebrows 和 eyelashes 三个子目录。
 
-## 四校区中的使用
+## 七校区中的使用
 
 - [角色外观](../../engine/avatar/appearance.js)沿用原有三套造型，另按玉泉的八套服装配色绘制衣料和配件。四种脸型使用 `skin-*.jpg`、`iris.jpg`、`brow*.png` 和 `lashes.png`。
 - [选角界面](../../ui/world.ts)使用十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
+- 舟山、西溪、华家池和义乌通过[漫游选角](../../ui/roaming/spawn.js)接入人物。[之江角色](../../areas/zhijiang/src/actors.ts)和[海宁玩家](../../areas/haining/src/player.js)也沿用这套外观。[捏脸工作室](../../ui/avatar/studio.ts)将定制参数和穿搭写入[共享档案](../../gameplay/profile.ts)。
 - [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)在网页版按需加载模型，轻量画质、模型加载失败或单文件版使用程序绘制的人物。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。

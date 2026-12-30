@@ -1,6 +1,7 @@
-import {gauge,updateClock} from '../../../../ui/hud/shell'
+import {gauge,movementTip,updateClock} from '../../../../ui/hud/shell'
 import {taskProgress,taskContent,taskShortcut} from '../../../../ui/hud/directions'
 import {interactionMarkup} from '../../../../ui/hud/interaction'
+import {bindToolbar} from '../../../../ui/hud/toolbar'
 import {keyLabel} from '../../../../engine/controls'
 import {viewport} from '../../../../platform/viewport'
 import {theatrePlan} from './map/theatreMap'
@@ -31,6 +32,7 @@ import {icon} from '../../../../ui/icons'
 import {eyeBoard,entryU,medical,inClinic,inWard} from '../world/buildings/clinic'
 import {MAIN_COURT,COURTS,nearCourt} from '../activities/sports/hoops'
 import {groundY} from '../world/relief'
+import {pedestrianArea} from '../world/access'
 import {PLACES} from '../world/places'
 import {windows} from '../activities/dining/seasons'
 import {drinks,PARCEL_TIME,zoneName} from '../activities/delivery/errands'
@@ -91,6 +93,7 @@ export class Hud{
   private nextFrame=0
   private nextSmall=0
   private clock=0
+  private toolbar=bindToolbar(el('hud'))
   private touchLabels=''
   private oldMode=''
   private rideAt=-100
@@ -127,6 +130,7 @@ export class Hud{
     }
   }
   reset(){
+    this.toolbar.close()
     this.bubbles=[];this.nextFrame=this.nextSmall=0;this.oldMode=''
     wipe(el('messages'));wipe(el('locality'));this.positions.clear();wipe(el('projected'))
   }
@@ -135,7 +139,7 @@ export class Hud{
     const g=this.g,p=g.p
     const greeting=!!g.active?.meetup?.greeting
     el('hud').classList.toggle('greeting',greeting)
-    if(greeting)return
+    if(greeting)return this.toolbar.close()
     this.map.small(t,yaw)
     if(t>this.nextFrame){
       this.nextFrame=t+1/56
@@ -148,7 +152,7 @@ export class Hud{
     const loc=PLACES[g.place]
     const seated=this.rig.seated&&!!r&&r!=='board'
     el('hud').classList.toggle('driver-view',seated&&abs(wrap(this.rig.yaw-p.yaw))<.31&&this.rig.pitch>-.03&&this.rig.pitch<.75)
-    el('hud').classList.toggle('first-person',g.cameraMode===2)
+    this.toolbar.selectView(g.cameraMode===2?1:g.cameraMode===1?2:0)
     const sceneHour=g.overrideHour??g.hour
     updateClock(el('clock'),sceneHour,true)
     el('hud').classList.toggle('downhill',!!a?.descent)
@@ -260,7 +264,7 @@ export class Hud{
           label=manoeuvreText(turn)+(onto?' <span>'+onto+'</span>':'')
           const dest=stop?'求是小路入口':g.waypoint.label
           summary=`<span>${dest}</span><em>${meters(turn.total)}</em>`
-          if(stop&&turn.gap<16&&turn.kind==='walk')summary=(touch?'点下车':'按 '+keyLabel('mount')+' 下车')+' · 前往'+g.waypoint.label
+          if(stop&&turn.gap<16&&turn.kind==='walk')summary='下车步行 · 前往'+g.waypoint.label
         }
       }
     }else{
@@ -270,26 +274,29 @@ export class Hud{
     }
     if(g.teaActive)extra+=`<small class="meal-clock">${drinks[g.drink].effect}　${duration(Math.ceil(g.teaSeconds))}</small>`
     if(g.mealActive)extra+=`<small class="meal-clock">${icon('bowl',13)} ${windows[g.flavor].effect}　${duration(Math.ceil(g.remainingMeal))}</small>`
-    const task=el('task')
+    const task=el('task'),act=g.action()
     task.classList.toggle('guiding',!!turn)
-    const button=inside?'bookGuide':house&&g.action()?.kind==='concert'?'interact':g.seminar.available?(g.action()?.kind==='lecture'?'interact':'progress'):waypoint?'map':'missions'
+    const button=inside?'bookGuide':house&&act?.kind==='concert'?'interact':g.seminar.available?(act?.kind==='lecture'?'interact':'progress'):waypoint?'map':'missions'
     taskShortcut(task,button)
     const tracking=!!(j&&a&&!inside)
     task.classList.toggle('tracking',tracking)
     if(tracking)extra+=meter||taskProgress(a.index,j.goals.length)
     update(task,taskContent(turn?manoeuvreIcon(turn.kind):icon(symbol,28),label+' '+tally,summary,extra))
     patrolDisplay(g,yaw)
-    const act=g.action()
-    const actionable=act&&act.kind!=='ball'
-    const nearby=(chapterAction||actionable&&act.kind!=='car')&&!touch&&!r&&!g.lockedIn&&p.grounded?g.nearestRide():-1
-    const vehicle=nearby<0?'':'使用'+rides[g.crowd.parked[nearby].kind].name
-    if(chapterAction)update(el('context'),interactionMarkup(chapterAction,vehicle,'person'))
-    else if(actionable){
-      const symbol=act.kind==='meetup'&&act.ref===0?'phone':act.kind==='concert'?'music':act.kind==='cat'?'paw':
-        act.kind==='diningChair'||act.kind==='buffet'?'bowl':act.kind==='photo'||act.kind==='springPhoto'||act.kind==='aerial'?'camera':
-        act.kind==='street'?'navigation':'check'
-      update(el('context'),act.kind==='car'?interactionMarkup('',act.label):interactionMarkup(act.label,vehicle,symbol))
-    }else update(el('context'),'')
+    const talk=act&&act.kind!=='ball'&&act.kind!=='car'?act:null
+    // Follow Game.toggleRide: a dismount remains available in a pedestrian
+    // area, but an airborne player or a locked challenge cannot change rides.
+    const canMount=p.grounded&&!p.gliding&&!g.lockedIn&&(!!r||!pedestrianArea(p))
+    const nearby=!canMount||r?-1:act?.kind==='car'?act.ref:chapterAction||talk?g.nearestRide():-1
+    const parked=g.crowd.parked[nearby]?.kind
+    const target=r||parked||'board'
+    const mountIcon=target==='bike'||target==='scooter'?'bike':target==='fork'||target==='board'?target:'car'
+    const vehicle=parked?'使用'+rides[parked].name:canMount&&r?'下车':''
+    const glyph=talk?.kind==='meetup'&&talk.ref===0?'phone':talk?.kind==='concert'?'music':talk?.kind==='cat'?'paw':
+      talk?.kind==='diningChair'||talk?.kind==='buffet'?'bowl':talk?.kind==='photo'||talk?.kind==='springPhoto'||talk?.kind==='aerial'?'camera':
+      talk?.kind==='street'?'navigation':'check'
+    // Touch has one real mount button. Never duplicate it in the context row.
+    update(el('context'),interactionMarkup(chapterAction||talk?.label||'',touch?'':vehicle,chapterAction?'person':glyph,mountIcon))
     const mode=p.gliding?'wings':r||'foot'
     if(mode!==this.oldMode){this.oldMode=mode;this.rideAt=t}
     let help=''
@@ -338,14 +345,14 @@ export class Hud{
     else if(id==='football')help=a!.ballTime>0?'准备下一球':touch?'拖动瞄准 · 按住射门蓄力':`拖动瞄准 ${key('Q')} 蓄力射门 ${key('R')} 摆球`
     else if(id==='flight'&&a!.elapsed<8)help=touch?'左摇杆转弯和俯仰 · 按住爬升':`${key('S')} 抬头 ${key('W')} 俯冲 ${key('Shift')} 爬升`
     else if(goal&&(goal.kind==='drop'||goal.kind==='passenger')&&dist(p,goal)<45)help=touch?'向下拉摇杆，减速至 12 km/h 以下':`${key('S')} 减速至 12 km/h 以下`
-    else if(id==='cats'&&p.ride&&u&&dist(p,u)<14)help=touch?'下车后靠近猫咪':`${key(keyLabel('mount'))} 下车后靠近猫咪`
+    else if(id==='cats'&&p.ride&&u&&dist(p,u)<14)help='下车后靠近猫咪'
     else if(id==='photo'&&goal&&dist(p,goal)<goal.r)help=touch?'点相机取景':`${key('P')} 打开相机 · 拍下${goal.label}`
     else if(id==='race'&&a!.elapsed<5)help=touch?'直道按住加速，弯道轻推摇杆':`${key('Shift')} 直道加速 · 弯道轻点方向`
     else if(!a&&!g.heatLevel){
       if(r&&radiusOf(p)>.7&&p.grounded&&dist(p,PLACES[22])<20.24){
         help='小桥门限步行、骑行　汽车请走北面的新桥门'
       }else if(r&&p.grounded&&dist(p,PLACES[43])<16.43){
-        help=touch?'老和山门 · 下车步行，登上 719 阶':`老和山门 · ${key(keyLabel('mount'))} 下车，步行上山`
+        help='老和山门 · 下车步行，登上 719 阶'
       }else if(r&&radiusOf(p)>.7&&p.grounded&&(dist(p,PLACES[15])<18||dist(p,PLACES[36])<18)){
         help='前方有车止柱　可下车步行或骑车通过'
       }else if(oldFoyer.inside(p)){
@@ -388,10 +395,7 @@ export class Hud{
       }else if(!p.grounded&&!p.gliding&&p.y-groundY(p.x,p.z)>1.58)help=touch?'点纸翼展开滑翔':`${key('G')} 展开纸翼`
       else if(!r&&g.park.nearBall(p))help=touch?'按住射门蓄力':`${key('Q')} 蓄力射门`
       else if(r&&g.soundwave&&t-this.rideAt<4)help=g.echo>.1?'扩音铃冷却 '+g.echo.toFixed(1)+' 秒':touch?'鸣笛触发扩音铃':`${key('Q')} 扩音铃 · 震飞路锥和纸箱`
-      else if(g.introTime>39){
-        const gesture=viewport.rotated?'手机向左横放 · 左手移动 · 右手转视角':'左手摇杆移动 · 右手拖动转视角'
-        help=touch?gesture:`${key('W A S D')}${g.options.arrowWalk?' 或方向键':''}移动 · ${g.options.mouseLook?'移动鼠标':'拖动'}转视角`
-      }
+      else if(g.introTime>39)help=movementTip(touch,g.options)
       else if(isDriving&&t-this.rideAt>3.46&&t-this.rideAt<9.15&&!touch)help=p.gliding?'A / D 转弯 · Shift 爬升':`${key('Shift')} 加速 ${key('空格')} ${r==='board'?'跳跃':'手刹'} ${key(keyLabel('mount'))} 下车`
     }
     update(el('prompt'),prompt(help))
@@ -408,8 +412,8 @@ export class Hud{
       bind('Shift','奔跑')+bind('空格','跳跃')+bind('Q','纸飞机')+bind(keyLabel('garage'),'叫车'):
       `<button data-act="garage">${key(keyLabel('garage'))}装备</button><button data-act="how">${key(keyLabel('how'))}操作</button>`))
     if(touch){
-      const canBoard=!r&&g.nearestRide()>=0,ball=g.park.nearBall(p)
-      const labels=[r?'下车':canBoard?'上车':'长板',r&&r!=='board'?'手刹':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']
+      const central=!!parked&&!talk&&!chapterAction,ball=g.park.nearBall(p)
+      const labels=[central?vehicle:r?'下车':parked?'上车':'长板',r&&r!=='board'?'刹车':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'奔跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']
       if(g.canJetJump)labels[1]='起飞'
       if(r==='fork'){
         labels[1]=a?.cargo?a.cargo.carrying?'码放':'叉起':g.fork.load?'落叉':g.fork.near?'叉起':g.fork.lift>.1?'落叉':'起叉'
@@ -417,12 +421,26 @@ export class Hud{
       }
       const flying=g.canTakeOff||p.y-groundY(p.x,p.z)>1.58
       const footOnly=inside||!!hall&&!a
-      const state=labels.join()+g.lockedIn+flying+!!a?.descent+footOnly+g.studying
+      const state=[...labels,mountIcon,vehicle,canMount,flying,g.lockedIn,!!a?.descent,!!a?.cargo,footOnly,g.studying,central].join()
       if(this.touchLabels!==state){
-        const syms=['car',r==='fork'?'fork':r&&r!=='board'?'brake':'jump','bolt',r==='fork'&&g.fork.load?'plane':a?.climb?'bell':r?'speaker':ball?'ball':'plane','plane']
+        const syms=[mountIcon,r==='fork'?'fork':r&&r!=='board'?'brake':'jump','bolt',r==='fork'&&g.fork.load?'plane':a?.climb?'bell':r?'speaker':ball?'ball':'plane','plane']
         el('actions').querySelectorAll<HTMLButtonElement>('button').forEach((b,i)=>{
-          update(b,icon(syms[i],21)+'<span>'+labels[i]+'</span>')
-          b.hidden=footOnly?i===0||i===4||i===3&&g.studying:a?.descent?i!==1:a?.cargo?i!==1&&i!==2:i===0&&g.lockedIn||i===4&&(g.lockedIn||!flying&&!p.gliding)||i===1&&p.gliding||i===3&&p.gliding
+          if(i===0){
+            b.classList.toggle('hud-board',central)
+            b.setAttribute('aria-label',vehicle||'使用长板')
+          }
+          if(i===2){
+            b.title=a?.climb?'切换冲刺':'按住'+labels[i]+'（Shift）'
+            if(a?.climb)b.setAttribute('aria-pressed',String(a.climb.autoSprint))
+            else b.removeAttribute('aria-pressed')
+          }
+          update(b,icon(syms[i],i===0&&central?19:21)+'<span>'+labels[i]+'</span>')
+          if(footOnly)b.hidden=i===0||i===4||i===3&&g.studying
+          else if(a?.descent)b.hidden=i!==1
+          else if(a?.cargo)b.hidden=i!==1&&i!==2
+          else if(i===0)b.hidden=!canMount
+          else if(i===4)b.hidden=inside||g.lockedIn||!flying&&!p.gliding
+          else b.hidden=p.gliding&&(i===1||i===3)
         })
         this.touchLabels=state
       }

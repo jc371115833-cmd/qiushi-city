@@ -384,7 +384,6 @@ function fascia(b, car, m) {
     panel(paint, car.paint, 64, 16, (u, v) => {
       const x = 2 * u - 1,
         t = 2.4 * f
-      const [width] = spline(sections, t)
       const y = lerp(0.149, deck(t, x)[1], v)
       return surface(f, x * sideX(t, min(1, (y - 0.149) / (h - 0.149))), y, 0)
     })

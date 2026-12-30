@@ -247,6 +247,15 @@ function botanicalGarden(kit, scene, rand) {
 
 export const huajiachi = {
   id: 'huajiachi',
+  architecture: {
+    classroom: 'agriculture',
+    oldFacade: (_residential, rand) => rand() < 0.22,
+    brickTint: 0xe6bead,
+    mullion: 0x275049,
+    stonework: 0xe6e4d9,
+    libraryPlate: 0x20463a,
+  },
+  garden: { seed: 814, attempts: 2700, autumn: 0.06 },
   name: '华家池校区',
   data,
   stops,

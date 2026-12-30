@@ -6,7 +6,7 @@ const screens=selectCases([[1440,850,false],[390,844,true],[844,390,true]])
 const {browser,url,close}=await startSession()
 try{
   for(const [width,height,touch] of screens){
-    const {page,key,snap,tap,finish,enter}=await live(browser,{width,height,touch,url})
+    const {page,key,snap,finish,enter}=await live(browser,{width,height,touch,url})
     const tag='patrol'+width
     await enter()
     assert.equal(await page.locator('#heat').count(),1)

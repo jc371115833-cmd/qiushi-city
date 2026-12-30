@@ -20,7 +20,6 @@ export const bookDesks=[
   {id:'seminar',title:'套印藏书票',place:'五号楼 · 学术共享空间',fixture:'印刷台',action:'套印藏书票',depth:4.5}
 ] as const
 export const allActivities=[...tasks,...extras,...bookDesks]
-export type Activity=typeof allActivities[number]
 export type Task=typeof tasks[number]
 export function desk(b:Building,lower:boolean){
   const id=lower?b.room==='visitor'?'shop':'post':b.room

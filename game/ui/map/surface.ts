@@ -1,6 +1,6 @@
 import {MapGesture} from './gesture'
 import {clearOnTurn} from '../rotation'
-import {bg,legend} from './render'
+import {bg,legend,scaleBar} from './render'
 import {Projection,LabelField,localPoint,type Position,type Pixel} from './projection'
 
 export type MapFrame=Position&{
@@ -36,6 +36,20 @@ export abstract class MapSurface<T=number>{
   abstract pick(point:Position):void
   constructor(private big:HTMLCanvasElement,protected frame:MapFrame){
     this.center={x:frame.x,z:frame.z}
+    big.addEventListener('keydown',e=>{
+      if(!this.full||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+      switch(e.key){
+        case '+':case '=':this.changeZoom(1.38);break
+        case '-':this.changeZoom(1/1.38);break
+        case 'ArrowLeft':this.pan(54,0);break
+        case 'ArrowRight':this.pan(-54,0);break
+        case 'ArrowUp':this.pan(0,54);break
+        case 'ArrowDown':this.pan(0,-54);break
+        default:return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+    })
     const {gesture}=this
     clearOnTurn(()=>gesture.clear())
     window.addEventListener('blur',()=>gesture.clear())
@@ -61,7 +75,8 @@ export abstract class MapSurface<T=number>{
     })
     big.addEventListener('pointerup',e=>{
       const point=local(big,e)
-      if(gesture.end(e.pointerId,point)&&this.full)this.pick(this.projection.unproject(point))
+      if(gesture.end(e.pointerId,point)&&this.full&&this.labels.visible(point.x,point.y))
+        this.pick(this.projection.unproject(point))
     })
     for(const event of ['pointercancel','lostpointercapture'] as const){
       big.addEventListener(event,e=>gesture.cancel(e.pointerId))
@@ -94,6 +109,21 @@ export abstract class MapSurface<T=number>{
     this.render()
   }
   home(){this.focus(this.frame,1)}
+  tool(action:string,player:Position,fitTrip:()=>void,reset:()=>void){
+    switch(action){
+      case 'zoomIn':this.changeZoom(1.38);break
+      case 'zoomOut':this.changeZoom(1/1.38);break
+      case 'locate':this.focus(player,2.1);break
+      case 'fitTrip':fitTrip();break
+      case 'mapHome':reset();this.home();break
+      default:return false
+    }
+    return true
+  }
+  previewAt(at:Position,distance:number,fitTrip:()=>void,zoom=2.68){
+    if(distance>20)fitTrip()
+    else this.focus(at,zoom)
+  }
   protected fit(points:Position[]){
     if(!this.full||!points.length)return
     let {x:x1,z:z1}=points[0],x2=x1,z2=z1
@@ -121,15 +151,18 @@ export abstract class MapSurface<T=number>{
     this.centerY=h/2
     const k=this.size=Math.max(.05,Math.min((w-52)/this.frame.width,(h-36)/this.frame.height))*this.zoom
     const field=this.labels=new LabelField<T>(w,h)
+    const bar=scaleBar(k,w)
+    let compass=w-39
     // Exclude the legend, buttons, licence and scale from label hit areas.
     for(const el of this.big.parentElement!.querySelectorAll<HTMLElement>('#legend,#map-tools,.map-note')){
       const {offsetLeft:x,offsetTop:y,offsetWidth:w,offsetHeight:h}=el
-      if(w&&h)field.avoid(x+w/2,y+h/2,w/2,h/2)
+      if(w&&h)field.mask(x+w/2,y+h/2,w/2,h/2)
+      if(el.id==='map-tools'&&y+h>this.height-80)compass=x-35
     }
-    field.avoid(65,h-25,60,20)
-    field.avoid(w-38,h-38,29,29)
+    field.mask(17+bar.pixels*.5,h-25,Math.max(20,bar.pixels*.5+5),20)
+    field.mask(compass,h-47,30,30)
     this.projection=new Projection(this.center,k,w/2,this.centerY)
     const pt=this.projection.project
-    return {c,k,pt,finish:()=>legend(c,w,h,k,this.frame.north)}
+    return {c,k,pt,finish:()=>legend(c,h,bar,this.frame.north,compass)}
   }
 }

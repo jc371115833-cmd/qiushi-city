@@ -1,3 +1,4 @@
+import {indoorPlayer} from '../../../../../ui/map/render'
 import {theatrePlan,theatreMap} from './theatreMap'
 import {maths,inMathHall,terraceLift,waveBase} from '../../world/buildings/mathCentre'
 import {oldFoyer as hall} from '../../world/buildings/gateHalls'
@@ -10,7 +11,7 @@ import {type Campus,type Block} from '../../world/campus'
 import type {Game} from '../../game'
 import {entryU,eyeBoard,lobby,medical,inWard,inpatient,wardEntry,wardLobby} from '../../world/buildings/clinic'
 import {cafes,type StreetFrame} from '../../world/streets/highStreet'
-import {clamp,cos,PI,sin,TAU,point,type Point,type V2} from '../../math'
+import {clamp,cos,sin,TAU,point,type Point,type V2} from '../../math'
 import {inShop,market,parcelShelves,post,qDoors,store} from '../../world/streets/service'
 import {huang} from '../../world/streets/yuguShops'
 import {coordinateFrame} from '../../world/shopFrame'
@@ -87,7 +88,7 @@ const plans:Record<string,Plan>={
   yugu:{f:huang,room:[70.401,87.362,-17.63],doors:[[77.09,79.9],[84.75,86.85]],zoom:7.41,spots:[['购',78.391,-4.06]]}
 }
 const coffee:Plan[]=cafes.map(({f,u,x0,x1})=>({f,room:[x0+.183,x1-.18,-5.59],doors:[[u-1.229,u+1.229]],zoom:13.2,spots:[['咖',u,-3.89]]}))
-const mint='#65ebc6',gold='#ffdb59',base='#0f2733',wall='#aac4ca',paper='#f1fbf8'
+const mint='#65ebc6',gold='#ffdb59',base='#0f2733',wall='#aac4ca'
 const shape=(ctx:CanvasRenderingContext2D,points:Point[])=>{
   ctx.beginPath()
   for(const p of points)ctx.lineTo(...p)
@@ -236,9 +237,6 @@ export function drawInterior(c:CanvasRenderingContext2D,g:Game,yaw:number,time:n
     }
     c.restore()
   }
-  c.save();c.translate(px,py)
-  c.fillStyle='#83ffe425';c.beginPath();c.moveTo(0,0);c.arc(0,0,36,-PI*.7,-PI*.3);c.fill()
-  shape(c,[[0,-12],[9.5,10.1],[0,6],[-9.5,10.1]])
-  c.fillStyle=paper;c.strokeStyle=base;c.lineWidth=2.411;c.fill();c.stroke();c.restore()
+  indoorPlayer(c,px,py)
   return true
 }

@@ -12,9 +12,10 @@
 
 按[动手前的命令](../../AGENTS.md#动手前)核对工作树。阅读与任务有关的文件差异、最近提交和[版本记录](../../CHANGELOG.md)。保留前人的工作，尤其注意尚未跟踪的源码和测试。工作树、已打包的文件、远端分支与线上站点可能各自处于不同版本。
 
-从[症状索引](../README.md#从症状找到代码)选择最接近的一行，先读对应校区的交接页。若是人物、按键、换区或成绩，先追踪[一次跨校旅行](../explanation/architecture.md#一次跨校旅行)，再从[源码入口](../reference/codebase.md#源码入口)定位分校接线。先跑涉及模块的单测，改共享界面时运行 `npm run test:interface`，再用 `npm run release` 中的[四校往返](../../game/tests/world-trip.mjs)与[七校往返](../../game/tests/campus-exchange.mjs)验证成品。新增区域从[名单外预览](add-area.md)开始。
-
-按[教程](../tutorials/getting-started.md)启动。先用键鼠或触控复现，再沿[源码入口](../reference/codebase.md#源码入口)找到状态和测试。复现失败时记录设备、画质、存档条件、首条错误及已排除的情况，区分观察结果和推测。
+1. **确认入口**　从[七校交接](../README.md#七校交接)找到校区 ID、启动方式和本区 README。对照 [areas.json](../../game/areas.json) 确认该区是否公开。遇到游戏内版本与源码不一致，核对网页包里的 `YUQUAN.txt`，区分线上站点、开发服务器和玉泉离线版。
+2. **复现问题**　按[教程](../tutorials/getting-started.md)启动，用玩家实际使用的键鼠或触控复现。记下角色从何处出发、使用哪套键位、地图上选了什么、当前天气和存档条件。复现失败时附设备、画质、首条错误及已排除的情况。
+3. **定位共享行为**　从[症状索引](../README.md#从症状找到代码)选最近的一行。比如从义乌换到海宁时出生点不对，先查[公开落点](../../game/areas.json)、[旅行参数](../../game/gameplay/travel.ts)和[会话](../../game/ui/session/index.ts)，再查[海宁接线](../../game/areas/haining/src/main.js)。用另一个来源校区对照，分清目的地解释错误和单个入口传参错误。
+4. **确定复测范围**　先跑对应单测。改了共用界面要运行 `npm run test:interface`。改旅行、存档或打包，要用 `npm run release` 中的[四校往返](../../game/tests/world-trip.mjs)、[七校往返](../../game/tests/campus-exchange.mjs)和离线玉泉检查成品。新增校区先做[独立预览](add-area.md)。
 
 说明计划后按任务范围修改，重走相同路线，再做[专项与完整检查](testing.md)。涉及真实位置时查[实景证据](../map/README.md#证据与推断)，涉及进度时先核对[稳定编号](../reference/codebase.md#存档兼容)。只要求开发时，保留修改，直接交接。有提交授权时再执行[验证与提交](../../CONTRIBUTING.md#验证与提交)。
 

@@ -42,84 +42,12 @@ const dragonfly = `
     <circle r="3.6" cx="-3" cy="-10" fill="#16445d"/><circle r="3.6" cx="3" cy="-10" fill="#16445d"/>
   </g>`
 
-// A small ink landscape on the cover, with ginkgo leaves at the fore.
-const ink = `
-  <rect width="560" height="250" fill="#ece1bf"/>
-  <circle cx="380" cy="85" r="50" fill="#ed8f62"/>
-  <path d="M0 136L164 62L252 105L300 92L432 160L520 121L560 152V250H0" fill="#9eb3a1"/>
-  <path d="M0 154Q120 118 204 127T432 177L560 144V250H0" fill="#688e86"/>
-  <path d="M0 173Q147 153 280 172T560 189V250H0" fill="#2a5c5b"/>
-  <g transform="translate(161 86)">
-    <path d="M-90 52V101H90V52" fill="#c27750"/>
-    <path d="M-97 52Q-54 44 -44 22H44Q54 44 97 52V56H-97Z" fill="#143c45"/>
-    <path d="M-96 59H96M-83 94H83" stroke="#f6e2b1" stroke-width="4"/>
-    ${Array.from({ length: 9 }, (_, i) => `<rect x="${i * 18 - 77}" y="65" width="10" height="19" fill="#285257"/>`).join('')}
-  </g>
-  <path d="M540 -12Q412 194 266 231" stroke="#25433f" fill="none" stroke-width="6"/>
-  ${[
-    [500, 49, 78],
-    [476, 87, -44],
-    [433, 133, 65],
-    [370, 178, -30],
-    [325, 203, 65],
-  ]
-    .map(
-      ([x, y, r]) => `
-    <g transform="translate(${x} ${y}) rotate(${r})">
-      <path d="M0 0V-34" stroke="#ad7625" stroke-width="3"/>
-      <path d="M0 -20Q4 -46 -40 -55Q-22 -79 -3 -75L0 -59L4 -75Q25 -79 39 -55Q0 -46 0 -20" fill="#efba38"/>
-      <path d="M-23 -64L0 -30L21 -64M-8 -68L0 -32L9 -68" fill="none" stroke="#ffe5a6" stroke-width="1.5"/>
-    </g>`,
-    )
-    .join('')}`
-
-function illustration(isPoem) {
-  return isPoem
-    ? ink
-    : pond +
-        lotus(340, 180, 1.7) +
-        lotus(429, 125, 1.3) +
-        `<g transform="translate(364 98) rotate(-35) scale(1.5)">${dragonfly}</g>`
-}
-
-export function cover(isPoem) {
-  return `<svg aria-hidden="true" viewBox="0 0 560 250" preserveAspectRatio="xMidYMid slice">${illustration(isPoem)}</svg>`
-}
-
-// The card is generated entirely from the journal artwork, even when offline.
-export async function saveCard(poem, { story, route, state }) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1140" viewBox="0 0 560 570"
-    font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#183f41">
-    <rect width="560" height="570" fill="#fcf7e9"/>
-    <svg width="560" height="250">${illustration(poem)}</svg>
-    <text x="28" y="293" font-size="26" font-weight="bold" letter-spacing="3">${story.name}</text>
-    <text x="532" y="291" font-size="13" text-anchor="end" letter-spacing="2">浙江大学 · 校园漫游</text>
-    ${route
-      .map(
-        (goal, i) => `<g transform="translate(28 ${312 + i * 78})">
-      <path d="M0 0H504" stroke="#ccd4c6"/>
-      <g transform="translate(29 39) rotate(-6)" stroke="#b6402d" fill="none">
-        <rect x="-27" y="-19" width="54" height="38" rx="6" stroke-width="2"/>
-        <rect x="-24" y="-16" width="48" height="32" rx="4"/>
-        <text y="6" fill="#b6402d" stroke="none" text-anchor="middle" font-size="18" font-family="KaiTi, STKaiti, serif">${story.pieces[i]}</text>
-      </g>
-      <text x="78" y="30" font-size="12" fill="#5a786d">${goal.label} · ${state.best[i]} 分</text>
-      <text x="78" y="56" font-size="${poem ? 20 : 14}" letter-spacing="${poem ? 5 : 0}">${story.notes[i]}</text>
-    </g>`,
-      )
-      .join('')}
-  </svg>`
-  const image = new Image()
-  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-  await image.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = image.width
-  canvas.height = image.height
-  canvas.getContext('2d').drawImage(image, 0, 0)
-  const link = document.createElement('a')
-  link.download = story.name + '·纪念明信片.png'
-  link.href = canvas.toDataURL('image/png')
-  link.click()
+export const journal = {
+  art: pond +
+    lotus(340, 180, 1.7) +
+    lotus(429, 125, 1.3) +
+    `<g transform="translate(364 98) rotate(-35) scale(1.5)">${dragonfly}</g>`,
+  fontSize: 14, spacing: 0, theme: 'lakeside', icon: 'wave', color: '#70e1bf',
 }
 
 export function playPond(area, level, story, finish) {

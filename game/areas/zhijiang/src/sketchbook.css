@@ -1,5 +1,3 @@
-#panel .journal-links .summary{width:100%}
-#panel .journal-links button{flex:1;padding:9px 3px;font-size:14px}
 #panel.sketchbook{width:min(560px,100%)}
 .houses{display:grid;gap:6px;margin:12px 0 18px}
 .houses>div{display:flex;gap:5px}

@@ -20,12 +20,11 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
   function reset(){
     keys.clear();pointers.clear();sprint.clear();brake.clear()
     g.clearStride()
-    dash.setAttribute('aria-pressed','false')
   }
   bindPlayKeys(playing,e=>{
     if(skipShortcut(e)||document.querySelector('dialog[open]'))return
     if(e.target instanceof HTMLButtonElement&&(e.key==='Enter'||e.key===' ')&&e.target.matches(':focus-visible'))return
-    const code=gameKey(e),key=shortcut(code)
+    const code=gameKey(e),key=shortcut(code,undefined,e.shiftKey)
     if(!playing()&&key!=='escape'&&key!=='enter'&&key!==' ')return
     // Otherwise this same Escape key also cancels the native pause dialog just opened.
     if(key==='escape'||code==='Space'||code.startsWith('Arrow'))e.preventDefault()
@@ -42,9 +41,7 @@ export function bindInput(g:Game,playing:()=>boolean,act:(key:string)=>void,sens
       g.pitch=clamp(g.pitch+axis('ArrowDown','ArrowUp')*dt*.47*sensitivity(),-.87,.88)
     }
     if(g.inVehicle&&pointers.dragging)g.glance=1.8
-    const axes=moveAxes(keys,pointers.x,pointers.forward,g.inVehicle,!g.lens)
-    if(!g.inVehicle&&dash.getAttribute('aria-pressed')!==String(sprint.pressed))
-      dash.setAttribute('aria-pressed',String(sprint.pressed))
+    const axes=moveAxes(keys,pointers.x,pointers.forward,g.inVehicle&&!g.flight,!g.lens)
     return {right:axes.x,forward:axes.forward,run:sprint.pressed||axes.fast,brake:keys.has('Space')||brake.pressed}
   }
   function helm(){

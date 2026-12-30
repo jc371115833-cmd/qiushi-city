@@ -3,6 +3,7 @@ import { keyLabel, onControlChange } from '../../../engine/controls.ts'
 import { language as locale, tr as text } from './language.js'
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, TorusGeometry, SphereGeometry } from 'three'
 import { createTaskDialog } from '../../../ui/tasks/dialog'
+import { activityCheckpoints } from './gameRules.js'
 import { nextStation, passportBoard } from './passportBoard.js'
 import { createTracker } from '../../../ui/hud/directions'
 import { passportDestination, radius } from './navigator.js'
@@ -319,13 +320,7 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
       return { ...walks.goal, id: 'walk-' + route.id, label: route.partner.name, radius: 2.35 }
     },
     get stamps() { return state.best },
-    checkpoint() {
-      for (const activity of [passport, walks, kites]) {
-        const saved = activity.checkpoint()
-        if (saved !== 'ok') return saved
-      }
-      return 'ok'
-    },
+    ...activityCheckpoints(passport, walks, kites),
     update,
     reset: refresh,
     letters,

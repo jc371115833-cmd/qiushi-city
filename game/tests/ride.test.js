@@ -64,9 +64,16 @@ test('骑行优先可上车目标，双指按住、失焦、复位和下车不�
   const pos = new Vector3()
   const refresh = () => rides.refresh(pos, 0, null)
   const step = () => rides.drive(1 / 60, 1, 0, false, [], false, true)
-  let taps = 0
-  rides.bindRun(() => taps++)
   refresh()
+  press(run, 10)
+  press(run, 11)
+  run.onpointerup({ pointerId: 10 })
+  assert(rides.running && run.classList.contains('held'))
+  run.onpointercancel({ pointerId: 11 })
+  assert(!rides.running && !run.classList.contains('held'))
+  press(run, 12)
+  rides.releaseButtons()
+  assert(!rides.running && !run.hasPointerCapture(12))
   assert.equal(rides.label, '接管巴士')
   pos.set(0, -5.2, -3)
   refresh()
@@ -74,7 +81,9 @@ test('骑行优先可上车目标，双指按住、失焦、复位和下车不�
   pos.y = 0
   refresh()
   assert.equal(rides.label, '骑单车')
+  press(run, 13)
   assert(rides.board())
+  assert(!rides.running && !run.hasPointerCapture(13))
   refresh()
   assert(node('#hud').classList.contains('riding-bike'))
   assert.equal(node('#run span').textContent, '加速')
@@ -119,17 +128,47 @@ test('骑行优先可上车目标，双指按住、失焦、复位和下车不�
   assert(!bike.speed && !bike.sprint)
   assert(rides.leave(true))
   refresh()
-  run.onclick({ detail: 1 })
-  assert.equal(taps, 0)
+  run.onpointerup({ pointerId: 6 })
+  assert(!rides.running)
   assert.equal(run['aria-pressed'], 'false')
   assert.equal(node('#run span').textContent, 'Run')
+  assert.match(run.title, /Hold to run/)
   english = false
   translate()
-  assert.equal(node('#run span').textContent, '跑')
+  assert.equal(node('#run span').textContent, '奔跑')
+  assert.match(run.title, /按住奔跑/)
   assert(!node('#hud').classList.contains('riding-bike'))
   press(run, 7)
-  run.onclick({ detail: 1 })
-  assert.equal(taps, 1)
+  assert(rides.running && run['aria-pressed'] === 'true')
+  run.onpointerup({ pointerId: 7 })
+  assert(!rides.running && run['aria-pressed'] === 'false')
+})
+
+test('皮划艇返岸和汽车下车使用对应提示，切换时释放旧刹车状态', async t => {
+  const node = controls(t)
+  const { transport } = await import('../ui/roaming/ride.js')
+  const vehicle = x => ({ speed: 0, body: {}, position: new Vector3(x, 0, 0) })
+  const car = { ...vehicle(30), type: 'm4', name: 'M4' }
+  const boat = { ...vehicle(0), kayak: true, name: '皮划艇', number: 1 }
+  const controller = { enter: () => true, exit: v => v.position }
+  const rides = transport({ ...controller, cars: [car] }, { bikes: [] }, [], { ...controller, boats: [boat] })
+  const classes = node('#hud').classList
+  for (const v of [boat, car]) {
+    rides.refresh(v.position, 0, null)
+    assert(rides.board())
+    v.brake = true
+    rides.refresh(v.position, 0, null)
+    assert(classes.contains('driving'))
+    assert.equal(classes.contains('paddling'), v === boat)
+    assert.equal(rides.label, v === boat ? '返岸下艇' : '下车')
+    assert.equal(node('#brake span').textContent, v === boat ? '停艇' : '刹车')
+    assert(node('#brake').classList.contains('applied'))
+    assert(rides.leave())
+    assert(!node('#brake').classList.contains('applied'))
+    assert(!classes.contains('paddling'))
+    rides.refresh(v.position, 0, null)
+    assert(!classes.contains('driving'))
+  }
 })
 
 test('航拍停艇保留六门挑战的计时、已过浮标与艇位', async t => {

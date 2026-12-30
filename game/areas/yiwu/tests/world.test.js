@@ -10,6 +10,7 @@ import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { inside } from '../../../engine/scene/grounds.js'
 import { courtFor } from '../../../gameplay/roaming/court.js'
 import { campusWalks } from '../src/routes.js'
+import { createPedestrians } from '../src/pedestrians.js'
 import { insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
 import { story } from '../src/gameRules.js'
 import { campusScene } from './scene.js'
@@ -282,6 +283,29 @@ describe('义乌实景与道路', () => {
         walk(0, -2.35)
       }
       assert.equal(insideEntry(e, ...walk(0, 4.8)), false)
+    }
+  })
+
+  test('共享人群保留义乌志愿者和三位伙伴，同行时不打断带路', () => {
+    const paths = campusWalks(campus, colliders)
+    const walker = { root: new Scene() }
+    const crowd = createPedestrians(new Scene(), walker, colliders, height, paths)
+    assert.equal(crowd.volunteer.name, '小义')
+    assert.equal(crowd.volunteer.greetingEn, 'Welcome to Yiwu!')
+    const camera = new PerspectiveCamera()
+    camera.position.y = 1000
+    for (const { profile } of paths.ambassadors) {
+      const p = crowd.people.find(person => person.profile === profile)
+      assert.equal(p.name, profile.name)
+      assert.equal(crowd.guide(p.position), p)
+      p.companion = {wave: 1}
+      const start = p.position.clone()
+      assert.equal(crowd.react(p, 'wave', start), false)
+      assert.notEqual(crowd.guide(start), p)
+      crowd.update(1/30, camera)
+      assert.ok(start.equals(p.position))
+      p.companion = null
+      assert.equal(crowd.guide(start), p)
     }
   })
 

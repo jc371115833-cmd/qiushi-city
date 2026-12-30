@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createChaseCamera} from '../../../engine/camera/chase.js'
 import {createWeather} from '../../../engine/scene/weather.js'
 import type {Profile} from '../../../gameplay/profile'
 import {Art,loadMaps,painted,pi} from './art'
@@ -119,7 +120,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   // Only one interior can be visited at a time. Reuse a single ceiling
   // bounce and keep its falloff out of unrelated buildings and the street.
   const bounce=new T.PointLight(0xffe3b9,0,16,1.6)
-  const weather=createWeather(scene,mobile)
+  const weather=createWeather(scene,mobile,high)
   const floor=roomFloor(scene)
   scene.add(bounce)
   renderer.shadowMap.enabled=true
@@ -144,6 +145,10 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function sample(stamp:number,interval:number,playing:boolean){
     if(!lightMode&&fidelity.tick(stamp,interval,playing))renderer.setPixelRatio(preferred*fidelity.scale)
   }
+  // Entries and the low clock arch have non-rectangular openings. The
+  // mountain sweep below limits the shared camera boom against those shapes.
+  const chase=createChaseCamera(camera,[],ground,{})
+  const pos=new T.Vector3(),fly=new T.Vector3(),bike={bike:true}
   let distance=1
   let portrait:{orbit:number,tilt:number}|undefined
   function pose(enabled:boolean){
@@ -155,6 +160,11 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       portrait.tilt=T.MathUtils.clamp(portrait.tilt+dy*.004,-.36,.65)
       return
     }
+    if(g.flight){
+      const factor=.0043*profile.state.sensitivity
+      g.flight.turn(dx*factor,dy*factor)
+      return
+    }
     if(g.inVehicle)g.glance=1.8
     // Retakes move the printed scene under a fixed reticle.
     const factor=(g.lens?-.0022:.0043)*profile.state.sensitivity
@@ -162,7 +172,10 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     g.pitch=T.MathUtils.clamp(g.pitch+dy*factor,-.87,.88)
   }
   function zoom(delta:number){
-    if(!g.lens&&!g.room&&!g.film&&g.view!==2)distance=T.MathUtils.clamp(distance+delta*.00125,.62,1.52)
+    if(g.lens||g.room||g.film||g.firstPerson)return
+    const factor=Math.exp(delta*.00125)
+    if(g.flight)g.flight.zoom(factor)
+    else distance=T.MathUtils.clamp(distance*factor,.62,1.85)
   }
   function follow(){
     if(g.room||g.inVehicle||g.view!==1||g.lens||g.leap.airborne||g.speed>.1)pose(false)
@@ -182,15 +195,8 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       }
     }
     forward.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
-    if(!fp&&g.view===3){
-      // Keep the player in the lower half and look along the same heading.
-      const radius=((camera.aspect<.95?81:63)+pitch*26)*distance
-      camera.position.set(x-Math.sin(yaw)*radius*.52,y+radius,z+Math.cos(yaw)*radius*.52)
-      camera.lookAt(x+Math.sin(yaw)*radius*.25,y,z-Math.cos(yaw)*radius*.25)
-      return false
-    }
     let amount=0,side=0
-    if(!fp){
+    if(!fp&&!g.flight){
       const length=(portrait?2.06:g.tour?7.2:g.onBike?5.95:4.5)*distance
       const frame=g.inVehicle||portrait?0:treeFraming(g,yaw)
       camera.fov+=frame*(camera.aspect<.91?6:10)
@@ -201,6 +207,21 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
         if(obstructsCamera(u,v))break
         amount=d
       }
+    }
+    if(g.flight||!g.tour&&!g.room&&!g.lens&&!portrait&&!side){
+      const flight=g.flight,angle=flight?.yaw??yaw
+      if(flight)fly.set(flight.x,ground(flight.x,flight.z),flight.z)
+      chase.aim({
+        pos:pos.set(x,steadyY,z),yaw:angle,pitch:flight?.pitch??-pitch,bodyAngle:g.facing,
+        mode:g.view-1,room:null,deck:false,basement:false,tight:0,vehicle:g.onBike?bike:null,
+        cramped:false,distance:amount,fly,drone:flight?.distance??0,selfie:null,kick:null,
+        leap:g.leap,s:Math.sin(angle),c:Math.cos(angle),
+      })
+      if(!flight&&inBox(clock,camera.position.x,camera.position.z,.4))
+        camera.position.y=Math.min(camera.position.y,y+3.12)
+      if(!flight&&inBox(gallery,camera.position.x,camera.position.z,.4))
+        camera.position.y=Math.min(camera.position.y,ground(gallery.x,gallery.z)+2.64)
+      return !flight&&(fp||amount<1.75)
     }
     camera.position.copy(eye).addScaledVector(forward,-amount)
     if(!fp){
@@ -231,7 +252,8 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       bounce.position.set(g.room.x,g.height+(tall?5.4:2.7),g.room.z)
       bounce.intensity=tall?45:13
     }else bounce.intensity=0
-    const focus=boat??study??frame??(press?focusOn(press):scenic?{x:82,z:107}:g)
+    const focus=boat??study??frame??(press?focusOn(press):scenic?{x:82,z:107}:g.flight??g)
+    camera.near=.055
     const running=g.journal.complete&&g.journal.next<0
     if(!frame&&!press)clockAge=running?clockAge+dt:0
     const wind=1-(1-Math.min(1,clockAge/3.5))**3
@@ -276,14 +298,15 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       camera.position.set(85+offset*.47-zoom*2,18.42+zoom*16,(narrow?78:83)+zoom*31)
       camera.lookAt(82+offset,y,127)
     }else{
-      camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):camera.aspect<.91?77:62
+      camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):portrait?47:g.flight?56:
+        g.firstPerson?69:camera.aspect<.91?77:52
       hide=follow()
-      if(portrait)camera.fov=47
     }
     camera.updateProjectionMatrix()
     const climate=scenic?'sun':profile.state.weather
     const hour=study||(press&&!meeting)?hours[0]:frame?hours[frame.hours]:day.hour
-    const sky=lighting.update(hour,inside,climate,focus,boat?0:undefined)
+    const altitude=!boat&&!scenic&&g.flight?camera.position.y:0
+    const sky=lighting.update(hour,inside,climate,focus,altitude,boat?0:undefined)
     person.animate(dt,t,hide,drive(scenic?undefined:g.tour,dt))
     person.staffAt(dt,meeting,scenic||!!g.lens)
     displayIssues(g.journal.paper?.issues??[])

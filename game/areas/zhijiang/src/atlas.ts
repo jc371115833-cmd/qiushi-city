@@ -17,7 +17,7 @@ interface AtlasActions{
   pause:()=>void
   travel:(place:Place,toDoor?:boolean)=>void
   notify:(s:string)=>void
-  bookmark:(key:'k'|'r')=>void
+  bookmark:(key:'k'|'recall')=>void
   openTravel:()=>void
   openJournal:()=>void
   missions:()=>void
@@ -54,7 +54,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   const book=game.journal
   atlas.id='atlas';atlas.dataset.qsUi=''
   atlas.setAttribute('aria-label','之江校园地图')
-  atlas.innerHTML=atlasView('之江导览',{preview:true,extraMarks:[['存点','#fa9554']]})
+  atlas.innerHTML=atlasView('之江导览',{extraMarks:[['存点','#fa9554']]})
   document.body.append(atlas)
   const title=get('landmarkList').querySelector<HTMLElement>('.find-caption')!
   title.innerHTML=`<select id="mapTheme" aria-label="导览主题">
@@ -62,7 +62,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
   </select><span id="mapPick">点选预览</span>
   <select id="mapSpan" hidden aria-label="下次试航的桥孔"></select>`
   get('entryPanel').querySelector<HTMLElement>('.find-caption')!.textContent='预览入口 · 可导航、进楼或到门口'
-  get('fleetPanel').querySelector<HTMLElement>('.find-caption')!.textContent='点选预览 · 观光车从正门发车'
+  get('fleetPanel').querySelector<HTMLElement>('.find-caption')!.textContent='点名称预览 · 点「骑上」上车，观光车从正门发车'
   get<HTMLInputElement>('find-query').placeholder='站号、旧称、地点或活动'
   get('find-open').setAttribute('aria-label','查找站号、旧称、地点或活动')
   const selectTheme=get<HTMLSelectElement>('mapTheme')
@@ -267,7 +267,7 @@ export function hillsideAtlas(game:Game,map:ReturnType<typeof campusMap>,actions
     get('find-open').focus({preventScroll:true})
   }
   get('mark').onclick=()=>{close();actions.bookmark('k')}
-  get('recall').onclick=()=>{close();actions.bookmark('r')}
+  get('recall').onclick=()=>{close();actions.bookmark('recall')}
   get('waters').onclick=()=>{selectTheme.value='钱塘巡桥';directory.reset();sheet.river()}
   atlas.addEventListener('click',e=>{
     if(e.target===atlas)return close()

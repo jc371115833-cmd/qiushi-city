@@ -1,50 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { random } from '../../../engine/scene/kit.js'
+import { testNotebookProgress } from '../../../tests/notebookProgress.js'
 import { createPassport, poemGrid, stories } from '../src/gameRules.js'
 import { xixi } from '../src/xixi.js'
 
-for (const campus of [xixi]) {
-  const { id, stops } = campus
-  test(id + ' 手记按地标推进，切换校区后恢复，直接试玩不解锁印章', () => {
-    let saved
-    const load = () =>
-      createPassport(
-        campus,
-        () => saved,
-        (data) => {
-          saved = data
-        },
-      )
-    const book = load()
-    assert.equal(book.goal, null)
-    book.guide(true)
-    const indices = stories[id].route
-    assert.deepEqual(
-      book.route.map(({ label }) => label),
-      id === 'xixi' ? ['世纪之光', '田家炳书院', '图书馆北楼'] : ['植物园', '紫藤长廊', '和平岛'],
-    )
-    const [label, x, z] = stops[indices[0]]
-    assert.deepEqual(book.goal, { index: indices[0], label, x, z })
-    book.win(90, true)
-    book.win(42, true)
-    assert.equal(book.state.practice, 90)
-    assert.equal(load().state.next, 0)
-    assert.ok(book.win(98))
-    const next = load()
-    assert.equal(next.goal.index, indices[1])
-    next.win(85)
-    assert.equal(next.goal.index, indices[2])
-    next.win(90)
-    assert.equal(next.goal, null)
-    assert.deepEqual(load().state.best, [98, 85, 90])
-    next.guide(true)
-    next.win(95)
-    next.guide(false)
-    assert.equal(load().goal, null)
-    assert.deepEqual(load().state.best, [98, 85, 90])
-  })
-}
+testNotebookProgress(xixi, createPassport, stories.xixi.route, ['世纪之光', '田家炳书院', '图书馆北楼'])
 
 test('损坏或禁用存储时可继续游玩，忽略无效分数及站点', () => {
   const broken = () => {

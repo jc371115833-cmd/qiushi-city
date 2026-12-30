@@ -16,6 +16,7 @@ try{
   await page.locator('#challenge').filter({hasText:'退出计时'}).waitFor()
   await page.locator('#action').tap()
   await page.locator('#action').filter({hasText:'上艇'}).waitFor()
+  await page.locator('#hudMore').tap()
   await page.locator('#personal').tap()
   await page.locator('#start[open]').waitFor()
   assert.equal(await page.locator('#start [data-switch-area]').isVisible(),true)

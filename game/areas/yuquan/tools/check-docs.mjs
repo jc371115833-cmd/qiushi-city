@@ -7,16 +7,17 @@ import {views} from './views/index.mjs'
 const sceneryFlags=new Set(['--pair','--terrain','--people','--list','--all','bench'])
 
 export function checkAreaDocs(pages){
-  const readme=pages.get('README.md')
+  const guide=pages.get('docs/player/guide.md').split('## 玉泉放学路线')[1]?.split('\n## ')[0]
+  assert.ok(guide,'缺少玉泉游玩路线')
   assert.ok(readFileSync('game/areas/yuquan/index.html','utf8').includes('<title>GTA：求是之城</title>'))
 
-  assert.ok(readme.includes(`完成 ${JOB_TARGET} 项不同的常规委托`),'请核对毕业巡游解锁条件')
+  assert.ok(guide.includes(`完成 ${JOB_TARGET} 项不同的常规委托`),'请核对毕业巡游解锁条件')
   for(const [items,label] of [
     [PLACES,'个地点'],[portalNames,'处校门'],[rideOrder,'种载具'],[JOBS,'项委托'],
     [CATS,'只校园猫'],[SEALS,'枚纪念章'],[PHOTOS,'个取景点']
   ]){
     const expected=items.length+' '+label
-    assert.ok(new RegExp('(?<![0-9])'+expected).test(readme),'请核对 README 中的 '+expected)
+    assert.ok(new RegExp('(?<![0-9])'+expected).test(guide),'请核对玉泉游玩路线中的 '+expected)
   }
 
   for(const [file,raw] of pages){

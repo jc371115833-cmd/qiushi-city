@@ -1,12 +1,9 @@
+import { campusInfo } from '../../gameplay/campuses'
 import { isMousePointer } from '../../platform/gameScreen'
 import { taskContent } from './directions'
 import { icon } from '../icons'
-import { gauge, hudShell } from './shell'
+import { gauge, hudShell, movementTip } from './shell'
 import './roaming.css'
-
-const tool = (id: string, name: string, label: string, binding = '') =>
-  `<button class="tool" id="${id}" title="${label}" aria-label="${label}"
-    ${binding ? `data-binding="${binding}" data-binding-title="${label}"` : ''}>${icon(name)}</button>`
 
 const social = (id: string, name: string, label: string, key: string, attributes = '') =>
   `<button id="${id}" title="${label}（${key}）" aria-label="${label}" ${attributes}>
@@ -17,7 +14,7 @@ const social = (id: string, name: string, label: string, key: string, attributes
 // minimap, camera controls, mission card and thumb targets are the same.
 export function roamingHudSlots(credit?: string) {
   return {
-    task: `<button id="missionHub" class="hud-task" data-binding="missions" data-binding-title="本校任务" aria-haspopup="dialog">
+    task: `<button id="missionHub" class="hud-task" data-binding="missions" data-binding-title="校园委托" aria-haspopup="dialog">
       ${taskContent('', '<b></b><time></time><kbd data-binding="missions">J</kbd>', '<em></em>', '<span class="hud-progress" hidden></span>')}
     </button>`,
     timeControl: '<button id="time" aria-label="切换光照"><i data-icon="sun"></i><span>晴昼</span></button>',
@@ -32,17 +29,8 @@ export function roamingHudSlots(credit?: string) {
     stick: '<div class="hud-stick" id="joystick"><div></div></div>',
     actions: `
       <button id="jump" class="touch-btn jump" title="跳跃（空格）" aria-label="跳跃" hidden>${icon('jump')}<span>跳跃</span></button>
-      <button id="run" class="touch-btn sprint" aria-pressed="false">${icon('bolt')}<span>跑</span></button>`,
-    shortcuts: `
-      <div id="modes" role="group" aria-label="视角">
-        <button class="tool" data-mode="0" aria-pressed="true" title="跟随（1）" aria-label="跟随">${icon('walk')}</button>
-        <button class="tool" data-mode="1" aria-pressed="false" title="第一人称（2）" aria-label="第一人称">${icon('eye')}</button>
-        <button class="tool" data-mode="2" aria-pressed="false" title="航拍（3）" aria-label="航拍">${icon('bird')}</button>
-      </div>
-      ${tool('buildings', 'door', '楼宇入口', 'buildings')}
-      ${tool('personal', 'wardrobe', '角色与出生点', 'character')}
-      ${tool('full', 'full', '全屏', 'full')}
-      ${tool('help', 'help', '操作指南', 'how')}`,
+      <button id="run" class="touch-btn sprint" title="按住奔跑（Shift）" aria-pressed="false">${icon('bolt')}<span>奔跑</span></button>`,
+    toolbar: { thirdView: '航拍', local: 'anchor' } as const,
   }
 }
 
@@ -94,8 +82,8 @@ function roamingHud(hud: HTMLElement) {
         <button id="action" hidden></button>
       </div>
       <div class="tip" id="prompt">
-        <div class="prompt-card"><kbd>W A S D</kbd> 移动 · 拖动转视角</div>
-        <div class="prompt-card gesture">左手摇杆移动 · 右手拖动转视角</div>
+        <div class="prompt-card">${movementTip(false)}</div>
+        <div class="prompt-card gesture">${movementTip(true)}</div>
       </div>
       <div id="social">
         ${social('wave', 'wave', '招呼', 'G')}
@@ -110,7 +98,7 @@ function roamingHud(hud: HTMLElement) {
   })
   const place = document.createElement('span')
   place.id = 'place'
-  place.textContent = hud.dataset.place ?? ''
+  place.textContent = campusInfo(document.documentElement.dataset.area!).anchors[0].name
   hud.querySelector('#openMap')!.append(place)
   if (room) hud.querySelector('#indoor')!.append(room.content)
   hud.append(...activities)

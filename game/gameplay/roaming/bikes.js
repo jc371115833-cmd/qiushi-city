@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { local } from '../../engine/scene/kit.js'
 import { driving } from './traffic.js'
 import { createBikeImpacts } from '../../engine/vehicles/bikeImpact.js'
 
@@ -149,13 +148,40 @@ function cycleModel(scene, mat, wheelPrototype, paint) {
   }
 }
 
-export function createBikes(scene, kit, data, surfaceHeight, bays) {
+// Some areas batch parked bicycles into instance meshes. Keep a collision
+// footprint for each bicycle without adding rideable markers or draw calls.
+function attachParked(kit, impacts) {
+  const slot = new T.Object3D()
+  for (const mesh of kit.parkedBikeMeshes) {
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, slot.matrix)
+      const position = new T.Vector3().setFromMatrixPosition(slot.matrix)
+      const { x, y, z } = position
+      const rot = Math.atan2(slot.matrix.elements[8], slot.matrix.elements[10])
+      const body = { x, y, z, rot, w: 0.52, d: 1.72, h: 1.05, bike: true, vehicle: true }
+      kit.colliders.push(body)
+      impacts.attach({
+        body,
+        position,
+        sync(bike) {
+          pose(slot, bike)
+          slot.updateMatrix()
+          mesh.setMatrixAt(i, slot.matrix)
+          mesh.instanceMatrix.needsUpdate = true
+          mesh.boundingSphere = null
+        },
+      })
+    }
+  }
+}
+
+export function createBikes(scene, kit, data, height, bays, driver = driving) {
   const bikes = []
   const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 45 })
   const wheelPrototype = wheel(mat)
-  const height = surfaceHeight
-  const controls = driving(kit, data, height, bikes)
+  const controls = driver(kit, data, height, bikes)
   const impacts = createBikeImpacts(controls, height)
+  if (kit.parkedBikeMeshes?.length) attachParked(kit, impacts)
   function add(name, x, z, rot, paint) {
     const y = height(x, z)
     const body = { x, y, z, rot, w: 0.74, d: 1.86, h: 1.124, bike: true, vehicle: true, moving: false }
@@ -181,7 +207,7 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
     bike.sync(bike)
   }
   for (const bay of bays) add(...bay)
-  function update(dt, playerPos, camera, people = []) {
+  function update(dt, people = []) {
     controls.people(people)
     impacts.update(dt)
     if (controls.active) controls.active.sync(controls.active)

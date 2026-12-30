@@ -64,6 +64,19 @@ test('the spawn scooter clears the stone gate on throttle alone',()=>{
   g.toggleRide();assert.equal(g.p.ride,null)
   assert.equal(world.hit(g.p.x,g.p.z,.32),null)
 })
+test('从玉泉标题或旅行到达时，只提示实际到达的地标，旧档重返仍有提示',()=>{
+  for(const landing of [0,4,8]){
+    const g=new Game(world)
+    for(let visit=0;visit<2;visit++){
+      g.begin(landing)
+      play(g,0.2)
+      assert.equal(g.place,landing)
+      assert.deepEqual(g.events.filter(e=>e.type==='place').map(e=>e.placeId),[landing])
+      if(landing)assert.equal(g.introTime,0)
+      g.returnToTitle()
+    }
+  }
+})
 test('body sweep blocks gate jambs at sprint and boost speeds',()=>{
   for(const vehicle of [false,true]){
     const g=new Game(world)

@@ -38,7 +38,7 @@ function* destinations(content){
   for(const [,url] of text.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi))yield url
 }
 
-export function checkLinks(pages,assets,checkPath){
+export function checkLinks(pages,assets,checkPath,handoffs=[]){
   const ids=new Map(),edges=new Map()
   for(const [file,content] of pages)ids.set(file,anchors(content))
   let links=0
@@ -58,6 +58,9 @@ export function checkLinks(pages,assets,checkPath){
       links++
     }
   }
+
+  const index=edges.get('docs/README.md')
+  for(const file of handoffs)assert.ok(index?.has(file),'docs/README.md 缺少校区交接链接 '+file)
 
   function reachable(folder,required){
     const start=folder+'README.md'

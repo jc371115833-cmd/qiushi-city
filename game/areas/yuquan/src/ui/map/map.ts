@@ -1,6 +1,9 @@
 import {drawingContext} from '../../../../../platform/drawing'
 import {MapSurface} from '../../../../../ui/map/surface'
-import {bg,ink,paper,lime,line,marker,label,selection,miniNorth,destination,player,routeLine} from '../../../../../ui/map/render'
+import type {MapRow,Section} from '../../../../../ui/map/directory'
+import {drawMarkers,selectedMarker,vehicleMark,type MarkerRow} from '../../../../../ui/map/markers'
+import {radarScale,radarView,radarNames} from '../../../../../ui/map/radar'
+import {bg,ink,paper,lime,line,marker,label,destination,player,routeLine} from '../../../../../ui/map/render'
 import {HOSPITAL,serviceBlock,inpatientBlock} from '../../world/buildings/clinic'
 import {atrium,flow,link} from '../../world/buildings/westLabs'
 import {cartMarkers,coverage} from './patrolRadar'
@@ -19,7 +22,7 @@ import {PINS,PLACES,SEALS,SPORTS,LIMIT} from '../../world/places'
 import {standBox,banks} from '../../world/sports/stadium'
 import {storeOutline} from '../../world/sports/fieldBoundary'
 import {stadium,halfStraight,rim,curb,turf,pitch,jumpMats,sprint} from '../../world/sports/athletics'
-import {JOBS,trackAt} from '../../content'
+import {JOBS,rides,trackAt} from '../../content'
 import {enclosure,wallLines,openings} from '../../world/streets/perimeter'
 import {buildings,roads,plazas,water,greenIslands} from '../../world/campus'
 import {landscapeY,pathsOnHill} from '../../world/relief'
@@ -135,7 +138,17 @@ function mapLayer(){
   return c.canvas
 }
 const labelOffset:Record<number,Point>={0:[0,13],4:[0,-11],8:[0,0],15:[0,18],14:[0,-16],18:[0,-17],20:[0,-9],21:[0,-9],11:[-21,7],19:[0,-9]}
-export class Cartography extends MapSurface{
+const names=places.filter(i=>!('plot' in PLACES[i])).map(i=>({
+  name:PLACES[i].name,x:PINS[i].x,z:PINS[i].z
+}))
+const landmarks:MarkerRow[]=places.map(index=>({
+  section:'landmark',index,at:PINS[index],name:PLACES[index].name,
+  estimate:'plot' in PLACES[index],offset:labelOffset[index]
+}))
+const jobs:MarkerRow[]=JOBS.map((at,index)=>({section:'job',index,at,name:at.title}))
+export class Cartography extends MapSurface<MarkerRow>{
+  private section:Section='landmark'
+  private rows:MapRow[]=[]
   private layer=mapLayer()
   public select:{type:'place'|'job'|'pin'|'photo',index:number,at:V2,label:string}|null=null
   private lastMini=0
@@ -173,7 +186,7 @@ export class Cartography extends MapSurface{
   get split(){
     const {game:g}=this
     if(!this.select&&g.changeAtGate&&g.route.length>1)return {road:remaining(g.p,g.route),foot:roadProfile(g.walkAfterGate).d}
-    if(!this.previewWalk.length)return null
+    if(!this.select||!this.previewWalk.length)return null
     return {road:roadProfile(this.preview).d,foot:roadProfile(this.previewWalk).d}
   }
   profile(){
@@ -193,22 +206,27 @@ export class Cartography extends MapSurface{
     super(big,{x:242,z:-449,width:1422,height:1210,north:1.221,limit:LIMIT})
   }
   onSelect=()=>{}
+  showRows(section:Section,rows:MapRow[]){
+    this.section=section
+    this.rows=rows
+    this.select=null
+    this.home()
+  }
+  selectRide(index:number,focus=false){
+    const ride=this.game.crowd.parked[index]
+    if(!ride)return
+    // Aim beside the vehicle for both pin and list selection.
+    const at=this.game.world.clearSpot(ride.x+Math.cos(ride.yaw)*1.8,ride.z+Math.sin(ride.yaw)*1.8,.67)
+    this.select={type:'pin',index,at,label:rides[ride.kind].name}
+    if(focus)this.previewAt(at,this.profile()?.d??0,()=>this.fitTrip(),4.5)
+    else this.render()
+    this.onSelect()
+  }
   pick(v:V2){
-    let best=28/this.size
-    this.select={type:'pin',index:-1,label:'自定义标记',at:{x:clamp(v.x,LIMIT.left+4,LIMIT.right-4),z:clamp(v.z,LIMIT.back+4,LIMIT.front-4)}}
-    const i=this.labels.pick(...this.projection.project(v))
-    if(i!==undefined){
-      this.select={type:'place',index:i,label:PLACES[i].name,at:PINS[i]}
-      this.render();this.onSelect();return
-    }
-    for(const j of places){
-      const place=PINS[j],d=dist(place,v),n=PLACES[j].name
-      if(d<best){this.select={type:'place',index:j,label:n,at:place};best=d}
-    }
-    for(const [i,j] of JOBS.entries()){
-      const d=dist(j,v)
-      if(d<best){this.select={type:'job',index:i,label:j.title,at:j};best=d}
-    }
+    const hit=this.labels.pick(...this.projection.project(v))
+    if(hit?.section==='fleet')return this.selectRide(hit.index)
+    this.select=hit?{type:hit.section==='job'?'job':'place',index:hit.index,label:hit.name,at:hit.at}:
+      {type:'pin',index:-1,label:'自定义标记',at:{x:clamp(v.x,LIMIT.left+4,LIMIT.right-4),z:clamp(v.z,LIMIT.back+4,LIMIT.front-4)}}
     this.render();this.onSelect()
   }
   fitTrip(){
@@ -224,13 +242,12 @@ export class Cartography extends MapSurface{
     const game=this.game,p=game.p
     c.setTransform(w/190,0,0,w/190,0,0)
     if(drawInterior(c,game,yaw,time))return
-    const zoom=game.heatLevel&&!p.gliding?clamp(2.36-game.currentSpeed*.039,1.312,2.26):p.gliding?.48:game.currentSpeed>12?.716:1.07
-    c.fillStyle=bg;c.fillRect(0,0,190,190)
-    c.save();c.translate(95,95);c.rotate(-yaw)
-    c.drawImage(this.layer,(X-p.x)*zoom,(Z-p.z)*zoom,width*zoom,height*zoom)
-    this.points(c,v=>[(v.x-p.x)*zoom,(v.z-p.z)*zoom],true,yaw,zoom)
-    c.restore()
-    miniNorth(c,this.frame.north-yaw)
+    const zoom=radarScale(game.currentSpeed,!!p.gliding,!!game.heatLevel)
+    const {pt,finish}=radarView(c,p,yaw,this.frame.north,zoom)
+    c.drawImage(this.layer,...pt({x:X,z:Z}),width*zoom,height*zoom)
+    if(!game.heatLevel)radarNames(c,pt,yaw,names,game.target??undefined)
+    this.points(c,pt,true,yaw,zoom)
+    finish()
   }
   render(){
     const surface=this.begin()
@@ -239,7 +256,7 @@ export class Cartography extends MapSurface{
     c.drawImage(this.layer,...pt({x:X,z:Z}),width*k,height*k)
     for(const plot of estimatedPlots){
       const selected=this.select?.type==='place'&&PINS[this.select.index]===plot
-      if(!selected&&k<1.06)continue
+      if(!selected&&(this.section!=='landmark'||k<1.06))continue
       const [x,y]=pt(plot)
       c.save();c.beginPath();c.arc(x,y,plot.range*k,0,TAU)
       c.fillStyle=selected?'#f4b95336':'#f4b95317';c.fill()
@@ -248,65 +265,57 @@ export class Cartography extends MapSurface{
     }
     if(!this.select){this.previewTarget=null;this.preview=[];this.previewWalk=[]}
     this.profile()
+    const pick=this.select
+    const estimate=pick?.type==='place'&&'plot' in PLACES[pick.index]
+    const highlight=pick&&selectedMarker(c,this.labels,pt(pick.at),pick.label,estimate?8.4:15.5)
     this.points(c,pt,false,0,k)
-    if(this.select){
-      const [x,y]=pt(this.select.at)
-      const estimate=this.select.type==='place'&&'plot' in PLACES[this.select.index]
-      selection(c,x,y,this.select.label,estimate?8.4:15.5)
-    }
+    highlight?.()
     finish()
   }
   private points(c:Ctx,pt:(p:V2)=>Point,small:boolean,yaw:number,k:number){
     const game=this.game,p=game.p,target=game.target
-    const near=(v:V2,r=170)=>!small||dist(p,v)<r
+    const details=small||this.section==='landmark'
+    const near=(v:V2)=>!small||dist(p,v)*k<98
     if(!small){
       const field=this.labels
       field.avoid(...pt(p),14,11)
-      for(const job of JOBS){
-        const [x,z]=pt(job)
-        field.avoid(x,z,k>1.1?13:10)
-        if(k>1.1)field.avoid(x,z-20,job.title.length*6+2)
+      if(details)for(const job of jobs){
+        const [x,z]=pt(job.at)
+        if(field.pin(job,x,z,clamp(k*20,6.2,11.83))&&k>1.1)field.avoid(x,z-20,job.name.length*6+2)
       }
       const picked=this.select
-      if(picked){
-        const [x,z]=pt(picked.at)
-        field.avoid(x,z-29,7*picked.label.length+4)
-        field.avoid(x,z,18)
-      }
-      if(k>.39)for(const [x,z,t] of [[-281,-212,'科创区'],[479,-326,'生 活 区'],[417,-957,'老 和 山'],[157,48,'玉 古 路']] as [number,number,string][]){
+      if(details&&k>.39)for(const [x,z,t] of [[-281,-212,'科创区'],[479,-326,'生 活 区'],[417,-957,'老 和 山'],[157,48,'玉 古 路']] as [number,number,string][]){
         const [u,v]=pt({x,z}),size=k>.78?16:12
         label(c,t,u,v,'#a3c9c4',size)
         field.avoid(u,v,t.length*size*.5)
       }
-      for(const j of places){
-        if(k<1.05&&j>26&&![27,28,31,32,33,36,43,44,45,46].includes(j))continue
-        if(k<.76&&[1,2,3,5,6,11,17,18,20,21,23,24,25].includes(j))continue
-        if(k<.43&&!gatePlaces.includes(j)&&![4,9,27,28,44,45].includes(j))continue
-        const v=PLACES[j],[x,z]=pt(PINS[j])
-        const estimate='plot' in v,color=estimate?'#ffd283':game.journal.places.includes(j)?lime:'#caf0ed'
-        marker(c,x,z,3.71,color,ink,1.4)
-        if(picked?.type==='place'&&picked.index===j)continue
-        const size=k<.7?11:13,w=v.name.length*size*.5+4
-        const spot=field.place(j,x,z,w,labelOffset[j])
-        if(spot)label(c,v.name,spot.x,spot.y,estimate?'#ffda90':'#e2efed',size)
-      }
+      const rows=details?landmarks.filter(({index:j})=>{
+        if(k<1.05&&j>26&&![27,28,31,32,33,36,43,44,45,46].includes(j))return false
+        if(k<.76&&[1,2,3,5,6,11,17,18,20,21,23,24,25].includes(j))return false
+        return k>=.43||gatePlaces.includes(j)||[4,9,27,28,44,45].includes(j)
+      }).map(row=>({...row,seen:game.journal.places.includes(row.index)})):this.rows
+      drawMarkers<MarkerRow>(c,field,rows,pt,k,row=>picked?.index===row.index&&
+        picked.type===(row.section==='fleet'?'pin':'place'))
     }
     if(game.heatLevel)coverage(c,game,pt,k)
     const preview=!small&&this.select&&!game.active&&!game.parcels&&this.preview.length>1
     const route=preview?this.preview:game.route
     const walk=preview?this.previewWalk:game.changeAtGate?game.walkAfterGate:[]
     routeLine(c,pt,p,route,walk,small,!!preview)
-    if(!small||!game.heatLevel)for(let i=0;i<SEALS.length;i++){
+    if(details&&(!small||!game.heatLevel))for(let i=0;i<SEALS.length;i++){
       const v=vec(SEALS[i])
       if(near(v)&&!game.journal.seals.includes(i)&&(small||k>1.26))marker(c,...pt(v),small?2.76:3.2,'#ffba3b',ink,1.16)
     }
-    if(!small&&k>1.1||small&&!game.heatLevel)for(const v of game.crowd.parked){
-      if(v!==p.ride&&near(v))marker(c,...pt(v),small?2.01:3.62,'#e0f1f7',ink,1)
+    if(details&&(small?!game.heatLevel:k>1.1))for(const [index,v] of game.crowd.parked.entries()){
+      if(v===p.ride||!near(v))continue
+      const [x,y]=pt(v)
+      if(!small&&!this.labels.pin({section:'fleet',index,at:v,name:rides[v.kind].name},x,y))continue
+      vehicleMark(c,x,y,small)
     }
-    if(!small||game.active?.job.id==='cats')for(const v of game.crowd.pets){
+    if(details&&(!small||game.active?.job.id==='cats'))for(const v of game.crowd.pets){
       if(near(v)&&(k>1.3||small||game.active?.job.id==='cats'))marker(c,...pt(v),3,'#ffa4d1')
     }
-    for(const j of JOBS){
+    if(details)for(const j of JOBS){
       if(!near(j)||small&&(game.active||game.heatLevel))continue
       const [x,y]=pt(j)
       const r=small?6.36:clamp(k*20,6.2,11.83)

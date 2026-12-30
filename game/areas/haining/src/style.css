@@ -43,19 +43,18 @@ button:active:not(:disabled) { transform:scale(.97) }
 @container stage (min-width:800px) {
   #toast { top:21%; left:28%; max-width:38% }
 }
-#tips { position:absolute; right:var(--safe-r); bottom:var(--safe-b); padding:7px 14px; border-radius:8px; font-size:13px;
-  background:var(--hud-surface); color:var(--qs-paper) }
-.driving #tips { display:none }
-#selfie[aria-pressed=true] { background:var(--qs-mint); color:var(--qs-ink) }
+#guide { border-radius:18px; padding:clamp(12px,3vmin,24px); overflow:auto }
+#guide::backdrop { background:#041722ba; backdrop-filter:blur(8px) }
+#guide .bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px }
+#guide h2 { font-size:21px; margin:0 }
+#guide .close { width:40px; height:40px; border-radius:50% }
 .hn-journal { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
 .hn-journal button { color:var(--qs-mint); padding:7px 12px; border:1px solid var(--qs-line); border-radius:9px }
 #missionBoard::backdrop { background:#041722ba; backdrop-filter:blur(8px) }
 @container stage (orientation:landscape) and (max-height:500px) {
   #toast { font-size:12px; padding:5px 9px; max-width:45% }
-  #tips { display:none }
 }
 @container stage (orientation:portrait) {
-  #tips { display:none }
   #toast { font-size:13px; top:36%; padding:6px 10px }
 }
 .hn-sheet { border:0; padding:0; color:inherit; background:#081d2870; position:fixed; inset:0;

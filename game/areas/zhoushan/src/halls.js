@@ -27,7 +27,6 @@ export function buildHall(k, e, m) {
   const blue = round ? 0x18618a : coast ? 0x12736e : 0x284267
   const steel = 0x435560,
     pale = 0xcfd8da,
-    white = 0xf3f2e8,
     yellow = 0xea9722,
     black = 0x203239
   const wall = 0xc5c9c5

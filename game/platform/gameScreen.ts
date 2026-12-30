@@ -33,7 +33,7 @@ export function bindGameMouse(canvas:HTMLCanvasElement,active:()=>boolean,
   let mode:Mode='free',frame=0,explained=false,directPointer=false
   let unlockTouch:PointerEvent|undefined
   const locked=()=>document.pointerLockElement===canvas
-  const playing=()=>document.hasFocus()&&!document.hidden&&active()
+  const playing=()=>document.hasFocus()&&!document.hidden&&!document.documentElement.classList.contains('failed')&&active()
   const message=(zh:string,en:string)=>notify(document.documentElement.lang==='en'?en:zh)
 
   function release(next:Mode='free'){

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {availableVehicles,honours,localReceipts,mergeJourney,readJourney,relay,relayProgress,seaScore,stamp,windAndLeaves,yuquanCount} from '../gameplay/journey'
+import {colours} from '../gameplay/postcards'
 import {openProfile,PROFILE_KEY} from '../gameplay/profile'
 import {anchorNames,arrival,consumeArrival,depart,stops,travelURL} from '../gameplay/travel'
 
@@ -213,6 +214,39 @@ test('无效的借版、缺少前序站的回信和练习成绩不能进入履�
   assert.deepEqual(j.times,{})
   assert.deepEqual(readJourney({collections:['zhijiang.photos.other','yiwu.reply.other']}).collections,[])
   assert(!honours(j).includes('四城笔友'))
+})
+
+test('损坏的共享履历与分校档遵守相同的收集范围和前置条件，不给拼景上色',()=>{
+  const {open}=archive({
+    [PROFILE_KEY]:{version:2,revision:1,journey:{
+      collections:['yuquan.seals.30','yuquan.photos.999','yuquan.photos.01','yuquan.cats.8','yuquan.aerial.6',
+        'yuquan.photos.-1','yuquan.badge.','zhijiang.clips.post','yiwu.reply.th'],
+      scores:{'yiwu.tower':100},
+    }},
+  })
+  const shared=open('haining').state.journey
+  const local=localReceipts(archive({
+    'yuquan.v1.journal':{seals:[30],photos:[999,'01',-1],cats:[8],aerial:[6],achievements:['']},
+    'zhijiang.journal.1':{clips:['post']},
+    'yiwu.adventure.1':{best:[0,0,100],replies:['th']},
+  }).get)
+  assert.deepEqual(shared,local)
+  assert.equal(colours(shared).yuquan,false)
+  assert.equal(colours(shared).yiwu,false)
+})
+
+test('旧履历保留合法编号、成就和自定义校区，按护照站序核验回信而不依赖字段顺序',()=>{
+  const home=localReceipts(archive({
+    'yuquan.v1.journal':{seals:[0,29],photos:[0,38],cats:[7],aerial:[5],achievements:['往届.纪念章','甲'.repeat(128)]},
+  }).get)
+  assert.deepEqual(readJourney(home),home)
+  const collections=[...home.collections,'zhijiang.clips.post','zhijiang.clips.market','yiwu.reply.uz','yiwu.reply.sw']
+  const scores={'yiwu.library':82,'yiwu.hall':91,'haining.college':88}
+  const saved={...home,visited:['lakeside-2'],collections,scores}
+  assert.deepEqual(readJourney({...saved,collections:[...collections,'yiwu.reply.th']}),saved)
+  const broken=readJourney({scores:{'yiwu.tower':100,'yiwu.library':101,'yiwu.hall':91},collections:['yiwu.reply.sw','yiwu.reply.th']})
+  assert.deepEqual(broken.scores,{'yiwu.hall':91})
+  assert.deepEqual(broken.collections,['yiwu.reply.sw'])
 })
 
 test('travel round-trips all named anchors through generated links under a subdirectory',()=>{

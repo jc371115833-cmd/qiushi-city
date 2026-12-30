@@ -15,7 +15,7 @@
   <body>
     <div id="stage">
     <canvas id="world" inert aria-label="浙江大学舟山校区三维场景"></canvas>
-    <div id="hud" data-qs-ui data-roaming data-place="南门广场" inert>
+    <div id="hud" data-qs-ui data-roaming inert>
       <template data-room>
         <button id="descend" hidden>返回塔内</button>
         <button id="towerView" hidden>远眺灯塔</button>
@@ -32,7 +32,7 @@
     <button id="skipVista" class="glass" hidden>返回观景台</button>
     <div id="toast" role="status"></div>
     </div>
-    <dialog id="start" data-campus="舟山" data-city="舟山" aria-label="舟山校区主菜单"></dialog>
+    <dialog id="start" aria-label="舟山校区主菜单"></dialog>
     <dialog data-dismiss-action="map buildings garage" id="atlas" aria-label="校园地图">
     </dialog>
     <dialog data-dismiss-action="how" id="guide" class="panel">

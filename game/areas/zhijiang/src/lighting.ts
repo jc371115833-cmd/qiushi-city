@@ -62,13 +62,14 @@ export function mountainLight(scene:T.Scene,art:Materials,mobile:boolean,high=fa
     mix(art.lit.emissive,windows,weights)
     mix(art.lantern.emissive,lamps,weights)
     mix(fog.color,horizon,weights).lerp(weather==='rain'?rain:mist,weights.haze)
-    fog.density=.0029*day+.0038*dusk+.005*night
   }
   return {
     fog,
-    update(hour:number,inside:boolean,weather:Weather,focus:Point,height=ground(focus.x,focus.z)){
+    update(hour:number,inside:boolean,weather:Weather,focus:Point,altitude=0,height=ground(focus.x,focus.z)){
       const step=weights.day===1||weights.night===1?.018:.001
       if(Math.abs(hour-previous)>step||indoors!==inside||weather!==forecast)paint(hour,inside,weather)
+      const fade=altitude?Math.max(.28,Math.min(1,165/altitude)):1
+      fog.density=(.0029*weights.day+.0038*weights.dusk+.005*weights.night)*fade
       placeSun(sun,direction,across,up,focus.x,height,focus.z,104)
       return weights
     },

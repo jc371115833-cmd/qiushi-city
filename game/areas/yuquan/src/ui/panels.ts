@@ -46,7 +46,7 @@ type PanelHooks={
   currentOutfit?:()=>number
   outfit?:(index:number)=>void
   meetupCard:(result:Result)=>string
-  home:()=>boolean;resume:()=>void;exit:()=>void;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
+  home:()=>boolean;resume:()=>void;exit:()=>string|undefined;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
 }
 const tabs:[Tab,string,string,GameAction?][]=[
   ['map','地图','map','map'],['missions','委托','book','missions'],['garage','装备','bag','garage'],['progress','足迹','medal'],['how','操作','gamepad','how'],['settings','设置','gear']
@@ -88,15 +88,10 @@ export class Panels{
     this.lunch=new LunchPanel(game)
     this.finder=new PlaceFinder(game,row=>{
       if(row.section!=='fleet'){this.action('viewPlace.'+row.index);return}
-      const ride=game.crowd.parked[row.index]
-      if(!ride)return
-      // Aim beside a parked vehicle, so quick travel never places the player in its chassis.
-      const at=game.world.clearSpot(ride.x+Math.cos(ride.yaw)*1.8,ride.z+Math.sin(ride.yaw)*1.8,.67)
-      map.select={type:'pin',index:-1,at,label:row.name}
-      map.focus(at,4.5);this.mapBox()
-    },()=>{
-      if(!map.select)return
-      map.select=null;map.home();this.mapBox()
+      map.selectRide(row.index,true)
+    },(section,rows)=>{
+      map.showRows(section,rows)
+      this.mapBox()
     },()=>this.action('travel'))
     map.onSelect=()=>{this.finder.hide();this.mapBox()}
     el('panel').addEventListener('input',e=>{
@@ -500,6 +495,7 @@ export class Panels{
   }
   action(action:string){
     const [op,param]=action.split('.'),g=this.game,j=g.journal,map=this.map
+    if(this.current==='map'&&map.tool(op,g.p,()=>map.fitTrip(),()=>{map.select=null;this.mapBox()}))return
     if(this.current==='library'&&this.library){
       const result=this.library.action(op,param)
       if(result==='draw')this.draw()
@@ -567,7 +563,13 @@ export class Panels{
       case 'meetSave':
         if(this.current==='keepsake'&&this.keepsake)download(this.keepsake,'求是之城-我就在楼下.jpg')
         return
-      case 'exit':this.hook.exit();this.close();return
+      case 'exit':{
+        if(this.current!=='leave')return
+        const issue=this.hook.exit()
+        if(issue)this.root.querySelector<HTMLElement>('.qp-leave [role=status]')!.textContent=issue
+        else this.close()
+        return
+      }
       case 'offer':this.offer(jobFor(param as JobId));return
       case 'stopParcels':g.parcels=null;this.close();return
       case 'abort':g.abort();this.close();return
@@ -587,11 +589,6 @@ export class Panels{
         const job=jobFor(param as JobId)
         this.close();g.showMapTarget(job.x,job.z,job.title);return
       }
-      case 'zoomIn':map.changeZoom(1.38);return
-      case 'zoomOut':map.changeZoom(.72);return
-      case 'fitTrip':map.fitTrip();return
-      case 'locate':map.focus(g.p,2.1);return
-      case 'mapHome':map.select=null;map.home();this.mapBox();return
       case 'route':case 'travel':{
         const s=map.select
         if(!s)return
@@ -610,8 +607,10 @@ export class Panels{
         const pt=isPlace?PINS[i]:PHOTOS[i].from
         if(this.current!=='map')this.open('map')
         map.select={type:isPlace?'place':'photo',index:i,at:pt,label:isPlace?PLACES[i].name:PHOTOS[i].name+'取景点'}
-        map.focus(pt,isPlace&&'plot' in PLACES[i]?4.9:2.68);this.mapBox()
-        if(map.split)map.fitTrip()
+        if(isPlace&&'plot' in PLACES[i])map.focus(pt,4.9)
+        else if(!isPlace)map.focus(pt,2.68)
+        else map.previewAt(pt,map.profile()?.d??0,()=>map.fitTrip())
+        this.mapBox()
         return
       }
       case 'takeRemote':

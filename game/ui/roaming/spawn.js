@@ -10,7 +10,7 @@ import { consumeResume } from '../menu/home'
 import { connectRoamingHome } from '../menu/roaming'
 import { localOutfit, openExplorer, outfitDraft } from '../../gameplay/explorer.js'
 
-function portrait(walker, panel) {
+function portrait(walker, panel, tr) {
   const canvas = $('#preview')
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(2, Math.max(1.35, devicePixelRatio)))
@@ -64,7 +64,7 @@ function portrait(walker, panel) {
   }
   function frameFace(enabled) {
     close = enabled
-    $('#inspect').textContent = close ? '全身' : '近景'
+    $('#inspect').textContent = close ? tr('全身', 'Full body') : tr('近景', 'Face')
   }
   canvas.ondblclick = $('#inspect').onclick = () => frameFace(!close)
   canvas.onkeydown = (e) => {
@@ -76,6 +76,7 @@ function portrait(walker, panel) {
   let width = 0,
     height = 0
   return {
+    refresh() { frameFace(close) },
     reset() {
       drag = null
       person.rotation.y = angle = straight
@@ -118,7 +119,9 @@ function portrait(walker, panel) {
 }
 
 export function createSpawn(walker, map, handlers) {
-  const { area, profile, stops, extra = [] } = handlers
+  const { area, profile, stops, extra = [], language, labels = {} } = handlers
+  const tr = language?.tr ?? (zh => zh)
+  const { wardrobeName = item => item.name, stationName = stop => stop[0], compactStation = stationName } = labels
   const { profile: pref, save, checkpoint } = openExplorer(area)
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = profile.look, face = profile.face, anchor = pref.anchor ?? '0'
@@ -133,44 +136,55 @@ export function createSpawn(walker, map, handlers) {
   let resume = consumeResume(area)
   const onCover = () => panel.hasAttribute('data-cover')
   function bindHome(openTab) {
-    home = connectRoamingHome(area, profile, setup, openTab)
+    home = connectRoamingHome(area, profile, setup, openTab, language)
   }
   const targets = new Map()
   const rows = []
-  function add(key, label, container, html, pt) {
+  function add(key, container, symbol, name, compact = name, pt) {
     const btn = document.createElement('button')
-    btn.innerHTML = html
-    btn.title = label
+    const caption = document.createTextNode('')
+    btn.innerHTML = symbol
+    btn.append(caption)
     btn.dataset.point = key
     btn.onclick = () => pick(key)
     $(container).append(btn)
     rows.push(btn)
-    targets.set(key, label)
-    if (pt) {
-      const pin = document.createElement('button')
+    const pin = pt ? document.createElement('button') : null
+    if (pin) {
       pin.dataset.point = key
       pin.textContent = +key + 1
-      pin.title = label
       map.placePin(pin, pt[1], pt[2])
       pin.onclick = btn.onclick
       $('#chart').append(pin)
       rows.push(pin)
     }
+    targets.set(key, { name, update() {
+      const label = name()
+      caption.textContent = compact()
+      btn.title = pt && labels.stationTitle ? labels.stationTitle(pt) : label
+      btn.setAttribute('aria-label', label)
+      if (pin) {
+        pin.title = btn.title
+        pin.setAttribute('aria-label', label)
+      }
+    } })
     return btn
   }
   map.drawBase($('#chartMap'))
   stops.forEach((pt, i) =>
-    add(String(i), pt[0], '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>' + pt[0], pt),
+    add(String(i), '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>',
+      () => stationName(pt), () => compactStation(pt), pt),
   )
-  add('car', '郭少的 M4 旁', '#special', icon('car') + '郭少的 M4')
-  add('bike', '单车旁', '#special', icon('bike') + '单车旁')
-  for (const { key, label } of extra) add(key, label, '#special', icon('pin') + label)
-  const marker = add('saved', '自定锚点', '#special', icon('pin') + '自定锚点')
+  add('car', '#special', icon('car'), labels.car ?? (() => '郭少的 M4 旁'), labels.carShort ?? (() => '郭少的 M4'))
+  add('bike', '#special', icon('bike'), () => tr('单车旁', 'Bike'))
+  for (const { key, label } of extra) add(key, '#special', icon('pin'), () => label)
+  const marker = add('saved', '#special', icon('pin'), () => tr('自定锚点', 'Saved spot'))
   if (!targets.has(anchor) || (anchor === 'saved' && !custom)) anchor = '0'
   const swatches = looks.map((look, i) => {
     const btn = document.createElement('button')
     btn.dataset.look = i
-    btn.innerHTML = '<i style="background:' + look.color + '"></i>' + look.name
+    btn.innerHTML = '<i style="background:' + look.color + '"></i>'
+    btn.append(document.createTextNode(''))
     btn.onclick = () => show(i, draftFace, false)
     $('#looks').append(btn)
     return btn
@@ -186,6 +200,11 @@ export function createSpawn(walker, map, handlers) {
     $('#faces').append(btn)
     return btn
   })
+  function hint(btn) {
+    if (btn.disabled) btn.title = tr('完成玉泉毕业巡游后解锁', 'Finish the Yuquan graduation parade to unlock')
+    else if (labels.wardrobeName) btn.title = btn.textContent
+    else btn.removeAttribute('title')
+  }
   function show(lookIndex, faceIndex, near) {
     if (previewLook !== lookIndex) {
       previewLook = lookIndex
@@ -196,19 +215,45 @@ export function createSpawn(walker, map, handlers) {
     // A second tab may have completed the Yuquan finale since this page loaded.
     swatches.forEach((btn, j) => {
       btn.disabled = !profile.unlocked(j)
-      if (btn.disabled) btn.title = '完成玉泉毕业巡游后解锁'
-      else btn.removeAttribute('title')
+      hint(btn)
       btn.setAttribute('aria-pressed', choice === j)
     })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
     viewer.show(choice, draftFace, near, fitting.portrait)
   }
+  function revealStop() {
+    if (panel.open && !onCover()) {
+      $('#choices [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+  // The numbered pins and scrollable list are two controls for the same stop.
+  // Keep a selection visible after a turn without moving keyboard focus.
+  new ResizeObserver(revealStop).observe($('#choices'))
   function pick(key) {
     draft = key
     for (const el of rows) el.setAttribute('aria-pressed', el.dataset.point === key)
-    const label = key === 'saved' ? custom.name : targets.get(key)
-    $('#begin span').textContent = '从' + label + '出发'
+    const label = key === 'saved' ? tr(custom.name, 'saved spot') : targets.get(key).name()
+    $('#begin span').textContent = tr('从' + label + '出发', 'Start at ' + label)
+    revealStop()
   }
+  // Update labels only. Switching languages must not discard a draft,
+  // recreate the preview renderer or write the shared character profile.
+  function translate() {
+    for (const target of targets.values()) target.update()
+    portraits.forEach((btn, i) => { btn.lastChild.textContent = wardrobeName(faces[i]) })
+    swatches.forEach((btn, i) => {
+      btn.lastChild.textContent = wardrobeName(looks[i])
+      hint(btn)
+    })
+    viewer?.refresh()
+    if (custom) marker.title = custom.name
+    if (panel.open && !onCover()) {
+      pick(draft)
+      revealLook()
+    }
+  }
+  if (language) language.watch(translate)
+  else translate()
   function open() {
     if (begun || panel.open) return setup()
     profile.refresh()
@@ -230,7 +275,7 @@ export function createSpawn(walker, map, handlers) {
     panel.toggleAttribute('data-playing', begun)
     home.display(false)
     // Only allocate the second WebGL context when a player wants a live preview.
-    viewer ??= portrait(walker, panel)
+    viewer ??= portrait(walker, panel, tr)
     $('#again').hidden = !begun
     $('#saveHere').disabled = !handlers.capture()
     marker.hidden = !custom
@@ -244,7 +289,7 @@ export function createSpawn(walker, map, handlers) {
     pick(anchor)
     if (!panel.open) panel.showModal()
     panel.querySelector('.startGrid').scrollTop = 0
-    $('#choices [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+    revealStop()
     $('#begin').focus({ preventScroll: true })
     revealLook()
   }
@@ -252,11 +297,24 @@ export function createSpawn(walker, map, handlers) {
     const strip = $('#looks'), item = swatches[choice]
     strip.scrollLeft = item.offsetLeft - swatches[0].offsetLeft - (strip.clientWidth - item.offsetWidth) / 2
   }
+  // The horizontal strip also supports a mouse without a sideways wheel.
+  function changeLook(step) {
+    const n = swatches.length
+    for (let offset = 1; offset < n; offset++) {
+      const index = (choice + step * offset + n) % n
+      if (swatches[index].disabled) continue
+      show(index, draftFace, false)
+      revealLook()
+      break
+    }
+  }
+  $('#prevLook')?.addEventListener('click', () => changeLook(-1))
+  $('#nextLook')?.addEventListener('click', () => changeLook(1))
   const snapshot = () => ({ ...legacy, anchor, custom })
   function persist() {
     const result = save(snapshot())
     if (result === 'ok') return true
-    notify(result === 'changed' ? '其他页面更新了存档。请刷新后再保存' : '浏览器未允许保存，本次漫游中仍可使用')
+    notify(result === 'changed' ? tr('其他页面更新了存档。请刷新后再保存', 'Save updated in another tab. Refresh before saving.') : tr('浏览器未允许保存，本次漫游中仍可使用', 'Storage is unavailable. Changes last for this visit only.'))
     return false
   }
   function respawn() {
@@ -292,7 +350,7 @@ export function createSpawn(walker, map, handlers) {
         apply()
         show(selected, face, true)
         revealLook()
-        notifyStart(panel, refreshed ? '另一页已换装，已显示最新形象。请重新选择。' : '档案已变化，请刷新后再换装。')
+        notifyStart(panel, refreshed ? tr('另一页已换装，已显示最新形象。请重新选择。', 'Your outfit changed in another tab. Review the new look and try again.') : tr('档案已变化，请刷新后再换装。', 'Save changed. Refresh before changing your outfit.'))
         return false
       }
       legacy = localOutfit(legacy, choice, draftFace, true)
@@ -310,13 +368,13 @@ export function createSpawn(walker, map, handlers) {
   function pin() {
     const here = handlers.capture()
     if (!here) {
-      notify('请在步行状态下设置锚点')
+      notify(tr('请在步行状态下设置锚点', 'Stand on the ground to save your spot.'))
       return
     }
     if (panel.open && !wear()) return
     custom = here
     anchor = 'saved'
-    if (persist()) notify('已设为出生锚点 · ' + custom.name)
+    if (persist()) notify(tr('已设为出生锚点 · ', 'Saved as your start · ') + custom.name)
   }
   $('#personal').onclick = open
   $('#begin').onclick = () => {
@@ -329,7 +387,7 @@ export function createSpawn(walker, map, handlers) {
   }
   $('#outfit').onclick = () => {
     if (!wear()) return
-    if (persist()) notify('已应用 · ' + faces[face].name + ' · ' + looks[selected].name)
+    if (persist()) notify(tr('已应用 · ', 'Updated · ') + wardrobeName(faces[face]) + ' · ' + wardrobeName(looks[selected]))
   }
   $('#saveHere').onclick = pin
   function back() {

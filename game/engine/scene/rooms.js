@@ -9,33 +9,39 @@ export const programs = {
   hotel: ['酒店前台', '标准客房', 'HOSPITALITY', 0x77513e],
   sport: ['体能训练室', '乒乓球室', 'SPORTS', 0x2e4e74],
 }
+
+// Local coordinates are measured from the threshold, with negative Z indoors.
 export function pointAt(entry, x, z) {
   return local(entry.x, entry.z, entry.rot, x, z)
 }
 export function relative(entry, x, z) {
   return local(0, 0, -entry.rot, x - entry.x, z - entry.z)
 }
+export function insideFloor(entry, x, z) {
+  return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
+}
 export function insideEntry(entry, x, z) {
   if (z > 0 || z < -(entry.passage || entry.kind === 'gate' ? entry.d : 15.25)) return false
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
-export function roomName(e, x, z, deck = false) {
-  if (z < -5 && Math.abs(x) > 2.3) return programs[e.kind][Number(x > 0)]
-  return z < -5 ? '走廊' : '一层门厅'
+export function pairName(names, x, z, hall = '走廊', lobby = '一层门厅') {
+  if (z < -5 && Math.abs(x) > 2.3) return names[Number(x > 0)]
+  return z < -5 ? hall : lobby
+}
+export function roomName(e, x, z) {
+  return pairName(programs[e.kind], x, z)
 }
 
-// The same local coordinates drive the mesh and its walking boundaries.
-export function fitRoom(k, e, m) {
+const both = [-1, 1]
+const brass = 0xbd955d, edge = 0x27363d, pane = 0xf9f7f2
+
+// Larger halls and towers can reuse the threshold and fixtures without
+// building the standard pair of rooms. Walls include their walking bounds.
+export function roomShell(k, e, m, program, entrancePanel) {
   const { box: B, cylinder: C, obstacle: hit, poster: print } = k
-  const { kind, half: H, d: D } = e
-  const [left, right, en, accent] = programs[kind]
-  const brass = 0xbd955d,
-    edge = 0x27363d,
-    ivory = m.plaster || 0xf1ede5,
-    pane = 0xf9f7f2
-  const oak = m.wood,
-    lamp = m.lit
-  const both = [-1, 1]
+  const { half: H } = e
+  const [, , en, accent] = program
+  const ivory = m.plaster || 0xf1ede5, oak = m.wood, lamp = m.lit
   function wall(x, z, w, d, color = ivory, h = 3.86) {
     B(x, h / 2, z, w, h, d, color)
     hit(x, z, w, d, 0, h)
@@ -109,30 +115,67 @@ export function fitRoom(k, e, m) {
     B(0, (high + 2.87) / 2, 0, 2 * opening + 0.22, high - 2.87, 0.22, edge)
     B(0, 2.91, 0.126, 2 * opening + 0.32, 0.063, 0.065, brass)
     B(0, 2.87, -0.04, 2 * opening, 0.055, 0.25, lamp)
-    lightPanel(0, 3.24, 0.12, 2 * opening, 0.56, e.name, en)
+    if (entrancePanel) print(0, 3.24, 0.12, 2 * opening, 0.56, 0, entrancePanel)
+    else lightPanel(0, 3.24, 0.12, 2 * opening, 0.56, e.name, en)
     lightPanel(0, 3.24, -0.12, 2 * opening, 0.56, '出口', 'EXIT', PI, 0x256d58)
     B(0, 0.009, -0.87, opening * 2.1, 0.016, 1.49, 0x41535a)
     for (let i = 0; i < 14; i++) B(0, 0.022, -0.23 - i * 0.095, opening * 2.03, 0.006, 0.018, 0x56676a)
   }
-  const depth = D,
-    high = 3.86
-  B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
-  B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
-  entrance(H, 1.91, high)
-  for (let s of both) {
-    const x = s * (H - 0.09)
-    wall(x, -depth / 2, 0.18, depth, ivory, high)
-    trim(x - s * 0.113, -depth / 2, 0.09, depth)
+  function lobby(depth, gate = false) {
+    const high = gate ? 3.58 : 3.86
+    B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
+    B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
+    entrance(H, gate ? 1.13 : 1.91, high, gate)
+    for (let s of both) {
+      const x = s * (H - 0.09)
+      wall(x, -depth / 2, 0.18, depth, gate ? k.brick : ivory, high)
+      trim(x - s * 0.113, -depth / 2, 0.09, depth)
+    }
+    return high
   }
+  return { wall, trim, line, bench, plant, lightPanel, entrance, lobby, ivory, brass, edge }
+}
+
+function directionBoard({ box: B, poster: print }, [left, right, , accent]) {
+  // Direction blades can be read from the open front door.
+  const boardDepth = -3.54
+  for (let s of both) B(s * 1.82, 3.61, boardDepth, 0.034, 0.52, 0.034, edge)
+  B(0, 3.112, boardDepth, 5.3, 0.58, 0.113, accent)
+  print(0, 3.112, boardDepth + 0.061, 5.3, 0.58, 0, (g, w, h) => {
+    g.fillStyle = '#' + accent.toString(16).padStart(6, '0')
+    g.fillRect(0, 0, w, h)
+    g.font = 'bold ' + Math.floor(h * 0.37) + 'px Microsoft YaHei, sans-serif'
+    g.textBaseline = 'middle'
+    g.fillStyle = '#fff'
+    g.fillText('←  ' + left, w * 0.05, h * 0.51)
+    g.textAlign = 'right'
+    g.fillText(right + '  →', w * 0.95, h * 0.51)
+    g.fillStyle = '#cda969'
+    g.fillRect(w * 0.5, h * 0.24, 2, h * 0.52)
+  })
+}
+
+export function fitRoom(k, e, m, options = {}) {
+  const { box: B, obstacle: hit, poster: print } = k
+  const { half: H, d: D } = e
+  const {
+    program = programs[e.kind], finish = e.kind, depth = D,
+    entrancePanel, doorCaptions, galleryPanel, directions = directionBoard,
+  } = options
+  const [, , en, accent] = program
+  const { lobby, wall, trim, line, bench, plant, lightPanel, ivory } = roomShell(k, e, m, program, entrancePanel)
+  const oak = m.wood, lamp = m.lit
+  const tiled = finish === 'medical' || finish === 'lab'
+  const woodwork = finish.startsWith('dorm') || ['student', 'library', 'history', 'hotel'].includes(finish)
+  const lining = woodwork ? oak : options.lining ?? (finish === 'medical' ? 0xd0e2df : 0xe4e2da)
+  const rail = woodwork ? brass : accent
+  const glazed = ['student', 'teaching', 'lab', 'library', 'office', 'sport', 'canteen'].includes(finish)
+  lobby(depth)
+
   // Room modules use the wall planes at ±4 and ±5 m as their references.
   for (const s of both) {
     const x = 6.4 * s
-    const clinic = kind === 'medical'
-    const woodwork = kind.startsWith('dorm') || ['student', 'library', 'history', 'hotel'].includes(kind)
-    const lining = woodwork ? oak : clinic ? 0xd0e2df : 0xe4e2da
-    const rail = woodwork ? brass : accent
     // A pair of real windows into the corridor leaves room for display boards.
-    const glazed = ['student', 'teaching', 'lab', 'library', 'office', 'sport', 'canteen'].includes(kind)
     if (glazed) {
       const u = s * 2.31
       hit(u, -10.13, 0.18, 10.22, 0, 3.86)
@@ -160,15 +203,9 @@ export function fitRoom(k, e, m) {
     B(x, 3.3, -5.025, 2.5, 1.132, 0.189, ivory)
     B(x, 2.762, -5.025, 2.58, 0.116, 0.297, oak)
     B(x, 3.21, -4.895, 3.85, 0.752, 0.087, edge)
-    lightPanel(
-      x,
-      3.21,
-      -4.839,
-      3.79,
-      0.68,
-      s === -1 ? left : right,
-      s === -1 ? '101   /   ' + en : '102   /   ' + en,
-    )
+    const room = Number(s > 0)
+    const caption = doorCaptions?.[room] ?? (room ? '102   /   ' : '101   /   ') + en
+    lightPanel(x, 3.21, -4.839, 3.79, 0.68, program[room], caption)
     lightPanel(x, 3.144, -5.128, 2, 0.44, '门厅', 'LOBBY', PI, 0x256d58)
     for (let i = 0; i < 5; i++) {
       const a = x + s * (1.74 + i * 0.13)
@@ -190,12 +227,14 @@ export function fitRoom(k, e, m) {
       B(x + j * 3.326, 3.469, -10.13, 0.08, 0.072, 9.92, lamp)
     }
     trim(x, -15.092, 8.02, 0.068)
-    B(x, 0.008, -10.124, 8.02, 0.016, 10.005, clinic ? m.tile : oak)
+    B(x, 0.008, -10.124, 8.02, 0.016, 10.005, tiled ? m.tile : oak)
     B(s * 2.191, 1.36, -10.13, 0.05, 2.72, glazed ? 4.93 : 10.13, accent)
     B(s * 2.13, 2.76, -10.11, 0.076, 0.058, 10.13, brass)
     for (let i = glazed ? 1 : 0; i < (glazed ? 3 : 4); i++) {
-      B(s * 2.11, 1.372, -6.55 - i * 2.34, 0.11, 1.53, 1.32, ivory)
-      B(s * 2.041, 1.372, -6.55 - i * 2.34, 0.055, 1.37, 1.16, oak)
+      const z = -6.55 - i * 2.34
+      B(s * 2.11, 1.372, z, 0.11, 1.53, 1.32, ivory)
+      B(s * 2.041, 1.372, z, 0.055, 1.37, 1.16, oak)
+      galleryPanel?.(k, e.id, s, i, z)
     }
     // Recessed ventilation cassettes and pale ceiling joints.
     for (let i = 0; i < 9; i++) B(x, 3.855, -5.87 - i * 1.075, 6.73, 0.03, 0.012, 0xb6b0a7)
@@ -217,25 +256,11 @@ export function fitRoom(k, e, m) {
     }
   }
   for (let i = 0; i < 3; i++) line(0, -6.3 - i * 3.58, 0.69, 1.29)
-  // Direction blades can be read from the open front door.
-  const boardDepth = -3.54
-  for (let s of both) B(s * 1.82, 3.61, boardDepth, 0.034, 0.52, 0.034, edge)
-  B(0, 3.112, boardDepth, 5.3, 0.58, 0.113, accent)
-  print(0, 3.112, boardDepth + 0.061, 5.3, 0.58, 0, (g, w, h) => {
-    g.fillStyle = '#' + accent.toString(16).padStart(6, '0')
-    g.fillRect(0, 0, w, h)
-    g.font = 'bold ' + Math.floor(h * 0.37) + 'px Microsoft YaHei, sans-serif'
-    g.textBaseline = 'middle'
-    g.fillStyle = '#fff'
-    g.fillText('←  ' + left, w * 0.05, h * 0.51)
-    g.textAlign = 'right'
-    g.fillText(right + '  →', w * 0.95, h * 0.51)
-    g.fillStyle = '#cda969'
-    g.fillRect(w * 0.5, h * 0.24, 2, h * 0.52)
-  })
+  directions(k, program, e.kind)
   if (!e.passage) {
     wall(0, -15.16, 4.58, 0.14, oak)
-    lightPanel(0, 2.07, -15.073, 3.49, 1.25, e.name, en)
+    if (entrancePanel) print(0, 2.07, -15.073, 3.98, 1.18, 0, entrancePanel)
+    else lightPanel(0, 2.07, -15.073, 3.49, 1.25, e.name, en)
     bench(0, -14.47)
   } else {
     for (const s of both) {

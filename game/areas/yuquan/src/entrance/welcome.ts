@@ -55,16 +55,23 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       <button id="q-settings" aria-label="画质设置">${icon('settings')}<span>${qualityLabels[mode]}</span></button>
     </div></header>`
   }
-  function quality(){
+  function dialog(heading:string,content:string,done:string){
     const d=document.createElement('dialog')
-    d.id='q-options';d.setAttribute('aria-label','画质设置')
-    d.innerHTML=`<div class="q-title"><h2>画面设置</h2><button aria-label="关闭设置">×</button></div>
-      <p>设置会应用到所有校区。</p>
+    d.id='q-options';d.setAttribute('aria-label',heading)
+    d.innerHTML=`<div class="q-title"><h2>${heading}</h2><button aria-label="关闭">×</button></div>
+      ${content}<button class="q-primary" id="q-done">${done}</button>`
+    root.append(d)
+    d.querySelector('button')!.onclick=d.querySelector<HTMLButtonElement>('#q-done')!.onclick=()=>d.close()
+    d.onclick=e=>{if(e.target===d)d.close()}
+    d.onclose=()=>d.remove()
+    return d
+  }
+  function quality(){
+    const d=dialog('画面设置',`<p>设置会应用到所有校区。</p>
       <button data-graphics="standard">${icon('sun')}<span><strong>标准画质</strong><small>建筑细节、道路标线和绿化，优先保持流畅。</small></span>${icon('check')}</button>
       <button data-graphics="high">${icon('settings')}<span><strong>高画质</strong><small>更精细的材质、光影和天气，适合性能较好的设备。</small></span>${icon('check')}</button>
       <p>入校天气</p><div class="q-sky">${Object.entries(skies).map(([k,v])=>`<button data-sky="${k}">${v}</button>`).join('')}</div>
-      <p role="status"></p><button class="q-primary" id="q-done">完成</button>`
-    root.append(d)
+      <p role="status"></p>`,'完成')
     const items=d.querySelectorAll<HTMLButtonElement>('[data-graphics]')
     const weather=d.querySelectorAll<HTMLButtonElement>('[data-sky]')
     const markSky=(k:Climate)=>weather.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sky===k)))
@@ -84,9 +91,6 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       find('#q-settings span').textContent=qualityLabels[mode]
       update()
     }
-    d.querySelector('button')!.onclick=find('#q-done').onclick=()=>d.close()
-    d.onclick=e=>{if(e.target===d)d.close()}
-    d.onclose=()=>d.remove()
     update();d.showModal()
   }
   function home(){
@@ -113,14 +117,14 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         ${photos[c.id]?`<img alt="" src="${photos[c.id]}">`:''}
         <b>0${i+1}</b><div><small>${c.en}</small><h2>${esc(c.name).replace('一带一路国际医学院','一带一路<wbr>国际医学院')}</h2><span>${esc(c.intro)}</span></div>${icon('arrow')}</a>`).join('')}</div>
       <div class="q-future">${pending.map(c=>`<a data-campus="${c.id}" href="#campuses/${c.id}">
-        ${icon('lock')}<b>${c.name}</b><span>${c.state==='web'?'网页版开放':'暂未开放'}</span>${icon('arrow')}</a>`).join('')}</div>
+        ${icon('lock')}<b>${c.name}</b><span>${c.state==='offline'?'查看网页版':'暂未开放'}</span>${icon('arrow')}</a>`).join('')}</div>
       <div class="q-note">${icon('info')} ${status||'角色外观和画质通用，各校区分别保存游戏进度。'}</div>
     </section>`
   }
   function preview(c:typeof cards[number]){
     root.className='q-landscape q-preview-area q-'+c.id
     const open=c.id==='yuquan'
-    const info=c.state==='web'?'此校区在网页版中开放，离线单文件仅包含玉泉校区。':'当前展示的是场景概念图。漫游地图和任务暂未开放。'
+    const info=c.state==='offline'?'离线版只含玉泉校区。请在网页版的校区大厅查看开放情况。':'当前展示的是场景概念图。漫游地图和任务暂未开放。'
     root.innerHTML=header(previous('#campuses','选择校区'))+`<section class="q-area-copy">
       <div class="q-overline">${c.en} <i></i> CAMPUS</div>
       <h1 tabindex="-1">${esc(c.name)}</h1>
@@ -129,7 +133,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         <a class="q-primary" id="q-play">进入玉泉 ${icon('arrow')}</a>
         <a class="q-shortcut" id="q-campus-menu" href="${offline?'#play?campus=yuquan':'?campus=yuquan'}">${icon('pin')}校区主菜单</a>
         <label class="q-portrait-setting"><input type="checkbox" id="q-portrait" ${portraitMode?'checked':''}> 竖屏游玩</label>`:
-        `<b class="q-closed">${icon('lock')} ${c.state==='web'?'网页版开放':'暂未开放'}</b>
+        `<b class="q-closed">${icon('lock')} ${c.state==='offline'?'查看网页版':'暂未开放'}</b>
         <p>${info}</p><a class="q-primary" href="#campuses">返回选择校区 ${icon('arrow')}</a>`}
     </section><footer class="q-footer">${title}${point(c.region+' · '+c.name+(open?'正大门':''))}</footer>`
     if(!open)return
@@ -144,23 +148,22 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     const vertical=find<HTMLInputElement>('#q-portrait')
     vertical.onchange=()=>{portraitMode=vertical.checked;choose(selected)}
     choose(selected)
-    const link=find<HTMLAnchorElement>('#q-play')
-    link.onclick=e=>{
-      if(!desktop()||!primary(e))return
-      // A full page navigation would end fullscreen and lose the click
-      // activation. Keep the shareable URL, including in the portable file.
-      const url=new URL(link.href)
-      try{history.pushState(null,'',location.protocol==='file:'?'#play'+url.search:url.href)}
-      catch{return}
-      e.preventDefault()
-      enterGameFullscreen()
-      listeners.abort()
-      destroy?.()
-      root.remove()
-      document.documentElement.classList.remove('q-landing')
-      window.dispatchEvent(new Event('campus-loading'))
-      play(url.searchParams,shared)
-    }
+  }
+  // Hand the live profile to Yuquan without a reload. This preserves desktop
+  // fullscreen and lets a phone keep playing when storage is unavailable.
+  function startHere(link:HTMLAnchorElement,e:MouseEvent){
+    const url=new URL(link.href)
+    try{history.pushState(null,'',location.protocol==='file:'?'#play'+url.search:url.href)}
+    catch{return false}
+    e.preventDefault()
+    if(desktop())enterGameFullscreen()
+    listeners.abort()
+    destroy?.()
+    root.remove()
+    document.documentElement.classList.remove('q-landing')
+    window.dispatchEvent(new Event('campus-loading'))
+    play(url.searchParams,shared)
+    return true
   }
   function route(){
     destroy?.();destroy=undefined
@@ -176,7 +179,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
       destroy=studio(find('#q-studio-slot'),opened,shared.face,p=>{
         const result=shared.sculpt(p,undefined,opened)
         if(result==='changed')return result
-        status=result==='blocked'?'浏览器禁止保存设置，进入地图后可能使用默认角色。':''
+        status=result==='blocked'?'角色暂未保存。换校时会重试，也可在本页进入玉泉。':''
         location.hash='campuses'
         return result
       },shared.look)
@@ -190,7 +193,19 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     find('h1').focus({preventScroll:true})
   }
   root.addEventListener('click',e=>{
-    if((e.target as Element).closest('#q-enter')&&primary(e)&&desktop())enterGameFullscreen()
+    const link=(e.target as Element).closest<HTMLAnchorElement>('a[href]')
+    if(!link||!primary(e)||(link.target&&link.target!=='_self')||link.hasAttribute('download'))return
+    if(link.id==='q-enter'&&desktop())enterGameFullscreen()
+    // Local panels keep the profile. The portable #play route reloads it.
+    if(link.getAttribute('href')!.startsWith('#')&&!link.hash.startsWith('#play?'))return
+    const result=shared.retry()
+    if(result==='ok')status=''
+    if(link.id==='q-play'&&(desktop()||result==='blocked')&&startHere(link,e))return
+    if(result==='ok')return
+    e.preventDefault()
+    const reason=result==='changed'?'另一页修改了档案。请刷新后再试。':
+      '角色或设置尚未保存。请检查浏览器存储空间，再点一次入口重试。也可在本页进入玉泉。'
+    dialog('尚未离开大厅',`<p role="alert">${reason}</p>`,'留在大厅').showModal()
   })
   window.addEventListener('hashchange',route,{signal})
   window.addEventListener('pageshow',e=>{if(e.persisted){shared.refresh();mode=graphics();route()}},{signal})

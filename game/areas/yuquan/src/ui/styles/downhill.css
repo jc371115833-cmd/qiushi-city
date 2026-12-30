@@ -9,7 +9,7 @@
 .lane-card small{font:600 17px/1 Race,sans-serif;color:#e2f6ff;min-width:38px;text-align:right}
 .lane-card em{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font-size:22px;font-weight:900;letter-spacing:.07em;color:#ffea85;text-shadow:0 2px 3px #172528,0 1px 7px #091c24,0 0 20px #072638}
 .lane-card em.oops{color:#ffe2d5}
-#hud.downhill #locality,#hud.downhill #touch-bar [data-act=garage]{display:none}
+#hud.downhill #locality,#hud.downhill #touch-bar [data-hud-action=garage]{display:none}
 #hud.downhill .touch-btn[data-key=Space]{bottom:18%;left:42%;width:calc(var(--t)*1.42);height:calc(var(--t)*1.42);background:#082436db;color:#8cfff4;border:2px solid currentColor}
 #hud.downhill.ollie .touch-btn[data-key=Space]{background:#8cfff4;color:#082436;transform:scale(1.15)}
 .roll-score{margin:12px 0;display:flex;justify-content:space-evenly;gap:8px;align-items:center;background:#0a2234;color:#b3cad6;padding:12px;border-radius:10px;font-size:14px}

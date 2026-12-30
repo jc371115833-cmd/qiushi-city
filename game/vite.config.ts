@@ -31,6 +31,15 @@ function areaPages(catalog:Catalog):Plugin{
     enforce:'pre',
     resolveId(id){return byEntry.has(normalizePath(id))?normalizePath(id):null},
     load(id){
+      // Vite and the Node-based checks read the same file. The portable
+      // build embeds only its own public stops, not the full online list.
+      if(normalizePath(id)===normalizePath(resolve(gameDir,'areas.json'))){
+        this.addWatchFile(id)
+        const data=JSON.parse(read('areas.json'))
+        const included=new Set(catalog.areas.map(area=>area.id))
+        const published=data.published.filter((area:{id:string})=>included.has(area.id))
+        return JSON.stringify({default:catalog.home,offline:catalog.offline,published})
+      }
       const area=byEntry.get(normalizePath(id))
       if(!area)return
       this.addWatchFile(resolve(gameDir,area.source))

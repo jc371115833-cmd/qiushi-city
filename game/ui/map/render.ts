@@ -24,31 +24,42 @@ export function player(c:Ctx,x:number,y:number,yaw:number){
   line(c,[[0,-11],[7.5,8],[0,4],[-7.5,8]],true);c.stroke();c.fill()
   c.restore()
 }
+// Indoor plans that rotate with the camera use zero here. Fixed plans
+// supply the viewer's direction in the building's local coordinate frame.
+export function indoorPlayer(c:Ctx,x:number,y:number,angle=0){
+  c.save();c.translate(x,y);c.rotate(angle)
+  c.fillStyle='#20ceab3d';c.beginPath();c.moveTo(0,0);c.arc(0,0,38,-Math.PI*.7,-Math.PI*.3);c.fill()
+  player(c,0,0,0)
+  c.restore()
+}
 export function destination(c:Ctx,x:number,y:number,mini=false){
   const scale=mini?Math.min(1,80/Math.hypot(x,y)):1
   marker(c,x*scale,y*scale,7,yellow,'#301e12')
   marker(c,x*scale,y*scale,3.3,'#fff4be',ink,.7)
 }
-export function selection(c:Ctx,x:number,y:number,title:string,r=15.5){
+export function selection(c:Ctx,x:number,y:number,title:string,r:number,caption?:Point){
   c.beginPath();c.arc(x,y,r,0,TAU);c.strokeStyle=yellow;c.lineWidth=2.2;c.stroke()
   c.strokeStyle='#fff9b8';c.lineWidth=1;c.beginPath();c.arc(x,y,r+3.4,0,TAU);c.stroke()
-  label(c,title,x,y-r-15,'#ffe5a1',14)
+  if(caption)label(c,title,...caption,'#ffe5a1',14)
 }
 export function miniNorth(c:Ctx,north:number){
   label(c,'N',95+Math.sin(north)*80,95-Math.cos(north)*80,'#fafdff',11)
 }
-export function legend(c:Ctx,w:number,h:number,k:number,north:number){
-  const len=[1000,500,200,100,50,20,10,5,2,1].find(m=>m*k<=Math.min(105,w*.29))??1
-  c.fillStyle=paper;c.fillRect(17,h-19,len*k,2);c.fillRect(17,h-24,2,7);c.fillRect(16+len*k,h-24,2,7)
-  label(c,len+' m',18+len*k/2,h-34,paper,11)
-  c.save();c.translate(w-39,h-39);c.rotate(north)
+export function scaleBar(k:number,w:number){
+  const metres=[1000,500,200,100,50,20,10,5,2,1].find(m=>m*k<=Math.min(105,w*.29))??1
+  return {metres,pixels:metres*k}
+}
+export function legend(c:Ctx,h:number,bar:ReturnType<typeof scaleBar>,north:number,cx:number){
+  const {metres,pixels}=bar,cy=h-47
+  c.fillStyle=paper;c.fillRect(17,h-19,pixels,2);c.fillRect(17,h-24,2,7);c.fillRect(16+pixels,h-24,2,7)
+  label(c,metres+' m',18+pixels/2,h-34,paper,11)
+  c.save();c.translate(cx,cy);c.rotate(north)
   c.fillStyle=yellow;line(c,[[0,-16],[6,4],[0,0],[-6,4]],true);c.fill();c.restore()
-  label(c,'N',w-39+Math.sin(north)*24,h-39-Math.cos(north)*24,paper,11)
+  label(c,'N',cx+Math.sin(north)*24,cy-Math.cos(north)*24,paper,11)
 }
 
-
 type Ground={x:number,z:number}
-export function routeLine(c:Ctx,pt:(p:Ground)=>Point,from:Ground,ride:Ground[],walk:Ground[],small:boolean,preview:boolean){
+export function routeLine(c:Ctx,pt:(p:Ground)=>Point,from:Ground,ride:Ground[],walk:Ground[],small:boolean,preview:boolean,walkLabel='下车步行'){
   if(ride.length<2&&walk.length<2)return
   c.save()
   c.lineJoin=c.lineCap='round'
@@ -64,7 +75,7 @@ export function routeLine(c:Ctx,pt:(p:Ground)=>Point,from:Ground,ride:Ground[],w
     c.setLineDash([2.4,3.3]);c.strokeStyle=lime;c.lineWidth=3.3;c.stroke();c.setLineDash([])
     const [x,z]=pt(walk[0])
     marker(c,x,z,small?4:6.6,lime,ink,2)
-    if(!small)label(c,'下车步行',x,z-18,'#93f9d5',12)
+    if(!small)label(c,walkLabel,x,z-18,'#93f9d5',12)
     marker(c,...pt(walk[walk.length-1]),small?3:5.3,lime,ink,2)
   }
   c.restore()

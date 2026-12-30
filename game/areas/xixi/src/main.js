@@ -3,11 +3,10 @@ import { campus, nearbyStop } from './locations.js'
 import { branchTraffic, campusWalks } from './routes.js'
 import { furnish as furnishedRoom } from './furniture.js'
 import { createPassport } from './gameRules.js'
-import { cover, playPoem as play, saveCard } from './games.js'
+import { journal, playPoem as play } from './games.js'
 
 playCampus({
   campus, nearbyStop, branchTraffic, campusWalks, furnishedRoom,
-  anchors: { gate: 0, light: 1, library: 9 },
-  activity: { createPassport, cover, play, saveCard, poem: true },
+  activity: { createPassport, journal, play },
   mapData: import.meta.env.DEV ? '/areas/xixi/src/xixi.json' : '../xixi-osm-odbl.json',
 })

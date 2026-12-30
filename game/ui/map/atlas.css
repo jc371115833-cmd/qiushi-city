@@ -49,7 +49,7 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-#atlas button:focus-visible, #atlas a:focus-visible { outline: var(--qs-focus); outline-offset: -2px }
+#atlas :is(button,a,#big-map):focus-visible { outline: var(--qs-focus); outline-offset: -2px }
 #atlas svg { flex-shrink: 0 }
 #atlas .atlas-head {
   flex: none;
@@ -217,7 +217,9 @@
   left: 14px;
   border-radius: 8px;
   display: flex;
-  gap: 13px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 82px);
+  gap: 5px 13px;
   padding: 7px 11px;
   background: #091e29dd;
   font-size: 12px;
@@ -225,6 +227,16 @@
 }
 #atlas #legend>span { display: flex; align-items: center; gap: 5px }
 #atlas #legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot) }
+#atlas #legend [data-symbol=player] i {
+  width: 12px;
+  height: 14px;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+#atlas #legend [data-symbol=goal] i { box-shadow: 0 0 0 1px var(--qs-yellow), inset 0 0 0 2px var(--qs-yellow); background: #fff4be }
+#atlas #legend [data-symbol=fleet] i { border-radius: 0 }
+#atlas:not([data-section=building]) #legend [data-symbol=building],
+#atlas[data-section=building] #legend [data-symbol=fleet],
+#atlas:not([data-section=landmark]) #legend :is([data-symbol=landmark],[data-symbol=extra]) { display: none }
 #atlas .map-note {
   position: absolute;
   bottom: 2px;
@@ -251,8 +263,8 @@
   #atlas .atlas-side { width: 232px; padding: 9px; gap: 7px }
   #atlas :is(#find-area,.atlas-list) { gap: 5px }
   #atlas #find-open, #atlas .find-bar { height: 36px }
-  #atlas .find-tags { gap: 4px }
-  #atlas .find-tags button { font-size: 11px; height: 26px; padding-inline: 5px }
+  #atlas .find-tags { gap: 3px }
+  #atlas .find-tags button { font-size: 11px; height: 26px; padding-inline: 4px }
   #atlas .find-caption { font-size: 11px }
   #atlas button[data-row] { gap: 6px; padding: 6px 4px }
   #atlas [data-row] b { font-size: 13px }
@@ -272,7 +284,7 @@
   #atlas .map-note span { display: none }
 }
 @container atlas (max-width: 672px) {
-  #atlas #legend span:nth-child(n+4) { display: none }
+  #atlas #legend [data-symbol=extra] { display: none }
   #atlas .atlas-head strong { display: none }
   #atlas .tabs { margin: 0; flex: 1 }
   #atlas .tabs button { flex: 1; padding-inline: 4px; gap: 5px }

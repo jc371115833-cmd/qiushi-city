@@ -154,6 +154,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     await tap('#missionHub')
     await tap('#missionAbort')
   }
+  await tap('#hudMore')
   await tap('#personal')
   await page.locator('#start[open]').waitFor()
   await snapshot('choice')
@@ -192,6 +193,7 @@ export async function testRelease({browser,hosted,analytics,data}){
       await tap('#begin')
       await page.locator('#place').filter({hasText:name}).waitFor()
       await report
+      await tap('#hudMore')
       await tap('#personal')
       await page.locator('#start[open]').waitFor()
       const visits=events.filter(e=>e.event==='place'&&[15,16].includes(e.place))
@@ -206,6 +208,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     await tap('#begin')
     const next=(await renewed).postDataJSON()
     for(const id of ['play','visitor','page'])assert.notEqual(next[id],first[id])
+    await tap('#hudMore')
     await tap('#personal')
     await tap('#preferences [data-stats]')
     await page.locator('#preferences [data-stats]').filter({hasText:'关'}).waitFor()
@@ -215,6 +218,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   await page.locator('#wide').uncheck()
   await tap('#outfit')
   await layout(false,false)
+  await tap('#hudMore')
   await tap('#personal')
   // Model another tab updating this origin without a storage-event delay.
   const other=await context.newPage()
@@ -224,6 +228,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   await tap('#outfit')
   await page.locator('#toast').filter({hasText:'其他页面更新了存档'}).waitFor()
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3')).face),1)
+  await tap('#hudMore')
   await tap('#personal')
   await tap('[data-switch-area]')
   await tap('[data-world-area=yuquan] [data-world-anchor=gate]')
@@ -253,6 +258,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     await page.locator('#missionBoard[open] #welcome').filter({hasText:'小潮'}).waitFor()
     assert.equal(await page.locator('#missionBoard [data-mission]:enabled').count(),4)
     await page.locator('#missionBoard .close').tap()
+    await page.locator('#hudMore').tap()
     await page.locator('#personal').tap()
     await page.locator('#wide').uncheck()
     await page.locator('#outfit').tap()

@@ -73,6 +73,32 @@ async function checkEntry({browser,hosted,origin},area,offline=false){
   console.log('Started',offline?'offline':area.entry,area.id)
 }
 
+// The recovery view must fit without any of the site's external styles.
+// A logo with no CSS size can push Retry and all other campuses off-screen.
+async function checkRecovery({browser,hosted},area){
+  const page=await browser.newPage({viewport:{width:320,height:480},hasTouch:true,isMobile:true})
+  try{
+    await page.route('**/*',route=>route.request().resourceType()==='stylesheet'?route.abort():route.continue())
+    await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded'})
+    // An area built entirely with inline styles has no stylesheet request.
+    if(!await page.locator('link[rel="stylesheet"]').count())return
+    const error=page.locator('[data-boot].error')
+    await error.waitFor()
+    assert.match(await error.locator('[data-boot-status]').innerText(),/校园文件/)
+    const retry=error.locator('[data-boot-retry]')
+    for(const [width,height] of [[320,480],[568,320]]){
+      await page.setViewportSize({width,height})
+      await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+      assert.ok(await retry.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return r.top>=0&&r.bottom<=innerHeight&&button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),area.id+' '+width+'×'+height+' 样式缺失时应能直接重试')
+      if(catalog.areas.length>1)await error.locator('[data-destination]').first().tap({trial:true})
+    }
+    console.log('Startup without styles',area.id)
+  }finally{await page.close()}
+}
+
 const server=await serveSite(data,analytics)
 let browser
 try{
@@ -85,6 +111,7 @@ try{
   }
   if(smoke)await checkEntry(session,portable.areas[0],true)
   for(const area of catalog.areas){
+    await checkRecovery(session,area)
     const url=new URL('../'+area.dir+'/tools/release.mjs',import.meta.url)
     if(smoke||!existsSync(url)){
       await checkEntry(session,area)

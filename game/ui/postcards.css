@@ -54,7 +54,6 @@
 .qs-world .qw-post-goal strong{color:var(--qw-gold);font-size:1.08em}
 .qs-world .qw-post-goal p{margin-top:3px;min-height:3.1em}
 .qs-world .qw-post-goal button{margin-top:9px}
-.qs-world [data-world-area=haining] .qw-campus-art{color:#b6dfae}
 @container world (height < 560px) or (width < 710px){
   .qs-world .qw-post{grid-template-columns:minmax(0,1fr) minmax(191px,1fr);gap:12px}
   .qs-world .qw-postcard{padding:10px 12px}

@@ -19,7 +19,8 @@ export function destinations(links:Link[],offline=false){
   }
   return cards.map(card=>{
     const target=routes.get(card.id)
-    const state=target?'open':offline&&['xixi','zhoushan','huajiachi','zhijiang','yiwu','haining'].includes(card.id)?'web':'planned'
+    // The portable bundle cannot know which campuses a web host publishes.
+    const state=target?'open':offline?'offline':'planned'
     return {...card,name:target?.name??card.name,href:target?.href,state}
   })
 }

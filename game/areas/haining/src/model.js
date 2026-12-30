@@ -230,13 +230,13 @@ export function buildCampus() {
     )
     if (kind === 2)
       for (let i = -1; i < 2; i++) box(x + w * i * 0.24, z, w * 0.16, l * 0.46, h + 0.4, 0.52, 0x657078)
-    for (let a of [0, 1])
-      for (let s of [-1, 1]) {
-        let L = a ? l : w,
+    for (const a of [0, 1])
+      for (const s of [-1, 1]) {
+        const L = a ? l : w,
           n = Math.max(2, Math.round(L / 1.8)),
           step = L / n
-        function wall(u, y, b, H, t, k, m) {
-          let X = x + (a ? s * (w / 2 + t) : u),
+        const wall = (u, y, b, H, t, k, m) => {
+          const X = x + (a ? s * (w / 2 + t) : u),
             Z = z + (a ? u : s * (l / 2 + t))
           face = a ? -s : s
           if (a) q([X, y, Z - b / 2], [X, y, Z + b / 2], [X, y + H, Z + b / 2], [X, y + H, Z - b / 2], k, m)

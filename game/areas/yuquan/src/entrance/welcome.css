@@ -73,7 +73,7 @@ html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!importan
 #welcome .q-open a:nth-child(3) img{object-position:24% 50%}
 #welcome .q-open b{font:800 19px QRace,sans-serif;background:#112d32ba;backdrop-filter:blur(9px);padding:6px 10px;border-radius:8px;letter-spacing:.04em}
 #welcome .q-open h2{font-size:clamp(23px,2vw,33px);line-height:1.4;margin:4px 0 7px}
-#welcome .q-open small,.q-preview-name{font:800 14px QRace,sans-serif;color:#ffe68f;letter-spacing:.2em}
+#welcome .q-open small{font:800 14px QRace,sans-serif;color:#ffe68f;letter-spacing:.2em}
 #welcome .q-open span{font-size:clamp(12px,.99vw,16px);font-weight:450;color:#f0f5ee}
 #welcome .q-open svg{position:absolute;top:24px;right:20px;border-radius:100%;width:34px;height:34px;background:#ffffffe6;color:#14352f;padding:8px;transform:rotate(-40deg)}
 #welcome .q-open a:hover img{transform:scale(1.06)}
@@ -88,7 +88,7 @@ html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!importan
 #welcome .q-note{margin-top:24px;gap:7px}
 #welcome .q-title{display:flex;align-items:center;gap:15px;font-size:16px;margin-bottom:18px}
 #welcome .q-title :is(h1,h2){font-size:clamp(23px,2vw,33px);margin-right:auto}
-#welcome .q-title button,#welcome .q-plain{color:var(--jade);font-size:14px}
+#welcome .q-title button{color:var(--jade);font-size:14px}
 #q-options{color:var(--ink);border:0;background:#f8f9f4;border-radius:22px;padding:30px;width:min(470px,92vw);max-height:92dvh;box-shadow:0 20px 100px #072b3138}
 #q-options::backdrop{background:#1023289c;backdrop-filter:blur(7px)}
 #q-options .q-title{margin:0}

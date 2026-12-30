@@ -50,7 +50,6 @@
   #hud.driver-view{--radar:clamp(132px,18cqh,175px)}
 }
 #hud.driver-view #drive{display:none}
-#hud.first-person #touch-bar [data-act=perspective]{background:var(--sun);color:#132733;border-color:var(--sun)}
 
 @container (max-width:610px) and (orientation:landscape){
   #locality{left:calc(50% - 34px);top:var(--safe-t);max-width:19cqw;overflow:hidden}

@@ -4,13 +4,13 @@ import * as T from 'three'
 import { buildCampus, archCentres, metres } from '../src/model.js'
 import { bridgeHeight, lakeFinish } from '../src/bridge.js'
 import { buildGround } from '../src/ground.js'
-import { places, byId, findPlaces, distance } from '../src/places.js'
+import { places, byId, distance } from '../src/places.js'
 import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
 import { stands, walks, fleet, localPoint } from '../src/streets.js'
 import { visitor } from '../src/player.js'
-import { directoryRows, journey, waypoint, photoStops, position } from '../src/navigation.js'
+import { directoryRows, groups, searchStops, journey, waypoint, photoStops, position } from '../src/navigation.js'
 import { lengthOf } from '../../../gameplay/navigation/guidance.ts'
-import { matches } from '../../../ui/map/directory.ts'
+import { campusInfo, campusName, landingIndex } from '../../../gameplay/campuses.ts'
 import { frameCamera } from '../../../engine/camera/roaming.ts'
 import { incline, walkStep } from '../../../engine/physics/walking.ts'
 import { SIM_STEP } from '../../../engine/timing.ts'
@@ -27,12 +27,6 @@ test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均�
     const aim = { x: p.x - 3 * Math.sin(p.yaw), z: p.z + 3 * Math.cos(p.yaw), y: eye.y + 0.77 }
     assert.equal(ground.tether(eye, aim), 1, p.name)
   }
-  assert.deepEqual(findPlaces('#04'), [byId('college')])
-  assert.deepEqual(findPlaces('浙江大学伊利诺伊'), [byId('zjui')])
-  assert.deepEqual(findPlaces('浙大爱丁堡'), [byId('zje')])
-  assert.deepEqual(findPlaces('15'), [byId('guantong')])
-  assert.deepEqual(findPlaces('qiUzHen'), [byId('lakeside')])
-  assert.deepEqual(findPlaces('not a campus'), [])
 })
 
 test('启尔桥十五孔，桥面抬升，栏杆、湖面、钟楼和长椅挡住穿越', () => {
@@ -183,6 +177,21 @@ test('步行人群沿可通行线路往返，单车各有真实下车点', () =>
   assert.ok(cycles.exit(first))
 })
 
+test('海宁旅行登记与站号、可通行落点及照片短名一致', () => {
+  const { anchors, city, vehicles } = campusInfo('haining')
+  assert.equal(city, '嘉兴')
+  assert.equal(campusName('haining'), '海宁')
+  assert.deepEqual(vehicles, ['bike'])
+  assert.deepEqual(anchors.map(a => a.id), ['gate', 'bridge', 'clock', 'college'])
+  for (const anchor of anchors) {
+    const place = places[landingIndex('haining', anchor.id)]
+    assert.equal(place.id, anchor.id)
+    assert.equal(place.name, anchor.name)
+    assert.ok(ground.can(place.x, place.z))
+  }
+  assert.equal(landingIndex('haining', 'unknown'), 0)
+})
+
 test('共用目录的楼宇、地名别称和可快旅单车都落在室外可通行点', () => {
   const player = visitor(new T.Scene(), { colliders: [] }, ground, { root: new T.Group() },
     { ride() {} }, route, () => {}, () => {})
@@ -192,7 +201,21 @@ test('共用目录的楼宇、地名别称和可快旅单车都落在室外可�
   assert.equal(rows.landmark.length, 17)
   assert.equal(rows.fleet.length, 10)
   assert.ok(rows.fleet.every((row) => row.status === '单车'))
-  assert.deepEqual(rows['全部'].filter((r) => matches(r, "Qi'er")).map((r) => r.site.id), ['bridge'])
+  const find = (query, group = '全部') => searchStops(rows, query, group, position(player))
+  assert.deepEqual(find(''), rows['全部'])
+  for (const [query, id] of [['#04', 'college'], ['浙江大学伊利诺伊', 'zjui'], ['浙大爱丁堡', 'zje'],
+    ['15', 'guantong'], ['qiUzHen', 'lakeside']]) {
+    assert.deepEqual(find(query).map(r => r.site.id), [id])
+  }
+  assert.deepEqual(find('not a campus'), [])
+  for (const group of groups) assert.ok(find('', group).length, group)
+  for (const query of ["Qi'er", '#02', '2']) {
+    assert.deepEqual(find(query).map(r => r.site.id), ['bridge'])
+  }
+  assert.deepEqual(find('十五孔').map(r => r.site.id), ['bridge', 'lakeside'])
+  assert.equal(find('#02', '楼宇').length, 0)
+  assert.equal(find('bike').length, 10)
+  assert.equal(find('自行车', '单车').length, 10)
   assert.deepEqual(rows['灯影'].map((r) => r.site.id), ['bridge', 'clock', 'college', 'lakeside'])
   assert.ok(rows.landmark[1].seen)
   assert.match(rows.landmark[1].hint, /已点亮/)

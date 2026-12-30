@@ -38,7 +38,7 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
     await page.screenshot({path:'artifacts/'+name+'.jpg',type:'jpeg',quality:94})
   }
   const tap=async name=>{
-    const btn=page.locator('[data-act="'+name+'"]:visible').first()
+    const btn=page.locator('[data-act="'+name+'"]:visible, #hud:not([inert]) [data-hud-action="'+name+'"]:visible').first()
     if(touch)await btn.tap()
     else await clickHud(btn)
   }

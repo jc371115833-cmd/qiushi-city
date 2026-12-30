@@ -11,7 +11,7 @@ export function buildingRows(entries,buildings) {
   const footprint = buildings.filter(b=>!b.kind)
   return [...entries,...footprint].map((site,index)=>({
     section:'building', index, at:site, symbol:'gate', reference:!site.kind,
-    number:number(site.id), prefix:'#',
+    number:number(site.id), prefix:'#', topicName:site.name,
     get name() { return objectName(site) },
     get caption() { return this.prefix+this.number+' '+this.name },
     get hint() {

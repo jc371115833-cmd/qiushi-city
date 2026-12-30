@@ -10,6 +10,8 @@
       // A hidden modal still makes the rest of the document inert.
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close()
       document.documentElement.classList.add('failed')
+      // A lost WebGL context can leave the cursor locked to the hidden canvas.
+      if (document.pointerLockElement) document.exitPointerLock()
       box.hidden = false
       box.classList.remove('done')
       box.classList.add('error')
@@ -35,7 +37,7 @@
     if (!event.target || !event.target.matches || !event.target.matches('script[type="module"],link[rel="stylesheet"]')) return
     fail(location.protocol === 'file:'
       ? '请打开「求是之城-双击游玩.html」。网页版需要通过网页服务器访问。'
-      : '游戏文件未能载入。请刷新重试，或请站点管理员检查 assets 目录与文件类型。')
+      : '校园文件未能载入。请检查网络后重新载入，或用系统浏览器打开。')
   }, true)
   // Keep Enter/Space on the recovery controls out of the game's shortcut handlers.
   document.addEventListener('keydown', event => {

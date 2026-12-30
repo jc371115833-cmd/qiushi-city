@@ -111,16 +111,26 @@ function skyline(scene, campus) {
   scene.add(city, volume, tops, crowns)
 }
 
-export function branchGrounds(scene, kit, campus, entries, routes) {
+function stillWater(scene, kit, shores) {
+  return createWater(scene, kit, shores[0], {
+    shores,
+    elevation: 0.012,
+    close: ({ x, y, z }) => y < 90 && shores.some((ring) => edgeDistance(x, z, ring) < 108),
+  })
+}
+
+// One geometric surface index for walking, vehicles and rendered paving.
+// Area details are inserted before random planting, keeping placement deterministic.
+export function branchGrounds(scene, kit, campus, entries, routes, layout = campus.garden) {
   const { data, frame, clearings, stops } = campus
-  const xixi = campus.id === 'xixi'
+  const approaches = data.approaches ?? []
   const surfaces = makeSurfaceIndex(() => 0)
-  const rand = random(xixi ? 409 : 814)
-  const flat = (color, map = null) => new T.MeshLambertMaterial({ color, map, side: T.DoubleSide })
+  const rand = random(layout.seed)
+  const flat = (color, map = null) => new T.MeshLambertMaterial({ color, map, side: layout.side ?? T.DoubleSide })
   const lawn = flat(new T.Color(0.6, 1, 0.42), texture('leafy_grass', 5.7))
   const walk = flat(new T.Color(1.73, 1.73, 1.59), texture('pavement_01', 3.2))
   const asphalt = flat(0x86888a, texture('asphalt_04', 6.2))
-  roadSurfaces(kit, walk, asphalt)
+  if (layout.wetRoads !== false) roadSurfaces(kit, walk, asphalt)
   const curb = flat(0xb6b4a9),
     paint = flat(0xeae9da)
   function slab(g, mat, record = true) {
@@ -141,9 +151,17 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
   }
   plane(0, 0, 4200, 4200, -0.008, lawn, 0, false)
   skyline(scene, campus)
-  for (const { points } of data.parking) {
+  layout.hills?.(kit)
+  const paving = [...data.parking, ...approaches]
+  for (const { points } of paving) {
     const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
     slab(new T.ShapeGeometry(shape).rotateX(-PI / 2).translate(0, 0.018, 0), walk)
+  }
+  for (const { x, z, w, d, angle } of approaches) {
+    for (const side of sides) {
+      const [a, b] = local(x, z, angle, side * (w / 2 - 0.34), 0)
+      plane(a, b, 0.19, d, 0.0205, curb, angle, false)
+    }
   }
   for (const { x, z, rot } of entries) {
     const [a, b] = local(x, z, rot, 0, 3.5)
@@ -174,6 +192,17 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
         .rotateY(site.angle)
         .translate(site.x, 0.06, site.z),
     )
+  }
+  const courts = data.buildings.filter((b) => b.court)
+  for (const b of courts) {
+    const { wing, recess } = b.court
+    const [x, z] = local(b.x, b.z, b.angle, 0, (b.d - recess) / 2)
+    const width = b.w - 2 * wing
+    plane(x, z, width, recess, 0.02, walk, b.angle)
+    for (const side of sides) {
+      const [a, c] = local(x, z, b.angle, side * width * 0.263, 0)
+      plane(a, c, width * 0.26, recess - 11, 0.034, lawn, b.angle)
+    }
   }
   const segments = []
   for (const r of data.roads) {
@@ -207,14 +236,11 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
       }
     }
   }
+  if (layout.promenade) {
+    slab(layout.promenade(data), new T.MeshLambertMaterial({ map: walk.map, vertexColors: true }))
+  }
   const shores = data.water.map((w) => w.points)
-  const water =
-    shores.length &&
-    createWater(scene, kit, shores[0], {
-      shores,
-      elevation: 0.012,
-      close: ({ x, y, z }) => y < 90 && shores.some((ring) => edgeDistance(x, z, ring) < 108),
-    })
+  const water = shores.length && (layout.lake ?? stillWater)(scene, kit, shores)
 
   const garden = createLandscape(scene, 9143)
   const reserved = [
@@ -223,9 +249,13 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
     ...routes.parking.map(([, , , x, z]) => [x, z, 4.8]),
     ...routes.bikes.map(([, x, z]) => [x, z, 3]),
   ]
-  const solid = [...data.buildings, ...data.sports, ...data.parking]
+  const solid = [...data.buildings, ...data.sports, ...paving]
   // Keep trees clear of junctions, entrances, destination cameras and paths.
   function open(x, z, space = 2.2) {
+    if (courts.some((b) => {
+      const radius = Math.max(b.w, b.d) * 0.5
+      return Math.abs(x - b.x) <= radius && Math.abs(z - b.z) <= radius
+    })) return false
     if (campus.wet(x, z) || reserved.some(([u, v, r]) => (x - u) ** 2 + (z - v) ** 2 < r * r)) return false
     for (const b of solid) {
       if (Math.abs(b.x - x) + Math.abs(b.z - z) > b.w + b.d + space * 2) continue
@@ -250,6 +280,7 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
     })
     reserved.push([x, z, 4.8])
   }
+  layout.plantBeds?.(kit, garden, tree, courts)
   for (const { at, length, w, rot, main, paved } of segments) {
     for (const side of sides) {
       const offset = side * (w / 2 + (paved ? 1.75 : 2.5))
@@ -258,7 +289,7 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
         if (!open(x, z)) continue
         const kind = shores.some((ring) => edgeDistance(x, z, ring) < 12)
           ? 'willow'
-          : rand() < (xixi ? 0.17 : 0.06)
+          : rand() < layout.autumn
             ? 'autumn'
             : 'camphor'
         tree(x, z, (main ? 8.2 : 6.3) + rand() * 3.8, kind)
@@ -287,7 +318,7 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
       }
     }
   }
-  for (let i = 0; i < (xixi ? 1700 : 2700); i++) {
+  for (let i = 0; i < layout.attempts; i++) {
     const x = frame.left + rand() * (frame.right - frame.left)
     const z = frame.top + rand() * (frame.bottom - frame.top)
     if (!inside(x, z, data.boundary) || !open(x, z, 3.1)) continue

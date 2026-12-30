@@ -50,15 +50,14 @@
   position: relative;
   color: var(--qs-paper);
   height: 100%;
-  width: 31px;
+  width: 36px;
   margin-left: -8px;
   border-radius: 19px 3px 3px 19px;
 }
 #time span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-#time + #clock { margin-left: -11px }
+#time + #clock { margin-left: calc(-1 * var(--clock-gap)) }
 #time i svg { width: 16px; height: 16px }
 #time:hover { color: var(--qs-yellow) }
-#modes { display: flex; gap: var(--tool-gap) }
 #osm, [data-map-credit] {
   position: absolute;
   bottom: -14px;
@@ -162,13 +161,6 @@
 .touch #brake svg { width: 20px; height: 20px }
 #prompt .gesture, .touch #prompt.tip .prompt-card:not(.gesture) { display: none }
 .touch #prompt.tip .gesture { display: flex }
-@container (max-width: 860px) {
-  /* On compact screens show the next view, cycling in keyboard order.
-     All three real buttons still use the shared view action handlers. */
-  #modes:has([data-mode="0"][aria-pressed="true"]) button:not([data-mode="1"]),
-  #modes:has([data-mode="1"][aria-pressed="true"]) button:not([data-mode="2"]),
-  #modes:has([data-mode="2"][aria-pressed="true"]) button:not([data-mode="0"]) { display: none }
-}
 @container (max-height: 596px) and (orientation: landscape) {
   #hostPin { font-size: 11px }
   .touch #social { bottom: calc(var(--safe-b) + var(--t) * 2.56) }
@@ -182,7 +174,6 @@
 }
 @container (max-width: 360px) {
   #hostPin { padding-right: 6px; font-size: 10px }
-  #hud[data-roaming] { --tool-size: 34px; --tool-gap: 5px }
 }
 @container (max-width: 610px) and (orientation: landscape) {
   .touch #hostPin { font-size: 0; padding: 4px; border-radius: 50%; gap: 0 }
@@ -200,14 +191,13 @@
   transform: none;
 }
 
-/* On a bicycle the sprint, brake and dismount buttons occupy the same
-   thumb arc as their counterparts in the campus with the full garage. */
-.touch #hud.riding-bike #run { bottom: calc(var(--t) * 1.27) }
-.touch #hud.riding-bike #indoor {
+/* Cars and bikes share the same exit button next to the brake. The
+   longer kayak action keeps its own row and explains the trip to shore. */
+.touch #hud.driving:not(.paddling) #indoor {
   right: calc(var(--safe-r) + var(--t) * 2.49);
   bottom: calc(var(--safe-b) + var(--t) * .087);
 }
-.touch #hud.riding-bike #action {
+.touch #hud.driving:not(.paddling) #action {
   width: var(--t);
   height: var(--t);
   padding: 0;
@@ -222,5 +212,5 @@
 }
 @container (max-width: 510px) and (orientation: landscape) {
   .touch #hud.riding-bike .gauge .fuel { width: 65px; gap: 2px }
-  .touch #hud.riding-bike .gauge { padding-inline: 8px }
+  .touch #hud.driving .gauge { padding-inline: 8px }
 }

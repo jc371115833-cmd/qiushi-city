@@ -17,7 +17,7 @@ function surfaces() {
       g.fillRect(rnd() * w, rnd() * h, rnd() * 3, 1.8)
     }
   })
-  const wood = canvasMap(512, 512, (g, w, h) => {
+  const wood = canvasMap(512, 512, (g) => {
     for (let j = 0; j < 16; j++) {
       const t = 138 + Math.round(rnd() * 46)
       g.fillStyle = 'rgb(' + t + ',' + (t - 44) + ',' + (t - 81) + ')'

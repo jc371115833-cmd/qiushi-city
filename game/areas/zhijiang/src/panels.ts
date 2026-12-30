@@ -1,5 +1,5 @@
 import {gameKey} from '../../../platform/gameKeys'
-import {keyAction,keyLabel,skipShortcut} from '../../../engine/controls'
+import {getControlScheme,keyAction,keyLabel,skipShortcut} from '../../../engine/controls'
 import type {Game} from './game'
 import {byId,nearConsole,places,type Place} from './campus'
 import {guideIntro,guideControls,guideTable} from '../../../ui/guide'
@@ -27,7 +27,7 @@ type Events=Pick<Awaited<ReturnType<typeof createView>>,'speak'|'expose'>&{
   openTravel:()=>void,openJournal:()=>void,ride:(i:number)=>void,observe:()=>void,pause:()=>void,travel:(place:Place,toDoor?:boolean)=>void,save:()=>void,notify:(s:string)=>void,
   start:()=>void,abandon:()=>void,startRace:()=>void,stopRace:()=>void,
   card:()=>void,ring:()=>void,shot:(hit:boolean)=>void,quality:()=>boolean,
-  photograph:(s:Subject)=>void,tour:()=>void,bookmark:(key:'k'|'r')=>void,
+  photograph:(s:Subject)=>void,tour:()=>void,bookmark:(key:'k'|'recall')=>void,
   muted:()=>boolean,toggleSound:()=>void,watch:()=>void,sail:(span:number)=>void
 }
 
@@ -67,18 +67,22 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
   const leaves=leafBook(panel,game,{show,close,journal,map:locationMenu,save:events.save,travel:events.travel,download})
   const paper=newsroom(panel,game,{...events,show,close,journal,map:locationMenu,download})
   function guide(){
+    const legacy=getControlScheme()==='legacy'
+    const qualityText=()=>low?'恢复标准画质':'切换轻量画质'
+    const soundText=()=>events.muted()?'打开钟声':'关闭钟声'
     show('之江操作指南',`
-      ${guideIntro('漫游月轮山','沿红砖楼群走上中心草坪，或穿过月轮桥廊，到望江台试航。触屏用左手摇杆移动，右手拖动画面。')}
+      ${guideIntro('漫游月轮山','从慎思堂出发，为三只旧表校时，或穿过月轮桥廊，到望江台试航。触屏用左手摇杆移动，右手拖动画面。','h3')}
       <div class="guide key-list">${guideTable([
         ['山路漫游',['WASD / 方向键','步行或驾驶，Shift 加速'],['鼠标','移动环视，按住 Alt 点按钮，反引号切换锁定。解锁后拖动或单击恢复锁定'],['滚轮 / 双指','调整镜头距离'],['数字 0','上下车'],['空格','步行时跳跃，骑行或驾驶时按住刹车，自动观光时停车或继续'],
           [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车，单车遇阶梯请绕行或下车'],
-          [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 俯瞰'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
+          [keyLabel('perspective'),'切换镜头，1 跟随、2 第一人称、3 航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],
         ['骑行与观光',['W / S','前进或倒车，下坡时松开按键仍会滑行'],['A / D','转向，骑行时避开台阶'],
           ['Shift','加速，触屏长按「加速」或「刹车」'],['观光车','自动从正门开往情人桥，用 WASD 或摇杆接管驾驶']],
         guideControls('找单车或乘坐正门至情人桥的观光车'),
         ['导览与存点',['M','按主题查看下一站，图中曲线为沿途地势'],
           ['G','走到室内活动点'],['L','在访客中心和学生活动中心换层'],
-          [keyLabel('pin'),'室外步行时记下位置和视角'],[keyLabel('reset'),'返回个人存点，不改变本校起点']],
+          [keyLabel('pin'),'室外步行时记下位置和视角'],[legacy?'脱困':'R','就近复位，骑行计时继续'],
+          ['回存点',legacy?'R 返回个人存点':'Shift+R 返回个人存点'],['本校起点','打开更多操作选择起点，取消后继续当前游戏']],
         ['钱塘巡桥',['E','在望江台开始，航行中暂停取景'],['W / S','前进或倒车，按住空格制动'],['A / D','转舵，G 切换航向辅助'],
           ['P','拍摄江景，Esc 结束试航']],
         ['旅行与履历',['Y','跨校旅行，选择校区与到达地点'],['Esc','暂停、查看履历或关闭面板'],[keyLabel('garage'),'打开车库']],
@@ -87,13 +91,14 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
           ['印书票','到四号楼借一对图版，去五号楼套印两道颜色'],
           ['放映会','收集素材后到小礼堂放映，空格暂停，方向键切镜，P 存剧照，Esc 退出']],
       ])}</div>
-      <button id="quality">${low?'恢复标准画质':'切换轻量画质'}</button>
-      <button id="sound">${events.muted()?'打开钟声':'关闭钟声'}</button>
+      <button id="quality">${qualityText()}</button>
+      <button id="sound">${soundText()}</button>
       <p class="fine">地理数据 © OpenStreetMap contributors，改编数据遵循 ODbL 1.0。楼体、坡度与开放范围经过游戏调整，请勿用于现实导航。</p>
       <button id="data">下载之江地图数据</button><button id="notice">制作与许可</button>
-    `,'field-guide')
-    get('quality').onclick=()=>{low=events.quality();guide()}
-    get('sound').onclick=()=>{events.toggleSound();guide()}
+    `,'campus-guide')
+    const quality=get('quality'),sound=get('sound')
+    quality.onclick=()=>{low=events.quality();quality.textContent=qualityText()}
+    sound.onclick=()=>{events.toggleSound();sound.textContent=soundText()}
     get('notice').onclick=()=>{
       show('制作与许可','<pre></pre><button id="toGuide">返回指南</button>')
       panel.querySelector('pre')!.textContent=import.meta.env.QIUSHI_NOTICE

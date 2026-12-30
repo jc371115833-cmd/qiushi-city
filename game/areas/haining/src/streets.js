@@ -53,9 +53,9 @@ export function streets(scene, walker, kit, ground) {
   const paths = walks.map(([speed, ...list]) => ({
     speed, points: list.map(([x, z]) => [x * metres, z * metres]),
   }))
-  const social = createPedestrians(scene, walker, kit.colliders, floor, [], {
+  const social = createPedestrians(scene, walker, kit.colliders, floor, {
+    hostName: '灯影社志愿者',
     paths, host: [309.2 * metres, 540 * metres, -0.4], permitted: (x, z) => ground.can(x / metres, z / metres),
   })
-  social.volunteer.name = '灯影社志愿者'
   return { cycles, social, floor }
 }

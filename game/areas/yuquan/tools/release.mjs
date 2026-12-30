@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readdir,readFile} from 'node:fs/promises'
 import {live} from './live.mjs'
+import {expectMouse} from '../../../tests/mouse.mjs'
 
 export async function testRelease({browser,catalog,hosted,offlineUrl,origin,analytics,collected,data,offlineNotice,webNotice}){
   const database=JSON.parse(new TextDecoder().decode(data['yuquan-osm-odbl.json']))
@@ -159,7 +160,21 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
   }
   // A broken upload or a disabled GPU must offer a way out of the loader.
   // Use separate contexts so expected failures never suppress gameplay errors.
-  for(const fault of ['script','stylesheet','execution','webgl','canvas']){
+  {
+    const page=await browser.newPage({viewport:{width:960,height:540}})
+    try{
+      await page.goto(hosted,{waitUntil:'domcontentloaded'})
+      await page.locator('#load.done').waitFor({state:'attached',timeout:90000})
+      await page.locator('#title [data-act=start]').click()
+      await expectMouse(page,true)
+      await page.locator('#game').evaluate(canvas=>canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true})))
+      await page.locator('#load.error').waitFor()
+      await expectMouse(page,false)
+      await page.locator('[data-boot-retry]').click({trial:true})
+      console.log('Broken scene released the cursor for recovery')
+    }finally{await page.close()}
+  }
+  for(const fault of ['script','execution','webgl','canvas']){
     const page=await browser.newPage({viewport:{width:390,height:844}})
     if(fault==='webgl'||fault==='canvas')await page.addInitScript(context=>{
       const original=HTMLCanvasElement.prototype.getContext
@@ -178,7 +193,7 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await page.goto(hosted,{waitUntil:'domcontentloaded'})
     const error=page.locator('#load.error')
     await error.waitFor({timeout:30000})
-    assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:fault==='canvas'?/内存/:fault==='execution'?/浏览器/:/assets/)
+    assert.match(await error.textContent(),fault==='webgl'?/WebGL 2/:fault==='canvas'?/内存/:fault==='execution'?/浏览器/:/校园文件/)
     const retry=error.getByRole('button',{name:'重新载入',exact:true})
     await retry.waitFor()
     assert.ok(await retry.isEnabled())

@@ -32,9 +32,3 @@ export function nearest(p) {
   return result
 }
 export const number = (place) => String(place.index + 1).padStart(2, '0')
-export function findPlaces(query) {
-  const q = query.trim().toLowerCase()
-  if (!q) return places
-  if (/^#?\d+$/.test(q)) return places.filter((p) => p.index + 1 === Number(q.replace('#', '')))
-  return places.filter((p) => (p.name + ' ' + p.aliases).toLowerCase().includes(q))
-}

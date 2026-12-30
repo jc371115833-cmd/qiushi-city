@@ -3,6 +3,7 @@ import {grove} from './grove'
 import {staff,deskStop} from './gazette'
 
 export type Point={x:number,z:number}
+export const bounds={left:-596,right:504,top:-208,bottom:264} as const
 export type Rect=Point & {w:number,d:number}
 export type Place=Point & {id:string,name:string,view:number,note:string}
 export const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v))

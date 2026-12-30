@@ -13,6 +13,8 @@ export interface MapRow{
   model?:string
   status?:string
   terms?:string
+  /** Canonical label for topic matching when the visible name is translated. */
+  topicName?:string
   seen?:boolean
   distance?:number
   objective?:boolean
@@ -42,9 +44,56 @@ const container={landmark:'places',building:'entryList',fleet:'fleet'}
 const byId=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const escapeText=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fold=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[\s·\-，.、]+/gu,'')
-export function matches(row:MapRow,text:string){
-  const haystack=fold([row.name,row.hint,row.terms].join(' '))
-  return text.trim().split(/\s+/).every(term=>haystack.includes(fold(term)))
+function score(row:MapRow,words:string[]){
+  const name=fold(row.name),terms=fold(row.terms??''),status=fold([row.hint,row.status,row.model].join(' '))
+  let rank=0
+  for(const word of words){
+    const n=name===word?10:name.startsWith(word)?8:name.includes(word)?7:
+      terms.includes(word)?6:status.includes(word)?3:0
+    if(!n)return -1
+    rank+=n
+  }
+  return rank
+}
+const tokens=(text:string)=>text.trim().split(/\s+/).map(fold).filter(Boolean)
+export function matches(row:MapRow,text:string){return score(row,tokens(text))>=0}
+
+// Preserve recommendation and spawn order in the unfiltered directory.
+// Explicit searches promote the exact name, then prefer nearby matches.
+export function searchRows(rows:MapRow[],query:string,position:Position,matchesEntry?:DirectorySource['matchesEntry']){
+  const words=tokens(query)
+  function rank(row:MapRow){
+    const value=score(row,words)
+    if(row.section!=='building'||!matchesEntry)return value
+    // Campus building numbers and aliases can refer to a different
+    // place than the same number in the landmark index.
+    return matchesEntry(row,query)?Math.max(value,0):-1
+  }
+  return rows.map(row=>({row,score:rank(row),distance:row.distance??
+    Math.hypot(position.x-row.at.x,position.z-row.at.z)})).filter(r=>r.score>=0)
+    .sort((a,b)=>b.score-a.score||a.distance-b.distance).map(r=>r.row)
+}
+
+export function vehicleTerms(cycle:boolean,model?:string,aliases?:string){
+  return [aliases??(cycle?'单车 自行车 骑行 bike cycle bicycle':'汽车 轿车 car'),'载具 找车 vehicle',model].join(' ')
+}
+
+const topics=[
+  ['校门',/门岗|大门|[东西南北正侧]门|校门/],
+  ['吃喝',/食堂|餐厅|餐饮|茶饮|咖啡|知味馆|饭店|美食/],
+  ['服务',/医院|医务|超市|快递|驿站|市场|停车场|商店|银行/],
+  ['教学',/教学|学院|书院|实验|图书|自习|研究|学系/],
+  ['宿舍',/宿舍|公寓/],
+  ['运动',/篮球|运动|体育|网球|游泳|排球|足球|皮划艇|操场/],
+] as const
+export function searchTopics(rows:MapRow[]){
+  const topicsFor=new Map<string,MapRow[]>()
+  for(const [topic,pattern] of topics){
+    const group=rows.filter(row=>pattern.test(row.topicName??row.name))
+    if(!group.length)continue
+    topicsFor.set(topic,group)
+  }
+  return topicsFor
 }
 
 export class MapDirectory{
@@ -115,6 +164,7 @@ export class MapDirectory{
   reset(section:Section='landmark'){
     this.hide(true)
     this.section=section
+    this.atlas.dataset.section=section
     for(const key of sections){
       byId(key+'Tab').setAttribute('aria-pressed',String(key===section))
       byId(panel[key]).hidden=key!==section
@@ -139,7 +189,10 @@ export class MapDirectory{
     const {section,source}=this
     const list=byId(container[section])
     let rows=source.list(section,this.entry.value)
-    if(section==='building'&&this.entry.value)rows=rows.filter(row=>(source.matchesEntry??matches)(row,this.entry.value))
+    if(section==='building'&&this.entry.value){
+      const match=source.matchesEntry
+      rows=match?rows.filter(row=>match(row,this.entry.value)):searchRows(rows,this.entry.value,source.position())
+    }
     const transfer=source.canTransfer?.()!==false
     list.innerHTML=rows.map((row,i)=>{
       const number=row.number?` data-number="${escapeText(row.number)}"`:''
@@ -198,7 +251,7 @@ export class MapDirectory{
     for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-kind]'))b.setAttribute('aria-pressed',String(this.filter===b.dataset.kind))
     const rows=this.results=this.source.search(this.input.value,this.filter)
     this.at=0
-    const title=this.filter==='全部'&&!this.input.value?'推荐地点':'匹配地点'
+    const title=this.filter==='全部'&&!this.input.value?'推荐地点':'匹配结果'
     byId('find-count').textContent=(this.source.translate?.(title)??title)+' · '+rows.length
     const list=byId('find-rows')
     list.innerHTML=rows.map((row,i)=>{

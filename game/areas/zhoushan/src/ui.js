@@ -10,6 +10,15 @@ const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山�
 export const islandMap = {
   name: '舟山校区',
   stops,
+  aliases: {
+    '南门广场': '正门 校门',
+    '启真塔': '灯塔 登塔 山顶',
+    '地下停车场': 'B1 地库 车库',
+    '皮划艇码头': '划艇 湖上训练 水上赛道',
+    '大学精神石': '竺可桢',
+    '知味馆': '食堂 餐厅',
+    '校医院': '医务楼',
+  },
   frame: islandFrame,
   network: createIslandNetwork,
   pinHeight: islandPinHeight,

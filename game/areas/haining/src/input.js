@@ -1,7 +1,7 @@
 import { gameKey, focusGame } from '../../../platform/gameKeys.ts'
 import { heldButton, scenePointers } from '../../../engine/controls/pointer.ts'
 import { roamingControls } from '../../../engine/controls/roaming.ts'
-import { skipShortcut, moveAxes } from '../../../engine/controls.ts'
+import { getControlScheme, keyAction, skipShortcut, moveAxes } from '../../../engine/controls.ts'
 import { clearOnTurn } from '../../../ui/rotation'
 import { $, notify } from './hud.js'
 
@@ -38,14 +38,18 @@ export function controls(player, active, title, act, sensitivity, prompt) {
   })
   window.addEventListener('keydown', (e) => {
     if (!title() || e.repeat || skipShortcut(e) || document.querySelector('dialog[open]')) return
-    if (gameKey(e) !== 'Enter' || e.target instanceof HTMLButtonElement) return
+    const code = gameKey(e)
+    const start = ['Enter', 'NumpadEnter', 'Space'].includes(code) && !(e.target instanceof HTMLButtonElement)
+    const command = start ? 'start' : keyAction(code)
+    if (!['start', 'character', 'travel', 'how', 'weather', 'full'].includes(command)) return
     e.preventDefault()
-    act('start')
+    act(command)
   })
   clearOnTurn(clear)
   $('#jump').onclick = () => { if (active() && !player.bike) act('jump') }
   for (const root of [$('#hud'), $('#home')]) root.addEventListener('click', (e) => {
-    const command = e.target.closest('button[data-act]')?.dataset.act
+    const button = e.target.closest('button')
+    const command = button?.dataset.hudAction ?? button?.dataset.act
     if (!command || document.querySelector('dialog[open]')) return
     if (!title()) focusGame(canvas)
     act(command)
@@ -54,8 +58,9 @@ export function controls(player, active, title, act, sensitivity, prompt) {
     clear, enter: pointers.enter,
     read(dt) {
       const down = (k) => Number(keys.has(k))
-      turn(550 * dt * (down('ArrowRight') - down('ArrowLeft')), 350 * dt * (down('ArrowDown') - down('ArrowUp')))
-      const axes = moveAxes(keys, pointers.x, pointers.forward, !!player.bike && player.view !== 2, false)
+      const legacy = getControlScheme() === 'legacy'
+      if (legacy) turn(550 * dt * (down('ArrowRight') - down('ArrowLeft')), 350 * dt * (down('ArrowDown') - down('ArrowUp')))
+      const axes = moveAxes(keys, pointers.x, pointers.forward, !!player.bike && player.view !== 2, !legacy)
       axes.fast ||= sprint.pressed
       axes.brake = brake.pressed || keys.has('Space')
       axes.dragging = pointers.dragging

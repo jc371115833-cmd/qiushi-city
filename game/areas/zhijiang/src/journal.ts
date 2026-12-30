@@ -4,6 +4,7 @@ import {subjects} from './photography'
 import {restoreSketches} from './sketches'
 import {readPrints,type PlateId} from './plates'
 import {restoreClips} from './screening'
+import {flightFrame,type FlightFrame} from './flight'
 import {readVoyage,type VoyageLog} from './voyage'
 import {grove,leafRecords,type LeafId} from './grove'
 import {deskStop,readGazette,staff,type Gazette} from './gazette'
@@ -17,30 +18,34 @@ export const stations=[
 export const goalIds=[...stations.map(s=>s.id),'clock']
 export const jobs=[{id:'chime',title:'之江校时'},{id:'ascent',title:'骑上月轮山'}]
 export type View=1|2|3
-export type Bookmark={x:number,z:number,yaw:number,pitch:number,view:View}
+export type Bookmark={x:number,z:number,yaw:number,pitch:number,view:View,flight?:FlightFrame}
 export type Journal={
   anchor:string,look:number,time:number,visited:string[],next:number,complete:boolean,
   paper?:Gazette,loan?:PlateId,prints?:PlateId[],voyage?:VoyageLog,leaves?:LeafId[],
   best:number,baskets:number,sketches:string[],photos:string[],clips:string[],cover?:string,bookmark?:Bookmark
 }
-function readBookmark(p?:Bookmark){
+export function readBookmark(p?:Bookmark):Bookmark|undefined{
   if(!p||![p.x,p.z,p.yaw,p.pitch].every(Number.isFinite)||Math.abs(p.pitch)>.88||![1,2,3].includes(p.view))return
   const {x,z,yaw,pitch,view}=p
-  if(passable(x,z))return {x,z,yaw,pitch,view}
+  // Only the physical landing moves during migration. Keep a valid aerial
+  // framing independent of it, and ignore a corrupt one without losing the pin.
+  const flight=view===3?flightFrame(p.flight):undefined
+  const pose={yaw,pitch,view,...(flight?{flight}:{})}
+  if(passable(x,z))return {x,z,...pose}
   // Older saves can stand where the model-boat desk or a gallery rail is now.
   // Keep the same position along the terrace or crossing and face the same way.
   if(inBox(consoleDesk,x,z,.37)){
     const front=consoleDesk.z-consoleDesk.d/2-.42
-    if(passable(x,front))return {x,z:front,yaw,pitch,view}
+    if(passable(x,front))return {x,z:front,...pose}
   }
   if(galleryRails.some(rail=>inBox(rail,x,z,.37))&&passable(x,gallery.z))
-    return {x,z:gallery.z,yaw,pitch,view}
+    return {x,z:gallery.z,...pose}
   // A new stand may now occupy a personal pin. Move it to the visitor's
   // side without changing the saved yaw or the chosen start.
   for(const s of staff){
     if(Math.abs(x-s.x)>=s.w/2+.37||Math.abs(z-s.z)>=s.d/2+.37)continue
     const stop=deskStop(s)
-    if(passable(stop.x,stop.z))return {...stop,yaw,pitch,view}
+    if(passable(stop.x,stop.z))return {...stop,...pose}
   }
   // A previously clear spot may be inside the newly widened trunk. Move
   // only this case just outside the trunk and retain the camera pose.
@@ -49,7 +54,7 @@ function readBookmark(p?:Bookmark){
     if(distance<.64||distance>t.width/2+.37)continue
     const k=(t.width/2+.42)/distance
     const u=t.x+(x-t.x)*k,v=t.z+(z-t.z)*k
-    if(passable(u,v))return {x:u,z:v,yaw,pitch,view}
+    if(passable(u,v))return {x:u,z:v,...pose}
   }
   return undefined
 }

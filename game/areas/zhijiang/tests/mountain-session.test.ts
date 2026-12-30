@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FixedClock} from '../../../engine/timing'
+import {campusInfo,landingIndex} from '../../../gameplay/campuses'
 import {openProfile} from '../../../gameplay/profile'
 import {anchorNames,arrival} from '../../../gameplay/travel'
-import {byId,passable} from '../src/campus'
+import {byId,passable,places} from '../src/campus'
 import {restore} from '../src/journal'
 import {Game} from '../src/game'
 import {mountainTime,phaseAt,shortcut,starterOutfit,starters} from '../src/session'
@@ -11,9 +12,12 @@ import {mountainTime,phaseAt,shortcut,starterOutfit,starters} from '../src/sessi
 test('旅行四站使用步行视点和既有朝向，不带入车速或覆盖选角锚点',()=>{
   const j=restore('{"anchor":"green"}')
   const g=new Game(j)
+  const anchors=campusInfo('zhijiang').anchors
+  assert.equal(anchors.length,4)
   for(const [id,name] of Object.entries(anchorNames('zhijiang'))){
     const p=byId(id)
     assert.equal(p.name,name)
+    assert.equal(places[landingIndex('zhijiang',id)],p)
     assert(passable(p.x,p.z))
     assert.equal(arrival('zhijiang','?travel=zhijiang&anchor='+id),id)
     g.startTour()
@@ -52,6 +56,9 @@ test('统一和原分校键位只触发一个指令，保留楼内换层、到�
   assert.deepEqual(keys.map(k=>shortcut('Key'+k,'legacy')),
     ['e','full',undefined,'n','c','k','v',undefined,'b','garage','hide',undefined,'travel','settings','g','l'])
   assert.equal(shortcut('Slash','legacy'),'h')
+  assert.equal(shortcut('KeyR','unified'),'r')
+  assert.equal(shortcut('KeyR','unified',true),'recall')
+  assert.equal(shortcut('KeyR','legacy'),'recall')
   for(const scheme of ['legacy','unified'] as const){
     assert.equal(shortcut('Digit0',scheme),'f')
     assert.equal(shortcut('Numpad0',scheme),'f')

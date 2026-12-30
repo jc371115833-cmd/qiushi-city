@@ -3,7 +3,7 @@ import {destination,ink,label,lime,marker,miniNorth,paper,player,routeLine,yello
 import type {MapRow} from '../../../ui/map/directory'
 import {staff} from './gazette'
 import {grove} from './grove'
-import {boundary,bridge,walls,terrain,clamp,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
+import {boundary,bounds,bridge,walls,terrain,clamp,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
 import type {Game} from './game'
 import {Navigation} from './navigation'
 import {callouts,hit,type Pin} from './callouts'
@@ -12,7 +12,7 @@ import {excursion} from './tour'
 import {along,crossing,piers,promenade,shipping,spanLength} from './river-route'
 import {berth,covered,gauge,pickSpan,slip,trialRoute,wharves} from './voyage'
 
-const left=-596,top=-208,width=1100,height=472,north=.665
+const {left,top}=bounds,width=bounds.right-left,height=bounds.bottom-top,north=.665
 const tau=2*Math.PI
 const frame={x:left+width/2,z:top+height/2,width,height,north,
   limit:{left,right:550,back:top,front:crossing.south.z}}

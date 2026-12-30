@@ -114,7 +114,7 @@ export function makeSurfaceIndex() {
 }
 export function grounds(scene, kit, data) {
   const surfaces = makeSurfaceIndex()
-  const { mesh, box, grouped, obstacle, cylinder } = kit
+  const { mesh, box, grouped, obstacle } = kit
   const rand = random(107)
   const flora = createLandscape(scene, 76)
   function roadside(kind, actor, x, z, rot, w, height, base = 0) {
