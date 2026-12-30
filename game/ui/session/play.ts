@@ -2,12 +2,13 @@ import { setControlScheme } from '../../engine/controls'
 import type { GameLoop } from '../../engine/timing'
 import type { Profile } from '../../gameplay/profile'
 import type { PlayStats } from '../../platform/analytics'
+import type { createAmbience } from '../../platform/ambience'
 import type { SaveStatus } from '../../platform/storage'
 import type { GameDisplay } from '../../platform/viewport'
 
 export interface PlayHooks {
   profile: Profile
-  loop: Pick<GameLoop, 'pause' | 'reset'>
+  loop: Pick<GameLoop, 'pause' | 'reset' | 'onActivity'>
   display: Pick<GameDisplay, 'mobile' | 'enter' | 'leave'>
   stats?: Pick<PlayStats, 'enter' | 'exit'>
   resize(): void
@@ -24,12 +25,13 @@ const conflict = '另一页面更新了档案，请刷新后再试。'
 
 /** One play runs from the title to a confirmed exit or departure. Changing a
  * local spawn or applying another outfit continues the same play. */
-export function createPlay(hooks: PlayHooks) {
+export function createPlay(hooks: PlayHooks, ambience?: ReturnType<typeof createAmbience>) {
   const {profile, loop, display, stats} = hooks
   setControlScheme(profile.state.keys)
   let entered = false
   let pendingLocal = false
   const playing = () => entered
+  if (ambience) loop.onActivity = active => ambience.update(entered && active, profile.state)
 
   function apply(persist = false) {
     setControlScheme(profile.state.keys)
@@ -71,12 +73,15 @@ export function createPlay(hooks: PlayHooks) {
     const sync = profile.refresh()
     if (visit !== 'ok' || sync !== 'ok') hooks.report(visit !== 'ok' ? visit : sync)
     apply()
+    // Unlock Web Audio inside the start gesture, before the next frame.
+    if (fresh && !globalThis.document?.hidden) ambience?.update(true, profile.state)
     return fresh
   }
 
   function leave(travelling = false) {
     if (!entered) return
     entered = false
+    ambience?.close()
     hooks.clear()
     loop.reset()
     stats?.exit(performance.now())

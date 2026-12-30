@@ -71,7 +71,8 @@
 - **计时**　`session.playing()` 表示一局尚未退出。`GameLoop` 的 `playing()` 决定是否按 1/60 秒步长推进模拟，`active()` 决定是否累计游玩时长。取景和菜单可以继续绘制，限时小游戏也可以单独计时。当前模拟步打开对话框时，放弃这一帧剩下的步数。例如之江放映时山路与骑行计时暂停，播放影片仍算游玩，暂停影片后才停止累计时长。
 - **角色**　[外观表](../../game/engine/avatar/wardrobe.js)将稳定 ID 映射到衣服、面容和头像。[学生模型](../../game/engine/avatar/student.ts)与[步行驱动](../../game/engine/avatar/walker.js)各自接入玉泉动作与其他校区的骑行、划艇与投篮等动作。玉泉在离线、低画质或加载失败时使用原骨架。角色尺寸和碰撞由模拟决定。
 - **运动**　[步行](../../game/engine/physics/walking.ts)和[车轮](../../game/engine/physics/wheels.ts)提供步幅、坡度、转向与制动。各区给出地面和碰撞。舟山、西溪、华家池、义乌与海宁复用[单车](../../game/gameplay/roaming/bikes.js)，舟山适配[车棚与停放位置](../../game/areas/zhoushan/src/bikes.js)。[行人击退](../../game/gameplay/roaming/knockback.js)与[追逐规则](../../game/gameplay/pursuit.ts)分开结算。只有实际命中和高速撞停进入公共时间窗，任务保护与视线查询由校区提供。玉泉沿用巡逻车，其余校区用[步行巡逻](../../game/gameplay/roaming/patrol.js)。
-- **光照**　[世界时钟](../../game/engine/daylight.ts)按模拟时间推进，提供太阳高度与昼夜混合比例。各区按场景设置太阳方向、雾和灯光。[漫游光照](../../game/ui/roaming/day.js)还要适配全景天空与[天气](../../game/engine/scene/weather.js)。雨滴和花瓣随昼夜调亮度，雾密度按镜头高度调整。[之江场景](../../game/areas/zhijiang/src/view.ts)保留山地夜空与室内灯光。舟山点灯与之江放映只覆盖当前场景的显示时间。
+- **光照**　[世界时钟](../../game/engine/daylight.ts)按模拟时间推进，提供太阳高度与昼夜混合比例。[室外光照](../../game/engine/scene/lighting.ts)统一日光、天光、地面反射与雾色，各区按地形和全景设置方向、能见度与室内灯光。[漫游光照](../../game/ui/roaming/day.js)还要适配全景天空与[天气](../../game/engine/scene/weather.js)。雨滴和花瓣随昼夜调亮度，雾密度按镜头高度调整。[之江场景](../../game/areas/zhijiang/src/view.ts)保留山地夜空与室内灯光。舟山点灯与之江放映只覆盖当前场景的显示时间。
+- **声音**　[环境声](../../game/platform/ambience.ts)按天气调节风和雨。玉泉沿用本地录音和道具音效，其余六校由会话创建滤波噪声，跟随游戏活动、静音与音量变化，退出后释放。
 
 ## 从登记到成品
 

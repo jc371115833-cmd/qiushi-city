@@ -1,3 +1,4 @@
+import {ambienceMix} from '../../../../platform/ambience'
 import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
 import {jade} from '../world/scenery/jadePond'
 import {abovePad} from '../world/grades'
@@ -149,19 +150,18 @@ export class AudioBus{
     const g=this.game,c=this.ctx,time=c.currentTime,p=g.p
     const target=(param:AudioParam,v:number)=>param.setTargetAtTime(v,time,.081)
     target(this.master!.gain,g.options.volume)
-    const shower=weather==='rain'
     const sheltered=indoors(p)
     const court=poolShow(g.overrideHour??g.hour,p)&&!sheltered?
       clamp((31-Math.hypot(Math.min(dist(p,poolSculptures[0]),dist(p,poolSculptures[1])),abovePad(p)-1))/24)*(.077+.012*sin(time*1.754)):0
     const mist=g.spray>0&&!sheltered?
       clamp((21-Math.hypot(dist(p,jade),abovePad(p)-1))/17)*(.093+.007*sin(time*3.61)):0
-    const rain=shower?(paused?.018:sheltered?.043:.115):0
+    const {rain,wind}=ambienceMix(weather,sheltered,paused)
     target(this.drizzle!.gain,g.concert?0:Math.hypot(rain,paused?0:mist,paused?0:court))
     const rover=g.rc.run&&!g.rc.run.paused&&!g.rc.run.end?g.rc.run.car:null
     const chase=!!rover&&!!g.rc.run?.track||g.heat>0||g.active?.job.id==='race'||!!g.active?.descent
     const value=g.options.volume*(paused?.34:1)
     for(const t of [this.radio,this.fast,this.wind]){
-      const level=g.concert?0:t===this.wind?sheltered?.194:shower?.31:.81:!g.options.music?0:t===this.radio?chase?0:.32:chase?.28:0
+      const level=g.concert?0:t===this.wind?wind:!g.options.music?0:t===this.radio?chase?0:.32:chase?.28:0
       t.level=lerp(t.level,level,1-Math.exp(-dt*3.83));t.el.volume=clamp(value*t.level)
     }
     const flight=g.aerial,spin=flight?clamp(flight.launchProgress*6):0

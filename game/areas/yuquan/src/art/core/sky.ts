@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lightCampus} from '../../../../../engine/scene/lighting'
 import {groundY} from '../../world/relief'
 import {type Surfaces} from './surfaces'
 import {clamp,lerp} from '../../math'
@@ -55,7 +56,7 @@ void main(){
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`
-const color=(hex:string)=>new T.Color(hex)
+const windowGlow=new T.Color('#ffdb88')
 export class Sky {
   sun=new T.DirectionalLight(0xffefcf,2.05)
   hemi=new T.HemisphereLight(0xe0edff,0xd6c2ab,1.7)
@@ -120,37 +121,16 @@ export class Sky {
     if(Math.abs(hour-this.oldHour)>.018||weather!==this.oldWeather){
       this.oldWeather=weather
       this.oldHour=hour
-      const {night,dusk,east,elevation,cover,direct,diffuse,haze,autumn}=daylight(hour,weather)
+      const light=daylight(hour,weather)
+      const {night,dusk,east,elevation,cover}=light
       this.night=night
       this.dusk=dusk
       this.bright.set(-.89+.38*east,elevation,east).normalize()
       u.sun.value.copy(this.bright)
       u.night.value=night;u.sunset.value=dusk
-      this.sun.color.set('#fff4e2').lerp(color('#ffac66'),dusk).lerp(color('#92bdff'),night)
-      this.sun.intensity=lerp(2.48-dusk*.24,.726,night)
-      this.hemi.intensity=lerp(1.57-dusk*.41,.847,night)
-      this.hemi.color.set('#e3f2ff').lerp(color('#c8d8f7'),dusk).lerp(color('#7294ef'),night)
-      this.hemi.groundColor.set('#cdc5b9').lerp(color('#d9a084'),dusk).lerp(color('#7c79a3'),night)
-      this.fog.color.set('#bdddf1').lerp(color('#ffcb9b'),dusk).lerp(color('#203454'),night)
-      this.s.windowLight.color.set('#8c9da8').lerp(color('#ffdb88'),night)
-      if(this.oldQuality==='high'){
-        const day=(1-night)*(1-cover)
-        this.sun.intensity*=1+.092*day
-        this.hemi.intensity*=1-.051*day
-        this.hemi.groundColor.lerp(color('#d3ae81'),.21*day)
-        this.sun.color.lerp(color('#ffdfa7'),.16*day)
-      }
+      lightCampus(this.sun,this.hemi,this.fog.color,light,weather,this.oldQuality==='high')
+      this.s.windowLight.color.set('#8c9da8').lerp(windowGlow,night)
       u.cloudsCover.value=cover
-      if(cover){
-        this.fog.color.lerp(color(weather==='rain'?'#a8becb':'#e8eee8'),haze)
-        this.sun.intensity*=direct
-        this.hemi.intensity*=diffuse
-        this.hemi.groundColor.lerp(color('#9eb6c1'),cover*(1-night))
-      }
-      if(weather==='fall'){
-        this.sun.color.lerp(color('#ffc88c'),.37*autumn)
-        this.fog.color.lerp(color('#f8deba'),.36*autumn)
-      }
       this.s.lawn.color.setRGB(weather==='fall'?.972:.475,weather==='fall'?.85:.949,weather==='fall'?.375:.59)
       setHallNight(night);this.hills(night,dusk,cover)
     }

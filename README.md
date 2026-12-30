@@ -1,6 +1,6 @@
 # GTA：求是之城
 
-[![单人试玩版 v3.5.0](docs/images/badges/version.svg)](CHANGELOG.md)
+[![单人试玩版 v3.6.0](docs/images/badges/version.svg)](CHANGELOG.md)
 [![校园游戏检查](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jc371115833-cmd/qiushi-city/actions/workflows/verify.yml)
 [![TypeScript](docs/images/badges/typescript.svg)](game/tsconfig.json)
 [![Three.js](docs/images/badges/three.svg)](game/package.json)
@@ -33,7 +33,7 @@
 
 ## 快速开始
 
-**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v3.5.0 · 七校巡逻](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
+**直接玩**　用支持 WebGL 2 的浏览器打开[在线版](https://qiushicity.huiniu.top/)。本仓库对应 [v3.6.0 · 同一片天空](CHANGELOG.md)，在线站点独立更新，可下载游戏内的 `YUQUAN.txt` 核对版本。网页版的存档保存在当前浏览器，同一站点的各校区共享角色。本地试玩和线上进度分开保存。
 
 | 走动 | 跑 | 互动 | 上下车船 | 地图 | 任务 | 取景 | 角色 | 旅行 | 帮助 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
