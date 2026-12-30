@@ -41,12 +41,10 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       await phase('ready')
       await checkAnchor(at('#lx-toggle'))
       if(!touch){
-        if(['zhoushan','xixi','huajiachi','yiwu'].includes(id)){
-          // An armored pilot must not get stuck at the aerial camera slot.
-          for(const mode of [1,0]){
-            await page.keyboard.press('c')
-            await at('[data-mode="'+mode+'"][aria-pressed=true]').first().waitFor({state:'attached'})
-          }
+        // An armored pilot must not get stuck at the aerial camera slot.
+        for(const mode of [1,0]){
+          await page.keyboard.press('c')
+          await at('[data-mode="'+mode+'"][aria-pressed=true]').first().waitFor({state:'attached'})
         }
         if(await page.evaluate(()=>!!document.pointerLockElement))await page.keyboard.press('Backquote')
         await page.waitForFunction(()=>!document.pointerLockElement)

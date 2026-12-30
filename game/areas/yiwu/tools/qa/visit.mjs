@@ -449,6 +449,7 @@ export async function checkAdventure(browser, url, capture = async () => {}) {
     await page.keyboard.press('Escape')
     await page.locator('#atlas').waitFor({state:'hidden'})
     await page.keyboard.press('b')
+    await page.locator('[data-local-garage]').click()
     await page.locator('#fleetTab[aria-pressed="true"]').waitFor()
     const car = page.locator('#fleet .map-row').filter({hasText:'Blue · M4'})
     await car.locator('[data-row]').click()

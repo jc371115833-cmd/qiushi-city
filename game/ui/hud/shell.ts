@@ -1,4 +1,5 @@
 import { phaseAt, phaseIcon } from '../../engine/daylight'
+import { keyLabel } from '../../engine/controls'
 import { icon } from '../icons'
 import { toolbarMarkup, type ToolbarOptions } from './toolbar'
 import './shell.css'
@@ -24,10 +25,15 @@ interface HudSlots {
 
 export function hudShell(slots: HudSlots) {
   const { map } = slots
+  const life = keyLabel('life')
   return `
     <div class="top-left">
       <div class="hud-objectives">${slots.task}</div>
-      ${slots.campusTools ? `<div class="hud-shortcuts">${slots.campusTools}</div>` : ''}
+      <div class="hud-shortcuts">
+        <button type="button" id="life-tracker" data-act="life" aria-label="校园生活" aria-keyshortcuts="${life}" title="校园生活 ${life}"
+          data-en-label="Campus life" data-en-title="Campus life ${life}">${icon('plane',16)}<span data-en="Campus life">校园生活</span><kbd>${life}</kbd></button>
+        ${slots.campusTools ?? ''}
+      </div>
       <button type="button" id="heat" data-patrol title="查看巡逻提示" hidden></button>
     </div>
     <header class="hud-tools">

@@ -1,4 +1,7 @@
-import {bridge,clamp,dist,inBox,passable,race,type Point} from './campus'
+import {bridge,clamp,dist,ground,inBox,passable,race,type Point} from './campus'
+import {incline} from '../../../engine/physics/walking'
+import {gradeSpeed} from '../../../engine/physics/wheels'
+import {gripFactor} from '../../../engine/vehicles/drivetrain.js'
 
 // A guided line from the riverside gate to the bridge, using the very same
 // road junctions as the bike race. Corner rounding stays inside the roadway.
@@ -78,13 +81,18 @@ export class Tour{
   get arrived(){return this.metres>=tourLength}
   get caption(){return this.automatic?sights[this.sight].text:'自由驾驶　·　遇到台阶和木桥请下车'}
   pause(){if(this.automatic)this.stopped=!this.stopped}
-  step(dt:number,forward:number,right:number,run:boolean,brake=false){
+  step(dt:number,forward:number,right:number,run:boolean,brake=false,wet=false){
     if(Math.abs(forward)>.14||Math.abs(right)>.14)this.automatic=false
     if(!this.automatic){
       const desired=brake?0:clamp(forward,-.42,1)*(run?12:8)
-      const accel=desired*this.speed<0||Math.abs(desired)<.01?11:5
+      const grip=gripFactor(wet,brake&&Math.abs(this.speed)>4.3)
+      const accel=desired*this.speed<0||Math.abs(desired)<.01?11*grip:5
       this.speed+=clamp(desired-this.speed,-accel*dt,accel*dt)
-      this.steering+=(right*.58-this.steering)*(1-Math.exp(-9*dt))
+      if(!brake){
+        const hill=incline({x:this.x,z:this.z,y:ground(this.x,this.z)},this.yaw,ground,1.1)
+        this.speed=clamp(gradeSpeed(this.speed,forward,hill,dt),-5.04,12)
+      }
+      this.steering+=(right*.58-this.steering)*(1-Math.exp(-(Math.abs(right)>.02?8.7:11)*grip*dt))
       // A bicycle model with a 2.2 m wheelbase. Substep the swept body
       // through bends so that reversing follows the same arc.
       const steps=Math.max(1,Math.ceil(Math.abs(this.speed*dt)/.14))

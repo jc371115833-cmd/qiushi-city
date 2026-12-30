@@ -1,4 +1,5 @@
 import type {RideKind} from './simulation/vehicleSpecs'
+import type {Response as PeerResponse} from '../../../gameplay/reaction'
 import type {Job} from './content'
 import type {V2,V3} from './math'
 export type Ride={kind:RideKind,x:number,z:number,yaw:number,deck?:number,paint?:string,temporary?:boolean,raised?:number}
@@ -10,7 +11,7 @@ export type Player=V3&{
 }
 export type Controls={
   x:number,forward:number,yaw:number,pitch:number,fast:boolean,brake:boolean,jump:boolean,aim:boolean,
-  release:boolean,look:boolean,chest:boolean,chestRelease:boolean
+  release:boolean,look:boolean,dash?:boolean,chest:boolean,chestRelease:boolean
 }
 export function neutral(yaw=0):Controls{return {x:0,forward:0,yaw,pitch:0,fast:false,brake:false,jump:false,aim:false,release:false,look:false,chest:false,chestRelease:false}}
 export type Sfx='tap'|'clap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'impact'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'|'splash'
@@ -57,7 +58,7 @@ export function spawnPlayer():Player{
 export type SolidProp=V3&{kind:'box'|'cone'|'bin'|'ball'|'barrier';vx:number;vy:number;vz:number;home:V2;rot:number;yaw:number;spin:number;radius:number;hit:number;lifted?:boolean;knocked:boolean;course:boolean}
 export type Plane=V3&{vx:number,vy:number,vz:number,life:number,hit:boolean}
 export type Peer=V2&{angle:number,name:string,seed:number,clock:number,panic:number,running:boolean,moving:boolean,talk:number,route:V2[],leg:number,npc:boolean,line?:string,
-  reaction?:{kind:'wave'|'hit'|'fall',time:number}}
+  reaction?:PeerResponse}
 export type Traffic=Ride&{urban?:{lane:number,pace:number,cross?:boolean},speed:number,route:V2[],leg:number,pause:number,clock:number}
 export type Patrol=V2&{
   yaw:number,v:number,target:V2[],refresh:number,stuck:number,id:number,

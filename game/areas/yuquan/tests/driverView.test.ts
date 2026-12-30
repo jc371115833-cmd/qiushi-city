@@ -23,6 +23,30 @@ function inside(){
   g.travel({x:25.5,z:-191},0,true)
   return {g,camera,rig}
 }
+test('步行人像保留构图，退出后恢复第一人称且不误记春樱地标',()=>{
+  for(const aspect of [390/844,844/390]){
+    const {g,camera,rig}=inside()
+    camera.aspect=aspect
+    rig.snap(.28,.14)
+    rig.startSelfie()
+    rig.update(1/60)
+    assert.equal(rig.hideHero(),false)
+    const face=new T.Vector3(g.p.x,g.p.y+1.63,g.p.z).project(camera)
+    assert.ok(Math.abs(face.x)<.4&&Math.abs(face.y)<.75&&face.z<1)
+    rig.rotate(22,14)
+    rig.scroll(-1)
+    const pose=[rig.yaw,rig.pitch,rig.photoFov]
+    rig.openPhoto()
+    assert.equal(rig.portrait,null)
+    assert.equal(rig.framed(),-1)
+    assert.deepEqual([rig.yaw,rig.pitch,rig.photoFov],pose)
+    rig.closePhoto()
+    assert.ok(rig.selfie)
+    rig.endSelfie()
+    assert.deepEqual([rig.yaw,rig.pitch,g.cameraMode],[.28,.14,2])
+    assert.equal(rig.hideHero(),true)
+  }
+})
 test('the opening scooter camera clears the report cedar and eases back to full distance on departure',()=>{
   for(const aspect of [390/844,844/390,1440/850]){
     const {g,camera,rig}=inside()

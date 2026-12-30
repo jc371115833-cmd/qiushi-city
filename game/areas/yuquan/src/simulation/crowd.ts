@@ -18,6 +18,7 @@ import {northEntry} from '../world/streets/north'
 import {addAvenueTraffic,addXixiTraffic,driveAvenue} from '../world/streets/yugu'
 import type {Weather} from '../environment'
 import {PatrolTeam} from './pursuit'
+import {EVASION,shouldYield} from '../../../../gameplay/reaction'
 import type {Peer,Player,Traffic,Ride,Dispatch} from '../state'
 import {groundY} from '../world/relief'
 import {reacting} from './gestures'
@@ -254,7 +255,7 @@ export class Crowd{
     const random=this.random,fast=speedOf(p),rr=radiusOf(p)
     for(let i=0;i<this.peers.length;i++){
       const n=this.peers[i]
-      if(reacting(this.world,n,dt))continue
+      if(reacting(n,dt))continue
       const d=dist(n,p)
       if(n.npc){
         if(d<12)n.angle=turn(n.angle,heading(n,p),5,dt)
@@ -277,10 +278,16 @@ export class Crowd{
       }
       else if(dist(n,target)<.94)n.leg=(n.leg+1)%n.route.length
       n.moving=true
-      const v=n.panic>0?5.2:n.running?3.19:1.02+n.seed%6*.104
-      n.clock+=dt*clamp(v/(v>2.3?3.5:1.31),.7,1.45)
-      n.angle=turn(n.angle,yaw,6.4,dt)
+      const v=n.panic>0?EVASION.speed:n.running?3.19:1.02+n.seed%6*.104
+      n.angle=turn(n.angle,yaw,n.panic>0?16:6.4,dt)
+      // The reaction faces the attacker. Turn before accelerating away.
+      if(n.panic>0&&abs(wrap(n.angle-yaw))>1.15){n.moving=false;continue}
       const pt=move(n,n.angle,dt*v)
+      if(!menu&&d<2&&abs(p.y-groundY(n.x,n.z))<.85&&shouldYield(n,pt,p)){
+        n.moving=false
+        continue
+      }
+      n.clock+=dt*clamp(v/(v>2.3?3.5:1.31),.7,1.45)
       const hit=this.world.hit(pt.x,pt.z,.26,undefined,1.7)
       if(hit){
         pt.x+=hit.nx*hit.d;pt.z+=hit.nz*hit.d
@@ -332,7 +339,7 @@ export class Crowd{
   }
   provoke(p:Player,send:Dispatch){
     for(const n of this.peers)if(!n.npc&&dist(n,p)<9&&n.panic===0){
-      n.panic=.92
+      n.panic=EVASION.seconds
       if(this.random()>.78)send({type:'bubble',x:n.x,y:2.2,z:n.z,text:sample(this.random,MESS)})
     }
   }

@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createInteraction, type Participant, type Reaction } from '../gameplay/interaction'
+import { createInteraction, striking, type Participant, type Reaction } from '../gameplay/interaction'
+import { reactionFrame, respond, stepReaction } from '../gameplay/reaction'
+
+test('挥手可以移动，只有挥拳和飞踢需要制动', () => {
+  assert.equal(striking(null), false)
+  assert.equal(striking({kind: 'wave'}), false)
+  assert.equal(striking({kind: 'punch'}), true)
+  assert.equal(striking({kind: 'kick'}), true)
+})
+
+test('受击避开障碍，任务人物留在原地，普通行人起身归队', () => {
+  const from = {x: 0, z: 0}
+  for (const kind of ['hit', 'kick'] as const) {
+    const target = {x: 1, z: 0}
+    assert.equal(respond(kind, target, from, 0).kind, 'hit')
+    assert.equal(respond(kind, target, from, 0, x => x < 1.6).kind, 'hit')
+    const action = respond(kind, target, from, 0, x => x < 2.9)
+    assert.ok(action.impact)
+    for (let i = 0; i < 2; i++) {
+      assert.ok(stepReaction(action, target, action.impact.flight / 2))
+      assert.ok(target.x > 1 && target.x + .62 < 2.9)
+      assert.equal(reactionFrame(action).lift > 0, kind === 'kick' && i === 0)
+    }
+    assert.equal(stepReaction(action, target, action.impact.duration), false)
+    assert.deepEqual(target, {x: 1, z: 0})
+  }
+})
 
 function setup() {
   let visible = true

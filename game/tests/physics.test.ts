@@ -5,11 +5,12 @@ import { drive, stopPlayer } from '../areas/yuquan/src/simulation/motion'
 import { neutral, spawnPlayer } from '../areas/yuquan/src/state'
 import { Campus } from '../areas/yuquan/src/world/campus'
 import { groundY } from '../areas/yuquan/src/world/relief'
-import { accelerate, steeringLimit } from '../engine/vehicles/drivetrain.js'
+import { accelerate, campusCars, steeringLimit } from '../engine/vehicles/drivetrain.js'
 import { FixedClock } from '../engine/timing'
 import { createDriver, resetVehicleMotion } from '../engine/physics/driver.js'
 import { createJump } from '../engine/physics/jump.js'
-import { BICYCLE, driveWheels, type WheelState } from '../engine/physics/wheels'
+import { BICYCLE, driveChassis, driveWheels, ridePersonal, type WheelState } from '../engine/physics/wheels'
+import { rideYaw } from '../engine/camera/views'
 import { clipStride, incline, strideBlend, WALK, walkSpeed, walkStep } from '../engine/physics/walking'
 
 const fresh = (): WheelState => ({
@@ -29,7 +30,6 @@ function ride(fps: number) {
   const traffic = createDriver({
     available: [bike], colliders: [], roadside: null, surfaceHeight: flat,
     chassisHeight: flat, clearPath: () => true, blocked: () => false,
-    accelerate: assert.fail, steeringLimit: assert.fail,
   })
   assert(traffic.enter(bike))
   const path: number[][] = []
@@ -124,7 +124,7 @@ function fixture(bike: boolean, surface = (_x: number, _z: number) => 0, limited
     available: [vehicle], colliders: [], roadside: null, surfaceHeight: surface,
     chassisHeight: (_: unknown, b: typeof vehicle.body) => surface(b.x, b.z),
     clearPath: () => true, blocked: () => wall,
-    accelerate, steeringLimit, restricted: () => limited,
+    restricted: () => limited,
   })
   assert(driver.enter(vehicle))
   return { vehicle, driver, block(value: boolean) { wall = value } }
@@ -159,18 +159,22 @@ test('玉泉实装步行与三区行走器同坡同轨，落地后同步恢复�
   assert.equal(p.speed, 0)
 })
 
-test('复用玉泉模型中的坡面，四校单车在相同雨天、弯道、加速与刹车输入下逐帧同轨', () => {
-  const { vehicle, driver } = fixture(true, groundY)
+for (const kind of ['bike','scooter','board','coupe','van','patrol','shuttle'] as const)
+test(`玉泉与漫游路面同车逐帧对照：${kind} 雨地坡道、转向、加速、能量和制动`, () => {
+  const personal = kind === 'bike' || kind === 'scooter' || kind === 'board'
+  const { vehicle, driver } = fixture(personal, groundY)
+  const car = Object.assign(vehicle, { type: kind, kind, boost: 100, cycle: null as WheelState | null })
+  if (!personal) car.model.axle = campusCars[kind].axle
   const { x, y, z } = vehicle.position
   const p = spawnPlayer()
-  Object.assign(p, { x, y, z, ride: { kind: 'bike', x, z, yaw: 0 } })
+  Object.assign(p, { x, y, z, ride: { kind, x, z, yaw: 0 } })
   vehicle.wet = true
   for (let i = 0; i < 260; i++) {
     const c = neutral()
-    c.forward = i < 130 ? 1 : i > 212 ? -1 : 0
+    c.forward = i < (kind === 'board' ? 62 : 100) ? 1 : i > 212 ? -1 : 0
     c.x = i > 49 && i < 66 ? .12 : 0
     c.fast = vehicle.sprint = i < 100
-    c.brake = i >= 96 && i <= 205
+    c.brake = kind !== 'board' && i >= 96 && i <= 205
     const result = drive(p, c, dt, world, () => {}, false, false, true)
     driver.drive(vehicle, dt, c.forward, c.x, c.brake)
     assert.equal(result.impact, 0)
@@ -178,9 +182,54 @@ test('复用玉泉模型中的坡面，四校单车在相同雨天、弯道、�
     assert(Math.abs(vehicle.speed - p.speed) < 1e-8)
     assert(Math.abs(vehicle.yaw - p.yaw) < 1e-8)
     assert.equal(vehicle.brake, p.braking)
-    if (i === 205) assert.equal(vehicle.speed, 0)
+    assert.equal(car.cycle?.boost ?? car.boost, p.boost)
+    if (i === 205 && kind !== 'board') assert.equal(vehicle.speed, 0)
   }
   assert(vehicle.speed < 0)
+})
+
+test('M4 在正向与反向车身坐标系下逐帧共享轴距、湿路转向、坡地制动和倒车', () => {
+  const { vehicle, driver } = fixture(false, (_, z) => -.085 * z)
+  const car = Object.assign(vehicle, { type: 'm4', wet: true, boost: 100 })
+  const axle = car.model.axle = 1.4285
+  const state = fresh()
+  for (let i = 0; i < 300; i++) {
+    const c = { forward: i < 160 ? 1 : -1, fast: i < 90, brake: i >= 130 && i < 250, x: i < 72 ? .4 : -.14 }
+    car.sprint = c.fast
+    const hill = incline(car.body, state.yaw, (_, z) => -.085 * z, axle)
+    driveChassis(state, c, dt, car.type, axle, hill, true)
+    driver.drive(car, dt, c.forward, c.x, c.brake)
+    assert(Math.abs(car.speed - state.speed) < 1e-8)
+    assert(Math.abs(car.yaw - state.yaw) < 1e-8)
+    assert.equal(car.boost, state.boost)
+    assert.equal(car.brake, state.braking)
+  }
+  assert(car.speed < 0)
+})
+
+test('正面碰墙在玉泉与漫游内都立刻停止，并解除方向和助力', () => {
+  const { vehicle, driver, block } = fixture(false, groundY)
+  Object.assign(vehicle, { type: 'coupe', speed: 21, sprint: true })
+  vehicle.model.axle = campusCars.coupe.axle
+  const { x, y, z } = vehicle.position
+  const p = Object.assign(spawnPlayer(), { x, y, z, speed: 21, vz: -21, ride: { kind: 'coupe' as const, x, z, yaw: 0 } })
+  const wall = Object.create(world)
+  wall.hit = () => ({ h: y + 5, d: .01, tag: 'wall', nx: 0, nz: 1 })
+  block(true)
+  driver.drive(vehicle, dt, 1, .5, false)
+  const contact = drive(p, { ...neutral(), forward: 1, x: .5, fast: true }, dt, wall, () => {}, false, false)
+  assert(contact.impact > 20 && p.braking && vehicle.brake)
+  assert(!p.boosting && !p.steer && !vehicle.steer && !p.speed && !vehicle.speed)
+})
+
+test('长轴距接驳车能低速转过院落弯角，高速仍限制横向加速度', () => {
+  for (const axle of [campusCars.shuttle.axle, 1.98]) {
+    const radius = (speed: number) => 2 * axle / Math.tan(steeringLimit(speed, axle))
+    assert(steeringLimit(0, axle) <= Math.PI / 4)
+    assert(radius(3.7) < 4.6)
+    assert.equal(radius(-3.7), radius(3.7))
+    assert(65 ** 2 / radius(65) < 24)
+  }
 })
 
 test('手刹优先于持续的油门和冲刺，坡上停稳后不会反向滑走', () => {
@@ -235,6 +284,32 @@ test('撞墙、复位、下车再上车都清除转向与轮速，水上复位�
   const p = Object.assign(spawnPlayer(), { jumpLock: .18, padLock: .48, braking: true, sliding: true, vz: -5 })
   stopPlayer(p)
   assert(!p.braking && !p.sliding && !p.vz && !p.jumpLock && !p.padLock)
+})
+
+test('长板按住空格只起跳一次，落地后不触发手刹；回望不更改行驶方向', () => {
+  const board = { ...fresh(), lift: 0, speed: 6, vz: -6 }
+  const controls = { forward: 1, x: 0, fast: false, brake: true }
+  ridePersonal(board, controls, dt, 'board', flat, false)
+  assert(board.lift > 0 && !board.grounded)
+  assert.equal(rideYaw(board.yaw, true), Math.PI)
+  for (let i = 0; i < 120; i++) ridePersonal(board, controls, dt, 'board', flat, false)
+  assert(board.grounded && !board.braking && board.speed > 6)
+  assert.equal(rideYaw(board.yaw, false), 0)
+})
+
+test('汽车 Shift 与骑行共享加速消耗，湿路制动距离较长，油门不会抵消手刹', () => {
+  const car = { speed: 0, type: 'sedan', sprint: true, boost: 100, boosting: false, wet: false }
+  const plain = { ...car, sprint: false }, bike = fresh()
+  accelerate(car, dt, 1, false, false)
+  accelerate(plain, dt, 1, false, false)
+  ridePersonal(bike, { forward: 1, x: 0, fast: true, brake: false }, dt, 'bike', flat, false)
+  assert(car.speed > plain.speed && car.boosting && car.boost < 100)
+  assert.equal(car.boost, bike.boost)
+  car.speed = 10
+  const wet = { ...car, wet: true }
+  accelerate(car, dt, 1, true, false)
+  accelerate(wet, dt, 1, true, false)
+  assert(!wet.boosting && wet.speed < 10 && wet.speed > car.speed)
 })
 
 test('汽车保留型号加速与地下限速，上坡更慢，下坡更快', () => {

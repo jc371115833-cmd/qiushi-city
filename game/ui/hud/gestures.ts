@@ -4,6 +4,12 @@ import { icon } from '../icons'
 
 const gestures = { wave: '招呼', kick: '飞踢', punch: '挥拳' } as const
 
+export function selfieButton() {
+  const key = keyLabel('selfie')
+  return `<button type="button" id="selfie" data-act="selfie" aria-pressed="false" aria-keyshortcuts="${key}"
+    title="人像（${key}）" aria-label="人像">${icon('profile')}<span>人像</span><kbd>${key}</kbd></button>`
+}
+
 export function gestureButton(kind: Gesture) {
   const label = gestures[kind], key = keyLabel(kind)
   return `<button type="button" id="${kind}" data-gesture="${kind}" aria-label="${label}"

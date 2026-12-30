@@ -1,4 +1,5 @@
 import {campusName,campusInfo,campuses} from '../gameplay/campuses'
+import type {PersonalKind} from '../engine/physics/wheels'
 import {preferredView} from '../engine/camera/views'
 import {gameKey} from '../platform/gameKeys'
 import {portraitOptions} from './portraitMenu'
@@ -30,7 +31,10 @@ export interface WorldHooks extends TravelHooks {
   map?:()=>void
   explore?:(stop:string)=>void
   garage?:()=>void
+  borrow?:(kind:PersonalKind)=>void
   tasks?:()=>void
+  story?:()=>void
+  spot?:(action:'pin'|'recall')=>void
   anchor?:()=>void
   settings?:()=>void
   help?:()=>void
@@ -447,10 +451,27 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   }
   function journal(){
     const j=profile.state.journey
-    const header=row()
-    header.append(heading('校园履历'))
-    if(playing()&&hooks.tasks)header.append(local('本校任务',hooks.tasks))
-    body.append(header)
+    if(playing()){
+      const tools=row()
+      tools.dataset.campusLife=''
+      tools.append(heading(tr('校园生活','Campus life')))
+      if(hooks.story){
+        const story=local('故事与日记',hooks.story)
+        story.dataset.campusStory=''
+        tools.append(story)
+      }
+      if(hooks.tasks)tools.append(local('本校任务',hooks.tasks))
+      if(hooks.map)tools.append(local(tr('逛校园','Explore'),hooks.map))
+      if(hooks.spot){
+        for(const action of ['pin','recall'] as const){
+          const pick=local(action==='pin'?tr('保存位置','Save spot'):tr('回存点','Return to spot'),()=>hooks.spot?.(action))
+          pick.dataset.spot=action
+          tools.append(pick)
+        }
+      }
+      body.append(tools)
+    }
+    body.append(heading('校园履历'))
     if(album)body.append(album.card())
     windCard()
     if(links.length){
@@ -492,15 +513,32 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
   function garage(){
     const bar=row()
     bar.append(heading('我的车库'))
-    if(playing()&&hooks.garage)bar.append(local('本校用车',hooks.garage))
+    if(playing()&&hooks.garage){
+      const more=local('本校用车',hooks.garage)
+      more.dataset.localGarage=''
+      bar.append(more)
+    }
     body.append(bar,note('车辆在本地借还，试驾记录随你旅行。'))
     const j=profile.state.journey
     const accessible=availableVehicles(area,j)
     const vehicleName=(id:string)=>area==='zhijiang'&&id==='bus'?'山路观光车':
       area==='yiwu'&&id==='m4'?tr('迎新蓝 · M4','Blue · M4'):tr(vehicles[id])
-    if(accessible.length){
+    const personal:PersonalKind[]=['bike','scooter','board']
+    if(playing()&&hooks.borrow){
+      const quick=element('div','qw-fleet qw-borrow')
+      body.append(note(tr('步行时点选，下方三种载具可就地取用。','On foot, choose a ride to use here.')),quick)
+      for(const kind of personal){
+        if(!accessible.includes(kind))continue
+        const pick=local(vehicleName(kind),()=>hooks.borrow?.(kind))
+        pick.dataset.borrow=kind
+        pick.prepend(vehicleMark(kind))
+        quick.append(pick)
+      }
+    }
+    const other=accessible.filter(id=>!playing()||!hooks.borrow||!personal.some(kind=>kind===id))
+    if(other.length){
       const fleet=element('div','qw-fleet')
-      for(const id of accessible){
+      for(const id of other){
         const entry=element('div','qw-vehicle')
         const seen=j.rides.includes(id)
         const detail=element('div')
@@ -638,7 +676,7 @@ export function createWorldMenu(hooks:WorldHooks):WorldMenu{
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat)backOrClose();return}
     if(pending||prompt||detail||skipShortcut(e)||e.repeat)return
     const command=keyAction(gameKey(e),false,profile.state.keys)
-    let id=tabIds.find(name=>commands[name]===command)
+    let id:WorldTab|undefined=command==='life'?'journal':tabIds.find(name=>commands[name]===command)
     const index=tabIds.indexOf(tab)
     if(e.key==='ArrowLeft')id=tabIds[(index+tabIds.length-1)%tabIds.length]
     if(e.key==='ArrowRight')id=tabIds[(index+1)%tabIds.length]

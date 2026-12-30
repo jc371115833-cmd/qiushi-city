@@ -33,7 +33,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
   const cmd=name=>click('#life [data-act="life.'+name+'"]')
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')).life)
   const visit=async()=>{
-    await click('#life-tracker');await cmd('visit')
+    await click('#life-tracker');await click('[data-campus-story]');await cmd('visit')
     await click('#context [data-act=interact]')
   }
   try{
@@ -325,7 +325,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
       assert.equal((await saved()).plan,'free')
     }
     if(offline){
-      await click('#life-tracker');await cmd('list');await cmd('day')
+      await click('#life-tracker');await click('[data-campus-story]');await cmd('list');await cmd('day')
       await page.reload({waitUntil:'domcontentloaded'})
       await page.locator('#load.done[hidden]').waitFor({state:'attached'})
       assert.equal((await saved()).plan,'day')

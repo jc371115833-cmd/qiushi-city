@@ -7,7 +7,7 @@ import { $, notify } from './widgets.js'
 /** Native dialogs freeze the simulation. Commit progress before releasing the traveller. */
 export function campusSession({
   area, profile, spawn, missions, clock, clear, day, patrol, activity, pointers,
-  shortcuts, apply, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
+  shortcuts, apply, borrow, setMode, mode, stats, display, resize, clearTraveller, map, photo, explore, english = () => false,
 }) {
   const blocked = () => patrol.blocked()
   const conflict = 'Another tab updated this save. Refresh the page and try again.'
@@ -42,7 +42,8 @@ export function campusSession({
       abandon: () => missions.active ? (english()
         ? 'Leaving ends this attempt. Your completed tasks will be saved.'
         : '出发将放弃本次委托，已完成的纪录仍会保留。') : activity(),
-      map: () => apply('map'), garage: () => apply('garage'), help: () => apply('how'),
+      map: () => apply('map'), garage: () => { $('#map').click(); $('#fleetTab').click() }, borrow, help: () => apply('how'),
+      recallKey: () => 'Shift+R', spot: id => apply(id),
       tasks: () => apply('missions'), anchor: () => spawn.open(),
     },
   })
@@ -78,6 +79,8 @@ export function campusSession({
   $('#hudPause').onclick = pause
   Object.assign(shortcuts, {
     character: () => open('character'),
+    life: () => open('journal'),
+    garage: () => open('garage'),
     travel: () => open('travel'),
     weather: () => open('settings'),
     escape: pause,

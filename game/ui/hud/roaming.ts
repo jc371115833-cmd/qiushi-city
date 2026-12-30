@@ -2,7 +2,7 @@ import { campusInfo } from '../../gameplay/campuses'
 import { isMousePointer } from '../../platform/gameScreen'
 import { taskContent } from './directions'
 import { icon } from '../icons'
-import { gestureButton } from './gestures'
+import { gestureButton, selfieButton } from './gestures'
 import { gauge, hudShell, movementTip } from './shell'
 import './roaming.css'
 
@@ -83,7 +83,7 @@ function roamingHud(hud: HTMLElement) {
       </div>
       <div id="social">
         ${gestureButton('wave')}
-        <button id="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">${icon('profile')}<span>人像</span><kbd>6</kbd></button>
+        ${selfieButton()}
         ${gestureButton('kick')}
         ${gestureButton('punch')}
       </div>`,

@@ -5,7 +5,9 @@ export async function expectMouse(page,locked){
     const canvas=document.querySelector('#game,#world')
     return canvas&&document.pointerLockElement===(expected?canvas:null)&&
       (getComputedStyle(canvas).cursor==='none')===expected
-  },locked,{timeout:10000})
+  // Software WebGL may hold the main thread through several animation
+  // frames on CI. Still require both the browser lock and the CSS cursor.
+  },locked,{polling:50,timeout:process.env.CI?30000:10000})
 }
 
 export async function releaseMouse(page){

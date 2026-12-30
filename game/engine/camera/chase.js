@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { solidAt } from '../physics/levels.js'
 import { grandTourers } from '../vehicles/drivetrain.js'
+import { riderEyes } from './views.ts'
 
 // First-person, portrait, drone and chase views use the same colliders as walking.
 // A campus may supply a sloped floor, an enclosed deck or a low ceiling.
@@ -63,24 +64,25 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
           pos.y + 0.94,
           pos.z - Math.cos(bodyAngle) * 0.11,
         )
-      } else if (grandTourers[vehicle?.type]) {
-        driverEye.fromArray(grandTourers[vehicle.type].eye).applyAxisAngle(vertical, vehicle.body.rot)
+      } else if (vehicle?.bike || grandTourers[vehicle?.type]) {
+        const rear = Math.cos(yaw - bodyAngle) < -.44
+        if (vehicle.bike) {
+          const seat = riderEyes[vehicle.kind] ?? riderEyes.bike
+          if (rear) driverEye.set(0, Math.max(1.47, seat.y), -.47 * seat.length)
+          else driverEye.set(seat.x, seat.y, seat.z)
+          driverEye.y += .072
+        } else if (rear) {
+          driverEye.set(0, Math.max(1.47, vehicle.model.h), -.47 * vehicle.model.d)
+        } else driverEye.fromArray(grandTourers[vehicle.type].eye)
+        driverEye.applyAxisAngle(vertical, Math.PI - bodyAngle)
         camera.position.copy(pos).add(driverEye)
       } else
         camera.position.set(
           pos.x,
           pos.y +
-            (vehicle
-              ? vehicle.bike
-                ? 1.61
-                : Math.max(2.04, vehicle.body.h + 0.35)
-              : 1.62 + (kick?.lift ?? leap.lift)),
+            (vehicle ? Math.max(2.04, vehicle.body.h + 0.35) : 1.62 + (kick?.lift ?? leap.lift)),
           pos.z,
         )
-      if (vehicle?.bike) {
-        camera.position.x += Math.sin(bodyAngle) * 0.1
-        camera.position.z -= Math.cos(bodyAngle) * 0.1
-      }
     } else if (selfie) {
       // Orbit in front of the head without changing the player's movement heading.
       focus.copy(pos)

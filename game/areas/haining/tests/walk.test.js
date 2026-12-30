@@ -14,6 +14,7 @@ import { directoryRows, groups, searchStops, journey, waypoint, photoStops, posi
 import { lengthOf } from '../../../gameplay/navigation/guidance.ts'
 import { campusInfo, campusName, landingIndex } from '../../../gameplay/campuses.ts'
 import { frameCamera } from '../../../engine/camera/roaming.ts'
+import { driverFov } from '../../../engine/camera/views.ts'
 import { incline, walkStep } from '../../../engine/physics/walking.ts'
 import { SIM_STEP } from '../../../engine/timing.ts'
 
@@ -529,6 +530,32 @@ function patrolScene(site) {
   return { scene, player, alerts, releases, strike, step }
 }
 
+test('海宁就近复位仅回退到走过的一米内，保留导航与坐骑，不能回到上次传送前', () => {
+  const { player, step } = patrolScene('gate')
+  player.guide(byId('bridge'))
+  step(36, 1)
+  const z = player.z
+  player.view = 2
+  player.recover()
+  const displacement = (player.z - z) * metres
+  assert.ok(displacement > 0 && displacement <= 1)
+  assert.equal(player.goal.id, 'bridge')
+  assert.equal(player.speed, 0)
+  assert.equal(player.view, 0)
+  step(30, 1)
+  const stop = { x: player.x, z: player.z - 0.02, yaw: 0 }
+  player.travel(stop)
+  player.recover()
+  assert.equal(player.z, stop.z)
+  player.travel(player.racks()[0])
+  player.mount()
+  const bike = player.bike
+  bike.speed = 4
+  player.recover()
+  assert.equal(player.bike, bike)
+  assert.equal(player.speed, 0)
+})
+
 test('海宁连续两次命中触发巡逻，上车不清状态，拦停后解锁旅行', () => {
   const { scene, player, alerts, releases, strike, step } = patrolScene('gate')
   assert.ok(player.perform('wave'))
@@ -541,6 +568,9 @@ test('海宁连续两次命中触发巡逻，上车不清状态，拦停后解�
   assert.ok(ground.clear(player, localPoint(guard.position)))
   assert.ok(alerts.at(-1).bearing !== undefined)
   assert.equal(player.travel(byId('college')), false)
+  player.recover()
+  assert.ok(player.patrol.active)
+  assert.equal(releases.length, 0)
   player.mount()
   assert.ok(player.bike && player.patrol.active)
   for (let i = 0; i < 360 && !player.patrol.stopped; i++) step(1)
@@ -627,7 +657,7 @@ test('雨中双键刹车优先，环视后再回正，航拍和暂停停车且�
   player.view = 1
   player.draw(0, camera)
   assert.equal(camera.near, 0.19)
-  assert.equal(camera.fov, 69)
+  assert.equal(camera.fov, driverFov(bike.kind, camera.aspect, 0))
   player.tick(SIM_STEP, axes)
   player.freeze()
   const rest = bike.position.clone()

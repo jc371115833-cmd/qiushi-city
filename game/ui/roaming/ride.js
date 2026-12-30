@@ -48,13 +48,13 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
   ]
   const boardable = [...vehicles, ...(paddling?.boats ?? [])]
   const brake = heldButton(stop, () => !!mount)
-  const sprint = heldButton(run, () => !mount || mount.bike)
+  const sprint = heldButton(run, () => !mount?.kayak)
   const gauge = cycleGauge(hud, run, status, { tr })
   language?.watch(updateLabels)
   function releaseButtons() {
     brake.clear()
     sprint.clear()
-    if (mount?.bike) mount.sprint = false
+    if (mount && !mount.kayak) mount.sprint = false
   }
   function resetMotion() {
     releaseButtons()
@@ -74,7 +74,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     }
     const hideSocial = !!mount || mode === 2
     if (social.hidden !== hideSocial) social.hidden = hideSocial
-    const cycling = driving && !!mount?.bike
+    const cycling = driving && !mount.kayak
     gauge.show(cycling ? mount : null)
     const hideRun = !!mount && !cycling
     if (run.hidden !== hideRun) run.hidden = hideRun
@@ -217,7 +217,7 @@ export function transport(traffic, cycles, walls, paddling, gateHint, language) 
     },
     drive(dt, v, u, space, people, fast = false, wet = false) {
       if (!mount) return
-      if (mount.bike) {
+      if (!mount.kayak) {
         mount.sprint = fast || sprint.pressed
         mount.wet = wet
       }

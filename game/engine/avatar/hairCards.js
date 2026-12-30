@@ -20,7 +20,7 @@ export function loadHair() {
 }
 
 async function readCards() {
-    const { scene } = await new GLTFLoader().loadAsync(asset('character/hair-cards.glb'))
+    const { scene } = await new GLTFLoader(new T.LoadingManager()).loadAsync(asset('character/hair-cards.glb'))
     const fits = names.map((name, cut) => {
       const mesh = scene.getObjectByName(name)
       const map = mesh.material.map

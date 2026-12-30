@@ -205,6 +205,10 @@ dialog.qs-world {
   .qs-world:lang(en) .qw-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .qs-world .qw-fleet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.qs-world .qw-fleet.qw-borrow{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 12px}
+.qs-world .qw-borrow button{display:flex;gap:8px;align-items:center;justify-content:center;min-height:52px;padding:6px;background:#113b44;border-color:#6acdb6;font-weight:700}
+.qs-world .qw-borrow svg{width:28px;color:var(--qw-mint)}
+@media(max-width:540px){.qs-world .qw-borrow button{flex-direction:column;gap:2px}}
 .qs-world .qw-vehicle{display:flex;gap:14px;align-items:center;padding:14px;background:#92d5dc0d;border:1px solid var(--qw-line);border-radius:12px}
 .qs-world .qw-vehicle-art{width:40px;flex:none;color:#9bd7ef}
 .qs-world .qw-vehicle small{display:block}

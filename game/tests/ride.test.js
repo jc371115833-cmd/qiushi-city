@@ -62,6 +62,14 @@ test('漫游就地取车保留地图索引和碰撞体，禁骑或有人占位�
   assert.equal(board.body.x, pos.x)
   assert.equal(colliders.length, 3)
   assert.ok(rides.leave())
+  const beside = pos.clone()
+  beside.x += .7
+  rides.refresh(beside, 0, null)
+  assert.ok(rides.board('scooter', 0, []))
+  assert.ok(rides.vehicle.position.distanceTo(beside) <= 1.27)
+  assert.equal(board.position.x, pos.x, '换车不会搬走上次停下的长板')
+  assert.equal(colliders.length, 3)
+  assert.ok(rides.leave())
 })
 
 test('骑行优先可上车目标，双指按住、失焦、复位和下车不残留加速或刹车', async t => {
@@ -75,7 +83,7 @@ test('骑行优先可上车目标，双指按住、失焦、复位和下车不�
   const bus = { type: 'bus', position: new Vector3(0, 0, -5.5), body: { autonomous: true, d: 8 } }
   const driver = createDriver({
     available: [bike], colliders: [], surfaceHeight: () => 0, chassisHeight: () => 0,
-    blocked: () => false, clearPath: () => true, accelerate: assert.fail, steeringLimit: assert.fail,
+    blocked: () => false, clearPath: () => true,
   })
   let english = false, translate
   const language = {

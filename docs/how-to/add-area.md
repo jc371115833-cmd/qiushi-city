@@ -110,6 +110,8 @@ npm run test:area -- zijingang
 - **会话与保存**　独立场景用 [openProfile](../../game/gameplay/profile.ts) 接入共享档案，向 [createSession](../../game/ui/session/index.ts) 提供输入清理、时间暂存、保存、恢复和退出回调。沿用漫游入口时复用它已有的会话与循环。用本区前缀和[稳定编号](../reference/codebase.md#存档兼容)读写本地记录。仅在需要跨校解锁时扩展[履历](../../game/gameplay/journey.ts)校验。检查取消旅行、写入失败、跨页修改、退出回标题和重选起点。
 - **地图与资源**　将来源、日期和未核实项写入[地图分册](../map/README.md#校核记录模板)，补[素材清单](../reference/assets.md)和本区署名。用相对导入、字面量 `import.meta.glob` 或 `new URL('./model.glb',import.meta.url)` 引用资源。新增格式同步核对[构建规则](../../game/tools/site.mjs)、[容器白名单](../../deploy/.dockerignore)与[媒体类型](../../deploy/nginx.conf)。
 
+正式入口沿用[七校操作约定](../explanation/architecture.md#七校操作约定)。在共享会话接好车库借车、步行存点与返回、本校任务和地图。新场景先在地面、机甲和驾驶三种状态验证同一组快捷键，再验证活动能接管并交还按键。登记后用 [campus-controls.mjs](../../game/tests/campus-controls.mjs) 单跑新校区，合入前再跑全部校区。
+
 正式登记前在本区的 `tools/` 下准备 `labels.ts`。最小演示使用下列内容。真实地图从本区地点表和任务表导出，避免重复维护。其余工具按需提供，下表路径相对该目录。
 
 ```ts

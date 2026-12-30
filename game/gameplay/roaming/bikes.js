@@ -2,6 +2,7 @@ import * as T from 'three'
 import { makePersonal } from '../../engine/vehicles/personal.ts'
 import { wheelRadius } from '../../engine/vehicles/cycleFit.ts'
 import { personalKind, personalName } from '../../engine/physics/wheels.ts'
+import { clearPath } from './encounters.js'
 import { driving } from './traffic.js'
 import { createBikeImpacts } from '../../engine/vehicles/bikeImpact.js'
 
@@ -116,10 +117,27 @@ export function createBikes(scene, kit, data, height, bays, driver = driving) {
     if (!canTake(pos)) return null
     const bike = [...bikes].reverse().find(v => v.kind === kind && !v.body.fallen)
     if (!bike) return null
-    const { x, z } = pos, y = height(x, z, pos.y)
     const rot = Math.PI - yaw
-    const probe = { ...bike.body, x, y, z, rot }
-    if (controls.blocked(probe, bike.body, people) || !impacts.enter(bike)) return null
+    const probe = { ...bike.body, x: pos.x, y: height(pos.x, pos.z, pos.y), z: pos.z, rot }
+    if (controls.blocked(probe, bike.body, people)) {
+      // A dismount leaves the previous bike beside the rider. Search only
+      // within one step of that bike, never through a wall or across a level.
+      if (!bikes.some(v => v !== bike && v.position.distanceTo(pos) < 2)) return null
+      let found = false
+      for (const side of [1, -1, 0, 2, .5, -.5, 1.5, -1.5]) {
+        const angle = yaw + side * Math.PI / 2
+        probe.x = pos.x + Math.sin(angle) * 1.26
+        probe.z = pos.z - Math.cos(angle) * 1.26
+        probe.y = height(probe.x, probe.z, pos.y)
+        if (Math.abs(probe.y - pos.y) >= .45 || !controls.drivable(probe.x, probe.z) ||
+            controls.blocked(probe, bike.body, people) || !clearPath(pos, probe, kit.colliders, bike.body)) continue
+        found = true
+        break
+      }
+      if (!found) return null
+    }
+    if (!impacts.enter(bike)) return null
+    const { x, y, z } = probe
     Object.assign(bike.body, { x, y, z, rot })
     bike.position.set(x, y, z)
     bike.yaw = yaw

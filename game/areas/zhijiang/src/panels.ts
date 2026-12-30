@@ -76,6 +76,7 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
       <div class="guide key-list">${guideTable([
         ['山路漫游',['WASD / 方向键','步行或驾驶，Shift 加速'],['鼠标','移动环视，按住 Alt 点按钮，反引号切换锁定。解锁后拖动或单击恢复锁定'],['滚轮 / 双指','调整镜头距离'],['数字 0','上下车'],['空格','步行或长板起跳，骑车或驾驶时按住刹车，自动观光时停车或继续'],
           [keyLabel('interact'),'与当前地点互动'],[keyLabel('mount'),'上下车或长板，遇阶梯请绕行或下车'],
+          [keyLabel('boost'),'步行冲刺 8 秒，停步暂停计时'],[keyLabel('item'),'步行投纸飞机'],
           [keyLabel('wave'),'室外步行时向行人和跑者打招呼'],[keyLabel('punch'),'挥拳'],[keyLabel('kick'),'飞踢'],
           ['巡逻','自由漫游时连续打中行人或高速撞车会引来巡逻员。拐弯避开视线，追逐结束后可快旅和接任务。'],
           [keyLabel('perspective'),'在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍。航拍时移动键只移动镜头'],['6','人像模式'],['P','打开相机，复拍时按快门'],[keyLabel('hideHud'),'收起或显示界面']],

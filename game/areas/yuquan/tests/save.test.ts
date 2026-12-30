@@ -19,6 +19,20 @@ function storage(run:(items:Map<string,string>)=>void,blocked=false){
     else Reflect.deleteProperty(globalThis,'localStorage')
   }
 }
+test('玉泉个人存点使用原档案，旧档和异常坐标不影响其他进度',()=>storage(items=>{
+  const pin={x:-5,z:-16,yaw:-.45}
+  const j=openJournal()
+  j.state.score=67
+  j.state.pin=pin
+  assert.equal(j.save(),'ok')
+  assert.deepEqual(openJournal().state.pin,pin)
+  for(const bad of [undefined,{...pin,x:1e8},{...pin,yaw:null},{...pin,z:'0'}]){
+    items.set(SAVE,JSON.stringify({score:67,pin:bad}))
+    const loaded=openJournal().state
+    assert.equal(loaded.pin,undefined)
+    assert.equal(loaded.score,67)
+  }
+}))
 test('校园生活沿用玉泉旧档并分别保存来信和课堂进度',()=>storage(items=>{
   const original={score:417,places:[0,4,8],jobs:{race:{time:21,best:20,medal:2,count:3}}}
   items.set(SAVE,JSON.stringify(original))

@@ -10,8 +10,8 @@ import { roamingFlightHud } from './flightHud.ts'
 // Only the suit owns these shortcuts while equipped. Outside it the same
 // physical keys still reach the local campus actions and remappable bindings.
 const flightKeys = new Set(['KeyG', 'KeyQ', 'Digit4', 'Numpad4', 'KeyX', 'Space'])
-const onFoot = new Set(['mount', 'interact', 'jump', 'wave', 'challenge', 'kick', 'punch',
-  'selfie', 'boost', 'pin', 'leftRoom', 'rightRoom', 'reset', 'missions', 'garage'])
+const onFoot = new Set(['mount', 'interact', 'jump', 'wave', 'item', 'challenge', 'kick', 'punch',
+  'selfie', 'boost', 'pin', 'recall', 'leftRoom', 'rightRoom', 'reset', 'missions', 'life', 'garage'])
 
 function flightInputs(canvas, suit, active, toggle) {
   const held = new Set()

@@ -13,6 +13,8 @@ import { desk, savePrint } from './lightDesk.js'
 import { byId, places, number } from './places.js'
 import { $ } from './hud.js'
 
+export const recallKey = (scheme = getControlScheme()) => (scheme === 'legacy' ? '' : 'Shift+') + keyLabel('reset', scheme)
+
 export function panels({ player, book, pause, action, go, finish, choose, preview }) {
   const panel = $('#activity'), map = $('#atlas'), help = $('#guide')
   const tasks = createTaskDialog('missionBoard', 'mission-title')
@@ -112,15 +114,18 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       ['步行与骑车', ['WASD', legacy ? '移动，方向键环视' : '移动，也可用方向键'],
         ['Shift', '按住奔跑或骑车加速，松开恢复体力'], ['空格', '步行和长板起跳，单车和电动车刹车'],
         [keyLabel('interact'), '交谈、翻镜或到湖边看灯'],
+        [keyLabel('boost'), '步行冲刺 8 秒，停步暂停计时'], [keyLabel('item'), '步行投纸飞机'],
         [[keyLabel('wave'), keyLabel('punch'), keyLabel('kick')].join(' / '), '步行时面向同学，打招呼、挥拳或飞踢'],
         [keyLabel('mount') + ' / 0', '上下单车、电动车或长板。上启尔桥前请下车，雨天抓地力下降。'],
-        [keyLabel('pin'), '保存步行位置'], [keyLabel('reset'), '返回个人存点或本校起点']],
+        [keyLabel('pin'), '保存步行位置'],
+        ...(legacy ? [] : [[keyLabel('reset'), '就近复位，保留当前载具和导航']]),
+        [recallKey(), legacy ? '返回个人存点或本校起点' : '返回个人存点']],
       ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
         ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
       flightGuide,
-      guideControls('找车，快旅至载具旁'),
+      guideControls('取用随身载具，或点「本校用车」找车'),
       ['书院灯影', [keyLabel('missions'), '选灯影任务，预览路线或快旅。到灯旁按 E 翻镜。'],
         ['方向键', '选择镜片，按回车或点按翻转。三站点亮后，可从任务页或 11 站求真湖西岸看灯。']],
       ['湖桥映灯', ['← →', '移动荷灯，对准亮弧的倒影。也可点桥孔或拖动滑杆。'],

@@ -55,6 +55,7 @@ try{
     assert.equal(await page.evaluate(id=>client.g.rc.best(id),track),result.time)
     await page.waitForTimeout(360)
     if(touch)await tap('garage');else await key('b')
+    await page.locator('[data-local-garage]').click()
     await tap('section.toy');await snap(name+'Kit')
     await tap('takeRemote')
     await tap('rcRun.free')

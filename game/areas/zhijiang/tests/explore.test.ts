@@ -94,8 +94,14 @@ test('个人存点在刷新后恢复视角和位置，不能由计时赛、楼�
   assert.equal(fresh.flight!.x,x);assert.equal(fresh.flight!.z,z)
   assert.equal(fresh.flight!.yaw,yaw);assert.equal(fresh.flight!.pitch,pitch)
   assert.equal(fresh.flight!.distance,distance)
-  fresh.jump();fresh.step(1/30,idle)
+  const savedPoint=fresh.journal.bookmark
+  assert.ok(fresh.jump())
+  fresh.step(1/30,idle)
   assert.equal(fresh.mark(),false)
+  assert.equal(fresh.journal.bookmark,savedPoint)
+  for(let i=0;i<90;i++)fresh.step(1/60,idle)
+  assert.ok(fresh.mark())
+  assert.deepEqual(fresh.journal.bookmark?.flight,point.flight)
   for(const corrupt of [{view:0},{x:316,z:45},{x:82,z:32},{yaw:null},{x:9999},{pitch:2}]){
     const saved=JSON.stringify({bookmark:{...point,...corrupt},anchor:'dining',complete:true})
     const data=restore(saved)

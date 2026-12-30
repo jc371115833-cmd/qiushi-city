@@ -25,7 +25,7 @@
 
 - [本区存档](src/save.ts)继续读写 `yuquan.v1.journal` 和 `yuquan.v1.options`，保留委托、收集、活动成绩和本区设置。[已保存的编号](../../../docs/reference/codebase.md#存档兼容)只在末尾追加。
 - [共享档案](../../gameplay/profile.ts)用 `qiushi.profile.2` 保存形象和偏好。首次读取旧档时，玉泉服装编号 0～7 对应[共用衣柜](../../engine/avatar/wardrobe.js)的 3～10。毕业限定仍需完成巡游。旧档有不同穿搭时可暂时跳过选择。
-- [履历](../../gameplay/journey.ts)汇总已完成的成绩。离校时先保存本校进度和共享档案，追逐期间无法出发。抵达时[会话](../../ui/session/index.ts)用[校区目录](../../gameplay/campuses.ts)将旅行 ID 转换成[地点表](src/world/places.ts)下标。正大门、图书馆、田径场固定为 0、4、8。跨校到站或在标题页选起点只决定本次落脚处。「更多操作」里的「本校足迹」可查记录，玉泉不提供 O 存点。
+- [履历](../../gameplay/journey.ts)汇总已完成的成绩。离校时先保存本校进度和共享档案，追逐期间无法出发。抵达时[会话](../../ui/session/index.ts)用[校区目录](../../gameplay/campuses.ts)将旅行 ID 转换成[地点表](src/world/places.ts)下标。正大门、图书馆、田径场固定为 0、4、8。跨校到站或在标题页选起点只决定本次落脚处。「更多操作」里的「本校足迹」可查记录，室外步行时 O 设置个人存点，Shift+R 返回。原分校键位改用 K 存点。
 
 ## 最短复测
 

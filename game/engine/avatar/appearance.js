@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { removeHazumi, equipHazumi } from './hazumi.ts'
 import { portraitDetail } from './crowd.js'
-import { faces, defaultFace, wearFace } from './faces.js'
+import { faces, defaultFace, loadPortraits, wearFace } from './faces.js'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
 import { complexions } from '../../platform/identity.ts'
 import { tintHair } from '../../platform/faceFit.ts'
@@ -350,9 +350,35 @@ function attach(bone, name, geometry, material) {
 }
 
 const collections = new Map()
+let refining
+const outfits = new WeakMap()
+
+// The gameplay loader can start with a lightweight head. The editor still
+// awaits the detailed meshes, which it needs for editing individual features.
+export async function prepareCampusPortraits(illustrated, budget = 1500) {
+  let timer
+  const ready = loadPortraits(illustrated).then(() => true, error => {
+    console.warn('精细人像暂不可用，保留当前角色与穿搭', error)
+    return false
+  })
+  refining = ready
+  ready.then(() => { if (refining === ready) refining = undefined })
+  await Promise.race([ready, new Promise(resolve => { timer = setTimeout(resolve, budget) })])
+  clearTimeout(timer)
+}
+
 export function dress(root, index, options = {}) {
   const body = root.getObjectByName('casual-walker')
   if (!body) return
+  outfits.delete(root)
+  if (refining) {
+    // A newer outfit must win if a player changes clothes during a download.
+    const token = {}
+    outfits.set(root, token)
+    refining.then(ok => {
+      if (ok && outfits.get(root) === token) dress(root, index, options)
+    })
+  }
   const driver = body.parent
   removeHazumi(driver)
   const look = Number.isInteger(index) && styles[index] ? index : 0
@@ -420,7 +446,7 @@ export function dress(root, index, options = {}) {
   const height = student ? student.headOffset : profile?.natural ? (male ? -.036 : -.044) : profile?.anime ? (male ? -.036 : -.044)
     : profile?.realistic ? -.026 : profile?.template != null ? -.012 : 0
   for (const part of head.children) {
-    if (!part.isMesh || part === cap) continue
+    if ((!part.isMesh && part.name !== 'FallbackFace') || part === cap) continue
     part.scale.setScalar(scale)
     // Follow the higher student eye line with both rims and nose pads.
     part.position.y = height + (profile?.natural && gear === 1 && part.name === 'Jewellery' ? .009 : 0)

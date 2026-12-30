@@ -1,11 +1,12 @@
-import {PERSONAL_RANGE} from '../../../engine/physics/wheels'
+import {PERSONAL_RANGE,stopWheels} from '../../../engine/physics/wheels'
 import {oldFoyer} from './world/buildings/gateHalls'
 import {keyLabel} from '../../../engine/controls'
 import {spectator} from './world/sports/stadium'
 import {northGoal,fieldAt,shootingU} from './world/sports/athletics'
 import {Reading,pages} from './activities/study/reading'
 import {alertLevel} from './simulation/pursuit'
-import {advancePursuit,clearAlert,createIncidentWindow,IMPACT_SPEED,raiseAlert} from '../../../gameplay/pursuit'
+import {advancePursuit,clearAlert,createIncidentWindow,IMPACT_SPEED,raiseAlert,
+  STOP_SECONDS,remainingStop,pursuitPace} from '../../../gameplay/pursuit'
 import {WaveRun} from './activities/study/pendulum'
 import {inMathHall,waveSpot,liftStops,terraceLift,mathDatum,decks,foyer,onMathTerrace,maths} from './world/buildings/mathCentre'
 import {pedestrianArea} from './world/access'
@@ -48,7 +49,7 @@ import {Navigator} from './navigation/navigation'
 import {walkGate,transferToTrail} from './navigation/trailMap'
 import {Crowd} from './simulation/crowd'
 import {campusInteraction} from './simulation/gestures'
-import type {Gesture} from '../../../gameplay/interaction'
+import {striking,type Gesture} from '../../../gameplay/interaction'
 import {shopFloor} from './world/streets/service'
 import {blocksLine} from './world/streets/perimeter'
 import {Playground} from './simulation/playground'
@@ -115,6 +116,7 @@ export class Game{
   private readonly incidents=createIncidentWindow()
   cooling=0
   capture=0
+  stopRemaining=0
   seen=false
   combo=0
   chain=0
@@ -269,13 +271,17 @@ export class Game{
   get heatLevel(){return alertLevel(this.heat)}
   get progress(){return badgeCount(this.journal)}
   get currentSpeed(){return this.active?.descent?this.p.speed:speedOf(this.p)}
-  get canGesture(){
+  private get handsFree(){
     const p=this.p
-    return !this.suit.active&&p.grounded&&!p.ride&&!p.gliding&&p.action==='none'&&!this.lockedIn&&!this.books.available&&
-      !this.canteen.carrying&&!this.hike.running&&!this.tower.guiding&&!this.tower.landing&&!this.park.charge
+    return !this.stopRemaining&&!this.suit.active&&p.grounded&&!p.ride&&!p.gliding&&p.action==='none'&&!this.lockedIn&&!this.books.available&&
+      !this.canteen.carrying&&!this.hike.running&&!this.tower.guiding&&!this.tower.landing
   }
+  get canGesture(){return this.handsFree&&!this.park.charge}
+  // Charging occupies the hands for gestures but must not cancel its own release.
+  get canThrowPlane(){return this.handsFree&&!striking(this.interaction.action)&&!indoors(this.p)}
   perform(kind:Gesture,yaw:number){
     if(!this.canGesture||!this.interaction.begin(kind,yaw))return false
+    if(striking(this.interaction.action))this.p.vx=this.p.vz=this.p.speed=0
     if(kind!=='wave')this.sfx('swoosh',.5)
     return true
   }
@@ -383,6 +389,7 @@ export class Game{
     return false
   }
   toggleRide(){
+    if(this.stopRemaining)return
     if(this.suit.active){this.toast('卸甲后可以骑车','地面按 G，飞行时按 8 降落');return}
     if(this.lockedIn){this.toast('这次挑战有指定玩法','可从暂停菜单重试或退出');return}
     if(this.p.gliding||!this.p.grounded){this.toast('着地后再换车');return}
@@ -392,6 +399,7 @@ export class Game{
     else if(this.canCollectRide())this.mount(this.crowd.parked[i])
   }
   summon(kind:RideKind,force=false,at:V2=this.p,yaw=this.p.yaw){
+    if(this.stopRemaining&&!force)return false
     if(this.suit.active&&!force){this.toast('请先降落并卸甲');return false}
     if(!force&&(this.lockedIn||this.p.gliding||!this.p.grounded)){this.toast('当前无法换车');return false}
     if(!force&&!this.canCollectRide())return false
@@ -422,6 +430,7 @@ export class Game{
     this.mount(ride,!force);return true
   }
   toggleWings(){
+    if(this.stopRemaining)return
     if(this.suit.active){this.suit.unequip();return}
     if(this.lockedIn){this.toast('挑战中暂时收好纸翼');return}
     const p=this.p
@@ -503,7 +512,28 @@ export class Game{
     this.lastPlace=-1
     return true
   }
+  pinSpot(){
+    const p=this.p
+    if(!this.canGesture||this.active||this.heatLevel||indoors(p)||abs(p.y-groundY(p.x,p.z))>.75){
+      this.toast('请在自由探索时到室外站稳再存点')
+      return
+    }
+    this.journal.pin={x:p.x,z:p.z,yaw:p.yaw}
+    this.save()
+    this.toast('已记下当前位置','Shift+R 返回个人存点')
+  }
+  recallSpot(){
+    const pin=this.journal.pin
+    if(!pin){this.toast('步行时按 '+keyLabel('pin')+' 保存个人存点');return false}
+    if(this.suit.active||this.hike.running||this.tower.guiding||this.tower.landing||this.canteen.carrying){
+      this.toast('请先结束当前活动或卸甲');return false
+    }
+    if(!this.travel(pin,pin.yaw))return false
+    this.toast('已返回个人存点')
+    return true
+  }
   rescue(){
+    if(this.heatLevel&&!this.active){this.toast('请先摆脱追逐');return}
     this.interaction.cancel()
     this.suit.reset()
     if(this.active?.meetup?.greeting)return
@@ -572,6 +602,7 @@ export class Game{
     this.toast('回到最近的道路','已扶正朝向')
   }
   start(id:JobId){
+    if(this.stopRemaining){this.toast('请等待停车劝导结束');return false}
     const j=jobFor(id)
     if(this.isLocked(j)){this.toast('毕业展还差 '+(JOB_TARGET-this.progress)+' 枚签名','完成不同委托可以获得签名');return false}
     this.leaveJob('replace')
@@ -1003,7 +1034,7 @@ export class Game{
     return {kind:'studySeat',ref:index,label:seats[index].study?'坐下自习':'坐下听课 · '+(wing?.title??studyCourses[hall.no][level-1])}
   }
   action():Action|null{
-    if(this.suit.active)return null
+    if(this.stopRemaining||this.suit.active)return null
     const p=this.p,a=this.active
     if(p.action==='bench')return {kind:'stand',ref:0,label:this.canteen.eating?'吃完起身':'起身'}
     if(p.gliding||!p.grounded)return null
@@ -1298,6 +1329,7 @@ export class Game{
     p.action='none';p.motion=0;this.face(p.yaw)
   }
   emote(){
+    if(this.stopRemaining)return
     if(this.active?.meetup?.greeting)return
     this.leaveSeat()
     if(this.p.ride){this.horn();return}
@@ -1305,7 +1337,7 @@ export class Game{
     this.fx('confetti',this.p,this.p.y+1.5,.94);this.sfx('tap')
   }
   horn(){
-    if(!this.p.ride)return
+    if(this.stopRemaining||!this.p.ride)return
     if(this.active?.cargo)return
     if(this.p.ride.kind==='fork'&&this.fork.load){
       this.fork.release(this.p,true);this.sfx('whoosh',.77)
@@ -1351,10 +1383,11 @@ export class Game{
     }
   }
   clearHeat(){
+    this.stopRemaining=0
     this.incidents.reset()
     clearAlert(this);this.crowd.patrol.reset()
   }
-  private chase(dt:number){
+  private chase(dt:number,distance:number){
     if(this.heat<=0)return
     const p=this.p
     const observation=this.crowd.pursuit(p,this.heat,dt,this.overrideHour??this.hour,this.options.weather)
@@ -1369,13 +1402,19 @@ export class Game{
       this.send({type:'shake',power:clamp(bump*.009,.051,.217)})
       this.fx('spark',p,p.y+.353,.62)
     }
-    const result=advancePursuit(this,observation,this.currentSpeed,dt)
+    const result=advancePursuit(this,observation,pursuitPace(this.currentSpeed,distance,dt),dt)
     if(result==='stopped'){
-      this.clearHeat();this.comboTTL=0;this.chain=this.combo=0
-      if(this.active?.job.id==='escape')this.end(false,'被巡逻车拦下了。多拐几个弯，别停在树下。')
-      else{
-        this.toast('被拉去听了两分钟安全讲座','下次记得给路锥留个位置。','bad')
-        this.sfx('whistle');this.travel({x:-5,z:-16},0,true)
+      this.comboTTL=0;this.chain=this.combo=0
+      if(this.active?.job.id==='escape'){
+        this.clearHeat()
+        this.end(false,'被巡逻车拦下了。多拐几个弯，别停在树下。')
+      }else{
+        // Keep the current mount and floor, including upper decks and ramps.
+        this.stopRemaining=STOP_SECONDS
+        this.interaction.cancel();this.park.charge=0
+        stopWheels(p)
+        this.toast('巡逻车已拦停 · 安全讲座','请注意行人','bad')
+        this.sfx('whistle')
       }
     }else if(result==='escaped'){
       this.journal.escaped++
@@ -1395,7 +1434,9 @@ export class Game{
     if(!first||speed<2||!this.p.ride&&!plane&&speed<5.65)return
     this.fx(this.paintStorm?'confetti':t.kind==='box'?'paper':'spark',t,groundY(t.x,t.z)+t.y+.64,1)
     this.stunt(plane?'纸机命中':t.kind==='box'?'拆快递':t.kind==='cone'?'路锥起飞':'物理实验',plane?55:22)
-    this.trouble(t.course&&this.active?.job.id==='escape'?2.4:plane?5:8.7)
+    if(this.active?.job.id==='escape')this.trouble(t.course?2.4:plane?5:8.7)
+    else if(plane)this.trouble(5)
+    else if(this.p.ride&&this.currentSpeed>=IMPACT_SPEED)this.reportIncident()
   }
   private closestPlace(){
     const p=this.p
@@ -1446,6 +1487,15 @@ export class Game{
     const startX=p.x,startZ=p.z
     this.clock+=dt
     this.journal.hours+=dt/3600
+    if(this.stopRemaining){
+      if(dt>0)this.crowd.update(p,dt,this.send,false,this.journal.buddy)
+      this.stopRemaining=remainingStop(this.stopRemaining,dt)
+      if(!this.stopRemaining){
+        this.clearHeat()
+        this.toast('劝导结束 · 请减速礼让')
+      }
+      return
+    }
     this.canteen.tick(dt)
     if(this.swim){this.swimStep(this.swim,dt,input);return}
     if(this.rc.open){this.rc.step(dt,input);return}
@@ -1501,9 +1551,10 @@ export class Game{
     }
     if(a?.descent){this.skate(a,a.descent,input,dt);return}
     this.interaction.tick(dt)
-    if(this.interaction.action?.kind==='wave'&&(input.jump||input.x||input.forward))this.interaction.cancel()
+    if(this.interaction.action?.kind==='wave'&&input.jump)this.interaction.cancel()
     const gesture=this.interaction.action
-    if(gesture){
+    if(gesture?.kind==='wave'&&!input.x&&!input.forward)p.yaw=gesture.angle
+    if(gesture&&striking(gesture)){
       p.yaw=gesture.angle
       p.vx=p.vz=p.speed=0
       input=neutral(p.yaw)
@@ -1654,7 +1705,7 @@ export class Game{
       }
     }
     this.books.update(dt)
-    this.chase(dt)
+    this.chase(dt,hypot(p.x-startX,p.z-startZ))
     if(walking&&!p.ride&&!p.gliding&&p.grounded&&(input.forward||input.x)&&
        countSteps(this.journal.life,hypot(p.x-startX,p.z-startZ),dt))this.finishClub()
     if(this.active)this.activities(dt,impact)

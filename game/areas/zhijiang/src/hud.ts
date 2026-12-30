@@ -8,7 +8,7 @@ import {bindTouchHud,roamingHudSlots} from '../../../ui/hud/roaming'
 import {cycleGauge,cycleGear} from '../../../ui/hud/cycle'
 import {bindToolbar} from '../../../ui/hud/toolbar'
 import {gauge,hudShell,movementTip,updateClock} from '../../../ui/hud/shell'
-import {mountGestures} from '../../../ui/hud/gestures'
+import {mountGestures,selfieButton} from '../../../ui/hud/gestures'
 import {icon} from '../../../ui/icons'
 import {nearbyTree} from './grove'
 import {dist,nearConsole,places,race,times} from './campus'
@@ -61,9 +61,7 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
     </div>
     <div class="tip" id="prompt"><div class="prompt-card">${movementTip(false)}</div>
       <div class="prompt-card gesture">${movementTip(true)}</div></div>
-    <div id="social"><button id="selfie" title="人像（6）" aria-label="人像" aria-pressed="false">
-      ${icon('profile')}<span>人像</span><kbd>6</kbd>
-    </button></div>`,
+    <div id="social">${selfieButton()}</div>`,
     drive:`<div id="rideStatus" hidden>
       <div id="drive">${gauge(0,'','<b id="gear"></b>')}</div>
       <button id="brake" class="touch-btn">${icon('brake')}<span>停车</span><kbd>空格</kbd></button>
@@ -92,7 +90,7 @@ export function mountainHud(game:Game,mobile:boolean,act:(key:string)=>void){
   const bicycle=cycleGauge(hud,dash,get('rideStatus'))
   let otherBoost=false
   const buttons:Record<string,string>={
-    missionHub:'n',map:'m',openMap:'m',time:'t',clock:'settings',hudPause:'escape',shot:'p',
+    missionHub:'n','life-tracker':'life',map:'m',openMap:'m',time:'t',clock:'settings',hudPause:'escape',shot:'p',
     selfie:'6',jump:' ',brake:' ',
     toDesk:'g',floor:'l',leaveRoom:'b',
   }

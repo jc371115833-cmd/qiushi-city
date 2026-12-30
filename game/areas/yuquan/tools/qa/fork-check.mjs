@@ -65,6 +65,7 @@ try{
     })
     assert.ok(t>=0)
     await tap('garage')
+    await page.locator('[data-local-garage]').click()
     await tap('vehicle.7')
     await snap('cargoGarage'+width)
     await tap('summon')

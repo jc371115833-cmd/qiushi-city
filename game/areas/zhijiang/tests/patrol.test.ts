@@ -44,7 +44,14 @@ test('之江巡逻只计实际命中和高速碰撞，隔墙可脱离，拦停�
     assert.ok(g.perform(kind))
     tick(.55)
     assert.equal(patrol.active,kind==='kick')
-    if(!patrol.active)tick(1.7)
+    if(kind==='wave')tick(1.7)
+    if(kind==='punch'){
+      // Follow the walker after their short sprint, still inside the six-second window.
+      tick(4.25)
+      assert.ok(student.panic>0)
+      tick(.7)
+      assert.equal(student.panic,0)
+    }
   }
   assert.ok(visible&&patrol.blocked()&&!g.travel('gate')&&!g.recall()&&!g.borrow(0))
   assert.equal(restore(JSON.stringify(g.journal)).bookmark?.x,g.journal.bookmark?.x)

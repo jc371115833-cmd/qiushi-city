@@ -8,6 +8,7 @@ import {graphics,qualityLabels,setGraphics,type Graphics,skies,type Climate} fro
 import {destinations,type Link} from './directory'
 import {icon} from './symbols'
 import {studio} from '../../../../ui/avatar/studio'
+import {bindScopedKeys} from '../../../../platform/gameKeys'
 import {enterGameFullscreen,exitGameFullscreen} from '../../../../platform/gameScreen'
 import zhijiang from '../../../../assets/gallery/zhijiang.jpg'
 import yiwu from '../../../../assets/gallery/yiwu.jpg'
@@ -226,7 +227,7 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   })
   window.addEventListener('hashchange',route,{signal})
   window.addEventListener('pageshow',e=>{if(e.persisted){shared.refresh();mode=graphics();route()}},{signal})
-  window.addEventListener('keydown',e=>{
+  bindScopedKeys(()=>root.isConnected,e=>{
     if(e.key==='Escape'&&exitGameFullscreen()){e.preventDefault();return}
     if(root.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing||e.repeat)return
     if(e.key==='Escape'){root.querySelector<HTMLAnchorElement>('.q-back')?.click()}

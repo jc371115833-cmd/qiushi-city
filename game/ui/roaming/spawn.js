@@ -393,7 +393,16 @@ export function createSpawn(walker, map, handlers) {
     handlers.beginPlay()
     return true
   }
+  function recall() {
+    const reason = handlers.blocked() || handlers.busy?.()
+    if (reason) return notify(reason)
+    if (!custom) return notify(tr('请先在步行时保存个人存点', 'Save a spot on foot first.'))
+    handlers.restore(custom)
+    handlers.arrived()
+  }
   function pin() {
+    const reason = handlers.blocked()
+    if (reason) return notify(reason)
     const here = handlers.capture()
     if (!here) {
       notify(tr('请在步行状态下设置锚点', 'Stand on the ground to save your spot.'))
@@ -464,7 +473,7 @@ export function createSpawn(walker, map, handlers) {
     open()
   }
   return {
-    bindHome, open, reopen, pin, respawn, startAt, apply,
+    bindHome, open, reopen, pin, recall, respawn, startAt, apply,
     checkpoint: () => checkpoint(snapshot()),
     draw(dt) { viewer?.draw(dt) },
   }

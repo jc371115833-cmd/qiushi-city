@@ -6,19 +6,20 @@ import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
 import {walkingBuild} from '../../../engine/avatar/physique'
 import {syncHazumi} from '../../../engine/avatar/hazumi'
-import {dress} from '../../../engine/avatar/appearance.js'
+import {dress,prepareCampusPortraits} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
 import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
-import {loadPortraits,updatePortrait} from '../../../engine/avatar/faces.js'
+import {updatePortrait} from '../../../engine/avatar/faces.js'
 import type {Profile} from '../../../gameplay/profile'
 import {ground,dist,type Point} from './campus'
 import {crowdSize} from './classmates'
+import {reactionFrame,type Response} from '../../../gameplay/reaction'
 import {bankRunner} from './river-route'
 import type {Game} from './game'
 import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
-  const [{create,animations}]=await Promise.all([loadStudentModel(),loadPortraits(!!profile.state.portrait?.anime)])
+  const [{create,animations}]=await Promise.all([loadStudentModel(),prepareCampusPortraits(!!profile.state.portrait?.anime)])
   function student(proportion=1){
     const root=create()
     root.scale.setScalar(MODEL_SCALE*proportion)
@@ -110,11 +111,11 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
     })
     let n=0
     const pedestrian=(x:number,y:number,z:number,yaw:number,distance:number,phase?:number,
-      action?:{kind:'wave'|'hit',time:number})=>{
+      action?:Response,fleeing=false)=>{
       const {root,mixer,walk,run,idle,bag,hat,gesture,proportion}=crowd[n++]
-      const running=phase!==undefined
-      root.visible=true;bag.visible=!running&&n%2===1;hat.visible=running?n===2:n!==2
-      root.position.set(x,y+(running?.035:0),z);root.rotation.y=yaw
+      const athlete=phase!==undefined,running=athlete||fleeing
+      root.visible=true;bag.visible=!athlete&&n%2===1;hat.visible=athlete?n===2:n!==2
+      root.position.set(x,y+(running?.035:0),z);root.rotation.set(0,yaw,0,'YXZ')
       gesture.reset()
       walk.setEffectiveWeight(!action&&!running?1:0)
       run.setEffectiveWeight(!action&&running?1:0)
@@ -123,15 +124,20 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       const stride=strideLength(running?1:0)*proportion
       clip.time=clip.getClip().duration*((distance/stride+(phase??n*.27))%1)
       mixer.update(dt)
-      if(action)gesture.apply(action.kind,action.time,false)
+      if(action?.kind==='fall'){
+        const {down,lift}=reactionFrame(action)
+        root.rotation.x=-1.46*down
+        root.position.y+=.158*down+lift
+        gesture.apply('hit',Math.min(.27,action.time),false)
+      }else if(action)gesture.apply(action.kind,action.time,false)
     }
     if(g.voyage){
       for(let i=0;i<8&&n<crowd.length;i++){
         const p=bankRunner(i,g.voyage.elapsed)
         if(dist(p,g.voyage)<96)pedestrian(p.x,p.y,p.z,p.yaw,p.distance,i*.27)
       }
-    }else if(!g.room)for(const {position:p,yaw,distance,runner,action} of g.classmates.visible){
-      pedestrian(p.x,p.y,p.z,yaw,distance,runner?.phase,action)
+    }else if(!g.room)for(const {position:p,yaw,distance,runner,action,panic} of g.classmates.visible){
+      pedestrian(p.x,p.y,p.z,yaw,distance,runner?.phase,action,panic>0)
     }
     for(;n<crowd.length;n++)crowd[n].root.visible=false
     model.visible=!hide

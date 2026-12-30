@@ -1,12 +1,11 @@
 import { bindPlayKeys, gameKey } from '../../platform/gameKeys'
-import { keyAction, keyLabel, mountShortcut, onControlChange, skipShortcut, type ControlScheme, type GameAction } from '../controls'
+import { keyAction, keyLabel, playAction, onControlChange, skipShortcut, type ControlScheme, type GameAction } from '../controls'
 
-type Command = GameAction | 'boost' | 'challenge' | 'leftRoom' | 'rightRoom' | 'selfie'
+type Command = GameAction | 'recall' | 'challenge' | 'leftRoom' | 'rightRoom'
 type Handlers = Partial<Record<Command, () => unknown>>
 
 const special: Partial<Record<string, Command>> = {
-  KeyX: 'boost', KeyQ: 'challenge',
-  Digit4: 'leftRoom', Digit5: 'rightRoom', Digit6: 'selfie',
+  Digit4: 'leftRoom', Digit5: 'rightRoom',
 }
 
 function syncLabels() {
@@ -25,6 +24,8 @@ interface RoamingInput {
   keys: Set<string>
   clear: () => void
   mountTarget: () => boolean
+  driving?: () => boolean
+  horn?: () => void
   intercept?: (command: Command | undefined) => boolean
   release: () => void
   commands: Handlers
@@ -43,8 +44,8 @@ export function roamingControls(input: RoamingInput) {
   bindPlayKeys(active, event => {
     if (skipShortcut(event)) return
     const code = gameKey(event)
-    let command = keyAction(code) ?? special[code]
     if (!active()) {
+      const command = keyAction(code) ?? special[code]
       // Native Escape and dialog-owned shortcuts (including game controls) take priority.
       const dialog = event.target instanceof Element ? event.target.closest('dialog[open]') : null
       if (!event.repeat && command && dialog instanceof HTMLDialogElement &&
@@ -55,9 +56,17 @@ export function roamingControls(input: RoamingInput) {
       return
     }
     if (event.composedPath().some(node => node instanceof HTMLDialogElement)) return
-    if (mountShortcut(code)) command = 'mount'
     if (code === 'Space' || code.startsWith('Arrow')) event.preventDefault()
-    if (event.repeat || input.intercept?.(command)) return
+    if (event.repeat) return
+    const action = playAction(code, event.shiftKey, !!input.driving?.())
+    if (action === 'rear' || action === 'horn') {
+      event.preventDefault()
+      if (action === 'rear') keys.add(code)
+      else input.horn?.()
+      return
+    }
+    let command = action ?? special[code]
+    if (input.intercept?.(command)) return
     if (command === 'interact') command = keyAction(code, input.mountTarget())
     if (/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space)$/.test(code)) keys.add(code)
     if (!command) return

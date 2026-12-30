@@ -30,7 +30,7 @@
 }
 .hud-stick.active > * { background: var(--qs-yellow) }
 .hud-stick.active { border-color: var(--qs-yellow) }
-#actions {
+#actions, .drive-tools {
   position: absolute;
   right: var(--safe-r);
   bottom: var(--safe-b);
@@ -68,8 +68,10 @@
   width: calc(var(--t) * 1.28);
   height: calc(var(--t) * 1.28);
 }
-.touch-btn[data-key=KeyQ] { bottom: 47%; left: 3% }
-.touch-btn[data-key=KeyG] { bottom: 47%; left: 34% }
+.touch-btn[data-key=KeyQ], .drive-horn { bottom: 47%; left: 3% }
+.touch-btn[data-key=KeyG], .drive-rear { bottom: 47%; left: 34% }
+/* Keep the unlocked glider reachable during a jump. */
+#actions:has([data-key=KeyG]:not([hidden])) + .drive-tools .drive-rear { left: -28% }
 .touch-btn:is(.held, .applied, :disabled, [aria-pressed=true]) { background: #f5fdf1fa; color: var(--qs-ink); transform: scale(.93) }
 .touch #hud {
   --context-bottom: 38px;

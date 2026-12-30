@@ -266,6 +266,25 @@ test('起飞后有车进入落点时，在已验证的安全路径上提前落�
   assert(p.position.distanceTo(start) < 1e-6)
 })
 
+test('沿路行人起身后短跑远离玩家，不离开原路', () => {
+  const { people, tick, react } = scene()
+  const walker = people.find(p => p.speed && !p.course && p.length > 20)
+  walker.direction = 1
+  walker.progress = walker.length / 2
+  tick()
+  const start = walker.position.clone()
+  const source = start.clone().add(new Vector3(Math.sin(walker.heading), 0, Math.cos(walker.heading)))
+  assert.ok(react(walker, 'hit', source))
+  for (let i = 0; i < 200 && (walker.action || walker.rejoin.length); i++) tick()
+  assert.ok(walker.panic > 0)
+  for (let i = 0; i < 16; i++) tick()
+  assert.ok(walker.position.distanceTo(start) > 1.3)
+  assert.ok(walker.position.distanceTo(source) > 2)
+  assert.ok(walker.progress >= 0 && walker.progress <= walker.length)
+  for (let i = 0; i < 20; i++) tick()
+  assert.equal(walker.panic, 0)
+})
+
 test('跑者被踢后返回原分道恢复跑步，下沉场地脚下高度不变', () => {
   const { people, tick, react, surface } = scene()
   const runner = people.find((p) => p.lane === 1)

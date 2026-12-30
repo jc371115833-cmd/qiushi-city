@@ -149,7 +149,7 @@ function tokens(scene, surfaceHeight, spots) {
   }
 }
 
-export function createBoost(scene, surfaceHeight, locations = spots, language) {
+export function createBoost(scene, surfaceHeight, locations = spots, language, allowed = () => true) {
   const tr = language?.tr ?? ((zh) => zh)
   const stock = boostStock()
   const pickups = tokens(scene, surfaceHeight, locations)
@@ -169,14 +169,14 @@ export function createBoost(scene, surfaceHeight, locations = spots, language) {
   let available = false,
     message = 0
   function activate() {
-    if (!available || !stock.activate()) return false
+    if (!available || !allowed() || !stock.activate()) return false
     message = 0
     return true
   }
   button.onclick = activate
   function update(dt, pos, enabled, moving) {
     available = !!enabled
-    button.hidden = !available
+    if (button.hidden === available) button.hidden = !available
     const running = stock.advance(dt, available && !!moving)
     message = pickups(dt, pos, available, stock) ? 1.2 : Math.max(0, message - dt)
     if (!available) return false
@@ -191,7 +191,9 @@ export function createBoost(scene, surfaceHeight, locations = spots, language) {
             : tr('补充 ', 'Refill ') + Math.ceil(stock.next) + ' s'
     if (label.textContent !== text) label.textContent = text
     button.classList.toggle('charged', active)
-    button.disabled = active || !stock.count
+    if (button.disabled !== (active || !stock.count)) button.disabled = active || !stock.count
+    const meter = active ? Math.ceil(stock.remaining) + 's' : stock.count ? stock.count + '/3' : Math.ceil(stock.next) + 's'
+    if (button.dataset && button.dataset.meter !== meter) button.dataset.meter = meter
     return running
   }
   return { update, activate }

@@ -1,9 +1,8 @@
 import {createInteraction} from '../../../../gameplay/interaction'
-import {durations} from '../../../../engine/avatar/gestures.js'
+import {EVASION,respond,stepReaction} from '../../../../gameplay/reaction'
 import type {Game} from '../game'
-import {dist,heading,move} from '../math'
+import {dist,heading} from '../math'
 import type {Peer} from '../state'
-import type {Campus} from '../world/campus'
 import {padY} from '../world/grades'
 import {groundY} from '../world/relief'
 import {poolWalk} from '../world/sports/swimming'
@@ -39,7 +38,13 @@ export function campusInteraction(g:Game,onStrike:()=>void){
       n.angle=heading(n,from)
       n.moving=false
       n.talk=n.panic=0
-      n.reaction={kind:kind==='kick'?'fall':kind,time:0}
+      let previous=walkingSurface(n.x,n.z)
+      n.reaction=respond(kind,n,from,n.seed,n.npc?undefined:(x,z)=>{
+        const y=walkingSurface(x,z)
+        if(Math.abs(y-previous)>.22||g.world.hit(x,z,.34,y,1.7))return false
+        previous=y
+        return true
+      })
       g.send({type:'bubble',x:n.x,y:2.16,z:n.z,text:kind==='wave'?'嗨，同学！':kind==='hit'?'哎哟！':'这招体育课教过吗？'})
       g.sfx(kind==='wave'?'pop':kind==='hit'?'clap':'kick',.63)
     },
@@ -47,17 +52,13 @@ export function campusInteraction(g:Game,onStrike:()=>void){
   })
 }
 
-export function reacting(world:Campus,n:Peer,dt:number){
+export function reacting(n:Peer,dt:number){
   const r=n.reaction
   if(!r)return false
-  r.time+=dt
-  const duration=r.kind==='fall'?1.65:durations[r.kind]
-  if(r.time>=duration){n.reaction=undefined;return false}
-  // Quest givers must stay at their mapped markers. Walkers resume their old route.
-  if(!n.npc&&r.kind!=='wave'&&r.time<.3){
-    const next=move(n,n.angle,-(r.kind==='fall'?3.8:1.7)*(1-r.time/.3)*dt)
-    const y=walkingSurface(next.x,next.z)
-    if(Math.abs(y-walkingSurface(n.x,n.z))<.25&&!world.hit(next.x,next.z,.26,y,1.7))Object.assign(n,next)
+  if(!stepReaction(r,n,dt)){
+    n.reaction=undefined
+    if(r.kind!=='wave'&&!n.npc&&n.route.length)n.panic=EVASION.seconds
+    return false
   }
   n.clock+=dt
   return true

@@ -250,7 +250,10 @@ async function visit(touch) {
       await key('Numpad0')
       await page.locator('#speed').waitFor({ state: 'hidden' })
       await checkFoot()
+      await key('Shift+r')
+      await page.locator('#toast').filter({ hasText: '还没有可用的存点' }).waitFor()
       await key('o')
+      await page.locator('#toast').filter({ hasText: 'Shift+R 返回' }).waitFor()
       const before = (await book()).pin
       assert.ok(before)
       await page.keyboard.down('w')
@@ -259,6 +262,12 @@ async function visit(touch) {
       await page.keyboard.up('w')
       await key('o')
       assert.ok((await book()).pin.z < before.z)
+      const pin = (await book()).pin
+      await key('r')
+      await page.locator('#toast').filter({ hasText: '已就近复位' }).waitFor()
+      assert.deepEqual((await book()).pin, pin)
+      await key('Shift+r')
+      await page.locator('#toast').filter({ hasText: '抵达 · 个人存点' }).waitFor()
       await key('2')
       await key('3')
       await key('1')
@@ -270,6 +279,7 @@ async function visit(touch) {
       await key('Escape')
       for (const [k, tab] of [['i', 'building'], ['b', 'fleet'], ['m', 'landmark']]) {
         await key(k)
+        if (k === 'b') await click('[data-world-menu][open] [data-local-garage]')
         await page.locator('#atlas[open] #' + tab + 'Tab[aria-pressed=true]').waitFor()
         await key(k)
         await page.locator('#atlas').waitFor({ state: 'hidden' })

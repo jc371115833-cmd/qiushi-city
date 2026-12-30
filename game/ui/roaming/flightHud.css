@@ -264,7 +264,7 @@
 }
 
 #hud.lx-active :is(
-  #social, #boost, #rideStatus, #indoor, #hostPin, #callout, #vehiclePin,
+  #social, #boost, #paper, #rideStatus, #indoor, #hostPin, #callout, #vehiclePin,
   #courtHUD, #ballCue, #boatCard, #gateGuide
 ) { display: none }
 #lx-hud small { letter-spacing: normal }

@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {Campus} from '../src/world/campus'
 import {Game,ESCAPE_TIME} from '../src/game'
+import {STOP_SECONDS} from '../../../gameplay/pursuit'
 import {driverEye,spotted,traceSight,visionFan} from '../src/simulation/sight'
 import {groundY} from '../src/world/relief'
 import {alertLevel,visibility} from '../src/simulation/pursuit'
@@ -23,6 +24,31 @@ function waiting(w=world){
   return g
 }
 
+test('玉泉巡逻车与步巡同样原地拦停两秒，不传送、不丢车，暂停不扣时',()=>{
+  const g=waiting(),dt=1/60
+  const ride=g.p.ride
+  for(let i=0;i<720&&!g.stopRemaining;i++)g.tick(dt,neutral())
+  assert.equal(g.stopRemaining,STOP_SECONDS)
+  assert.ok(g.heatLevel&&ride)
+  const {x,y,z}=g.p
+  g.tick(0,neutral())
+  g.toggleRide()
+  g.rescue()
+  assert.ok(!g.start('race')&&!g.summon('board')&&!g.travel(PLACES[1]))
+  const held={...neutral(),forward:1,jump:true}
+  for(let i=1;i<120;i++)g.tick(dt,held)
+  assert.ok(g.stopRemaining>0)
+  assert.equal(g.currentSpeed,0)
+  g.tick(dt,held)
+  assert.equal(g.stopRemaining,0)
+  assert.equal(g.heatLevel,0)
+  assert.equal(g.crowd.police.length,0)
+  assert.deepEqual([g.p.x,g.p.y,g.p.z],[x,y,z])
+  assert.equal(g.p.ride,ride)
+  g.tick(dt,{...neutral(),forward:1})
+  assert.ok(g.currentSpeed>0)
+})
+
 test('四种载具低速碰撞与首次高速碰撞不报警，连续高速碰撞启动巡逻车',()=>{
   for(const kind of ['bike','scooter','board','coupe'] as const){
     const w=new Campus(false),g=new Game(w)
@@ -37,6 +63,22 @@ test('四种载具低速碰撞与首次高速碰撞不报警，连续高速碰�
       assert.equal(g.heatLevel,level,kind)
     }
     assert.equal(g.crowd.police.length,1,kind)
+  }
+})
+
+test('路锥按车速计入追逐，同帧撞倒一排只算一次',()=>{
+  const g=new Game(new Campus(false)),dt=1/60
+  assert.ok(g.summon('coupe',true,base,0))
+  const cones=g.park.things.filter(t=>t.kind==='cone'&&!t.course).slice(0,6)
+  assert.equal(cones.length,6)
+  for(const [i,speed] of [7.5,10,10].entries()){
+    const pair=cones.slice(i*2,i*2+2)
+    for(const t of pair)g.park.reset(t,g.p.x,g.p.z-.5)
+    Object.assign(g.p,{vx:0,vz:-speed,speed})
+    g.tick(dt,neutral())
+    assert.ok(pair.every(t=>t.knocked))
+    assert.equal(g.heatLevel,i===2?1:0)
+    for(let j=0;j<35;j++)g.tick(dt,neutral())
   }
 })
 
@@ -120,14 +162,17 @@ test('backup cuts ahead from a moving report and a stationary cart cannot count 
 })
 
 test('high speed centre hits recoil and separate, clean close passes refill boost once',()=>{
-  for(const offset of [0,.5,2.03,4]){
+  // The cart steers toward the player during the approach. Check the actual
+  // passing gap as well as the initial offset on the shared coupe chassis.
+  for(const offset of [0,.5,2.4,4]){
     const g=waiting(),p=g.p,t=g.crowd.police[0]
     Object.assign(t,{x:p.x+offset,z:p.z-17,v:10,yaw:PI})
     p.speed=30;p.vz=-30;p.boost=1
-    let low=Infinity
+    let low=Infinity,gap=Infinity
     for(let j=0;j<93;j++){
       g.tick(1/60,{...neutral(),forward:1})
       low=Math.min(low,p.speed)
+      gap=Math.min(gap,dist(p,t))
       assert.ok(!playerContact(t,p))
       assert.ok(!solidBody(world,t))
     }
@@ -137,6 +182,7 @@ test('high speed centre hits recoil and separate, clean close passes refill boos
       assert.ok(low<21)
       assert.ok(g.events.some(e=>e.type==='shake'))
     }else if(offset<3){
+      assert.ok(gap<2.5)
       assert.equal(t.passing,'bonus')
       assert.ok(g.trick.includes('极限错车'))
       assert.ok(p.boost>22)

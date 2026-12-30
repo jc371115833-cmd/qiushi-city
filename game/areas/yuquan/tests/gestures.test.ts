@@ -15,6 +15,23 @@ function scene(distance:number,world=campus){
   return {g,p,student,step}
 }
 
+test('玉泉投掷蓄力可以继续，挥拳、悬空、穿甲和驾驶时不可投掷',()=>{
+  const {g,p}=scene(.93)
+  assert.ok(g.canThrowPlane)
+  g.park.charge=.6
+  assert.ok(g.canThrowPlane&&!g.canGesture)
+  g.park.charge=0
+  assert.ok(g.perform('punch',0)&&!g.canThrowPlane)
+  g.interaction.cancel()
+  p.grounded=false
+  assert.ok(!g.canThrowPlane)
+  p.grounded=true
+  g.suit.toggle()
+  assert.ok(g.suit.active&&!g.canThrowPlane)
+  g.suit.reset()
+  assert.ok(g.summon('bike')&&!g.canThrowPlane)
+})
+
 test('玉泉挥手有回应，近身挥拳只判定一次，路人随后恢复',()=>{
   const {g,student,step}=scene(.93)
   assert.ok(g.perform('wave',0))
@@ -23,11 +40,34 @@ test('玉泉挥手有回应，近身挥拳只判定一次，路人随后恢复',
   assert.ok(g.perform('punch',0))
   assert.ok(!g.perform('kick',0))
   step(35)
-  assert.equal(student.reaction?.kind,'hit')
+  assert.equal(student.reaction?.kind,'fall')
+  assert.equal(student.reaction.impact?.apex,0)
   assert.equal(g.events.filter(e=>e.type==='bubble'&&e.text==='哎哟！').length,1)
   step(40)
+  assert.equal(student.reaction?.kind,'fall')
+  step(225)
   assert.equal(student.reaction,undefined)
   assert.equal(g.interaction.action,null)
+})
+
+test('玉泉普通行人起身后短跑避让，任务人物留在原位',()=>{
+  for(const fixed of [true,false]){
+    const {g,p,student,step}=scene(.93)
+    const {x,z}=student
+    student.npc=fixed
+    student.route=[{x,z:z-8}]
+    student.leg=0
+    assert.ok(g.perform('punch',0))
+    step(24)
+    assert.ok(student.reaction)
+    for(let i=0;i<300&&student.reaction;i++)step(1)
+    assert.equal(student.panic>0,!fixed)
+    step(32)
+    if(fixed)assert.deepEqual([student.x,student.z],[x,z])
+    else assert.ok(Math.hypot(student.x-p.x,student.z-p.z)>2)
+    step(32)
+    assert.equal(student.panic,0)
+  }
 })
 
 test('飞踢在地面推进后判定，重新旅行不保留动作和惯性',()=>{
@@ -41,6 +81,8 @@ test('飞踢在地面推进后判定，重新旅行不保留动作和惯性',()=
   assert.equal(g.interaction.action,null)
   assert.equal(p.vz,0)
   step(105)
+  assert.equal(student.reaction?.kind,'fall')
+  step(165)
   assert.equal(student.reaction,undefined)
   p.grounded=false
   assert.ok(!g.perform('kick',0))

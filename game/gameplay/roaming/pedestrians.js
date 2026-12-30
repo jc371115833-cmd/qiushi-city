@@ -5,6 +5,7 @@ import { createGesture } from '../../engine/avatar/gestures.js'
 import { random } from '../../engine/scene/kit.js'
 import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.js'
 import { clearPath } from './encounters.js'
+import { EVASION, shouldYield } from '../reaction.ts'
 import { moveWithCollisions, strideLength } from '../../engine/avatar/walker.js'
 
 const { PI } = Math
@@ -80,6 +81,7 @@ export function population({permitted, paths = []}) {
       progress: course ? start : length * rand(),
       direction: !course && index % 2 ? -1 : 1,
       wait: 0,
+      panic: 0,
     }
     if (speed) {
       samplePath(p, p.progress, p.position)
@@ -121,6 +123,12 @@ function turnToward(p, target, dt, rate) {
   p.yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-rate * dt))
 }
 
+function evade(p, act) {
+  if (!p.speed || p.course || p.volunteer) return
+  p.panic = EVASION.seconds
+  p.threat = act.yaw
+}
+
 function walkBack(p, dt, player, vehicles, surfaceHeight, next) {
   const pos = p.position,
     destination = p.rejoin.at(-1)
@@ -134,9 +142,7 @@ function walkBack(p, dt, player, vehicles, surfaceHeight, next) {
   const x = next.x,
     z = next.z
   moveWithCollisions(next, 0, 0, vehicles, 0.38)
-  const approaching =
-    next.distanceToSquared(player) < 0.68 ** 2 &&
-    next.distanceToSquared(player) < pos.distanceToSquared(player)
+  const approaching = Math.abs(player.y - pos.y) < .85 && shouldYield(pos, next, player)
   if (x !== next.x || z !== next.z || approaching) {
     p.motion = 0
     return
@@ -165,6 +171,7 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
   if (act?.kind === 'fall') {
     turnToward(p, act.yaw, dt, 18)
     advanceFlight(p, dt, surfaceHeight, vehicles)
+    if (!p.action) evade(p, act)
     return
   }
   if (!act && p.rejoin.length) {
@@ -179,8 +186,24 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
     const recovery = 1 - smoothstep(t, act.duration * 0.48, act.duration)
     const reach = smoothstep(t, 0, 0.17) * recovery
     pos.copy(act.origin).addScaledVector(act.offset, reach)
-    if (t >= act.duration) p.action = null
+    if (t >= act.duration) {
+      p.action = null
+      if (act.kind === 'hit') evade(p, act)
+    }
   } else if (p.speed) {
+    const fleeing = p.panic > 0
+    if (fleeing) {
+      if (p.panic === EVASION.seconds) {
+        p.wait = 0
+        // Root heading can still face the attacker. Sample the actual route.
+        samplePath(p, clamp(p.progress + .1 * p.direction, 0, p.length), next)
+        const near = pos.distanceToSquared(player) < EVASION.speed ** 2 && Math.abs(player.y - pos.y) < .85
+        // If the attacker has left, keep moving away from the impact.
+        const towardHit = Math.cos(p.heading - p.threat) > 0
+        if (near ? shouldYield(pos, next, player, EVASION.speed) : towardHit) p.direction *= -1
+      }
+      p.panic = Math.max(0, p.panic - dt)
+    }
     if (p.wait > 0) {
       p.wait -= dt
       p.motion = Math.max(0, p.motion - dt * 5)
@@ -188,13 +211,11 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
       const end = p.direction === 1 ? p.length - p.progress : p.progress
       const braking = p.course ? 1 : clamp(Math.sqrt(end / (p.speed * 0.32)), 0.12, 1)
       p.motion = Math.min(braking, p.motion + dt * 3.4)
-      const step = Math.min(p.course ? Infinity : end, p.speed * dt * p.motion)
+      const step = Math.min(p.course ? Infinity : end, (fleeing ? EVASION.speed : p.speed) * dt * p.motion)
       const target = p.course ? (p.progress + step) % p.length : p.progress + p.direction * step
       samplePath(p, target, next)
       next.y = pos.y
-      const approaching =
-        next.distanceToSquared(player) < 0.68 ** 2 &&
-        next.distanceToSquared(player) < pos.distanceToSquared(player)
+      const approaching = Math.abs(player.y - pos.y) < .85 && shouldYield(pos, next, player)
       const x = next.x,
         z = next.z
       if (vehicles.length) moveWithCollisions(next, 0, 0, vehicles, 0.54)
@@ -253,7 +274,7 @@ function makeActor(scene, walker, pointToward) {
     // A clone of a player facing away may have x and z both represented as π.
     // Author the full rotation to avoid mirroring the NPC's heading.
     root.rotation.set(0, p.yaw, 0)
-    const running = p.speed > 2 && !p.rejoin.length
+    const running = (p.speed > 2 || p.panic > 0) && !p.rejoin.length
     const look = p.action || p.companion ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
     idle.time = p.idleTime % idle.getClip().duration
     glance.time = p.idleTime % glance.getClip().duration

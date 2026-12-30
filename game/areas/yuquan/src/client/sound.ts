@@ -1,4 +1,5 @@
 import {ambienceMix} from '../../../../platform/ambience'
+import {vehicleSignal} from '../../../../platform/horn'
 import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
 import {jade} from '../world/scenery/jadePond'
 import {abovePad} from '../world/grades'
@@ -124,8 +125,7 @@ export class AudioBus{
         break
       case 'boost':case 'whoosh':case 'shoot':noise(2097,.43,.27,'bandpass');tone(123,444,.35,.089,'triangle');break
       case 'cat':tone(624,1033,.165,.068,'triangle');tone(994,489,.4,.078,'triangle',.112);break
-      case 'horn':tone(381,386,.412,.157,'square');tone(509,498,.403,.106,'triangle');break
-      case 'bell':tone(1342,1340,.9,.24);tone(2699,2694,.76,.117,'sine',.014);tone(1314,1312,1.2,.161,'sine',.172);break
+      case 'horn':case 'bell':vehicleSignal(name==='bell',vol,this.master);break
       case 'alarm':tone(627,990,.44,.099,'triangle');tone(998,485,.416,.102,'triangle',.38);break
       case 'firework':noise(1190,.76,.89);tone(98,23,.65,.47);noise(5290,.92,.27,'highpass');break
       case 'bounce':tone(216,113,.133,.34);tone(335,136,.089,.205,'triangle');noise(1336,.11,.34);break

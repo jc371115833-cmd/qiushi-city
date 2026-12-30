@@ -1,4 +1,5 @@
 import {canopy} from '../../../../engine/avatar/canopy'
+import {reactionFrame} from '../../../../gameplay/reaction'
 import {armorReveal} from './armorReveal'
 import {FlightView} from './flightView'
 import {freightYard} from './retail/freightYard'
@@ -529,9 +530,9 @@ export class Actors {
       if(n.reaction){
         const {kind,time:t}=n.reaction
         if(kind==='fall'){
-          const down=clamp(t/.36,0,1)*clamp((1.65-t)/.61,0,1)
+          const {down,lift}=reactionFrame(n.reaction)
           u.root.rotation.x=-1.46*down
-          u.root.position.y+=.158*down
+          u.root.position.y+=.158*down+lift
         }
         const reaction={kind:kind==='wave'?'wave':'hit',time:kind==='fall'?min(.27,t):t} as const
         if(visitor)visitor.step(0,dt,reaction)

@@ -134,6 +134,7 @@ try{
   await page.locator('.hud-route').filter({hasText:'图书馆'}).waitFor()
   await visual(page,'guided')
   await key('b')
+  await page.locator('[data-local-garage]').click()
   await page.locator('#fleetTab[aria-pressed="true"]').waitFor()
   assert.equal(await page.locator('#fleet [data-bike]').count(),10)
   const quickRide=page.locator('#fleet [data-bike="2"] + [data-map-transfer]')

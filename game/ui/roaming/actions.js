@@ -7,11 +7,11 @@ import { $, notify } from './widgets.js'
 export function bindRoamingActions({
   active, keys, shortcuts, clear, mountTarget, intercept, restoreView,
   basketball, takeOff, perform, visitSide, interact, mount, recover,
-  boost, spawn, photo, display, challenge, english = () => false,
+  boost, spawn, photo, display, challenge, driving, horn, english = () => false,
 }) {
   const hud = $('#hud')
   const apply = roamingControls({
-    active, keys, shortcuts, clear, mountTarget,
+    active, keys, shortcuts, clear, mountTarget, driving, horn,
     intercept: command => {
       if (intercept?.(command)) return true
       if (command !== 'escape') return false
@@ -24,8 +24,10 @@ export function bindRoamingActions({
     commands: {
       jump: () => basketball.playing ? basketball.press() : takeOff(),
       boost: () => boost.activate(),
+      item: () => boost.launch(),
       challenge,
       pin: () => spawn.pin(),
+      recall: () => spawn.recall(),
       wave: () => perform('wave'),
       kick: () => perform('kick'),
       punch: () => perform('punch'),
@@ -36,7 +38,6 @@ export function bindRoamingActions({
       missions: () => $('#missionHub').click(),
       map: () => $('#map').click(),
       buildings: () => $('#buildings').click(),
-      garage: () => { $('#map').click(); $('#fleetTab').click() },
       photo: () => photo.open(),
       async full() {
         try { await display.toggleFullscreen() }
@@ -49,6 +50,7 @@ export function bindRoamingActions({
   for (const id of ['wave', 'kick', 'punch', 'leftRoom', 'rightRoom', 'full', 'jump']) {
     $('#' + id).onclick = () => apply(id)
   }
+  $('#life-tracker').onclick = () => apply('life')
   bindToolbar(hud)
   for (const action of ['perspective', 'garage', 'reset', 'character', 'weather']) {
     hud.querySelector(`[data-hud-action="${action}"]`).onclick = () => apply(action)

@@ -30,6 +30,7 @@ try{
   await other.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
   await other.locator('[data-act=start]').click()
   await other.keyboard.press('b')
+  await other.locator('[data-local-garage]').click()
   await other.locator('[data-act="section.kit"]').click()
   await other.locator('[data-act="outfit.3"]').click()
   await note.filter({hasText:'其他页面已更新存档'}).waitFor()

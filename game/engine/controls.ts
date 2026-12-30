@@ -23,6 +23,10 @@ const bindings = {
   wave: ['KeyG', 'KeyG', '招呼'],
   punch: ['KeyZ', 'KeyJ', '挥拳'],
   kick: ['KeyL', 'KeyL', '飞踢'],
+  boost: ['KeyX', 'KeyX', '步行加速包'],
+  item: ['KeyQ', 'KeyQ', '步行投纸飞机'],
+  selfie: ['Digit6', 'Digit6', '人像'],
+  life: ['Digit9', 'Digit9', '校园生活'],
   view0: ['Digit1', 'Digit1', '跟随'],
   view1: ['Digit2', 'Digit2', '第一人称'],
   view2: ['Digit3', 'Digit3', '远景或航拍'],
@@ -66,6 +70,8 @@ const byCode = (scheme: ControlScheme) => {
     const code = keyCode(action, scheme)
     if (code && !(scheme === 'legacy' && action === 'mount')) result.set(code, action)
   }
+  result.set('Numpad6', 'selfie')
+  result.set('Numpad9', 'life')
   result.set('ShiftRight', 'sprint')
   return result
 }
@@ -80,9 +86,20 @@ export function keyAction(code: string, mountTarget = false, scheme = preferred)
 // Use only during normal play. Minigames and numeric menus own their digits.
 export const mountShortcut = (code: string) => code === 'Digit0' || code === 'Numpad0'
 
+// Call after the current activity and suit have had first refusal.
+// A saved spot and a nearby reset are intentionally different operations.
+export function playAction(code: string, shift: boolean, driving: boolean, scheme = preferred) {
+  if (mountShortcut(code)) return 'mount'
+  const action = keyAction(code, false, scheme)
+  if (action === 'reset' && shift) return 'recall'
+  if (driving && action === 'boost') return 'rear'
+  if (driving && action === 'item') return 'horn'
+  return action
+}
+
 const globalActions: GameAction[] = [
   'sprint', 'jump', 'interact', 'mount', 'missions', 'perspective', 'character', 'map',
-  'travel', 'garage', 'how', 'weather', 'photo', 'reset', 'escape', 'hideHud', 'full',
+  'travel', 'garage', 'how', 'weather', 'selfie', 'photo', 'life', 'boost', 'item', 'reset', 'escape', 'hideHud', 'full',
 ]
 export function controlHelp(scheme = preferred) {
   return globalActions.map(action => ({
