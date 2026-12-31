@@ -19,6 +19,9 @@
   background: linear-gradient(0deg, #06192352, transparent 22%, transparent 77%, #0619231a);
 }
 #hud button, #hud a { pointer-events: auto }
+/* Also cover fullscreen browsers that declined native pointer lock. */
+html[data-campus-mouse], html[data-campus-mouse] * { cursor: none !important }
+html[data-campus-mouse] #hud, html[data-campus-mouse] #hud * { pointer-events: none !important }
 #hud svg { flex-shrink: 0; vertical-align: middle; pointer-events: none }
 :where(#hud) kbd {
   display: inline-flex;

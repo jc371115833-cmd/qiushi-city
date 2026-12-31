@@ -296,6 +296,7 @@ async function start() {
     profile, clear: freeze, notify,
   })
   const flight = bindRoamingFlight({
+    landmarks: photoStops.map(([name,x,z]) => ({name,x,z})),
     canvas, scene, walker, camera, mobile, active, notify, profile,
     landed(p) {
       input.clear()
@@ -444,6 +445,7 @@ async function start() {
     },
     render({ playing, stamp, dt }, steps) {
       if (photo.active) photo.frame(renderPhoto, resized, dt)
+      else if (playing && flight.current?.renderingAir) flight.current.renderAir(loop, dt, () => paint(dt, playing, stamp))
       else if (!playing || steps || resized || previousHud < 0) paint(playing ? steps * SIM_STEP : dt, playing, stamp)
       resized = false
       if (ready) return

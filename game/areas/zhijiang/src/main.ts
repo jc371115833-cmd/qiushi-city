@@ -103,6 +103,7 @@ async function launch(){
     profile,clear(){input.reset();loop.reset()},notify,
   })
   const suit=bindRoamingFlight({
+    landmarks:places,
     landed(p:{x:number,z:number,yaw:number}){
       view.pilot.active=false
       game.x=p.x;game.z=p.z;game.facing=p.yaw
@@ -658,8 +659,10 @@ async function launch(){
     interval:()=>!session.playing()?42:low?32:0,
     before:({stamp,delta,playing})=>view.sample(stamp,delta,playing),
     update:simulate,
-    render({stamp,dt}){
-      draw(stamp,dt)
+    render({stamp,dt,playing}){
+      const armor=suit.current
+      if(playing&&armor?.renderingAir)armor.renderAir(loop,dt,()=>draw(stamp,dt))
+      else draw(stamp,dt)
       if(ready)return
       ready=true
       const boot=document.querySelector<HTMLElement>('[data-boot]')!

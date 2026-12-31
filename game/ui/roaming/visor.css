@@ -1,0 +1,298 @@
+/* Instruments live inside the rotated game viewport, never in page coordinates. */
+#lx-hud {
+  --lx-ice: #9afaff;
+  --lx-amber: #ffd286;
+  --lx-glow: drop-shadow(0 1px 1px #021727) drop-shadow(0 0 4px #004764c9);
+  --lx-console: linear-gradient(112deg, #071a26f7 10%, #092637ea 78%, #113942bf);
+  --lx-mono: "Bahnschrift", "Consolas", monospace;
+}
+.lx-glass, .lx-rim, .lx-tracks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--lx-ice);
+}
+.lx-glass {
+  display: none;
+  background: radial-gradient(ellipse at center, transparent 53%, #04233918 74%, #02101f8a 104%);
+}
+.lx-helmet .lx-glass { display: block }
+.lx-helmet .lx-rim { filter: drop-shadow(0 2px 6px #0008) }
+#lx-hud .lx-dial {
+  background: var(--lx-console);
+  border-radius: 3px;
+  clip-path: polygon(0 10px,10px 0,100% 0,100% calc(100% - 15px),calc(100% - 15px) 100%,0 100%);
+  border-bottom: 1px solid #68c6d489;
+}
+#lx-hud .lx-dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-left: 3px solid #71eafa;
+  background: linear-gradient(135deg,transparent calc(100% - 13px),#67dfe9 calc(100% - 13px));
+  pointer-events: none;
+}
+#lx-hud.lx-helmet .lx-dial { left: max(var(--safe-l), 3.8cqw); top: max(var(--safe-t), 4cqh) }
+#lx-hud.lx-helmet .lx-metres, #lx-hud.lx-helmet .lx-course { display: none }
+#lx-hud.lx-helmet .lx-core { margin-top: 9px }
+
+.lx-heading {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(var(--safe-t), 4cqh);
+  width: min(26cqw, 435px);
+  height: 67px;
+  overflow: hidden;
+  text-align: center;
+  mask-image: linear-gradient(90deg,transparent,#000 17%,#000 83%,transparent);
+  font: 600 12px var(--lx-mono);
+  padding-top: 4px;
+  background: linear-gradient(#062539a8, #07182760 52%, transparent 53%);
+  filter: var(--lx-glow);
+}
+.lx-heading div { display: flex; position: absolute; left: 50%; width: max-content }
+.lx-heading span {
+  width: 42px;
+  height: 30px;
+  padding-top: 2px;
+  background: linear-gradient(currentColor,currentColor) center bottom / 1.5px 9px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 6px, currentColor 6px 7px,transparent 7px 14px) left bottom / 100% 4px no-repeat;
+  border-bottom: 1px solid #97faff80;
+}
+.lx-heading span:nth-child(3n + 1) { color: #fff; font-weight: bold }
+.lx-heading b {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 1px;
+  color: var(--lx-amber);
+  background: #081c29df;
+  clip-path: polygon(0 25%,37% 25%,50% 0,63% 25%,100% 25%,92% 100%,8% 100%);
+  font: bold 16px var(--lx-mono);
+  padding: 8px 16px 2px;
+}
+.lx-attitude {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(37cqw,62cqh,530px);
+  filter: var(--lx-glow);
+}
+.lx-attitude svg { display: block; width: 100%; opacity: .65 }
+.lx-attitude b { position: absolute; left: 82%; top: 54%; font: 600 13px var(--lx-mono); color: white }
+.lx-gauge {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 12%;
+  display: grid;
+  width: clamp(70px,7.3cqw,124px);
+  justify-items: end;
+  gap: 3px;
+  filter: var(--lx-glow);
+  font-family: var(--lx-mono);
+  font-weight: 700;
+}
+.lx-gauge strong, .lx-gauge small { font-size: 12px; letter-spacing: .13em; padding: 0 10px }
+.lx-gauge b {
+  font: 700 clamp(22px,2.6cqw,40px)/1.2 var(--lx-mono);
+  letter-spacing: .025em;
+  padding: 2px 10px;
+  color: white;
+  background: linear-gradient(90deg,#071c28a1,#06212ef7);
+  border-block: 1px solid currentColor;
+  clip-path: polygon(0 0,100% 0,100% 100%,12px 100%,0 calc(100% - 12px));
+}
+.lx-gauge i {
+  position: absolute;
+  left: calc(100% + 13px);
+  top: 50%;
+  transform: translateY(-50%);
+  height: clamp(98px,32cqh,306px);
+  width: 24px;
+  background: repeating-linear-gradient(currentColor 0 2px,transparent 2px 30px) left / 22px 30px repeat-y,
+    repeating-linear-gradient(currentColor 0 1px, transparent 1px 6px) left / 9px 6px repeat-y;
+  border-left: 1px solid currentColor;
+  mask-image: linear-gradient(transparent,#000 18%,#000 82%,transparent);
+}
+.lx-gauge svg { position: absolute; left: 100%; width: 14px; top: calc(50% - 8px); color: var(--lx-amber) }
+.lx-height { right: 12%; left: auto; justify-items: start }
+.lx-height i { left: auto; right: calc(100% + 13px); transform: translateY(-50%) scaleX(-1) }
+.lx-height svg { right: 100%; left: auto; transform: scaleX(-1) }
+.lx-height b { background: linear-gradient(90deg,#06212ef7,#071c28a1); clip-path: polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%) }
+.boosting .lx-speed { color: var(--lx-amber) }
+
+.lx-track {
+  --sz: clamp(32px,5cqmin,60px);
+  position: absolute;
+  width: var(--sz);
+  height: var(--sz);
+  transform: translate(-50%,-50%);
+  color: #c3faff;
+  filter: drop-shadow(0 1px 2px #001a33);
+}
+.lx-track i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(currentColor,currentColor) 0 0,linear-gradient(currentColor,currentColor) 100% 0,
+    linear-gradient(currentColor,currentColor) 100% 100%,linear-gradient(currentColor,currentColor) 0 100%;
+  background-size: 9px 2px;
+  background-repeat: no-repeat;
+}
+.lx-track i::after { content: ""; position: absolute; inset: 0; background: inherit; transform: rotate(90deg) }
+.lx-track span, #lx-lock {
+  position: absolute;
+  background: #062031de;
+  border-left: 2px solid currentColor;
+  padding: 3px 6px;
+  font: 700 11px/1.2 var(--lx-mono);
+}
+.lx-track span { left: calc(100% + 5px); top: calc(50% - 10px) }
+.lx-track.selected { --sz: clamp(61px,10cqmin,105px) }
+.lx-locked .lx-track.selected, #lx-lock { color: var(--lx-amber) }
+#lx-lock {
+  top: min(calc(50% - clamp(74px,10cqmin,108px)),calc(var(--target-y,50%) - clamp(65px,9cqmin,100px)));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  font: 700 12px/1.3 var(--qs-font);
+  letter-spacing: .06em;
+  pointer-events: none;
+}
+#lx-lock i { position: absolute; bottom: -2px; left: 0; width: 100%; height: 2px; background: currentColor; transform-origin: left }
+#lx-hud:not(.lx-locked) #lx-lock { color: var(--lx-ice) }
+#lx-hud.lx-locked #lx-reticle { color: var(--lx-gold) }
+
+@container (max-height: 612px) or (max-width: 1000px) {
+  .lx-heading { width: 24cqw; height: 53px; top: 4cqh }
+  .lx-heading span { font-size: 10px; height: 23px }
+  .lx-heading b { font-size: 12px }
+  .lx-gauge { width: 64px; gap: 0 }
+  .lx-gauge strong,.lx-gauge small { font-size: 10px }
+  .lx-gauge b { font-size: 20px }
+  .lx-speed { left: 14% }
+  .lx-height { right: 14% }
+  .lx-attitude b { font-size: 10px }
+}
+@container (orientation: portrait) or (height < 470px) {
+  #lx-hud .lx-course { display: none }
+  #lx-hud .lx-dial { width: 162px; padding: 5px 8px }
+  #lx-hud .lx-head { font-size: 10px; padding-bottom: 2px }
+  #lx-hud .lx-head svg { display: none }
+  #lx-hud .lx-core { margin: 2px 0; font-size: 10px }
+  #lx-hud .lx-metres { padding-block: 1px }
+  #lx-hud .lx-track.selected span { top: 105%; left: 80% }
+}
+@container (orientation: portrait) {
+  .lx-heading { top: 26%; width: 48cqw }
+  .lx-attitude { width: 47cqw }
+  .lx-gauge i,.lx-attitude b { display: none }
+  .lx-speed { left: 4% }
+  .lx-height { right: 4% }
+  #hud.lx-active:has(#lx-hud:not([hidden])) #lower-left { top: calc(var(--safe-t) + 148px) }
+}
+@container (orientation: landscape) and (height < 449px) {
+  .lx-speed { left: 17% }
+  .lx-height { right: 17% }
+  .touch #hud.lx-active {
+    --radar: clamp(49px, 100cqh - 268px, 80px);
+    --stick-size: clamp(75px, 27cqh, 91px);
+  }
+  .touch #hud.lx-active .hud-place { display: none }
+  .touch #hud.lx-active #lower-left { bottom: calc(var(--safe-b) + var(--stick-size) + 22px) }
+  .touch #lx-hud .lx-dial { left: max(4.5cqw,var(--safe-l)); top: max(5cqh,var(--safe-t)) }
+  .touch #lx-hud .lx-gauge i { height: 88px }
+}
+@container (width < 700px) {
+  .lx-heading { display: none }
+  .lx-gauge i, .lx-attitude { display: none }
+}
+
+/* The two tubes have their own cycle. Neither one borrows a cannon button. */
+#lx-salvo {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  margin: 1px 0 5px;
+  background: transparent;
+  color: var(--lx-ice);
+  border: 0;
+  font-size: 12px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#lx-salvo[hidden],#lx-lock[hidden],.lx-track[hidden] { display: none }
+#lx-salvo kbd {
+  height: 19px; min-width: 19px; padding: 1px;
+  background: #9afaff; color: #032736;
+  border: none; font-size: 12px;
+}
+#lx-salvo i {
+  flex: 1; height: 4px; background: currentColor; transform-origin: left;
+  mask-image: repeating-linear-gradient(to right,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);
+}
+#lx-salvo b { min-width: 3em; text-align: right }
+#lx-salvo svg { width: 21px; height: 16px }
+#lx-salvo.reloading { color: #ffbd7a }
+#lx-camera { color: #e0fcff; background: #133e53; border: 1px solid #75dae75e }
+#lx-camera[aria-pressed="true"] { background: #205565; border-color: #8bf4ff }
+#lx-launch { color: #ffe5ae; background: #573721ea; border: 1px solid var(--lx-amber) }
+#lx-launch.reloading { opacity: .65; filter: saturate(.22) }
+.touch #lx-salvo kbd { display: none }
+.touch #lx-salvo { pointer-events: none; margin-block: 0; padding-block: 2px; font-size: 11px }
+.touch #lx-hud[data-phase="fly"] #lx-launch { grid-row: 2; grid-column: 1 }
+.touch #lx-hud[data-phase="fly"] .lx-pad [data-lx="fire"] { grid-row: 3; width: var(--t); height: var(--t) }
+.touch #lx-hud:is([data-phase="ready"],[data-phase="takeoff"]) .lx-pad {
+  grid-template-columns: repeat(2,var(--t));
+}
+.touch #lx-hud:is([data-phase="ready"],[data-phase="takeoff"]) #lx-launch { grid-row: 2; grid-column: 1 }
+.touch #lx-hud:is([data-phase="ready"],[data-phase="takeoff"]) [data-lx="fire"] {
+  grid-row: 2; grid-column: 2; width: var(--t); height: var(--t);
+}
+@container (width < 700px) {
+  .touch .lx-switch button { min-width: 45px; padding: 5px }
+  .touch .lx-switch { gap: 4px }
+  .lx-track.selected { --sz: 47px }
+}
+@container (orientation: portrait) {
+  .touch #lx-guide { bottom: calc(var(--safe-b) + var(--t) * 3 + 28px) }
+}
+
+/* The missile sight is separate from the fixed cannon crosshair. */
+#lx-seeker,.lx-aim-guide,#lx-guide .lx-touch-aim { display: none }
+#lx-hud.lx-aiming #lx-reticle { visibility: hidden }
+#lx-hud.lx-aiming #lx-seeker {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(46px, 8cqmin, 76px);
+  height: auto;
+  transform: translate(-50%, -50%);
+  color: #98faff;
+  filter: drop-shadow(0 1px 1px #031523) drop-shadow(0 0 4px #005261d9);
+}
+#lx-hud.lx-locked #lx-seeker { color: #ffcf72 }
+#lx-hud.lx-aiming .lx-track.selected { --sz: clamp(60px, 10.75cqmin, 104px) }
+.lx-track.at-right span { left: auto; right: calc(100% + 6px) }
+#lx-hud.lx-aiming #lx-lock {
+  top: max(3%,calc(var(--target-y,50%) - clamp(64px,9.5cqmin,100px)));
+}
+#lx-hud.lx-aiming #lx-salvo { color: var(--lx-amber); pointer-events: auto }
+#lx-hud.lx-aiming #lx-salvo kbd { background: var(--lx-amber) }
+#lx-hud.lx-aiming .lx-aim-guide { display: flex; align-items: center; justify-content: center; gap: 13px; flex-wrap: wrap }
+.lx-aim-guide strong { color: var(--lx-amber); font-size: 14px }
+#lx-hud.lx-aiming .lx-keys,.touch #lx-hud.lx-aiming .lx-aim-guide,
+.touch #lx-hud.lx-aiming #lx-guide small:not(.lx-touch-aim) { display: none }
+.touch #lx-hud.lx-aiming #lx-guide .lx-touch-aim { display: block; color: var(--lx-amber) }
+#lx-hud.lx-aiming #lx-launch { color: #301e04; background: var(--lx-amber) }
+@container (max-width: 1000px) {
+  #lx-hud.lx-aiming .lx-aim-guide { gap: 6px; font-size: 12px }
+  .lx-aim-guide span:first-of-type { display: none }
+}

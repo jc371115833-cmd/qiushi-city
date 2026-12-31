@@ -1,6 +1,8 @@
 import type { PoseControls } from '../../../../../engine/avatar/pose'
 import {contactAt,durations,kickContact} from '../../../../../engine/avatar/gestures.js'
 import type {Stride} from '../../../../../engine/avatar/student'
+import { jumpTuck } from '../../../../../engine/physics/jump.js'
+import { WALK } from '../../../../../engine/physics/walking'
 import {palms} from '../../activities/study/highFive'
 import {trayItem} from '../dining/mealTray'
 import {holdItem} from './handheld'
@@ -15,6 +17,8 @@ export { createCat } from './peopleCat'
 export type PersonMode = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'sit' | 'wave' | 'punch' | 'kick' | 'hit' | 'petal' | 'five' | 'panic' |
   'dance' | 'cheer' | 'hoop' | 'glide' | 'throw' | 'present' | 'bench' | 'dine' | 'ask' | 'listen' | 'read' | 'scooter' | 'board' | 'drive'
 
+type JumpMotion = { air: number, vy: number, speed: number }
+
 export interface Person {
   stride?:Stride
   root: Group
@@ -26,7 +30,7 @@ export interface Person {
   syncModel?(): void
   rightHand: import('three').Bone
   /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
-  pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
+  pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number, motion?: JumpMotion): void
   /** Release the skeleton and any custom geometry. Shared bodies and fabric stay pooled. */
   dispose(): void
 }
@@ -69,6 +73,7 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
   let change = -1000
   let lastTime = 0
   let entered = 0
+  let lead = -1, launchStride = 0, landed = -1
 
   function rotate(i: number, x: number, y = 0, z = 0) {
     target[i * 3] = x
@@ -115,7 +120,7 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
 
   let item:ReturnType<typeof holdItem>|undefined
   let canopy:ReturnType<typeof openUmbrella>|undefined
-  function pose(mode: PersonMode, time: number, amount = 1, pedalAngle?: number, umbrella = false, carried = -1) {
+  function pose(mode: PersonMode, time: number, amount = 1, pedalAngle?: number, umbrella = false, carried = -1, motion?: JumpMotion) {
     if (state !== mode || time < lastTime) entered = time
     const age = time - entered
     const t = time + offset
@@ -133,8 +138,6 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     const bite=mode==='dine'?clamp(1.44*sin(2.23*t)-.386):0
     const pedalling = mode === 'ride'
     const dance = mode === 'dance'
-    const stride = t * (running ? 1.67 : 1.02)
-    const swing = cos(TAU * stride - .32)
     const step = moving ? .56 + .44 * intensity : 0
     const beat = t * 6.282
     const extend=mode==='hoop'?(pedalAngle??0):0
@@ -143,7 +146,24 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     const reach=punch?clamp(1-Math.abs(time-contactAt)/.15):kick?clamp(1-Math.abs(time-kickContact)/.17):0
     const tuckKick=kick?clamp((time-.16)/.14)*clamp((.75-time)/.17):0
     const pedal = pedalAngle ?? 6 * t
-    const tuck = mode === 'jump' ? .36 + .64 * Math.exp(-((age - .172) ** 2) / .077) : 0
+    // Preserve the forward leg at take-off. The stride clock speeds up while
+    // sprinting, so time the knee lift and extension from the flight itself.
+    if (mode === 'jump' && (state !== mode || time < lastTime)) {
+      lead = last[limbs[0].leg * 3] <= last[limbs[1].leg * 3] ? -1 : 1
+      launchStride = motion ? clamp(motion.speed / WALK.speed) : state === 'run' ? 1 : state === 'walk' ? .5 : 0
+    }
+    const air = motion?.air ?? age
+    const tuck = mode === 'jump' ? jumpTuck(air, motion?.vy ?? WALK.jumpImpulse - WALK.gravity * air) : 0
+    const jumpReach = launchStride * (1 - tuck)
+    if (time < lastTime || !(moving || mode === 'idle')) landed = -1
+    else if (state === 'jump' && time - lastTime < .17) landed = lastTime
+    const compression = landed >= 0 && time - landed < .26 ? sin(PI * (time - landed) / .26) ** 2 : 0
+    // Both tracks begin on the left heel. Resume on the front foot rather
+    // than on an arbitrary frame of a running cycle advanced while airborne.
+    const stride = landed >= 0 && moving
+      ? (lead < 0 ? .5 : 0) + (time - landed - .064) * (running ? 1.67 : 1.02)
+      : t * (running ? 1.67 : 1.02)
+    const swing = cos(TAU * stride - .32)
     const follow = mode === 'throw' ? clamp((age - .065) * 3.65) : 0
     let lean = .014 + .009 * tick
     let turn = .018 * sin(t * 1.58)
@@ -220,12 +240,12 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       headRoll = -.086
       bounce = .045 * tick
     } else if (mode === 'jump') {
-      lean = .088 + .142 * tuck
-      turn = .14 * tuck
-      y = .936
-      hipsYaw = -.085 * tuck
-      neck = -.153 * tuck
-      bounce = .12 * cos(age * 9.4)
+      lean = .05 + (.08 + .055 * launchStride) * tuck + .08 * jumpReach
+      turn = -lead * .095 * tuck
+      y = .93
+      hipsYaw = lead * .07 * tuck
+      neck = -.72 * lean
+      bounce = .072 * tuck
     } else if (mode === 'glide') {
       lean = .29 + .033 * tick
       tilt = .076 * sin(1.85 * t)
@@ -287,6 +307,10 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       look = -.41 - .08 * sin(follow * PI)
       neck = -.16 + .064 * follow
     }
+    // Lower the pelvis before solving the feet, so they stay planted.
+    y -= (running ? .032 : .052) * compression
+    lean += .11 * compression
+    neck -= .078 * compression
     if (build && !sitting) y += build.legs
     rotate(hip, 0, hipsYaw)
     rotate(spine, lean, turn, tilt)
@@ -366,9 +390,14 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         rotate(l.knee, (k < 0 ? .95 : 1.21)*power)
         rotate(l.foot, k < 0 ? .28 : .12, k*.18)
       } else if (mode === 'jump') {
-        rotate(l.leg, k < 0 ? -1.22 * tuck : .082, 0, k * .121)
-        rotate(l.knee, k < 0 ? 1.376 * tuck : .18 + .775 * tuck)
-        rotate(l.foot, k < 0 ? .149 : -.187, k * .142)
+        const front = k === lead
+        const pitch = -.11 + (front ? -.42 - .37 * launchStride : -.06 + .29 * launchStride) * tuck
+          + (front ? -.23 : .28) * jumpReach
+        const flex = .22 + (front ? .72 + .22 * launchStride : .59) * tuck + (front ? 0 : .15) * jumpReach
+        rotate(l.leg, pitch, 0, k * (.032 + .041 * tuck))
+        rotate(l.knee, flex)
+        const toe = front ? .23 * tuck : .43 * tuck + .29 * jumpReach
+        rotate(l.foot, toe - pitch - flex, k * .065)
       } else if (mode === 'glide') {
         rotate(l.leg, .23 + k * .16 * sin(t * 3.15), 0, k * .23)
         rotate(l.knee, .413 + k * .164 * sin(t * 3.15 + .8))
@@ -489,9 +518,10 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         out = k * (1.594 + .302 * sin(t * 8.27))
         hand = .19 * cos(t * 8.27)
       } else if (mode === 'jump') {
-        upper = (k < 0 ? .85 : -1.35) * tuck
-        lower = k < 0 ? -.39 : -.941 * tuck
-        spread = (k < 0 ? .62 : .46) + .55 * (1 - tuck)
+        upper = .04 + (k === lead ? .12 + .33 * launchStride : -.39 - .33 * launchStride) * tuck
+          + (k === lead ? .24 : -.27) * jumpReach
+        lower = -.29 - (k === lead ? .22 : .61) * tuck - .25 * jumpReach
+        spread = .25 + (k === lead ? .15 : .065) * tuck
       } else if (mode === 'glide') {
         upper = .084
         lower = -.24
@@ -530,7 +560,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     }
     if (time < lastTime) change = time - 1
     lastTime = time
-    const f = clamp((time - change) / (mode === 'jump' || mode === 'throw' ? .077 : .128))
+    const f = mode === 'jump' ? clamp((motion?.air ?? time - change) / .16)
+      : clamp((time - change) / (mode === 'throw' ? .077 : .128))
     const mix = f * f * (3 - 2 * f)
     for (let i = 0; i < last.length; i++) {
       last[i] = previous[i] + (target[i] - previous[i]) * mix

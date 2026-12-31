@@ -264,10 +264,10 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     await page.locator('#load.done[hidden]').waitFor({state:'attached'})
     if(!touch){
       assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true)
-      // A long first load can outlast transient activation. In that case the
-      // first movement gesture requests the same browser lock as a direct link.
-      await page.keyboard.press('w')
+      // Entering from the lobby must lock the cursor on the original click.
+      // Walking or arming a weapon first would mask a lost activation.
       await expectMouse(page,true)
+      await page.keyboard.press('w')
       await page.keyboard.down('Alt')
       await expectMouse(page,false)
       await page.keyboard.up('Alt')
@@ -277,6 +277,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
       await expectMouse(page,false)
       await page.keyboard.press('F8')
       await page.waitForFunction(()=>!!document.fullscreenElement)
+      await expectMouse(page,true)
       await page.keyboard.press('F8')
       await page.waitForFunction(()=>!document.fullscreenElement)
       await expectMouse(page,false)

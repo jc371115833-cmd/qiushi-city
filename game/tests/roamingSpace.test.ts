@@ -36,17 +36,39 @@ function land(world:Space,p:FlightPlayer){
   return guided
 }
 
+test('touch boost keeps diagonal climbs and dives inside the 300 km/h envelope',()=>{
+  const world=createFlightSpace({...flat,colliders:[]})
+  const p=player(0,20,0)
+  const suit=new FlightSuit({world,p,groundY:world.groundY,available:()=>true,blocked:()=>false,
+    sfx(){},send(){},toast(){}})
+  const input={yaw:0,pitch:0,forward:1,x:1,fast:false,jump:false,brake:false,look:false,
+    aim:false,release:false,chest:false,chestRelease:false}
+  suit.phase='fly'
+  suit.turbo=true
+  for(const lift of [0,1,-1]){
+    suit.lift=lift
+    for(let i=0;i<60;i++){
+      suit.steer(p,suit.control(input,1/30),1/30)
+      world.move(p,1/30)
+      assert.ok(Math.hypot(p.vx,p.vy,p.vz)*3.6<=300+1e-8)
+    }
+    assert.ok(p.boosting&&p.vx>0&&Math.abs(p.vx+p.vz)<1e-8)
+    assert.ok(Math.abs(p.vy-lift*18)<.01)
+    assert.equal(Math.round(Math.hypot(p.vx,p.vy,p.vz)*3.6),300)
+  }
+})
+
 test('boost cannot tunnel through a rotated fence, and flight can clear its top',()=>{
   const tree={...rect(5,0,.35,.35,9),roadside:{kind:'tree',height:9,base:0},toppled:false}
   const world=createFlightSpace({...flat,colliders:[rect(0,0,15,.07,2,Math.PI/4),tree]})
   const p=player(0,1,3)
-  p.vz=-38
+  p.vz=-300/3.6
   world.move(p,.2)
   assert.ok(p.z>.5&&p.z<.8)
   assert.equal(p.vz,0)
-  p.y=3;p.vz=-38
+  p.y=3;p.vz=-300/3.6
   world.move(p,.2)
-  assert.ok(p.z< -6)
+  assert.ok(p.z< -15)
   assert.ok(world.hit(6,0,.09,6))
   assert.ok(!world.hit(6,0,.09,1))
   tree.toppled=true
@@ -85,7 +107,7 @@ test('an inland lake can be crossed but landing finds a dry bank for both water 
     p.vx=0
     assert.ok(land(world,p))
     assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))>7.38)
-    p.y=4;p.vx=38
+    p.y=4;p.vx=300/3.6
     world.move(p,1)
     assert.ok(p.x<20&&p.x>19.7&&p.vx===0)
   }

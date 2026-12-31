@@ -7,6 +7,15 @@ const MAX_FRAME = 0.1
 export class FixedClock {
   private remainder = 0
 
+  /** Fraction between the two most recent simulation states for rendering. */
+  get alpha() {
+    return this.remainder / SIM_STEP
+  }
+
+  renderTime(elapsed: number) {
+    return Math.max(0, elapsed - SIM_STEP + this.remainder)
+  }
+
   reset() {
     this.remainder = 0
   }
@@ -63,6 +72,8 @@ export class GameLoop {
   onActivity?: (active: boolean) => void
   private readonly browser: BrowserFrames
   private readonly clock = new FixedClock()
+  get alpha() { return this.clock.alpha }
+  renderTime(elapsed: number) { return this.clock.renderTime(elapsed) }
   private hooks?: SceneHooks
   private previous?: number
   private playing = false

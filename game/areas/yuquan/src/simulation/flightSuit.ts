@@ -1,6 +1,9 @@
 import type {FlightHost} from '../../../../engine/flight/flightSuit'
 import type {Game} from '../game'
 import {groundY} from '../world/relief'
+import {boundary,water} from '../world/campus'
+import {inPoly} from '../math'
+import {PLACES} from '../world/places'
 
 export type {FlightSuit} from '../../../../engine/flight/flightSuit'
 
@@ -11,6 +14,8 @@ export function flightHost(game:Game):FlightHost{
     get world(){return game.world},
     get park(){return game.park},
     groundY,
+    landmarks:PLACES,
+    supportsSite:(x,z)=>inPoly(x,z,boundary)&&!water.some(shape=>inPoly(x,z,shape)),
     unavailableHint:'请结束活动，在玉泉步行漫游时穿甲',
     available(){
       const p=game.p

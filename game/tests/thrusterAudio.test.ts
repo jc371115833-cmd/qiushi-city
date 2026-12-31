@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {clips} from '../engine/flight/suitClips'
 import {jetMix,ThrusterAudio} from '../engine/flight/thrusterAudio'
+import {resultRate,resultSignal} from '../engine/flight/resultSound'
+import {FlightCall} from '../engine/flight/flightCall'
 
 test('音效分段留有解码余量，两个蓄力片段与武器时长一致',()=>{
   let end=0
@@ -19,14 +21,15 @@ const rest={vx:0,vy:0,vz:0}
 
 test('悬停维持引擎，前飞和助推增加推力与气流，转向不改变音量',()=>{
   const idle=jetMix(hover,rest)!
-  const cruise=jetMix(hover,{...rest,vz:-15})!
-  const boost=jetMix({...hover,boost:1},{...rest,vz:-38})!
+  const cruise=jetMix(hover,{...rest,vz:-25})!
+  const boost=jetMix({...hover,boost:1},{...rest,vz:-300/3.6})!
   assert.ok(idle&&idle.wind===0)
   assert.ok(idle.thrust<cruise.thrust&&cruise.thrust<boost.thrust)
   assert.ok(idle.wind<cruise.wind&&cruise.wind<boost.wind)
-  assert.deepEqual(jetMix(hover,{...rest,vx:15}),cruise)
+  assert.deepEqual(jetMix(hover,{...rest,vx:25}),cruise)
   assert.equal(boost.thrust,1)
   assert.equal(boost.wind,1)
+  assert.ok(jetMix(hover,{...rest,vz:-38})!.wind<1,'高速风声不能在旧极速提前饱和')
 })
 
 test('起飞和垂直升降改变推力，降落临地减速，触地及卸甲停止引擎',()=>{
@@ -55,6 +58,7 @@ function monitor(){
   const param={setValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}}
   const ctx={
     currentTime:0,
+    createBuffer:(_:number,n:number,rate:number)=>({duration:n/rate,getChannelData:()=>new Float32Array(n)}),
     createDynamicsCompressor:()=>({threshold:{},knee:{},attack:{},release:{},ratio:{},connect(){}}),
     createGain:()=>({gain:param,connect(){}}),
     createBufferSource(){
@@ -75,6 +79,23 @@ function monitor(){
   }
   return {played,tick,audio}
 }
+
+test('结算音效波形有余量，成功与失败各只响一次，暂停恢复后不重播',()=>{
+  const {played,audio}=monitor()
+  for(const won of [false,true]){
+    const signal=resultSignal(won)
+    const peak=signal.reduce((high,sample)=>Math.max(high,Math.abs(sample)),0)
+    assert.equal(signal.length/resultRate,won?1.32:1.09)
+    assert.ok(peak>.15&&peak<.95)
+    const call=Object.assign(Object.create(FlightCall.prototype),{
+      kind:'relay',done:won?5:2,total:5,elapsed:won?92:120,settled:.05,
+    })
+    const tick=()=>audio.update({...hover,phase:'ready',airborne:false,shot:0,shotId:0,charge:0,power:0,
+      weapon:'palm',shotWeapon:'palm',cinematic:false,call},rest)
+    tick();tick();audio.stop();tick()
+    assert.equal(played.length,won?2:1)
+  }
+})
 
 test('空中卸甲关停原点火和喷口，反向穿甲只扣当前锁，重新起飞只点火一次',()=>{
   const {played,tick,audio}=monitor()

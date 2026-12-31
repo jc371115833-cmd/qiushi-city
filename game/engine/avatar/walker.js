@@ -95,7 +95,7 @@ export function strideLength(running) {
 export function createGait() {
   const { damp, smoothstep } = THREE.MathUtils
   const state = { motion: 0, running: 0, phase: 0, still: 0 }
-  function step(speed, dt) {
+  function step(speed, dt, landed = false) {
     state.motion = damp(state.motion, smoothstep(speed, 0.04, 1.05), 15, dt)
     state.running = damp(state.running, smoothstep(speed, 2.05, 3.8), 12, dt)
     state.still = speed > 0.04 ? 0 : (state.still + dt) % 18
@@ -107,6 +107,7 @@ export function createGait() {
     // boost is intentionally faster than human running, so cap the animation.
     const cadence = 1.76 + 0.34 * smoothstep(speed, 5.3, 8.2) + 0.28 * smoothstep(speed, 8.2, 15.5)
     phase = (phase + dt * Math.min(cadence, speed / strideLength(running))) % 1
+    if (landed) phase = .5
     state.phase = phase
     return state
   }
@@ -232,6 +233,7 @@ export function createWalker(scene, createPaddler) {
   scene.add(root)
   let driver, build, createStudent, mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper
   const steps = createGait()
+  let wasAirborne = false
   let glance = 0,
     bank = 0,
     lastHeading
@@ -270,11 +272,12 @@ export function createWalker(scene, createPaddler) {
     const { damp, smoothstep, clamp } = THREE.MathUtils
     const tuck = leap?.tuck ?? 0
     const compression = action || bike || ball || kayak ? 0 : leap?.compression ?? 0
-    const gait = 1 - Math.max(smoothstep(tuck, 0, 0.68), compression)
+    const gait = action || bike || ball || kayak ? 1 : 1 - (leap?.airborneBlend ?? 0)
     const deckHeight = bike?.cycle?.lift ?? 0
     contact.position.y = 0.012 - deckHeight
     contact.material.opacity = 1 - 0.72 * smoothstep(deckHeight || leap?.lift || 0, 0, 1.15)
-    const { motion, running, phase, still } = steps.step(speed, dt)
+    const { motion, running, phase, still } = steps.step(speed, dt, wasAirborne && !leap?.airborne && gait < 1)
+    wasAirborne = !!leap?.airborne
     contact.scale.z = 1 + 0.4 * motion
     const attention = smoothstep(still, 4, 5.5) * (1 - smoothstep(still, 11, 13))
     glance = damp(glance, attention, 6, dt)
@@ -303,8 +306,9 @@ export function createWalker(scene, createPaddler) {
     build.apply(motion, running, phase, !(action || bike || ball || kayak || leap?.airborne))
     bank = damp(bank, clamp(turn, -5, 5) * motion * (0.008 + 0.019 * running), 10, dt)
     spine.rotateZ(bank)
-    jumper.apply(leap?.lift ?? 0, tuck, compression)
-    if (!firstPerson && (compression || (motion > 0.005 && motion < 0.995) || (running > 0.005 && running < 0.995))) {
+    const stride = motion * (0.5 + 0.5 * running)
+    jumper.apply(leap?.lift ?? 0, tuck, compression * (1 - 0.20 * stride), stride, 1 - gait)
+    if (!firstPerson && (gait < 1 || compression || (motion > 0.005 && motion < 0.995) || (running > 0.005 && running < 0.995))) {
       root.updateMatrixWorld(true)
       left.solve()
       right.solve()
@@ -341,5 +345,5 @@ export function createWalker(scene, createPaddler) {
     shadow.position.y = 0.012
     return new THREE.Group().add(model, shadow)
   }
-  return { root, update, ready, clips, clone }
+  return { root, update, ready, clips, clone, contact }
 }

@@ -6,6 +6,12 @@ import { WALK, jumpRise } from './walking.ts'
 const { gravity, jumpImpulse: impulse, settle } = WALK
 const clearance = 0.63
 
+// Driven by physical time and vertical velocity, independent of stride cadence.
+// Extend before contact and keep the legs extended throughout a long fall.
+export function jumpTuck(air, vy) {
+  return MathUtils.smoothstep(air, 0, 0.32) * (1 - MathUtils.smoothstep(-vy, 0, impulse * 0.95))
+}
+
 export function createJump() {
   let y, vy, air, recovery, lift
   function reset() {
@@ -56,11 +62,13 @@ export function createJump() {
       return lift
     },
     get tuck() {
-      const fold = MathUtils.smoothstep(air, 0, 0.23) * MathUtils.smoothstep(lift, 0, 0.68)
-      return fold * (1 - 0.38 * MathUtils.smoothstep(-vy, 0, impulse))
+      return jumpTuck(air, vy) * MathUtils.smoothstep(lift, 0, 0.48)
+    },
+    get airborneBlend() {
+      return y === null ? MathUtils.smoothstep(recovery, 0, settle) : MathUtils.smoothstep(air, 0, 0.16)
     },
     get compression() {
-      return recovery === settle ? 0 : Math.sin((recovery / settle) * Math.PI)
+      return recovery === settle ? 0 : Math.sin((recovery / settle) * Math.PI) ** 2
     },
   }
 }
@@ -83,26 +91,28 @@ export function createJumpPose(model) {
     bones.hips.position.y = height
     height = undefined
   }
-  function apply(lift, tuck, compression) {
-    if (!lift && !compression) return
+  function apply(lift, tuck, compression, stride = 0, airborneBlend = 0) {
+    // Keep a forward foot and the opposite arm ready to resume the stride.
+    const reach = stride * airborneBlend * (1 - tuck)
+    if (!lift && !compression && !reach) return
     for (const [bone, q] of saved) q.copy(bone.quaternion)
     height = bones.hips.position.y
-    const bend = 0.35 * compression
+    const bend = 0.32 * compression
     const drop = 0.81 * (Math.cos(0.16) - Math.cos(0.16 + bend))
     bones.hips.position.y += lift / model.scale.y - drop
-    bones.spine.rotateX(0.19 * tuck + 0.23 * compression)
-    bones.neck.rotateX(-0.14 * tuck - 0.16 * compression)
-    bones.thigh_R.rotateX(1.06 * tuck + bend)
-    bones.calf_R.rotateX(-1.49 * tuck - 2 * bend)
-    bones.foot_R.rotateX(0.26 * tuck + bend)
-    bones.thigh_L.rotateX(0.04 * tuck + bend)
-    bones.calf_L.rotateX(-0.99 * tuck - 2 * bend)
-    bones.foot_L.rotateX(0.49 * tuck + bend)
+    bones.spine.rotateX(0.13 * tuck + 0.15 * compression + 0.1 * reach)
+    bones.neck.rotateX(-0.1 * tuck - 0.1 * compression - 0.07 * reach)
+    bones.thigh_R.rotateX((0.8 + 0.1 * stride) * tuck + bend + 0.16 * reach)
+    bones.calf_R.rotateX(-(1.09 + 0.13 * stride) * tuck - 2 * bend)
+    bones.foot_R.rotateX((0.16 - 0.13 * stride) * tuck + bend - 0.16 * reach)
+    bones.thigh_L.rotateX((0.02 - 0.17 * stride) * tuck + bend - 0.23 * reach)
+    bones.calf_L.rotateX(-0.82 * tuck - 2 * bend - 0.12 * reach)
+    bones.foot_L.rotateX((0.17 + 0.15 * stride) * tuck + bend + 0.05 * reach)
     // Counter-swing the arm opposite the raised knee to balance the torso.
-    bones.upperarm_L.rotateZ(0.2 * tuck).rotateX(0.93 * tuck + 0.44 * compression)
-    bones.forearm_L.rotateX(0.76 * tuck)
-    bones.upperarm_R.rotateZ(-0.27 * tuck).rotateX(-0.63 * tuck + 0.44 * compression)
-    bones.forearm_R.rotateX(0.67 * tuck)
+    bones.upperarm_L.rotateZ(0.15 * tuck).rotateX((0.69 + 0.09 * stride) * tuck + 0.24 * compression + 0.28 * reach)
+    bones.forearm_L.rotateX(0.52 * tuck + 0.22 * reach)
+    bones.upperarm_R.rotateZ(-0.19 * tuck).rotateX((-0.4 - 0.12 * stride) * tuck + 0.24 * compression - 0.24 * reach)
+    bones.forearm_R.rotateX(0.38 * tuck + 0.22 * reach)
   }
   return { reset, apply }
 }

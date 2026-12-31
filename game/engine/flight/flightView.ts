@@ -1,11 +1,13 @@
 import * as T from 'three'
-import type {FlightOptions,FlightPlayer,FlightSuit} from './flightSuit'
+import {levelFraction,shedSeconds,type FlightOptions,type FlightPlayer,type FlightSuit} from './flightSuit'
 import {AirRecall} from './airRecall'
 import {SkyArmor} from './skyArmor'
 import {AssemblyCamera} from './assemblyCamera'
 import {JetEffects} from './jetEffects'
 import {CannonEffects} from './cannonEffects'
 import {ImpactEffects} from './impactEffects'
+import {MissileEffects} from './missileEffects'
+import {CallView} from './callView'
 
 export type FlightFrame={p:FlightPlayer,clock:number,suit:FlightSuit}
 const {clamp,damp}=T.MathUtils
@@ -39,20 +41,26 @@ export class FlightView{
   private assemblyCamera=new AssemblyCamera(this.armor.core)
   private recall=new AirRecall()
   private jets=new JetEffects()
-  private marks=Array.from({length:4},beacon)
+  private marks=Array.from({length:5},beacon)
   private cannon=new CannonEffects()
   private impacts=new ImpactEffects()
+  private missiles=[new MissileEffects(),new MissileEffects()]
+  private dispatch=new CallView()
   private shotId=0
   private last=0
   private forward=0
+  private shedding=false
+  private levelStart=0
+  private flightPose?:(remaining:number)=>void
   private muzzle=new T.Vector3()
   private end=new T.Vector3()
   private gun=new T.Vector3()
   private shotAxis=new T.Vector3()
   constructor(private settings?:FlightOptions){
     this.armor.root.add(this.recall.root)
-    this.root.add(this.armor.root,this.jets.root,this.cannon.root,this.impacts.root)
+    this.root.add(this.armor.root,this.jets.root,this.cannon.root,this.impacts.root,this.dispatch.root)
     for(const mark of this.marks)this.root.add(mark.root)
+    for(const missile of this.missiles)this.root.add(missile.root)
   }
   dispose(){
     this.root.removeFromParent()
@@ -92,6 +100,11 @@ export class FlightView{
     const changing=s.falling||s.recovering
     this.forward=changing?0:damp(this.forward,s.airborne?clamp((forward-2)/12,0,1):0,7,dt)
     const a=this.armor
+    if(s.phase==='shed'&&!this.shedding){
+      this.levelStart=time-s.progress*shedSeconds
+      this.flightPose=a.captureFlightPose()
+    }
+    this.shedding=s.phase==='shed'
     if(size)a.root.scale.copy(size)
     a.setFinish(s.white)
     a.root.position.set(p.x,p.y+.04,p.z)
@@ -104,9 +117,17 @@ export class FlightView{
     const pitch=-p.tilt*(1-aim)-Math.asin(clamp(this.gun.y,-1,1))*aim
     const recoil=chest?Math.sin(Math.PI*clamp((1-s.shot)*2.65,0,1)):0
     a.update(time,s.fit,this.forward,s.boost,aim,pitch,s.landing,p.grounded?p.speed:0,chestAim,recoil,pilotWrist,core)
+    // A quick G can reverse the coverage immediately. Finish turning the
+    // shell upright even then, without snapping the legs or back jets.
+    if(this.flightPose){
+      const t=T.MathUtils.smoothstep(time-this.levelStart,0,shedSeconds*levelFraction)
+      if(t<1&&s.fit===1)this.flightPose(1-t)
+      else this.flightPose=undefined
+    }
     const effects=this.settings?.effects!==false
     if(effects)this.recall.update(s,dt)
     else this.recall.root.visible=false
+    a.deployPods(s.canShoot?s.missiles.open:0,s.missiles.loaded)
     a.root.visible=!hide&&s.fit>0
     a.root.updateMatrixWorld(true)
     if(s.cinematic)this.assemblyCamera.update(camera,p,s,hide,a.root.scale.y)
@@ -133,10 +154,15 @@ export class FlightView{
     }
     if(effects)this.cannon.fire(time,camera,this.muzzle,this.end,chest,s.power,shot,hide)
     else this.cannon.root.visible=false
+    s.missiles.update(s,camera,this.gun,a.tubes,dt,(end,from,kind)=>{
+      if(effects)this.impacts.strike(time,end,from,camera,kind==='ground',false,.96)
+    })
+    this.missiles.forEach((m,i)=>m.update(s.missiles.rounds[i],camera))
+    this.dispatch.update(s.call,p,time)
     this.impacts.update(time,!effects||s.phase==='equip')
     for(let i=0;i<this.marks.length;i++){
       const m=this.marks[i],b=s.targets[i]
-      m.root.visible=!changing&&!!b&&b.cool<=0&&s.phase!=='release'&&s.phase!=='land'
+      m.root.visible=!changing&&!s.call?.boss&&!!b&&b.cool<=0&&s.phase!=='release'&&s.phase!=='land'
       if(!m.root.visible)continue
       m.root.position.set(b.x,b.y,b.z)
       m.root.quaternion.copy(camera.quaternion)

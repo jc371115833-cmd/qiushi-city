@@ -20,9 +20,9 @@ async function checkDesktopInput({browser,base}){
       return [x,forward]
     })
     const yaw=()=>page.evaluate(()=>window.client.rig.yaw)
-    // Direct links can load before or after the browser's activation expires.
-    // In either case a free cursor must not steer the camera.
-    if(await page.evaluate(()=>!!document.pointerLockElement))await releaseMouse(page)
+    // First verify an intentional release independently of the initial lock.
+    if(!await page.evaluate(()=>!!document.pointerLockElement))await page.mouse.click(520,340)
+    await releaseMouse(page)
     await expectMouse(page,false)
     const initial=await yaw()
     await page.mouse.move(520,340)
@@ -81,10 +81,30 @@ async function checkDesktopInput({browser,base}){
     })
     await page.mouse.click(720,340)
     await expectMouse(page,false)
+    await page.mouse.move(650,340,{steps:4})
+    assert.ok(Math.abs(await yaw()-free)>.1,'浏览器拒绝自动锁定时，直接移动鼠标仍能环视')
+    const dragStart=await yaw()
     await page.mouse.down()
     await page.mouse.move(580,340,{steps:4})
     await page.mouse.up()
-    assert.ok(Math.abs(await yaw()-free)>.1,'未获锁定许可时仍能按住拖动')
+    assert.ok(Math.abs(await yaw()-dragStart)>.1,'未获锁定许可时仍能按住拖动')
+    await expectMouse(page,false)
+    // Even when Pointer Lock is unavailable, fullscreen hides the cursor,
+    // passes HUD clicks through and keeps turning at the physical screen edge.
+    await page.keyboard.press('F8')
+    await page.waitForFunction(()=>document.fullscreenElement&&!document.pointerLockElement&&
+      getComputedStyle(document.getElementById('game')).cursor==='none'&&
+      getComputedStyle(document.querySelector('#hud button')).pointerEvents==='none')
+    await page.mouse.move(1279,340)
+    const edgeYaw=await yaw()
+    await page.waitForFunction(angle=>Math.abs(window.client.rig.yaw-angle)>.1,edgeYaw)
+    await page.mouse.move(660,340)
+    await page.keyboard.down('Alt')
+    await expectMouse(page,false)
+    await page.keyboard.up('Alt')
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('game')).cursor==='none')
+    await page.keyboard.press('F8')
+    await page.waitForFunction(()=>!document.fullscreenElement)
     await expectMouse(page,false)
     await page.evaluate(()=>{delete document.getElementById('game').requestPointerLock})
     await page.keyboard.press('u')

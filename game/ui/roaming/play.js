@@ -847,6 +847,7 @@ export async function playRoaming(campus) {
     // Suit ownership is transient. Travelling, respawning and returning to
     // the title clear it without ever writing airborne positions to the save.
     flight = bindRoamingFlight({
+      landmarks: stops.map(([name,x,z,,,,,en]) => ({name,x,z,en})),
       scene, canvas, walker, camera, mobile, notify, profile, english,
       active: () => active() && !photo.active && !cameraActivity?.active && !observation?.cinematic,
       terrain: () => ({ colliders: kit.colliders, entries, data, permitted, surfaceHeight }),
@@ -893,7 +894,7 @@ export async function playRoaming(campus) {
       Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, flight, map, photo, apply, travelTo, mode: () => mode } })
     }
     runScene({
-      loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
+      flight, leap, walker, camera, loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
       render() {
         if (photo.active) {
           pedestrians.focus()

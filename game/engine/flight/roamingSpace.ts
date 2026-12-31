@@ -241,5 +241,5 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
     remember(p)
     return true
   }
-  return {groundY,hit,ceiling,move,remember,disarm,get guiding(){return !!guide}}
+  return {groundY,hit,ceiling,move,remember,disarm,supportsSite:safe,get guiding(){return !!guide}}
 }

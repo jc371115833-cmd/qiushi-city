@@ -56,6 +56,7 @@ export function watchFlight<T extends Installed>(
 }
 
 type RoamingHost={
+  landmarks:readonly {name:string,x:number,z:number,en?:string}[]
   scene:Scene,canvas:HTMLCanvasElement,camera:Camera,mobile:boolean,
   walker:{root:Group,update(dt:number,speed:number,yaw:number,hide:boolean):void},
   active():boolean,available():boolean,prepare():number,notify(text:string):void,

@@ -86,7 +86,7 @@ export function scenePointers({canvas,stick,active,walk,turn,zoom,mouse}:ScenePo
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('pointerdown',e=>{
     const isMouse=isMousePointer(e)
-    if((isMouse&&document.pointerLockElement===canvas)||!active())return
+    if((isMouse&&(document.pointerLockElement===canvas||look?.immersive))||!active())return
     if(isMouse){
       focusGame(canvas)
       if(look&&e.button===0&&!e.altKey&&!fingers.size)click={id:e.pointerId,x:e.clientX,y:e.clientY}

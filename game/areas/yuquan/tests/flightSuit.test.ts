@@ -215,13 +215,34 @@ test('Space launches, WASD follows the camera, Shift accelerates, Space/X change
     advance(g,.8,{look:true},hz)
     assert.ok(p.y<y+2&&p.vy< -6)
     advance(g,.5,{forward:1,x:1},hz)
-    assert.ok(p.x>x+2&&p.z<z-2&&p.speed<=15.01)
+    assert.ok(p.x>x+2&&p.z<z-2&&p.speed>23&&p.speed<=25)
     advance(g,.7,{forward:-1,x:-1,fast:true},hz)
-    assert.ok(p.vx<0&&p.vz>0&&p.boosting&&p.speed>29&&p.speed<=38.01)
+    assert.ok(p.vx<0&&p.vz>0&&p.boosting&&p.speed>80&&p.speed<=300/3.6)
     advance(g,.7,{yaw:Math.PI/2,forward:1},hz)
     assert.ok(p.vx>12&&Math.abs(p.vz)<1.5&&!p.boosting)
     advance(g,1.2,{},hz)
     assert.ok(p.speed<.01&&Math.abs(p.vy)<.01&&suit.airborne)
+  }
+})
+
+test('W cruises at 90 km/h, Shift reaches 300 km/h by measured displacement and eases back to cruise',()=>{
+  for(const hz of [24,60,120]){
+    const g=equippedGame(),{suit,p}=g
+    equip(g)
+    suit.toggle()
+    advance(g,4,{brake:true,fast:true},hz)
+    assert.ok(p.y>50&&suit.airborne)
+    advance(g,1.5,{forward:1},hz)
+    assert.equal(Math.round(p.speed*3.6),90)
+    advance(g,1.5,{forward:1,fast:true},hz)
+    const {z}=p
+    advance(g,1,{forward:1,fast:true},hz)
+    assert.ok(Math.abs((z-p.z)*3.6-300)<.01)
+    assert.equal(Math.round(p.speed*3.6),300)
+    g.tick(1/hz,{...neutral(),forward:1})
+    assert.ok(!p.boosting&&p.speed>25&&p.speed<300/3.6)
+    advance(g,1.5,{forward:1},hz)
+    assert.equal(Math.round(p.speed*3.6),90)
   }
 })
 
@@ -239,7 +260,9 @@ test('the clinic porch blocks takeoff, the wall stops boosted flight, and the ca
   equip(g)
   suit.toggle()
   advance(g,2)
-  advance(g,2,{forward:1,fast:true})
+  // Enter the last approach at full speed, enough to cross the wall in two long frames.
+  p.vz=-300/3.6
+  advance(g,.2,{forward:1,fast:true},10)
   const distance=medical.toLocal(p.x,p.z).d
   assert.ok(distance>=.32&&distance<.4)
   assert.equal(world.hit(p.x,p.z,.32,p.y,1.77),null)
@@ -285,6 +308,60 @@ test('Q charges and fires once on release, respects cooldown, and does not charg
   assert.equal(s.charge,0)
   g.rescue()
   assert.ok(!s.active&&!g.p.gliding&&g.p.grounded)
+})
+
+test('右键短点保持胸炮蓄能，空手移动瞄准，再点只发射一次',()=>{
+  const g=equippedGame(),s=g.suit,m=s.mouse
+  equip(g)
+  m.press(2,10)
+  assert.equal(m.update(0,85,0,0),undefined)
+  assert.equal(m.latched,true)
+  assert.equal(m.update(0,110,390,-70),undefined)
+  advance(g,1.4,{yaw:.6})
+  assert.equal(s.charge,1)
+  assert.equal(s.shotId,0)
+  m.press(2,1510)
+  assert.equal(m.update(0,1560,0,0),'chest')
+  advance(g,.2,{chestRelease:true})
+  assert.equal(s.shotWeapon,'chest')
+  assert.equal(s.shotId,1)
+  assert.equal(s.power,1)
+  assert.equal(m.chest,false)
+})
+
+test('中键、右键长按和右键拖动松开即开炮，左键仍发射掌心炮',()=>{
+  for(const [button,ms,travel] of [[1,90,0],[2,610,0],[2,140,80],[0,100,0]]){
+    const g=equippedGame(),s=g.suit,m=s.mouse
+    equip(g)
+    m.press(button,0)
+    const mask=button===0?1:button===1?4:2
+    assert.equal(m.update(mask,40,travel,0),undefined)
+    advance(g,ms/1000)
+    const trigger=button===0?'palm':'chest'
+    assert.equal(m.update(0,ms,0,0),trigger)
+    advance(g,.1)
+    assert.equal(s.shotWeapon,trigger)
+    assert.equal(s.shotId,1)
+    assert.equal(m.latched,false)
+  }
+})
+
+test('胸炮点按后切换到数字键可以松开发射，暂停或卸甲会清空蓄能',()=>{
+  for(const action of ['cancel','unequip','key']){
+    const g=equippedGame(),s=g.suit,m=s.mouse
+    equip(g)
+    m.press(2,0)
+    m.update(0,80,0,0)
+    advance(g,.4)
+    assert.ok(s.charge>0)
+    if(action==='cancel')s.cancelInput()
+    else if(action==='unequip')s.unequip()
+    else advance(g,.2,{chest:true})
+    advance(g,.1)
+    assert.equal(s.shotId,action==='key'?1:0)
+    assert.equal(m.chest,false)
+    assert.equal(s.charge,0)
+  }
 })
 
 test('the chest pulse owns its charge, fires on release and cools down independently of the palm',()=>{

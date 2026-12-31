@@ -1,11 +1,13 @@
+import { createJumpFrame } from './jumpFrame.js'
 import { $ } from './widgets.js'
 
 // The common loop owns RAF, the fixed step, visibility changes and playtime.
 // An open dialog can still need a map, a title redraw or an animated preview.
 export function runScene({
   loop, session, hud, canvas, loading, stats, spawn, pos, sample, render: draw, clearInput,
-  update: advance, drawMap, nearbyStop, cinematic, photo, ready,
+  flight, leap, walker, camera, update: advance, drawMap, nearbyStop, cinematic, photo, ready,
 }) {
+  const jumpFrame = createJumpFrame(walker, leap, camera)
   const start = $('#start')
   const atlas = $('#atlas')
   let redraw = false, covering = false, tick = 0
@@ -26,10 +28,12 @@ export function runScene({
       if (playing && !hud.inert) sample(stamp, delta)
     },
     update(step, elapsed) {
+      jumpFrame.capture()
       advance(step, elapsed, !hud.inert && !cinematic())
     },
     render({ playing, dt }, steps) {
       if (!playing) {
+        jumpFrame.reset()
         const title = start.open && start.hasAttribute('data-cover')
         if (photo.active) photo.frame(draw, redraw, dt)
         else if (redraw || (title && !covering)) draw()
@@ -40,8 +44,11 @@ export function runScene({
         return
       }
       covering = false
-      if (!steps && !redraw) return
-      draw()
+      const armor = flight.current
+      if (armor?.renderingAir) armor.renderAir(loop, dt, draw)
+      else if (jumpFrame.active) jumpFrame.draw(loop.alpha, draw)
+      else if (steps || redraw) draw()
+      else return
       redraw = false
       if (!steps) return
       if (session.playing() && stats && tick % 10 === 0) {
