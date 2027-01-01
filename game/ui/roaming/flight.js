@@ -1,5 +1,7 @@
 import { MathUtils } from 'three'
 import { ThrusterAudio } from '../../engine/flight/thrusterAudio.ts'
+import { AirMotion } from '../../engine/physics/airMotion.ts'
+import { bindCannonMouse } from '../../engine/flight/cannonMouse.ts'
 import { FlightSuit } from '../../engine/flight/flightSuit.ts'
 import { FlightView } from '../../engine/flight/flightView.ts'
 import { ChestTap } from '../../engine/flight/chestTap.ts'
@@ -15,7 +17,7 @@ import { roamingFlightHud } from './flightHud.ts'
 
 // Only the suit owns these shortcuts while equipped. Outside it the same
 // physical keys still reach the local campus actions and remappable bindings.
-const flightKeys = new Set(['KeyG', 'KeyQ', 'Digit4', 'Numpad4', 'KeyX', 'Space'])
+const flightKeys = new Set(['KeyG', 'KeyQ', 'Digit4', 'Numpad4', 'Digit5', 'Numpad5', 'KeyX', 'Space'])
 const onFoot = new Set(['mount', 'interact', 'jump', 'wave', 'item', 'challenge', 'kick', 'punch',
   'selfie', 'boost', 'pin', 'recall', 'leftRoom', 'rightRoom', 'reset', 'missions', 'life', 'garage'])
 
@@ -29,8 +31,8 @@ export function flightInputs(canvas, suit, active, signal) {
   }
   function up(code) {
     if (!held.delete(code)) return
-    if (code === 'KeyQ' || code === 'palm') release = true
-    if (code === 'Digit4' || code === 'Numpad4' || code === 'chest') chestRelease = true
+    if (code === 'KeyQ') release = true
+    if (code === 'Digit4' || code === 'Numpad4') chestRelease = true
   }
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typingIn(e.target) || !active() || document.querySelector('dialog[open]')) return
@@ -40,6 +42,11 @@ export function flightInputs(canvas, suit, active, signal) {
     e.stopImmediatePropagation()
     if (e.repeat) return
     if (code === 'KeyG') return suit.falling ? suit.rearm() : suit.unequip()
+    if (code === 'Digit5' || code === 'Numpad5') {
+      suit.toggleMissileAim()
+      if (suit.missiles.aiming) canvas.dispatchEvent(new Event('qiushi:aim'))
+      return
+    }
     if (code === 'Space') jump = true
     held.add(code)
   }, {capture:true, signal})
@@ -47,19 +54,10 @@ export function flightInputs(canvas, suit, active, signal) {
   window.addEventListener('blur', clear, {signal})
   document.addEventListener('visibilitychange', clear, {signal})
   signal.addEventListener('abort', clear, {once:true})
-  // Unlocked drags turn the camera. Clicking to regain lock must not fire.
-  canvas.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.altKey || document.pointerLockElement !== canvas || !active() || !suit.active) return
-    if (e.button === 0) held.add('palm')
-    if (e.button === 2) held.add('chest')
-  }, {signal})
-  function releaseMouse(e) {
-    if (e.pointerType !== 'mouse') return
-    if (!(e.buttons & 1)) up('palm')
-    if (!(e.buttons & 2)) up('chest')
-  }
-  window.addEventListener('pointerup', releaseMouse, {capture:true, signal})
-  window.addEventListener('pointermove', releaseMouse, {capture:true, signal})
+  bindCannonMouse(canvas, suit, active, trigger => {
+    if (trigger === 'chest') chestRelease = true
+    else release = true
+  }, signal)
   canvas.addEventListener('pointercancel', clear, {signal})
   document.addEventListener('pointerlockchange', () => {
     if (!document.pointerLockElement) clear()
@@ -70,8 +68,8 @@ export function flightInputs(canvas, suit, active, signal) {
       const input = {
         ...axes, yaw, pitch, fast: axes.fast || run, jump, release, chestRelease,
         brake: held.has('Space'), look: held.has('KeyX'),
-        aim: held.has('KeyQ') || held.has('palm'),
-        chest: held.has('Digit4') || held.has('Numpad4') || held.has('chest'),
+        aim: held.has('KeyQ'),
+        chest: held.has('Digit4') || held.has('Numpad4'),
       }
       jump = release = chestRelease = false
       return input
@@ -131,7 +129,7 @@ function flightSound(profile, settings, signal) {
 
 export function createRoamingFlight({
   scene, canvas, walker, camera, mobile, active, prepare, available, notify, profile,
-  terrain, settings, signal, landed, english = () => false,
+  terrain, landmarks, settings, signal, landed, english = () => false,
 }) {
   const pos = walker.root.position
   const p = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -141,10 +139,11 @@ export function createRoamingFlight({
   const space = createFlightSpace(terrain)
   const tap = new ChestTap()
   const drop = new DropPose()
-  let view, mask, size, fittedRig, shake = 0
+  const airMotion = new AirMotion()
+  let view, mask, size, fittedRig, airCamera, shake = 0, boostZoom = 0, slingView = 0
   const sound = flightSound(profile, settings, signal)
   const suit = new FlightSuit({
-    p, world: space, groundY: space.groundY, available, blocked: () => false,
+    p, world: space, groundY: space.groundY, landmarks, supportsSite: space.supportsSite, available, blocked: () => false,
     sfx: (_, level) => sound.impact(suit, level),
     toast(title, hint) {
       if (!english()) return notify(title + ' · ' + hint)
@@ -161,6 +160,7 @@ export function createRoamingFlight({
   function toggle() {
     if (!active()) return
     if (suit.available) {
+      canvas.dispatchEvent(new Event('qiushi:aim'))
       const yaw = prepare()
       Object.assign(p, motion, { x: pos.x, y: pos.y, z: pos.z, yaw })
       launch = {x:p.x,y:p.y,z:p.z}
@@ -185,13 +185,15 @@ export function createRoamingFlight({
   // Pause dialogs stop the simulation clock, so release the audio here as
   // well as on touchdown. A resumed flight starts from its current velocity.
   function clear() {
+    airMotion.reset()
+    airCamera = undefined
     input.clear()
     sound.stop()
   }
   function reset() {
     restore()
     clear()
-    shake = 0
+    shake = boostZoom = slingView = 0
     size = fittedRig = undefined
     suit.reset()
     if (view) view.root.visible = false
@@ -227,12 +229,14 @@ export function createRoamingFlight({
     p.y = space.groundY(p.x, p.z) + .005
     space.remember(p)
   }
-  function pose(dt, time, yaw, pitch, mode, distance) {
+  function pose(dt, time, yaw, pitch, mode, distance, p) {
+    boostZoom = MathUtils.damp(boostZoom, suit.boost, 10, dt)
     const first = mode === 1
     const sin = Math.sin(yaw), cos = Math.cos(yaw)
-    const back = first ? 0 : Math.min(7, Math.max(3.4, distance * .74)) + suit.boost
+    slingView = first ? 0 : MathUtils.damp(slingView, suit.airborne && suit.call?.kind === 'cargo' ? 1 : 0, 5, dt)
+    const back = first ? 0 : Math.min(7, Math.max(3.4, distance * .74)) + boostZoom + 3.9 * slingView
     const shoulder = first ? 0 : .72
-    const height = first ? 1.63 : 1.25
+    const height = first ? 1.63 : 1.25 - 1.42 * slingView
     // Sweep the boom out from the player, including its lateral offset.
     for (let d = 0; d <= back; d = Math.min(back, d + .22)) {
       const offset = shoulder * Math.min(1, d)
@@ -276,7 +280,19 @@ export function createRoamingFlight({
     }
     frame.clock = time
     const wrist = suit.fit > .27 && suit.fit < .68 ? (guest?.right.hand ?? walker.root.getObjectByName('hand_R')) : undefined
-    view.update(frame, camera, hide, wrist, core, size)
+    view.update({ ...frame, p }, camera, hide, wrist, core, size)
+  }
+  function renderAir(clock, dt, render) {
+    const pilot = airMotion.sample(p, clock.alpha)
+    const { time, yaw, pitch, mode, distance } = airCamera
+    pos.set(pilot.x, pilot.y, pilot.z)
+    try {
+      pose(dt, clock.renderTime(time), yaw, pitch, mode, distance, pilot)
+      show(frame, true, mode === 1)
+      render()
+    } finally {
+      pos.set(p.x, p.y, p.z)
+    }
   }
   function step(dt, time, playing, axes, run, yaw, pitch, mode, distance) {
     if (!suit.active) {
@@ -284,10 +300,11 @@ export function createRoamingFlight({
       return false
     }
     if (!playing) { clear(); show(frame, false); return true }
+    airMotion.capture(p)
     const assembling = suit.phase === 'equip'
     const c = suit.control(input.poll(axes, run, yaw, pitch), dt)
     if (!suit.active) { reset(); return false }
-    if (assembling && suit.targets.length) {
+    if (assembling && !suit.call && suit.targets.length) {
       // Leave clearance from the gate on each campus.
       const sin = Math.sin(yaw), cos = Math.cos(yaw)
       Object.assign(suit.targets[0], { x: p.x + sin * 8 + cos * .72,
@@ -309,12 +326,17 @@ export function createRoamingFlight({
     else p.speed = p.vx = p.vz = 0
     sound.update(suit, p)
     pos.set(p.x, p.y, p.z)
-    pose(dt, time, yaw, pitch, mode, distance)
-    show(frame, true)
+    if (suit.airborne) airCamera = { time, yaw, pitch, mode, distance }
+    else {
+      airCamera = undefined
+      pose(dt, time, yaw, pitch, mode, distance, p)
+      show(frame, true, mode === 1)
+    }
     return true
   }
   return {
-    p, suit, reset, step, clear, toggle, dispose,
+    p, suit, reset, step, clear, toggle, dispose, renderAir,
+    get renderingAir() { return !!airCamera },
     get active() { return suit.active },
     intercept: command => suit.active && onFoot.has(command),
   }

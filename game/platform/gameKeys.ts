@@ -13,7 +13,7 @@ export function gameKey(e:KeyData):string{
   if(/^[0-9]$/.test(key))return (e.location===3?'Numpad':'Digit')+key
   if(key==='Shift')return e.location===2?'ShiftRight':'ShiftLeft'
   if(key===' '||key==='Spacebar')return 'Space'
-  if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space|F[789])$/.test(key))return key
+  if(/^(Arrow(Up|Down|Left|Right)|Enter|Tab|Escape|Backspace|Space|F[2789])$/.test(key))return key
   if(key==='`'||key==='~')return 'Backquote'
   if(key==='/')return 'Slash'
   if(key==='+'||key==='=')return key==='+'&&e.location===3?'NumpadAdd':'Equal'
@@ -26,7 +26,7 @@ export function gameKey(e:KeyData):string{
   if(n>=37&&n<=40)return ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'][n-37]
   if(n===13)return 'Enter'
   if(n===27)return 'Escape'
-  if(n>=118&&n<=120)return 'F'+(n-111)
+  if(n===113||n>=118&&n<=120)return 'F'+(n-111)
   if(n===107)return 'NumpadAdd'
   if(n===109)return 'NumpadSubtract'
   if(n===187)return 'Equal'

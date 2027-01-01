@@ -331,8 +331,8 @@ export class Actors {
     }
     return body
   }
-  update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null,dt=0){
-    const {game,city}=this,{p,crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
+  update(time:number,menu=false,hideAvatar=false,inside=false,portrait?:SpringPortrait|null,dt=0,p=this.game.p,flightTime=this.game.clock){
+    const {game,city}=this,{crowd,active}=game,cam=city.camera.position,night=city.sky.night>.38
     const light=game.options.quality==='light'
     city.avatar.prepare((!light||city.avatar.usesHazumi||city.avatar.guest!==undefined)&&location.protocol!=='file:','selected')
     this.flight?.restore()
@@ -416,7 +416,7 @@ export class Actors {
         }
       }else if(hero.stride&&!umbrella&&held<0&&(mode==='idle'||mode==='walk'||mode==='run')){
         hero.stride(menu?0:p.speed,dt)
-      }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held)
+      }else hero.pose(mode,menu?time:p.clock,p.speed>0&&mode==='walk'?clamp(p.speed*.65,.37,1):1,undefined,umbrella,held,p)
       if(p.gliding&&!game.suit?.active){
         this.glider.position.set(p.x,p.y+2.11,p.z)
         this.glider.rotation.set(-p.tilt,PI-p.yaw,-p.lean,'YXZ')
@@ -424,7 +424,7 @@ export class Actors {
         h.rotation.z=-p.lean*.75
       }
     }
-    this.flight?.update(hero,time,p,game.clock,city.camera,hideAvatar)
+    this.flight?.update(hero,time,p,flightTime,city.camera,hideAvatar)
     for(const [ride,body] of this.bodies)if(!crowd.parked.includes(ride)){
       body.v.root.removeFromParent();body.shade.removeFromParent();this.bodies.delete(ride)
     }

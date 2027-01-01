@@ -41,6 +41,7 @@ import {SwimCard} from './ui/media/swimCard'
 import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
+import {AirMotion} from '../../../engine/physics/airMotion'
 import {GameLoop,type SceneFrame} from '../../../engine/timing'
 import {prepareProfileGuest} from '../../../engine/avatar/guests'
 import {openProfile,type Profile} from '../../../gameplay/profile'
@@ -49,7 +50,7 @@ import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {type Quality} from './environment'
 import {createCity} from './art/city'
-import {watchFlight} from '../../../ui/workshop/flight'
+import {flightBoardOpen,watchFlight} from '../../../ui/workshop/flight'
 import {flightHost} from './simulation/flightSuit'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
@@ -131,6 +132,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     function toggle(){
       if(mode()!=='game')return
       if(suit.available){
+        canvas.dispatchEvent(new Event('qiushi:aim'))
         launch={x:g.p.x,z:g.p.z,yaw:g.p.yaw}
         suit.cinematic=settings.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches
       }
@@ -520,7 +522,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(Math.abs(next-ratio)>.022){ratio=next;renderer.setPixelRatio(ratio);settle=1}
     performanceTime=frames=0
   }
+  const airMotion=new AirMotion()
   function paint({dt,playing}:SceneFrame){
+    const pilot=playing&&!g.p.ride?airMotion.sample(g.p,loop.alpha):g.p
+    const flightTime=pilot===g.p?g.clock:loop.renderTime(g.clock)
     const home=!session.playing(),inMenu=home&&!panel.current
     const live=mode()
     if((playing||live==='camera')&&g.events.length)events()
@@ -538,7 +543,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
-      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieHeight():undefined)
+      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieHeight():undefined,pilot)
     }
     const frozen=live==='panel'||photo.album||flight.reviewing
     const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)
@@ -554,7 +559,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     rcStreet?.update(g,now)
     actors.root.visible=!curtain&&!g.concert
     life.update(now,(playing||life.open)&&!el('hud').hidden)
-    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait,frozen?0:dt)
+    if(!curtain&&!g.concert)actors.update(now,home,!!g.wave||!home&&!g.aerial&&rig.hideHero(),!home&&!g.wave&&!g.aerial&&rig.seated,rig.portrait,frozen?0:dt,pilot,flightTime)
     fx.update(now,frozen?0:dt,home||rig.photo||!!g.concert||!!g.wave||!!g.aerial||!!curtain||g.rc.open||!!g.swim||!!g.seminar.round,rig.yaw)
     sound.update(dt,frozen||home||rig.photo,look?rig.yaw+PI:rig.yaw,skyWeather)
     if(live==='camera')photo.view()
@@ -562,7 +567,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(g.seminar.round)defense.sync(g.seminar.round,g.journal.paperBest,camera,input.touch)
     if(g.swim)swim.sync(g.swim,g.journal.swimBest)
     if(g.hoops)court.sync(g.hoops,g.journal.hoopsBest)
-    armor.current?.show({p:g.p,suit:armor.current.suit,touch:input.touch},playing&&!el('hud').hidden&&!el('hud').classList.contains('hud-off'))
+    armor.current?.show({p:g.p,suit:armor.current.suit,touch:input.touch},playing&&!el('hud').hidden&&!el('hud').classList.contains('hud-off'),g.cameraMode===2)
     if(playing&&!el('hud').hidden){
       el('hud').classList.toggle('driving',!!g.p.ride||g.p.gliding)
       el('hud').classList.toggle('chasing',g.heat>0)
@@ -598,8 +603,8 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   loop.start({
     stats,
     clear(){input.clear();look=false},
-    playing:()=>mode()==='game'&&!worldMenu.active,
-    active:()=>!home()&&!life.open&&!worldMenu.active&&!rig.photo&&!photo.album&&!flight.reviewing&&
+    playing:()=>mode()==='game'&&!worldMenu.active&&!flightBoardOpen(),
+    active:()=>!home()&&!life.open&&!worldMenu.active&&!flightBoardOpen()&&!rig.photo&&!photo.album&&!flight.reviewing&&
       (!panel.current||arcade())&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused,
     sample(stamp){
       if(!ready&&el('load').classList.contains('error'))return loop.stop()
@@ -611,17 +616,19 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
         if(g.events.length)events()
       }
     },
-    interval:()=>worldMenu.active?Infinity:life.open||panel.current||photo.album||flight.reviewing?110:home()?22:0,
+    interval:()=>worldMenu.active||flightBoardOpen()?Infinity:life.open||panel.current||photo.album||flight.reviewing?110:home()?22:0,
     before({playing,dt,delta}){
       if(!home()||panel.current)writeFPS(delta)
       if(!life.open&&!panel.current&&!photo.album&&!flight.reviewing)now+=dt
       if(playing)input.look(dt)
+      else airMotion.reset()
     },
     update(step){
       if(rig.selfie&&!g.canGesture)rig.endSelfie()
       const ctrl=input.sample();look=ctrl.look&&!g.suit?.active
       ctrl.dash=footKit.update(step,g.p,rig.yaw,!ctrl.aim,Math.hypot(ctrl.x,ctrl.forward)>.04)
       if(g.seminar.round)defense.control(ctrl)
+      airMotion.capture(g.p)
       g.tick(step,ctrl)
       if(g.events.length)events()
     },

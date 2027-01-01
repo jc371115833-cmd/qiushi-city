@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {flightBoostSpeed} from './flightSuit'
 
 // Local -Y on each socket points out of the nozzle. The histories below
 // store *world* positions so a bank or abrupt turn leaves a curved wake.
@@ -126,7 +127,11 @@ class Thruster {
 
     this.p.copy(this.outlet).addScaledVector(axis,.20*length)
     const samples=this.previous,head=samples[0]
-    if(time<head.at||time-head.at>.18||head.p.distanceToSquared(this.p)>16||thrust<.02){
+    // At boost even a 50 ms frame covers more than four metres. Allow one
+    // frame of travel plus the local motion of the nozzles as the suit banks.
+    const elapsed=time-head.at
+    const maxTravel=flightBoostSpeed*elapsed+2
+    if(elapsed<0||elapsed>.18||head.p.distanceToSquared(this.p)>maxTravel**2||thrust<.02){
       for(const sample of samples)sample.at=-Infinity
     }
     if(time-head.at>=.016){
@@ -139,7 +144,7 @@ class Thruster {
     for(const node of samples){if(time-node.at>lifetime)break;count++}
     const travel=count?this.p.distanceTo(samples[count-1].p):0
     for(let i=0;i<count;i++){
-      const t=Math.min(1,(time-samples[i].at)/lifetime)
+      const t=i===0?0:Math.min(1,(time-samples[i].at)/lifetime)
       const point=i===0?this.p:samples[i].p
       const ahead=i<2?this.p:samples[i-1].p
       const behind=samples[Math.min(count-1,i+1)].p
@@ -227,7 +232,10 @@ export class JetEffects {
     this.halo.rotation.x=-PI*.5
     this.halo.renderOrder=2
     this.root.add(this.halo,this.sparks,this.dust)
-    for(const motor of this.motors)this.root.add(motor.stream.mesh,motor.trail.mesh)
+    for(const motor of this.motors){
+      motor.trail.mesh.name='Jet wake'
+      this.root.add(motor.stream.mesh,motor.trail.mesh)
+    }
   }
 
   update(time:number,dt:number,jets:T.Object3D[],thrust:number,boost:number,_assembly:number,landing:number,ground:number){

@@ -64,6 +64,8 @@ export class GameDisplay{
     const root=document.documentElement
     if(!document.fullscreenElement){
       try{
+        // Reserve pointer lock on the F8 / button gesture before fullscreen consumes it.
+        if(!this.mobile)window.dispatchEvent(new Event('qiushi:fullscreen-start'))
         await root.requestFullscreen({navigationUI:'hide'})
         if(id!==this.generation){
           if(!this.wide&&automatic&&document.fullscreenElement===root)await document.exitFullscreen()

@@ -162,7 +162,12 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     try{history.pushState(null,'',location.protocol==='file:'?'#play'+url.search:url.href)}
     catch{return false}
     e.preventDefault()
-    if(desktop())enterGameFullscreen()
+    if(desktop()){
+      // The game module and its settings have not loaded yet.
+      let follow=true
+      try{follow=JSON.parse(readLocal('yuquan.v1.options')??'{}')?.mouseLook!==false}catch{}
+      enterGameFullscreen(follow?document.querySelector<HTMLCanvasElement>('#game')??undefined:undefined)
+    }
     listeners.abort()
     destroy?.()
     root.remove()

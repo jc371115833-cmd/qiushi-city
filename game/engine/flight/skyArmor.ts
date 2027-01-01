@@ -417,6 +417,25 @@ function boot(g:Die) {
   g.nozzle(-112,56)
 }
 
+// A pair of sliding shoulder pods attached to the breastplate. Sharing the
+// armor shader lets them follow both finishes and the nano assembly mask.
+function shoulderPod(g:Die,s:number){
+  const edge:XY[]=[[-61,-28],[-39,-48],[40,-48],[65,-18],[65,29],[38,52],[-32,52],[-61,26]]
+  g.panel(carbon,-106,208,edge,s)
+  g.rod([0,0,99],[0,0,115],48,45,steel,16)
+  g.rod([0,0,115],[0,0,122],40,37,brass,16)
+  g.rod([0,0,122],[0,0,125],31,31,carbon,16)
+  g.plate(scarlet,-106,-15,edge,s)
+  g.rod([0,0,-122],[0,0,-126],41,38,brass,12)
+  g.rod([0,0,-126],[0,0,-129],34,33,carbon,12)
+  for(let i=-1;i<=1;i++)g.box(0,i*13,-131,i?36:49,5,4,i?steel:glow)
+  g.box(0,53,-3,77,8,201,claret)
+  g.box(0,58,-6,61,6,181,scarlet)
+  g.box(0,62,12,11,2,99,brass)
+  g.box(s*65,4,0,8,45,185,scarlet)
+  for(let i=0;i<3;i++)g.box(s*70,5,38-i*26,3,29,9,i?carbon:amber)
+}
+
 function sideRig(base:T.Group,chest:T.Group,s:number) {
   const thigh=joint(base,108*s), knee=joint(thigh,0,-435), ankle=joint(knee,0,-406)
   const arm=joint(chest,257*s,458), elbow=joint(arm,0,-308), wrist=joint(elbow,0,-265)
@@ -424,7 +443,9 @@ function sideRig(base:T.Group,chest:T.Group,s:number) {
   const feathers=[0,1,2].map(i=>joint(wing,54*s,30-i*61,-i*62))
   const palm=joint(wrist,0,-126)
   palm.rotation.x=PI/2
-  return {s,thigh,knee,ankle,arm,elbow,wrist,palm,pack,wing,feathers}
+  const pod=joint(chest,269*s,567,-130)
+  const tube=joint(pod,0,0,149)
+  return {s,thigh,knee,ankle,arm,elbow,wrist,palm,pack,wing,feathers,pod,tube}
 }
 
 export class SkyArmor {
@@ -435,6 +456,7 @@ export class SkyArmor {
   private readonly sides=[sideRig(this.base,this.chest,-1),sideRig(this.base,this.chest,1)]
   // Centre of the front face of the recessed, six-sided crystal.
   readonly crystal=joint(this.chest,0,369,187)
+  readonly tubes=this.sides.map(({tube})=>tube)
   readonly right=this.sides[0].palm
   readonly left=this.sides[1].palm
   readonly jets:T.Object3D[]=[
@@ -528,7 +550,19 @@ export class SkyArmor {
     this.part(this.chest,0,torso)
     this.part(this.head,2,helmet)
     this.faceplate=this.part(this.head,2,visor)
-    for(const {s,thigh,knee,ankle,arm,elbow,wrist,pack,wing,feathers} of this.sides) {
+    for(const {s,thigh,knee,ankle,arm,elbow,wrist,pack,wing,feathers,pod,tube} of this.sides) {
+      this.part(pod,3,g=>shoulderPod(g,s))
+      this.part(tube,3,g=>{
+        g.rod([0,0,-128],[0,0,-32],23,23,satin,12)
+        g.rod([0,0,-63],[0,0,-49],24,24,claret,12)
+        g.rod([0,0,-49],[0,0,-42],24,24,glow,12)
+        g.rod([0,0,-32],[0,0,-7],23,9,scarlet,12)
+        g.rod([0,0,-7],[0,0,0],9,3,amber,12)
+      })
+      this.part(this.chest,3,g=>{
+        g.rod([s*246,474,-169],[s*262,574,-149],40,30,steel,10)
+        g.rod([s*261,545,-146],[s*283,661,-105],22,13,brass,10)
+      })
       this.part(ankle,4,boot)
       this.part(knee,4,g=>shin(g,s))
       this.part(thigh,4,g=>upper(g,false))
@@ -577,6 +611,17 @@ export class SkyArmor {
     const start=[.14,.32,.77,.28,.53][zone], solid=[.59,.59,.93,.59,.78][zone]
     this.pieces.push({mesh,start,solid})
     return mesh
+  }
+
+  // Save local rotations only. Position must keep following the falling
+  // player, and the rig keeps its measured height and limb lengths.
+  captureFlightPose(){
+    const joints=[this.root,this.base,this.chest,this.head,...this.sides.flatMap(
+      s=>[s.thigh,s.knee,s.ankle,s.arm,s.elbow,s.wrist,s.pack,s.wing,...s.feathers])]
+    const from=joints.map(joint=>joint.quaternion.clone())
+    return (remaining:number)=>{
+      for(let i=0;i<joints.length;i++)joints[i].quaternion.slerp(from[i],remaining)
+    }
   }
 
   update(time:number,fit:number,flight:number,boost:number,aim:number,pitch:number,land:number,speed:number,
@@ -668,6 +713,16 @@ export class SkyArmor {
     // Keep the breastplate seated on short rigs during the first ripple.
     const center=this.core.position
     this.base.position.set(center.x,1.027*lerp(support,.957,flight)+(center.y-1.36),center.z-.198)
+  }
+
+  deployPods(open:number,loaded:boolean){
+    const level=this.base.rotation.x+this.chest.rotation.x
+    for(const {s,pod,tube} of this.sides){
+      tube.position.z=.134+.104*open
+      tube.visible=loaded
+      pod.position.set(s*(.268+.056*open),.607+.094*open,-.148+.079*open)
+      pod.rotation.set(-level-.06-.14*open,s*(.04+.18*open),0,'YXZ')
+    }
   }
 
   dispose() {

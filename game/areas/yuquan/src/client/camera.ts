@@ -60,6 +60,10 @@ export class CameraRig{
   private arrivalTilt=false
   private focus=new T.Vector3()
   private smoothFollow=new T.Vector3()
+  private airAnchor=new T.Vector3()
+  private trackingAir=false
+  private boostZoom=0
+  private slingView=0
   private distance=5
   private restore={yaw:0,pitch:.16}
   private beforeSelfie?:{yaw:number,pitch:number}
@@ -168,8 +172,8 @@ export class CameraRig{
     c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=true
   }
-  update(dt:number,lookBack=false,selfieHeight=1.47){
-    const {camera,world}=this.city,p=this.game.p,photo=this.photo||this.selfie
+  update(dt:number,lookBack=false,selfieHeight=1.47,p=this.game.p){
+    const {camera,world}=this.city,photo=this.photo||this.selfie
     this.seated=false
     if(this.game.rc.open){
       this.rcLens.aim(camera,this.game,dt,lookBack)
@@ -195,7 +199,7 @@ export class CameraRig{
     const speed=this.game.currentSpeed
     const flight=p.gliding,suit=this.game.suit
     // Start above the wake, but respect a manual look or an aimed shot.
-    if(!photo&&!first&&suit?.airborne&&this.manual<=0&&suit.aim<.05){
+    if(!photo&&!first&&suit?.airborne&&!suit.missiles.aiming&&this.manual<=0&&suit.aim<.05){
       this.pitch=ease(this.pitch,.235+suit.boost*.106,2.25,dt)
     }
     const size=ride?vehicleSpecs[ride.kind].length:0
@@ -288,7 +292,7 @@ export class CameraRig{
     // Aim at the tray between the two diners. A bench-height chase ray
     // begins inside the dining collision box and collapses onto the chair.
     const dining=!photo&&!!this.game.canteen.place
-    const basin=photo?-1:poolAudience(p)
+    const basin=photo||suit?.airborne?-1:poolAudience(p)
     const y=basin>=0?p.y+(first?1.217:1.716):dining?p.y+(first?1.348:1.086):first?p.y+(this.game.seminar.seated?1.263:this.game.books.reading||this.game.studying?1.274:inFoyer&&p.action==='bench'?1.228:1.638):this.portrait?p.y+.982:photo?p.y+(this.selfie?selfieHeight:1.47):flight?p.y+1.14:car?p.y+1.62:p.y+(p.action==='bench'?.91:descent?1.41-descent.rise*.63:1.28)
     const offset=dining?(first?.043:this.game.canteen.focus):first?.45:photo?0:ride?.kind==='fork'?.456:ride&&!flight?.36+clamp(speed*.072,0,1.1):.055
     // Leave the centre clear for the subject. Keep this shift smaller on portrait screens.
@@ -310,17 +314,29 @@ export class CameraRig{
       shift=shift<-.24?shift+.24:0
       ahead=move(p,angle,offset,shift)
     }
-    this.focus.set(ahead.x,y+lift*.912,ahead.z)
+    this.slingView=!first&&!photo&&suit?.airborne
+      ?ease(this.slingView,suit.call?.kind==='cargo'?1:0,5,dt):0
+    this.focus.set(ahead.x,y+lift*.912-1.42*this.slingView,ahead.z)
+    // Carry the boom by the exact rendered displacement. Only damp changes
+    // in shoulder offset, so irregular frames cannot shake the pilot.
+    if(suit?.airborne&&this.trackingAir&&!this.initial){
+      this.smoothFollow.x+=p.x-this.airAnchor.x
+      this.smoothFollow.y+=p.y-this.airAnchor.y
+      this.smoothFollow.z+=p.z-this.airAnchor.z
+    }
+    this.trackingAir=!!suit?.airborne
+    this.airAnchor.set(p.x,p.y,p.z)
+    this.boostZoom=suit?.airborne?ease(this.boostZoom,suit.boost,10,dt):0
     if(this.initial||photo||first||this.smoothFollow.distanceToSquared(this.focus)>169)this.smoothFollow.copy(this.focus)
     else this.smoothFollow.lerp(this.focus,1-Math.exp(-dt*(suit?.airborne?36:ride?16:21)))
     const yaw=lookBack?this.yaw+PI:this.yaw
     const pitch=this.pitch
     // While looking up, let the lens tilt before moving the boom below the ground.
-    const reading=inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideStudy(p)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)||inFoyer
+    const reading=!suit?.airborne&&(inFourth(p,.32)||inEthnic(p,.28)||insideYishan(p,.39)||insidePing(p,.52)||insideTheatre(p,.72)||insideLibrary(p,.42)||insideStudy(p)||insideScience(p,.55)||inAtrium(p,.45)||inMathHall(p,.45)||inFoyer)
     const armPitch=pitch<0&&!first&&!flight?pitch*.21:
       reading&&!dining&&!photo&&!first&&pitch>0?pitch*(.279+.721*clamp((pitch-.187)/.338)):pitch
     const fx=sin(yaw)*cos(armPitch),fz=-cos(yaw)*cos(armPitch),fy=-sin(armPitch)
-    const raw=(basin>=0?2.746:photo?5.61*this.photoZoom:suit?.active?(flight?3.84+.35*suit.boost:3.83)-.46*suit.aim:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:dining?2.684:4.43)
+    const raw=(basin>=0?2.746:photo?5.61*this.photoZoom:suit?.active?(flight?3.84+.35*this.boostZoom:3.83)+3.9*this.slingView-.46*suit.aim:flight?10.6:descent?6.03:ride?.kind==='fork'?6.063:car?size*1.31+3.1:ride?5.36:dining?2.684:4.43)
     const indoor=reading||((inShop(p.x,p.z,.5)||inWard(p.x,p.z,.5))&&abovePad(p)<3.86)||(inDiner(p.x,p.z,.3)&&abovePad(p)<8.6)||(inFirst(p.x,p.z,.4)&&abovePad(p)<4.2)
     const ideal=first?.08:raw*(indoor&&!photo?.697:1)*(photo?1:this.zoom*(mode===1?1.47:1))*(camera.aspect<.9?suit?.active?1.47:1.18:1)
     const origin=this.smoothFollow

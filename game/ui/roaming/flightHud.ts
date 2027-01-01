@@ -2,6 +2,8 @@ import {icon} from '../icons'
 import {gameKey,typingIn} from '../../platform/gameKeys'
 import {chestCooldownSeconds,type FlightOptions,type FlightSuit,type FlightPlayer} from '../../engine/flight/flightSuit'
 import './flightHud.css'
+import {mountVisor} from './visor'
+import {mountDispatch} from './dispatch'
 
 type FlightScene={
   p:Pick<FlightPlayer,'vx'|'vy'|'vz'|'yaw'|'tilt'>
@@ -19,6 +21,9 @@ const compass=['北','东北','东','东南','南','西南','西','西北']
 const crest=`<svg viewBox="0 0 32 24" aria-hidden="true" width="25" height="19" fill="currentColor">
   <path d="M0 6 10 9 16 1 22 9 32 6 28 12 20 14 16 8 12 14 4 12Z"/>
   <path d="M7 15 13 17 16 12 19 17 25 15 16 23Z" opacity=".72"/></svg>`
+const salvoIcon=`<svg viewBox="0 0 26 20" width="25" height="19" aria-hidden="true" fill="currentColor">
+  <path d="M2 18v-5l2-3V6l3-5 3 5v4l2 3v5l-4-3H6Z"/>
+  <path transform="translate(12 0)" d="M2 18v-5l2-3V6l3-5 3 5v4l2 3v5l-4-3H6Z"/></svg>`
 const panel=`
   <div class="lx-dial">
     <div class="lx-head">${crest}<strong>凌霄</strong><span id="lx-state"></span><span>命中 <b id="lx-hits"></b></span></div>
@@ -27,6 +32,9 @@ const panel=`
       <div>离地 <b id="lx-alt"></b><small>m</small></div>
     </div>
     <div class="lx-core"><span>胸炮</span><i></i><b id="lx-core-state"></b></div>
+    <button id="lx-salvo" aria-keyshortcuts="5" title="肩部微型导弹 · 瞄准 / 取消">
+      <kbd>5</kbd> 微型导弹 ${salvoIcon}<i></i><b></b>
+    </button>
     <div class="lx-course">
       <div><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
         <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-opacity=".6" fill="none"/>
@@ -53,26 +61,33 @@ const panel=`
     <button hidden id="lx-rearm" aria-keyshortcuts="G"><kbd>G</kbd> 穿甲拉起</button>
   </div>
   <div id="lx-guide">
+    <div class="lx-aim-guide">
+      <strong>导弹瞄准</strong>
+      <span>转动视角，用中央准星索敌</span><span><kbd>左键</kbd> 发射</span><span><kbd>5</kbd> 取消</span>
+    </div>
     <div class="lx-keys">
       <span><kbd>WASD</kbd>方向</span>
       <span class="lx-air"><kbd>空格</kbd>升高</span>
       <span class="lx-air"><kbd>X</kbd>下降</span>
-      <span class="lx-air"><kbd>Shift</kbd>助推</span>
+      <span class="lx-air lx-fast"><kbd>Shift</kbd>助推</span>
       <span><kbd>Q</kbd> / 左键 掌心炮</span>
-      <span><kbd>4</kbd> / 右键 胸炮</span>
-      <span>按住蓄力，松开发射</span>
+      <span><kbd>4</kbd> / 中键 胸炮</span>
+      <span>右键点按蓄能，再点发射</span>
     </div>
     <div class="lx-switch">
       <span class="lx-ground"><kbd>空格</kbd>起飞</span>
+      <button id="lx-camera" aria-keyshortcuts="1 2" aria-label="头盔视角"><kbd>2</kbd><b>头盔</b></button>
       <button id="lx-finish" aria-keyshortcuts="7" title="切换冰瓷白与赤金装甲"><kbd>7</kbd><b></b></button>
       <button id="lx-release" aria-keyshortcuts="G"><kbd>G</kbd>卸甲</button>
     </div>
     <small>按住蓄能，松开发射</small>
+    <small class="lx-touch-aim">滑动视角瞄准，点发射</small>
   </div>
   <div class="lx-pad">
     <button data-lx="up" class="lx-air">${icon('arrow')}升高</button>
     <button data-lx="down" class="lx-air">${icon('arrow')}下降</button>
     <button data-lx="boost" class="lx-air">${icon('bolt')}助推</button>
+    <button id="lx-launch" aria-label="瞄准肩部微型导弹">${salvoIcon}<span>导弹</span></button>
     <button data-lx="chest" aria-label="胸炮，按住蓄能，松开发射">${icon('bolt',22)}胸炮</button>
     <button data-lx="fire" aria-label="手炮，按住蓄能，松开发射">${icon('target',24)}手炮</button>
   </div>`
@@ -137,6 +152,12 @@ function holdButtons(root:HTMLElement,signal:AbortSignal){
 }
 
 const labels:Record<string,string>={
+  '跟随':'Chase','头盔':'Visor','头盔视角':'Helmet view','微型导弹':'Missiles','导弹':'Aim',
+  '导弹瞄准':'Missiles','转动视角，用中央准星索敌':'Turn to aim with the centre sight','左键':'LMB','发射':'Fire',
+  '取消':'Cancel','导弹锁定':'Locked','已选中':'Target','滑动视角瞄准，点发射':'Drag to aim, tap Fire',
+  '瞄准肩部微型导弹':'Aim shoulder missiles','发射肩部微型导弹':'Fire shoulder missiles',
+  '肩部微型导弹 · 瞄准 / 取消':'Shoulder missiles · Aim / cancel','/ 中键 胸炮':'/ MMB Core',
+  '右键点按蓄能，再点发射':'Tap RMB to charge, again to fire','再点右键发射':'Tap RMB to fire',
   '凌霄':'LX','命中':'Hits','速度':'Speed','离地':'Alt','俯仰':'Pitch','胸炮':'Core','手炮':'Palm',
   '方向':'Move','空格':'Space','升高':'Up','下降':'Down','助推':'Boost','或':'or','卸甲':'Remove',
   '/ 左键 掌心炮':'/ LMB Palm','/ 右键 胸炮':'/ RMB Core',
@@ -183,13 +204,23 @@ export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:Fl
     for(const [node,label] of fields)node.nodeValue=label.replace(label.trim(),tr(label.trim()))
     text(entryLabel,translated?'Suit':'机甲')
     finish.title=translated?'Switch between white and gold armor':'切换冰瓷白与赤金装甲'
+    el('lx-camera').setAttribute('aria-label',tr('头盔视角'))
+    el('lx-salvo').title=tr('肩部微型导弹 · 瞄准 / 取消')
     delete entry.dataset.available
     for(const [key,name] of [['chest','胸炮'],['fire','手炮']]){
       root.querySelector('[data-lx="'+key+'"]')!.setAttribute('aria-label',tr(name)+' · '+tr('按住蓄能，松开发射'))
     }
     delete root.dataset.phase
   }
+  const visor=mountVisor(root,tr)
+  const dispatch=mountDispatch(root,toggle,english,signal)
   const controls=holdButtons(root,signal)
+  let firstPerson=false
+  tap(el('lx-camera'),()=>{
+    if(current?.canShoot)hud.querySelector<HTMLButtonElement>('[data-mode="'+(firstPerson?0:1)+'"]')?.click()
+  })
+  tap(el('lx-salvo'),()=>current?.toggleMissileAim())
+  tap(el('lx-launch'),()=>current?.missiles.aiming?current.salvo():current?.toggleMissileAim())
   let current:FlightSuit|undefined
   const finish=el('lx-finish')
   const changeFinish=()=>{if(current?.active)current.white=!current.white}
@@ -224,7 +255,8 @@ export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:Fl
   },{once:true})
   let shortcut=''
 
-  return (game:FlightScene,visible:boolean)=>{
+  return (game:FlightScene,visible:boolean,first=false)=>{
+    firstPerson=first
     if(shortcut!==settings.hotkey){
       shortcut=settings.hotkey
       for(const button of [entry,skip,drop]){
@@ -258,6 +290,7 @@ export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:Fl
     }
     const canFire=active&&(manual||phase==='takeoff')
     current=show?suit:undefined
+    dispatch(current)
     controls(canFire&&(game.touch||hud.parentElement?.classList.contains('touch'))?suit:undefined)
     if(!active)return
 
@@ -304,7 +337,7 @@ export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:Fl
       ring.setAttribute('stroke-dashoffset',String(100-energy))
       hit.style.opacity=String(suit.hit)
       pulse.style.opacity=String(settings.effects?suit.shot:0)
-      text(charge,(heavy?tr('胸炮')+' · ':'')+(energy===100?tr('松开发射'):energy?energy+'%':''))
+      text(charge,(heavy?tr('胸炮')+' · ':'')+(energy===100?tr(suit.mouse.latched?'再点右键发射':'松开发射'):energy?energy+'%':''))
       reticle.classList.toggle('charged',energy===100)
     }
 
@@ -312,7 +345,9 @@ export function roamingFlightHud(toggle:()=>void,english:()=>boolean,settings:Fl
     root.classList.toggle('boosting',settings.effects&&fast)
     text(state,tr(fast?'助推':phaseLabel[phase]))
     text(hits,String(suit.hits))
-    text(speed,String(Math.round(Math.hypot(p.vx,p.vy,p.vz)*3.6)))
+    const kmh=Math.hypot(p.vx,p.vy,p.vz)*3.6
+    visor(suit,first,kmh)
+    text(speed,String(Math.round(kmh)))
     text(alt,Math.max(0,suit.height).toFixed(suit.height<10?1:0))
     const azimuth=(Math.round(p.yaw*180/Math.PI)%360+360)%360
     const angle=Math.round(p.tilt*180/Math.PI)

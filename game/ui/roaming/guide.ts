@@ -6,8 +6,10 @@ import {isModuleEnabled,moduleSettings,onModulesChanged} from '../../platform/wo
 export function flightGuide():GuideSection{
   if(!isModuleEnabled('lingxiao'))return ['凌霄机甲',['8','打开求是创意工坊，下载或启用机甲后即可穿甲']]
   const key=moduleSettings('lingxiao').hotkey
-  return ['凌霄机甲',[key==='F7'||key==='F9'?key:'8','室外穿甲，再按起飞，空中再按卸甲下坠'],['G','下坠时穿甲拉起，地面卸甲'],['7','切换机甲涂装'],['空格 / X','升高或下降'],['Shift','助推'],
-      ['Q / 左键','掌心炮，按住蓄力，松开发射'],['4 / 右键','胸炮，蓄满需 1.25 秒，冷却 2.4 秒']]
+  return ['凌霄机甲',[key==='F7'||key==='F9'?key:'8','室外穿甲，再按起飞，空中再按卸甲下坠'],['G','下坠时穿甲拉起，地面卸甲'],['7','切换机甲涂装'],['空格 / X','升高或下降'],['Shift','助推，前进最高 300 km/h'],['2 / 1','切换头盔或跟随视角'],
+      ['F2','校园救援，按 1 / 2 / 3 接单，或返回自由飞行'],
+      ['5','转动视角用中央准星索敌，左键发射，再按 5 可取消'],
+      ['Q / 左键','掌心炮，按住蓄力，松开发射'],['4 / 中键','胸炮，按住蓄力，松开发射'],['右键','点按蓄力，再点发射']]
 }
 
 function keys(){

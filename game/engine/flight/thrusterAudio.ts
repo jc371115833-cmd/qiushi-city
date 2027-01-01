@@ -1,5 +1,6 @@
 import {clips} from './suitClips'
-import type {FlightOptions,FlightPlayer,FlightSuit} from './flightSuit'
+import {resultRate,resultSignal} from './resultSound'
+import {flightCruiseSpeed,flightBoostSpeed,type FlightOptions,type FlightPlayer,type FlightSuit} from './flightSuit'
 import {moduleAsset,reportModuleError} from '../../platform/workshop/access'
 
 type Flight = Pick<FlightSuit,'airborne'|'phase'|'boost'|'height'|'progress'>
@@ -12,10 +13,10 @@ export function jetMix(s:Flight,p:Velocity){
   // Gravity still updates the pilot while the nozzles are stowed.
   if(!s.airborne||s.phase==='shed'||s.phase==='fall'||s.phase==='refit')return null
   const speed=Math.hypot(p.vx,p.vz)
-  const wind=unit(Math.hypot(speed,p.vy)/38)
+  const wind=unit(Math.hypot(speed,p.vy)/flightBoostSpeed)
   const flare=p.vy<0?unit(1-s.height/3.5):0
   const thrust=s.phase==='takeoff'?1-.3*s.progress:
-    unit(.44*unit(speed/15)+.56*s.boost+.53*unit(p.vy/9)+.22*unit(-p.vy/12)+.6*flare)
+    unit(.44*unit(speed/flightCruiseSpeed)+.56*s.boost+.53*unit(p.vy/9)+.22*unit(-p.vy/12)+.6*flare)
   return {wind,thrust}
 }
 
@@ -29,7 +30,7 @@ async function loadRecording(signal?:AbortSignal){
 type Clip=keyof typeof clips
 type Voice={source:AudioBufferSourceNode,gain:GainNode}
 type Suit=Pick<FlightSuit,'phase'|'progress'|'airborne'|'boost'|'height'|'shotId'|'shot'|
-  'power'|'charge'|'weapon'|'shotWeapon'|'cinematic'>
+  'power'|'charge'|'weapon'|'shotWeapon'|'cinematic'|'call'>&{missiles?:{volley:number,cooldown:number}}
 
 // Time each actuator from the visible fit, not wall time. Scrubbing forward,
 // pausing or skipping a close-up must not queue an entire burst of latches.
@@ -54,6 +55,10 @@ export class ThrusterAudio{
   private phase:Suit['phase']='off'
   private fit=-1
   private shotId=0
+  private volley=0
+  private alarm=''
+  private results=new Map<boolean,AudioBuffer>()
+  private announced=new WeakSet<NonNullable<Suit['call']>>()
   private charging?:Suit['weapon']
   private output:DynamicsCompressorNode
   private level:GainNode
@@ -85,10 +90,25 @@ export class ThrusterAudio{
   private play(clip:Clip,level:number,rate=1,loop=false,delay=0,skip=0){
     if(!this.buffer)return
     const [start,length]=clips[clip]
+    return this.start(this.buffer,start,length,level,rate,loop,delay,skip)
+  }
+  private result(job:Suit['call']){
+    if(!job?.showResult||this.announced.has(job))return
+    this.announced.add(job)
+    let audio=this.results.get(job.finished)
+    if(!audio){
+      const samples=resultSignal(job.finished)
+      audio=this.ctx.createBuffer(1,samples.length,resultRate)
+      audio.getChannelData(0).set(samples)
+      this.results.set(job.finished,audio)
+    }
+    this.start(audio,0,audio.duration,.78,1,false,0,0)
+  }
+  private start(buffer:AudioBuffer,start:number,length:number,level:number,rate:number,loop:boolean,delay:number,skip:number){
     const {ctx}=this,at=ctx.currentTime+delay
     const voice={source:ctx.createBufferSource(),gain:ctx.createGain()}
     const {source,gain}=voice
-    source.buffer=this.buffer
+    source.buffer=buffer
     source.playbackRate.value=rate
     source.loop=loop
     source.loopStart=start
@@ -143,11 +163,12 @@ export class ThrusterAudio{
       this.volume=this.settings.volume
       this.level.gain.setTargetAtTime(this.volume/100,this.ctx.currentTime,.025)
     }
-    if(!this.buffer)return
     if(s.phase==='off'){
       if(this.phase!=='off')this.stop()
       return
     }
+    this.result(s.call)
+    if(!this.buffer)return
     if(s.phase==='equip'){
       const cues=s.cinematic?locks:quick
       for(const [at,clip,gain,rate] of cues){
@@ -178,6 +199,22 @@ export class ThrusterAudio{
       this.phase=s.phase
     }
     this.charge(s)
+    const enemy=s.call?.boss
+    const alert=enemy&&!s.call?.ended?enemy.stage:''
+    if(alert!==this.alarm){
+      if(alert==='tracking')this.play('coil',.31,.85)
+      if(alert==='fixed')this.play('seal',.46,1.65)
+      if(alert==='beam')this.play('blast',.62,.77)
+      this.alarm=alert
+    }
+    if(s.missiles&&s.missiles.volley!==this.volley){
+      this.volley=s.missiles.volley
+      if(s.missiles.cooldown>2.45){
+        this.play('rack',.40,1.48)
+        this.play('lift',.46,1.63,false,.13)
+        this.play('lift',.41,1.92,false,.23)
+      }
+    }
     if(s.shotId!==this.shotId){
       this.shotId=s.shotId
       if(s.shot>0){
@@ -190,7 +227,7 @@ export class ThrusterAudio{
       this.engine??=this.play('turbine',.27,.85,true)
       if(!this.engine)return
       const {wind,thrust}=mix,now=this.ctx.currentTime
-      const duck=(s.charge||s.shot) ? .57 : 1
+      const duck=s.call?.showResult&&s.call.settled<1.95?.36:(s.charge||s.shot) ? .57 : 1
       this.engine.source.playbackRate.setTargetAtTime(.84+.39*thrust+.19*wind,now,.115)
       this.engine.gain.gain.setTargetAtTime((.29+.31*thrust+.19*wind)*duck,now,.053)
     }else if(this.engine){
@@ -200,6 +237,7 @@ export class ThrusterAudio{
     }
   }
   stop(){
+    this.alarm=''
     for(const voice of this.voices)this.fade(voice)
     this.ramp=this.engine=this.sustain=this.ignition=this.retract=this.charging=undefined
     this.phase='off'

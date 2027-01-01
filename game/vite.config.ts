@@ -78,7 +78,8 @@ function webChunk(id:string){
   if(id.includes('/node_modules/three/examples/jsm/')&&/\/(GLTFLoader|SkeletonUtils)\.js$/.test(id))return 'model-io'
   const expansion=/\/expansions\/(lingxiao|hazumi|characters)\//.exec(id)
   if(expansion)return 'module-'+expansion[1]
-  if(id.includes('/engine/flight/')||/\/ui\/roaming\/flight(?:Hud)?\.[jt]s$/.test(id))return 'module-lingxiao'
+  // Dispatch and the visor both read combat state from the flight engine.
+  if(id.includes('/engine/flight/')||/\/ui\/roaming\/(?:flight(?:Hud)?|dispatch|missionResult|visor)\.[jt]s$/.test(id))return 'module-lingxiao'
   if(/\/(ui|platform|gameplay)\/workshop\/[^/]+\.ts$/.test(id))return 'world'
   // The wardrobe, editor and gesture timing feed the shared menu and simulation.
   // Keep these out of the renderer chunk so neither chunk imports itself via the other.

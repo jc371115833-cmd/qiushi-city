@@ -41,7 +41,9 @@
 
 改工坊时从 `node tests/workshop.mjs --lobby` 开始，检查取消、重试、合集和设置。去掉 `--lobby` 可覆盖义乌英文界面和旋转视口。要验证正式资源、缓存或旧人物存档，请用[成品验收](#交付包与七校旅行)。
 
-改凌霄机甲、人物装配或飞行输入时，在 `game/` 运行 `node tests/lingxiao.mjs`，逐校从校门穿甲、起飞、蓄力发射胸炮、空中卸甲、回穿拉起和落地。触屏专项可用 `node tests/lingxiao.mjs --touch yuquan zhoushan zhijiang haining`，省略校区参数覆盖七校。
+改凌霄机甲、人物装配或飞行输入时，在 `game/` 运行 `node tests/lingxiao.mjs` 和 `node tests/lingxiao.mjs --touch`。逐校从校门穿甲、起飞、蓄力发射胸炮，按 F2 或点「校园救援」。调度期间高度、速度和冷却都应保持不变，关闭后冷却继续，再试空中卸甲、回穿拉起和落地。命令末尾可加校区 ID 缩小范围。
+
+改[救援选点](../../game/engine/flight/flightRoute.ts)或[碰撞网格](../../game/engine/physics/spatialGrid.ts)时，在 `game/` 运行 `node --import tsx --test tests/flightCall.test.ts tests/roamingSpace.test.ts areas/yuquan/tests/flightSuit.test.ts areas/yiwu/tests/world.test.js areas/zhijiang/tests/motion.test.ts`。重点看玉泉图书馆顶层、义乌科研楼 C 旁的跨格净空，以及之江下红房转身后能否接到完整路线。站点和任务均用游戏坐标。
 
 [测试入口](../../game/tools/browser-tests.mjs) 按顺序启动独立的 Vite 和 Playwright 会话，无需预开服务或固定端口。优先使用 Playwright 对应的 Chromium，Windows 可以回退到本机 Edge。没有可用浏览器时执行 `npx playwright install chromium`。各专项按需在 `artifacts/` 留图。有些下载仅在临时目录校验。之江和海宁的常规截图需先设置 `QIUSHI_SCENERY=1`。
 

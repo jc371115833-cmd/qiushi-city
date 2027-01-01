@@ -65,6 +65,28 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
   const phase=name=>at('#lx-hud[data-phase="'+name+'"]').waitFor()
   const toggle=()=>touch?at('#lx-toggle').tap():page.keyboard.press('8')
   const entry=at('#lx-entry')
+  const board=at('#lx-board[open]')
+  async function radio(){
+    if(touch)await at('#lx-dispatch').tap()
+    else await page.keyboard.press('F2')
+    await board.waitFor()
+  }
+  async function checkDispatchPause(id){
+    // A stopped call timer alone cannot catch a pilot still drifting
+    // behind the board. Observe the independent physics cooldown too.
+    await radio()
+    const pilot=()=>page.evaluate(()=>['#lx-alt','#lx-speed','.lx-core i'].map(selector=>{
+      const el=document.querySelector(selector)
+      return [el.textContent,el.style.transform]
+    }))
+    const frozen=await pilot()
+    await page.waitForTimeout(480)
+    assert.deepEqual(await pilot(),frozen,id+' 调度期间不应继续移动或冷却')
+    if(touch)await board.locator('[data-close]').tap()
+    else await page.keyboard.press('F2')
+    await board.waitFor({state:'hidden'})
+    await page.waitForFunction(value=>document.querySelector('.lx-core i').style.transform!==value,frozen[2][1])
+  }
   let anchor
   async function checkAnchor(button){
     const result=await button.evaluate(node=>{
@@ -101,6 +123,80 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       else await page.keyboard.press('8')
       await phase('ready')
       await checkAnchor(at('#lx-toggle'))
+      if(id==='yuquan'){
+        await radio()
+        if(touch)await board.locator('[data-call=cargo]').tap()
+        else await page.keyboard.press('1')
+        await at('#lx-dispatch.running').waitFor()
+        const legs=(await at('#lx-dispatch').getAttribute('data-legs')).split(',').map(Number)
+        assert.equal(legs.length,6)
+        assert.ok(legs.every(d=>d>=225))
+        await at('#lx-waypoint').waitFor()
+        await radio()
+        assert.equal(await board.locator('.lx-route li').count(),6)
+        if(touch)await board.locator('[data-stop]').tap()
+        else await board.locator('[data-stop]').click()
+        await at('#lx-waypoint').waitFor({state:'hidden'})
+      }
+      // Use the actual camera buttons, not a synthetic camera flag.
+      const aim=()=>touch?at('#lx-launch').tap():page.keyboard.press('5')
+      const switchView=()=>touch?at('#lx-camera').tap():page.keyboard.press('2')
+      await switchView()
+      await at('#lx-hud.lx-helmet').waitFor()
+      if(!touch){
+        // Test both mouse weapons *before* 5, which has its own lock request.
+        await page.waitForFunction(()=>!!document.pointerLockElement)
+        if(id==='yuquan'){
+          await page.mouse.down()
+          await at('#lx-reticle.charged').waitFor()
+          await page.mouse.up()
+          await at('#lx-reticle.charged').waitFor({state:'detached'})
+          const rightClick=async()=>{
+            await page.mouse.down({button:'right'})
+            await page.mouse.up({button:'right'})
+          }
+          await rightClick()
+          await at('#lx-reticle.heavy.charged').waitFor()
+          await rightClick()
+          await at('#lx-hud.lx-cooling').waitFor()
+          await at('#lx-hud.lx-cooling').waitFor({state:'detached'})
+        }
+      }
+      await aim()
+      await at('#lx-hud.lx-aiming').waitFor()
+      const centered=async()=>{
+        const r=await at('#lx-seeker').boundingBox()
+        const {width,height}=page.viewportSize()
+        assert.ok(r&&Math.abs(r.x+r.width/2-width/2)<1&&Math.abs(r.y+r.height/2-height/2)<1,'准星应固定在画面中心')
+      }
+      await centered()
+      if(touch){
+        await at('#lx-salvo').tap()
+      }else{
+        await page.waitForFunction(()=>!!document.pointerLockElement)
+        const before=await at('.lx-heading b').textContent()
+        await page.mouse.move(140,46,{steps:6})
+        await page.waitForFunction(prev=>document.querySelector('.lx-heading b').textContent!==prev,before)
+        await centered()
+        await aim()
+      }
+      await at('#lx-hud.lx-aiming').waitFor({state:'detached'})
+      assert.equal(await at('#lx-salvo.reloading').count(),0)
+      await aim()
+      await at('#lx-hud.lx-aiming').waitFor()
+      if(touch)await at('#lx-launch').tap()
+      else await page.mouse.down()
+      await at('#lx-salvo.reloading').waitFor()
+      if(!touch){
+        await page.mouse.up()
+        assert.equal(await at('#lx-charge').textContent(),'')
+        await page.mouse.down()
+        await at('#lx-reticle.charged').waitFor()
+        await page.mouse.up()
+      }
+      if(touch)await at('#lx-camera').tap()
+      else await page.keyboard.press('1')
+      await at('#lx-hud.lx-helmet').waitFor({state:'detached'})
       const finish=at('#lx-finish b')
       const color=await finish.textContent()
       if(touch)await at('#lx-finish').tap()
@@ -153,6 +249,7 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
         await page.keyboard.up('4')
       }
       await at('#lx-hud.lx-cooling').waitFor()
+      await checkDispatchPause(id)
       // Re-arm before touchdown and verify that physics returns to flight.
       await toggle()
       const recall=at('#lx-toggle[aria-keyshortcuts="G"]')

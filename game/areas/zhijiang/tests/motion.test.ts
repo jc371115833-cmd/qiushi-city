@@ -5,6 +5,8 @@ import {FixedClock,SIM_STEP as dt} from '../../../engine/timing'
 import {WALK,walkStep} from '../../../engine/physics/walking'
 import {driveWheels,personalSpec} from '../../../engine/physics/wheels'
 import {createFlightSpace} from '../../../engine/flight/roamingSpace'
+import {FlightCall} from '../../../engine/flight/flightCall'
+import {sitesFor} from '../../../engine/flight/flightRoute'
 import {mountainAirspace} from '../src/flight'
 import {bounds,consoleDesk,dist,galleryRails,passable,track,places,clock,gallery} from '../src/campus'
 import {Game} from '../src/game'
@@ -51,6 +53,32 @@ test('凌霄机甲在山地按实际地面高度起飞，保护钟楼和桥廊�
     assert.ok(sky.ceiling(x,z,y+1.6,y+5)<y+5)
   }
   assert.ok(!terrain.airspace(82,450))
+})
+
+test('下红房原地转身仍可接净空行动，优先保留当前朝向的可用路线',()=>{
+  const world=createFlightSpace(mountainAirspace())
+  const {x,z}=places.find(p=>p.id==='lower')!
+  const host={
+    p:{x,z,y:world.groundY(x,z),yaw:0,vx:0,vy:0,vz:0,speed:0,steer:0,lean:0,tilt:0,
+      grounded:true,gliding:false,boosting:false},
+    world,landmarks:places,groundY:world.groundY,supportsSite:world.supportsSite,
+    available:()=>true,blocked:()=>false,sfx(){},send(){},toast(){},
+  }
+  // At 75° the preferred path runs out of sites. At 64° a quarter turn
+  // alone also runs out. The original 25° travel view already works.
+  for(const degrees of [25,75,64]){
+    const yaw=degrees*Math.PI/180
+    const call=FlightCall.plan(host,'intercept',yaw)
+    assert.ok(call, String(degrees))
+    assert.equal(call.sites.length,4)
+    const preferred=sitesFor(host,'intercept',yaw)
+    if(preferred)assert.deepEqual(call.sites,preferred)
+    for(const [i,site] of call.sites.entries()){
+      assert.ok(world.supportsSite(site.x,site.z))
+      assert.ok(call.legs[i]>=225&&call.legs[i]<=900)
+      assert.ok(call.sites.slice(0,i).every(other=>dist(site,other)>=220))
+    }
+  }
 })
 
 test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{

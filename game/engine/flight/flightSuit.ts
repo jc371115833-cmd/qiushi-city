@@ -1,3 +1,7 @@
+import {CannonMouse} from './cannonMouse'
+import {ShoulderRack} from './microMissiles'
+import {FlightCall,type CallKind} from './flightCall'
+
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
 const ease=(a:number,b:number,rate:number,dt:number)=>a+(b-a)*(1-Math.exp(-rate*dt))
 const turn=(a:number,b:number,rate:number,dt:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-rate*dt))
@@ -23,6 +27,8 @@ export type FlightHost={
   unavailableHint?:string
   available():boolean
   blocked():boolean
+  readonly landmarks?:readonly import('./flightRoute').Landmark[]
+  supportsSite?(x:number,z:number):boolean
   groundY(x:number,z:number):number
   sfx(name:FlightSound,vol:number):void
   toast(title:string,comment:string):void
@@ -35,6 +41,10 @@ type Point={x:number,y:number,z:number}
 export type Beacon=Point&{radius:number,cool:number}
 export type Impact=Point&{travel:number,kind:'ground'|'wall'|'beacon'|'miss'}
 export const chestCooldownSeconds=2.4
+export const flightCruiseSpeed=90/3.6
+export const flightBoostSpeed=300/3.6
+export const shedSeconds=.48
+export const levelFraction=.24
 
 // Simulation owns inputs, impulses and targets. The renderer supplies a camera
 // ray only once per discharge, after the camera and the arm have been posed.
@@ -48,6 +58,7 @@ export class FlightSuit{
   turbo=false
   fire=false
   chestFire=false
+  readonly mouse=new CannonMouse()
   chestCooldown=0
   weapon:Weapon='palm'
   shotWeapon:Weapon='palm'
@@ -67,24 +78,43 @@ export class FlightSuit{
   private refitTime=.85
   private cooldown=0
   private impact?:Impact
-  constructor(private game:FlightHost,private settings?:FlightOptions){}
+  readonly missiles:ShoulderRack
+  constructor(private game:FlightHost,private settings?:FlightOptions){this.missiles=new ShoulderRack(game)}
+  toggleMissileAim(){
+    if(!this.canShoot||!this.missiles.loaded)return
+    if(this.mouse.palm||this.mouse.chest){
+      this.mouse.clear()
+      this.held=false
+      this.charge=0
+    }
+    this.missiles.toggleAim()
+  }
+  salvo(){if(this.canShoot)this.missiles.trigger(this)}
   private shake(power:number){
     if(this.settings?.effects!==false)this.game.send({type:'shake',power})
   }
   get active(){return this.phase!=='off'}
+  private get piloting(){return this.phase==='fly'||this.phase==='ready'||this.phase==='takeoff'}
+  get canShoot(){return this.piloting&&!this.call?.failed}
   get falling(){return this.phase==='shed'||this.phase==='fall'}
   get recovering(){return this.phase==='refit'}
   get fit(){
     if(this.phase==='equip'||this.recovering)return this.progress
-    if(this.phase==='release'||this.phase==='shed')return 1-this.progress
+    // Give the shell time to turn upright before revealing the standing
+    // pilot. The same coverage drives both masks and an interrupted recall.
+    if(this.phase==='shed')return 1-clamp((this.progress-levelFraction)/(1-levelFraction))
+    if(this.phase==='release')return 1-this.progress
     return this.active&&this.phase!=='fall'?1:0
   }
   get airborne(){return this.phase==='takeoff'||this.phase==='fly'||this.falling||this.recovering}
   get available(){return !this.active&&this.game.available()}
   private enter(next:Phase){
     this.phase=next;this.progress=0
+    if(!this.canShoot)this.missiles.clear(next==='off')
   }
   cancelInput(){
+    this.missiles.cancelAim()
+    this.mouse.clear()
     this.fire=this.chestFire=this.held=this.turbo=this.queued=false
     this.lift=this.ascent=this.charge=0
   }
@@ -95,6 +125,7 @@ export class FlightSuit{
     this.chestCooldown=this.power=0
     this.weapon=this.shotWeapon='palm'
     this.impact=undefined
+    this.call=undefined
     this.targets=[]
   }
   toggle(){
@@ -123,6 +154,7 @@ export class FlightSuit{
     else if(this.phase==='fly'||this.phase==='takeoff'){
       // Keep ownership of flight physics, including collisions and roof
       // detection, until touchdown or a mid-air recall.
+      this.call?.interrupt()
       this.enter('shed');this.cancelInput()
       p.boosting=false
       this.boost=this.shot=this.aim=this.hit=0
@@ -163,15 +195,32 @@ export class FlightSuit{
     p.vy=5;p.vx=p.vz=0
     this.shake(.12)
   }
+  get position(){return this.game.p}
+  call?:FlightCall
+  dispatch(kind?:CallKind){
+    if(this.phase!=='equip'&&this.phase!=='ready'&&this.phase!=='fly')return false
+    const yaw=this.phase==='equip'?this.game.p.yaw:this.missiles.heading*Math.PI/180
+    const call=kind&&FlightCall.plan(this.game,kind,yaw)
+    if(kind&&!call)return false
+    this.cancelInput()
+    this.missiles.clear()
+    this.shot=0
+    this.call=call
+    if(call)this.targets=call.targets
+    else this.markRange(yaw)
+    return true
+  }
   private markRange(yaw:number){
     const p=this.game.p,s=Math.sin(yaw),c=Math.cos(yaw)
     this.targets=[[10,.88,1.12,.9],[22,-6,11.6,1.6],[31,9,14,1.9],[43,-2,19,2.3]].map(([d,side,alt,radius])=>({
       x:p.x+s*d+c*side,z:p.z-c*d+s*side,y:p.y+alt,radius,cool:0
     }))
   }
-  strike(b:Beacon){
+  strike(b:Beacon,weapon:Weapon|'missile'=this.shotWeapon){
     if(b.cool>0||!this.active)return
-    b.cool=2.4;this.hit=1;this.hits++
+    if(this.call&&!this.call.hit(b,weapon,this.power,this.missiles.volley))return
+    if(!this.call)b.cool=2.4
+    this.hit=1;this.hits++
   }
   resolveShot(muzzle:Point,camera:Point,dir:Point):Impact{
     if(!this.shot)return {x:muzzle.x,y:muzzle.y,z:muzzle.z,travel:0,kind:'miss'}
@@ -226,13 +275,15 @@ export class FlightSuit{
     this.hit=Math.max(0,this.hit-dt*1.8)
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.chestCooldown=Math.max(0,this.chestCooldown-dt)
+    this.missiles.tick(dt)
     for(const b of this.targets)b.cool=Math.max(0,b.cool-dt)
     const phase=this.phase
     if(phase==='equip'){
       this.queued ||= input.jump
       this.progress=this.settings?.animation===false?1:clamp(this.progress+dt/(this.cinematic?4.8:1.45))
       if(this.progress===1){
-        this.enter('ready');this.markRange(input.yaw)
+        this.enter('ready')
+        if(!this.call)this.markRange(input.yaw)
         if(this.queued)this.launch()
       }
     }else if(phase==='ready'){
@@ -241,7 +292,7 @@ export class FlightSuit{
       this.progress=clamp(this.progress+dt/.86)
       if(this.progress===1)this.enter('fly')
     }else if(phase==='shed'){
-      this.progress=clamp(this.progress+dt/.48)
+      this.progress=clamp(this.progress+dt/shedSeconds)
       if(this.progress===1)this.enter('fall')
     }else if(phase==='refit'){
       this.progress=clamp(this.progress+dt/this.refitTime)
@@ -258,9 +309,27 @@ export class FlightSuit{
       this.progress=this.settings?.animation===false?1:clamp(this.progress+dt/.94)
       if(this.progress===1)this.reset()
     }
+    if(this.call&&(this.piloting||this.falling||this.recovering)){
+      const boss=this.call.boss
+      const hull=boss?.hull
+      const lost=this.call.failed
+      this.call.update(p,this.phase==='fly',dt,!this.piloting)
+      if(boss&&hull!==boss.hull){
+        this.shake(.15)
+        g.sfx('impact',.95)
+      }
+      if(!lost&&this.call.failed){
+        this.cancelInput()
+        this.missiles.clear()
+        this.shot=0
+        this.targets=[]
+      }
+      if(this.call.settled>=7)this.dispatch()
+    }
     this.ascent=clamp(Number(input.brake)-Number(input.look)+this.lift,-1,1)
-    const canShoot=this.phase==='fly'||this.phase==='ready'||this.phase==='takeoff'
-    const chest=input.chest||this.chestFire,palm=input.aim||this.fire
+    const canShoot=this.canShoot
+    if(input.chest||this.chestFire)this.mouse.latched=false
+    const chest=input.chest||this.chestFire||this.mouse.chest,palm=input.aim||this.fire||this.mouse.palm
     // Keep the current trigger until release. A competing trigger never
     // inherits its charge, even when both buttons change on the same tick.
     if(canShoot&&!this.held){
@@ -306,20 +375,42 @@ export class FlightSuit{
     }
     const flying=this.phase==='fly',launch=this.phase==='takeoff'
     const amount=Math.hypot(c.forward,c.x)
-    p.boosting=flying&&(c.fast||this.turbo)&&(amount>.01||this.ascent>0)
+    const loaded=this.call?.carrying
+    p.boosting=flying&&!loaded&&(c.fast||this.turbo)&&(amount>.01||this.ascent>0)
     this.boost=ease(this.boost,p.boosting?1:0,6,dt)
-    const v=(15+this.boost*23)/Math.max(1,amount)
+    const v=(loaded?13:p.boosting?flightBoostSpeed:flightCruiseSpeed)/Math.max(1,amount)
     const s=Math.sin(c.yaw),cs=Math.cos(c.yaw)
-    const response=amount>.01?5:9
+    const response=amount>.01?6:9
     p.vx=ease(p.vx,(c.forward*s+c.x*cs)*v,response,dt)
     p.vz=ease(p.vz,(c.x*s-c.forward*cs)*v,response,dt)
-    p.speed=Math.hypot(p.vx,p.vz)
     if(flying&&amount>.01||this.aim>.05)p.yaw=turn(p.yaw,c.yaw,18,dt)
     p.steer=ease(p.steer,c.x,8,dt);p.lean=p.steer*.45
     const above=p.y-this.game.groundY(p.x,p.z)
     let rise=launch?14:this.ascent*(9+this.boost*9)
+    if(loaded){
+      rise=Math.max(rise,Math.min(9,(4.5-above)*3))
+      if(this.call!.clearance>0&&amount>.01&&this.ascent>=0&&above<91)rise=Math.max(rise,5)
+    }
     if(above>91)rise=Math.min(rise,Math.max(0,(96-above)*3))
     p.vy=ease(p.vy,rise,launch?11:9,dt)
+    // Reserve the vertical component first so climbing at top speed still
+    // gives the pilot full altitude control without exceeding 300 km/h.
+    const horizontalLimit=Math.sqrt(Math.max(0,flightBoostSpeed**2-p.vy**2))
+    p.speed=Math.hypot(p.vx,p.vz)
+    if(p.speed>horizontalLimit){
+      const scale=horizontalLimit/p.speed
+      p.vx*=scale;p.vz*=scale;p.speed=horizontalLimit
+    }
+    if(loaded){
+      // Hold short of walls with the full suspended load, even when the
+      // pilot alone could clear a roof. Vertical controls remain available.
+      const x=p.x+p.vx*dt,z=p.z+p.vz*dt,bottom=p.y+p.vy*dt-3.5
+      if(bottom<this.game.groundY(x,z)||this.game.world.hit(x,z,1.35,bottom,3.55)){
+        p.vx=p.vz=p.speed=0
+        p.vy=Math.max(0,p.vy)
+        if(amount>.01&&this.ascent>=0&&above<91)this.call!.clearance=.35
+      }
+    }
     p.tilt=ease(p.tilt,clamp(p.vy*.029,-.38,.38),7,dt)
   }
   afterDrive(){
@@ -329,6 +420,11 @@ export class FlightSuit{
       if(this.falling){
         this.reset()
         this.shake(.105)
+        return
+      }
+      if(this.call){
+        this.call.interrupt()
+        this.enter('ready');this.cancelInput()
         return
       }
       this.enter('land');this.cancelInput()
