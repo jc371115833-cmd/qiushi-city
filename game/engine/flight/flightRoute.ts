@@ -74,10 +74,16 @@ export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
       for(const d of [preferred,preferred*.85,preferred*1.22,min]){
         for(let k=0;k<40;k++){
           const a=angle+k*2.39996,x=from.x+d*Math.sin(a),z=from.z-d*Math.cos(a)
-          if(!suitable({x,z},min))continue
+          const point={x,z}
+          if(!suitable(point,min))continue
           const y=clear(host,x,z,heights[i],kind==='intercept')
           if(y===undefined)continue
-          const near=choices.find(p=>distance({x,z},p)<65)
+          // Measure from the pad independently of the previous leg's flight score.
+          let near:Landmark|undefined,closest=65
+          for(const p of choices){
+            const walk=distance(point,p)
+            if(walk<closest){near=p;closest=walk}
+          }
           return {x,y,z,name:near?.name,en:near?.en}
         }
       }

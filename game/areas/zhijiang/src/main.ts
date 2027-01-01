@@ -5,7 +5,7 @@ import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
 import {striking} from '../../../gameplay/interaction'
 import {createFootKit} from '../../../ui/roaming/footKit.js'
-import {bindRoamingFlight} from '../../../ui/workshop/flight'
+import {bindRoamingFlight,flightBoardOpen} from '../../../ui/workshop/flight'
 import {mountainAirspace} from './flight'
 import {createRoamingPhoto} from '../../../ui/photo/roaming'
 import {createPauseDialog} from '../../../ui/pause'
@@ -650,13 +650,13 @@ async function launch(){
   }
   // A screening, retake or free throw can advance its own controls while
   // the mountain, clock, race and other world state remain frozen.
-  function exploring(){return session.playing()&&!home.active&&!ui.open&&!menu.active&&!paused.active&&!photo.active}
+  function exploring(){return session.playing()&&!home.active&&!ui.open&&!menu.active&&!paused.active&&!photo.active&&!flightBoardOpen()}
   loop.start({
     stats:stats??undefined,
     clear(){input.reset();suit.clear()},
     playing:()=>exploring()&&!game.lens&&!game.film&&!game.voyage?.paused&&!celebrate&&!shot,
     active:()=>exploring()&&!game.film?.paused&&!game.voyage?.paused,
-    interval:()=>!session.playing()?42:low?32:0,
+    interval:()=>flightBoardOpen()?Infinity:!session.playing()?42:low?32:0,
     before:({stamp,delta,playing})=>view.sample(stamp,delta,playing),
     update:simulate,
     render({stamp,dt,playing}){

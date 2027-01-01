@@ -201,8 +201,8 @@ export class Campus {
   paths:PathSegment[]=[]
   trees:Tree[]=[]
   lamps:{x:number,z:number,angle:number}[]=[]
-  walls=new Grid<Block>(16)
-  circles=new Grid<Pillar>(13)
+  walls=new Grid<Block>(16,5)
+  circles=new Grid<Pillar>(13,5)
   strips=new Grid<PathSegment>(20)
   constructor(populate=true){
     for(const road of roads)eachEdge(road.p,(a,b)=>{
@@ -341,12 +341,12 @@ export class Campus {
   }
   solid(p:Point[],h:number,tag:string,bottom=-1,minRadius=0,datum?:number){
     const bounds=boxOf(p),s={...bounds,p,h,tag,bottom,minRadius,datum}
-    this.walls.put(s.x1-5,s.z1-5,s.x2+5,s.z2+5,s)
+    this.walls.put(s.x1,s.z1,s.x2,s.z2,s)
     this.blocks.push(s)
   }
   post(x:number,z:number,r:number,h:number,tag:string){
     const s={x,z,r,h:h+groundY(x,z),tag}
-    this.circles.put(x-r-5,z-r-5,x+r+5,z+r+5,s)
+    this.circles.put(x-r,z-r,x+r,z+r,s)
     this.cylinders.push(s)
   }
   // Walls use local architectural heights. Dynamic bodies, the camera and
@@ -354,7 +354,7 @@ export class Campus {
   hit(x:number,z:number,r:number,y?:number,head=1.76,includePosts=true):Hit|null {
     const ground=padY(x,z)
     let deepest=0,best:Hit|null=null
-    for(const block of this.walls.at(x,z)){
+    for(const block of this.walls.at(x,z,r)){
       const datum=block.datum??ground,local=(y??ground)-datum
       if(r<block.minRadius||local>=block.h-1e-6||local+head<=block.bottom||x<block.x1-r||x>block.x2+r||z<block.z1-r||z>block.z2+r)continue
       const p=block.p,inside=inPoly(x,z,p)
@@ -371,7 +371,7 @@ export class Campus {
         deepest=d
       }
     }
-    if(includePosts)for(const c of this.circles.at(x,z)){
+    if(includePosts)for(const c of this.circles.at(x,z,r)){
       const dx=x-c.x,dz=z-c.z,k=r+c.r
       if((y??ground)>c.h||dx*dx+dz*dz>=k*k)continue
       const n=hypot(dx,dz),d=k-n

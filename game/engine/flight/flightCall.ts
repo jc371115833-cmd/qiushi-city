@@ -7,8 +7,13 @@ export type CallKind='cargo'|'relay'|'intercept'
 export const timeLimits:Record<CallKind,number>={cargo:240,relay:120,intercept:270}
 export class FlightCall{
   static plan(host:FlightHost,kind:CallKind,yaw:number){
-    const sites=sitesFor(host,kind,yaw)
-    return sites?new FlightCall(kind,sites,host):undefined
+    // A valid first leg can leave no room for the last one on narrow campuses.
+    // Change only the heading preference. Keep every clearance and distance check.
+    for(const turn of [0,Math.PI/2,Math.PI]){
+      const sites=sitesFor(host,kind,yaw+turn)
+      if(sites)return new FlightCall(kind,sites,host)
+    }
+    return undefined
   }
   readonly total:number
   readonly legs:number[]

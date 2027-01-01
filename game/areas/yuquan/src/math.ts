@@ -64,18 +64,4 @@ export function chain(p:Point[],step:number,offset=0){
   })
   return list
 }
-export class Grid<T>{
-  private cells=new Map<number,T[]>()
-  private none:T[]=[]
-  constructor(private size=20){}
-  put(x1:number,z1:number,x2:number,z2:number,item:T){
-    for(let x=Math.floor(x1/this.size);x<=Math.floor(x2/this.size);x++){
-      for(let z=Math.floor(z1/this.size);z<=Math.floor(z2/this.size);z++){
-        const k=x*65536+z, list=this.cells.get(k)
-        if(list)list.push(item)
-        else this.cells.set(k,[item])
-      }
-    }
-  }
-  at(x:number,z:number){return this.cells.get(Math.floor(x/this.size)*65536+Math.floor(z/this.size))||this.none}
-}
+export {SpatialGrid as Grid} from '../../../engine/physics/spatialGrid'

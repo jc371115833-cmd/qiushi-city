@@ -8,6 +8,7 @@ import { flightView } from '../src/kiteArt.js'
 import { promenade, reeds } from '../src/promenade.js'
 import { moveWithCollisions } from '../../../engine/avatar/walker.js'
 import { inside } from '../../../engine/scene/grounds.js'
+import { createFlightSpace } from '../../../engine/flight/roamingSpace.ts'
 import { courtFor } from '../../../gameplay/roaming/court.js'
 import { campusWalks } from '../src/routes.js'
 import { createPedestrians } from '../src/pedestrians.js'
@@ -21,6 +22,13 @@ describe('义乌实景与道路', () => {
   const { campus, entries, network, colliders, routes, cars, cycles, height,
     festival, scene, lawn, gallery, signs, waterUpdate } = campusScene()
   const { name, frame, data, stops, permitted } = campus
+
+  test('科研楼 C 附近的救援巡检区与相邻格高楼相交时不能作净空点', () => {
+    const sky = createFlightSpace({ colliders, entries, surfaceHeight: height, permitted, data })
+    const x = 211.4652, z = 79.1129
+    assert.equal(sky.hit(x, z, 9, 60.992, 18), true)
+    assert.equal(sky.hit(x, z, 9, 100, 18), false)
+  })
 
   test('环湖跑道接缝平齐，石岸低于平台，新增水生植物不侵入步道', () => {
     const ring = data.roads.find(r=>r.id==='lakeside').points

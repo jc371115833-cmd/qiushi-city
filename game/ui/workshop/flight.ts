@@ -8,6 +8,12 @@ type Expansion = typeof import('../../expansions/lingxiao/index')
 type Installed = {toggle():void,dispose():void}
 const id='lingxiao'
 
+/** The optional board is mounted only while the expansion is enabled.
+ * Keep its code out of the base game, including offline Yuquan. */
+export function flightBoardOpen(){
+  return document.getElementById('lx-board')?.hasAttribute('open')===true
+}
+
 /** One binding per campus page. A late import cannot install into a disabled
  * slot. Settings mutate in place so a volume change never interrupts flight. */
 export function watchFlight<T extends Installed>(

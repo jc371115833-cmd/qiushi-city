@@ -50,7 +50,7 @@ import type {WorldTab} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {type Quality} from './environment'
 import {createCity} from './art/city'
-import {watchFlight} from '../../../ui/workshop/flight'
+import {flightBoardOpen,watchFlight} from '../../../ui/workshop/flight'
 import {flightHost} from './simulation/flightSuit'
 import {CameraRig} from './client/camera'
 import {Game} from './game'
@@ -603,8 +603,8 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   loop.start({
     stats,
     clear(){input.clear();look=false},
-    playing:()=>mode()==='game'&&!worldMenu.active,
-    active:()=>!home()&&!life.open&&!worldMenu.active&&!rig.photo&&!photo.album&&!flight.reviewing&&
+    playing:()=>mode()==='game'&&!worldMenu.active&&!flightBoardOpen(),
+    active:()=>!home()&&!life.open&&!worldMenu.active&&!flightBoardOpen()&&!rig.photo&&!photo.album&&!flight.reviewing&&
       (!panel.current||arcade())&&g.concert?.state!=='pause'&&!g.wave?.paused&&!g.swim?.paused&&!g.rc.run?.paused,
     sample(stamp){
       if(!ready&&el('load').classList.contains('error'))return loop.stop()
@@ -616,7 +616,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
         if(g.events.length)events()
       }
     },
-    interval:()=>worldMenu.active?Infinity:life.open||panel.current||photo.album||flight.reviewing?110:home()?22:0,
+    interval:()=>worldMenu.active||flightBoardOpen()?Infinity:life.open||panel.current||photo.album||flight.reviewing?110:home()?22:0,
     before({playing,dt,delta}){
       if(!home()||panel.current)writeFPS(delta)
       if(!life.open&&!panel.current&&!photo.album&&!flight.reviewing)now+=dt

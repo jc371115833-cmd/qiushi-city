@@ -3,6 +3,7 @@ import test from 'node:test'
 import {FlightSuit,type FlightPlayer} from '../engine/flight/flightSuit'
 import {createFlightSpace} from '../engine/flight/roamingSpace'
 import {registerLevels} from '../engine/physics/levels.js'
+import {SpatialGrid} from '../engine/physics/spatialGrid'
 
 const flat={surfaceHeight:()=>0,permitted:()=>true}
 const player=(x:number,y:number,z:number):FlightPlayer=>({
@@ -11,6 +12,27 @@ const player=(x:number,y:number,z:number):FlightPlayer=>({
 })
 const rect=(x:number,z:number,w:number,d:number,h:number,rot=0)=>({x,z,w,d,h,rot})
 type Space=ReturnType<typeof createFlightSpace>
+
+test('跨格查询返回单份候选，常规半径仍复用原网格',()=>{
+  const grid=new SpatialGrid<string>(16,1)
+  grid.put(-2,-2,2,2,'gate')
+  grid.put(3,3,5,5,'east')
+  assert.strictEqual(grid.at(-1,-1,.5),grid.at(-1,-1))
+  assert.deepEqual(grid.at(-1,-1),['gate'])
+  assert.deepEqual(grid.at(-1,-1,9),['gate','east'])
+})
+
+test('救援站和巡检区检查相邻格的墙面，保留高度和实际半径限制',()=>{
+  const wall=rect(18,8,1,1,80)
+  const world=createFlightSpace({...flat,colliders:[wall,rect(-20,-20,.5,.5,6)]})
+  assert.equal(world.hit(15.75,8,2,0,23),true)
+  assert.equal(world.hit(15.75,8,1.7,0,23),false)
+  assert.equal(world.hit(10,8,9,20,18),true)
+  assert.equal(world.hit(10,8,9,81,18),false)
+  // The corner lies across both axes, including a negative grid boundary.
+  assert.equal(world.hit(-15,-15,9,0,18),true)
+  assert.equal(world.hit(-15,-15,6,0,18),false)
+})
 
 function land(world:Space,p:FlightPlayer){
   const suit=new FlightSuit({world,p,groundY:world.groundY,available:()=>true,blocked:()=>false,

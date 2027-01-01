@@ -36,6 +36,7 @@ test('方向键、数字 0、Shift 和空格的替代表示不丢失，未知按
 test('camera and dialog shortcuts fall back to labels and legacy virtual keys',()=>{
   for(const [key,keyCode,code] of [
     ['+',187,'Equal'],['-',189,'Minus'],['Escape',27,'Escape'],['Enter',13,'Enter'],['/',191,'Slash'],
+    ['F2',113,'F2'],
   ] as const){
     assert.equal(gameKey({key}),code)
     assert.equal(gameKey({keyCode}),code)
@@ -44,5 +45,7 @@ test('camera and dialog shortcuts fall back to labels and legacy virtual keys',(
   assert.equal(gameKey({key:'-',location:3}),'NumpadSubtract')
   assert.equal(gameKey({which:107}),'NumpadAdd')
   assert.equal(gameKey({which:109}),'NumpadSubtract')
+  assert.equal(gameKey({code:'Unidentified',which:113}),'F2')
+  assert.equal(gameKey({code:'KeyW',key:'F2'}),'KeyW')
   assert.equal(gameKey({code:'KeyP',key:'+'}),'KeyP')
 })

@@ -1,4 +1,5 @@
 import {solidAt} from '../physics/levels.js'
+import {SpatialGrid} from '../physics/spatialGrid'
 import type {FlightPlayer} from './flightSuit'
 
 type XZ={x:number,z:number}
@@ -24,8 +25,6 @@ type SpaceOptions={
 }
 
 const radius=.38,head=1.77,clearance=.005
-const cell=(v:number)=>Math.floor(v/16)
-const key=(x:number,z:number)=>x*65536+z
 
 // Same local axes and rounded corners as the pedestrian controller.
 function overlaps(b:Box,x:number,z:number,r:number){
@@ -61,17 +60,12 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
   const wet=(x:number,z:number,r=0)=>lakes.some(l=>overlaps(l.box,x,z,r)&&inside(l.points,x,z,r))
   const allowed=airspace??((x:number,z:number)=>permitted(x,z)||wet(x,z)&&(!data?.boundary||inside(data.boundary,x,z,0)))
   const groundY=(x:number,z:number)=>surfaceHeight(x,z)
-  const grid=new Map<number,Volume[]>()
+  const grid=new SpatialGrid<Volume>(16,1)
   const vehicles:Box[]=[]
   function add(v:Volume){
     const b=v.box,c=Math.abs(Math.cos(b.rot||0)),s=Math.abs(Math.sin(b.rot||0))
-    // Each cell includes a margin for both the walker and the thinner shot ray.
-    const w=(b.w*c+b.d*s)/2+1,d=(b.d*c+b.w*s)/2+1
-    for(let i=cell(b.x-w);i<=cell(b.x+w);i++)for(let j=cell(b.z-d);j<=cell(b.z+d);j++){
-      const k=key(i,j)
-      if(!grid.has(k))grid.set(k,[])
-      grid.get(k)!.push(v)
-    }
+    const w=(b.w*c+b.d*s)/2,d=(b.d*c+b.w*s)/2
+    grid.put(b.x-w,b.z-d,b.x+w,b.z+d,v)
   }
   for(const box of overhangs)add({box,base:box.base,top:box.top})
   for(const b of colliders){
@@ -110,11 +104,10 @@ export function createFlightSpace({colliders,surfaceHeight,permitted,airspace,ov
 
   // A high ray and a low ray at the same XZ may be on different garage levels.
   // The registered collision array must retain its identity for solidAt().
-  const empty:Volume[]=[]
   function column(x:number,z:number,r:number,y:number,from=-Infinity,to=Infinity,ceiling=false){
     const solid=solidAt(colliders,{x,y,z})
     let result=ceiling?Infinity:-Infinity
-    for(const v of grid.get(key(cell(x),cell(z)))??empty){
+    for(const v of grid.at(x,z,r)){
       if(v.base>to||v.top<from||v.source&&!solid(v.source)||!overlaps(v.box,x,z,r))continue
       if(v.points&&!inside(v.points,x,z,r))continue
       const top=v.source?.b1?surfaceHeight(x,z,y)+v.top:v.top

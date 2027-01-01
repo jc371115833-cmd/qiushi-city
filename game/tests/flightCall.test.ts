@@ -30,6 +30,23 @@ test('dispatch rejects blocked sites without losing the current task or duplicat
   assert.equal(suit.call,undefined)
 })
 
+test('备用作业点按实际距离借用最近的双语地标，65 米及以外不借名',()=>{
+  const {host}=setup()
+  // Only the northbound fallback is clear near the first stop. The library
+  // scores better for the planned leg, but the canteen is closer to the pad.
+  host.supportsSite=(x,z)=>{
+    const d=Math.hypot(x,z+370)
+    return d<1||d>120
+  }
+  const first=(landmarks:FlightHost['landmarks'])=>FlightCall.plan({...host,landmarks},'cargo',-1.1)!.sites[0]
+  const library={x:40,z:-370,name:'图书馆',en:'Library'}
+  const canteen={x:0,z:-392,name:'食堂',en:'Canteen'}
+  const pad=first([])
+  assert.deepEqual([pad.x,pad.y,pad.z],[0,0,-370])
+  assert.deepEqual(first([library,canteen]),{...pad,name:canteen.name,en:canteen.en})
+  assert.deepEqual(first([{...library,x:65},{...canteen,z:-440}]),pad)
+})
+
 test('cargo needs six steady hovers, blocks boost and climbs while a load is obstructed',()=>{
   const {suit,p,host}=setup()
   suit.dispatch('cargo')

@@ -9,6 +9,12 @@ import {medical,entryU} from '../src/world/buildings/clinic'
 import {groundY} from '../src/world/relief'
 
 const world=new Campus()
+test('玉泉巡检区跨格探到图书馆顶层，越过楼顶或退远后恢复净空',()=>{
+  assert.equal(world.hit(13,-545,9,43.095,18)?.tag,'图书馆顶层')
+  assert.equal(world.hit(13,-547,9,43.095,18),null)
+  assert.equal(world.hit(13,-545,9,100,18),null)
+})
+
 function advance(g:Game,seconds:number,keys:Partial<Controls>={},hz=60){
   for(let i=0;i<Math.round(seconds*hz);i++)g.tick(1/hz,{...neutral(),...keys})
 }

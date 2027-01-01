@@ -65,6 +65,28 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
   const phase=name=>at('#lx-hud[data-phase="'+name+'"]').waitFor()
   const toggle=()=>touch?at('#lx-toggle').tap():page.keyboard.press('8')
   const entry=at('#lx-entry')
+  const board=at('#lx-board[open]')
+  async function radio(){
+    if(touch)await at('#lx-dispatch').tap()
+    else await page.keyboard.press('F2')
+    await board.waitFor()
+  }
+  async function checkDispatchPause(id){
+    // A stopped call timer alone cannot catch a pilot still drifting
+    // behind the board. Observe the independent physics cooldown too.
+    await radio()
+    const pilot=()=>page.evaluate(()=>['#lx-alt','#lx-speed','.lx-core i'].map(selector=>{
+      const el=document.querySelector(selector)
+      return [el.textContent,el.style.transform]
+    }))
+    const frozen=await pilot()
+    await page.waitForTimeout(480)
+    assert.deepEqual(await pilot(),frozen,id+' 调度期间不应继续移动或冷却')
+    if(touch)await board.locator('[data-close]').tap()
+    else await page.keyboard.press('F2')
+    await board.waitFor({state:'hidden'})
+    await page.waitForFunction(value=>document.querySelector('.lx-core i').style.transform!==value,frozen[2][1])
+  }
   let anchor
   async function checkAnchor(button){
     const result=await button.evaluate(node=>{
@@ -102,12 +124,6 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       await phase('ready')
       await checkAnchor(at('#lx-toggle'))
       if(id==='yuquan'){
-        const board=at('#lx-board[open]')
-        const radio=async()=>{
-          if(touch)await at('#lx-dispatch').tap()
-          else await page.keyboard.press('F2')
-          await board.waitFor()
-        }
         await radio()
         if(touch)await board.locator('[data-call=cargo]').tap()
         else await page.keyboard.press('1')
@@ -233,6 +249,7 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
         await page.keyboard.up('4')
       }
       await at('#lx-hud.lx-cooling').waitFor()
+      await checkDispatchPause(id)
       // Re-arm before touchdown and verify that physics returns to flight.
       await toggle()
       const recall=at('#lx-toggle[aria-keyshortcuts="G"]')
