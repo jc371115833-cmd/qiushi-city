@@ -165,7 +165,6 @@ export function createBoost(scene, surfaceHeight, locations = spots, language, a
     '<svg aria-hidden="true" viewBox="0 0 20 24"><path fill="currentColor" d="M9 1h7l-5 9h7L4 24l3-11H1Z"/></svg><span></span><kbd>X</kbd>'
   const label = button.querySelector('span')
   button.hidden = true
-  document.querySelector('#hud').append(button)
   let available = false,
     message = 0
   function activate() {
@@ -196,5 +195,12 @@ export function createBoost(scene, surfaceHeight, locations = spots, language, a
     if (button.dataset && button.dataset.meter !== meter) button.dataset.meter = meter
     return running
   }
-  return { update, activate }
+  return {
+    button, update, activate,
+    reward() {
+      if (!stock.add()) return false
+      message = 1.2
+      return true
+    },
+  }
 }

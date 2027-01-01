@@ -41,12 +41,17 @@ button:disabled{opacity:.5;cursor:auto}
 #panel button{margin:3px}
 #panel .close{position:absolute;right:15px;top:13px;border:0;background:none;font-size:24px;padding:0 9px}
 #toast,#warning{position:absolute;z-index:8;top:19%;left:50%;transform:translateX(-50%);border-radius:12px;background:#14342fee;padding:10px 21px;pointer-events:none;color:#fff5cf;text-align:center;max-width:68%;width:max-content}
+@container stage (orientation:landscape) and (min-width:1040px) and (min-height:530px){
+  #stage #toast{top:3cqh;max-width:39%}
+}
 @container stage (orientation:portrait){
   #stage #toast{top:clamp(188px,33cqh,274px);max-width:84%;padding:8px 13px;font-size:13px}
 }
 @container stage (orientation:landscape) and (height < 530px){
   #stage #toast{top:25cqh;max-width:43%;padding:6px 10px;font-size:12px}
 }
+/* Leave room for the shared, time-critical catch prompt. */
+#stage #hud:has(#paperRally:not([hidden])) ~ #toast{top:max(96px,calc(var(--inset-t,0px) + 56px))}
 #warning{top:auto;bottom:0;color:#ffd4ad;background:#612a26ed}
 #panel.campus-guide .close{position:sticky;float:right;top:0;right:0;margin:0 0 4px 8px;background:#192e37;z-index:1}
 @media(max-height:600px){#panel{padding:18px}}

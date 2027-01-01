@@ -4,7 +4,7 @@ import type {Job} from './content'
 import type {V2,V3} from './math'
 export type Ride={kind:RideKind,x:number,z:number,yaw:number,deck?:number,paint?:string,temporary?:boolean,raised?:number}
 export type Player=V3&{
-  vx:number;vy:number;vz:number;yaw:number;speed:number;steer:number;lean:number;tilt:number;
+  vx:number;vy:number;vz:number;yaw:number;speed:number;steer:number;lean:number;tilt:number;cadence?:number;
   boost:number;boosting:boolean;braking:boolean;sliding:boolean;grounded:boolean;gliding:boolean;
   ride:Ride|null;clock:number;air:number;airStart:V2;motion:number;action:'wave'|'throw'|'dance'|'bench'|'none';
   jumpLock:number;flip:number;padLock:number;stuck:number
@@ -16,7 +16,7 @@ export type Controls={
 export function neutral(yaw=0):Controls{return {x:0,forward:0,yaw,pitch:0,fast:false,brake:false,jump:false,aim:false,release:false,look:false,chest:false,chestRelease:false}}
 export type Sfx='tap'|'clap'|'start'|'ring'|'success'|'fail'|'crash'|'kick'|'whoosh'|'cat'|'pop'|'collect'|'horn'|'bell'|'shoot'|'impact'|'photo'|'alarm'|'skid'|'step'|'firework'|'land'|'boost'|'shutter'|'whistle'|'swoosh'|'bounce'|'rim'|'swish'|'splash'
 export type FXType='confetti'|'paper'|'spark'|'dust'|'air'|'firework'|'wave'|'leaf'|'heart'|'smoke'
-export type HillScore={pages:number,peak:number,chain:number,missed:number[]}
+export type HillScore={pages:number,peak:number,chain:number,missed:number[],challenge?:import('./activities/sports/downhillChallenge').HillChallenge}
 export type Result={job:Job,calls?:number,cargo?:import('./activities/delivery/loader').CargoScore,climb?:import('./activities/sports/cycling').ClimbScore,hill?:HillScore,win:boolean,reason:string,time:number,best:boolean,prize:number,medal:number,first:boolean}
 export type Event=
   | {type:'sfx',name:Sfx,vol:number}

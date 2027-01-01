@@ -84,9 +84,10 @@ export function encounters(peds, pos, walls, notify, strike = () => {}) {
     clear: (from, to) => clearPath(from, to, walls),
     notify,
     onStrike: strike,
-    react(p, reaction) {
+    react(p, reaction, origin, returningPaper) {
       const greeting = reaction === 'wave', kick = reaction === 'kick'
-      if (peds.react(p, reaction, pos) === false) return false
+      if (peds.react(p, reaction, origin) === false) return false
+      if (returningPaper) return
       phrase = greeting
         ? ['你好呀！', '嗨，同学！', '一起去湖边吧！', '今天风真舒服！'][p.name.charCodeAt(0) % 4]
         : kick
@@ -150,6 +151,7 @@ export function encounters(peds, pos, walls, notify, strike = () => {}) {
     tick,
     resolve: interaction.resolve,
     begin: interaction.begin,
+    portraitWave: interaction.portraitWave,
     cancel,
     draw,
   }

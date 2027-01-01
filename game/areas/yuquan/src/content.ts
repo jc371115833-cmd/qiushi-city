@@ -1,4 +1,5 @@
 import {BICYCLE,BOARD,SCOOTER} from '../../../engine/physics/wheels'
+import {keyCode,keyLabel} from '../../../engine/controls'
 import {campusCars} from '../../../engine/vehicles/drivetrain.js'
 import {lap as runLap,raceStart,northGoal,shootingU,rotation,fieldPoint} from './world/sports/athletics'
 import {foreman,freightGoals,yardStart} from './activities/delivery/freight'
@@ -9,7 +10,7 @@ import {PI,type V2} from './math'
 export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:number,reverse:number,turn:number,grip:number,mass:number,color:string}>={
   bike:{name:'蓝色单车',flavour:'没有电量焦虑，只有早八焦虑。',...BICYCLE,color:'#35b4e0'},
   scooter:{name:'薄荷小电驴',flavour:'满格出发，穿过求是路的树影。',...SCOOTER,color:'#56dfc3'},
-  board:{name:'老和山长板',flavour:'随身携带。空格起跳，落地继续滑。',...BOARD,color:'#ffac57'},
+  board:{name:'老和山长板',flavour:'滑起来，按空格或点跳跃。起跳时大幅转向，就能转板一圈。',...BOARD,color:'#ffac57'},
   shuttle:{name:'串门小白车',flavour:'从紫金港借来的，今天不走固定路线。',...campusCars.shuttle,color:'#f7f8ec'},
   coupe:{name:'落日 GT',flavour:'把弯道留给手刹，把直道留给风。',...campusCars.coupe,color:'#ff6836'},
   fork:{name:'玉泉小铲',flavour:'电动叉车。空格起落，叉起纸箱后按 Q 抛出去。',top:7.3,power:6.94,reverse:4.536,turn:2.36,grip:13,mass:2.91,color:'#ffbd4d'},
@@ -17,6 +18,12 @@ export const rides:Record<RideKind,{name:string,flavour:string,top:number,power:
   van:{name:'最后一公里',flavour:'后备箱装着整栋楼的快递。',...campusCars.van,color:'#fbcb65'}
 }
 export const rideOrder:RideKind[]=['scooter','bike','board','shuttle','coupe','van','patrol','fork']
+export function boardHint(touch:boolean,english=globalThis.document?.documentElement?.lang==='en'):[string,string]{
+  const jump=english?keyCode('jump'):keyLabel('jump'),boost=keyLabel('sprint'),off=keyLabel('mount')
+  return english
+    ? ['Longboard',touch?'Up to ride · Side + Jump to spin':`${jump} jump · A/D + ${jump} spin · ${boost} boost · ${off} off`]
+    : [rides.board.name,touch?'上推滑行 · 横推摇杆 + 跳跃转板':`${jump}起跳 · A/D + ${jump}转板 · ${boost} 加速 · ${off} 收板`]
+}
 import {meetupJob} from './activities/study/meetup'
 export type JobId=ClimbId|'meetup'|'morning'|'race'|'soup'|'football'|'photo'|'cats'|'escape'|'flight'|'downhill'|'cargo'|'finale'
 export type Goal=V2 & {y?:number,label:string,r:number,kind?:'air'|'photo'|'pet'|'drop'|'passenger'|'finish',ref?:number}
@@ -134,7 +141,7 @@ export const idleLines=[
  ['校猫管理员','猫叫选课。你越着急它越不理你，蹲在门口等一会儿就来了。'],
  ['赶课同学','来玉泉才发现，走在香樟下面，比到教室更接近夏天。'],
  ['路过的学长','小白车开到玉泉了？同学，借我去紫金港上个课！'],
- ['滑板社社员','附近没车时用上车键，长板一直绑在背包上。滑上跳台之前记得加速。'],
+ ['滑板社社员','附近没车时用上车键就能取长板。上跳台记得加速！想玩转板？滑起来，往一侧压板起跳。'],
  ['毕业生','以前觉得求是路好长。最后一天，走两个路口就到头了。']
 ]
 export const MESS=['快看那边！','我的奶茶！','救一下早八！','这也能算学分？','论文别飞了！','慢点，师傅！','这是什么选修课？','同学，带我一个！']

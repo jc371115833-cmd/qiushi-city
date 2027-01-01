@@ -103,11 +103,19 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     assert.equal(await page.locator('[data-template="1"]').getAttribute('aria-pressed'),'true')
     await click('[data-view="art"]')
     assert.equal(await page.locator('[data-view="art"]').getAttribute('aria-pressed'),'true')
+    await click('[data-section=face]')
     await click('[data-tab="1"]')
     assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true')
     await click('[data-tab="0"]')
     await click('[data-view="half"]')
     assert.equal(await page.locator('[data-view="half"]').getAttribute('aria-pressed'),'true')
+    await click('[data-section=clothes]')
+    assert.equal(await page.locator('[data-world-look]').count(),11)
+    assert.ok(await page.locator('[data-world-look="10"]').isDisabled())
+    await click('[data-world-look="0"]')
+    assert.equal(await page.locator('[data-uniform="1"]').getAttribute('aria-pressed'),'true')
+    await click('#q-undo')
+    assert.equal(await page.locator('[data-world-look="3"]').getAttribute('aria-pressed'),'true')
     await click('[data-tab="5"]')
     await click('[data-uniform="1"]')
     assert.equal(await page.locator('[data-uniform="1"]').getAttribute('aria-pressed'),'true')
@@ -134,6 +142,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
     }
     await click('[data-glasses="1"]')
     assert.equal(await page.locator('[data-shape]').count(),36)
+    await click('[data-section=face]')
     await click('[data-tab="3"]')
     const bridge=page.locator('[data-shape="bridgeWidth"]')
     const initialBridge=await bridge.inputValue()
@@ -182,7 +191,7 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         const clipped=await page.locator('.q-open a').evaluateAll(cards=>cards.filter(card=>{
           const img=card.querySelector('img')
           const box=card.getBoundingClientRect()
-          return (img&&!img.naturalWidth)||card.scrollWidth>card.clientWidth+2||
+          return (img&&(!img.naturalWidth||getComputedStyle(img).content==='""'))||card.scrollWidth>card.clientWidth+2||
             card.scrollHeight>card.clientHeight+2||box.left<0||box.right>innerWidth+1
         }).map(c=>c.dataset.campus))
         assert.deepEqual(clipped,[],'校区选择卡片 '+width+'×'+height)
@@ -209,8 +218,19 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
           await click('[data-campus="xixi"]')
           await page.locator('#title [data-act=start]').waitFor()
         }
-        if(!lake)await click('[data-home-setup]')
-        if(!lake)assert.equal(await page.locator('#faces [data-face="2"]').getAttribute('aria-pressed'),'true')
+        if(!lake){
+          await click('[data-home-setup]')
+          // The spawn picker no longer maintains a competing face carousel.
+          // It opens the same unsaved editor and keeps its active start point.
+          const chosen=page.locator(':is(#special,#choices) [data-point][aria-pressed=true]').first()
+          const spawn=await chosen.getAttribute('data-point')
+          await click('#startCharacter')
+          await page.locator('#q-avatar [data-template="1"][aria-pressed=true]').waitFor()
+          assert.equal(await page.locator('#q-avatar #q-name').inputValue(),profile.name)
+          await click('#q-avatar #q-cancel')
+          await page.locator('#q-avatar').waitFor({state:'detached'})
+          assert.equal(await chosen.getAttribute('data-point'),spawn)
+        }
         await click('#begin')
         await page.locator(mountain?'#setup':lake?'#title':'#start').waitFor({state:'hidden'})
         await page.locator('#hud .hud-radar').waitFor()
@@ -233,6 +253,13 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
         await click('.q-back')
         const recent=page.locator('#q-resume')
         await recent.waitFor()
+        if(id==='zhoushan'){
+          await click('#q-profile')
+          await page.locator('#q-name').fill('未保存的草稿')
+          await click('.q-back')
+          await recent.waitFor()
+          assert.deepEqual(await portrait(),profile)
+        }
         const href=new URL(await recent.getAttribute('href'),page.url())
         assert.equal(href.searchParams.get('resume'),id)
         assert.ok(href.pathname.includes('/'+id+'/'))
@@ -249,10 +276,15 @@ export async function testEntrance({browser,hosted,offlineUrl,catalog,smoke=fals
       const label=page.locator('.q-closed')
       await label.waitFor()
       assert.equal((await label.textContent()).trim(),offline?'查看网页版':'暂未开放')
+      if(offline&&id!=='zijingang')assert.ok(home!==await gateImage(),id+' uses its own preview')
       assert.equal(await page.locator('#q-play').count(),0)
       await click('.q-back')
     }
     await click('[data-campus=yuquan]')
+    await page.locator('#q-play').waitFor()
+    await click('#q-profile')
+    await page.locator('#q-studio').waitFor()
+    await click('.q-back')
     await page.locator('#q-play').waitFor()
     assert.match(await page.locator('.q-footer').innerText(),/玉泉校区正大门/)
     assert.ok(home!==await gateImage())

@@ -327,7 +327,7 @@
 
 /* Sprint and jump use the same thumb arc on every campus. Other actions
    yield the lower-right corner to the brake as soon as a rider boards. */
-#social, #boost, #paper, #brake {
+#social, #foot-kit, #brake {
   position: absolute;
   bottom: var(--safe-b);
   right: var(--safe-r);
@@ -354,20 +354,88 @@
   color: inherit;
 }
 #social button:is(:active, [aria-pressed=true]), #brake.applied, #boost.charged, #paper:active, #paper.held { background: var(--qs-mint); color: var(--qs-ink) }
-#boost, #paper {
+#foot-kit {
+  display: flex;
+  gap: 6px;
   bottom: calc(var(--safe-b) + 86px);
   font-variant-numeric: tabular-nums;
-  pointer-events: auto;
 }
+#boost span { min-width: 6.1em }
 #boost svg { color: var(--qs-yellow) }
 #boost.charged svg { color: inherit }
-#paper { right: calc(var(--safe-r) + 145px) }
 #boost:disabled, #paper:disabled { cursor: default }
 #paper:disabled { opacity: .65 }
-@container (max-width: 850px) {
-  #boost, #paper { bottom: calc(var(--safe-b) + 172px) }
+
+/* Only shown after another student waves back. The shrinking distance to
+   the catch is also conveyed by words and a key cue, independent of colour. */
+#paperRally {
+  position: absolute;
+  z-index: 4;
+  top: var(--safe-t);
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 45px;
+  max-width: 36cqw;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  padding: 9px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--qs-line);
+  background: var(--hud-surface);
+  box-shadow: 0 4px 18px #0b1d3040;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--qs-paper);
+  touch-action: manipulation;
+  transition: none;
 }
+#paperRally[hidden] { display: none }
+#paperRally svg { width: 19px; height: 19px; color: var(--qs-yellow) }
+#paperRally span { font: 700 14px/1 var(--qs-font); font-variant-numeric: tabular-nums }
+#paperRally span:empty, #paperRally:disabled kbd, .touch #paperRally kbd { display: none }
+#paperRally i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--qs-yellow);
+  transform: scaleX(var(--progress));
+  transform-origin: 0 50%;
+}
+#paperRally[data-phase="ready"] { background: var(--qs-yellow); color: var(--qs-ink) }
+#paperRally[data-phase="ready"] svg { color: var(--qs-ink) }
+#paperRally[data-phase="ready"] i { background: var(--qs-ink) }
+#paperRally[data-phase="caught"], #paperRally[data-success="true"] { color: var(--qs-mint) }
+#paperRally:disabled { opacity: 1; pointer-events: none }
+/* Greetings float directly above the throwing hand. Keep them visible
+   until the invitation is accepted, then leave the arc unobstructed. */
+#hud:has(#paperRally:not([hidden], [data-phase="invite"], [data-phase="result"])) :is(#callout, #hostPin, #projected .tag.bubble, #projected .tag.job) {
+  visibility: hidden;
+}
+#hud:has(#paperRally[data-phase="ready"]:not([hidden])) :is(#paper, [data-key=KeyQ]) {
+  background: var(--qs-yellow);
+  color: var(--qs-ink);
+  transition: none;
+}
+@container (max-width: 800px) {
+  #paperRally { padding: 7px 9px; font-size: 13px; gap: 6px; max-width: 30cqw }
+}
+@container (max-width: 650px) {
+  #paperRally svg { display: none }
+  /* Make space in the clock row without taking away a control. */
+  #hud:has(#paperRally:not([hidden])) .top-readout > :is(i, .points) { display: none }
+}
+@container (max-width: 535px) {
+  #paperRally { top: calc(var(--safe-t) + 48px); max-width: 40cqw }
+  #stage #hud:has(#paperRally:not([hidden])) ~ #toast { top: max(115px, calc(var(--inset-t, 0px) + 104px)) }
+}
+@container (max-width: 850px) {
+  #foot-kit { bottom: calc(var(--safe-b) + 172px) }
+}
+.touch #foot-kit { display: contents }
 .touch #boost, .touch #paper {
+  position: absolute;
   width: var(--t);
   height: var(--t);
   bottom: calc(var(--safe-b) + var(--t) * 1.363);

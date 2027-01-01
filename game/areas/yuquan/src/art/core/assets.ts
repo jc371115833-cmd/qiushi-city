@@ -8,6 +8,7 @@ import brick from '../../textures/brick.webp'
 import plaster from '../../textures/plaster.webp'
 import sky from '../../textures/sky.webp'
 import {tileTexture} from './mesh'
+import {sceneryBatch} from '../../../../../engine/scene/scenery.js'
 
 // Approximate sRGB averages keep the materials' existing tints usable even
 // when the browser cannot fetch or decode a WebP.
@@ -19,45 +20,28 @@ const files={
 type Name=keyof typeof files
 export type Textures=Record<Name,T.Texture>
 
-async function optional<T>(load:()=>Promise<T>,ms:number,discard?:(item:T)=>void){
-  let timer=0,expired=false
+async function optional<T>(load:()=>Promise<T>,ms:number){
+  let timer=0
   const deadline=new Promise<undefined>(resolve=>{
-    timer=window.setTimeout(()=>{expired=true;resolve(undefined)},ms)
+    timer=window.setTimeout(()=>resolve(undefined),ms)
   })
   try{
-    const request=load().then(item=>{
-      if(expired)discard?.(item)
-      return item
-    })
-    return await Promise.race([request,deadline])
+    return await Promise.race([load(),deadline])
   }catch{return undefined}
   finally{clearTimeout(timer)}
 }
 
-async function loadTexture(loader:T.TextureLoader,key:Name){
-  const [url,r,g,b]=files[key]
-  const load=()=>loader.loadAsync(url)
-  let map=await optional(load,12000,t=>t.dispose())
-  if(!map&&!url.startsWith('data:')){
-    await new Promise(resolve=>setTimeout(resolve,300))
-    map=await optional(load,6000,t=>t.dispose())
-  }
-  if(!map){
-    console.warn('Texture unavailable, using fallback',key)
-    map=new T.DataTexture(new Uint8Array([r,g,b,255]),1,1)
-    map.needsUpdate=true
-  }
-  tileTexture(map,key==='sky'?1:4)
-  if(key==='sky')map.wrapT=T.ClampToEdgeWrapping
-  return map
-}
-
-export async function loadCampusArt(){
-  const loader=new T.TextureLoader(),maps={} as Textures
-  const images=(Object.keys(files) as Name[]).map(async key=>{maps[key]=await loadTexture(loader,key)})
+export function loadCampusArt(){
+  const batch=sceneryBatch(),maps={} as Textures
   // Both CSS faces use font-display: swap. Handle either rejection immediately,
   // even if images are still downloading. The system font remains usable.
   const fonts=['32px Brush','800 24px Race'].map(face=>optional(()=>document.fonts.load(face),5000))
-  await Promise.all([...images,...fonts])
-  return maps
+  // Buildings can reference the final texture objects while their images
+  // are in flight. A sign painted on canvas already needs its typeface.
+  for(const key of Object.keys(files) as Name[]){
+    const [url,r,g,b]=files[key]
+    const map=maps[key]=tileTexture(batch.texture(url,`rgb(${r},${g},${b})`),key==='sky'?1:4)
+    if(key==='sky')map.wrapT=T.ClampToEdgeWrapping
+  }
+  return {maps,fonts:Promise.all(fonts),ready:batch.ready}
 }

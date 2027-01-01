@@ -33,9 +33,10 @@ export function encounters(peds, pos, walls, notify, strike = () => {}) {
     notify,
     translate: tr,
     onStrike: strike,
-    react(p, reaction) {
+    react(p, reaction, origin, returningPaper) {
       const greeting = reaction === 'wave', kick = reaction === 'kick'
-      if (peds.react(p, reaction, pos) === false) return false
+      if (peds.react(p, reaction, origin) === false) return false
+      if (returningPaper) return
       impact = !greeting
       phrase = greeting
         ? p.profile?.greeting ?? tr(p.greeting,p.greetingEn)
@@ -106,6 +107,7 @@ export function encounters(peds, pos, walls, notify, strike = () => {}) {
     tick,
     resolve: interaction.resolve,
     begin: interaction.begin,
+    portraitWave: interaction.portraitWave,
     cancel,
     waveTo(point) {
       cancel()

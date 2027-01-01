@@ -70,10 +70,11 @@ try{
     await page.waitForFunction(()=>client.panel.current==='result')
     await picture('Result')
     assert.equal(await page.evaluate(()=>client.g.journal.jobs.meetup?.count),1)
-    const before=await page.evaluate(()=>{
-      const {city,g}=client
-      return [city.renderer.getPixelRatio(),city.camera.aspect,g.p.y,g.journal.outfit]
+    const photoState=()=>page.evaluate(()=>{
+      const {city,g,profile}=client
+      return [city.renderer.getPixelRatio(),city.camera.aspect,g.p.y,profile.state.look,city.avatar.look]
     })
+    const before=await photoState()
     await tap('meetView')
     await page.waitForFunction(()=>document.querySelector('.keepsake img')?.naturalWidth===1740)
     await picture('Card')
@@ -92,10 +93,7 @@ try{
     const after=await state()
     assert.ok(+after.p[1]>14.1)
     assert.equal(after.mode,'game')
-    assert.deepEqual(await page.evaluate(()=>{
-      const {city,g}=client
-      return [city.renderer.getPixelRatio(),city.camera.aspect,g.p.y,g.journal.outfit]
-    }),before)
+    assert.deepEqual(await photoState(),before)
     if(touch)await page.locator('#hud #stick').waitFor({state:'visible'})
     console.log(width,after)
     await finish()

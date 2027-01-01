@@ -20,7 +20,7 @@ export function lotusBeds() {
   }))
 }
 
-function painted() {
+export function painted() {
   const positions = [], colors = []
   const color = new T.Color()
   return {

@@ -1,4 +1,7 @@
 import { DoubleSide, Mesh, MathUtils, Matrix4, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import type { CycleMount } from '../../engine/vehicles/cycleFit'
+import { cycleContacts } from './cycle'
+import { bindDrape, bindSleeve } from './drape'
 
 const rotation = (m: Matrix4) => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m))
 const position = (m: Matrix4) => new Vector3().setFromMatrixPosition(m)
@@ -36,9 +39,8 @@ function supports(model: Object3D) {
   }
 }
 
-// Close the gap between the imported glove and the original handlebar.
-// Solve a two-link reach in world space; if the bar is beyond reach, keep
-// the original limb lengths and let the elbow stop just short of locking.
+// Solve a two-link reach in world space. A supplied contact point (palm or
+// sole) follows its moving support without stretching either bone.
 function grip(arm: Object3D, elbow: Object3D, hand: Object3D, socket: Object3D) {
   const a = new Vector3(), b = new Vector3(), axis = new Vector3(), target = new Vector3()
   const from = new Vector3(), to = new Vector3(), bend = new Vector3()
@@ -49,14 +51,18 @@ function grip(arm: Object3D, elbow: Object3D, hand: Object3D, socket: Object3D) 
     swing.multiply(basis).premultiply(basis.invert()).multiply(node.quaternion)
     node.quaternion.slerp(swing, amount)
   }
-  return (weight: number) => {
+  return (weight: number, support?: Vector3, contact?: Vector3) => {
     if (weight <= 0) return
     arm.getWorldPosition(a)
     elbow.getWorldPosition(b)
     from.subVectors(b, a)
     to.subVectors(hand.getWorldPosition(target), b)
     hand.getWorldQuaternion(saved)
-    socket.getWorldPosition(target)
+    if (support && contact) {
+      // Account for the articulated hand/foot's orientation and world scale.
+      axis.copy(contact).applyMatrix4(hand.matrixWorld).sub(target)
+      target.subVectors(support, axis)
+    } else socket.getWorldPosition(target)
     axis.subVectors(target, a)
     const upper = from.length(), lower = to.length()
     const d = MathUtils.clamp(axis.length(), Math.abs(upper - lower) + .0001, upper + lower - .0001)
@@ -118,10 +124,19 @@ export function bindGuestRig(model: Object3D, driver: Object3D) {
   }
 
   const hips = map('hips', target('pelvis', 'Pelvis'))
-  map('spine', target('spine_01', 'Spine'))
+  const variant = hips.userData.qiushiAvatar
+  const mini = variant === 'mini'
+  // A mascot may have a half-metre crown above eye level, including horns.
+  // Keep these bounds in metres and let the view decide the framing.
+  const { figureHeight, eyeHeight } = hips.userData
+  const frame = Number.isFinite(figureHeight) && Number.isFinite(eyeHeight)
+    && eyeHeight > .3 && figureHeight > eyeHeight && figureHeight < 2.5
+    ? { height: figureHeight, crown: figureHeight - eyeHeight } : undefined
+  const illustrated = mini || variant === 'anime'
+  const spine = map('spine', target('spine_01', 'Spine'))
   map('spine1', target('spine_02', 'Spine1'))
   map('chest', target('spine_03', 'Spine2'))
-  map('neck', target('neck_01', 'Neck'))
+  const neck = map('neck', target('neck_01', 'Neck'))
   const head = map('head', target('head', 'Head'))
   const eye = position(bind(target('eye_l', 'LEye')))
     .lerp(position(bind(target('eye_r', 'REye'))), .5).applyMatrix4(bind(head).invert())
@@ -154,9 +169,21 @@ export function bindGuestRig(model: Object3D, driver: Object3D) {
     const foot = map('foot' + suffix, joint('foot', 'Foot'))
     map('toe' + suffix, joint('ball', 'Toe0'))
     const reach = grip(arm, elbow, hand, source.get('hand' + suffix)!.joint)
-    return { arm, elbow, hand, thigh, knee, foot, reach }
+    const plant = illustrated ? grip(thigh, knee, foot, source.get('foot' + suffix)!.joint) : undefined
+    const palm = joint('middle_01', 'Finger2').position.clone().multiplyScalar(.8)
+    // The contact lies under the ball of the foot. A tall heel and a
+    // chibi boot have different sole heights even with the same base pose.
+    const sole = !illustrated ? undefined : frame
+      ? new Vector3(0, -position(bind(foot)).y, joint('ball', 'Toe0').position.z * .77)
+      : new Vector3(side === 'L' ? .006 : -.006, mini ? -.069 : -.078, .084)
+    const sleeve = bindSleeve(hips.userData.sleeveRoom, side === 'L' ? 1 : -1, arm, elbow, hand)
+    return { arm, elbow, hand, thigh, knee, foot, reach, plant, palm, sole, sleeve }
   }
   const left = limb('L'), right = limb('R')
+  const inseam = frame ? position(bind(left.thigh)).distanceTo(position(bind(left.knee)))
+    + position(bind(left.knee)).distanceTo(position(bind(left.foot))) : undefined
+  const cycling = illustrated ? cycleContacts(model, mini, inseam) : undefined
+  const drape = bindDrape(hips, left.thigh, right.thigh)
   const morphs: ((blink: number, seated: number, both: number) => void)[] = []
   model.traverse(node => {
     if (!(node instanceof SkinnedMesh)) return
@@ -216,18 +243,41 @@ export function bindGuestRig(model: Object3D, driver: Object3D) {
     const q = source.get('thigh_' + side)!.q
     return forward.set(0, 1, 0).applyQuaternion(q).z
   }
-  function sync(blink = 0) {
+  function sync(blink = 0, mount?: CycleMount) {
     for (const step of steps) step()
     const l = bend('L'), r = bend('R')
-    const seated = MathUtils.smoothstep((l + r) * .5, .4, .61)
+    const riding = cycling && (mount?.kind === 'bike' || mount?.kind === 'scooter')
+    // The run clip briefly raises both knees. Treating that as a chair
+    // moves the short pelvis up by almost a quarter metre every stride.
+    const bendMean = (l + r) * .5
+    const seated = riding ? 1 : cycling ? MathUtils.smoothstep(bendMean, .61, .78)
+      : MathUtils.smoothstep(bendMean, .4, .61)
     const both = MathUtils.smoothstep(Math.min(l, r), .25, .95)
     for (const morph of morphs) morph(blink, seated, both)
     model.position.copy(sourceHips.joint.position).sub(rest).multiply(driver.scale).add(origin)
     // Preserve the seat pivot on bikes and chairs; plant the soles only
     // near the ground to leave the knees free to tuck in airborne poses.
     model.position.y += seated * (rest.y * driver.scale.y - seatHeight * model.scale.y)
-    left.reach(seated)
-    right.reach(seated)
+    if (riding) {
+      // Keep a little movement in the outside elbow at full lock. The
+      // free-roaming bike driver already includes this forward lean.
+      if (mount.kind === 'scooter' || mount.offsetY !== undefined) {
+        const lean = .48 * Math.abs(mount.steer)
+        spine.rotateX(lean)
+        neck.rotateX(-lean)
+      }
+      model.position.y -= .011
+    }
+    const contacts = cycling?.apply(mount)
+    left.sleeve?.(1 - seated)
+    right.sleeve?.(1 - seated)
+    left.reach(seated, contacts?.left.palm, left.palm)
+    right.reach(seated, contacts?.right.palm, right.palm)
+    if (contacts) {
+      left.plant!(1, contacts.left.sole, left.sole)
+      right.plant!(1, contacts.right.sole, right.sole)
+    }
+    drape?.()
     model.updateWorldMatrix(true, true)
     if (model.parent) inverse.copy(model.parent.matrixWorld).invert()
     else inverse.identity()
@@ -236,7 +286,18 @@ export function bindGuestRig(model: Object3D, driver: Object3D) {
       model.position.y -= floor * (1 - MathUtils.smoothstep(floor, .07, .16)) * (1 - seated)
     }
   }
-  return { sync, head, left, right, faceCenter: (out: Vector3) => head.localToWorld(out.copy(eye)) }
+  // Walking clips lack an eyelid track. Only the live animation advances this
+  // clock. Paused scenes and stills never depend on wall time or a random seed.
+  let time = 0
+  function animate(dt: number, mount?: CycleMount) {
+    if (!cycling) return sync(0, mount)
+    time += Math.max(0, dt)
+    const t = (time + .26 * Math.sin(time * .73) + 1.42) % 4.77
+    const blink = MathUtils.smoothstep(t, 4.52, 4.61) * (1 - MathUtils.smoothstep(t, 4.64, 4.77))
+    sync(blink, mount)
+  }
+  return { sync, animate, head, left, right, mini, frame, illustrated: !!cycling, dispose: () => cycling?.dispose(),
+    faceCenter: (out: Vector3) => head.localToWorld(out.copy(eye)) }
 }
 
 export function fitGuest(scene:Object3D) {

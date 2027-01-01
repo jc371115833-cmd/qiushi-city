@@ -11,6 +11,7 @@ export async function setModule(page,id,enabled=true){
   if(!await panel.isVisible())await page.locator('[data-workshop]:visible').first().click()
   const button=name=>panel.locator('[data-action="'+name+'"][data-id="'+id+'"]').first()
   await panel.waitFor()
+  await panel.locator('.ws-content:not([aria-busy="true"])').waitFor()
   if(enabled){
     if(await button('install').isVisible())await button('install').click()
     else if(await button('enable').isVisible())await button('enable').click()
@@ -126,12 +127,20 @@ export async function testLingxiao({browser,hosted},ids=[],touch=false){
       await checkAnchor(at('#lx-toggle'))
       await page.waitForFunction(()=>Number(document.querySelector('#lx-alt').textContent)>1)
       if(checkRecall){
-        // A button reached through the character menu must obey the same
-        // flight restrictions as Shift+R. Neither shortcut should strip the suit.
+        // The standalone avatar editor and the journal must both preserve
+        // the flight. The journal's recall button obeys Shift+R's restriction.
         await page.keyboard.press('Shift+r')
         await phase('fly')
         await page.keyboard.press('k')
+        await at('#q-avatar[open]').waitFor()
+        await page.keyboard.press('Escape')
+        await at('#q-avatar[open]').waitFor({state:'hidden'})
+        await phase('fly')
+        // Direct on-foot shortcuts (including 9) are locked in flight.
+        // The manual remains accessible through travel.
+        await page.keyboard.press('y')
         await at('dialog[open] [data-world-tab=journal]').click()
+        await at('dialog[open] [data-world-tab=journal][aria-pressed=true]').waitFor()
         await at('dialog[open] [data-spot=recall]').click()
         await at('dialog[data-world-menu][open]').waitFor({state:'hidden'})
         await phase('fly')

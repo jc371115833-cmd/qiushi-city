@@ -19,7 +19,7 @@
 
 ## 七校交接
 
-点击校区名看入口、存档键、坐标和最短复测。开发、专项测试和问题报告都使用同一套 ID。在 `game/` 下运行 `npm run dev -- --area xixi --open` 直达西溪，运行 `npm run test:area -- xixi` 检查本校逻辑。换校时替换 ID。
+点击校区名看入口、存档键、坐标和最短复测。在 `game/` 下运行 `npm run dev -- --area xixi --open` 直达西溪，运行 `npm run test:area -- xixi` 检查本校逻辑。换校时替换 ID。玉泉根页、大厅和捏脸入口见[启动与返回](reference/codebase.md#启动与返回)。
 
 | 校区与开发交接 | ID | 玩家路线 | 建模依据 |
 | --- | --- | --- | --- |
@@ -29,9 +29,9 @@
 | [华家池](../game/areas/huajiachi/README.md) | `huajiachi` | [寻荷与抓拍蜻蜓](player/guide.md#华家池校区) | [植物园、和平岛](map/huajiachi.md) |
 | [之江](../game/areas/zhijiang/README.md) | `zhijiang` | [校时、拓叶和山窗校刊](player/guide.md#之江校区) | [月轮山、钱塘江、桥廊](map/zhijiang.md) |
 | [义乌 · 一带一路国际医学院](../game/areas/yiwu/README.md) | `yiwu` | [双语迎新、伙伴和鱼鸢](player/guide.md#一带一路国际医学院) | [国际馆、湖心桥、风筝台](map/yiwu.md) |
-| [海宁国际校区](../game/areas/haining/README.md) | `haining` | [翻镜、书院灯影与荷灯](player/guide.md#海宁国际校区) | [求真湖、启尔桥、书院](map/haining.md) |
+| [海宁国际校区](../game/areas/haining/README.md) | `haining` | [翻镜、荷灯与河湾观鸟](player/guide.md#海宁国际校区) | [求真湖、启尔桥、书院与河湾](map/haining.md) |
 
-要加第八个校区，先按照[新增校区](how-to/add-area.md)做名单外预览。已有校区的共用行为先从[架构说明](explanation/architecture.md#校区登记与会话)查共享实现，再看本校如何接入。
+舟山、西溪、华家池和义乌共用[漫游入口](../game/ui/roaming/play.js)，西溪与华家池还共用[手记入口](../game/ui/notebook/play.js)。玉泉、之江、海宁独立组装场景。跨校问题先看[七个入口如何复用代码](explanation/architecture.md#七个入口如何复用代码)。新增校区先做[名单外预览](how-to/add-area.md)。
 
 ## 从症状找到代码
 
@@ -59,6 +59,7 @@
 | 横屏或地图点选错位 | [场景手势](../game/engine/controls/pointer.ts) · [玉泉输入](../game/areas/yuquan/src/client/input.ts) · [视口](../game/platform/viewport.ts) · [手势](../game/ui/map/gesture.ts) | `npm run test:browser -- touch landscape finder court` |
 | 切回页面后跳帧、误计时或按键粘住 | [帧调度](../game/platform/frames.ts) · [游戏循环](../game/engine/timing.ts) · [漫游入口](../game/ui/roaming/play.js) | `node --import tsx --test tests/gameLoop.test.ts`、`npm run test:interface` |
 | 出招、受击或下车后姿势异常 | [动作判定](../game/gameplay/interaction.ts) · [角色骨架](../game/engine/avatar/studentModel.ts) · [骑乘姿态](../game/engine/avatar/cycling.js) | `node --import tsx --test tests/interaction.test.ts tests/avatar.test.ts tests/personal.test.ts` |
+| 纸飞机接力不触发或接不到回传 | [时机判定](../game/gameplay/paperRally.ts) · [接力提示](../game/ui/roaming/paperRally.js) · [步行互动](../game/ui/roaming/footKit.js) | `node tests/paper-rally.mjs`，可追加校区 ID |
 | 车停不住、骑行碰撞、追逐提示不符 | [物理](../game/engine/physics/) · [车辆操作](../game/ui/roaming/ride.js) · [追逐规则](../game/gameplay/pursuit.ts) · [巡逻提示](../game/ui/hud/pursuit.ts) | `node --import tsx --test tests/physics.test.ts tests/ride.test.js tests/pursuit.test.ts`、`npm run test:browser -- cycle pursuit zhoushan:tour` |
 | 落点视角异常、穿墙或昼夜变化突兀 | [到站视角](../game/engine/scene/arrival.ts) · [跟随镜头](../game/engine/camera/chase.js) · [昼夜计算](../game/engine/daylight.ts) · [室外光照](../game/engine/scene/lighting.ts) | `node --import tsx --test tests/arrival.test.ts tests/daylight.test.js`、`npm run test:browser -- weather light` |
 
@@ -66,9 +67,10 @@
 
 | 症状或任务 | 代码与说明 | 优先复测 |
 | --- | --- | --- |
-| 大厅、捏脸、角色同步或旧档迁移异常 | [首页与剧情](../game/areas/yuquan/src/entrance/) · [形象工作室](../game/ui/avatar/studio.ts) · [单档合并规则](reference/codebase.md#存档兼容) | `node --import tsx --test tests/profile.test.ts tests/identity.test.ts`、`npm run test:browser -- entrance` |
-| 跨校换装、按键或相机不一致 | [角色驱动](../game/engine/avatar/) · [统一动作](../game/engine/controls.ts) · [世界手册](../game/ui/world.ts) | `npm test`、`npm run test:browser -- cockpit touch zhoushan:tour` |
-| 模块下载、缓存、启停或更新异常 | [目录与生命周期](../game/gameplay/workshop/) · [本机存储](../game/platform/workshop/) · [工坊面板](../game/ui/workshop/) | `node tests/workshop.mjs`，再查[成品缓存测试](how-to/workshop.md#验收) |
+| 捏脸、换装、撤销或关闭后回错菜单 | [角色与菜单](how-to/gameplay.md#修改角色与菜单) · [草稿](../game/ui/avatar/wardrobeDraft.ts) · [世界手册](../game/ui/world.ts) | `node --import tsx --test tests/wardrobeDraft.test.ts tests/identity.test.ts`、`npm run test:browser -- entrance` |
+| 进校闪过基础造型、换装慢或模型加载失败 | [外观同步](../game/ui/session/outfit.ts) · [骨架下载](../game/engine/avatar/studentModel.ts) · [整套模型](../game/engine/avatar/characterAsset.ts) | `node --import tsx --test tests/studentModel.test.ts tests/characterAsset.test.ts areas/yuquan/tests/portrait.test.ts` |
+| 旧档换校后造型丢失，停用再启用无法恢复 | [共享档案](../game/gameplay/profile.ts) · [显示回退](../game/engine/avatar/selection.ts) · [旧档排查](reference/codebase.md#共享键与冲突处理) | `node --import tsx --test tests/profile.test.ts tests/naturalPortrait.test.ts` |
+| 试穿预览不符、下载或启停异常 | [工坊入口](how-to/workshop.md#入口与返回) · [试穿画面](../game/ui/avatar/portrait.ts) · [本机与公开资源](how-to/workshop.md#本机预览与公开资源) | `node --import tsx --test tests/workshop.test.ts`、`node tests/workshop.mjs`，再查[成品验收](how-to/workshop.md#验收) |
 | 穿甲后无法操作、停用仍在飞或丢失相机 | [热键与挂接](../game/ui/workshop/flight.ts) · [凌霄入口](../game/expansions/lingxiao/index.ts) · [飞行状态](../game/engine/flight/) | `node tests/lingxiao.mjs`、`node tests/lingxiao.mjs --touch` |
 
 ### 旅行与存档
@@ -94,7 +96,7 @@
 | 校园手记、驻车点或楼宇入口异常 | [西溪交接](../game/areas/xixi/README.md) · [华家池交接](../game/areas/huajiachi/README.md) · [地图依据](map/README.md) | `npm run test:area -- xixi`、`npm run test:area -- huajiachi` |
 | 之江坡道、观光车、楼层、借版、叶拓、巡桥或校刊异常 | [之江交接](../game/areas/zhijiang/README.md) · [山路与碰撞](../game/areas/zhijiang/src/campus.ts) · [地点目录](../game/areas/zhijiang/src/directory.ts) | `npm run test:area -- zhijiang`、[之江浏览器专项](reference/test-suites.md) |
 | 义乌语言、交流护照、同行、风筝或地球时区异常 | [义乌交接](../game/areas/yiwu/README.md) · [双语界面](../game/areas/yiwu/src/language.js) · [护照任务板](../game/areas/yiwu/src/passportBoard.js) | `npm run test:area -- yiwu`、`npm run test:browser -- yiwu:adventure yiwu:kites yiwu:walks` |
-| 海宁过桥、书院灯影和湖桥映灯 | [海宁交接](../game/areas/haining/README.md) · [地图校核](map/haining.md) | `npm run test:area -- haining`、`npm run test:browser -- haining:smoke` |
+| 海宁过桥、灯影和河湾观鸟 | [海宁交接](../game/areas/haining/README.md) · [地图校核](map/haining.md) | `npm run test:area -- haining`、`npm run test:browser -- haining:smoke` |
 
 ## 维护这套文档
 

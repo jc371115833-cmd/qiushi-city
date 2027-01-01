@@ -2,9 +2,11 @@ import { openSlot } from '../../../platform/storage.ts'
 import { byId, places } from './places.js'
 import { lamps } from './light.js'
 import { pinLanding } from './ground.js'
+import { poses } from './river.js'
 
 export const bookKey = 'haining.adventure.1'
 const validScore = (n) => Number.isInteger(n) && n >= 40 && n <= 100 && n % 4 === 0
+const sightings = Object.keys(poses)
 
 export function readBook(value, ground) {
   let data
@@ -12,6 +14,8 @@ export function readBook(value, ground) {
   const best = lamps.map((_, i) => Array.isArray(data?.best) && validScore(data.best[i]) ? data.best[i] : 0)
   const visited = places.filter((s) => Array.isArray(data?.visited) && data.visited.includes(s.id)).map((s) => s.id)
   const book = { version: 1, best, anchor: byId(data?.anchor).id, visited }
+  const egrets = sightings.filter(id => Array.isArray(data?.egrets) && data.egrets.includes(id))
+  if (egrets.length) book.egrets = egrets
   const saved = data?.pin
   if (pinLanding(saved, ground)) {
     book.pin = { x: saved.x, z: saved.z, yaw: saved.yaw % (Math.PI * 2) }
@@ -37,5 +41,11 @@ export function openBook(ground, slot = openSlot(bookKey)) {
     book.best[index] = points
     return true
   }
-  return { book, visit, score, save: () => future ? 'changed' : slot.save(book) }
+  function observe(id) {
+    if (!sightings.includes(id) || book.egrets?.includes(id)) return false
+    book.egrets ??= []
+    book.egrets.push(id)
+    return true
+  }
+  return { book, visit, score, observe, save: () => future ? 'changed' : slot.save(book) }
 }

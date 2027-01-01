@@ -79,5 +79,9 @@ export async function testInvitations({browser,origin,analytics,catalog}){
     assert.equal(page.url(),href.split('?')[0])
     assert.deepEqual(errors,[])
     console.log('Travel invitation: clipboard fallback, share cancellation and direct landing on Xixi')
-  }finally{await context.close()}
+  }finally{
+    await page.close()
+    await context.unrouteAll({behavior:'wait'})
+    await context.close()
+  }
 }

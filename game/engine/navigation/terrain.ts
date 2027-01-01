@@ -53,7 +53,9 @@ function occupied(boxes:Box[],x:number,z:number,r:number){
     const dx=x-wall.x,dz=z-wall.z
     const a=Math.max(0,Math.abs(dx*c-dz*s)-wall.w*.5)
     const b=Math.max(0,Math.abs(dx*s+dz*c)-wall.d*.5)
-    if(a*a+b*b<r*r)return true
+    // The walker stops exactly tangent. Transforming that point back to
+    // wall coordinates can round its squared clearance down by a few ulps.
+    if(a*a+b*b+1e-12<r*r)return true
   }
   return false
 }
@@ -173,12 +175,33 @@ export class StreetGrid extends WeightedGrid{
     }
     return true
   }
+  // A diagonal footbridge can be narrower than a row of grid cells. Allow
+  // a direct walk only while its entire length follows mapped pedestrian
+  // paving. Retain the normal collision, parking, water and slope checks.
+  private footway(a:Position,b:Position){
+    const d=dist(a,b)
+    if(d<54||d>250)return
+    const points:Position[]=[]
+    const steps=Math.ceil(d/2.5)*10
+    for(let i=0;i<=steps;i++){
+      const x=a.x+(b.x-a.x)*i/steps,z=a.z+(b.z-a.z)*i/steps
+      // Between samples the centre moves at most .125 m from the nearer
+      // test. Leave that margin in addition to the walker's .38 m radius.
+      if(!this.strips.at(x,z).some(s=>s.path&&segmentDistance(x,z,s.a,s.b)<=s.road.w/2-.505)||
+        !this.site.permitted(x,z))return
+      if(i%10)continue
+      const point={x,z}
+      if(i&&!this.clear(points[points.length-1],point,.604))return
+      points.push(point)
+    }
+    return points
+  }
   // Never convert the closest partial A* result into a line through the
   // missing connector. A planner can instead offer a verified walking leg.
   path(a:Position,b:Position,compact=true):Location[]{
     const r=compact?.38:this.driveRadius
     if(!this.open(a.x,a.z,r,true,!compact)||!this.open(b.x,b.z,r,true,!compact))return []
-    const points=this.raster(a,b,compact,9)
+    const points=(compact?this.footway(a,b):undefined)??this.raster(a,b,compact,9)
     if(!points.length||dist(points[points.length-1],b)>.05)return []
     for(let i=1;i<points.length;i++)if(!this.clear(points[i-1],points[i],compact?.38:1.07))return []
     return points.map(({x,z})=>({x,z,y:this.site.height(x,z)}))

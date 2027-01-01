@@ -83,7 +83,7 @@ export function createLookout(tower, lighthouse) {
     }
     return {
       get cinematic() { return !!vista },
-      get night() { return missions.beaconActive || !!vista },
+      get night() { return missions.beaconActive || missions.glowActive || !!vista },
       interrupt(command) {
         if (!vista || command === 'photo') return false
         endVista()

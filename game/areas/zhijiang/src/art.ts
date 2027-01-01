@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {drawingContext} from '../../../platform/drawing'
+import {sceneryBatch} from '../../../engine/scene/scenery.js'
 import {asset} from '../../../assets/catalog.js'
 import stone from '../../../assets/textures/granite.webp'
 import bark from '../../../assets/textures/bark.webp'
@@ -19,24 +20,19 @@ export function painted(w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>
   return map
 }
 
-export async function loadMaps(){
-  const loader=new T.TextureLoader()
-  const load=async(url:string)=>{
-    let t:T.Texture
-    try{t=await loader.loadAsync(url)}
-    catch{
-      try{t=await loader.loadAsync(url)}
-      catch{t=painted(16,16,c=>{
-        c.fillStyle=url===brick?'#b45c45':url===grass?'#789355':url===bark?'#73503d':url===sky?'#99d8fa':url===dusk?'#f4aa78':'#c6c2ae'
-        c.fillRect(0,0,16,16)
-      })}
-    }
-    t.colorSpace=T.SRGBColorSpace
+export function loadMaps(){
+  const batch=sceneryBatch()
+  const load=(url:string,colour:string|string[])=>{
+    const t=batch.texture(url,colour,6000,3000)
     t.wrapS=t.wrapT=T.RepeatWrapping
     t.anisotropy=4
     return t
   }
-  const maps=await Promise.all([brick,stone,bark,grass,paving,sky,dusk].map(load))
+  const maps={
+    brick:load(brick,'#b45c45'),stone:load(stone,'#514f4e'),bark:load(bark,'#73503d'),
+    grass:load(grass,'#789355'),paving:load(paving,'#c6c2ae')
+  }
+  const noon=load(sky,['#2266b0','#dfedf6']),evening=load(dusk,['#504a75','#ffbf88'])
   const night=painted(2048,1024,c=>{
     const rand=random(73)
     const g=c.createLinearGradient(0,0,0,590)
@@ -55,9 +51,9 @@ export async function loadMaps(){
   })
   const tiles=painted(480,400,c=>courses(c,random(1432)))
   tiles.wrapS=tiles.wrapT=T.RepeatWrapping
-  return {tiles,brick:maps[0],stone:maps[1],bark:maps[2],grass:maps[3],paving:maps[4],skies:[maps[5],maps[6],night]}
+  return {...maps,tiles,skies:[noon,evening,night],ready:batch.ready}
 }
-export type Maps=Awaited<ReturnType<typeof loadMaps>>
+export type Maps=ReturnType<typeof loadMaps>
 
 function tiled(map:T.Texture,metres:number,grey=false){
   const m=new T.MeshLambertMaterial({map})

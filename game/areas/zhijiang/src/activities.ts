@@ -93,7 +93,8 @@ export function activities(game:Game,selected='chime'):Board{
         item,category:'校刊采编',byline:'山窗报摊 · 乔禾',
         instructions:'去报摊选题，采访同学、拍摄校园，再由你选标题和版式，付印两期校刊。',
         steps:assignments.map(s=>({label:stories[s.id].section,note:s.name,complete:issues.some(i=>i.topic===s.id)})),
-        actions:[action('paper',book.paper?.draft?'继续采编':'查看山窗校刊','book')],
+        // The shared paper-plane button already owns the DOM id "paper".
+        actions:[{...action('paper',book.paper?.draft?'继续采编':'查看山窗校刊','book'),id:'readGazette'}],
       }
       default:return {
         item,category:'校园委托',byline:'同怀堂 · 月轮钟声',

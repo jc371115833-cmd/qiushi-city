@@ -130,7 +130,9 @@ export function turntable(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspe
   preview.append(ui)
   studio.classList.add('q-exhibit')
   const stand=plinth(scene,figure)
-  const closeHeight=guestRigOf(figure.root)?.head ? .5 : figure.root.getObjectByName('Hazumi')||figure.root.getObjectByName('Scholar') ? .46 : .381
+  const guest=guestRigOf(figure.root)
+  const crown=guest?.frame?.crown??0
+  const closeHeight=guest?Math.max(guest.mini ? .72 : guest.illustrated ? .57 : .5,crown*2.42):figure.root.getObjectByName('Hazumi')||figure.root.getObjectByName('Scholar') ? .46 : .381
   const q=<E extends HTMLElement=HTMLElement>(key:string)=>ui.querySelector<E>(key)!
   const spin=q('#q-spin'),speed=q('#q-speed'),degrees=q('#q-degrees')
   const ruler=q<HTMLInputElement>('#q-bearing')
@@ -277,10 +279,11 @@ export function turntable(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspe
         camera.lookAt(0,y,0)
         return
       }
-      const height=wide*(focus.y+.47)+half*.997+close*closeHeight
-      const d=Math.max(height*room,(wide*1.16+half*.73+close*.31)*h/w)*.5/Math.tan(degToRad(camera.fov/2))/scale
+      const stature=guest?.frame?.height
+      const height=wide*(stature?stature*1.17:focus.y+.47)+half*Math.max(.997,crown*2.97)+close*closeHeight
+      const d=Math.max(height*room,(wide*1.16+half*Math.max(.73,crown*2)+close*Math.max(.31,crown*1.95))*h/w)*.5/Math.tan(degToRad(camera.fov/2))/scale
       const x=focus.x*close,z=focus.z*close
-      const y=wide*focus.y*.5+half*(focus.y-.285)+close*(focus.y-.011)
+      const y=wide*(stature??(focus.y+(guest?.mini ? .27 : 0)))*.5+half*(focus.y-(guest?.mini ? .15 : .285))+close*(focus.y-.011)
       const pitch=Math.max(tilt+.064*wide+.034*half+.018*close,Math.asin(Math.max(-1,-.94*y/d)))
       camera.position.set(x,y+d*Math.sin(pitch),z+d*Math.cos(pitch))
       camera.lookAt(x,y,z)

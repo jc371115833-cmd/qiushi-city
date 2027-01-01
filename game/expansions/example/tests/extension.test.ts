@@ -3,6 +3,7 @@ import test from 'node:test'
 import {definitions,accepts,options,validateCatalog,mayEnable,type Definition} from '../../../gameplay/workshop/rules'
 import {onModulesChanged,publishModules,moduleSettings,type ActiveModule} from '../../../platform/workshop/access'
 import {validBytes} from '../../../platform/workshop/storage'
+import {guestFiles} from '../../../platform/identity'
 
 // A runnable contract example, never included in the published catalogue.
 const sample:Definition={id:'camera-grid',name:'取景线',en:'Viewfinder',
@@ -31,7 +32,7 @@ test('a host attaches a feature once and disposes it on disable',()=>{
 })
 
 test('reviewed catalogue, compatibility, dependencies and symmetric conflicts',()=>{
-  assert.equal(definitions.length,11)
+  assert.deepEqual(new Set(definitions.map(m=>m.id)),new Set(['lingxiao','hazumi',...guestFiles]))
   validateCatalog(definitions)
   assert.ok(accepts('4.10.1',sample.game))
   for(const v of ['4.3.9','5.0.0','14.4.0'])assert.equal(accepts(v,sample.game),false)

@@ -1,4 +1,5 @@
 import {placeOnGrades} from '../core/grading'
+import {createBallGrip} from '../../../../../engine/avatar/ballGrip'
 import {padY} from '../../world/grades'
 import * as T from 'three'
 import {HALF_COURTS,RIM,type Hoops} from '../../activities/sports/hoops'
@@ -103,18 +104,21 @@ function texturedBall(){
 }
 export function basketball(){
   const root=new T.Group(),ball=texturedBall(),shade=shadow(.52,.39)
+  const grip=createBallGrip(ball.geometry.parameters.radius)
   const step=new T.Mesh(new T.RingGeometry(.585,.631,36).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xffdc53}))
   root.add(ball,shade,step)
   root.visible=false
-  function update(round:Hoops|null){
+  function update(round:Hoops|null,actor:T.Object3D){
     root.visible=!!round&&!round.end
-    if(!round||!root.visible)return
+    if(!round||!root.visible){grip.reset();return}
     const {x,y,z}=round.ball
     const lift=padY(round.hoop.x,round.hoop.z)
     step.position.set(round.player.x,lift+.088,round.player.z)
-    shade.position.set(x,lift+.094,z)
-    shade.scale.setScalar(.61+clamp(y/3.9)*.95)
     ball.position.set(x,lift+y,z)
+    if(round.waiting||round.phase==='launch')ball.position.add(grip.hold(actor,ball.position))
+    else if(round.phase==='fly')ball.position.add(grip.release(round.time,actor))
+    shade.position.set(ball.position.x,lift+.094,ball.position.z)
+    shade.scale.setScalar(.61+clamp((ball.position.y-lift)/3.9)*.95)
     ball.rotation.set(round.spin,-round.player.yaw,.3,'YXZ')
   }
   return {root,update}

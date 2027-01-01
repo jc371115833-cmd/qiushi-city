@@ -22,6 +22,7 @@ export function lampBoard(book, here, selected, guiding) {
   if (all) actions.push({ action: 'lake', label: '湖桥映灯', icon: 'moon', id: 'watchLake' })
   else if (guiding) actions.push({ action: 'stop', label: '取消导航', id: 'stopRoute' })
   const extra = '<div class="hn-journal"><button data-act="journal">旅行履历</button>' +
+    '<button data-act="birds">河湾观鸟 ' + (book.egrets?.length ?? 0) + '/3</button>' +
     (all ? '<button id="card" data-act="print">保存纪念卡</button>' : '') +
     (all && guiding ? '<button id="stopRoute" data-act="stop">取消导航</button>' : '') + '</div>'
   return {

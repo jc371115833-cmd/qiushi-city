@@ -1,13 +1,13 @@
 import {gameKey} from '../../platform/gameKeys'
 // The same SVG is a favicon. Always reuse the emitted asset, independent
-// of the order in which Vite processes HTML and the wardrobe preview.
+// of the order in which Vite processes HTML and the campus picker.
 import tower from '../../assets/tower.svg?no-inline'
 import {campusInfo,campusName} from '../../gameplay/campuses'
 import {keyAction,skipShortcut} from '../../engine/controls'
 import {notice,version} from '../../platform/distribution'
 import type {Profile} from '../../gameplay/profile'
 import {icon} from '../icons'
-import type {WorldTab} from '../world'
+import type {WorldRoute} from '../world'
 import {bindHome,createMuteToggle,homeMarkup,openHomeSheet,refreshHome,type HomeLanguage} from './home'
 
 // Only authored copy goes into these slots. Player labels are set via textContent.
@@ -25,50 +25,36 @@ export function mountRoamingHome(area:string,options:HomeOptions={}){
   const panel=document.getElementById('start')!
   const {language,emblem=tower,school='浙江大学'+campusInfo(area).name,
     subtitle=area.toUpperCase()+' CAMPUS',event='START POINT',heading='选择起点'}=options
-  const looks='<div id="looks" role="group" aria-labelledby="lookLabel"></div>'
   panel.innerHTML=homeMarkup(area)+`<div class="startGrid">
-    <section id="studio">
-      <div class="studioTitle">
-        <img src="${emblem}" width="37" alt="" />
-        <div><b>${school}</b><small>${subtitle}</small></div>
-      </div>
-      <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景" data-en-label="Character preview. Drag or use the arrow keys to turn. Double click to zoom."></canvas>
-      ${language?'<button id="chooseLanguage" type="button" class="changeLanguage" lang="en" data-language>English</button>':''}
-      <button id="inspect" title="切换全身与近景" data-en-title="Zoom in or out">全身</button>
-      <span class="rotateHint">${icon('rotate')}<span data-en="Drag to turn">拖动旋转</span></span>
-      <div class="wardrobe">
-        <span id="faceLabel" data-en="Face">脸型</span>
-        <div id="faces" role="group" aria-labelledby="faceLabel"></div>
-        <span id="lookLabel" data-en="Style">造型</span>
-        ${language?`<div class="lookStrip">
-          <button type="button" id="prevLook" aria-controls="looks" aria-label="上一套造型" data-en-label="Previous outfit">‹</button>
-          ${looks}
-          <button type="button" id="nextLook" aria-controls="looks" aria-label="下一套造型" data-en-label="Next outfit">›</button>
-        </div>`:looks}
-      </div>
-    </section>
     <section id="choose">
       <div class="spawn-heading">
-        <div>
+        <div id="studio">
+          <img src="${emblem}" width="37" alt="" />
+          <div class="studioTitle"><b>${school}</b><small>${subtitle}</small></div>
+          ${language?'<button id="chooseLanguage" type="button" class="changeLanguage" lang="en" data-language>English</button>':''}
+        </div>
+        <div class="spawn-title">
           <small>${event}</small>
           <h2 data-en="Choose a starting point">${heading}</h2>
         </div>
         <button id="back" aria-label="关闭" data-en-label="Close">×</button>
       </div>
       <div class="pointGrid">
-        <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
-        <div id="choices"></div>
+        <div id="chart" role="group" aria-label="校区地图" data-en-label="Campus map"><canvas width="864" height="864" id="chartMap"></canvas></div>
+        <div id="choices" role="group" aria-label="出发地点" data-en-label="Starting points"></div>
       </div>
-      <div id="special"></div>
-      <div id="again" hidden>
-        <button id="saveHere">${icon('pin')}<span data-en="Save this spot">将当前位置设为锚点</span></button>
-        <button id="outfit" title="应用脸型和造型，保留当前位置" data-en-title="Update your look without changing your location" data-en="Change look only">仅应用外观</button>
+      <div id="special" role="group" aria-label="其他起点" data-en-label="Other starting points"></div>
+      <div class="spawn-actions">
+        <button type="button" id="startCharacter" aria-haspopup="dialog">${icon('person',17)}<span data-en="Avatar and outfits">角色与穿搭</span></button>
+        <button type="button" id="saveHere" hidden>${icon('pin',17)}<span data-en="Save this spot">保存当前位置</span></button>
       </div>
-      <div id="preferences">
-        <label><input type="checkbox" id="wide" checked /><span data-en="Landscape">横屏游玩</span></label>
+      <div class="spawn-foot">
+        <div id="preferences">
+          <label><input type="checkbox" id="wide" checked /><span data-en="Landscape">横屏游玩</span></label>
+        </div>
+        <p>${options.hint??`漫游时按 <span data-binding="character">K</span> 更换角色与穿搭 ·
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`}</p>
       </div>
-      <p>${options.hint??`漫游时按 <span data-binding="character">K</span> 选择角色，按 R 就近复位 ·
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`}</p>
     </section>
   </div>`
   panel.querySelector<HTMLButtonElement>('.start')!.id='begin'
@@ -93,7 +79,7 @@ function credits(language?:HomeLanguage){
   panel.append(line,attribution,download)
 }
 
-export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>void,open:(tab:WorldTab)=>void,language?:HomeLanguage){
+export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>void,open:(tab:WorldRoute)=>void,language?:HomeLanguage){
   const panel=document.querySelector<HTMLDialogElement>('#start')!
   const campus=campusName(area)
   const title=panel.querySelector<HTMLElement>('#title')!
@@ -109,7 +95,7 @@ export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>voi
     const cover=panel.hasAttribute('data-cover')
     const label=tr(campus+'校区主菜单','Main menu')
     title.setAttribute('aria-label',label)
-    panel.setAttribute('aria-label',cover?label:tr('角色与起点','Character and starting point'))
+    panel.setAttribute('aria-label',cover?label:tr('选择起点','Choose a starting point'))
     if(!cover)return
     const portrait=matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth
     refreshHome(profile.state.journey.visited.includes(area),portrait,profile.state.volume,language)
@@ -129,9 +115,9 @@ export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>voi
       wide.checked=true
     }else{
       const preferences=panel.querySelector('#preferences')!
-      preferences.before(play)
+      panel.querySelector('.spawn-actions')!.append(play)
       if(switcher)panel.querySelector('#back')!.before(switcher)
-      if(toggle)panel.querySelector('#inspect')!.before(toggle)
+      if(toggle)panel.querySelector('#studio')!.append(toggle)
       if(stats)preferences.append(stats)
     }
     refresh()
@@ -139,7 +125,7 @@ export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>voi
   function action(name:string){
     if(name==='world.character')open('character')
     else if(name==='world.travel')open('travel')
-    else if(name==='settings'||name==='weather')open('settings')
+    else if(name==='settings'||name==='weather')open(name)
     else if(name==='how')open('help')
     else if(name==='setup')openSetup()
     else if(name==='credits')credits(language)
@@ -152,6 +138,8 @@ export function connectRoamingHome(area:string,profile:Profile,openSetup:()=>voi
       refresh()
     }
   }
+  // The editor is a separate modal. Leave the selected point, scroll and orientation intact.
+  panel.querySelector<HTMLButtonElement>('#startCharacter')!.onclick=()=>open('character')
   title.onclick=event=>{
     const button=(event.target as Element).closest<HTMLElement>('[data-act]')
     if(button)action(button.dataset.act!)

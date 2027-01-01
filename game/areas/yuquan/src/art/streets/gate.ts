@@ -3,35 +3,40 @@ import {anniversary} from '../landscape/countdown'
 import {eastSquare,ironLeaf} from './mainEntrance'
 import {eastPiers} from '../../world/streets/mainEntrance'
 import {gateGarden} from '../landscape/cedar'
+import {gateLights,gatePlates,gateStone} from './gateDetails'
 import {SVGLoader} from 'three/examples/jsm/loaders/SVGLoader.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {inscription as letters} from '../../../../../engine/scene/inscription'
 import {type Surfaces} from '../core/surfaces'
-import {Batch,Geo,textPlate,type P3,tint} from '../core/mesh'
+import {Batch,Geo,type P3,tint} from '../core/mesh'
+import {padY} from '../../world/grades'
 import {PI,cos,sin,rng,clamp,ease,hypot} from '../../math'
 
-const cream='#e6d8ca',gap='#7d6b5d'
+const cream='#e8ddd8',gap='#817570'
 function makeLetters(root:T.Group){
-  const material=new T.MeshStandardMaterial({color:0xfff7e9,roughness:.61})
+  const material=new T.MeshStandardMaterial({color:0xf7eee6,roughness:.71})
   const stoneCut=new T.MeshLambertMaterial({color:0x716961})
   const loader=new SVGLoader()
+  const faces:T.BufferGeometry[]=[],shades:T.BufferGeometry[]=[]
   letters.forEach(({d,cx,cy,span},i)=>{
     const parsed=loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`)
     const shapes=parsed.paths.flatMap(path=>SVGLoader.createShapes(path))
-    const geom=new T.ExtrudeGeometry(shapes,{depth:51,bevelEnabled:true,bevelSize:5,bevelThickness:5,bevelSegments:2,curveSegments:4})
-    geom.translate(-cx,-cy,0)
-    const factor=1.165/span
-    geom.scale(factor,factor,factor)
-    const mesh=new T.Mesh(geom,material)
-    mesh.position.set((i-1.5)*2.44,7.59,4.795)
-    mesh.castShadow=mesh.receiveShadow=true
-    const recess=new T.Mesh(geom,stoneCut)
-    recess.position.copy(mesh.position).add(new T.Vector3(-.033,-.041,-.026))
-    root.add(recess,mesh)
+    const factor=1.064/span
+    const place=(g:T.BufferGeometry)=>g.translate(-cx,-cy,0).scale(factor,factor,factor).translate((i-1.5)*2.44,0,0)
+    faces.push(place(new T.ExtrudeGeometry(shapes,{depth:51,bevelSize:5,bevelThickness:5,bevelSegments:1,curveSegments:4})))
+    // A contact shadow stays on the inset panel, without a second solid inscription.
+    shades.push(place(new T.ShapeGeometry(shapes,4)))
   })
+  const mesh=new T.Mesh(mergeGeometries(faces),material)
+  mesh.position.set(0,7.59,4.774)
+  mesh.castShadow=mesh.receiveShadow=true
+  const recess=new T.Mesh(mergeGeometries(shades),stoneCut)
+  recess.position.set(-.031,7.553,4.771)
+  root.add(recess,mesh)
   return material
 }
 function pottedPlants(g:Geo,side:number){
-  const rand=rng(824)
+  const rand=rng(824+side)
   const x=side*7.94,z=5.5
   g.pole(x,.09,z,.32,.46,.64,'#372e29',16)
   g.pole(x,.68,z,.48,.48,.085,'#51423c',16)
@@ -40,53 +45,70 @@ function pottedPlants(g:Geo,side:number){
     const radius=.32+(h-.09)*.219
     g.pole(x,h,z,radius+.012,radius+.015,.026,'#90694a',16)
   }
-  g.pole(x,.74,z,.103,.115,.67,'#755032')
-  for(let i=0;i<27;i++){
-    const a=i*2.4,len=.65+.28*rand(),u=cos(a),v=sin(a),rise=.25+rand()*.77
-    let p:P3=[x,1.38,z]
-    for(let k=1;k<=4;k++){
-      const t=k*.25,q:P3=[x+u*t*len,1.38+rise*t*(2-t*1.39),z+v*t*len]
-      const width=.12*sin(PI*(t-.113)),c=i%2?'#377137':'#477e38'
-      g.quad(p,[q[0]-v*width,q[1]-.03,q[2]+u*width],q,[p[0]+v*width,p[1]-.016,p[2]-u*width],c)
-      p=q
+  // The cycad keeps its old leaf bases. Its lower fronds sag over the pot,
+  // the shorter new growth turns up in the middle of the crown.
+  g.pole(x,.74,z,.135,.148,.68,'#493725')
+  for(let j=0;j<9;j++){
+    const h=.776+j*.069
+    g.rod([x,h,z],[x,h+.061,z],.133,.154,j%2?'#6f5136':'#61432d',9,false)
+  }
+  for(let i=0;i<26;i++){
+    const a=i*2.4,u=cos(a),v=sin(a),age=i/26
+    const len=.435+.47*age+.13*rand(),rise=.68-.42*age+.12*rand(),drop=.415*age*age
+    const leaf=(t:number,w=0):P3=>[x+u*len*t-v*w,1.393+rise*t*(2-t)-drop*t*t-Math.abs(w)*.26,z+v*len*t+u*w]
+    const color=tint(i%2?'#386736':'#42733d',1.18-.38*age)
+    for(let j=0;j<5;j++){
+      const t=j/5
+      g.quad(leaf(t,-.011),leaf(t+.2,-.011),leaf(t+.2,.011),leaf(t,.011),'#576c30')
+    }
+    for(let j=0;j<16;j++){
+      const t=.11+j*.052,width=.117*sin(PI*(t+.015))**.59
+      for(const d of [-1,1]){
+        g.tri(leaf(t),leaf(t+.067),leaf(t+.126,d*width),j%3?color:'#3f733e')
+      }
     }
   }
   for(let i=0;i<13;i++){
     const a=i*.326,u=x+.8*cos(a),v=z+.6*sin(a)
     g.pole(u,.08,v,.094,.132,.235,i%3?'#a34d32':'#ae5639',8)
+    g.rod([u,.277,v],[u,.318,v],.138,.142,'#c66b47',8,false)
+    g.disk(u,.32,v,.131,'#432e1c',8)
     for(let j=0;j<5;j++){
       const px=u+rand()*.226-.113,pz=v+rand()*.2-.1,h=.44+rand()*.22
-      g.rod([u,.28,v],[px,h,pz],.034,.013,'#437037',5,false)
-      const flower=['#f2c846','#e68132','#ff7391','#d53640'][i%4]
+      g.rod([u,.28,v],[px,h,pz],.018,.008,'#437037',4,false)
+      const flower=['#f4c849','#eb8232','#ed6299','#c43166'][i%4]
       for(let k=0;k<5;k++){
         const az=k*PI*2/5+j
         const a=cos(az),b=sin(az)
         g.quad([px,h,pz],[px+a*.048-b*.037,h+.021,pz+b*.048+a*.037],
           [px+a*.091,h+.034,pz+b*.091],[px+a*.048+b*.037,h+.023,pz+b*.048-a*.037],flower)
       }
-      g.ellipsoid(px,h+.016,pz,.028,.026,.028,'#ffe9a1',5,3)
-      const side=j%2?-1:1
-      g.quad([px,h-.126,pz],[px+.076*side,h-.125,pz+.048],[px+.129*side,h-.054,pz+.027],
-        [px+.071*side,h-.085,pz-.046],j%2?'#4e8543':'#366537')
+      g.ellipsoid(px,h+.016,pz,.024,.02,.024,'#ffd977',4,2)
+      for(const d of [-1,1]){
+        g.quad([px,h-.126,pz],[px+.076*d,h-.125,pz+.048],[px+.129*d,h-.054,pz+.027],
+          [px+.071*d,h-.085,pz-.046],j%2?'#4e8543':'#366537')
+      }
     }
   }
 }
 export function gate(s:Surfaces){
   const root=new T.Group(),batch=new Batch()
-  const facing=s.stone.clone()
+  const facing=gateStone()
   // The recessed ceiling lamps wash the opening with warm light at night.
   // Restrict the effect to the cut stone so the whole campus needn't sample lights.
   const evening={value:0}
   facing.onBeforeCompile=sh=>{
     sh.uniforms.evening=evening
+    // placeOnGrades bakes the ground height into the batched vertices.
+    sh.uniforms.gateGrade={value:padY(0,0)}
     sh.vertexShader='varying vec3 archPt;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n archPt=position;')
-    sh.fragmentShader='varying vec3 archPt; uniform float evening;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
-      float x=abs(archPt.x), z=abs(archPt.z);
+    sh.fragmentShader='varying vec3 archPt; uniform float evening, gateGrade;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
+      float x=abs(archPt.x), z=abs(archPt.z), y=archPt.y-gateGrade;
       float soffit=(1.-smoothstep(5.92,6.36,x))*(1.-smoothstep(4.,4.92,z));
-      float light=exp(-.098*(archPt.y-6.)*(archPt.y-6.)-.116*z*z)*.824*step(x,6.7);
-      float wash=(1.-smoothstep(4.6,9.8,x))*(.17+.41*exp(-.38*(archPt.y-7.12)*(archPt.y-7.12)));
-      float ambient=mix(1.,.70,soffit);
+      float light=exp(-.098*(y-6.)*(y-6.)-.116*z*z)*.824*step(x,6.7);
+      float wash=(1.-smoothstep(4.6,9.8,x))*(.17+.41*exp(-.38*(y-7.12)*(y-7.12)));
+      float ambient=mix(1.,.70,soffit)*mix(.69,1.,smoothstep(0.,1.58,y));
       totalEmissiveRadiance+=evening*vec3(1.,.809,.642)*diffuseColor.rgb*(light+wash);
       diffuseColor.rgb*=ambient;
     `)
@@ -111,14 +133,10 @@ export function gate(s:Surfaces){
     stone.box(7.76*sign,9.324,3.666,2.74,.04,2.384,'#afa397',0,1.16)
     stone.box(7.76*sign,.205,3.672,2.676,.397,2.32,'#a2978e',0,1.31)
     stone.box(7.76*sign,.437,3.672,2.702,.067,2.355,'#cbc0af',0,1.31)
-    for(const shift of [-1,1]){
-      const x=7.76*sign+1.19*shift
-      plain.box(x,4.89,4.823,.026,8.796,.016,'#aa9d90')
-      stone.box(x+.026,4.89,4.826,.029,8.796,.018,'#e6dacf',0,1.52)
-    }
     // Rear columns and low return walls leave the sky visible below the lintel.
     ashlar(6.515*sign,eastPiers.z,.754,eastPiers.width,6.261,10,'#e3dace')
     ashlar(7.662*sign,-.48,2.938,6.118,3.187,5,'#e4d6c7')
+    for(let i=1;i<9;i++)plain.box(6.193*sign,1.58,-3.539+i*.68,.011,3.16,.016,gap)
     stone.box(7.664*sign,3.172,-.49,3.024,.112,6.182,'#dbcdbf',0,1.716)
     stone.box(6.695*sign,7.421,-1.048,1.034,2.32,7.22,cream,0,1.724)
     stone.box(6.776*sign,6.276,-1.038,1.271,.367,7.145,'#c8bbae',0,1.579)
@@ -169,18 +187,12 @@ export function gate(s:Surfaces){
     }
     left+=w
   }
-  stone.box(0,6.34,0,12.55,.43,8.96,'#e5d8c8',0,1.75)
+  plain.box(0,6.34,0,12.55,.405,8.907,gap)
+  for(let i=-9;i<=9;i++)stone.box(i*.66,6.34,0,.646,.43,8.96,'#e5d8cd',0,1.75)
   plain.box(0,6.1,0,12.31,.075,8.41,'#faf7ed')
-  for(const z of [-1.861,1.426])for(let i=-3;i<=3;i++){
-    plain.pole(i*1.736,6.039,z,.423,.438,.066,'#676257',28)
-    batch.get(s.metal).pole(i*1.736,6.016,z,.368,.409,.045,'#b2a189',28)
-    batch.get(s.lit).pole(i*1.736,6.007,z,.347,.353,.035,'#fff4db',24)
-  }
+  const lights=gateLights(batch,s)
   const signal=eastSquare(root,batch,s)
-  const blue=textPlate('38',.74,.48,{bg:'#00317c',border:'#fafefa',color:'white',sub:'浙  大  路'})
-  blue.position.set(-7.72,3.38,4.854);root.add(blue)
-  const brass=textPlate('玉泉校区',1.08,.72,{bg:'#be9948',border:'#806522',color:'#4b3328',font:'Brush'})
-  brass.position.set(7.72,3.38,4.854);root.add(brass)
+  gatePlates(batch,s)
   const inscription=makeLetters(root)
   batch.finish(root)
   root.add(gateGarden(s))
@@ -189,6 +201,7 @@ export function gate(s:Surfaces){
   let open=0
   return {root,facing,update(x:number,z:number,dt:number,menu=false,trafficClock=0,night=0){
     evening.value=night
+    lights.emissive.setRGB(night,.838*night,.596*night)
     clock(night,x,z)
     inscription.emissive.setRGB(.526*night,.423*night,.275*night)
     signal(trafficClock)

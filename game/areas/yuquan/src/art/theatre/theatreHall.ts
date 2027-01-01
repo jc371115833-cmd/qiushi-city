@@ -132,6 +132,13 @@ export function theatreHall(avatar:PlayerVisual){
   let band:ReturnType<typeof ensemble>|undefined,fans:ReturnType<typeof audience>|undefined,performing=false
   return {root,update(u:number,d:number,h:number,night:number,run?:Encore|null){
     root.visible=d> -115&&d<73&&Math.abs(u)<97&&h<47
+    // Leaving can also teleport the camera outside the hall in this frame.
+    if(!run&&performing&&band&&fans){
+      band.finish()
+      band.root.visible=fans.root.visible=performing=false
+      lights.run();screen(0,0,0,'#65ceff')
+      f.tint.value.set('#65ceff')
+    }
     if(!root.visible)return
     room.visible=d>12&&Math.abs(u)<27&&h<17.1
     if(room.visible)seatDetail(u,d,h)
@@ -147,13 +154,6 @@ export function theatreHall(avatar:PlayerVisual){
       f.tint.value.set(hue)
       screen(run.time,k,run.intensity,hue)
       performing=true
-    }else{
-      if(performing&&band&&fans){
-        band.root.visible=fans.root.visible=performing=false
-        lights.run();screen(0,0,0,'#65ceff')
-        f.tint.value.set('#65ceff')
-      }
-      f.clock.value.set(0,0,night,0)
-    }
+    }else f.clock.value.set(0,0,night,0)
   }}
 }

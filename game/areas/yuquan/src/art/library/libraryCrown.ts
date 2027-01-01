@@ -6,7 +6,7 @@ import {type Geo,type P3,tint} from '../core/mesh'
 
 // Apply a soft wall wash only to the front of this building. Reuse its
 // existing ceramic material and the same day/night transition as the windows.
-export function facadeLighting(ceramic:T.MeshLambertMaterial,windows:T.MeshLambertMaterial){
+export function facadeLighting(ceramic:T.MeshLambertMaterial,windows:T.MeshLambertMaterial,sky:T.Texture){
   const light={value:0}
   ceramic.onBeforeCompile=shader=>{
     shader.uniforms.crownDusk=light
@@ -38,17 +38,19 @@ export function facadeLighting(ceramic:T.MeshLambertMaterial,windows:T.MeshLambe
   // courtyard sky at a grazing angle and reveal more curtains at night.
   windows.onBeforeCompile=shader=>{
     shader.uniforms.crownDusk=light
-    shader.vertexShader='varying vec3 vPane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n vPane=position;')
-    shader.fragmentShader='uniform float crownDusk;varying vec3 vPane;\n'+shader.fragmentShader.replace(
+    shader.uniforms.uLibrarySky={value:sky}
+    shader.fragmentShader='uniform float crownDusk;uniform sampler2D uLibrarySky;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
-      vec3 ray=normalize(cameraPosition-vPane);
+      vec3 ray=normalize(vViewPosition);
+      vec3 dir=inverseTransformDirection(reflect(-ray,normal),viewMatrix);
       float paneY=fract(1.-vMapUv.y*2.);
-      float head=smoothstep(.047,.336,paneY);
-      float bright=(.28+.72*head)*(.29+.97*abs(ray.y)+.36*abs(ray.x));
-      float frame=smoothstep(.068,.14,paneY)*(1.-smoothstep(.952,.998,paneY));
-      vec3 sky=vec3(.081,.131,.196)*(1.-crownDusk);
-      outgoingLight=outgoingLight*(.842+.263*head)+sky*bright*frame;
+      float head=smoothstep(.06,.38,paneY);
+      float edge=1.-max(0.,dot(normal,ray));
+      float frame=smoothstep(.112,.152,paneY)*(1.-smoothstep(.94,.973,paneY));
+      vec3 cloud=texture2D(uLibrarySky,equirectUv(dir)).rgb;
+      vec3 sky=mix(vec3(.052,.073,.063),cloud,smoothstep(.015,.24,dir.y));
+      float shine=(.105+.25*edge*edge)*frame*(1.-crownDusk);
+      outgoingLight=mix(outgoingLight*(.61+.59*head),sky,shine);
       #include <opaque_fragment>`)
   }
   return light

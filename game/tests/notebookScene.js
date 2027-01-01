@@ -133,5 +133,5 @@ export function testNotebookScene(campus, { branchTraffic, campusWalks, furnish,
       assert.ok(api.exit(v))
     }
   })
-  return { height, walk, clear }
+  return { height, walk, clear, entries }
 }

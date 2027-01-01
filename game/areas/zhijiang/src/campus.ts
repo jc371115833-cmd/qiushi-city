@@ -113,6 +113,22 @@ export function entrance(id:string):Destination{
   return {...roomPoint(b,0,roomDepth(b)/2+2.9),name:b.name+'入口',cycleEnd}
 }
 export const clock={x:82,z:127,w:55,d:12}
+export const clockDial={height:21.38,offset:2.915,radius:1.435,roof:26.57}
+export const clockPlaque={height:12.84,h:3.73,offset:.209}
+// Keep the width of the open leaves common to the mesh, the camera, the
+// route planner and any personal pins saved in the old six-metre opening.
+export const portal={half:2,spring:3.45,rise:.66,clearance:3.15}
+export const clockWalls=[-1,1].map(s=>({
+  x:clock.x+s*(clock.w/2+portal.half)/2,z:clock.z,w:clock.w/2-portal.half,d:clock.d,height:6
+}))
+export const lawnBed={x:82,z:83,r:2.8,path:4.5}
+export const clockTree={x:77.45,z:109.6,w:.62,d:.62,height:5.7}
+export const lawnSign={x:72,z:109.6,w:.17,d:.17,height:2.49}
+// The swept segment and flight broad phases use rectangles. Three nested
+// bands keep the round kerb clear at the four diagonal joins of the path.
+export const lawnKerb=[.44,.78,1].map((scale,i,all)=>({
+  x:lawnBed.x,z:lawnBed.z,w:2*lawnBed.r*scale,d:2*lawnBed.r*all[all.length-1-i],height:.71
+}))
 export const bridge={x:316,z:55,w:68,d:4.4}
 export const stairs={x:82,z:155,w:10,d:36,steps:72}
 export const track={x:-484,z:137,w:107,d:61}
@@ -124,7 +140,9 @@ export const nearConsole=(p:Point)=>inBox(terrace,p.x,p.z)&&dist(p,consoleDesk)<
 export const librarySteps={x:188,z:-5,w:10,d:9,steps:18}
 export const roads=data.roads.map(r=>r.points)
 export const walks=[
-  [[82,176],[82,137],[82,44]],[[52,83],[65,83],[70,78],[94,78],[99,83],[112,83]],
+  [[82,176],[82,137],[82,lawnBed.z+lawnBed.path]],[[82,lawnBed.z-lawnBed.path],[82,44]],
+  [[52,83],[lawnBed.x-lawnBed.path,83]],[[lawnBed.x+lawnBed.path,83],[112,83]],
+  Array.from({length:25},(_,i)=>[lawnBed.x+lawnBed.path*Math.cos(i*Math.PI/12),lawnBed.z+lawnBed.path*Math.sin(i*Math.PI/12)]),
   [[52,52],[112,52]],[[52,39],[52,76]],[[112,39],[112,77]],
   [[52,83],[45.65,83]],[[112,78],[123.35,78]],[[188,10],[188,-9]],
   [[125,-11],[125,-28]],[[276,55],[355,55]],[[125,-17],[168,-33]],
@@ -246,7 +264,7 @@ export const solids:Rect[]=[
   ...walls,...sentinels,...lawnFigures,
   ...[-1,1].map(s=>({x:-383+s*4.96,z:116.54,w:1.65,d:.53})),
   chapelTower,
-  ...[-1,1].map(s=>({x:82+s*15.25,z:127,w:24.5,d:12})),
+  ...clockWalls,
   ...gates.flatMap(g=>[-1,1].map(s=>({x:g.x+s*7,z:g.z,w:1.8,d:2}))),
   ...[-1,1].map(s=>({x:-23+s*7,z:208,w:1.2,d:12})),
   ...[-1,1].map(s=>({x:-23+s*5.7,z:201,w:2.25,d:.62})),
@@ -255,7 +273,7 @@ export const solids:Rect[]=[
   ...[-1,1].map(s=>({x:316,z:55+s*2.12,w:68,d:.2})),
   {x:terrace.x,z:terrace.z+terrace.d/2,w:terrace.w+.45,d:.43},
   ...[-1,1].map(s=>({x:terrace.x+s*terrace.w/2,z:157,w:.43,d:4})),
-  ...[-1,1].map(s=>({x:82+s*7.9,z:83,w:5,d:5})),
+  ...lawnKerb,clockTree,lawnSign,
   ...hoops.map(p=>({...p,w:.4,d:.4})),...floods.map(p=>({...p,w:.32,d:.32}))
 ]
 for(const b of buildings){
@@ -369,11 +387,10 @@ for(const b of solids){
 }
 // Only opaque, tall obstacles draw the follow camera toward the player.
 // Benches, low rails and the far side of the bridge should not cause a jump.
-const tall=new Set<Rect>([...walls,...projectingBays,chapelTower,...galleryRails,...trunks,...staff,
+const tall=new Set<Rect>([...walls,...projectingBays,...clockWalls,clockTree,chapelTower,...galleryRails,...trunks,...staff,
   ...furnishings.filter(b=>b.w<=.75&&b.w>.35)])
 export function obstructsCamera(x:number,z:number){
-  return inBox(clock,x,z,.4)&&Math.abs(x-clock.x)>2.67||
-    !!bins.get(key(x,z))?.some(b=>tall.has(b)&&inBox(b,x,z,.31))
+  return !!bins.get(key(x,z))?.some(b=>tall.has(b)&&inBox(b,x,z,.31))
 }
 export function passable(x:number,z:number,r=.37,bike=false){
   if(!inside(x,z,boundary)&&!gates.some(g=>dist(g,{x,z})<17))return false

@@ -183,6 +183,20 @@ async function visit(touch) {
     await ready()
     await shot('title')
     assert.equal(await book(), null)
+    await click('#title [data-home-setup]')
+    await click('#activity #wide')
+    await click('#activity [data-spawn=bridge]')
+    if (touch) await click('#startCharacter')
+    else await key('k')
+    const studio = page.locator('#q-avatar[open]')
+    await studio.waitFor()
+    if (touch) await click('#q-cancel')
+    else await key('Escape')
+    await studio.waitFor({ state: 'detached' })
+    await page.locator('#activity[open] [data-spawn=bridge][aria-pressed=true]').waitFor()
+    assert.equal(await page.locator('#activity #wide').isChecked(), false)
+    await click('#activity [data-close]')
+    assert.equal(await book(), null)
     await click('#title [data-switch-area]')
     await click('[data-area-picker] button')
     if (area.preview && !touch) {
@@ -284,10 +298,18 @@ async function visit(touch) {
         await key(k)
         await page.locator('#atlas').waitFor({ state: 'hidden' })
       }
-      for (const k of ['k', 'y', 't']) {
+      // K opens the editor directly. Esc returns to the field, with no
+      // world menu left behind. Y and T select their own handbook tabs.
+      await key('k')
+      await studio.waitFor()
+      assert.equal(await page.locator('[data-world-menu][open]').count(), 0)
+      await key('Escape')
+      await studio.waitFor({ state: 'detached' })
+      for (const [k, tab] of [['y', 'travel'], ['t', 'settings']]) {
         await key(k)
-        await page.locator('[data-world-menu][open]').waitFor()
+        await page.locator('[data-world-menu][open] [data-world-tab=' + tab + '][aria-pressed=true]').waitFor()
         await key('Escape')
+        await page.locator('[data-world-menu][open]').waitFor({ state: 'hidden' })
       }
     } else {
       const pad = await page.locator('#joystick').boundingBox()
@@ -306,6 +328,22 @@ async function visit(touch) {
       await page.locator('#speed').waitFor({ state: 'hidden' })
       await checkFoot()
     }
+    // Classic R recalls a pin, but the visible recovery button must never teleport.
+    const reset = '#touch-bar [data-hud-action=reset]'
+    async function keys(scheme) {
+      await click('#clock')
+      await click('[data-preference=controls]')
+      await click('[data-option=keys][value=' + scheme + ']')
+      await click('[data-world-menu][open] .qw-close')
+    }
+    await keys('legacy')
+    assert.equal(await page.getAttribute(reset, 'aria-keyshortcuts'), null)
+    await click(reset)
+    await page.locator('#toast:text-is("已就近复位")').waitFor()
+    await key('r')
+    await page.locator('#toast').filter({ hasText: touch ? '抵达 · 南门' : '抵达 · 个人存点' }).waitFor()
+    await keys('unified')
+    assert.equal(await page.getAttribute(reset, 'aria-keyshortcuts'), 'R')
     await click('#map')
     await click('#find-open')
     await page.locator('#find-query').fill('qiuzhen')
@@ -323,6 +361,24 @@ async function visit(touch) {
     await click('#missionHub')
     await click('#stopRoute')
     await page.locator('.hud-route small:has-text("求真湖西岸")').waitFor({ state: 'hidden' })
+    await click('#missionHub')
+    await click('.hn-journal [data-act=birds]')
+    await page.locator('#map-box strong:has-text("东南河湾")').waitFor()
+    await click('#map-box [data-act=travel]')
+    await page.locator('#action:has-text("观鸟")').waitFor()
+    const original = await book()
+    if (touch) await click('#action')
+    else await key('e')
+    await page.locator('#photo.recognized #photo-target:has-text("小白鹭")').waitFor({ state: 'attached' })
+    await shot('egret')
+    if (touch) await click('#photo [data-act=snap]')
+    else await key('Space')
+    await page.locator('#album .shot-info:has-text("河湾观鸟")').waitFor()
+    assert.equal((await book()).egrets.length, 1)
+    assert.deepEqual((await book()).best, original.best)
+    assert.deepEqual((await book()).pin, original.pin)
+    await click('#album [data-act=photoBack]')
+    await page.locator('#action:has-text("1/3")').waitFor()
     await click('#map')
     await click('#places [data-id=bridge]')
     await click('#map-box [data-act=travel]')
@@ -365,6 +421,7 @@ async function visit(touch) {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await ready()
     assert.deepEqual((await book()).best, [100, 100, 100])
+    assert.equal((await book()).egrets.length, 1)
     await click('#begin')
     await replay()
     await click('#hudPause')
@@ -382,7 +439,7 @@ async function visit(touch) {
         if (minute === 1260) await shot('night')
       }
     }
-    console.log('海宁漫游、导航、灯影、纪念卡、湖桥映灯、两岸拍照、读档与退出通过', options.width)
+    console.log('海宁漫游、导航、河湾观鸟、灯影、纪念卡、湖桥映灯、两岸拍照、读档与退出通过', options.width)
   } catch (error) {
     await page.screenshot({ path: 'artifacts/hn-error-' + options.width + '.jpg' }).catch(() => {})
     console.error((await page.locator('body').innerText()).slice(-570))

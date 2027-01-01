@@ -13,6 +13,7 @@ import { campusWalks } from '../src/routes.js'
 import { createPedestrians } from '../src/pedestrians.js'
 import { insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
 import { story } from '../src/gameRules.js'
+import { bookmarkName, createBookHunt, dailyClue } from '../src/bookHunt.js'
 import { campusScene } from './scene.js'
 
 const noop = () => {}
@@ -277,12 +278,12 @@ describe('义乌实景与道路', () => {
     }
   })
 
-  test('公共科研街和行政中心的门前步道连续，按原直达点朝向直走可入楼', () => {
+  test('公共科研街和行政中心的门前步道连续', () => {
     assert.deepEqual(data.approaches.map(a=>a.building),[20,15])
     const footprints = [...data.buildings,...data.sports,...data.water]
     for (const a of data.approaches) {
       const e = entries.find(row=>row.id===a.building)
-      const [title,x,z,yaw] = stops.find(s=>s[6]===a.stop)
+      const [title,x,z] = stops.find(s=>s[6]===a.stop)
       assert.equal(title,e.name)
       assert.ok(inside(x,z,a.points),title)
       const n = Math.ceil(a.d/.4)
@@ -294,18 +295,32 @@ describe('义乌实景与道路', () => {
           clear(title,u,v)
         }
       }
+    }
+  })
+
+  test('11 个楼宇直达点沿初始朝向可穿过正门，无须沿墙滑行', () => {
+    const doors = { hall: 16, library: 1, tower: 19, street: 6, forum: 12, teaching: 3,
+      dining: 5, residence: 7, sports: 2, avenue: 20, admin: 15 }
+    for (const [slug,id] of Object.entries(doors)) {
+      const e = entries.find(row=>row.id===id)
+      const [title,x,z,yaw] = stops.find(s=>s[6]===slug)
+      assert.equal(title,e.name)
       const p = new Vector3(x,0,z)
       const dx = Math.sin(yaw)*.15, dz = -Math.cos(yaw)*.15
+      // These three arrivals start on grass or cross it before the doorstep.
+      const grass = ['dining','teaching','sports'].includes(slug)
       let atDoor
-      for (let i=1;i<=220;i++) {
+      const steps = Math.ceil((Math.hypot(e.x-x, e.z-z) + 3)/.15)
+      for (let i=1;i<=steps;i++) {
         moveWithCollisions(p,dx,dz,colliders)
         assert.ok(Math.hypot(p.x-x-i*dx,p.z-z-i*dz)<.001,title)
         const [u,v] = relative(e,p.x,p.z)
-        if (v>0) assert.ok(height(p.x,p.z)>.016,title+' / '+[p.x,p.z])
+        assert.ok(permitted(p.x,p.z),title+' / '+[p.x,p.z])
+        if (v>0) assert.ok(height(p.x,p.z) > (grass ? -.009 : .016),title+' / '+[p.x,p.z])
         else if (!atDoor) atDoor = [u,v]
         if (v < -1.6) break
       }
-      assert.ok(atDoor && Math.abs(atDoor[0])<.5,title)
+      assert.ok(atDoor && Math.abs(atDoor[0] - (slug === 'tower' ? -1 : 0)) < .15,title)
       assert.ok(insideEntry(e,...relative(e,p.x,p.z)),title)
     }
   })
@@ -335,12 +350,61 @@ describe('义乌实景与道路', () => {
     }
   })
 
+  test('每日寻书按本地日历轮换，六处过道实走可见，隔架和路过不触发寄语', () => {
+    const shelves = new Set(), cities = new Set()
+    const events = []
+    let now = new Date(2026, 11, 29)
+    const hunt = createBookHunt(scene, note => events.push(note), () => now)
+    for (let i = 0; i < 6; i++) {
+      now = new Date(2026, 11, 29 + i)
+      const pick = dailyClue(now)
+      assert.deepEqual(pick, dailyClue(new Date(2026, 11, 29 + i, 23, 59)))
+      shelves.add(pick.number)
+      cities.add(pick.city.code)
+      const x = 6.4 + pick.x, z = pick.z - 10.125
+      const active = { e: entries.find(e=>e.id===1), x: 6.4, z: z + .85 }
+      hunt(2.1, active)
+      assert.ok(events.at(-1).includes(pick.clue[0]))
+      events.length = 0
+      for (const e of entries.filter(e => e.kind === 'reading')) {
+        const hall = scene.getObjectByName(e.name + ' / 首层')
+        const pin = hall.getObjectByName(bookmarkName)
+        hall.updateMatrixWorld(true)
+        const [u, v] = pointAt(e, 6.4, -8.54)
+        const p = new Vector3(u, e.base, v)
+        for (const across of [6.4, x]) {
+          const [a, b] = pointAt(e, across, z + .85)
+          moveWithCollisions(p, a - p.x, b - p.z, colliders)
+          assert.ok(Math.hypot(p.x - a, p.z - b) < .01, e.name)
+        }
+        const eye = p.clone().add(new Vector3(0, 1.61, 0))
+        const target = pin.getWorldPosition(new Vector3())
+        const sight = new Raycaster(eye, target.clone().sub(eye).normalize())
+        assert.equal(sight.intersectObject(hall)[0]?.object.name, bookmarkName, e.name)
+        moveWithCollisions(p, target.x - p.x, target.z - p.z, colliders)
+        assert.ok(Math.hypot(p.x - target.x, p.z - target.z) > .32, e.name)
+      }
+      hunt(.05, { ...active, x, z: z - .85 })
+      assert.equal(events.length, 0)
+      hunt(.05, { ...active, x })
+      assert.ok(events[0].includes(pick.city.greeting))
+      hunt(.05, null)
+      hunt(.05, { ...active, x })
+      assert.equal(events.length, 1)
+    }
+    assert.equal(shelves.size, 6)
+    assert.equal(cities.size, 3)
+  })
+
   test('共享人群保留义乌志愿者和三位伙伴，同行时不打断带路', () => {
     const paths = campusWalks(campus, colliders)
     const walker = { root: new Scene() }
     const crowd = createPedestrians(new Scene(), walker, colliders, height, paths)
     assert.equal(crowd.volunteer.name, '小义')
     assert.equal(crowd.volunteer.greetingEn, 'Welcome to Yiwu!')
+    const hint = crowd.people.find(p => p.name === 'Mina')
+    assert.match(hint.greeting, /开架书库.*纸飞机/)
+    assert.match(hint.greetingEn, /paper plane.*Open Stacks/)
     const camera = new PerspectiveCamera()
     camera.position.y = 1000
     for (const { profile } of paths.ambassadors) {

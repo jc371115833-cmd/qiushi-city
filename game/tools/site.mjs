@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {lstat,readdir,readFile} from 'node:fs/promises'
 import {join,posix} from 'node:path'
-import {existsSync} from 'node:fs'
-import {gameDir,linksFor,notices} from './areas.mjs'
+import {existsSync,readFileSync} from 'node:fs'
+import {gameDir,linksFor,localPath,notices} from './areas.mjs'
 import {verifyWorkshop} from './workshop.mjs'
 
 export const sums='SITE-SHA256.txt'
@@ -12,6 +12,47 @@ const hashed=/^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|ttf|jpg|png|glb|webp|mp
 const generated=/^(?:workshop-sw\.js|\.vite\/manifest\.json|(?:[a-z][a-z0-9-]*\/)?index\.html|[a-z][a-z0-9-]*-osm-odbl\.json|YUQUAN\.txt)$/
 const digest=data=>createHash('sha256').update(data).digest('hex')
 const text=data=>Buffer.from(data).toString('utf8')
+
+// The public and personal variants have the same logical IDs. A matching
+// filename, or recalculating SITE-SHA256.txt, cannot authorize a replacement.
+export function verifyPublicCast(files){
+  const approved=JSON.parse(readFileSync(new URL('./campus-cast/public.json',import.meta.url),'utf8'))
+  const portraits=Object.keys(approved).filter(name=>/^\d+\.webp$/.test(name))
+  assert.ok(portraits.length>=6&&portraits.length*2===Object.keys(approved).length,'公开造型清单不完整')
+  // Pin contributed rigs and older portraits separately. Rebuilding the six
+  // illustrated pairs must not implicitly approve a different imported GLB.
+  const imported=JSON.parse(readFileSync(new URL('./campus-cast/imported.json',import.meta.url),'utf8'))
+  const stock=new Map(Object.entries(imported).map(([path,sha])=>[posix.basename(path),{path,sha}]))
+  assert.equal(stock.size,Object.keys(imported).length,'公开模型清单存在同名文件')
+  const entries=new Map()
+  for(const name of Object.keys(files)){
+    const match=/^assets\/(.+)-[\w-]{8}\.(glb|webp)$/.exec(name)
+    if(!match)continue
+    const key=match[1]+'.'+match[2]
+    if(!Object.hasOwn(approved,key)){
+      const item=stock.get(key)
+      if(!item){
+        assert.ok(match[2]!=='glb'&&!/^\d+\.webp$/.test(key),'未经审核的模型或角色头像 '+key)
+        continue
+      }
+      assert.ok(digest(files[name])===item.sha&&digest(readFileSync(localPath(gameDir,item.path)))===item.sha,
+        '模型或头像与来源清单不符 '+item.path)
+    }
+    assert.ok(!entries.has(key),'重复的公开造型资源 '+key)
+    entries.set(key,name)
+  }
+  for(const [file,sha] of Object.entries(approved)){
+    const path=file.endsWith('.glb')?'expansions/'+file.slice(0,-4)+'/'+file:'assets/character/guests/'+file
+    const item=entries.get(file)
+    assert.ok(item&&digest(files[item])===sha&&digest(readFileSync(localPath(gameDir,path)))===sha,
+      '公开模型或头像与审核清单不符 '+file+'，请核对公开素材及生成脚本')
+  }
+}
+
+export function verifyPublicText(content,name){
+  assert.ok(!/(?:__local_cast\/|QiushiCity[\\/]private-cast|1\.0\.0-local)/.test(content),
+    '发行文件含本机角色引用 '+name)
+}
 
 export function checksums(files){
   return Object.keys(files).filter(n=>n!==sums).sort().map(n=>digest(files[n])+'  '+n+'\n').join('')
@@ -49,6 +90,7 @@ export function verifySite(files,catalog,root=gameDir){
     assert.ok(required.has(name)||hashed.test(name),'意外的站点文件 '+name)
     assert.ok(!folded.has(name.toLowerCase()),'文件名大小写冲突 '+name)
     folded.add(name.toLowerCase())
+    if(/\.(?:html|js|css|txt)$/.test(name))verifyPublicText(text(bytes),name)
     if(/\.(?:js|css)$/.test(name)){
       const refs=text(bytes).match(/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|ttf|jpg|png|glb|webp|mp3|svg)\b/g)??[]
       for(const file of refs)assert.ok(files['assets/'+file],name+' 缺少资源 '+file)
@@ -96,6 +138,18 @@ export function collectOutput(output,catalog){
     owners.set(name,ids)
   }
   assert.ok(manifest,'缺少 Vite 构建清单')
+  // Static chunk cycles can read an uninitialised binding before the first
+  // campus frame. A dynamic import is a separate load, so ignore those edges.
+  const checked=new Set(),stack=new Set()
+  function checkOrder(key){
+    if(checked.has(key))return
+    assert.ok(!stack.has(key),'构建分块循环 '+[...stack,key].join(' → '))
+    stack.add(key)
+    for(const dep of manifest[key]?.imports??[])checkOrder(dep)
+    stack.delete(key)
+    checked.add(key)
+  }
+  for(const key of Object.keys(manifest))checkOrder(key)
   const reachable=new Set()
   for(const area of catalog.areas){
     const seen=new Set()

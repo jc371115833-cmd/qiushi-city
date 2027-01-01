@@ -1,17 +1,8 @@
 import {advanceHour,displayHour,phaseAt as worldPhase,phaseHour} from '../../../engine/daylight'
 import {getControlScheme,playAction,type ControlScheme,type GameAction} from '../../../engine/controls'
-import {mountainLooks,type Profile} from '../../../gameplay/profile'
-import {looks} from '../../../engine/avatar/wardrobe.js'
+import type {Profile} from '../../../gameplay/profile'
 import type {Game} from './game'
 
-// The journal uses a local three-colour index for readers of the preview.
-// The global wardrobe uses stable ids, including looks without a local slot.
-export const starters=mountainLooks.map(id=>looks.findIndex(look=>look.id===id))
-// A storage event can refresh the live profile while the picker stays open.
-export function starterOutfit(profile:Profile){
-  const {state,look,face}=profile
-  return {look,face,save(){return profile.choose(this.look,this.face,state)}}
-}
 const phases={day:0,dusk:1,night:2} as const
 export const phaseAt=(hour:number)=>phases[worldPhase(hour)]
 export const hours=[phaseHour.day,phaseHour.dusk,phaseHour.night] as const

@@ -1,4 +1,4 @@
-import {consoleDesk,gallery,galleryRails,inBox,places,passable,times} from './campus'
+import {clock,clockTree,consoleDesk,gallery,galleryRails,inBox,lawnBed,lawnKerb,lawnSign,places,passable,portal,times} from './campus'
 import {mountainLooks} from '../../../gameplay/profile'
 import {subjects} from './photography'
 import {restoreSketches} from './sketches'
@@ -32,6 +32,16 @@ export function readBookmark(p?:Bookmark):Bookmark|undefined{
   const flight=view===3?flightFrame(p.flight):undefined
   const pose={yaw,pitch,view,...(flight?{flight}:{})}
   if(passable(x,z))return {x,z,...pose}
+  // Pins on the former straight path land on the nearest side of the
+  // circular path. Only move pins in the new clock-tower obstacles.
+  if(lawnKerb.some(b=>inBox(b,x,z,.37))){
+    const angle=Math.atan2(z-lawnBed.z,x-lawnBed.x)
+    return {x:lawnBed.x+lawnBed.path*Math.cos(angle),z:lawnBed.z+lawnBed.path*Math.sin(angle),...pose}
+  }
+  for(const post of [clockTree,lawnSign])if(inBox(post,x,z,.37))return {x:post.x+1,z,...pose}
+  if(inBox(clock,x,z,.37)&&Math.abs(x-clock.x)<3){
+    return {x:clock.x+Math.sign(x-clock.x)*(portal.half-.42),z,...pose}
+  }
   // Older saves can stand where the model-boat desk or a gallery rail is now.
   // Keep the same position along the terrace or crossing and face the same way.
   if(inBox(consoleDesk,x,z,.37)){

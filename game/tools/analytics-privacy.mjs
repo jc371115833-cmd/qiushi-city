@@ -145,6 +145,30 @@ try{
   await expired.waitForLoadState('networkidle')
   assert.deepEqual(calls.slice(start).map(r=>r.event).sort(),expected)
   for(const item of calls.slice(start))assert.deepEqual(Object.keys(item).sort(),['area','event','page','visitor'])
+  // An already-open tab can outlive its visitor ID or a privacy preference
+  // can change while a game is in progress. Neither may leak a last beat.
+  for(const preference of ['globalPrivacyControl','doNotTrack','expired']){
+    const page=await tab()
+    const count=calls.length
+    await page.evaluate(()=>window.stats.enter(0))
+    await page.waitForLoadState('networkidle')
+    assert.equal(calls.at(-1).event,'enter')
+    const before=calls.length
+    assert.ok(before>count)
+    await page.evaluate(pref=>{
+      if(pref==='expired'){
+        const then=Date.now()+91*86400000
+        Date.now=()=>then
+      }else Object.defineProperty(navigator,pref,{value:pref==='doNotTrack'?'1':true})
+      window.stats.update(16000,true)
+      window.dispatchEvent(new CustomEvent('qiushi-workshop-stats',{detail:{action:'open'}}))
+      window.stats.exit(17000)
+    },preference)
+    await page.waitForLoadState('networkidle')
+    await page.close()
+    assert.equal(calls.length,before,preference+' must stop in-flight play stats')
+  }
+  assert.deepEqual(errors,[])
   console.log('Privacy OK: default/offline builds, no cookies or referrer, cross-tab opt-out, ID rotation and expiry, DNT, GPC, blocked storage')
 
   // Exercise the real report with a synthetic response. A shared machine

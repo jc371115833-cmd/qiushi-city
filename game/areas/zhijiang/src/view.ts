@@ -2,6 +2,7 @@ import * as T from 'three'
 import {createChaseCamera} from '../../../engine/camera/chase.js'
 import {guestRigOf} from '../../../engine/avatar/guests'
 import {driverFov,rideYaw} from '../../../engine/camera/views'
+import {portraitFov,portraitSpan} from '../../../engine/camera/lens'
 import {createWeather} from '../../../engine/scene/weather.js'
 import type {Profile} from '../../../gameplay/profile'
 import {Art,loadMaps,painted,pi} from './art'
@@ -94,8 +95,8 @@ function drifting(scene:T.Scene){
 }
 
 export type Shot={start:Point,target:Point,success:boolean,age:number}
-export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,guide:Navigation,profile:Profile,day:{readonly hour:number}){
-  const graphicsMode=graphics(),high=graphicsMode==='high'
+export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,guide:Navigation,profile:Profile,day:{readonly hour:number},lightMode:boolean){
+  const graphicsMode=lightMode?'standard':graphics(),high=graphicsMode==='high'
   document.documentElement.dataset.graphics=graphicsMode
   const renderer=new T.WebGLRenderer({canvas,antialias:high||!mobile,powerPreference:'high-performance'})
   const scene=new T.Scene()
@@ -106,7 +107,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     await new Promise<void>(resolve=>setTimeout(resolve,0))
   }
   await phase('正在准备人物与材质…')
-  const [maps,person]=await Promise.all([loadMaps(),actors(scene,g,profile)])
+  const maps=loadMaps(),person=await actors(scene,g,profile)
   // The suit supplies the camera and pose visibility, while the mountain
   // renderer keeps the crowd, weather, lighting and original mixer alive.
   const pilot={
@@ -135,7 +136,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   const weather=createWeather(scene,mobile,high)
   const floor=roomFloor(scene)
   scene.add(bounce)
-  renderer.shadowMap.enabled=true
+  renderer.shadowMap.enabled=!lightMode
   renderer.shadowMap.type=T.PCFShadowMap
   const ball=new T.Mesh(new T.SphereGeometry(.123,20,16),new T.MeshLambertMaterial({color:'#d75d19'}))
   const projection=new T.Mesh(new T.PlaneGeometry(7.56,3.1),new T.MeshBasicMaterial())
@@ -143,12 +144,13 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   scene.add(ball,projection)
   let lastCover:string|undefined
   await phase('正在校准光影与取景…')
+  await maps.ready()
   const forward=new T.Vector3(),eye=new T.Vector3()
   const fidelity=new Fidelity()
-  let sceneTime=0,lightMode=false,preferred=1,w=1,h=1,steadyY=0,clockAge=0
+  let sceneTime=0,preferred=1,w=1,h=1,steadyY=0,clockAge=0
   function resize(width:number,height:number){
     w=width;h=height
-    preferred=pixelBudget(w,h,devicePixelRatio,mobile,high)
+    preferred=pixelBudget(w,h,devicePixelRatio,mobile,!lightMode&&graphics()==='high')
     fidelity.reset()
     renderer.setPixelRatio(lightMode?Math.min(.73,preferred):preferred)
     renderer.setSize(w,h,false)
@@ -160,11 +162,13 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   // Entries and the low clock arch have non-rectangular openings. The
   // mountain sweep below limits the shared camera boom against those shapes.
   const chase=createChaseCamera(camera,[],ground,{})
-  const pos=new T.Vector3(),fly=new T.Vector3(),bike={bike:true,get kind(){return g.rideKind}}
+  const pos=new T.Vector3(),fly=new T.Vector3()
+  const bike={bike:true,cycle:g.cycle,get kind(){return g.rideKind}}
   let distance=1
-  let portrait:{orbit:number,tilt:number}|undefined
+  let portrait:{orbit:number,tilt:number,height:number}|undefined
   function pose(enabled:boolean){
-    portrait=enabled&&!g.inVehicle&&!g.room?{orbit:g.facing+Math.PI,tilt:.11}:undefined
+    if(portrait&&g.interaction.action?.posing)g.interaction.cancel()
+    portrait=enabled&&!g.inVehicle&&!g.room?{orbit:g.facing+Math.PI+.14,tilt:.045,height:portraitSpan}:undefined
   }
   function turn(dx:number,dy:number){
     if(portrait){
@@ -186,10 +190,11 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
   function zoom(delta:number){
     if(g.lens||g.room||g.film||g.firstPerson)return
     const factor=Math.exp(delta*.00125)
-    if(g.flight)g.flight.zoom(factor)
+    if(portrait)portrait.height=T.MathUtils.clamp(portrait.height*factor,.36,1.28)
+    else if(g.flight)g.flight.zoom(factor)
     else distance=T.MathUtils.clamp(distance*factor,.62,1.85)
   }
-  function follow(){
+  function follow():boolean{
     if(g.room||g.inVehicle||g.view!==1||g.lens||g.leap.airborne||g.speed>.1)pose(false)
     const {x,z}=g
     const yaw=portrait?.orbit??rideYaw(g.yaw,g.inVehicle&&g.rear),pitch=portrait?.tilt??g.pitch
@@ -211,7 +216,7 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
     forward.set(Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
     let amount=0,side=0
     if(!fp&&!g.flight){
-      const length=(portrait?2.06:g.tour?7.2:g.onBike?5.95:4.5)*distance
+      const length=portrait?1.36:(g.tour?7.2:g.onBike?5.95:4.5)*distance
       const frame=g.inVehicle||portrait?0:treeFraming(g,yaw)
       camera.fov+=frame*(camera.aspect<.91?6:10)
       side=frame*Math.min(1.46,2.3*camera.aspect)/length
@@ -245,6 +250,16 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       camera.position.y=Math.max(camera.position.y,ground(camera.position.x,camera.position.z)+.52)
       if(inBox(clock,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(x,z)+3.12)
       if(inBox(gallery,camera.position.x,camera.position.z,.4))camera.position.y=Math.min(camera.position.y,ground(gallery.x,gallery.z)+2.64)
+    }
+    if(portrait){
+      if(amount<.49){pose(false);return follow()}
+      camera.lookAt(eye)
+      const reach=camera.position.distanceTo(eye)
+      camera.fov=portraitFov(reach,camera.aspect,guest,portrait.height)
+      bounce.position.copy(camera.position)
+      bounce.position.y+=.28
+      bounce.intensity=1.36*reach**bounce.decay
+      return false
     }
     camera.lookAt(eye.addScaledVector(forward,10))
     return amount<1
@@ -312,9 +327,12 @@ export async function createView(canvas:HTMLCanvasElement,g:Game,mobile:boolean,
       camera.position.set(85+offset*.47-zoom*2,18.42+zoom*16,(narrow?78:83)+zoom*31)
       camera.lookAt(82+offset,y,127)
     }else{
+      // The mountain camera's shorter boom and upward tilt at the clock
+      // tower put shoes behind the landscape touch prompt at 52 degrees.
+      const touchWalk=mobile&&camera.aspect>=1&&g.view===1&&!g.inVehicle&&!inside&&!pilot.active
       camera.fov=g.lens?g.lens.fov*(camera.aspect<.91?1.45:1):portrait?47:g.flight?56:
         g.firstPerson&&g.inVehicle?driverFov(g.rideKind??'shuttle',camera.aspect,g.speed,g.cycle.boosting):
-        g.firstPerson?69:camera.aspect<.91?77:52
+        g.firstPerson?69:camera.aspect<.91?77:touchWalk?68:52
       hide=pilot.active?pilot.hide:follow()
     }
     camera.updateProjectionMatrix()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readdir,readFile} from 'node:fs/promises'
-import {live} from './live.mjs'
+import {live,mapleJacket} from './live.mjs'
 import {expectMouse} from '../../../tests/mouse.mjs'
 
 export async function testRelease({browser,catalog,hosted,offlineUrl,origin,analytics,collected,data,offlineNotice,webNotice}){
@@ -58,10 +58,11 @@ export async function testRelease({browser,catalog,hosted,offlineUrl,origin,anal
     await tap('pickJob.race');await tap('startJob.race')
     await page.locator('#hud').waitFor({state:'visible'})
     await key('Escape');await tap('abort')
-    await key('b');await page.locator('[data-local-garage]').click();await tap('section.kit');await tap('outfit.3')
+    await key('b');await page.locator('[data-local-garage]').click()
     await key('Escape')
+    await mapleJacket(page)
     const j=await page.evaluate(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')))
-    assert.deepEqual(j.photos,[0]);assert.equal(j.outfit,3)
+    assert.deepEqual(j.photos,[0])
     assert.ok(j.rides.includes('scooter')&&j.rides.includes('board')&&j.km>.002,JSON.stringify({rides:j.rides,km:j.km}))
     await key('h');await tap('progress');await tap('viewPlace.9');await tap('travel')
     await page.locator('#context [data-act=interact]').waitFor({state:'visible'})

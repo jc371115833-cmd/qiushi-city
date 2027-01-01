@@ -47,11 +47,39 @@ async function openTrip({browser,hosted,origin,analytics},seed){
     }
     const target=area=>page.locator('[data-boot] [data-destination="'+area+'"]').evaluate(link=>link.href)
     const button=name=>menu.getByRole('button',{name,exact:true})
-    const selected=async (look,face)=>{
-      await menu.locator('[data-world-look="'+look+'"][aria-pressed="true"]').waitFor()
-      await menu.locator('[data-world-face="'+face+'"][aria-pressed="true"]').waitFor()
+    const editor=page.locator('#q-avatar[open]')
+    const studio=async()=>editor.locator('#q-progress[hidden]').waitFor({state:'attached'})
+    const character=async()=>{
+      await key('k')
+      await studio()
+      assert.equal(await menu.count(),0,'K should open the editor directly')
     }
-    return {page,key,stored,profile,menu,tab,ready,target,button,selected}
+    const selected=async (look,face)=>{
+      await studio()
+      // The two active cards live on separate pages of the same editor.
+      assert.equal(await editor.locator('[data-world-look][aria-pressed=true]').getAttribute('data-world-look'),String(look))
+      assert.equal(await editor.locator('[data-base][aria-pressed=true]').getAttribute('data-base'),String(face))
+    }
+    const change=async({look,face})=>{
+      if(face!==undefined){
+        await editor.locator('[data-section=characters]').tap()
+        await editor.locator('[data-base="'+face+'"]').tap()
+      }
+      if(look!==undefined){
+        await editor.locator('[data-section=clothes]').tap()
+        await editor.locator('[data-world-look="'+look+'"]').tap()
+      }
+    }
+    const save=async({conflict=false}={})=>{
+      await editor.locator('#q-save').tap()
+      if(conflict)await editor.locator('#q-warning').filter({hasText:'另一页'}).waitFor()
+      else await editor.waitFor({state:'detached'})
+    }
+    const cancel=async()=>{
+      await key('Escape')
+      await editor.waitFor({state:'detached'})
+    }
+    return {page,key,stored,profile,menu,tab,ready,target,button,editor,character,selected,change,save,cancel}
   }
   function verify(){
     assert.ok(requests.every(url=>url.startsWith(hosted)||(analytics&&url===origin+'/_qiushi')))
@@ -89,7 +117,7 @@ export async function testWorldTrip(session){
   const start=session.collected.length
   const trip=await openTrip(session)
   try{
-    const {page,key,stored,profile,menu,tab,ready,target,selected}=await trip.player()
+    const {page,key,stored,profile,menu,tab,ready,target,editor,character,selected,change,save,cancel}=await trip.player()
     const show=async (shortcut,id)=>{
       await key(shortcut)
       await tab(id).waitFor()
@@ -160,13 +188,13 @@ export async function testWorldTrip(session){
     await key('Space')
     await page.locator('#album img').waitFor()
     await page.locator('#album [data-act="photoBack"]').tap()
-    await show('k','character')
-    assert.equal(await menu.locator('[data-world-face]').count(),4)
-    await menu.locator('[data-world-face="2"]').click()
-    await menu.locator('[data-world-look="3"]').tap()
-    await menu.locator('[data-world-wear]').tap()
-    await dismiss()
+    await character()
+    assert.equal(await editor.locator('[data-base]').count(),4)
+    await change({look:3,face:2})
+    await selected(3,2)
+    await save()
     await show('t','settings')
+    assert.equal(await menu.locator('[data-preference=weather]').getAttribute('aria-pressed'),'true')
     await menu.getByRole('button',{name:'黄昏',exact:true}).click()
     await dismiss()
     await key('f')
@@ -192,24 +220,31 @@ export async function testWorldTrip(session){
     }finally{await page.evaluate(()=>window.allowTravelSave())}
     await go('zhoushan','dock','皮划艇码头')
     await page.locator('#action').filter({hasText:'上艇'}).waitFor()
-    await show('k','character')
+    await character()
     await selected(3,2)
-    await dismiss()
+    await cancel()
     await key('j')
     await page.locator('#missionBoard[open] [data-mission="regatta"]').tap()
     await page.locator('#missionHub.tracking').waitFor()
     await key('f')
     await page.locator('#boatCard').waitFor()
-    // Abandon an unconfirmed local picker draft on cache restoration. An
-    // active boat, task and play session must all survive that dismissal.
+    // History restoration discards both drafts on a rotated phone, while
+    // preserving the active boat, task, saved outfit and play session.
     await page.setViewportSize({width:390,height:844})
     await page.locator('#stage.rotated').waitFor()
     await page.locator('#hudPause').tap()
     await page.locator('.qs-pause [data-act=anchor]').tap()
     await checkLandscape(page.locator('#start[open]'))
     await page.locator('#choices [data-point="0"]').tap()
+    await page.locator('#startCharacter').tap()
+    await checkLandscape(editor)
+    await selected(3,2)
+    await change({look:4})
+    await selected(4,2)
     await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+    await editor.waitFor({state:'detached'})
     await page.locator('#start[open]').waitFor({state:'detached'})
+    assert.equal((await profile()).look,'qiushi-blue')
     await page.locator('#boatCard').waitFor()
     await page.locator('#missionHub.tracking').waitFor()
     await page.setViewportSize({width:844,height:390})
@@ -281,7 +316,7 @@ export async function testLegacyTrip(session){
     await home.page.goto(session.hosted+'?travel=yuquan&anchor=gate&retain=1#demo',{waitUntil:'domcontentloaded'})
     await home.ready('yuquan')
     await home.selected(10,0)
-    assert.equal(await home.menu.locator('[data-world-face]').count(),4)
+    assert.equal(await home.editor.locator('[data-base]').count(),4)
     assert.equal(home.page.url(),session.hosted+'?retain=1#demo')
     const first=await home.profile()
     assert.equal(first.choice,'pending')
@@ -292,55 +327,63 @@ export async function testLegacyTrip(session){
     await home.page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
     await home.selected(10,0)
     assert.equal((await home.profile()).choice,'pending','恢复页面不应替玩家跳过旧形象选择')
-    assert.ok(await home.menu.locator('[data-world-look="10"]').isEnabled())
-    await home.menu.getByRole('button',{name:/舟山、西溪/}).tap()
+    assert.ok(await home.editor.locator('[data-world-look="10"]').isEnabled())
+    await home.editor.locator('[data-preset=zhoushan]').tap()
     await home.selected(1,3)
+    assert.equal(await home.editor.locator('[data-preset=xixi]').getAttribute('aria-pressed'),'true')
     for(const [name,value] of Object.entries(old))assert.deepEqual(await home.stored(name),value,name)
-    await home.button('暂时跳过').tap()
+    await home.editor.getByRole('button',{name:'暂时跳过'}).tap()
+    await home.editor.waitFor({state:'detached'})
     assert.equal((await home.profile()).choice,'skipped')
     await home.page.waitForFunction(()=>JSON.parse(localStorage.getItem('yuquan.v1.journal')).intro===true)
-    await home.key('k')
+    await home.character()
     await home.selected(10,0)
-    await home.menu.locator('[data-world-face="2"]').tap()
+    await home.change({face:2})
 
     const away=await trip.player()
     await away.page.goto(await home.target('zhoushan')+'?travel=zhoushan&anchor=dock',{waitUntil:'domcontentloaded'})
     await away.ready('zhoushan')
-    await away.key('k')
+    await away.character()
     await away.selected(1,3)
-    await away.menu.locator('[data-world-wear]').tap()
+    await away.save()
     assert.equal((await home.profile()).choice,'shared')
     await home.page.bringToFront()
-    await home.menu.locator('[data-world-wear]').tap()
-    await home.menu.locator('.qw-message.qw-warning').filter({hasText:'另一页面'}).waitFor()
+    await home.save({conflict:true})
     assert.equal((await home.profile()).look,'songfeng')
-    await home.key('Escape')
-    await home.key('k')
+    await home.cancel()
+    await home.character()
     await home.selected(1,3)
 
-    // Keep a local spawn preview while the other tab updates preferences.
-    // A conflicting outfit must leave the picker open, without moving us.
+    // Edit from the local picker while the other tab updates preferences.
+    // A conflicting outfit must preserve both drafts and never move us.
     await away.page.bringToFront()
-    await away.key('Escape')
     await away.key('Escape')
     await away.page.locator('.qs-pause [data-act="anchor"]').tap()
     const picker=away.page.locator('#start[open]')
-    const trial=picker.locator('#looks [data-look="3"]')
-    await trial.tap()
+    await picker.locator('#choices [data-point="0"]').tap()
+    await picker.locator('#startCharacter').tap()
+    await away.selected(1,3)
+    await away.change({look:3})
     await home.page.bringToFront()
-    await home.tab('settings').tap()
+    await home.cancel()
+    await home.key('t')
     await home.button('阵雨').tap()
     await home.button('春樱').tap()
     await home.tab('character').tap()
-    await home.menu.locator('[data-world-look="10"]').tap()
-    await home.menu.locator('[data-world-face="2"]').tap()
-    await home.menu.locator('[data-world-wear]').tap()
+    await home.selected(1,3)
+    await home.change({look:10,face:2})
+    await home.save()
+    await home.menu.waitFor()
     await away.page.bringToFront()
-    assert.equal(await trial.getAttribute('aria-pressed'),'true')
-    await picker.locator('#outfit').tap()
-    await picker.getByRole('alert').filter({hasText:'另一页'}).waitFor()
+    await away.selected(3,3)
+    await away.save({conflict:true})
+    await away.selected(3,3)
     assert.equal((await away.profile()).look,'graduation')
-    await picker.locator('#looks [data-look="10"][aria-pressed="true"]').waitFor()
+    await away.cancel()
+    assert.equal(await picker.locator('#choices [data-point="0"]').getAttribute('aria-pressed'),'true')
+    await picker.locator('#startCharacter').tap()
+    await away.selected(10,2)
+    await away.cancel()
     await picker.locator('#back').tap()
     await away.page.locator('#place').filter({hasText:'皮划艇码头'}).waitFor()
     await away.key('t')
@@ -349,6 +392,7 @@ export async function testLegacyTrip(session){
     // Keep both settings pages open. A storage event or a background save
     // must not turn the old choice on screen into a silent overwrite.
     await home.tab('settings').tap()
+    await home.menu.locator('[data-preference=weather]').tap()
     await home.button('山雾').waitFor()
     await away.page.bringToFront()
     await away.button('阵雨').tap()
@@ -360,7 +404,7 @@ export async function testLegacyTrip(session){
     assert.equal((await home.profile()).weather,'rain')
     await home.button('春樱').tap()
     assert.equal((await away.profile()).weather,'spring')
-    await home.key('j')
+    await home.tab('journal').tap()
     await home.button('盖章').tap()
     await home.button('前往舟山').waitFor()
     await home.page.close()
@@ -374,9 +418,10 @@ export async function testLegacyTrip(session){
         await away.ready(area)
       }
       await away.page.locator('#place').filter({hasText:place}).waitFor()
-      await away.key('k')
+      await away.character()
       await away.selected(10,2)
-      await away.key('j')
+      await away.cancel()
+      await away.key('9')
       await away.button('盖章').tap()
     }
     assert.match(await away.menu.innerText(),/四校信使/)

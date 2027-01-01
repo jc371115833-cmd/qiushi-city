@@ -42,12 +42,15 @@ import {HillCard} from './ui/media/downhillCard'
 import {CourtUI} from './ui/games/courtUI'
 import {HALF_COURTS} from './activities/sports/hoops'
 import {GameLoop,type SceneFrame} from '../../../engine/timing'
-import {prepareProfileGuest} from '../../../engine/avatar/guests'
+import {bindPlayerOutfit,preparePlayerOutfit} from '../../../ui/session/outfit'
+import {portraitImage} from '../../../ui/portraitMenu'
+import {visiblePortrait} from '../../../engine/avatar/selection'
 import {openProfile,type Profile} from '../../../gameplay/profile'
 import {arrival} from '../../../gameplay/travel'
-import type {WorldTab} from '../../../ui/world'
+import type {WorldRoute} from '../../../ui/world'
 import {createSession} from '../../../ui/session/index'
 import {type Quality} from './environment'
+import {yuquanSettings} from './ui/preferences'
 import {createCity} from './art/city'
 import {watchFlight} from '../../../ui/workshop/flight'
 import {flightHost} from './simulation/flightSuit'
@@ -68,7 +71,7 @@ import {PhotoStudio} from './ui/media/photo'
 import {Graduation,SCREEN_TIME,PHOTO_AT} from './ui/media/graduation'
 import {el,hint,flash} from './ui/ui'
 import {SAVE,openJournal,openOptions,type SaveStatus} from './save'
-import {shell} from './ui/templates'
+import {shell,downhillShortcut} from './ui/templates'
 import {type Result} from './state'
 import {min,max,PI} from './math'
 
@@ -80,6 +83,7 @@ function progress(f:number){
 }
 async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   el('app').insertAdjacentHTML('beforeend',shell)
+  const quickRide=downhillShortcut(el('title'))
   const stats=bindHome()
   if(el('load').classList.contains('error'))return
   const canvas=el<HTMLCanvasElement>('game')
@@ -90,12 +94,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(options.quality==='high')options.quality='auto'
   }
   document.documentElement.dataset.graphics=options.quality==='high'?'high':'standard'
-  const guestReady=prepareProfileGuest(profile.portrait)
-  const city=await createCity(canvas,options.quality,progress)
-  if(guestReady){
-    city.avatar.select(profile.look,profile.face,profile.portrait)
-    await Promise.all([guestReady,city.avatar.prepare(true,'selected')])
-  }
+  const [city]=await Promise.all([createCity(canvas,options.quality,progress),preparePlayerOutfit(profile.portrait)])
+  const applyPortrait=bindPlayerOutfit(profile,(look,face,portrait)=>city.avatar.select(look,face,portrait))
+  await applyPortrait()
+  if(city.avatar.usesHazumi||city.avatar.guest!==undefined)await city.avatar.prepare(true,'selected')
   if(loop.stopped||el('load').classList.contains('error'))return
   const {renderer,camera}=city
   const journal=openJournal()
@@ -122,6 +124,9 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const mode=()=>panel.current||life.open?'panel':home()?'title':curtain?'celebrate':g.concert?'concert':g.wave?'wave':g.aerial?flight.reviewing?'airAlbum':'drone':photo.album?'album':rig.photo?'camera':'game'
   const footKit=createFootKit({
     scene:city.scene,floor:groundY,spots:PLACES.slice(1,10).map(p=>[p.x,p.z]),native:true,
+    invite:()=>g.interaction.action?.invite,
+    signal:cue=>sound.paper(cue),
+    free:()=>!g.active&&!g.heatLevel&&!g.park.nearBall(g.p)&&g.cameraMode!==1,
     allowed:()=>mode()==='game'&&!rig.selfie&&g.canThrowPlane&&!g.park.charge,
   })
   const input:Input=new Input(g,rig,mode,act,()=>{if(ready)sound.unlock()},()=>!!life.action)
@@ -163,11 +168,10 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   const panel:Panels=new Panels(g,map,{
     home,resume,clear:()=>{input.clear();loop.reset();look=false},
     exit:()=>session.confirmExit(),configure,save,touch:()=>input.touch,
-    currentOutfit:()=>profile.look-3,
-    outfit:index=>{
-      const status=profile.choose(index+3,profile.face)
-      if(status!=='ok')reportStorage(status)
-      actors.setAppearance(profile.look,profile.face,profile.portrait)
+    portrait:()=>{
+      const {look,face,portrait}=profile
+      if(look>=3&&face===0&&(!portrait||portrait.original))return look-3
+      return portraitImage(look,face,visiblePortrait(portrait))
     },
     meetupCard:r=>meetupCard(city,g,[actors.root,fx.group],r,now)
   })
@@ -177,12 +181,12 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     const {camera,clock,autoTime,weather,volume,music,sensitivity}=profile.state
     Object.assign(options,{clock,autoTime,weather,volume,music,sensitivity})
     g.hour=clock;g.cameraMode=cameraModes[preferredView(camera)]
-    actors.setAppearance(profile.look,profile.face,profile.portrait)
+    applyPortrait()
     configure(false)
     if(persist)saveOptions()
   }
   function localPanel(tab:Tab){
-    if(home()&&!['how','settings'].includes(tab))start()
+    if(home()&&tab!=='how')start()
     panel.open(tab)
   }
   progress(.94)
@@ -197,7 +201,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     release:goHome,
     silence:paused=>sound.silence(paused||document.hidden),
     world:{
-      applyPortrait:()=>actors.setAppearance(profile.look,profile.face,profile.portrait),
+      applyPortrait,
       blocked:()=>g.heatLevel?'请先摆脱追逐，再跨校旅行。':undefined,
       abandon:()=>g.active?'出发将放弃本次「'+g.active.job.title+'」，已完成的成绩会保留。':
         g.parcels||g.hike.running||g.lockedIn?'出发将结束当前活动。':undefined,
@@ -209,7 +213,12 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
         g.summon(kind)
         events()
       },
-      settings:()=>localPanel('settings'),help:()=>localPanel('how'),
+      settings:()=>yuquanSettings(g,changedQuality=>{
+        configure(false)
+        const shared=!changedQuality||setGraphics(options.quality==='high'?'high':'standard')
+        return saveOptions()&&shared?'ok':'blocked'
+      },journal.status()),
+      help:()=>localPanel('how'),
     },
   })
   const {menu:worldMenu,open:handbook}=session
@@ -232,7 +241,6 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
   window.addEventListener('resize',onResize)
   onResize()
   function reportStorage(status:SaveStatus){
-    panel.storageStatus(status)
     if(document.hidden||status===lastWarning)return
     if(status==='changed')hint('其他页面已更新存档。本页暂停保存，请刷新读取最新进度。')
     if(status==='blocked')hint('此浏览器无法存档，进度仅保留到关闭页面')
@@ -285,13 +293,16 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     save();flash(true)
     if(travelling)panel.close()
   }
-  function start(landscape=true,anchor?:string,plan:string|null=null){
+  function start({landscape=true,anchor,plan=null,downhill=false}:{
+    landscape?:boolean,anchor?:string,plan?:string|null,downhill?:boolean
+  }={}){
     if(!home()||!session.enter(landscape))return
     hud.reset();resume()
     const i=session.arrival(anchor)
-    g.begin(i??0)
+    const ride=downhill&&i===null
+    g.begin(i??0,ride?quickRide():undefined)
     sound.play('start',.76);flash(true)
-    life.start(i===null?plan:null)
+    if(!ride)life.start(i===null?plan:null)
     // The shared outfit prompt opens after placement, in a microtask.
     // Keep the initial receipts queued until the first unpaused tick.
     if(!profile.needsChoice)events()
@@ -372,13 +383,21 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(life.open){life.command(name);events();return}
     if(name==='boost'){footKit.activate();return}
     if(state==='game'&&g.suit?.active&&(name==='life'||name==='selfie'))return
+    if(state==='game'&&rig.selfie&&name==='wave'&&g.canGesture)
+      return g.interaction.portraitWave(g.p.yaw,()=>rig.selfie)
     if(state==='game'&&rig.selfie&&!['photo','hideHud','full'].includes(name)){
       rig.endSelfie()
       if(name==='selfie'||name==='escape')return
     }
-    if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','settings','progress','how'].includes(panel.current!))){
-      if(panel.current==='pause'||panel.current==='map')panel.close()
-      handbook(name.slice(6) as WorldTab);return
+    if(name.startsWith('world.')&&(state==='game'||state==='title'||state==='panel'&&['pause','map','garage','missions','progress','how'].includes(panel.current!))){
+      const paused=panel.current==='pause'
+      if(paused||panel.current==='map')panel.close()
+      handbook(name.slice(6) as WorldRoute,paused?()=>{
+        panel.open('pause')
+        const opener=name==='world.weather'?'world.settings':name
+        document.querySelector<HTMLButtonElement>('.qs-pause [data-act="'+opener+'"]')?.focus({preventScroll:true})
+      }:undefined)
+      return
     }
     if(state==='title'&&name==='character'){handbook('character');return}
     if(state==='concert'&&name!=='full'){concert.command(name);events();return}
@@ -390,7 +409,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     if(state==='wave'){wave.command(name);events();return}
     if(state==='drone'||state==='airAlbum'){flight.command(name);events();return}
     if(state==='panel'){
-      if(name==='life'&&panel.current==='pause'){panel.close();handbook('journal');events();return}
+      if(name==='settings'||name==='weather'){handbook(name);return}
       if(name==='cargoSave'&&panel.cargoResult){cargoCard.save(panel.cargoResult);return}
       if(name==='rollSave'&&panel.hillResult){hillCard.save(panel.hillResult);return}
       if(name==='groupSave'){graduation?.save();return}
@@ -406,11 +425,12 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     }
     if(state==='title'){
       if(['enter','start'].includes(name))start()
+      else if(name==='downhill')start({downhill:true})
       else if(name==='lobby')location.assign(location.href.split(/[?#]/)[0]+'#home')
-      else if(name==='portrait')start(false)
-      else if(name==='setup')chooseAnchor('yuquan',(key,wide)=>start(wide,key))
+      else if(name==='portrait')start({landscape:false})
+      else if(name==='setup')chooseAnchor('yuquan',(anchor,landscape)=>start({anchor,landscape}),()=>handbook('character'))
       else if(name==='how')handbook('help')
-      else if(name==='weather'||name==='settings')handbook('settings')
+      else if(name==='weather'||name==='settings')handbook(name)
       else if(name==='credits')panel.open('credits')
       else if(name==='mute'){
         options.volume=toggleMute(options.volume)
@@ -460,7 +480,8 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(name==='life')handbook('journal')
     else if(name==='interact'&&life.action)life.command(name)
     else if(name==='garage')handbook('garage')
-    else if(['map','missions','how','settings','progress'].includes(name))panel.open(name as Tab)
+    else if(name==='settings')handbook('settings')
+    else if(['map','missions','how','progress'].includes(name))panel.open(name as Tab)
     else if(name==='character')handbook('character')
     else if(name==='travel')handbook('travel')
     else if(name==='hideHud')el('hud').classList.toggle('hud-off')
@@ -494,7 +515,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
       else rig.snap(rig.yaw,g.cameraMode===2?.012:.16)
       g.toast(['标准跟随','远景跟随','第一人称'][g.cameraMode])
     }else if(name==='weather'){
-      handbook('settings')
+      handbook('weather')
     }else if(name==='music'){
       options.music=!options.music
       configure();g.toast(options.music?'玉泉电台开启':'已关闭音乐')
@@ -538,7 +559,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     else if(g.aerial){flight.before(dt);if(g.events.length)events();if(!g.aerial)rig.update(0)}
     else if(!photo.album){
       if(live==='camera')input.look(dt)
-      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieHeight():undefined)
+      rig.update(live==='panel'?0:dt,look,rig.selfie?actors.selfieFrame():undefined)
     }
     const frozen=live==='panel'||photo.album||flight.reviewing
     const skyHour=home?9.25:curtain?18.934:(g.aerial?.hour??rig.portrait?.light.hour??g.overrideHour??g.hour)
@@ -620,6 +641,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
     update(step){
       if(rig.selfie&&!g.canGesture)rig.endSelfie()
       const ctrl=input.sample();look=ctrl.look&&!g.suit?.active
+      footKit.intercept?.(ctrl)
       ctrl.dash=footKit.update(step,g.p,rig.yaw,!ctrl.aim,Math.hypot(ctrl.x,ctrl.forward)>.04)
       if(g.seminar.round)defense.control(ctrl)
       g.tick(step,ctrl)
@@ -637,7 +659,7 @@ async function begin(params:URLSearchParams,fromLobby:boolean,profile:Profile){
         // resume the current bookmark, even in a file:// portable copy.
         const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined
         const returning=!fromLobby&&(nav?.type==='reload'||nav?.type==='back_forward')
-        start(params.get('portrait')!=='1',undefined,returning&&journal.hasLife?null:params.get('plan'))
+        start({landscape:params.get('portrait')!=='1',plan:returning&&journal.hasLife?null:params.get('plan')})
       }
       reportStorage(journal.status())
       window.setTimeout(()=>{if(!loop.stopped)el('load').hidden=true},510)

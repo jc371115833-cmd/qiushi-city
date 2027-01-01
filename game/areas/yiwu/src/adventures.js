@@ -9,6 +9,7 @@ import { createTracker } from '../../../ui/hud/directions'
 import { passportDestination, radius } from './navigator.js'
 import { cover, play, saveCard, seal } from './games.js'
 import { cityLetters } from './letters.js'
+import { createBookHunt } from './bookHunt.js'
 import './games.css'
 import './walks.css'
 
@@ -42,6 +43,7 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
   const task = site => text(site.task, site.en)
   const finish = () => text(story.finish, 'All three stamps collected! Save your postcard and see the globe light up at Welcome Plaza.')
   const mark = globeMarker(scene, surfaceHeight)
+  const hunt = createBookHunt(scene, notify)
   const hub = hud.querySelector('#missionHub')
   const score = hud.querySelector('#score')
   const track = createTracker(hub, () => locale.english)
@@ -270,6 +272,7 @@ export function createAdventures({ passport, hud, travelTo, rides, notify, scene
   }
 
   function update(dt, { pos, yaw, mode, active, airborne, room }) {
+    if (active && !walks.active && !hud.inert && !airborne && mode !== 2) hunt(dt, room)
     if (walks.active) {
       const s = walks.state
       const point = !s.retrace && (s.waiting || s.blocked) ? s.route.guide(s.front) : walks.goal

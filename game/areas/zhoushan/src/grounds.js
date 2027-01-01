@@ -7,6 +7,7 @@ import { buildGarage, rampHole, garageHeight } from './garage.js'
 import { donghaiGround, plantDonghai } from './donghai.js'
 import { buildPier } from './kayakPier.js'
 import { terrace } from './facades.js'
+import { gateLawn } from './centralAxis.js'
 import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.js'
 import { pavilionHeight, underLibrary } from './libraryBase.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
@@ -254,7 +255,10 @@ export function grounds(scene, kit, data) {
   }
   buildTowerTrail(kit, ground, surfaces, paving.map)
   northSquare({ plane, asphalt, paving, sidewalk, stripe, curb, flora, tree, bench, lamp })
-  plane(-3, 302, 61, 48, 0.042, asphalt)
+  // Cover the generic lane dashes where the two streets fan out into the
+  // forecourt. Only the gate markings and the southern crossing sit above it.
+  plane(-3, 302, 61, 48, 0.051, asphalt)
+  gateLawn({ grouped, surfaces, grass, curb })
   plane(-3, 279, 57, 8, 0.038, asphalt)
   plane(-4, 245, 32, 7, 0.039, asphalt)
   plane(-3, 47, 79, 26, 0.023, paving)
@@ -272,7 +276,7 @@ export function grounds(scene, kit, data) {
     const x = side * 16.3 - 3.9
     for (const z of [270, 251, 202, 69])
       for (let j = -5; j <= 5; j++) plane(x + j * 0.78, z, 0.39, 3.52, 0.054, stripe)
-    for (let i = 0; i < 3; i++) plane(x + side * (i - 1) * 0.86, 292, 0.28, 4.42, 0.053, stripe)
+    for (let i = -1; i <= 1; i++) plane(-3 + side * 17.7 + i * 0.86, 292, 0.28, 4.42, 0.062, stripe)
     for (let z of [82, 151, 226]) {
       const rx = x + side * 2.33
       plane(rx, z, 0.24, 3.4, 0.055, stripe)
@@ -361,7 +365,7 @@ export function grounds(scene, kit, data) {
     roadside('tree', flora.tree(x, z, h, kind, y), x, z, 0, 0.34, h, y)
   }
   // Set utility posts outside the shuttle loop and the two main traffic lanes.
-  for (const z of [81, 116, 164, 211, 255, 288]) {
+  for (const z of [81, 116, 164, 211, 255]) {
     pole(-26, z, 0)
     pole(19, z, 0)
   }
@@ -371,6 +375,8 @@ export function grounds(scene, kit, data) {
   for (const x of [-142, -104, -68, -34]) pole(x, 284, PI / 2)
   // Frame the approach while preserving the open sight line along the main axis.
   for (let s of [-1, 1]) {
+    // Set the light in front of the guardhouse, clear of the door and its roof.
+    lamp(-3 + s * 26.5, 296.9, -s * PI / 2)
     for (let j = 0; j < 19; j++) {
       const z = 64 + 11.6 * j
       if (Math.abs(z - 194) < 6 || Math.abs(z - 246) < 5) continue
@@ -524,6 +530,14 @@ export function grounds(scene, kit, data) {
       obstacle(x + 1.4, z, 1.83, 4.38, 0, 1.53)
     }
   plantDonghai(flora)
+  // Plant last so the avenue does not reshuffle the rest of the seeded forest.
+  for (const s of [-1, 1]) {
+    const x = -3 + s * 29.6
+    tree(x, 239, 9.6, 'camphor')
+    tree(x, 263.2, 9.3, 'camphor')
+    tree(x - s, 270.5, 8.4, 'camphor')
+    for (let j = 0; j < 13; j++) flora.shrub(x, 260.5 + j, 1.4 + rand() * 0.7)
+  }
   flora.finish(surfaces.height)
   flowers(scene, lake)
   for (const site of data.sports) {

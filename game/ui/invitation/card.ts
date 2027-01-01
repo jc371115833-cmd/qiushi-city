@@ -11,6 +11,7 @@ interface Ticket {
   edition:Edition
   url:string|null
   english:boolean
+  challenge?:{title:string;action:string}
 }
 const ink='#0c2e3e',paper='#fff9e7',yellow='#ffdd58',border='#1c4c57'
 const tau=2*Math.PI
@@ -73,7 +74,7 @@ function souvenir(c:Pen){
   c.restore()
 }
 
-export function invitationCard({area,campus,stop,edition,url,english}:Ticket){
+export function invitationCard({area,campus,stop,edition,url,english,challenge}:Ticket){
   // A 16:9 card still gives a typical QR five pixels per module on touch.
   const c=drawingContext(1792,1008)
   try{
@@ -114,8 +115,8 @@ export function invitationCard({area,campus,stop,edition,url,english}:Ticket){
     c.textAlign='center'
     const scannable=!!url&&drawCode(c,url)
     if(!scannable)souvenir(c)
-    label(c,scannable?(english?'Game invitation':'校园游戏邀请'):(english?'Travel keepsake':'校园纪念卡'),1170,115,44,426)
-    label(c,scannable?(english?'Scan to play':'扫码从本站出发'):(english?'Qiushi City':'求是之城'),1170,651,42,418)
+    label(c,scannable?challenge?.title??(english?'Game invitation':'校园游戏邀请'):(english?'Travel keepsake':'校园纪念卡'),1170,115,44,426)
+    label(c,scannable?challenge?.action??(english?'Scan to play':'扫码从本站出发'):(english?'Qiushi City':'求是之城'),1170,651,42,418)
     label(c,scannable&&url?new URL(url).host:'CAMPUS   /   SOUVENIR',1170,715,28,402,'#42676a',600)
     c.strokeStyle='#dbbf83';c.lineWidth=4;c.setLineDash([8,16])
     c.beginPath();c.moveTo(942,61);c.lineTo(942,750);c.stroke()

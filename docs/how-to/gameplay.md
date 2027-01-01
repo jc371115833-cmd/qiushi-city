@@ -8,16 +8,24 @@
 
 | 玩家想做什么 | 从哪里改 | 先验证什么 |
 | --- | --- | --- |
-| 修改七校共用的捏脸、服装或外观 | [角色编辑器](../../game/ui/avatar/studio.ts)、[档案解析](../../game/gameplay/profile.ts)、[外观回退](../../game/engine/avatar/selection.ts) | 换装、旧档、跨校、停用与恢复、离线玉泉 |
+| 修改七校共用的捏脸、服装或外观 | [修改角色与菜单](#修改角色与菜单)、[场景同步](../../game/ui/session/outfit.ts)、[共享档案](../../game/gameplay/profile.ts) | 大厅和快捷键直达、切换服装与角色、旧档、跨校、停用与恢复、离线玉泉 |
 | 调整机甲、羽澄或整套人物 | [工坊接入指南](workshop.md)、[模块入口](../../game/expansions/)、[机甲接线](../../game/ui/workshop/flight.ts) | 未安装时无专属请求，只下载时不接管输入，启用后可用，禁用或卸载后恢复原操作 |
 | 在玉泉接委托、参加现场活动或推进校园生活 | [委托配置](../../game/areas/yuquan/src/content.ts)、[活动](../../game/areas/yuquan/src/activities/)、[模拟](../../game/areas/yuquan/src/game.ts) | 到达、接取、失败重试、首次奖励、回标题 |
 | 在舟山送件、划艇或点灯 | [委托记录](../../game/areas/zhoushan/src/missionJournal.js)、[委托册](../../game/areas/zhoushan/src/missions.js)、[划艇计时](../../game/areas/zhoushan/src/kayakHud.js) | 自由计时和委托各自结算，点灯后恢复原时段 |
 | 在西溪拾遗或华家池寻荷 | [手记流程](../../game/ui/notebook/adventures.js)、[西溪规则](../../game/areas/xixi/src/gameRules.js)、[华家池规则](../../game/areas/huajiachi/src/gameRules.js) | 试玩、三站推进、刷新续玩、明信片 |
-| 在之江校时、拓叶、巡桥或编校刊 | [九项活动](../../game/areas/zhijiang/src/activities.ts)、[面板](../../game/areas/zhijiang/src/panels.ts)、[手记](../../game/areas/zhijiang/src/journal.ts) | 预览与接取分开，旧站号不变，退场恢复人物与镜头 |
+| 在之江校时、拓叶、巡桥或编校刊 | [活动规则](../../game/areas/zhijiang/src/activities.ts)、[面板](../../game/areas/zhijiang/src/panels.ts)、[手记](../../game/areas/zhijiang/src/journal.ts) | 预览与接取分开，旧站号不变，退场恢复人物与镜头 |
 | 在义乌用中英文集章、同行或放风筝 | [护照](../../game/areas/yiwu/src/passportBoard.js)、[双语](../../game/areas/yiwu/src/language.js)、[同行规则](../../game/areas/yiwu/src/walkRules.js)、[风筝规则](../../game/areas/yiwu/src/kiteRules.js) | 换语保留选择，练习与正式成绩分开，同行可以续走 |
 | 在海宁解灯影、看湖桥映灯 | [任务板](../../game/areas/haining/src/tasks.js)、[灯影](../../game/areas/haining/src/light.js)、[灯影记录](../../game/areas/haining/src/book.js)、[演出](../../game/areas/haining/src/showcase.js) | 三站分别计分，解锁后可重播，退出恢复时段与视角 |
 
 改七校都要用的行为时，从[共享接口](../explanation/architecture.md#七校共享界面)入手。校区自己决定任务条件和奖励。共享界面接收摘要、状态和操作回调，避免导入本区代码。用 `npm run test:area -- zhijiang` 这样的命令只测一校，其他校区替换最后的 ID。
+
+## 修改角色与菜单
+
+1. 先对照[启动入口](../reference/codebase.md#启动与返回)。`#studio` 是独立页面，保存后进入选校页。游戏中按 K（[原分校键位](../../game/engine/controls.ts)用 C），由[世界手册](../../game/ui/world.ts)直接打开[角色与穿搭](../../game/ui/avatar/studio.ts)弹窗。从[暂停](../../game/ui/pause.ts)进入设置或角色页，关闭后应回到暂停菜单，游戏保持暂停。
+2. [编辑草稿](../../game/ui/avatar/wardrobeDraft.ts)保留昵称、脸型、造型与配色。试穿后撤销，核对服装和脸型一起恢复。在旋转展台按 Esc 先退出展台，再取消弹窗。只有确认才用 `profile.sculpt()` 提交，传入打开时的快照以检测[跨页冲突](../reference/codebase.md#共享键与冲突处理)。
+3. 分别从角色卡和工坊[发起试穿](workshop.md#入口与返回)。已有编辑器时保留原草稿，取消临时试穿时回到原工坊页面。若[预览](../../game/ui/avatar/portrait.ts)正确、进校显示错误，按[进校与换装](../explanation/architecture.md#进校与换装)核对模型加载。
+
+先跑 `node --import tsx --test tests/wardrobeDraft.test.ts tests/profile.test.ts` 与 `npm run test:browser -- entrance`。菜单返回用 `npm run test:interface` 跨校检查，延迟加载与缓存失效按[工坊验收](workshop.md#验收)复测。
 
 ## 给地点加互动
 

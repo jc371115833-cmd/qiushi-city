@@ -2,7 +2,7 @@ import { landingIndex } from '../../gameplay/campuses'
 import { consumeArrival } from '../../gameplay/travel'
 import { createAmbience } from '../../platform/ambience'
 import { guardHomeTravel, rememberArea } from '../menu/home'
-import { createWorldMenu, type WorldHooks, type WorldTab } from '../world'
+import { createWorldMenu, type WorldHooks, type WorldRoute } from '../world'
 import { createPlay, type PlayHooks } from './play'
 import { installWorkshop } from '../workshop/index'
 
@@ -19,7 +19,7 @@ export function createSession(hooks: CampusHooks) {
   const {area, profile} = hooks
   const play = createPlay(hooks, hooks.silence ? undefined : createAmbience())
   const menu = createWorldMenu({
-    ...hooks.world, area, profile, playing: play.playing,
+    ...hooks.world, area, profile, playing: play.playing, resize: hooks.resize,
     apply: () => play.apply(true),
     refreshFromStorage: play.refreshFromStorage,
     pause(open) {
@@ -43,9 +43,9 @@ export function createSession(hooks: CampusHooks) {
     return local === 'ok' ? menu.checkpoint() : local
   })
 
-  function open(tab: WorldTab) {
+  function open(tab: WorldRoute, returnTo?: () => void) {
     play.stage()
-    menu.open(tab)
+    menu.open(tab,returnTo)
   }
 
   function enter(landscape = true) {

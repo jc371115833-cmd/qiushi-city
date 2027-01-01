@@ -27,9 +27,9 @@ const timeText=(hour:number,min:number)=>num(hour)+':'+num(min)
 type Events=Pick<Awaited<ReturnType<typeof createView>>,'speak'|'expose'>&{
   armored:()=>boolean,openTravel:()=>void,openJournal:()=>void,ride:(i:number)=>void,observe:()=>void,pause:()=>void,travel:(place:Place,toDoor?:boolean)=>void,save:()=>void,notify:(s:string)=>void,
   start:()=>void,abandon:()=>void,startRace:()=>void,stopRace:()=>void,
-  card:()=>void,ring:()=>void,shot:(hit:boolean)=>void,quality:()=>boolean,
+  card:()=>void,ring:()=>void,shot:(hit:boolean)=>void,settings:()=>void,
   photograph:(s:Subject)=>void,tour:()=>void,bookmark:(key:'k'|'recall')=>void,
-  muted:()=>boolean,toggleSound:()=>void,watch:()=>void,sail:(span:number)=>void
+  watch:()=>void,sail:(span:number)=>void
 }
 
 export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events){
@@ -39,7 +39,6 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
   const atlas=hillsideAtlas(game,map,{...events,missions:journal})
   let previous:HTMLElement|null=null
   let timing:{position:HTMLElement,age:number}|undefined
-  let low=false
   function close(){
     if(board.open)board.close()
     if(atlas.active)atlas.close()
@@ -69,8 +68,6 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
   const paper=newsroom(panel,game,{...events,show,close,journal,map:locationMenu,download})
   function guide(){
     const legacy=getControlScheme()==='legacy'
-    const qualityText=()=>low?'恢复标准画质':'切换轻量画质'
-    const soundText=()=>events.muted()?'打开钟声':'关闭钟声'
     show('之江操作指南',`
       ${guideIntro('漫游月轮山','从慎思堂出发，为三只旧表校时，或穿过月轮桥廊，到望江台试航。触屏用左手摇杆移动，右手拖动画面。','h3')}
       <div class="guide key-list">${guideTable([
@@ -96,14 +93,11 @@ export function panels(game:Game,map:ReturnType<typeof campusMap>,events:Events)
           ['印书票','到四号楼借一对图版，去五号楼套印两道颜色'],
           ['放映会','收集素材后到小礼堂放映，空格暂停，方向键切镜，P 存剧照，Esc 退出']],
       ])}</div>
-      <button id="quality">${qualityText()}</button>
-      <button id="sound">${soundText()}</button>
+      <button id="guide-settings">画质与钟声设置</button>
       <p class="fine">地理数据 © OpenStreetMap contributors，改编数据遵循 ODbL 1.0。楼体、坡度与开放范围经过游戏调整，请勿用于现实导航。</p>
       <button id="data">下载之江地图数据</button><button id="notice">制作与许可</button>
     `,'campus-guide')
-    const quality=get('quality'),sound=get('sound')
-    quality.onclick=()=>{low=events.quality();quality.textContent=qualityText()}
-    sound.onclick=()=>{events.toggleSound();sound.textContent=soundText()}
+    get('guide-settings').onclick=events.settings
     get('notice').onclick=()=>{
       show('制作与许可','<pre></pre><button id="toGuide">返回指南</button>')
       panel.querySelector('pre')!.textContent=import.meta.env.QIUSHI_NOTICE

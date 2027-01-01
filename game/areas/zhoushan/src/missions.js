@@ -51,7 +51,7 @@ function createMarker(scene, surfaceHeight) {
   }
 }
 
-export function createMissions({ blocked, stats, hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
+export function createMissions({ blocked, stats, hud, travelTo, setPosition, board: boardKayak, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
   const journal = openMissionJournal()
   const mark = createMarker(scene, surfaceHeight)
   let previousBeacon
@@ -61,6 +61,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
   hub.dataset.bindingTitle = '舟山委托'
   const track = createTracker(hub)
   const { board, show, render } = createTaskDialog('missionBoard', 'missionTitle')
+  kayaking.bindActivities(startGlow, () => !!journal.run)
 
   function showHub() {
     const run = journal.run
@@ -93,6 +94,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
 
   function draw(job, focus = false) {
     const run = journal.run
+    const freeRace = kayaking.glowing
     const colors = { survey: '#70e1bf', courier: '#9cd2ff', regatta: '#71dfed', beacon: '#ffda43' }
     const items = missions.map(entry => {
       const active = entry === run?.job
@@ -100,7 +102,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
       return {
         id: entry.id, title: entry.title, icon: entry.icon, color: colors[entry.id],
         subtitle: entry.reward + ' 积分', active, complete,
-        quick: active ? undefined : { label: complete ? '重玩' : '接取', disabled: !!run },
+        quick: active ? undefined : { label: complete ? '重玩' : '接取', disabled: !!run || freeRace },
       }
     })
     const item = items[missions.indexOf(job)]
@@ -116,14 +118,15 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
         instructions: job.detail.replace('{mount}', keyLabel('mount')),
         facts: `<span>${icon('trophy', 16)}${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</span>`,
         steps, current: item.active ? run.next : undefined,
-        warning: run && !item.active
+        warning: freeRace ? '请先结束当前的划艇挑战，再接取委托。' : run && !item.active
           ? '请先完成或放弃「' + run.job.title + '」，再接取下一项。'
           : (run ? '' : '接取后将前往起点。') + '途中请勿传送。仅保留已完成的成绩。',
         actions: item.active ? [
           { action: 'close', label: `继续 ${run.next} / ${steps.length}`, icon: 'play' },
           { action: 'abort', label: '放弃委托', id: 'missionAbort' },
-        ] : [
+        ] : freeRace ? [{ action: 'close', label: '返回皮划艇', icon: 'play' }] : [
           { action: 'accept', label: best ? '再来一次' : '接取委托', disabled: !!run, icon: 'flag' },
+          ...(!run && !kayaking.timing ? [{ action: 'glow', label: '蓝眼泪 · 追光 30 秒', icon: 'kayak' }] : []),
           ...(run ? [{ action: 'current', label: '查看当前委托' }] : []),
         ],
       },
@@ -137,6 +140,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     if (btn.dataset.act === 'current') return draw(journal.run.job, true)
     const id = btn.dataset.mission ?? (btn.dataset.act === 'accept' ? btn.closest('[data-job]').dataset.job : undefined)
     board.close()
+    if (btn.dataset.act === 'glow') return startGlow()
     if (btn.id === 'missionAbort') {
       if (journal.run?.job.id === 'regatta' && rides.vehicle?.kayak &&
           kayaking.race.next >= 0 && kayaking.race.next < journal.run.job.route.length)
@@ -145,7 +149,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
       notify('已放弃委托')
       return
     }
-    if (!id || journal.run) return
+    if (!id || journal.run || kayaking.glowing) return
     if (blocked()) return notify(blocked())
     if (id === 'beacon') return startBeacon()
     if (id === 'courier') {
@@ -161,8 +165,20 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     notify('已接取 · ' + journal.run.job.title)
   }
 
+  function startGlow() {
+    if (hud.inert || journal.run || kayaking.timing || document.querySelector('dialog[open]')) return false
+    if (blocked()) return notify(blocked())
+    if (!rides.vehicle?.kayak) {
+      if (!travelTo(3)) return false
+      boardKayak()
+    }
+    if (!rides.vehicle?.kayak || !kayaking.startGlow()) return false
+    setNight()
+    notify('虚构湖上光效实验 · 连续穿过蓝色光圈，最高 5 倍')
+    return true
+  }
   function startBeacon() {
-    if (!journal.start('beacon')) return false
+    if (kayaking.glowing || !journal.start('beacon')) return false
     // Unlike the other jobs, this one accepts before moving ashore. The
     // active mission now suppresses the boat's usual exit report.
     if (kayaking.timing) stats?.job('kayak', 'abort')
@@ -237,7 +253,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
     showHub()
   }
   return {
-    update, reset, welcome: () => open(true), startBeacon, ignite,
+    update, reset, welcome: () => open(true), startBeacon, startGlow, ignite,
     checkpoint: () => journal.checkpoint() && kayaking.checkpoint(),
     get active() { return !!journal.run },
     get goal() {
@@ -245,6 +261,7 @@ export function createMissions({ blocked, stats, hud, travelTo, setPosition, rid
       return run ? targets.get(run.job)?.[run.next] ?? null : null
     },
     get regattaActive() { return journal.run?.job.id === 'regatta' },
+    get glowActive() { return kayaking.glowing },
     get beaconActive() { return journal.run?.job.id === 'beacon' },
     get beaconReady() { return journal.beaconReady },
   }

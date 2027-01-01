@@ -39,7 +39,7 @@ export function hudShell(slots: HudSlots) {
     <header class="hud-tools">
       <div class="top-readout">
         ${slots.timeControl ?? ''}
-        <button id="clock" data-act="world.settings" title="时间与天气" aria-haspopup="dialog"></button><i></i>
+        <button id="clock" data-act="world.weather" title="时间与天气" aria-haspopup="dialog"></button><i></i>
         <span class="points" title="${slots.scoreLabel}">${icon('stars',16)}<b id="score">0</b></span>
       </div>
       <div class="tools">

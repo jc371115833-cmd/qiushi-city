@@ -58,6 +58,8 @@ try{
     assert.equal(await page.evaluate(()=>client.g.cameraMode),1)
     await key('3')
     assert.equal(await page.evaluate(()=>client.g.cameraMode),0)
+    if(touch)assert.ok(await page.evaluate(()=>client.g.touch&&document.querySelector('#app').classList.contains('touch')),
+      'Keyboard shortcuts must keep the touch controls in place for the next tap')
     await interact()
     await page.waitForFunction(()=>!client.g.canteen.place&&!client.g.canteen.carrying)
     await walk([[8.067,21.235],[1.573,21.235],[1.573,3.548],[0,3.548],[0,-2.51]])

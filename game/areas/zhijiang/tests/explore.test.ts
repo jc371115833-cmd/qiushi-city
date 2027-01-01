@@ -493,14 +493,16 @@ test('放映机按时换镜头，可停、跳转、按减少动态效果设置�
   assert.equal(g.film,undefined)
 })
 
-test('车把回正、轮胎滚动、倒车与脚踏相位取自实际位移，停车后不滑转',()=>{
+test('之江车轮按位移旋转，脚踏按踏频更新，滑行、停车与倒车不再带动曲柄',()=>{
   const g=play(),bike=makePersonal('bike')
   assert.ok(g.borrow(0))
   const start={x:g.x,z:g.z}
   g.step(.1,{...run,right:.65})
   assert.equal(g.rolled,dist(g,start))
   assert.ok(g.steer<0)
-  const phase=g.rolled*1.28
+  const vehicle=g.bikes[g.riding]
+  const phase=vehicle.phase
+  assert.ok(phase>0)
   bike.update(g.rolled/wheelRadius.bike,g.steer,phase)
   const fork=bike.root.getObjectByName('steer')!,crank=bike.root.getObjectByName('crank')!
   const wheels=bike.root.getObjectsByProperty('name','axle')
@@ -514,6 +516,10 @@ test('车把回正、轮胎滚动、倒车与脚踏相位取自实际位移，�
   const before=g.rolled
   g.step(SIM_STEP,idle)
   assert.ok(g.rolled>before,'松开油门后单车应滑行')
+  for(let i=0;i<12;i++)g.step(SIM_STEP,idle)
+  const coast=vehicle.phase
+  g.step(SIM_STEP,idle)
+  assert.equal(vehicle.phase,coast)
   for(let i=0;i<60;i++)g.step(SIM_STEP,{...idle,brake:true})
   const stop=g.rolled
   assert.equal(g.speed,0)
@@ -522,7 +528,11 @@ test('车把回正、轮胎滚动、倒车与脚踏相位取自实际位移，�
   assert.equal(g.rolled,stop)
   g.step(.1,{...idle,forward:-1})
   assert.ok(g.rolled<stop)
+  assert.equal(vehicle.phase,coast)
   assert.ok(g.ride()&&!g.steer)
+  assert.equal(g.cycle.cadence,0)
+  assert.ok(g.borrow(0))
+  assert.equal(g.bikes[g.riding].phase,coast)
 })
 
 test('古建复拍校验站位、镜头高度和水平朝向，转一周仍可对焦，重复拍摄去重',()=>{

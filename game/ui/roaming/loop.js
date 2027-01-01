@@ -1,9 +1,9 @@
 import { $ } from './widgets.js'
 
 // The common loop owns RAF, the fixed step, visibility changes and playtime.
-// An open dialog can still need a map, a title redraw or an animated preview.
+// An open dialog can still need a map or a title redraw.
 export function runScene({
-  loop, session, hud, canvas, loading, stats, spawn, pos, sample, render: draw, clearInput,
+  loop, session, hud, canvas, loading, stats, pos, sample, render: draw, clearInput,
   update: advance, drawMap, nearbyStop, cinematic, photo, ready,
 }) {
   const start = $('#start')
@@ -35,7 +35,6 @@ export function runScene({
         else if (redraw || (title && !covering)) draw()
         redraw = false
         covering = title
-        if (start.open && !title) spawn.draw(dt)
         if (atlas.open) drawMap()
         return
       }

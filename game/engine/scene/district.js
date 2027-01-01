@@ -83,6 +83,8 @@ export function buildDistrict(kit, scene, campus) {
         d: 15.25,
         kind,
       })
+    // Replace only the shell, keeping the shared entrance and seeded façade draws.
+    if (architecture.exterior?.(kit, b, door)) continue
     const pitched = b.points.length === 4 && !library && floors < 8 && Math.min(b.w, b.d) < 28
     if (pitched) {
       roof(b.x, h + 0.22, b.z, b.w + 1.12, b.d + 1.12, Math.min(b.w, b.d) * 0.12, b.angle, old)

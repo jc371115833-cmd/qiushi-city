@@ -59,13 +59,27 @@ test('跟随相机只受同层障碍约束，切换人像、骑行和航拍时�
   view.aim(frame)
   assert.ok(camera.position.z < 1)
   for (const [kind, expected] of [
-    ['bike', [0, 1.636, .272]], ['scooter', [0, 1.531, .212]], ['board', [.09, 1.723, -.244]],
+    ['bike', [0, 1.636, .137]], ['scooter', [0, 1.531, .102]], ['board', [.09, 1.723, -.244]],
   ] as const) {
     const vehicle = { bike: true, kind }
     view.aim({ ...frame, vehicle, mode: 1 })
     assert(camera.position.distanceTo(new Vector3(...expected)) < 1e-8)
     view.aim({ ...frame, vehicle, mode: 1, yaw: Math.PI, c: -1 })
     assert(camera.position.z > .47 && camera.getWorldDirection(new Vector3()).z > .99)
+    for (const lean of [-.3, .3]) for (const mode of [0, 1]) {
+      const body = lean > 0 ? { driven: true, w: .74 } : undefined
+      const turning = { ...vehicle, body, cycle: { lean } }
+      const yaw = .4, heading = .45
+      view.aim({ ...frame, vehicle: turning, mode, pitch: -.21, yaw, bodyAngle: heading, s: Math.sin(yaw), c: Math.cos(yaw) })
+      const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+      assert.ok(Math.abs(right.y) < 1e-6, '压弯时地平线保持水平')
+      if (mode === 1) {
+        const eye = camera.position.clone().applyAxisAngle(new Vector3(0, 1, 0), heading - Math.PI)
+        assert.ok(Math.abs(eye.y - expected[1]) < 1e-6, '眼高不随车身起伏')
+        if (kind === 'board') assert.ok(Math.abs(eye.x + .09) < 1e-6)
+        else assert.ok(eye.x * lean < 0 && Math.abs(eye.x) <= .290001, '眼位跟随肩膀侧移且不越过车体边缘')
+      }
+    }
   }
   view.aim({ ...frame, vehicle: { type: 'm4', model: { h: 1.397, d: 4.801 } }, mode: 1, yaw: Math.PI, c: -1 })
   assert(camera.position.z > 2 && camera.position.y > 1.397)
@@ -73,6 +87,18 @@ test('跟随相机只受同层障碍约束，切换人像、骑行和航拍时�
   assert.ok(camera.position.distanceTo(new Vector3(13, 500, 25)) < .0001)
   const portrait = { ...frame, selfie: {orbit: 0, tilt: 0, height: .5} }
   assert.equal(view.aim(portrait), true)
+  const fill = { position: new Vector3(), intensity: 0 }
+  const faceCenter = (v: Vector3) => v.set(0, .98, 0)
+  view.portrait(null, fill, false, { faceCenter })
+  const normal = camera.fov
+  view.aim(portrait)
+  view.portrait(null, fill, false, { faceCenter, mini: true })
+  assert.ok(camera.fov > normal * 1.35)
+  assert.ok(faceCenter(new Vector3()).sub(camera.position).normalize().distanceTo(camera.getWorldDirection(new Vector3())) < .0001)
+  assert.equal(portrait.selfie.height,.5)
+  view.aim(portrait)
+  view.portrait(null, fill, false, { faceCenter })
+  assert.equal(camera.fov, normal)
   walls[0].z = -.9
   assert.equal(view.aim(portrait), false)
 })

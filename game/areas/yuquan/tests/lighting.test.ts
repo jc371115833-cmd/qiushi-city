@@ -6,6 +6,46 @@ import {padY} from '../src/world/grades'
 import {groundY} from '../src/world/relief'
 import {lampData,lampCoverage} from '../src/art/core/lanterns'
 import {TerrainView} from '../src/art/landscape/terrainView'
+import {ContactLight} from '../src/art/core/contactLight'
+
+test('entrance shaders warm on the first scene target, without changing the quality policy',()=>{
+  const scene=new T.Scene(),eye=new T.PerspectiveCamera()
+  for(const [quality,samples,width,height,offscreen] of [
+    ['auto',[4,2],1440,850,true],
+    ['high',[2],844,390,true],
+    ['balanced',[4],1440,850,false],
+    ['light',[4],844,390,false],
+    ['auto',[],1440,850,false],
+    ['high',[4],3000,1700,false],
+  ] as const){
+    let current:T.WebGLRenderTarget|null=null,flushes=0
+    const targets:(T.WebGLRenderTarget|null)[]=[]
+    const renderer={
+      info:{autoReset:true},
+      getContext:()=>({getInternalformatParameter:()=>samples,flush(){flushes++}}),
+      getDrawingBufferSize:(size:T.Vector2)=>size.set(width,height),
+      getRenderTarget:()=>current,
+      setRenderTarget:(value:T.WebGLRenderTarget|null)=>{current=value},
+      compile:()=>targets.push(current),
+      render:(object:T.Object3D)=>{if(object===scene)targets.push(current)},
+    }
+    const light=new ContactLight(renderer as unknown as T.WebGLRenderer)
+    light.compile(scene,eye,quality)
+    assert.equal(current,null)
+    assert.equal(flushes,Number(offscreen))
+    light.render(scene,eye,quality,quality,0)
+    assert.equal(current,null)
+    assert.equal(targets.length,2)
+    assert.equal(!!targets[0],offscreen)
+    assert.equal(targets[0],targets[1])
+    assert.equal(light.active,offscreen)
+    if(offscreen){
+      renderer.compile=()=>{throw Error('shader compilation error')}
+      assert.throws(()=>light.compile(scene,eye,quality),/shader compilation error/)
+      assert.equal(current,null)
+    }
+  }
+})
 
 test('each road lamp can be located from its actual tile, including slopes and distant roads',()=>{
   const world=new Campus()

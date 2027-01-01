@@ -51,6 +51,22 @@ export async function live(browser,{url,width=1440,height=850,touch=false,scale=
   return {page,requests,errors,snap,tap,enter,key,state,finish}
 }
 
+// The old Yuquan jacket 3 is shared look 6, after the three original looks.
+// Touch enters from pause and goes back to pause. K returns to free play.
+export async function mapleJacket(page,{touch=false,shot}={}){
+  if(touch)await page.locator('.qs-pause [data-act="world.character"]').tap()
+  else await page.keyboard.press('k')
+  const editor=page.locator('#q-avatar[open]')
+  const pick=selector=>touch?editor.locator(selector).tap():editor.locator(selector).click()
+  await pick('[data-section=clothes]')
+  await pick('[data-world-look="6"]')
+  await editor.locator('[data-world-look="6"][aria-pressed=true]').waitFor()
+  await shot?.()
+  await pick('#q-save:enabled')
+  await editor.waitFor({state:'detached'})
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('qiushi.profile.2')).look),'maple-red')
+}
+
 // Hold the real movement control, retaining a release even on test failure.
 export async function holdForward(page,touch){
   if(!touch){

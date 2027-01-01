@@ -1,0 +1,8 @@
+求是之城 · Claude 主题角色「栖霞」学姐版  /  claude.glb
+Copyright (c) Qiushi City contributors. MIT License (see LICENSE).
+
+本项目原创的非官方角色。模型、骨架、表情和预览来自 tools/campus-cast。
+产品名称仅用于说明创作主题，未使用官方标识或第三方角色模型。
+
+An original, unofficial campus character. The product name identifies
+the theme only. No endorsement or affiliation is implied.

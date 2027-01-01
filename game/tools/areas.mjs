@@ -143,7 +143,9 @@ export const sharedLicenses=['assets/fonts/brush-lic.txt','assets/fonts/race-lic
 export function notices(catalog,root=gameDir){
   const {version}=JSON.parse(read(join(root,'package.json')))
   const parts=[read(join(root,'NOTICE.txt')),read(join(root,'../LICENSE')),read(new URL('../LICENSE',import.meta.resolve('three')))]
-  if(catalog.areas.length>1)parts.push('uqr (MIT)',read(new URL('../LICENSE',import.meta.resolve('uqr'))))
+  // A single campus can also offer challenge cards. Keep the notice in
+  // both distributions, independently of code splitting and tree shaking.
+  parts.push('uqr (MIT)',read(new URL('../LICENSE',import.meta.resolve('uqr'))))
   for(const file of sharedLicenses)parts.push(read(localPath(root,file)))
   for(const {dir} of catalog.areas){
     parts.push(read(localPath(root,dir+'/NOTICE.txt')))

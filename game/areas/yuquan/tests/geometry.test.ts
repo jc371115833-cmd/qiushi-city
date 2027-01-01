@@ -47,8 +47,32 @@ test('tiling uses the same metre scale on the underside of a long overhang and i
     assert.deepEqual(lid,bottom)
     assert.equal(bottom[2]-bottom[0],tile?50/tile:1)
     assert.equal(bottom[5]-bottom[1],tile?20/tile:1)
-    assert.deepEqual(g.norm.slice(-3),[0,-1,0])
+    assert.deepEqual([...g.norm.slice(-3)],[0,-1,0])
   }
+})
+
+test('growing a batch preserves edits and uploads only used vertices to independent meshes',()=>{
+  const g=new Geo()
+  g.box(-31,2,88,2,2,2,0xffffff)
+  const first=g.geometry(true)
+  const x=120.123456789,z=-10.99999987
+  g.pos[0]=x;g.pos[2]=z;g.uv[0]=.237
+  for(let i=0;i<80;i++)g.box(i,0,0,1,1,1,0xff0000)
+  const next=g.geometry(true)
+  for(const key of ['position','color','normal','uv','uv1']){
+    assert.equal(first.getAttribute(key).count,24)
+    assert.equal(next.getAttribute(key).count,24*81)
+  }
+  assert.equal(g.pos[0],x)
+  assert.equal(g.pos[2],z)
+  assert.equal(first.getAttribute('position').getX(0),-32)
+  assert.equal(first.getAttribute('uv').getX(0),0)
+  assert.equal(next.getAttribute('position').getX(0),Math.fround(x))
+  assert.equal(next.getAttribute('uv').getX(0),Math.fround(.237))
+  assert.equal(next.getAttribute('uv1').getX(0),Math.fround((x+550)/1536))
+  assert.equal(next.getAttribute('uv1').getY(0),Math.fround(1-(z+1152)/1376))
+  assert.equal(next.getAttribute('color').getY(0),1)
+  assert.equal(next.getAttribute('color').getY(24*80),0)
 })
 
 test('addressing each scattered tree individually preserves its original random stream',()=>{

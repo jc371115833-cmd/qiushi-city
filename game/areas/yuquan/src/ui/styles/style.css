@@ -39,16 +39,14 @@ kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/
 #hud.greeting [data-act=pause]{opacity:.63}
 .progress-line{height:4px;display:block;width:100%;background:#ffffff26;margin-top:8px;border-radius:10px;overflow:hidden}
 .progress-line i{display:block;height:100%;background:var(--mint);border-radius:10px}
-#tips{position:absolute;right:var(--safe-r);bottom:calc(var(--safe-b) + 86px);display:flex;align-items:end;flex-direction:column;gap:6px;color:white;font-size:13px;font-weight:600;text-shadow:0 2px 5px #13252e}
-#tips div{display:flex;gap:6px;background:#0c1e2aaf;align-items:center;border-radius:5px;padding:4px 8px}
-#tips kbd{min-width:19px;height:19px;font-size:11px;border:1px solid #ffffff80;background:#ffffff1a;color:white}
-#tips button{font-size:13px;color:#fffcee;padding:6px 10px;background:#0c1e2aaf;border-radius:6px}
-@container (max-width:850px){#tips{bottom:calc(var(--safe-b) + 172px)}}
 #locality{position:absolute;left:50%;top:11.5%;text-align:center;text-shadow:0 2px 9px #0b2634,0 1px 2px #11242e;transform:translateX(-50%)}
 #locality>div{white-space:nowrap}
 #locality b{font-size:clamp(23px,2.26cqw,39px);letter-spacing:.12em;font-weight:950;display:block}
 #locality small{font-size:13px;letter-spacing:.146em;font-weight:700;color:#fff4bd}
-#messages{position:absolute;right:var(--safe-r);top:calc(var(--safe-t) + 112px);display:flex;flex-direction:column;align-items:end;gap:6px}
+#hud:has(#paperRally:not([hidden])) #prompt:has(.hud-gesture){display:none}
+/* A long notice pushes the trick score down instead of painting over it. */
+#hud-feedback{--notice-y:calc(var(--safe-t) + 112px);position:absolute;right:var(--safe-r);top:var(--notice-y);display:flex;flex-direction:column;align-items:end;gap:10px}
+#messages{display:flex;flex-direction:column;align-items:end;gap:6px;min-height:calc(42cqh - var(--notice-y) - 10px)}
 #messages>div{background:linear-gradient(100deg,#10202cc9,#0e202beb);border-radius:8px 3px 3px 8px;border-right:4px solid #ecf2ee;text-align:right;padding:9px 15px;font-size:15px;animation:slip .25s ease;max-width:min(390px,34cqw)}
 #messages>div span{font-size:13px;display:block;color:#f5f9f6;margin-top:3px}
 #messages .gold{border-right-color:var(--sun);color:var(--sun)}
@@ -57,7 +55,7 @@ kbd{display:inline-flex;justify-content:center;align-items:center;font:700 13px/
 #countdown{position:absolute;inset:33% 0 auto;display:grid;justify-content:center;text-align:center;text-shadow:0 4px 5px #061d29aa}
 #countdown b{font:800 125px/.93 Race,sans-serif;color:var(--sun);animation:boom .25s ease}
 #countdown small{font-size:20px;font-weight:900}
-#combo{position:absolute;right:var(--safe-r);top:42%;text-shadow:0 2px 6px #19252c9e;text-align:right;transform:rotate(-5deg)}
+#combo{text-shadow:0 2px 6px #19252c9e;text-align:right;transform:rotate(-5deg)}
 #combo b{font:800 43px/1 Race,Impact,sans-serif;color:var(--sun)}
 #combo span{font-size:17px;font-weight:800;display:block}
 #projected{position:absolute;inset:0;overflow:hidden}

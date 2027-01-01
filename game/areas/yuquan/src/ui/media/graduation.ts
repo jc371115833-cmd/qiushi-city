@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {guestRigOf} from '../../../../../engine/avatar/guests'
 import {createPerson,createCat,type Person} from '../../art/people/people'
 import {type City} from '../../art/city'
 import {Batch,Geo,flatMat,shadow,textPlate,type P3} from '../../art/core/mesh'
@@ -13,15 +14,49 @@ const photoD=6.41,mark=hallPos(0,photoD),datum=groundY(mark.x,mark.z)
 const gold='#fbca56',gown='#172637',rope='#68472d'
 export const SCREEN_TIME=9.8,PHOTO_AT=7.18
 function mortarboard(){
+  // The underside of the board is the origin, in metres.
   const g=new Geo()
-  g.pole(0,.187,0,.146,.151,.128,gown,18)
-  g.pole(0,.193,0,.147,.147,.018,'#8d4a45',18)
-  g.box(0,.311,0,.356,.026,.356,gown,PI/4)
-  g.pole(0,.323,0,.017,.017,.012,gold,10)
-  g.rod([0,.338,0],[.178,.327,.059],.007,.007,gold,6)
-  g.rod([.178,.327,.059],[.177,.197,.088],.006,.007,gold,6)
-  g.pole(.177,.133,.088,.019,.008,.074,gold,9)
-  return g.mesh(flatMat())
+  g.pole(0,-.048,0,.135,.138,.1,gown,18)
+  g.pole(0,-.074,0,.138,.138,.015,'#8d4a45',18)
+  g.box(0,.013,0,.356,.026,.356,gown,PI/4)
+  g.pole(0,.026,0,.017,.017,.012,gold,10)
+  g.rod([0,.04,0],[.178,.029,.059],.007,.007,gold,6)
+  g.rod([.178,.029,.059],[.177,-.101,.088],.006,.007,gold,6)
+  g.pole(.177,-.135,.088,.019,.008,.074,gold,9)
+  const hat=g.mesh(flatMat())
+  hat.name='毕业学士帽'
+  return hat
+}
+function wearHat(actor:Person,template:T.Mesh){
+  const {root,controls:{head,eyes}}=actor
+  const guest=guestRigOf(root)
+  if(guest){
+    // Firefighters and soldiers already wear helmets. Tall costume
+    // headpieces also need more clearance than the mortarboard allows.
+    let helmet=false
+    root.traverseVisible(part=>{
+      if(part instanceof T.Mesh&&[part.material].flat().some(m=>m.name.endsWith('_helmet')))helmet=true
+    })
+    if(helmet||(guest.frame?.crown??0)>.2)return
+  }
+  const hat=template.clone()
+  const hair=root.getObjectByName('Hazumi')?.getObjectByName('HairCrown')
+  if(hair instanceof T.Mesh&&hair.geometry.boundingBox){
+    const bounds=hair.geometry.boundingBox
+    bounds.getCenter(hat.position)
+    hat.position.y=bounds.max.y+.01
+    hair.add(hat)
+    return
+  }
+  if(guest)guest.faceCenter(hat.position)
+  else eyes.getWorldPosition(hat.position)
+  head.worldToLocal(hat.position)
+  hat.position.y+=(guest?.frame?.crown??.13)+.015
+  hat.position.z-=.09
+  head.add(hat)
+  // Imported rigs have different neck lengths and units. Preserve the
+  // fitted size and follow the actual skull throughout the jump.
+  guest?.head.attach(hat)
 }
 function sceneDecoration(city:City){
   const {s}=city,group=new T.Group(),b=new Batch(),v=b.get(s.plain),trim=b.get(s.trim),light=b.get(s.lit)
@@ -64,15 +99,14 @@ function sceneDecoration(city:City){
   b.finish(group)
   return group
 }
-// A separate cast keeps the exact four portrait IDs from the shuttle. The world stays
-// untouched, which allows replaying the scene from the album after a page reload.
+// Keep the classmates and stage between screenings. Only the centre slot
+// borrows the current player's outfit, for the duration of this photo.
 export class Graduation{
   readonly root=new T.Group()
   private lamp=new T.SpotLight(0xffedd3,38,16,.88,.45,1.56)
-  private cast:Person[]=[]
+  private cast:(Person|undefined)[]=[]
   private cat=createCat(0)
   private hat=mortarboard()
-  private revision=-1
   private temp=new T.Vector3()
   private path=new T.Vector3()
   private time=0
@@ -87,14 +121,16 @@ export class Graduation{
     city.scene.add(this.root)
     this.lamp.position.set(-1.866,4.265,3.344);this.lamp.target.position.set(0,1.21,0)
     this.root.add(this.lamp,this.lamp.target)
-    this.cast=[4,6,0,1,8].map((id,i)=>{
-      const actor=createPerson(id,i===2,0)
-      const hat=this.hat.clone()
-      actor.controls.head.add(hat)
-      this.root.add(actor.root)
+    // The classmates' baseball caps are baked into their meshes. Pick
+    // bareheaded outfits so a second visor never shows under the board.
+    this.cast=[9,6,undefined,1,18].map((id,i)=>{
       const foot=shadow(1.02,1.18)
       foot.position.set((i-2)*.931,.152,.09-.098*(i-2)**2)
       this.root.add(foot)
+      if(id===undefined)return
+      const actor=createPerson(id)
+      wearHat(actor,this.hat)
+      this.root.add(actor.root)
       return actor
     })
     this.cat.root.position.set(.475,.127,.768)
@@ -104,19 +140,21 @@ export class Graduation{
     this.root.add(this.cat.root,paw)
   }
   start(){
+    this.finish()
     this.time=0;this.card='';this.random=rng(667)
-    const {avatar}=this.city
-    if(this.revision!==avatar.revision){
-      this.revision=avatar.revision
-      const old=this.cast[2]
-      this.root.remove(old.root);old.dispose()
-      const me=avatar.create()
-      me.controls.head.add(this.hat.clone())
-      this.cast[2]=me;this.root.add(me.root)
-    }
+    const me=this.city.avatar.create()
+    wearHat(me,this.hat)
+    this.cast[2]=me;this.root.add(me.root)
     this.root.visible=true;this.root.updateMatrixWorld(true)
   }
-  finish(){this.root.visible=false}
+  finish(){
+    this.root.visible=false
+    const me=this.cast[2]
+    if(!me)return
+    this.cast[2]=undefined
+    me.root.removeFromParent()
+    me.dispose()
+  }
   private view(time:number,camera:T.PerspectiveCamera){
     const {root}=this
     if(time<3.6){
@@ -140,6 +178,7 @@ export class Graduation{
     this.time=t
     this.view(t,this.city.camera)
     for(const [i,actor] of this.cast.entries()){
+      if(!actor)continue
       const shift=i-2
       const hop=clamp((t-6.847+i*.029)/.7)
       const power=4*hop*(1-hop)

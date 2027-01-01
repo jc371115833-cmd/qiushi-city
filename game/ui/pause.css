@@ -22,12 +22,12 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
 }
 .qs-pause-panel, #panel-root.dialog:is(.pause,.leave) {
   color:var(--qs-paper);
-  background:linear-gradient(135deg,#1c3947,#0d202c 80%);
+  background:radial-gradient(ellipse at 88% 2%,#204553,transparent 65%),linear-gradient(145deg,#182f3e,#0d202c 80%);
   border-radius:20px;
   outline:1px solid #ffffff33;
   box-shadow:0 18px 85px #04121b61;
   overflow:auto;
-  width:min(470px,94cqw);
+  width:min(604px,94cqw);
   max-height:92cqh;
   overscroll-behavior:contain;
   scrollbar-width:thin;
@@ -52,7 +52,9 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
 .qp-head i {width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--qs-line);border-radius:13px;color:var(--qs-yellow);background:#ffffff09}
 .qp-head>div {min-width:0}
 .qp-head span {color:var(--qs-mint);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
-.qp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.qp-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.qp-grid:has(>button:nth-child(7):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.qp-grid:has(>button:nth-child(7):last-child)>button:last-child {grid-column:1/-1;justify-content:center}
 .qp-foot,.qp-activity {display:flex;gap:8px;flex-wrap:wrap}
 .qp-activity>button {flex:1}
 .qp-task {background:#05172188;border-left:3px solid var(--qs-yellow);padding:8px 12px;border-radius:0 9px 9px 0}
@@ -73,11 +75,8 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
   white-space:nowrap;
   touch-action:manipulation;
 }
-.qs-pause .qp-head [data-workshop] {margin-left:auto;min-height:36px;font-size:13px;padding:0 9px;color:var(--qs-yellow)}
-@container (max-width:600px) and (orientation:landscape) {
-  .qp-head {gap:7px}
-  .qp-head:has([data-workshop]) i {display:none}
-}
+.qp-grid button {min-height:calc(var(--button-h) + 6px)}
+.qs-pause button:focus-visible {outline:2px solid var(--qs-mint);outline-offset:2px}
 .qs-pause button>svg {color:var(--qs-mint);flex:none}
 .qs-pause kbd {display:inline-grid;place-items:center;min-width:20px;height:21px;margin-left:auto;border-radius:5px;border:1px solid var(--qs-line);background:#08192544;font:600 12px/1 system-ui,sans-serif;padding:3px;color:var(--qs-muted)}
 .qs-pause button:is(.qp-resume,[data-act="exit"]) {background:var(--qs-yellow);color:var(--qs-ink);border:0;font-weight:850;font-size:16px}
@@ -93,6 +92,14 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
   .qs-pause button:is(.qp-resume,[data-act="exit"]):hover {background:#ffe584;color:var(--qs-ink)}
 }
 @media(pointer:coarse) { .qs-pause kbd {display:none} }
+@container (max-width:580px) {
+  .qp-grid button {font-size:14px;padding:0 6px;gap:5px;justify-content:center}
+  .qp-grid kbd {display:none}
+}
+@container (max-width:490px) and (orientation:portrait) {
+  .qp-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qp-grid>button:last-child {grid-column:1/-1}
+}
 @container (max-width:410px) {
   .qs-pause {padding:15px;gap:10px}
   .qs-pause button {font-size:14px;gap:6px;padding-inline:9px}
@@ -107,10 +114,15 @@ dialog.qs-pause-layer::backdrop {background:#071925ad;backdrop-filter:blur(9px)}
   .qp-head i {height:36px;width:36px}
   .qp-head span {font-size:12px}
   .qp-task,.qp-activity,.qp-grid,.qp-foot {grid-column:1/-1}
-  .qp-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .qp-grid button {font-size:14px;justify-content:center;gap:6px;padding:0 4px}
+  .qp-grid button {min-height:var(--button-h);font-size:14px;justify-content:center;gap:6px;padding:0 4px}
   .qp-grid kbd {display:none}
   .qp-foot {padding-top:4px}
+}
+@container (max-height:385px) and (orientation:landscape) {
+  .qs-pause:not(.qp-leave) {padding:9px 14px;gap:6px;--button-h:37px}
+  .qp-grid {gap:6px}
+  .qp-task {padding:5px 10px}
+  .qp-task p {font-size:12px}
 }
 @container (max-width:535px) and (orientation:landscape) {
   .qp-grid button {font-size:13px}

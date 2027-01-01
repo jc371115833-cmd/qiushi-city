@@ -21,6 +21,11 @@ https://github.com/jc371115833-cmd/qiushi-city/pull/15
 海宁道路模型与基础路网由 TanPass 贡献。
 https://github.com/jc371115833-cmd/qiushi-city/pull/7
 
+校园学姐与迷你搭档 · 沧澜、青梧、栖霞 / Campus cast
+六套原创 GLB 与预览使用 MIT 许可。DeepSeek、ChatGPT 和 Claude 仅表示创作主题。
+Original, unofficial character designs and previews © Qiushi City contributors, MIT.
+No affiliation with or endorsement by the companies behind the named products.
+
 写实人物 · Open Characters / Microsoft Rocketbox
 https://github.com/ammosu/open-characters/tree/main/light
 Open Characters Light v1.0 · student-knit, student-pleat, lanky.

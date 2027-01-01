@@ -4,6 +4,8 @@ import * as T from 'three'
 import { canvasMap, ellipsoidBatch, local, random, PI, siteFrame as frame } from '../../../engine/scene/kit.js'
 import { courtFor } from '../../../gameplay/roaming/court.js'
 import { buildIsland, islandBeds, islandDecks, islandStart, islandTrees, recoverIslandAnchor } from './island.js'
+import { buildGallery, galleryHeight, galleryLocation, galleryRamp, galleryWalk } from './wisteriaBridge.js'
+import { libraryApproach, libraryBeds, libraryDecks, libraryExterior, libraryLocation, libraryStop } from './lakeLibrary.js'
 import data from './huajiachi.json' with { type: 'json' }
 
 const court = courtFor(data.sports.find((s) => s.kind === 'basketball'))
@@ -14,14 +16,18 @@ const stops = [
   ['阡陌之舞', -252, -246, -0.41, undefined, -0.121, 'farm'],
   ['中心大楼', -26, -273, -0.013, undefined, 0.044, 'center'],
   ['和平岛', ...islandStart, PI - 0.085, undefined, 0.048, 'island'],
-  ['图书馆', 68, -259, 2.68, undefined, 0.212, 'library'],
+  ['图书馆', 87.2, -259, PI, undefined, 0.19, 'library'],
   ['奋进广场', 197, 2, 0, undefined, 0.018, 'plaza'],
   ['篮球场', ...court.start, undefined, -0.054, 'basketball'],
   ['西大楼', -92, -231, 0.025, undefined, 0.095, 'brick'],
+  libraryStop,
 ]
 
 const clearings = [
+  [68, -259, 7], // Keep the old library bookmark clear.
   [77, -250, 13],
+  [87.2, -247, 7],
+  [65, -177, 11],
   [-410, -168, 16],
   [-392, -171, 10],
   [-379, -174, 9],
@@ -204,6 +210,7 @@ function botanicalGarden(kit, scene, rand) {
 export const huajiachi = {
   id: 'huajiachi',
   architecture: {
+    exterior: libraryExterior,
     classroom: 'agriculture',
     oldFacade: (_residential, rand) => rand() < 0.22,
     brickTint: 0xe6bead,
@@ -213,17 +220,24 @@ export const huajiachi = {
   },
   garden: {
     seed: 814, attempts: 2700, autumn: 0.06,
-    inlandBeds: [[...islandStart, 8]], landmarkTrees: islandTrees,
+    promenade: galleryWalk,
+    inlandBeds: [[...islandStart, 8]],
+    landmarkTrees(garden, tree) {
+      islandTrees(garden, tree)
+      for (const [x, z, size] of [
+        [-337, -173, 1.64], [-338.6, -172.1, 1.3], [-336.1, -174.4, .98], [-339, -170.7, 1.53],
+        [-328.1, -174.6, 1.37], [-326.8, -173.9, 1.72], [-325.4, -173.6, 1.25], [-328, -175.7, .87],
+      ]) garden.shrub(x, z, size)
+      libraryBeds(garden)
+    },
   },
   recoverAnchor: recoverIslandAnchor,
   name: '华家池校区',
-  data,
+  location: pos => libraryLocation(pos) ?? galleryLocation(pos),
+  data: { ...data, onRamp: galleryRamp, approaches: [...(data.approaches ?? []), libraryApproach] },
   stops,
   clearings,
-  decks: [
-    { center: local(-332.3, -174.1, 0.076, 0, 62.5), w: 5.15, d: 125, y: 0.059, angle: 0.076 },
-    ...islandDecks,
-  ],
+  decks: [...islandDecks, ...libraryDecks],
   build(kit, scene) {
     const rand = random(1934)
     westGate(kit)
@@ -255,14 +269,14 @@ function wisteria(scene) {
       g.moveTo(0, 0)
       g.quadraticCurveTo(-25, 106, 12, 206)
       g.stroke()
-      const tone = 80 + Math.floor(rng() * 61)
+      const tone = 89 + Math.floor(rng() * 78)
       for (let i = 0; i < 7; i++)
         for (const side of sides) {
           g.save()
           g.translate(-11 + i * i * 0.55, 14 + i * 29 + rng() * 10)
           g.rotate(side * (0.55 + rng() * 0.9))
           g.scale(0.73 + rng() * 0.48, 0.65 + rng() * 0.5)
-          g.fillStyle = 'rgb(' + Math.floor(tone * 0.66) + ',' + tone + ',33)'
+          g.fillStyle = 'rgb(' + Math.floor(tone * 0.74) + ',' + tone + ',47)'
           g.beginPath()
           g.moveTo(0, 0)
           g.bezierCurveTo(17, 22, 18, 37, 0, 60)
@@ -285,16 +299,17 @@ function wisteria(scene) {
       const t = i / 92
       const w = 1 - t * 0.72
       const x = 96 + Math.sin(i * 2.4) * w * (24 + rng() * 46)
-      const y = 468 - t * 404
+      const y = 469 - t * 407
       g.save()
-      g.translate(96 + (x - 96) * (1 - w + 0.26), y)
+      g.translate(96 + (x - 96) * (1 - w + 0.26) + 5 * Math.sin(8 * t), y)
       g.rotate(Math.sin(i) * 0.75)
-      g.scale(0.32 + t * 0.93, 0.32 + t * 0.93)
+      const size = 0.21 + t * 0.86 + .14 * Math.sin(i * 2.76)
+      g.scale(size, size)
       for (const [a, b, rx, ry, tint] of [
-        [0, 8, 13, 21, '#8a67c2'],
-        [-11, 4, 11, 15, '#c4a0ec'],
-        [11, 3, 10, 16, '#ac88e1'],
-        [0, -6, 21, 13, i % 3 ? '#e1b9f1' : '#f4d9ff'],
+        [0, 8, 13, 21, '#8662b1'],
+        [-11, 4, 11, 15, '#d0b9f1'],
+        [11, 3, 10, 16, '#b398d2'],
+        [0, -6, 21, 13, i % 3 ? '#ead3f5' : '#faeaff'],
         [0, 1, 6, 4, '#ebd497'],
       ]) {
         g.fillStyle = tint
@@ -306,24 +321,29 @@ function wisteria(scene) {
     }
   })
   function batch(map, name) {
-    const matrices = [],
+    const matrices = [], colors = [],
       object = new T.Object3D()
-    function add(x, y, z, w, h, yaw, pitch, lean = 0) {
+    function add(x, y, z, w, h, yaw, pitch, lean = 0, color = 0xffffff) {
       object.position.set(x, y, z)
       object.rotation.set(pitch, yaw, lean, 'YXZ')
       object.scale.set(w, h, 1)
       object.updateMatrix()
       matrices.push(object.matrix.clone())
+      colors.push(color)
     }
     function finish() {
       const m = new T.MeshLambertMaterial({
         map,
         side: T.DoubleSide,
         alphaTest: 0.36,
-        emissive: map === leaves ? 0x0c1703 : 0x331652,
+        emissive: map === leaves ? 0x0c1703 : 0x37244d,
       })
       const mesh = new T.InstancedMesh(new T.PlaneGeometry(), m, matrices.length)
-      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+      const tint = new T.Color()
+      matrices.forEach((matrix, i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, tint.setHex(colors[i]))
+      })
       mesh.castShadow = mesh.receiveShadow = true
       mesh.name = name
       scene.add(mesh)
@@ -336,34 +356,36 @@ function wisteria(scene) {
 // Tangled vines spill over a permeable concrete pergola. The path is aligned
 // with OSM bridge 338125073. Its clear span is wide enough for a bicycle.
 function causeway(kit, scene, rand) {
-  const { block: box, point, solid: wall } = frame(kit, -332.3, -174.1, 0.076)
+  const { block: box, point, posts } = buildGallery(kit)
   const [leaves, flowers] = wisteria(scene)
-  const bark = new T.MeshLambertMaterial({ color: 0x61442f })
-  box(0, 0.032, 62.5, 5.15, 0.054, 125, kit.stone)
-  for (const s of sides) {
-    box(s * 2.27, 3.31, 62.5, 0.33, 0.29, 125, 0xbcb6a2)
-    box(s * 2.46, 0.27, 62.5, 0.18, 0.44, 125, 0x948f83)
-    wall(s * 2.34, 62.5, 0.34, 125, 3.5)
+  // Additional details have a separate seed. Preserve the existing sequence
+  // for the lotus beds, teaching district and other landmarks.
+  const detail = random(3731)
+  const bark = new T.MeshLambertMaterial({ color: 0x846144, map: kit.stone.map })
+  function branch(u, y, v) {
+    const [x, z] = point(u, v)
+    return new T.Vector3(x, galleryHeight(v) + y, z)
   }
-  for (let i = 0; i <= 30; i++) {
-    const v = i * 4.12 + 0.65
-    box(0, 3.54, v, 5.8, 0.24, 0.28, 0xccc6b7)
+  for (const [i, v] of posts.entries()) {
+    box(0, galleryHeight(v) + 3.54, v, 5.8, 0.24, 0.28, kit.stone, 0xe1e0d9)
     for (const s of sides) {
-      box(s * 2.27, 1.65, v, 0.28, 3.24, 0.29, kit.stone)
-      box(s * 2.2, 0.62, v + 1.73, 0.59, 0.14, 3.17, 0xa6a59a)
-      box(s * 2.2, 0.34, v + 1.71, 0.41, 0.58, 0.29, kit.stone)
-      // Tubular vines wrap around the pillars and branch along the crossbars.
+      if (i % 5 === (s > 0 ? 3 : 2)) continue
+      const twist = (detail() - .44) * 1.33, phase = detail() * PI * 2
       for (let strand = 0; strand < 2; strand++) {
         const path = []
-        for (let j = 0; j <= 14; j++) {
-          const a = j * (strand ? 0.74 : 0.52) + i * 0.62 + strand * 2
-          const [x, z] = point(s * (2.27 + Math.sin(a) * 0.26), v + Math.cos(a) * 0.26)
-          path.push(new T.Vector3(x, 0.1 + j * 0.242, z))
+        for (let j = 0; j <= 12; j++) {
+          const a = phase + j * twist + .91 * Math.sin(j * .57 + i) + strand * .46
+          const r = .22 + detail() * .106
+          path.push(branch(s * (2.27 + Math.sin(a) * r), j * .279, v + Math.cos(a) * r))
         }
-        const [x, z] = point(s * (strand ? 3.08 : 0.68), v + 0.36)
-        path.push(new T.Vector3(x, 3.8, z))
+        const spread = strand ? .18 : -.49
+        for (let j = 1; j <= 5; j++) {
+          const direction = i === posts.length - 1 ? -1 : 1
+          path.push(branch(s * (2.27 + spread * j), 3.46 + .063 * j + detail() * .21,
+            v + direction * (j * .45 + detail() * .26)))
+        }
         kit.grouped(
-          new T.TubeGeometry(new T.CatmullRomCurve3(path), 22, strand ? 0.038 : 0.075, 6, false),
+          new T.TubeGeometry(new T.CatmullRomCurve3(path), 24, strand ? .035 : .061 + detail() * .035, 6, false),
           bark,
         )
       }
@@ -371,32 +393,58 @@ function causeway(kit, scene, rand) {
   }
   for (let i = 0; i < 155; i++) {
     const v = i * 0.8 + 0.17
-    if (i % 5) box(0, 3.55, v, 5.6, 0.14, 0.14, 0xb9b79e)
+    const base = galleryHeight(v)
+    const fullness = u => .52 + .24 * Math.sin(v * .61 + u) + .21 * Math.cos(v * .33 - u * 1.2)
+    if (i % 5) box(0, base + 3.55, v, 5.6, 0.14, 0.14, kit.stone, 0xc9c8b5)
     for (let n = 0; n < 10; n++) {
       const u = (n - 4.5) * 0.64 + rand() * 0.52 - 0.26
       const [x, z] = point(u, v + rand() * 0.63)
-      const y = 3.88 + rand() * 0.19 - 0.035 * Math.abs(u)
+      const vigor = fullness(u)
+      const y = base + 3.63 + rand() * .34 + vigor * .66 - .067 * Math.abs(u)
       const a = rand() * PI
-      leaves.add(x, y, z, 1.55 + rand() * 0.59, 1.57, a, PI / 2 + rand() * 0.48 - 0.24)
-      leaves.add(x, y, z, 1.81, 1.12 + rand() * 0.57, a + 1.25, rand() * 0.67 - 0.33)
+      const w = 1.35 + rand() * .59, pitch = PI / 2 + rand() * .48 - .24
+      const h = 1.12 + rand() * .57, lean = rand() * .67 - .33
+      if (vigor + detail() < .56) continue
+      const tone = vigor < .43 ? 0xb9dfaf : 0xfff8cc
+      leaves.add(x, y, z, w, 1.57, a, pitch, 0, tone)
+      leaves.add(x, y, z, 1.81, h, a + 1.25, lean, 0, tone)
     }
     for (let j = 0; j < 13; j++) {
-      const u = (j % 2 ? 1 : -1) * (0.26 + rand() * 2.89)
+      const u = (j % 2 ? 1 : -1) * (.12 + rand() * 3.25)
       const [x, z] = point(u, v + rand())
-      const h = 0.49 + rand() * 0.66 + Math.abs(u) * 0.095
+      const vigor = fullness(u)
+      // Shorter racemes above the centre keep the chase camera clear uphill.
+      const h = (.48 + rand() * .48 + vigor * .54) * (.5 + .62 * T.MathUtils.smoothstep(Math.abs(u), .45, 1.98))
       const a = rand() * PI
+      if (detail() + vigor < .65) continue
+      const tone = detail() < .48 ? 0xefdbff : 0xffffff
       for (const rot of [a, a + PI / 2])
-        flowers.add(x, 3.74 - h * 0.48, z, h * 0.41, h, rot, 0, 0.08 * Math.sin(i + j))
+        flowers.add(x, base + 3.78 - h * .48, z, h * .42, h, rot, 0, .11 * Math.sin(i + j), tone)
     }
     for (const side of sides) {
-      const [x, z] = point(3.01 * side, v)
-      leaves.add(x, 3.52 + rand() * 0.16, z, 1.46, 1.12 + rand() * 0.91, PI / 2 + rand() - 0.5, rand() * 0.31)
+      const vigor = fullness(3 * side)
+      const [x, z] = point((2.76 + .72 * vigor) * side, v)
+      leaves.add(x, base + 3.33 + rand() * .25, z, 1.49, .82 + rand() + vigor, PI / 2 + rand() - .5, rand() * .31)
+      for (let j = 0; j < 3; j++) {
+        const [a, b] = point(side * (2.65 + detail() * .47), v + detail() * .86)
+        leaves.add(a, base + .084, b, .48, .19 + detail() * .34, detail() * PI, detail())
+      }
     }
   }
   for (let i = 0; i < 42; i++) {
     const [x, z] = point(rand() * 6.5 - 3.25, rand() * 0.62 - 0.25)
     if (i % 2) leaves.add(x, 3.63 + rand() * 0.36, z, 1.44, 1.32, rand() - 0.5, rand() - 0.5)
-    else flowers.add(x, 3.17, z, 0.43, 0.98 + rand() * 0.55, rand() - 0.5, 0)
+    else {
+      const h = (.95 + rand() * .52) * (Math.abs(x + 332.3) < 1 ? .62 : 1)
+      flowers.add(x, 3.8 - h * .5, z, .4, h, rand() - .5, 0)
+    }
+  }
+  for (const side of sides) {
+    for (let i = 0; i < 120; i++) {
+      const v = detail() * 124, h = .65 + detail() * .98
+      const [x, z] = point(side * (3.15 + detail() * .53), v)
+      flowers.add(x, galleryHeight(v) + 3.44 - .53 * h, z, .4 * h, h, PI / 2 + detail() - .5, 0, .16 * Math.cos(v))
+    }
   }
   for (const [a, b] of islandBeds) {
     for (let i = 0; i < 26; i++)

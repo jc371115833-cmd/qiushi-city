@@ -1,5 +1,6 @@
 import { bridgeHeight, railLimit } from './bridge.js'
 import { gateCeiling, southGate } from './southGate.js'
+import { auditorium, hallAirspace, hallBlocked, hallCeiling, hallFloor } from './auditorium.js'
 
 // One sample every quarter drawing unit, approximately half a real metre.
 // A zero cell means water. The visible paving, grass, crossings and bridge
@@ -52,15 +53,15 @@ function deck(x, z) {
   if (dx > 2.2 && dx < 6.79 && Math.abs(z - 385) < 1.25) return 0.29 - (dx - 2.19) * 0.2 / 4.6
 }
 
-// Older south gate pins can now touch the wider stone bases or the two
-// forecourt lamps. Project only those pins and never save the projection.
+// Older pins may touch the wider south gate, its two forecourt lamps, the
+// hall's rails or a riverside tree. Never persist the temporary projection.
 export function pinLanding(pin, ground) {
   if (!pin || ![pin.x, pin.z, pin.yaw].every(Number.isFinite)) return
   if (ground.can(pin.x, pin.z)) return pin
   const x = Math.abs(pin.x - southGate.x), z = pin.z - southGate.z
   const pier = x < 17.1 && Math.abs(z) < 2.4
   const lamp = x > southGate.lampX - 0.45 && x < southGate.lampX + 1.35 && Math.abs(z - southGate.lampZ) < 0.5
-  if (!pier && !lamp) return
+  if (!pier && !lamp && !ground.riverTreeAt?.(pin.x, pin.z) && !hallBlocked(pin.x, pin.z, 0.2)) return
   for (let n = 1; n <= 32; n++) {
     const d = n / 20
     for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
@@ -72,11 +73,13 @@ export function pinLanding(pin, ground) {
 // Flying may cross the lake and rooftops. Keep the surveyed land/bridge
 // check for walking and auto-landing, in the original drawing units.
 export function campusAirspace({ solids }, ground, metres, vehicles) {
-  const colliders = solids.map(({ x, z, a, b, top }) => ({
-    x: x * metres, z: z * metres, w: 2 * a * metres, d: 2 * b * metres, h: top * metres,
-  }))
+  const colliders = []
+  for (const { x, z, a, b, top, radial } of solids) {
+    if (radial && x === auditorium.x && z === auditorium.z) continue
+    colliders.push({ x: x * metres, z: z * metres, w: 2 * a * metres, d: 2 * b * metres, h: top * metres })
+  }
   colliders.push(...vehicles)
-  const overhangs = [{
+  const overhangs = [...hallAirspace(metres), {
     x: southGate.x * metres, z: southGate.z * metres,
     w: 34.4 * metres, d: 4.56 * metres, base: 2.3 * metres, top: 5.95 * metres,
   }]
@@ -106,9 +109,10 @@ export function buildGround({ solids, vertices, cells = surfaceSamples(vertices)
   }
   function height(x, z) {
     const floor = (sample(x, z) - 15) / 100
-    return Math.max(deck(x, z) ?? -0.12, floor)
+    return Math.max(deck(x, z) ?? -0.12, floor, hallFloor(x, z))
   }
   function obstructed(x, z, radius, cameraY = null) {
+    if (hallBlocked(x, z, radius, cameraY)) return true
     const group = bins.get(bin(x, z))
     if (!group) return false
     for (const b of group) {
@@ -153,9 +157,12 @@ export function buildGround({ solids, vertices, cells = surfaceSamples(vertices)
     for (let i = 1; i <= n; i++) {
       const t = i / n, x = from.x + dx * t, y = from.y + dy * t, z = from.z + dz * t
       const rail = Math.abs(z - 322) <= railLimit && Math.abs(Math.abs(x - 307) - 2) < 0.17
-      if (gateCeiling(x, y, z) || obstructed(x, z, 0.11, y) || y < height(x, z) + (rail ? 0.91 : 0.11)) return (i - 1) / n
+      if (gateCeiling(x, y, z) || hallCeiling(x, y, z) ||
+        obstructed(x, z, 0.11, y) || y < height(x, z) + (rail ? 0.91 : 0.11)) return (i - 1) / n
     }
     return 1
   }
-  return { height, dry, can, clear, move, tether }
+  const riverTreeAt = (x, z) => bins.get(bin(x, z))?.some(b =>
+    b.riverTree && Math.abs(x - b.x) <= b.a + 0.2 && Math.abs(z - b.z) <= b.b + 0.2)
+  return { height, dry, can, clear, move, tether, riverTreeAt }
 }

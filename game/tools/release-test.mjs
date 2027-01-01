@@ -7,7 +7,7 @@ import {readAreas,notices} from './areas.mjs'
 import {startBrowser} from './live.mjs'
 import {readRelease,releaseDir,single} from './release-files.mjs'
 import {serveSite} from './serve-site.mjs'
-import {verifySite} from './site.mjs'
+import {verifyPublicCast,verifyPublicText,verifySite} from './site.mjs'
 
 import {testEntrance} from '../tests/campus-entrance.mjs'
 
@@ -16,9 +16,11 @@ assert.ok(!args.length||args.length===1&&['--smoke','--workshop'].includes(args[
   '用法 node tools/release-test.mjs [--smoke | --workshop]')
 const smoke=args[0]==='--smoke'
 const catalog=readAreas(),portable=readAreas({offline:true})
-const {bundle}=await readRelease(releaseDir)
+const {page:singlePage,bundle}=await readRelease(releaseDir)
 const data=unzipSync(bundle)
 verifySite(data,catalog)
+verifyPublicCast(data)
+verifyPublicText(singlePage.toString('utf8'),single)
 const offlineUrl=pathToFileURL(join(releaseDir,single)).href
 const analytics=process.env.VITE_ANALYTICS==='1'
 
@@ -109,12 +111,14 @@ async function checkWorkshop(session){
   await testWorkshopCache(session)
   await testWorkshopUpdate(session)
   const {checkOptionalPortrait}=await import('../tests/avatar-studio.mjs')
+  const {testCharacterEntry}=await import('../tests/character-entry.mjs')
   const {setModule}=await import('../tests/lingxiao.mjs')
   const page=await session.browser.newPage()
   try{
     await checkOptionalPortrait(page,session.hosted,(id,on)=>setModule(page,id,on))
     console.log('Workshop legacy portrait restored without overwriting the save')
   }finally{await page.close()}
+  await testCharacterEntry(session)
 }
 
 async function checkGame(session){

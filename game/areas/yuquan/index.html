@@ -13,18 +13,54 @@
   <style>
     *{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;background:#0d1c25;color:white;overflow:hidden}
-    #load{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at 58% 31%,#244855,#0d1d28 72%);display:grid;place-content:center;font-family:"Microsoft YaHei",sans-serif;text-align:center;letter-spacing:3px}
-    #load b{font-weight:900;font-size:min(36px,10vw)}
-    #load .progress{height:4px;width:min(320px,72vw);background:#273e47;overflow:hidden;margin:38px auto 13px}
-    #load .progress i{background:#fadb4a;display:block;width:6%;height:100%;transition:width .32s}
-    #load span{font-size:13px;letter-spacing:2px;color:#c7dfdf}
-    #load p{color:#f8d951;letter-spacing:5px;font-size:12px}
+    #load:not(.error){
+      position:fixed;inset:0;z-index:200;isolation:isolate;background:#0b202b;display:grid;
+      grid-template-columns:min(39vw,470px);align-content:safe center;overflow:auto;
+      padding:24px max(7vw,env(safe-area-inset-left));font:16px/1.4 "Microsoft YaHei",system-ui,sans-serif
+    }
+    #load>img,#load:not(.error)::before{position:absolute;inset:0 0 0 auto;width:69%;height:100%;z-index:-2;object-fit:cover;object-position:51% 42%}
+    #load:not(.error)::before{content:"";z-index:-1;background:linear-gradient(90deg,#0b202b,#0b202bbf 18%,transparent 62%),linear-gradient(0deg,#071a2361,transparent 43%)}
+    #load:not(.error)>b{font-size:clamp(27px,4.5vw,59px);font-weight:950;letter-spacing:-.04em;white-space:nowrap;line-height:1.22}
+    #load>b i{color:#ffda43;font:italic 900 .72em Arial,sans-serif;letter-spacing:-.04em}
+    #load>p{color:#9ce4d8;font-weight:700;letter-spacing:.2em;font-size:clamp(11px,1.16vw,17px);margin:0 0 12px}
+    #load .progress{height:4px;border-radius:2px;background:#ffffff29;margin:clamp(22px,6vh,50px) 0 14px}
+    #load .progress i{position:relative;display:block;width:6%;height:100%;background:#ffda43;border-radius:inherit;transition:width .35s}
+    #load .progress svg{position:absolute;right:-8px;top:-13px;filter:drop-shadow(0 2px 4px #091821)}
+    #load:not(.error) #phase{color:#e4edee;font-size:clamp(12px,1.12vw,16px);letter-spacing:.06em}
+    #load:not(.error) [data-areas]{display:grid;grid-template-columns:1fr 1.3fr 1.06fr;margin:clamp(24px,7vh,66px) 0 0;gap:8px;max-height:none;overflow:visible}
+    #load:not(.error) [data-areas]::before{content:"切换校区";grid-column:1/-1;color:#acc1c8;font-size:12px;letter-spacing:.12em;margin-bottom:3px}
+    #load:not(.error) [data-areas] a{font-size:clamp(12px,1.1vw,15px);border-radius:8px;border-color:#ffffff30;background:#ffffff0a;padding:9px 4px;letter-spacing:.02em;white-space:nowrap}
+    #load:not(.error) [data-areas] a:is(:hover,:focus-visible){color:#102b34;background:#ffda43}
+    @media (max-aspect-ratio:1/1){
+      #load:not(.error){grid-template-columns:min(100%,440px);justify-content:center;align-content:safe end;padding-bottom:max(7vh,env(safe-area-inset-bottom))}
+      #load>img,#load:not(.error)::before{width:100%;height:67%;object-position:80% 48%}
+      #load:not(.error)::before{background:linear-gradient(0deg,#0b202b,#0b202be6 15%,transparent 52%)}
+      #load:not(.error)>b{font-size:min(10vw,50px)}
+      #load .progress{margin-top:26px}
+      #load:not(.error) [data-areas]{margin-top:30px}
+    }
+    @media (max-height:500px) and (orientation:landscape){
+      #load:not(.error){grid-template-columns:min(45vw,360px);padding-block:10px}
+      #load:not(.error) [data-areas]{margin-top:18px;gap:5px}
+      #load>p{margin-bottom:6px}
+      #load .progress{margin:18px 0 9px}
+    }
+    @media (max-width:760px) and (orientation:landscape),(max-width:380px){
+      #load:not(.error) [data-areas]{grid-template-columns:repeat(2,1fr);gap:6px}
+    }
+    @media (max-height:640px) and (orientation:portrait){
+      #load>img,#load:not(.error)::before{height:52%}
+      #load:not(.error){padding-bottom:max(16px,env(safe-area-inset-bottom))}
+      #load:not(.error) [data-areas]{margin-top:17px}
+    }
+    @media (prefers-reduced-motion:reduce){#load .progress i{transition:none}}
   </style>
 </head>
 <body>
   <div id="load" data-boot>
-    <b>GTA：求是之城</b><p>QIUSHI CITY</p>
-    <div class="progress" data-progress><i id="bar"></i></div>
+    <p>玉泉校区　/　YUQUAN</p>
+    <b><i>GTA：</i>求是之城</b>
+    <div class="progress" data-progress><i id="bar"><svg width="28" height="24" viewBox="0 0 115 97" aria-hidden="true"><path fill="#ffdb43" d="M1 29 114 2 58 96 42 54 100 12 34 47Z"/><path fill="#f1a430" d="m43 54-6 27 13-12zM33 47l68-36-58 44-5 21Z"/></svg></i></div>
     <span data-boot-status id="phase" role="status">正在载入校园</span>
     <button hidden type="button" data-boot-retry id="retry">重新载入</button>
     <!-- area-links -->

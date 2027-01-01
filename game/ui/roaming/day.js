@@ -80,7 +80,7 @@ export function campusDay({ scene, kit, sky, dusk, sun, ambient, mobile, profile
     }
   }
   function select(value) {
-    if (scripted) return notify(tr('点灯期间暂时入夜，结束后将恢复校园时间', 'Campus time will resume when the lighthouse activity ends.'))
+    if (scripted) return notify(tr('活动期间暂时入夜，结束后将恢复校园时间', 'Campus time will resume when the activity ends.'))
     hour = value
     preview = null
     profile.update({ clock: value, autoTime: false })

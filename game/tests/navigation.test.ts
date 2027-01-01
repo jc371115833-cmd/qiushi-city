@@ -46,6 +46,20 @@ test('the common grid prefers the road and validates its final connectors agains
   }
 })
 
+test('a walker resting against a rotated door or corner can route away but cannot cut into it',()=>{
+  const door={x:24,z:13,w:14.51,d:.34,rot:.32}
+  const {network}=session({walls:[door]})
+  const c=Math.cos(door.rot),s=Math.sin(door.rot)
+  const at=(u:number,v:number)=>({x:door.x+u*c+v*s,z:door.z-u*s+v*c})
+  const front=at(0,door.d/2+.38),outside=at(0,12)
+  assert.ok(network.itinerary(front,outside).complete)
+  assert.equal(network.clear(front,at(0,-2)),false)
+  assert.equal(network.itinerary(at(0,door.d/2+.38-1e-8),outside).complete,false)
+  const corner=(r:number)=>at(door.w/2+r*.6,door.d/2+r*.8)
+  assert.ok(network.clear(corner(.38),corner(2)))
+  assert.equal(network.clear(corner(.38-1e-8),corner(2)),false)
+})
+
 test('a missing bridge never produces a through-water line or repeated searches while stationary',()=>{
   const {network,actor,guide}=session({permitted:x=>Math.abs(x)>4})
   const plan=network.itinerary.bind(network)
@@ -60,6 +74,37 @@ test('a missing bridge never produces a through-water line or repeated searches 
   guide.tick(actor,30000)
   assert.equal(count,2)
   assert.equal(guide.route?.complete,true)
+})
+
+test('a mapped narrow walkway keeps its real rise and parked, flooded or stepped sections remain blocked',()=>{
+  const road:Terrain['roads'][number]={name:'廊桥',role:'walk',width:3,points:[[-73,0],[73,0]]}
+  const ground:Partial<Terrain>={
+    roads:[road],height:x=>Math.max(0,1-Math.abs(x)/20),permitted:(_,z)=>Math.abs(z)<1.4,
+    drivable:()=>false,
+  }
+  const parked={...car,x:0}
+  const {network}=session({...ground,walls:[parked]})
+  assert.equal(network.itinerary(start,target).complete,false)
+  parked.z=12
+  const trip=network.itinerary(start,target)
+  assert.ok(trip.complete&&trip.path.some(p=>(p.y??0)>.95))
+  assert.ok(trip.path.every((p,i)=>!i||network.clear(trip.path[i-1],p)))
+  assert.equal(network.itinerary(start,target,car).ride.length,1)
+  for(const obstacle of [
+    {permitted:(x:number,z:number)=>Math.abs(x)>1&&Math.abs(z)<1.4},
+    {height:(x:number)=>x<0?0:1.5},
+    {walls:[wall]},
+  ])assert.equal(session({...ground,...obstacle}).network.itinerary(start,target).complete,false)
+})
+
+test('a gap in a pedestrian strip does not enable a long shortcut across the lawn',()=>{
+  const {network}=session({roads:[
+    ...ground().roads,
+    {role:'walk',width:3,points:[[-76,0],[-45,0]]},
+    {role:'walk',width:3,points:[[45,0],[76,0]]},
+  ]})
+  const route=network.itinerary(start,target)
+  assert.ok(route.complete&&route.path.some(p=>p.z<-5))
 })
 
 test('a parked vehicle blocks the trip until it moves, while the player vehicle is excluded',()=>{

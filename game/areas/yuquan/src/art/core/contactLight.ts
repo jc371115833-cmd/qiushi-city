@@ -135,6 +135,26 @@ export class ContactLight{
     this.samples=[4,2].find(n=>colour.includes(n)&&depth.includes(n))??0
   }
   reset(){this.blend=1;this.recovery=0}
+  private usesTarget(quality:Quality,w:number,h:number){
+    return this.samples>0&&w>=8&&h>=8&&w*h<=4224000&&
+      (quality==='high'||quality==='auto'&&this.fine)
+  }
+  compile(scene:T.Scene,eye:T.PerspectiveCamera,quality:Quality){
+    const renderer=this.renderer,{x:w,y:h}=renderer.getDrawingBufferSize(this.size)
+    if(!this.usesTarget(quality,w,h)){
+      renderer.compile(scene,eye)
+      return
+    }
+    // Three selects different programs for a linear target and the display.
+    // Warm the actual scene pass and submit the work while the CPU builds campus.
+    const saved=renderer.getRenderTarget()
+    this.passes??=createPasses(this.samples)
+    try{
+      renderer.setRenderTarget(this.passes.frame)
+      renderer.compile(scene,eye)
+      renderer.getContext().flush()
+    }finally{renderer.setRenderTarget(saved)}
+  }
   private release(){
     this.active=false
     if(!this.passes)return
@@ -155,7 +175,7 @@ export class ContactLight{
       else this.blend=Math.min(1,this.blend+.034)
     }
     const {x:w,y:h}=renderer.getDrawingBufferSize(this.size)
-    if(!this.samples||w<8||h<8||w*h>4224000||quality!=='high'&&(quality!=='auto'||!this.fine)){
+    if(!this.usesTarget(quality,w,h)){
       this.release()
       renderer.render(scene,eye)
       return

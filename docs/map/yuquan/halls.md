@@ -6,6 +6,14 @@
 
 2026-12-28 核对。图书馆为地点 4，取景 3。馆前竺可桢像与草坪见[校园中轴](central-axis.md#图书馆前草坪)。
 
+2026-12-31 补核南门厅，沿用主入口 (2, −504)，不改建筑外轮廓、台阶、路网、碰撞、楼层、快旅和取景点。
+
+- [《浙江大学报》2010 年 1 月 15 日第 4 版](https://zdjy.zju.edu.cn/review/toReview?dbID=23&dbName=ZHEJIANGDAXUEBAO&sysID=39272)记载刘丹题写的金色馆名刻于黑色花岗石上。对照[浙大图书馆正面照](https://libweb.zju.edu.cn/_upload/article/images/5f/0d/838daba34ee2b84454cc2badbb85/b13e067f-34fc-4f98-900c-5569dc6ef6ff.jpg)及[游客近照](https://tr-osdcp.qunarzz.com/tr-osd-tr-space/img/0a56fdcd85e28c7b2f49bf03e162809f.jpg)，三个方牌每隔一组窗对准窗心。原来 20 组高窗让「书」字对着立柱，按正面比例改成 21 组。照片拍摄日期未知，开间数、牌宽、帘色和照明未实测。用项目字库模拟金字，未临摹手迹或添写落款。
+- [馆名与楼层索引](../../../game/areas/yuquan/src/art/library/libraryFront.ts)共用程序绘制的图集。右侧固定玻璃上的楼层导视服务于游戏，非实景标牌。门内梁端和侧墙收进外墙，玻璃复用天空纹理。
+- [专项测试](../../../game/areas/yuquan/tests/libraryFront.test.ts)覆盖窗心、牌面和自动门净空。已从地点 4 面向中门步行穿闸至借阅台，触控横屏完成五站寻书、三次搭梯和纪念卡保存。用 `node areas/yuquan/tools/scenery.mjs libDoor libGate libCompare libEntry libReadingNight --people` 复查白天、夜间和近门机位。门厅正面 `libGate` 同机位绘制从 185 次降至 182 次，近门 `libDoor` 玻璃反射多 1 次绘制。设备实测限桌面浏览器和触控模拟，未测真机。
+
+### 屋面与水池
+
 - 依据[图书馆正面](https://commons.wikimedia.org/wiki/File:Yuquan_campus_18.jpg)、[125 周年图集](https://www.thepaper.cn/newsDetail_forward_18656595)、[玉泉分馆图集](https://libweb.zju.edu.cn/56683/list.htm)与[暮色照片](https://tt.jxnews.com.cn/news/2542032)调整高出屋面的山墙、退台、屋脊、窗格、入口和前景绿篱。屋顶、雨篷、花境和池沿都可承托落地。树丛避开步道，经过草坪的同学绕开行道树。
 - 保留[北池](https://www.openstreetmap.org/way/494814576)、[南池](https://www.openstreetmap.org/way/494814577)、[团结](https://www.openstreetmap.org/node/14144103787)和[向上](https://www.openstreetmap.org/node/14144103788)的轮廓或中心。对照[两池照片](https://mt.sohu.com/20161018/n470590784.shtml)，北池改为方形石座和 60 节点球架，南池改为高低立管和镂空螺旋。沿池边保留低矮压顶，靠入口一侧加高。
 - 屋脊高度、钢管直径、球径约 4.2 米和螺旋立杆高度约 13.7 米均为图像估算。照片能看见环管和喷泉，喷头数量、整点时段、长椅点播、灯色与摆位由游戏设计。参考影像不随包分发。

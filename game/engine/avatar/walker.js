@@ -1,10 +1,11 @@
 import { solidAt } from '../physics/levels.js'
 import * as THREE from 'three'
-import { syncGuest } from './guests.ts'
+import { animateGuest, guestRigOf } from './guests.ts'
 import { syncHazumi } from './hazumi.ts'
 import { updatePortrait } from './faces.js'
 import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
+import { ridingBank } from '../vehicles/cycleFit.ts'
 import { walkingBuild } from './physique.ts'
 import { createGesture } from './gestures.js'
 import { createJumpPose } from '../physics/jump.js'
@@ -224,13 +225,29 @@ export function firstPersonLimbs(root, scene, pattern) {
   }
 }
 
+// Upper arms would expose a cut shoulder in front of the seated camera.
+// Both masks reuse the same skeleton and attributes. Only one draws.
+export function firstPersonArms(root, scene) {
+  let sleeves, grips
+  return (hands, kind) => {
+    const riding = hands && (kind === 'bike' || kind === 'scooter')
+    if (riding && !grips)
+      grips = firstPersonLimbs(root, scene, /^(forearm|hand|thumb|index|middle|ring|pinky)/)
+    if (hands && !riding && !sleeves)
+      sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
+    grips?.(riding)
+    sleeves?.(hands && !riding)
+  }
+}
+
 export function createWalker(scene, createPaddler) {
   const root = new THREE.Group()
   root.name = '校园访客'
   const contact = contactShadow()
   const clips = {}
   scene.add(root)
-  let driver, build, createStudent, mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper
+  let driver, build, createStudent, mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, legs, shooter, paddler, jumper
+  const arms = firstPersonArms(root, scene)
   const steps = createGait()
   let glance = 0,
     bank = 0,
@@ -263,9 +280,11 @@ export function createWalker(scene, createPaddler) {
 
   function update(dt, speed, heading, firstPerson, action, bike, ball, kayak, leap) {
     root.visible = !firstPerson
-    root.rotation.y = Math.PI - heading
+    const lean = ridingBank(bike)
+    root.rotation.set(0, Math.PI - heading, lean, 'YXZ')
     if (!mixer) return
     contact.visible = !kayak
+    contact.rotation.z = -lean
 
     const { damp, smoothstep, clamp } = THREE.MathUtils
     const tuck = leap?.tuck ?? 0
@@ -310,21 +329,21 @@ export function createWalker(scene, createPaddler) {
       right.solve()
     }
     updatePortrait(root, dt, action?.kind === 'wave')
-    if (action) gesture.apply(action.kind, action.time, firstPerson)
+    if (action) gesture.apply(action.kind, action.time, firstPerson, !!action.posing)
     if (bike) cyclist.apply(bike.phase, bike.steer, bike.kind)
     if (ball) shooter.apply(ball)
+    const paddlingRig = kayak && !firstPerson && guestRigOf(root)
     if (kayak) {
       paddler ??= createPaddler(root, scene)
-      paddler.apply(kayak, firstPerson)
+      paddler.apply(kayak, firstPerson, paddlingRig?.mini)
     }
     if (root.visible) {
       syncHazumi(driver)
-      syncGuest(root)
+      animateGuest(root, dt, bike)
+      if (paddlingRig?.illustrated) paddler.fitGuest(paddlingRig)
     }
     const hands = !!(firstPerson && (action || bike || ball || kayak || leap?.airborne))
-    if (hands && !sleeves)
-      sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
-    sleeves?.(hands)
+    arms(hands, bike?.kind)
     const showLegs = !!(firstPerson && (action?.kind === 'kick' || bike?.kind === 'board' || kayak || leap?.airborne))
     if (showLegs && !legs) legs = firstPersonLimbs(root, scene, /^(thigh|calf|foot|toe)/)
     legs?.(showLegs)
@@ -336,6 +355,7 @@ export function createWalker(scene, createPaddler) {
     model.scale.setScalar(MODEL_SCALE)
     const shadow = contact.clone()
     shadow.visible = true
+    shadow.rotation.z = 0
     shadow.material = contact.material.clone()
     shadow.material.opacity = 1
     shadow.position.y = 0.012

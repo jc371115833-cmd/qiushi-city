@@ -5,6 +5,7 @@ import {fronts,Front} from '../core/front'
 import type {Surfaces} from '../core/surfaces'
 import {buildings} from '../../world/campus'
 import {libraryCrown,facadeLighting} from './libraryCrown'
+import {libraryFace,librarySigns,lobbyBays} from './libraryFront'
 import {libraryInterior} from './libraryInterior'
 import {bookStacks} from './libraryStacks'
 import {LIBRARY} from '../../world/places'
@@ -35,7 +36,7 @@ export function porcelain(){
   }))
   return flatMat({map})
 }
-export function glazing(){
+export function glazing(reading=false){
   const lights=drawingContext(2048,512)
   lights.fillStyle='black';lights.fillRect(0,0,2048,512)
   const r=rng(5125)
@@ -61,7 +62,23 @@ export function glazing(){
           c.fillStyle='rgba(31,36,41,.14)'
           for(let t=0;t<12;t++)c.fillRect(u+r()*w,22,1+r()*4,h)
         }
-        if(i===5&&f===1){
+        if(reading&&blind){
+          // Irregularly drawn fabric and a narrow dark reveal behind each sash.
+          const gather=w*(.42+.2*((i+f)%3))
+          const cloth=c.createLinearGradient(u,36,u,243)
+          cloth.addColorStop(0,'#786e6077')
+          cloth.addColorStop(.35,'#f3e2c8bd')
+          cloth.addColorStop(1,'#c8b8a677')
+          c.fillStyle=cloth;c.fillRect(u+4,28,gather,217)
+          c.fillStyle='#412f2252'
+          for(let x=7;x<gather;x+=9)c.fillRect(u+x,28,3,217)
+        }
+        if(reading&&!blind&&(i*5+f)%4===1){
+          c.fillStyle='#1e2526';c.fillRect(u+4,30,w-4,214)
+          c.fillStyle='#596971';c.fillRect(u+w*.54,30,w*.46,214)
+          c.fillStyle='#b7bbb6';c.fillRect(u+w*.54,30,4,214)
+          lights.fillStyle='#120d08';lights.fillRect(u+4,30,w*.54,214)
+        }else if(i===5&&f===1){
           c.fillStyle='#252b2c'
           c.fillRect(u,29,w,203)
           c.fillStyle='#42545a';c.fillRect(u,29,w-10,178)
@@ -74,6 +91,13 @@ export function glazing(){
           ctx.fillRect(u,247,w,9)
         }
         c.fillStyle='#b7b7adde';c.fillRect(u+4,0,2,256)
+        if(reading){
+          c.fillRect(u,25,w,2);c.fillRect(u,246,w,3)
+          c.fillStyle='#141e26aa';c.fillRect(u,28,w,8)
+          c.fillRect(u,229,w,16)
+          c.fillStyle='#cdc8b791';c.fillRect(u+4,231,w-4,3)
+          lights.fillStyle='#060300';lights.fillRect(u,229,w,18)
+        }
         if(!blind&&lit){
           c.fillStyle='#fffcdd88';c.fillRect(u+15,47,w*.56,3)
           lights.fillStyle='#ffe6bc';lights.fillRect(u+15,47,w*.56,3)
@@ -87,10 +111,10 @@ export function glazing(){
   return flatMat({map,emissiveMap:night,emissive:0xffffff,emissiveIntensity:0})
 }
 export function readingRoom(s:Surfaces){
-  const root=new T.Group(),b=new Batch(),windows=glazing(),ceramic=s.facing.glaze,r=rng(34015)
+  const root=new T.Group(),b=new Batch(),windows=glazing(true),ceramic=s.facing.glaze,r=rng(34015)
   const clay=b.get(s.facing.clay),ashlar=b.get(s.facing.stone)
   const g=b.get(s.plain),tile=b.get(ceramic),panes=b.get(windows),steel=b.get(s.metal),paving=b.get(s.stone)
-  const crownLight=facadeLighting(ceramic,windows)
+  const crownLight=facadeLighting(ceramic,windows,s.sky)
   const white='#fffefa',cap='#d8d6cf',red='#fff6ee'
   const building=buildings.find(b=>b.id===LIBRARY)!
   const p=building.p
@@ -165,12 +189,12 @@ export function readingRoom(s:Surfaces){
   libraryCrown(g,tile,b.get(s.glass),steel)
   libraryEntry(root,s,b,g,tile,steel,paving,glass)
   b.finish(root,true,true)
-  const interior=libraryInterior(),reflection=porchGlass(windows)
+  const interior=libraryInterior(),reflection=porchGlass(windows,s.sky,crownLight)
   root.add(interior.root,reflection)
   return {root,update(x:number,y:number,z:number,night:number,dt:number,visitor?:import('../core/doorStrips').Visitor,hour=9.3){
     const blend=Math.max(smooth((z+482)/59),smooth((Math.abs(x-2)-38)/22),
       smooth((y-padY(2,-504)-16.8)/7.41))
-    reflection.visible=z> -503.901&&blend>.001
+    reflection.visible=z> -503.901&&(blend>.001||night<.99)
     reflection.material.opacity=blend
     reflection.material.emissiveIntensity=.312*night
     crownLight.value=night
@@ -180,16 +204,35 @@ export function readingRoom(s:Surfaces){
 }
 // At the lawn and beyond, blend towards a dark glazed lobby before the
 // detailed interior is culled. One atlas, one plane per bay, front side only.
-function porchGlass(windows:T.MeshLambertMaterial){
-  const g=new Geo(),face=new Front([-20.3,-503.8],[24.2,-504.2])
+function porchGlass(windows:T.MeshLambertMaterial,sky:T.Texture,night:{value:number}){
+  const g=new Geo(),face=libraryFace
   for(let i=0;i<12;i++){
     const u=face.len*.5+(i-5.5)*3,cell=(i*3+4)%8
     const h=i===5||i===6?3.573:3.971
-    const at=(a:number,y:number)=>face.at(u+a,y,-.023)
+    const at=(a:number,y:number)=>face.at(u+a,y,.019)
     g.quad(at(-1.498,.68),at(1.498,.68),at(1.498,h),at(-1.498,h),
       i%4===1?'#797a71':'#67746d',[cell/8+.002,.004,(cell+1)/8-.002,.494])
   }
   const mat=flatMat({map:windows.map,emissiveMap:windows.emissiveMap,emissive:0xfbe2ca,transparent:true,depthWrite:false})
+  // Retain a faint sky reflection on the fixed panes close to the lobby.
+  // The moving doors have their own glass, so fade out their overlay fully.
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.uLibrarySky={value:sky}
+    shader.uniforms.uDusk=night
+    shader.vertexShader='varying float vPaneX;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vPaneX=position.x;')
+    shader.fragmentShader='uniform sampler2D uLibrarySky;uniform float uDusk;varying float vPaneX;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      vec3 ray=normalize(vViewPosition);
+      vec3 dir=inverseTransformDirection(reflect(-ray,normal),viewMatrix);
+      vec3 cloud=texture2D(uLibrarySky,equirectUv(dir)).rgb;
+      vec3 tint=mix(vec3(.025,.045,.04),cloud*.32,smoothstep(-.09,.24,dir.y));
+      float edge=1.-max(0.,dot(normal,ray));
+      float fixedPane=step(3.05,abs(vPaneX-1.95));
+      diffuseColor.a=mix(fixedPane*(.34+.45*edge*edge)*(1.-uDusk),1.,opacity);
+      outgoingLight=mix(tint,outgoingLight,opacity);
+      #include <opaque_fragment>`)
+  }
   const mesh=new T.Mesh(g.geometry(),mat)
   mesh.name='玉泉分馆 · 远景门厅'
   return mesh
@@ -197,19 +240,16 @@ function porchGlass(windows:T.MeshLambertMaterial){
 
 type Window=(face:Front,x:number,y:number,z:number,w:number,h:number,bright?:boolean)=>void
 function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,paving:Geo,glass:Window){
-  const face=new Front([-20.3,-503.8],[24.2,-504.2])
+  const face=libraryFace
   const w=face.len,mid=w/2,white='#fffdf6',cap='#ebe8df'
   face.box(tile,mid,7.38,-6.39,w+.446,4.38,12.84,white,3.91)
-  face.box(tile,mid,4.604,-.125,w+.446,1.17,.243,white,3.91)
+  // This slanted façade passes in front of the orthogonal interior lintel.
+  face.box(tile,mid,4.604,.141,w+.446,1.17,.342,white,3.91)
   face.box(g,mid,4.23,.033,w+1.32,.389,1.042,'#cac6bb')
   face.box(g,mid,4.495,.015,w+.69,.064,.896,'#f8f5f0')
-  // Recessed entry fascia and a continuous strip of warm downlighting.
-  face.box(steel,mid,4.551,.569,7.67,.542,.477,'#234641')
-  face.box(steel,mid,4.812,.806,7.72,.034,.058,'#c9a574')
-  face.box(b.get(s.windowLight),mid,4.302,.824,7.42,.028,.038,'#ffe2a4')
-  face.panel(root,mid,4.555,.819,6.88,.437,'入  口      ·      阅览室  1 – 5 F      ·      电  梯',{color:'#ffe8b4',width:1024,emissive:.63})
+  face.box(g,mid,5.081,.24,w+.464,.093,.385,'#d2cec6')
   face.box(g,mid,9.61,.091,w+1.09,.202,.96,'#cfcdc8')
-  const count=20,pitch=w/count
+  const count=lobbyBays,pitch=w/count
   for(let i=0;i<count;i++){
     const u=(i+.5)*pitch
     glass(face,u,6.9,.047,pitch-.217,3.54,true)
@@ -222,15 +262,7 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
   for(let i=0;i<=count;i++)face.box(tile,i*pitch,6.781,.268,.231,4.703,.673,white,3.51)
   face.box(tile,mid,9.413,.328,w+1.22,1.137,.878,white,4.36)
   face.box(g,mid,9.988,.242,w+1.252,.126,1.22,'#cfcdc5')
-  for(const [i,ch] of Array.from('图书馆').entries()){
-    const u=mid+(i-1)*4.237
-    face.box(steel,u,9.448,.783,1.328,1.319,.261,'#433c35')
-    for(const side of [-1,1]){
-      face.box(steel,u+.648*side,9.448,.917,.019,1.311,.024,'#c6ad73')
-      face.box(steel,u,9.448+.652*side,.917,1.303,.021,.024,'#c6ad73')
-    }
-    face.panel(root,u,9.458,.926,1.26,1.26,ch,{font:'Brush',color:'#ffdb8a',emissive:.25,width:192})
-  }
+  root.add(librarySigns(steel))
   for(const sign of [-1,1]){
     const side=new Front(sign<0?[-20.5,-517.7]:[24.2,-504.2],sign<0?[-20.3,-503.8]:[24,-516.4])
     side.box(tile,side.len*.5,6.8,0,side.len,5.35,.58,white,4.2)
@@ -257,7 +289,8 @@ function libraryEntry(root:T.Group,s:Surfaces,b:Batch,g:Geo,tile:Geo,steel:Geo,p
     face.box(g,u,1.866,.164,2.901,.07,.03,'#90724a')
   }
   const lamp=b.get(s.windowLight)
-  for(let j=-4;j<=4;j++)face.box(lamp,mid+j*2.88,3.995,.224,1.61,.066,.536,'#fff8e1')
+  face.box(g,mid,4.018,.282,26.41,.057,.437,'#666660')
+  for(let j=-4;j<=4;j++)face.box(lamp,mid+j*2.88,3.984,.312,1.44,.019,.176,'#fff8e1')
   // Ground height and rails are mirrored in survey.ts and campus.ts.
   for(let i=0;i<8;i++){
     const d=5.84-.47*i,y=.011+i*.098

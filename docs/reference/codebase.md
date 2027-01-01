@@ -34,14 +34,24 @@
 | 一局何时开始、保存和结束 | [createSession](../../game/ui/session/index.ts) 连接到站、标题换校与手册，[createPlay](../../game/ui/session/play.ts) 处理换装、暂停、恢复与退出。跨校确认经 [depart](../../game/gameplay/travel.ts) 保存再导航。详见[旅行顺序](../explanation/architecture.md#一次跨校旅行) |
 | 按键、触控与操作提示 | [语义动作](../../game/engine/controls.ts) → [快捷栏](../../game/ui/hud/toolbar.ts)与本区输入。玉泉从 [Input](../../game/areas/yuquan/src/client/input.ts) 进入 `act`，之江从[输入](../../game/areas/zhijiang/src/input.ts)进入[键位适配](../../game/areas/zhijiang/src/session.ts)，海宁从[输入](../../game/areas/haining/src/input.js)进入 `action` |
 | 人物动作和姿态 | [共用模型](../../game/engine/avatar/studentModel.ts) → [步态与脚底校正](../../game/engine/avatar/walker.js) → [动作姿态](../../game/engine/avatar/gestures.js)。击中谁由[互动判定](../../game/gameplay/interaction.ts)决定。先检查目标是否为场景里同一个人，再查本区的朝向、脚底高度和遮挡查询 |
-| 捏脸、选角与外观回退 | [角色编辑器](../../game/ui/avatar/studio.ts) → [形象读写](../../game/gameplay/profile.ts) → [当前可显示的形象](../../game/engine/avatar/selection.ts)。选了整套人物却仍显示基础脸，先查对应模块是否启用，再查[模型加载](../../game/engine/avatar/characterAsset.ts) |
-| 求是创意工坊 | [登记与生命周期](../../game/gameplay/workshop/) · [校验和本机存储](../../game/platform/workshop/) · [菜单和机甲挂接](../../game/ui/workshop/) · [接入指南](../how-to/workshop.md) |
+| 捏脸、选角与外观回退 | [角色与菜单](../how-to/gameplay.md#修改角色与菜单) → [档案选择](#共享键与冲突处理) → [进校与换装](../explanation/architecture.md#进校与换装)。预览异常查[编辑器画面](../../game/ui/avatar/portrait.ts)，进校后异常查[场景同步](../../game/ui/session/outfit.ts) |
+| 求是创意工坊 | [入口与返回](../how-to/workshop.md#入口与返回) → [弹窗、试穿与焦点](../../game/ui/workshop/index.ts) → [栏目与管理](../../game/ui/workshop/view.ts) · [卡片和开关](../../game/ui/workshop/cards.ts)。下载异常查[安装队列](../../game/gameplay/workshop/index.ts)与[本机存储](../../game/platform/workshop/storage.ts) |
 | 凌霄机甲 | [挂接和释放](../../game/ui/workshop/flight.ts) → [模块入口](../../game/expansions/lingxiao/index.ts) → [穿甲、空中回穿和双炮](../../game/engine/flight/flightSuit.ts)。[玉泉](../../game/areas/yuquan/src/simulation/flightSuit.ts)接本地物理，其他校区用[漫游适配](../../game/ui/roaming/flight.js)和[地形](../../game/engine/flight/roamingSpace.ts)。仪表与触控见[机甲界面](../../game/ui/roaming/flightHud.ts) |
 | 单车、小电驴与长板 | [车型与物理](../../game/engine/physics/wheels.ts)按米和秒计算。[车身](../../game/engine/vehicles/vehiclesCycles.ts)与[骑乘姿态](../../game/engine/avatar/cycling.js)共用[轮径、踏板与车把位置](../../game/engine/vehicles/cycleFit.ts)。玉泉使用[本区装配与远景切换](../../game/areas/yuquan/src/art/vehicles/vehicles.ts)，其余校区用[公共模型](../../game/engine/vehicles/personal.ts) |
 | 追逐未触发或无法旅行 | [事件计时](../../game/gameplay/pursuit.ts) → [玉泉巡逻车](../../game/areas/yuquan/src/simulation/pursuit.ts)或[步行巡逻员](../../game/gameplay/roaming/patrol.js) → [追逐提示](../../game/ui/hud/pursuit.ts)。查本区任务豁免、视线与会话的 `blocked` 回调 |
 | 树位和光照 | [共享植被](../../game/engine/scene/landscape.js)生成普通树。玉泉的[路树与特殊树形](../../game/areas/yuquan/src/art/landscape/trees.ts)、之江的[山林](../../game/areas/zhijiang/src/woods.ts)和[古树](../../game/areas/zhijiang/src/heritage-trees.ts)、海宁的[湖岸林带](../../game/areas/haining/src/groves.js)保留本区布置。室外色调从[昼夜计算](../../game/engine/daylight.ts)跟到[光照](../../game/engine/scene/lighting.ts) |
 | 远处细节与拍照 | 舟山、西溪、华家池、义乌和海宁共用[行人面部细节](../../game/engine/avatar/crowd.js)。前四校的[建筑构件](../../game/engine/scene/kit.js)还按镜头和分辨率省去远处过细的窗棂。拍照时模拟暂停，相机仍会变焦，分别看[漫游入口](../../game/ui/roaming/play.js)和[海宁入口](../../game/areas/haining/src/main.js)的取景更新 |
 | 成绩、纪念卡与拼景 | 本区进度 → [履历](../../game/gameplay/journey.ts) → [拼景条件](../../game/gameplay/postcards.ts) → [拼景面板](../../game/ui/postcards.ts)。任务入口见[七校玩法](../how-to/gameplay.md) |
+
+### 启动与返回
+
+在 `game/` 执行 `npm run dev`，用终端打印的根地址复现。页面还没出现就失败，先查[公共启动](../../game/platform/boot.js)和[异常恢复](../../game/platform/recovery.ts)。再按[玉泉分流逻辑](../../game/areas/yuquan/src/entry.ts)确认实际入口。
+
+| 根地址后缀 | 从哪里开始查 |
+| --- | --- |
+| 无后缀，或带 `travel`、`resume` 查询参数 | [玉泉三维入口](../../game/areas/yuquan/src/main.ts)。旅行和续玩参数优先于大厅页签 |
+| `#home`、`#studio`、`#campuses` | [校园大厅](../../game/areas/yuquan/src/entrance/welcome.ts)分别显示首页、角色编辑器、选校页。`?student=guest9#studio` 只预览一次，确认后才写档 |
+| 其余六校的 `<id>/` | [登记表](../../game/areas.json)中的本校入口。进校前后共用[会话](../../game/ui/session/index.ts)，按[校区分工](../explanation/architecture.md#七个入口如何复用代码)追到本区场景 |
 
 开发服务下在地址后加 `?inspect`，进入场景后查看 `window.client`。玉泉提供 `profile`、`g`、`rig`、`city`、`mode()` 与 `frameRate()`。舟山、西溪、华家池和义乌提供 `profile`、`session`、`rides`、`missions`、`pos` 与 `patrol`。之江、海宁及生产包没有这个入口。
 
@@ -64,7 +74,7 @@
 
 | 要找的内容 | 文件与符号 |
 | --- | --- |
-| 校园大厅、捏脸与分支剧情 | [入口](../../game/areas/yuquan/src/entry.ts)按地址选择[大厅](../../game/areas/yuquan/src/entrance/welcome.ts)或三维世界。大厅与手册共用[捏脸](../../game/ui/avatar/studio.ts)和[旋转展台](../../game/ui/avatar/turntable.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
+| 大厅与分支剧情 | [启动与返回](#启动与返回) · [角色与穿搭](../../game/ui/avatar/studio.ts) · [旋转展台](../../game/ui/avatar/turntable.ts)。[校园生活](../../game/areas/yuquan/src/ui/life.ts)驱动[剧情状态](../../game/areas/yuquan/src/activities/campusLife.ts) |
 | 启动和一帧的调度 | [main.ts](../../game/areas/yuquan/src/main.ts) 的 `begin`、`start`、`mode`、`act`、`loop.start`、`paint`、`events`、`checkpoint` |
 | 游戏状态和操作 | [game.ts](../../game/areas/yuquan/src/game.ts) 的 `Game`，包括玩家 `p`、当前委托 `active`、进度 `journal`。[state.ts](../../game/areas/yuquan/src/state.ts) 定义 `Player`、`Controls`、`Action`、`Event`、`Season`、`Result` |
 | 玩法配置 | [content.ts](../../game/areas/yuquan/src/content.ts) 的 `JOBS`、`JOB_TARGET`、`rides` 和 `outfits`。[environment.ts](../../game/areas/yuquan/src/environment.ts) 定义天气、画质及其校验 |
@@ -90,9 +100,9 @@
 | --- | ---: | --- |
 | [玉泉](../../game/areas/yuquan/tools/labels.ts) | 152 | 14 个委托 ID，由 [Game 事件](../../game/areas/yuquan/src/state.ts)交给 `events()` |
 | [舟山](../../game/areas/zhoushan/tools/labels.ts) | 18 | [四项委托](../../game/areas/zhoushan/src/missionJournal.js)和[自由划艇](../../game/areas/zhoushan/src/kayakHud.js)。六门挑战只计对应委托 |
-| [西溪](../../game/areas/xixi/tools/labels.ts)、[华家池](../../game/areas/huajiachi/tools/labels.ts) | 各 10 | 只记到访地标，手记成绩留在本地 |
+| [西溪](../../game/areas/xixi/tools/labels.ts)、[华家池](../../game/areas/huajiachi/tools/labels.ts) | 10、11 | 只记到访地标，手记成绩留在本地 |
 | [之江](../../game/areas/zhijiang/tools/labels.ts) | 32 | `chime` 校时与 `ascent` 骑行，航迹、叶拓和采访内容留在本地 |
-| [义乌](../../game/areas/yiwu/tools/labels.ts)、[海宁](../../game/areas/haining/tools/labels.ts) | 各 17 | 只记到访地标，语言、回信、同行作品和灯影成绩留在本地 |
+| [义乌](../../game/areas/yiwu/tools/labels.ts)、[海宁](../../game/areas/haining/tools/labels.ts) | 17、18 | 只记到访地标，语言、回信、同行作品、灯影成绩和观鸟记录留在本地 |
 
 [接收服务](../../deploy/analytics/server.mjs)负责校验与授权，按配置向 Umami 转发固定校区路径。[活动库](../../deploy/analytics/activity.mjs)去重和聚合，[报表](../../deploy/analytics/dashboard.html)展示结果。新增地点、活动或改名后，在 `game/` 执行 `npm run analytics:labels`，由[工具](../../game/tools/analytics-labels.ts)生成同版 `deploy/analytics/labels.json`，按[升级顺序](../how-to/deploy.md#多校区升级顺序)重建服务并兼容旧页面。生成表、凭据和数据库不进版本库。运行[隐私专项](../how-to/testing.md#统计与隐私)并核对[指标与隐私](../how-to/deploy.md#指标与隐私)。
 
@@ -113,11 +123,13 @@
 
 ### 共享键与冲突处理
 
-- **角色选择与安装记录分开保存。** [形象数据](../../game/platform/identity.ts)中的 `guest` 是九款整套人物的稳定下标，须保留 `guestFiles` 的原顺序。林川和苏禾没有这个下标。羽澄用 `hazumi` 标记。模块缺失或停用时只把 [visiblePortrait](../../game/engine/avatar/selection.ts) 的结果交给渲染，不能回写覆盖档案或自动下载。
-- **工坊按部署目录隔离。** [本机存储](../../game/platform/workshop/storage.ts)的库名与缓存名由 `qiushi.workshop.1:` 加游戏根地址组成，七校共用。IndexedDB 的 `modules` 保存开关、设置和安装清单。卸载保留设置，清空模块数据需另外确认。遇到文件缺失先按[工坊验收步骤](../how-to/workshop.md#验收)复现，避免清空整个站点。
+- **角色选择与安装记录分开保存。** [形象数据](../../game/platform/identity.ts)中的 `guest` 是 `guestFiles` 的稳定下标，新增角色只能在末尾追加。0–8 对应 `classicGuestFiles` 九款合集。沧澜 9/10、青梧 11/12、栖霞 13/14，前者为学姐，后者为 Q 版。六款是独立的[工坊模块](../../game/gameplay/workshop/catalog.json)。[选角分组](../../game/ui/portraitMenu.ts)按造型排列，读写时使用 `item.guest`，不能按显示次序重新编号。
+- **先看旧档如何合并。** 多校穿搭不同会进入 `choice: pending`，跳过后变为 `skipped`，仍按各校 `presets` 显示。大厅独立捏脸页未选新配色时保留原决定。游戏内确认统一穿搭后变为 `shared`，原搭配仍可选回。见[角色与菜单](../how-to/gameplay.md#修改角色与菜单)。
+- **再看渲染时的选择。** 林川和苏禾没有 `guest` 下标，羽澄用 `hazumi` 标记。依次核对 `state.portrait`、`profile.portrait` 与 [visiblePortrait](../../game/engine/avatar/selection.ts) 的返回值。模块缺失或停用时只回退显示，不能自动下载或覆盖原选择。重新启用后换校复核[跨校形象](../../game/tests/naturalPortrait.test.ts)。
+- **工坊按部署目录隔离。** [本机存储](../../game/platform/workshop/storage.ts)的库名与缓存名由 `qiushi.workshop.1:` 加游戏根地址组成，七校共用。IndexedDB 的 `modules:web` 和 `modules:source` 分别保存成品和开发服务的开关、设置和安装清单。首次读取兼容旧键 `modules`。两种模式只接受各自的资源入口。关闭总开关不清除单项选择，卸载保留设置。到「管理 → 空间管理」单独确认清空设置。遇到文件缺失先按[工坊验收步骤](../how-to/workshop.md#验收)复现，避免清空整个站点。
 
-- `qiushi.avatar.v1` 与 `qiushi.sky.v1` 是[旧角色与天气](../../game/platform/identity.ts)的只读迁移来源。没有 `portrait` 字段时可导入旧脸型，已有选择优先。只在初始化时采用旧天气。保存捏脸用 `profile.sculpt()`，打开编辑器时保留档案快照，防止旧草稿覆盖另一页的更新。
-- `qiushi.graphics.v1` 保存[画面偏好](../../game/platform/graphics.ts)。玉泉另有流畅与均衡选项。天气使用共享档案中的 `weather`。
+- `qiushi.avatar.v1` 与 `qiushi.sky.v1` 是[旧角色与天气](../../game/platform/identity.ts)的只读迁移来源。没有 `portrait` 字段时可导入旧脸型，显式 `null` 表示没有捏脸，不再导入。只在初始化时采用旧天气。保存捏脸用 `profile.sculpt()`，打开编辑器时保留档案快照，防止旧草稿覆盖另一页的更新。
+- `qiushi.graphics.v1` 保存[画面偏好](../../game/platform/graphics.ts)。玉泉另有流畅与均衡选项。之江的流畅选项保存为 `qiushi.zhijiang.light.1`，回到标准或精细时关闭，其他校区沿用共享偏好。天气使用共享档案中的 `weather`。
 - `qiushi.last-area.1` 只保存最后实际进入的校区 ID。未登记的标识、当前校区与单文件版都不显示跨区续玩入口。删除这个偏好不会删除进度。
 - [七校拼景](../../game/gameplay/postcards.ts)按[有效的履历记录](../../game/gameplay/journey.ts)决定上色。越界的玉泉收集号、缺前站的之江映后记录或义乌回信不计入进度。独立键 `qiushi.postcards.1` 只存所选时段和晨光、晚霞、夜色三套环线各七块景片的方向，按校区 ID 读取 0 至 5 的整数。逐块回退异常值，重新计算连通性和可下载状态。没有七张可达地图时隐藏入口。跨页冲突优先保留另一页的拼景，禁用存储时仅在当前标签页继续。见[拼景回归](../../game/tests/postcards.test.ts)。
 
@@ -133,6 +145,7 @@
 
 - [委托](../../game/areas/zhoushan/src/missionJournal.js)在 `zhoushan.missions.1` 下按已知任务 ID 保存正的有限秒数。积分由完成项推算，重玩不重复加分。点亮灯塔沿用 `beacon` 与启真塔下标 2，`zhoushan.tower.1` 和旧委托键内的 `beacon` 取有效最小值。
 - [自由划艇](../../game/areas/zhoushan/src/kayakHud.js)用 `zhoushan.paddle.six.1` 保存正数秒数，结算时重新比较本机最佳。
+- [蓝眼泪夜航](../../game/areas/zhoushan/src/glowRun.js)用 `zhoushan.glow.1` 另存本机最高整数分。只在本局绘制航迹，不存坐标，不影响六门挑战及四项委托。
 
 **西溪与华家池**　出生锚点分别存入 `xixi.explorer.3` 与 `huajiachi.explorer.3`，地点下标只在所属校区有效。[西溪手记](../../game/areas/xixi/src/gameRules.js)使用 `xixi.adventure.1`，[华家池手记](../../game/areas/huajiachi/src/gameRules.js)使用 `huajiachi.adventure.1`。`next` 为三站中的下一站序号（0 至 2），未接或结束时为 -1。`best` 按支线顺序保存三个最高分，`practice` 单独保存试玩最高分。修改站点顺序时要考虑已保存的成绩与进度。
 
@@ -146,7 +159,7 @@
 
 **义乌**　[起点与护照](../../game/areas/yiwu/README.md#存档兼容)沿用 `yiwu.explorer.3` 的出生点和旧造型，`yiwu.adventure.1` 保存语种、护照、分数与回信。正式成绩和关联回信进入履历，自由练习不影响「四城笔友」。[四城风筝会](../../game/areas/yiwu/src/kiteRules.js)另用 `yiwu.kites.1` 保存 `bridge`、`shore`、`tower` 三处的最高分，每项由五次命中累加，失手得 0，命中一次得 16 至 20 分。读取时只接受可能出现的总分，例如 60 有效、61 无效。达到 48 分才为该处点亮印记。[伙伴同行](../../game/areas/yiwu/src/walkRules.js)用 `yiwu.walks.1` 保存 `pending` 与 `finished`，分别记录三条路线中途和完成时的左右选择。重走时保留上次作品。
 
-**海宁**　[记录簿](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存 `anchor`、`visited`、个人存点 `pin` 和灯影成绩。`best` 依次保存启尔桥、钟楼、惟学书院的最高分。有效成绩为 40 至 100 之间的 4 的倍数，0 表示未完成。仅有效成绩进入履历。旧档落在南门新柱脚或灯杆、分类桶上时，[定位函数](../../game/areas/haining/src/ground.js)只在这两片范围内寻找邻近空地。读档和返回时都检查，记录簿保留原坐标。湖桥映灯的选孔、播放进度、夜色和机位均不写入。遇到未知版本时拒绝覆盖。
+**海宁**　[记录簿](../../game/areas/haining/src/book.js)用 `haining.adventure.1` 保存 `anchor`、`visited`、个人存点 `pin` 和灯影成绩。`best` 依次保存启尔桥、钟楼、惟学书院的最高分。有效成绩为 40 至 100 之间的 4 的倍数，0 表示未完成。仅有效成绩进入履历。可选的 `egrets` 只收录拍到的姿态 `still`、`dip`、`fly`，不保存原图。旧存点与南门柱脚、前庭灯杆、大讲堂扶手、斜撑或河岸新树重合时，[定位函数](../../game/areas/haining/src/ground.js)寻找邻近空地，保留原坐标。湖桥映灯的选孔、播放进度、夜色和机位均不写入。遇到未知版本时拒绝覆盖。
 
 **玉泉**　[save.ts](../../game/areas/yuquan/src/save.ts) 对两个 `localStorage` 键分别处理。读入时先建立默认值，再逐字段校验，旧档缺字段时保留默认值。未知字段如早期的 `units` 会被忽略。个人存点写入原记录簿的可选字段 `pin`，只接受校区范围内的水平坐标和有限朝向。实际返回时重新检查落脚点，不保存车辆和高度。
 

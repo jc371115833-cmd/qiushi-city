@@ -61,9 +61,9 @@ export class Game{
     grounded:true,braking:false,boosting:false,sliding:false,
   }
   riding=-1
-  rolled=0
   steer=0
-  bikes=rentals.map((p,index)=>({...p,yaw:0,kind:personalKind(index)}))
+  bikes=rentals.map((p,index)=>({...p,yaw:0,kind:personalKind(index),rolled:0,phase:0}))
+  get rolled(){return this.bikes[this.riding]?.rolled??0}
   get rideKind(){return this.bikes[this.riding]?.kind}
   room?:Building
   lower=false
@@ -108,8 +108,9 @@ export class Game{
       position:()=>({x:this.x,y:this.height,z:this.z}),
       people:()=>this.classmates.visible,clear,
       onStrike:()=>this.patrol?.strike(),
-      react:(p,kind,from)=>{
+      react:(p,kind,from,returningPaper)=>{
         if(!p.react(kind,from))return false
+        if(returningPaper)return true
         notify(kind==='wave'?'同学也向你挥了挥手':kind==='kick'?'飞踢命中':'挥拳命中')
         return true
       },
@@ -261,7 +262,7 @@ export class Game{
     this.room=this.exit=this.goal=this.lens=this.tour=this.film=this.voyage=undefined
     this.lower=false
     this.x=p.x;this.z=p.z;this.yaw=this.facing=p.view
-    const pitch:Record<string,number>={clock:-.256,library:-.38,chapel:-.22,main:-.085,villa:-.22,
+    const pitch:Record<string,number>={clock:-.272,library:-.38,chapel:-.22,main:-.085,villa:-.22,
       dorm:-.255,west:-.135,science:-.237,seminar:-.18,zeng:-.258,green:-.176,grey:-.167,white:-.288,lower:-.23,gym:-.116,market:-.18,visitor:-.095,
       east:-.142,north:-.198,bridge:.045,river:.12,gate:-.105,court:-.07,back:-.04,sweetgum:-.48,camphor:-.335,press:.035,promptbook:0,bookcart:-.305}
     this.pitch=pitch[id]??.02;this.firstPerson=false
@@ -438,14 +439,17 @@ export class Game{
     }
     if(this.onBike){
       const travelled=dist(start,this)
-      this.rolled+=travelled*Math.sign(this.speed)
-      Object.assign(this.bikes[this.riding],{x:this.x,z:this.z,yaw:this.facing})
+      const vehicle=this.bikes[this.riding]
+      vehicle.rolled+=travelled*Math.sign(this.speed)
+      Object.assign(vehicle,{x:this.x,z:this.z,yaw:this.facing})
       if(travelled<Math.hypot(dx,dz)*.6){
         this.patrol?.report(this.speed)
         parkPersonal(this.cycle)
         this.cycle.heldJump=brake
         this.speed=this.steer=0
       }
+      // Keep the parked crank on this rental, even after riding another one.
+      if(vehicle.kind==='bike')vehicle.phase=(vehicle.phase+(this.cycle.cadence??0)*dt)%(Math.PI*2)
     }else{
       const stride=clipStride(this.vx,this.vz,this.x-start.x,this.z-start.z,dt)
       this.vx=stride.vx;this.vz=stride.vz

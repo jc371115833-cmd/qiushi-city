@@ -1,4 +1,5 @@
-import {keyLabel} from '../../engine/controls'
+import {keyAction,keyLabel,skipShortcut} from '../../engine/controls'
+import {gameKey} from '../../platform/gameKeys'
 import {anchorNames,lastArea} from '../../gameplay/travel'
 import {campusInfo,campusName} from '../../gameplay/campuses'
 import {enableStats} from '../../platform/analytics'
@@ -185,7 +186,7 @@ export function openHomeSheet(label:string,language?:Pick<HomeLanguage,'tr'>){
   return panel
 }
 
-export function chooseAnchor(area:string,go:(anchor:string,landscape:boolean)=>void){
+export function chooseAnchor(area:string,go:(anchor:string,landscape:boolean)=>void,edit:()=>void){
   const panel=openHomeSheet('选择起点')
   const wide=document.createElement('input')
   wide.type='checkbox'
@@ -195,6 +196,20 @@ export function chooseAnchor(area:string,go:(anchor:string,landscape:boolean)=>v
     label.append(wide,'横屏游玩')
     panel.append(label)
   }
+  const character=document.createElement('button')
+  character.id='startCharacter'
+  character.setAttribute('aria-haspopup','dialog')
+  character.setAttribute('aria-keyshortcuts',keyLabel('character'))
+  character.innerHTML=icon('person',18)
+  character.append('角色与穿搭')
+  character.onclick=edit
+  panel.append(character)
+  panel.addEventListener('keydown',event=>{
+    if(skipShortcut(event)||keyAction(gameKey(event))!=='character')return
+    event.preventDefault()
+    event.stopPropagation()
+    if(!event.repeat)edit()
+  })
   for(const [key,label] of Object.entries(anchorNames(area))){
     const button=document.createElement('button')
     button.dataset.homePoint=key

@@ -186,7 +186,8 @@ test('新版手记的巡桥、古树、校刊进度能在任务板预览，不�
   for(const [id,done] of [['survey',3],['grove',2],['paper',1]] as const){
     const detail=activities(game,id).detail
     assert.equal(detail.steps.filter(step=>step.complete).length,done)
-    assert.equal(detail.actions[0].id,id)
+    assert.equal(detail.actions[0].action,id)
+    assert.equal(detail.actions[0].id,id==='paper'?'readGazette':id)
     assert.ok(taskBoard(activities(game,id)).includes('data-task-pick="'+id+'"'))
   }
   assert.match(activities(game,'paper').detail.item.subtitle,/在编/)

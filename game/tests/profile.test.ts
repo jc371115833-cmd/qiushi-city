@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {looks,faces} from '../engine/avatar/wardrobe.js'
 import {hasWardrobe,openProfile,usesDuo,portraitDraft,PROFILE_KEY} from '../gameplay/profile'
-import {outfitDraft} from '../gameplay/explorer.js'
 import {animeTemplate,hazumiTemplate,naturalTemplate,preset,profileKey} from '../platform/identity'
 
 function memory(slots:Record<string,unknown>={}){
@@ -333,6 +332,25 @@ test('deleted, malformed and newer archives are not overwritten by a stale page'
     const page=store.open('xixi')
     assert.equal(page.visit(),'changed')
     assert.equal(store.get(PROFILE_KEY),raw)
+  }
+})
+
+test('主档修订号到达上界时保留原角色和成绩，不能写出旧页面无法读取的新档',()=>{
+  for(const revision of [Number.MAX_SAFE_INTEGER-1,Number.MAX_SAFE_INTEGER]){
+    const store=memory()
+    const home=store.open()
+    assert.equal(home.sculpt({...hazumiTemplate(),name:'阿澄'},4),'ok')
+    assert.equal(home.visit(),'ok')
+    const original=JSON.stringify({...home.state,revision})
+    store.data.set(PROFILE_KEY,original)
+    const away=store.open('yiwu')
+    assert.equal(away.portrait?.name,'阿澄')
+    assert.equal(away.visit(),'changed')
+    assert.equal(store.get(PROFILE_KEY),original)
+    const restored=store.open('xixi')
+    assert.equal(restored.state.revision,revision)
+    assert.deepEqual(restored.state.journey.visited,['yuquan'])
+    assert.deepEqual(restored.portrait,home.portrait)
   }
 })
 
@@ -680,27 +698,25 @@ test('首次迁移读旧大厅的有效天气，已有共用设置时不重复�
   }
 })
 
-test('起点试穿不串用其他窗口刚换的脸，重选后可保存',()=>{
+test('共享试穿不串用其他窗口刚换的脸，重选后可保存',()=>{
   const store=memory()
   const one=store.open('yiwu'),two=store.open('zhijiang')
-  const draft=outfitDraft(one)
-  assert.equal(draft.edited(one.look,one.face),false)
-  assert.equal(draft.edited(4,one.face),true)
+  const draft=one.state
   assert.equal(two.choose(5,2),'ok')
   assert.equal(one.refresh(),'ok')
-  assert.equal(draft.submit(4,0),'changed')
+  assert.equal(one.choose(4,0,draft),'changed')
   assert.deepEqual([store.open().look,store.open().face],[5,2])
-  assert.equal(outfitDraft(one).submit(4,one.face),'ok')
+  assert.equal(one.choose(4,one.face,one.state),'ok')
   assert.deepEqual([store.open().look,store.open().face],[4,2])
 })
 
 test('其他标签页只改天气时，已打开的试穿仍能保存',()=>{
   const store=memory()
   const one=store.open('zhoushan'),two=store.open('yuquan')
-  const draft=outfitDraft(one)
+  const draft=one.state
   assert.equal(two.update({weather:'rain'}),'ok')
   assert.equal(one.refresh(),'ok')
-  assert.equal(draft.submit(1,2),'ok')
+  assert.equal(one.choose(1,2,draft),'ok')
   const next=store.open()
   assert.deepEqual([next.look,next.face,next.state.weather],[1,2,'rain'])
 })

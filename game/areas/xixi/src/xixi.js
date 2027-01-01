@@ -1,23 +1,25 @@
 import * as T from 'three'
 import { courtFor } from '../../../gameplay/roaming/court.js'
-import { local, random, siteFrame as frame } from '../../../engine/scene/kit.js'
+import { random, siteFrame as frame } from '../../../engine/scene/kit.js'
 import { century, centuryDeck, centuryGarden } from './century.js'
+import { southGate, southDeck, southGarden } from './southGate.js'
+import { libraryDecks, libraryGarden, southLibrary } from './library.js'
 import data from './xixi.json' with { type: 'json' }
 
 // X points east and Z south. Court, ball and spawn share the same frame.
 const { PI } = Math
 const court = courtFor(data.sports.find((p) => p.kind === 'basketball'))
 const stops = [
-  ['西溪南门', 47.4, 380.5, 0.144, undefined, -0.055, 'south'],
+  ['西溪南门', 47.4, 380.5, -0.135, undefined, -0.055, 'south'],
   ['世纪之光', 41, 311, 0.108, undefined, 0.097, 'century'],
   ['田家炳书院', 92, 186, 1.26, undefined, 0.14, 'academy'],
-  ['图书馆南楼', 34, 151, 0.091, undefined, 0.268, 'library'],
+  ['图书馆南楼', 34, 151, -0.169, undefined, 0.232, 'library'],
   ['教学主楼', 100, 137, 0.835, undefined, 0.23, 'main'],
   ['西二教学楼', 3, 296, -1.3, undefined, 0.136, 'west'],
   ['田径运动场', -87, -120, -1.83, undefined, -0.12, 'track'],
   ['北园', -319, -248, -0.03, undefined, -0.06, 'north'],
   ['北园篮球场', ...court.start, undefined, -0.095, 'basketball'],
-  ['图书馆北楼', 7, -12, 2.694, undefined, 0.228, 'stacks'],
+  ['图书馆北楼', 7, -12, 2.47887, undefined, 0.228, 'stacks'],
 ]
 
 const clearings = [
@@ -44,109 +46,20 @@ const granite = 0xb99c89,
   ink = 0x31373c,
   umber = 0x754442
 
-// 2019 entrance photograph, looking north from Tianmushan Road.
-// https://commons.wikimedia.org/wiki/File:201907_Gate_of_ZJU_Xixi_Campus.jpg
-function southGate(kit, plant) {
-  const { point, block, pole, text, solid } = frame(kit, 45, 369, 0.059)
-  // Granite paving broken into staggered, subtly varied slabs.
-  block(0, 0.005, 2.06, 41.5, 0.078, 29.9, 0x776f69, undefined, false)
-  const rand = random(1997)
-  for (let j = -12; j <= 16; j++) {
-    for (let i = -10; i <= 10; i++) {
-      const end = j % 2 && i === 10
-      const tone = [0xc8b9aa, 0xd2c4b9, 0xd9cdc1, 0xcec0b4][Math.floor(rand() * 4)]
-      block(
-        i * 1.97 + (j % 2 ? (end ? 0.49 : 0.985) : 0),
-        0.025,
-        j * 1.03,
-        end ? 0.964 : 1.949,
-        0.06,
-        1.012,
-        kit.stone,
-        tone,
-        false,
-      )
-    }
-  }
-  block(0, 1.61, 0, 12.45, 3.2, 0.79, 0x5f504b)
-  for (let i = -4; i <= 4; i++)
-    block(1.38 * i, 1.63, 0, 1.372, 3.22, 0.84, kit.stone, i % 2 ? 0x987163 : 0x997365)
-  block(0, 3.255, 0, 12.5, 0.055, 0.89, granite)
-  text('浙江大学', 0, 1.952, 0.45, 9.74, 2.03)
-  text('求是创新', 0, 1.72, -0.45, 6.4, 1.4, 'gold', true)
-  block(0, 0.13, 1.17, 12.1, 0.23, 1.45, 0xc6b4a0)
-  solid(0, 0.74, 12.45, 2.35, 3.26)
-  for (let i = -29; i <= 29; i++) {
-    plant(...point(i * 0.197, 0.98), 0.58, 0.36, 'green')
-    for (let j = 0; j < 3; j++) {
-      const u = i * 0.2 + rand() * 0.083,
-        v = 1.33 + j * 0.203
-      plant(...point(u, v), 0.421 - j * 0.038, 0.183, 'green')
-      for (let k = 0; k < 3; k++)
-        plant(
-          ...point(u + rand() * 0.17 - 0.085, v + rand() * 0.132),
-          0.534 - j * 0.043 + rand() * 0.052,
-          0.063,
-          j < 2 ? 'red' : 'amber',
-        )
-    }
-  }
-  // Globe lamps along the tree-lined path, set back from the vehicle loop.
-  const opal = new T.MeshPhongMaterial({ color: 0xfff7e4, emissive: 0x725530, shininess: 72 })
-  for (const s of sides) {
-    for (const v of [-22, -36, -50, -63]) {
-      const u = 7.35 * s
-      pole(u, 2.54, v, 0.076, 0.106, 5.04, ink)
-      pole(u, 0.42, v, 0.143, 0.261, 0.84, ink)
-      block(u, 4.52, v, 1.41, 0.09, 0.09, ink)
-      solid(u, v, 0.31, 0.31, 5.5)
-      for (const arm of [-1, 0, 1]) {
-        const tip = u + arm * 0.65,
-          y = arm ? 4.82 : 5.32
-        const [x, z] = point(tip, v)
-        pole(tip, y - 0.16, v, 0.16, 0.045, 0.24, ink)
-        kit.grouped(new T.SphereGeometry(0.227, 10, 8).translate(x, y + 0.086, z), opal)
-      }
-    }
-    pole(4.63 * s, 0.94, 0.9, 0.265, 0.158, 0.48, trim)
-    plant(...point(4.63 * s, 0.9), 1.25, 0.31, 'green')
-    const u = 15.5 * s
-    solid(u, -1, 5.6, 5.9, 5.4)
-    block(u, 1.6, -1, 5.58, 3.2, 5.9, kit.glass)
-    block(u, 0.48, -1, 5.65, 0.93, 5.92, kit.stone, granite)
-    block(u, 3.5, -1, 8.9, 0.32, 8.4, ink)
-    for (let i = -4; i <= 4; i++) block(u + i, 4.18, -1, 0.992, 1.24, 8.56, kit.stone, 0xe2d2bf)
-    for (const n of sides) {
-      block(u + n * 2.76, 2.8, 1.8, 0.48, 5.6, 0.46, kit.stone, 0xb49d89)
-      for (let i = -2; i <= 2; i++) {
-        block(u + n * 2.81, 2.2, i - 1, 0.076, 2.5, 0.07, ink)
-        block(u + i, 2.2, n * 2.97 - 1, 0.065, 2.5, 0.08, ink)
-      }
-      block(u, 2.68, n * 2.97 - 1, 5.6, 0.081, 0.085, ink)
-    }
-    block(u, 1.58, 2.04, 1.37, 2.98, 0.13, ink)
-    block(u, 1.68, 2.13, 1.23, 2.66, 0.07, kit.glass)
-    text(s < 0 ? '天目山路148号' : '西溪校区', u, 4.18, 3.31, s < 0 ? 5.72 : 4.02, 0.77, 'white')
-    for (let k = -6; k <= 6; k++)
-      block(9.11 * s + k * 0.35, 0.064, 3.1, 0.34, 0.067, 0.41, k % 2 ? 0xe5b43f : ink)
-  }
-}
-
 function academicBuildings(kit, plant) {
   // Local façade facing +Z, with independent rear windows and roof edges.
   function wing(x, z, w, d, rot, floors, style) {
     const { block, solid } = frame(kit, x, z, rot)
     const old = style === 'west',
-      library = style === 'library',
       tower = style === 'tower'
     const h = 3.78 * floors + 0.65
-    const face = old ? 0xf3d18c : library ? new T.Color(1.45, 1.56, 1.63) : tower ? 0xb0bec3 : 0xead8bb
+    const face = old ? 0xf3d18c : tower ? 0xb0bec3 : 0xead8bb
     block(0, h / 2, 0, w, h, d, kit.stone, face)
     block(0, 0.41, 0, w + 0.17, 0.82, d + 0.17, 0x787875)
     solid(0, 0, w, d, h)
     if (old) block(0, 2.38, 0, w + 0.05, 3.11, d + 0.05, umber)
     for (const s of sides) {
-      const n = Math.max(2, Math.floor(w / (library ? 3.18 : 3.87)))
+      const n = Math.max(2, Math.floor(w / 3.87))
       const spacing = (w - 1) / n
       for (let i = 0; i < n; i++) {
         const u = spacing * (i - (n - 1) / 2)
@@ -168,7 +81,7 @@ function academicBuildings(kit, plant) {
       }
     }
     block(0, h + 0.05, 0, w + 1.56, 0.41, d + 1.56, trim)
-    if (library || old) kit.roof(x, h + 0.54, z, w + 1.86, d + 1.86, 1.95, rot)
+    if (old) kit.roof(x, h + 0.54, z, w + 1.86, d + 1.86, 1.95, rot)
     else {
       block(0, h + 0.32, 0, w + 1.2, 0.14, d + 1.2, ink)
       block(0, h + 1.35, -d * 0.17, w * 0.31, 2.25, d * 0.39, 0xc5c4bd)
@@ -182,9 +95,8 @@ function academicBuildings(kit, plant) {
 
   function portico(x, z, rot, label, w, height, style) {
     const { block, pole, solid, text, point } = frame(kit, x, z, rot)
-    const lib = style === 'library'
     block(0, height, 1.96, w, 0.66, 4.3, trim)
-    block(0, height + 0.41, 1.96, w + 0.39, 0.22, 4.56, lib ? ink : granite)
+    block(0, height + 0.41, 1.96, w + 0.39, 0.22, 4.56, granite)
     for (let i = 0; i < 6; i++)
       block(0, 0.135 + i * 0.12, 3.05 - i * 0.23, w - 0.7, 0.2, 6.08 - i * 0.46, kit.stone)
     for (const j of [-3, -1, 1, 3]) {
@@ -199,29 +111,15 @@ function academicBuildings(kit, plant) {
     }
     solid(0, 3, w, 6.12, height + 0.4)
     block(0, height - 0.34, 4.17, 5.87, 1.38, 0.28, 0x422d26)
-    text(label, 0, height - 0.34, 4.335, lib ? 3.77 : 5.38, 1.16)
+    text(label, 0, height - 0.34, 4.335, 5.38, 1.16)
     for (const s of sides) {
       const u = s * (w / 2 + 1.62)
       block(u, 0.49, 2.15, 3.18, 0.94, 4.23, kit.stone)
       solid(u, 2.15, 3.18, 4.23, 1.4)
       for (let i = 0; i < 15; i++)
-        plant(...point(u + ((i % 3) - 1), 0.52 + Math.floor(i / 3) * 0.79), 1.23, 0.74, 'green')
+        plant(...point(u + ((i % 3) - 1), 0.52 + Math.floor(i / 3) * 0.79), 1.23, 0.74)
     }
   }
-
-  // Separate the two low wings from the nine-storey axial book tower.
-  const r = 0.063758
-  for (const s of sides) {
-    wing(...local(26.53, 82.32, r, 23 * s + 1, -2.2), 27.7, 15.8, r, 6, 'library')
-    wing(...local(26.53, 82.32, r, 43.7 * s, -0.4), 15.7, 20.5, r, 6, 'library')
-  }
-  wing(28, 82, 21.6, 24.5, r, 9, 'library')
-  const top = frame(kit, 28, 82, r)
-  top.block(0, 36.89, 0, 13.1, 4.31, 16.6, kit.stone, new T.Color(1.45, 1.56, 1.63))
-  for (let i = -4; i <= 4; i++) top.block(i * 1.36, 37.03, 8.36, 0.74, 2.47, 0.14, kit.glass)
-  kit.roof(28, 39.4, 82, 16.5, 19, 1.87, r)
-  for (const i of [-3, -1, 1, 3]) top.block(i * 2.11, 20.21, 12.52, 0.52, 28.4, 0.59, 0xefefeb)
-  portico(...top.point(0, 12.23), r, '图书馆', 17.1, 5.88, 'library')
 
   // West II: ochre render above a red plinth, projecting round-column porch.
   const west = 0.05059
@@ -248,19 +146,16 @@ function academicBuildings(kit, plant) {
 function build(kit, scene) {
   const rand = random(19970503)
   const leaves = {}
-  const palette = {
-    green: [0x36552a, 0x596f32, 0x2f532c],
-    red: [0x9f2236, 0xd53546, 0xb12a36],
-    amber: [0xffbb43, 0xf2862d, 0xffebae],
-  }
-  function plant(x, z, y, r, color) {
-    const c = palette[color][Math.floor(rand() * 3)]
+  const palette = [0x36552a, 0x596f32, 0x2f532c]
+  function plant(x, z, y, r) {
+    const c = palette[Math.floor(rand() * palette.length)]
     const mat = (leaves[c] ??= new T.MeshLambertMaterial({ color: c, flatShading: true }))
     const g = new T.IcosahedronGeometry(r, 0).rotateY(rand() * PI)
     kit.grouped(g.scale(1, 0.73 + rand() * 0.26, 1).translate(x, y, z), mat)
   }
-  southGate(kit, plant)
+  southGate(kit, scene, stops)
   century(kit, scene)
+  southLibrary(kit, scene, plant)
   academicBuildings(kit, plant)
 }
 
@@ -274,14 +169,18 @@ export const xixi = {
     stonework: 0xdfccb0,
     libraryPlate: 0x244b51,
   },
-  garden: { seed: 409, attempts: 1700, autumn: 0.17, landmarkTrees: centuryGarden },
+  garden: {
+    seed: 409, attempts: 1700, autumn: 0.17,
+    landmarkTrees(garden, tree) {
+      centuryGarden(garden, tree)
+      southGarden(garden, tree)
+      libraryGarden(garden, tree)
+    },
+  },
   name: '西溪校区',
   data,
   stops,
   build,
   clearings,
-  decks: [
-    centuryDeck,
-    { center: local(45, 369, 0.059, 0, 2.06), w: 41.5, d: 29.9, y: 0.055, angle: 0.059 },
-  ],
+  decks: [centuryDeck, southDeck, ...libraryDecks],
 }

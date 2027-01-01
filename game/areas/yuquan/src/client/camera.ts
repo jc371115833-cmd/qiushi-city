@@ -1,11 +1,11 @@
-import {driverEye,driverFov,driverPitch,bodyRoll} from './driverView'
+import {driverEye,driverFov,driverPitch,bodyRoll,isCycle} from './driverView'
 import type {Ride} from '../state'
 import {seventh,towerTop} from '../world/buildings/hillHalls'
 import {swimShot} from './swimCamera'
 import {courseCamera} from '../activities/sports/downhill'
 import {padY,abovePad} from '../world/grades'
 import * as T from 'three'
-import {lensMm,lensAngle,changeLens,photoTurnRate} from '../../../../engine/camera/lens'
+import {lensMm,lensAngle,changeLens,photoTurnRate,portraitFov,type PortraitSubject} from '../../../../engine/camera/lens'
 import {grade,groundY} from '../world/relief'
 import {Game} from '../game'
 import {type City} from '../art/city'
@@ -62,21 +62,22 @@ export class CameraRig{
   private smoothFollow=new T.Vector3()
   private distance=5
   private restore={yaw:0,pitch:.16}
-  private beforeSelfie?:{yaw:number,pitch:number}
+  private beforeSelfie?:{yaw:number,pitch:number,zoomed:boolean}
   get selfie(){return !!this.beforeSelfie}
   private rcLens=new RCLens()
   constructor(public city:City,public game:Game){}
   startSelfie(){
     if(this.selfie||this.photo)return
-    this.beforeSelfie={yaw:this.yaw,pitch:this.pitch}
+    this.beforeSelfie={yaw:this.yaw,pitch:this.pitch,zoomed:false}
     this.yaw=wrap(this.game.p.yaw+PI+.14)
     this.pitch=.055
-    this.photoFov=41
-    this.photoZoom=.294
+    this.photoFov=portraitFov(1.36,this.city.camera.aspect)
+    this.photoZoom=1.36/5.61
     this.initial=true
   }
   endSelfie(){
     const before=this.beforeSelfie
+    if(before&&this.game.interaction.action?.posing)this.game.interaction.cancel()
     if(before)this.snap(before.yaw,before.pitch)
   }
   snap(yaw:number,pitch=.165){
@@ -93,7 +94,10 @@ export class CameraRig{
   scroll(delta:number){
     if(!delta)return
     const f=Math.sign(delta)
-    if(this.selfie)this.photoFov=clamp(this.photoFov+f*4,24,68)
+    if(this.beforeSelfie){
+      this.beforeSelfie.zoomed=true
+      this.photoFov=clamp(this.photoFov+f*4,18,90)
+    }
     else if(this.photo)this.photoFov=changeLens(this.photoFov,this.city.camera.aspect,f,this.game.longLens)
     else this.zoom=clamp(this.zoom+f*.109,.64,1.77)
   }
@@ -168,7 +172,10 @@ export class CameraRig{
     c.updateProjectionMatrix();c.updateMatrixWorld(true)
     this.initial=true
   }
-  update(dt:number,lookBack=false,selfieHeight=1.47){
+  update(dt:number,lookBack=false,subject?:PortraitSubject&{height:number}){
+    // Standard hairstyles reach about 1.8 m. Leave a little sky above the
+    // hairline on landscape phones. Guests supply their own measured eyes.
+    const selfieHeight=subject?.height??1.515
     const {camera,world}=this.city,p=this.game.p,photo=this.photo||this.selfie
     this.seated=false
     if(this.game.rc.open){
@@ -224,7 +231,8 @@ export class CameraRig{
       const shake=this.game.options.shake?min(.062,this.shake):0
       if(shake)camera.position.y+=shake*(Math.random()-.5)
       this.shake=ease(this.shake,0,9,dt)
-      const roll=rear?0:-clamp(bodyRoll(p)*.343,-.127,.127)
+      // The rider's eye follows the lean, but the horizon stays level.
+      const roll=rear||isCycle(ride.kind)?0:-clamp(bodyRoll(p)*.343,-.127,.127)
       camera.rotation.set(lookBack?-.061:-this.pitch,lookBack?-p.yaw-PI:-this.yaw,roll,'YXZ')
       const lens=driverFov(ride.kind,camera.aspect,speed,p.boosting)
       camera.fov=fresh?lens:ease(camera.fov,lens,6.1,dt)
@@ -337,10 +345,14 @@ export class CameraRig{
     if(this.initial||safe<this.distance||photo)this.distance=safe
     else this.distance=ease(this.distance,safe,8.6,dt)
     const d=this.distance
+    // Direct travel can reveal a mini after the first selfie frame. Let the
+    // subject and the safe camera arm settle until the player zooms manually.
+    if(this.beforeSelfie&&!this.beforeSelfie.zoomed)
+      this.photoFov=portraitFov(d,camera.aspect,subject)
     const shake=!photo&&this.game.options.shake?this.shake:0
     const arm=first?0:d
     camera.position.set(origin.x-arm*fx+(Math.random()-.5)*shake, max(.33,origin.y-arm*fy+(Math.random()-.5)*shake),origin.z-arm*fz)
-    const roll=photo?0:(p.gliding?p.lean*.17:ride?p.steer*.027*clamp(speed/16):0)
+    const roll=photo?0:(p.gliding?p.lean*.17:ride&&!isCycle(ride.kind)?p.steer*.027*clamp(speed/16):0)
     camera.rotation.set(-pitch,-yaw,roll,'YXZ')
     this.shake=ease(this.shake,0,8,dt)
     const fov=photo?this.photoFov:first?(dining?camera.aspect<.9?93:83:78):(ride?65:basin>=0?basin?52:39:dining?camera.aspect<.9?65:52:61.5)+(p.boosting?descent?(descent.heat>.25?7:3):8:0)+clamp(speed/29)*6+(camera.aspect<.9?6:0)

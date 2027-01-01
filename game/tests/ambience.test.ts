@@ -3,6 +3,7 @@ import test from 'node:test'
 import { GameLoop } from '../engine/timing'
 import { openProfile } from '../gameplay/profile'
 import { ambienceMix, createAmbience } from '../platform/ambience'
+import { paperSignal, vehicleSignal } from '../platform/signals'
 import { createPlay } from '../ui/session/play'
 
 test('rain, shelter and paused levels preserve the Yuquan mix', () => {
@@ -49,6 +50,42 @@ test('audio is optional when the browser refuses context creation', () => {
   for (let i = 0; i < 3; i++) audio.update(true, {volume: 1, weather: 'rain'})
   assert.equal(attempts, 1)
   audio.close()
+})
+
+test('纸飞机和车铃音效被拒时不打断玩法，失败或播放结束后断开所有节点', () => {
+  let blocked = true, buffers = 0, connected = 0
+  const fail = () => { throw new DOMException('denied', 'NotSupportedError') }
+  const unavailable = {context: {createBuffer: fail, createOscillator: fail}} as unknown as AudioNode
+  paperSignal('out', 1, unavailable)
+  vehicleSignal(true, 1, unavailable)
+  const ended: (() => void)[] = []
+  const node = () => ({
+    connect() { connected++ }, disconnect() { connected-- },
+    onended() {}, stop() {},
+    start() { if (blocked) fail(); ended.push(this.onended) },
+  })
+  const param = {setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}}
+  const output = {context: {
+    currentTime: 0, sampleRate: 48000,
+    createBuffer() { buffers++; return {getChannelData: () => new Float32Array(8)} },
+    createBufferSource: node,
+    createOscillator: () => ({...node(), frequency: param}),
+    createBiquadFilter: () => ({...node(), frequency: param}),
+    createGain: () => ({...node(), gain: param}),
+  }} as unknown as AudioNode
+  paperSignal('ready', 0, output)
+  assert.equal(buffers, 0)
+  paperSignal('ready', 1, output)
+  vehicleSignal(false, 1, output)
+  assert.equal(connected, 0)
+  blocked = false
+  paperSignal('caught', 1, output)
+  vehicleSignal(true, 1, output)
+  assert.equal(buffers, 1)
+  assert.equal(ended.length, 4)
+  assert.equal(connected, 9)
+  for (const finish of ended) finish()
+  assert.equal(connected, 0)
 })
 
 test('session follows activity and visibility without analytics or extra page listeners', () => {

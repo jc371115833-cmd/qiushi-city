@@ -83,6 +83,7 @@
 #album button:hover{border-color:var(--qs-mint)}
 #album [data-act=savePicture]{background:var(--qs-yellow);color:var(--qs-ink);border-color:transparent}
 #album [data-act=savePicture]:hover{background:#ffe57d}
+#album [data-share-card]:disabled{opacity:.62}
 @media (prefers-reduced-motion:no-preference){
   #album .photo-print{animation:photo-review .2s ease-out}
   @keyframes photo-review{from{opacity:.25;transform:translateY(8px)}}
@@ -103,12 +104,19 @@
 @container (max-width:770px){
   #photo .lens-info span{display:none}
   #photo-target{max-width:calc(100cqw - 302px)}
+  #album .photo-actions:has([data-share-card]){gap:6px}
+  #album .photo-actions:has([data-share-card]) button{padding-inline:8px}
+}
+@container (max-width:590px){
+  #album .photo-actions:has([data-share-card]) button svg{display:none}
 }
 @container (max-width:490px){
   #photo-target{top:calc(var(--safe-t) + 50px);max-width:92cqw}
   #photo .viewfinder{--frame-top:max(20cqh,110px);bottom:max(19%,82px)}
   #album .photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
   #album img{max-height:calc(100cqh - var(--safe-t) - var(--safe-b) - 136px)}
+  #album .photo-actions:has(>button:nth-child(5)) button:first-child{grid-column:1/-1}
+  #album .photo-print:has(.photo-actions>button:nth-child(5)) img{max-height:calc(100cqh - var(--safe-t) - var(--safe-b) - 182px)}
 }
 @container (max-height:400px){
   #photo .viewfinder{--frame-top:18cqh;bottom:25%}

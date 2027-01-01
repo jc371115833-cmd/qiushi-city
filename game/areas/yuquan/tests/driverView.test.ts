@@ -47,6 +47,26 @@ test('步行人像保留构图，退出后恢复第一人称且不误记春樱�
     assert.equal(rig.hideHero(),true)
   }
 })
+test('直达时先打开人像，稍后载入的 Q 版重新取景并保留玩家手动变焦',()=>{
+  const {camera,rig}=inside()
+  camera.aspect=16/9
+  rig.startSelfie()
+  rig.update(0)
+  const standard=camera.fov
+  const mini={height:.96,mini:true}
+  rig.update(0,false,mini)
+  assert.ok(camera.fov>standard*1.3)
+  const fov=camera.fov
+  rig.scroll(-1)
+  rig.update(0,false,mini)
+  assert.ok(camera.fov<fov)
+  const chosen=camera.fov
+  rig.openPhoto()
+  rig.update(0,false,mini)
+  assert.equal(camera.fov,chosen)
+  rig.closePhoto()
+  rig.endSelfie()
+})
 test('the opening scooter camera clears the report cedar and eases back to full distance on departure',()=>{
   for(const aspect of [390/844,844/390,1440/850]){
     const {g,camera,rig}=inside()
@@ -104,6 +124,22 @@ test('steering follows the bend and keeps manual gaze in vehicle coordinates',()
   g.toggleRide();rig.update(1/60);assert.ok(!rig.seated)
   assert.ok(Math.abs(camera.rotation.x)<.095)
 })
+
+test('单车和小电驴转弯时人车侧倾，第一人称和跟随视野保持水平',()=>{
+  for(const kind of ['bike','scooter'] as const){
+    const {rig,g,camera}=inside()
+    g.summon(kind,true)
+    for(const mode of [2,0] as const){
+      g.cameraMode=mode
+      for(let i=0;i<20;i++){
+        g.tick(1/60,{...neutral(),x:1,forward:1})
+        rig.update(1/60)
+      }
+      assert.ok(g.p.lean>.02)
+      assert.ok(Math.abs(new T.Vector3(1,0,0).applyQuaternion(camera.quaternion).y)<1e-6)
+    }
+  }
+})
 test('right steering turns the fork or the top of the wheel toward the driver’s right',()=>{
   for(const k of rideOrder){
     if(k==='board')continue
@@ -118,6 +154,38 @@ test('right steering turns the fork or the top of the wheel toward the driver’
     assert.ok(front.applyQuaternion(axis.quaternion).x>0,k)
     assert.ok(Math.abs(axis.rotation.z)<PI)
   }
+})
+
+test('玉泉单车沿用七校踏频，滑行与倒车只转车轮，刹车及下车复位',()=>{
+  const {g}=inside(),v=createVehicle('bike'),dt=1/60
+  g.summon('bike',true)
+  const crank=v.root.getObjectByName('crank')!,axle=v.root.getObjectByName('axle')!
+  const pedals=v.root.getObjectsByProperty('name','pedal')
+  let time=0
+  function ride(frames:number,forward:number,brake=false){
+    for(let i=0;i<frames;i++){
+      g.tick(dt,{...neutral(),forward,brake})
+      const p=g.p
+      v.update(time+=dt,p.speed,p.steer,p.braking,false,false,0,p.cadence??0)
+      assert.equal(v.pedalAngle,crank.rotation.x)
+      for(const pedal of pedals)assert.equal(pedal.rotation.x+v.pedalAngle,0)
+    }
+  }
+  ride(47,1)
+  assert.ok(v.pedalAngle>0)
+  ride(18,0)
+  const coast=v.pedalAngle,wheel=axle.rotation.x
+  ride(30,0)
+  assert.equal(v.pedalAngle,coast)
+  assert.notEqual(axle.rotation.x,wheel)
+  ride(45,1,true)
+  assert.equal(g.p.speed,0)
+  ride(40,-1)
+  assert.ok(g.p.speed<0)
+  assert.equal(v.pedalAngle,coast)
+  g.toggleRide()
+  assert.ok(!g.p.ride)
+  assert.equal(g.p.cadence,0)
 })
 
 test('the two wipers follow the same stroke as the glass and return to their bases when dry',()=>{

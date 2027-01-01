@@ -1,9 +1,64 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {byId,dist,ground,passable,terrace,track} from '../src/campus'
+import {byId,clock,clockDial,clockPlaque,clockTree,dist,ground,lawnBed,lawnSign,obstructsCamera,passable,portal,terrace,track} from '../src/campus'
+import {readBookmark} from '../src/journal'
+import {subjects} from '../src/photography'
+import {clear,route} from '../src/route'
 import {ovalPoint,runnerAt,runners} from '../src/track'
 import {along,bridgeLength,coaches,coachRoof,coachSpacing,crossing,
   heading,piers,railCycle,shipping,spanLength,trainAt} from '../src/river-route'
+
+test('草坪中轴圆坛两侧均可绕行，步行和骑行能从北侧穿过同怀堂',()=>{
+  const {x,z,r,path}=lawnBed
+  assert.ok(!passable(x,z)&&!obstructsCamera(x,z))
+  assert.ok(!passable(clockTree.x,clockTree.z)&&obstructsCamera(clockTree.x,clockTree.z))
+  for(const bike of [true,false]){
+    const from=byId('main'),to=byId('clock')
+    assert.ok(!clear(from,to,bike))
+    const line=route(from,to,bike)
+    assert.ok(line.length>2)
+    for(let i=1;i<line.length;i++)assert.ok(clear(line[i-1],line[i],bike))
+    for(let i=0;i<72;i++){
+      const angle=i*Math.PI/36,c=Math.cos(angle),s=Math.sin(angle)
+      assert.ok(passable(x+c*path,z+s*path,.57,bike))
+      assert.ok(!passable(x+c*r,z+s*r))
+    }
+    for(const side of [-1,1]){
+      const u=clock.x+side*(portal.half-.6)
+      assert.ok(clear({x:u,z:119},{x:u,z:135},bike))
+      assert.ok(!obstructsCamera(u,clock.z))
+      assert.ok(obstructsCamera(clock.x+side*portal.half,clock.z))
+    }
+  }
+})
+
+test('旧草坪、树位和原拱门边缘的个人存点只迁移落脚位置，保留朝向和航拍构图',()=>{
+  const pose={yaw:.36,pitch:-.19,view:3 as const,flight:{x:82,z:85,yaw:1.32,pitch:-.84,distance:108}}
+  for(const {x,z} of [lawnBed,clockTree,lawnSign,...[-1,1].map(s=>({x:clock.x+s*2.45,z:clock.z}))]){
+    const old={x,z,...pose},pin=readBookmark(old)!
+    assert.ok(!passable(x,z)&&passable(pin.x,pin.z))
+    assert.ok(dist(pin,old)<=lawnBed.path)
+    assert.deepEqual({...pin,x,z},old)
+    assert.deepEqual(readBookmark(pin),pin)
+  }
+  const keep={x:clock.x,z:clock.z,...pose}
+  assert.deepEqual(readBookmark(keep),keep)
+})
+
+test('钟楼复拍靶点仍在草坪侧表心，低沿视线越过门楼和塔座',()=>{
+  const eye=byId('clock'),dial=subjects.find(s=>s.id==='clock')!
+  assert.equal(dial.x,clock.x)
+  assert.equal(dial.z,clock.z-clockDial.offset)
+  const rise=dial.y-clockDial.radius-ground(eye.x,eye.z)-1.61
+  for(const [offset,height] of [[clock.d/2,17.19],[3.25,19.45]]){
+    const at=1.61+rise*(clock.z-offset-eye.z)/(dial.z-eye.z)
+    assert.ok(at>height)
+  }
+  // The print should show all four characters below the clock.
+  const target=Math.atan2(clockDial.height-1.61,dial.z-eye.z)
+  const base=Math.atan2(clockPlaque.height-clockPlaque.h/2-1.61,clock.z-clock.d/2-clockPlaque.offset-eye.z)
+  assert.ok(target-base<dial.fov*Math.PI/360*.94)
+})
 
 test('六条跑道逐段贴地，过弯、直道衔接和越过终点时朝向连续',()=>{
   for(let lane=1;lane<=6;lane++){

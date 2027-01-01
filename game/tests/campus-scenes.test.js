@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { withScene } from './navigationScene.js'
 import { stopLookup } from '../engine/scene/stops.js'
 import * as zhoushan from '../areas/zhoushan/src/locations.js'
 import * as xixi from '../areas/xixi/src/locations.js'
@@ -60,9 +61,14 @@ function interior(furnish, { library = 'library', dorm = 'dorm4', gallery = 'his
     obstacle(...args) { walls.push(args) },
     poster(_x, _y, _z, w, h, _rot, draw) { draw(brush, 512, 512 * h / w) },
   }
-  for (const kind of ['teaching', 'lab', library, 'student', dorm, 'canteen', gallery]) {
-    for (const side of [-1, 1]) furnish(kit, kind, side)
-  }
+  // Let rooms build texture atlases and meshes just as in the navigation
+  // tests, while still recording every poster and obstacle in creation order.
+  withScene((_scene, renderer) => {
+    const capture = { ...renderer, ...kit }
+    for (const kind of ['teaching', 'lab', library, 'student', dorm, 'canteen', gallery]) {
+      for (const side of [-1, 1]) furnish(capture, kind, side)
+    }
+  })
   return { labels, walls, exhibits }
 }
 

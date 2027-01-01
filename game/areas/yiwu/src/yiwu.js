@@ -156,25 +156,35 @@ district.roads.push([24,-253,-335,-251,409],[26,430,-344,430,225],[22,-390,-345,
   [24,-243,418,307,418],[24,307,418,430,225],[-29,-311,-340,-310,433])
 district.water.push([[-782,-289],[-380,-270],[-330,-138],[-370,29],[-618,28]])
 
+// Keep travel IDs, feet and camera pitch stable. Aim a building stop down
+// the line to the actual sliding doors, including any recessed courtyard.
+function buildingStop(id, x, z, pitch, slug, across = 0) {
+  const b = buildings.find(site => site.id === id)
+  const [doorX, doorZ] = local(b.x, b.z, b.angle, across, b.d / 2 - (b.court?.recess ?? 0))
+  return [b.name, x, z, Math.atan2(doorX - x, z - doorZ), undefined, pitch, slug, b.en]
+}
+
 const court = courtFor(sports[1])
 const stops = [
   ['国际迎新广场', 361, -69, -east, undefined, 0.036, 'welcome', 'Welcome Plaza'],
-  ['国际馆', 339, -69, -east, undefined, 0.089, 'hall', 'International Hall'],
-  ['图书馆', 14, -17, -0.216, undefined, 0.104, 'library', 'Library'],
-  ['科研楼 C', 206, 65, PI + 0.572, undefined, 0.19, 'tower', 'Research Lab C'],
+  buildingStop(16, 339, -69, .089, 'hall'),
+  buildingStop(1, 14, -17, .104, 'library'),
+  // Aim one metre inside the left leaf. The perpendicular D shortcut to
+  // Rain Garden then clears its bench without moving the pier or doorway.
+  buildingStop(19, 206, 65, .19, 'tower', -1),
   ['湖心桥', 86, 0, PI - 0.632, undefined, 0.277, 'bridge', 'Lake Bridge'],
-  ['学生街', -140, -10, PI - 0.368, undefined, 0.022, 'street', 'Student Square'],
-  ['学术交流中心', 231, -238, 1.407, undefined, 0.247, 'forum', 'Academic Exchange Center'],
-  ['教学楼 B', -72, -166, 0.19, undefined, 0.092, 'teaching', 'Learning and Teaching Building B'],
-  ['食堂', -71, -54, -1.127, undefined, 0.095, 'dining', 'Catered Hall'],
-  ['学生公寓 E', -94, 84, -1.70, undefined, 0.169, 'residence', 'Student Residence E'],
-  ['体育中心', -21, 21, PI - 0.29, undefined, 0.116, 'sports', 'Sports Hall'],
+  buildingStop(6, -140, -10, .022, 'street'),
+  buildingStop(12, 231, -238, .247, 'forum'),
+  buildingStop(3, -72, -166, .092, 'teaching'),
+  buildingStop(5, -71, -54, .095, 'dining'),
+  buildingStop(7, -94, 84, .169, 'residence'),
+  buildingStop(2, -21, 21, .116, 'sports'),
   ['田径场', 6, 184, PI, undefined, -0.07, 'track', 'Running Track'],
   ['篮球场', ...court.start, undefined, -0.095, 'basketball', 'Basketball'],
   // Frame the stone just left of the player, with the dining hall behind.
   ['湖山路口', -215, 0, 1.383, undefined, -.095, 'hushan', 'Hushan Road'],
-  ['公共科研街', 194, 200, 0, undefined, 0.1, 'avenue', 'Science Gallery'],
-  ['行政中心', 201, -174, -0.592, undefined, 0.225, 'admin', 'Administrative Center'],
+  buildingStop(20, 194, 200, .1, 'avenue'),
+  buildingStop(15, 201, -174, .225, 'admin'),
   ['湖畔长廊', 145, -169, PI - 0.28, undefined, 0.087, 'shore', 'Lakeside Walk'],
 ]
 export const yiwu = {

@@ -157,7 +157,7 @@ export function createGesture(root) {
     aim('hand_R', [-0.1, 0.69 - 1.02 * tuck, 0.77], [-1, 0, 0], w)
     fingers('_R', 0.9 * w)
   }
-  function apply(kind, t, firstPerson = false) {
+  function apply(kind, t, firstPerson = false, posing = false) {
     if (!kind || t <= 0 || t >= durations[kind]) return
     // Save all previously touched joints, including joints unused in this pose.
     for (const [bone, q] of restored) q.copy(bone.quaternion)
@@ -169,7 +169,12 @@ export function createGesture(root) {
       tilt('spine', 0, 4 * w, -4 * w)
       tilt('head', w * (3 + 4 * Math.sin(t * 7)), -6 * w, 7 * w)
       tilt('shoulder_R', 0, 0, 5 * w)
-      if (firstPerson) {
+      if (posing) {
+        // Fold the elbow and wave beside the cheek, inside a close crop.
+        aim('upperarm_R', [-.67, -.39, .27], [-.16, 1, -.13], w)
+        aim('forearm_R', [.25 + .08 * wave, .94, .12], [.68, .04, -.73], w)
+        aim('hand_R', [.36 * wave, 1, .09], [.09, 0, -1], w)
+      } else if (firstPerson) {
         // Reach forward so the hand also passes through the narrow field of view.
         aim('upperarm_R', [-0.12, -0.32, 0.93], [-1, 0, 0], w)
         aim('forearm_R', [0.36 + 0.13 * wave, 0.6, 0.62], [0.63, 0.12, -0.78], w)

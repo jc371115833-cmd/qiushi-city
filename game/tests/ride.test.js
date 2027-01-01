@@ -72,6 +72,55 @@ test('漫游就地取车保留地图索引和碰撞体，禁骑或有人占位�
   assert.ok(rides.leave())
 })
 
+test('单车踩踏限速，松脚、制动和后退时轮胎仍转，脚不再倒踩', async () => {
+  const { createBikes } = await import('../gameplay/roaming/bikes.js')
+  for (const hz of [20, 60, 144]) {
+    const cycles = createBikes(new Scene(), { colliders: [] }, { drivable: () => true }, () => 0,
+      [['单车', 0, 0, Math.PI, 0x299598]])
+    const bike = cycles.bikes[0]
+    assert.ok(cycles.enter(bike))
+    const drive = (gas, brake = false) => cycles.drive(bike, 1 / hz, gas, 0, brake)
+    const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+    bike.sprint = true
+    let fastest = 0
+    for (let i = 0; i < hz * 4; ++i) {
+      const last = bike.phase
+      drive(1)
+      fastest = Math.max(fastest, delta(last, bike.phase) * hz)
+    }
+    assert.ok(fastest > 10 && fastest <= 10.5 + 1e-8, '助力时的踏频')
+    bike.sprint = false
+    const sprint = bike.phase
+    drive(0)
+    assert.ok(delta(sprint, bike.phase) > 0 && bike.cycle.cadence < fastest, '松脚后逐渐停下')
+    for (let i = 1; i < Math.ceil(.2 * hz); ++i) drive(0)
+    assert.equal(bike.cycle.cadence, 0)
+    const coast = bike.phase
+    for (let i = 0; i < hz; ++i) {
+      const last = bike.spin
+      drive(0)
+      assert.equal(bike.phase, coast)
+      assert.ok(delta(last, bike.spin) > 0)
+    }
+    drive(1)
+    assert.ok(delta(coast, bike.phase) > 0)
+    const held = bike.phase
+    for (let i = 0; i < hz * 4; ++i) drive(1, true)
+    assert.equal(bike.phase, held)
+    assert.equal(bike.speed, 0)
+    for (let i = 0; i < hz; ++i) {
+      const last = bike.spin
+      drive(-1)
+      assert.ok(delta(last, bike.spin) < 0)
+      assert.equal(bike.phase, held)
+    }
+    assert.ok(cycles.exit(bike))
+    assert.ok(cycles.enter(bike))
+    drive(0)
+    assert.equal(bike.phase, held)
+  }
+})
+
 test('骑行优先可上车目标，双指按住、失焦、复位和下车不残留加速或刹车', async t => {
   const node = controls(t)
   const { transport } = await import('../ui/roaming/ride.js')
@@ -149,9 +198,12 @@ test('骑行优先可上车目标，双指按住、失焦、复位和下车不�
   assert(!run.hasPointerCapture(4) && !brake.hasPointerCapture(5))
   assert(!bike.speed && !bike.brake && !bike.sprint)
   assert.equal(bike.cycle.boost, boost)
+  assert.equal(bike.cycle.cadence, 0)
+  const stoppedPhase = bike.phase
   refresh()
   for (let i = 0; i < 60; i++) rides.drive(1 / 60, 0, 0, false, [])
   assert.equal(rides.vehicle, bike)
+  assert.equal(bike.phase, stoppedPhase)
   assert(bike.position.equals(point))
   press(run, 6)
   step()

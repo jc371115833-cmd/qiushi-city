@@ -1,6 +1,9 @@
 import { buildSouthGate, gateLamps, southGate } from './southGate.js'
+import { buildSouthApproach, laneOffset } from './southApproach.js'
 import { buildBridge, lakeFinish } from './bridge.js'
+import { auditorium, buildAuditorium } from './auditorium.js'
 import { buildGround, surfaceSamples } from './ground.js'
+import { bend, plantBanks } from './river.js'
 export { archCentres, bridgeHeight } from './bridge.js'
 
 // Campus11 local coordinates: x east, z south, y up. Five floats per vertex.
@@ -29,7 +32,7 @@ export function buildCampus() {
   function obstacle(x, z, a, b, y, h, radial = false) {
     if (y > 1 || y + h < 0.24 || !a || !b || !h || (radial && a > 10 && y + h <= 0.38)) return
     const group = groups.at(-1).name
-    if (group === '求真湖 · 启尔桥') return
+    if (group === '求真湖 · 启尔桥' || group === 'Haizhou') return
     if (group === '钟楼' || group === 'Clock_Dress') {
       x = 382 + (x - 382) * 0.72
       z = 324 + (z - 324) * 0.72
@@ -71,6 +74,13 @@ export function buildCampus() {
   function q(a, b, c, d, k, m) {
     tri(a, b, c, k, m)
     tri(c, d, a, k, m)
+  }
+  // District materials render both sides of these panels. Emit a single
+  // winding, including on vertical façades and railings.
+  function panel(...points) {
+    face = 1
+    q(...points)
+    face = 0
   }
   function flat(x, z, w, l, y, k, m) {
     q(
@@ -160,8 +170,8 @@ export function buildCampus() {
   poly(lake, 306, 323, 0, water, 4)
   path(
     [
-      194, 90, 169, 154, 135, 240, 120, 316, 126, 363, 174, 438, 211, 533, 235, 570, 270, 582, 374, 583, 439,
-      554, 480, 493, 537, 378, 570, 304, 566, 143, 535, 95,
+      194, 90, 169, 154, 135, 240, 120, 316, 126, 363, 174, 438, 211, 533, 235, 570, 270, 582, 374, 583,
+      ...bend, 537, 378, 570, 304, 566, 143, 535, 95,
     ],
     12,
     water,
@@ -493,24 +503,8 @@ export function buildCampus() {
     [268, 271, 8, 4],
   ])
     hall(x, z, w, l, 2, 3)
-  group('学术大讲堂', 307, 397, 13, '圆形阶梯体量，外倾红砖肋墙、石材基座与环形屋面。')
-  for (const [radius, h] of [[15.2, 0.025], [14.72, 0.142], [14.27, 0.258]])
-    disc(307, 397, radius, radius, 0, h, stone)
-  disc(307, 397, 13.8, 13.8, 0.09, 0.28, stone)
-  disc(307, 397, 10, 10, 0.37, 2.8, glass)
-  disc(307, 397, 12, 12, 3.16, 0.42, cream)
-  disc(307, 397, 10.5, 10.5, 3.58, 6.4, glass, 1.11, 72, 6)
-  for (let i = 0; i < 80; i++) {
-    let a = (i * P) / 40,
-      p = (u, h, r) => [307 + r * C(a + u), h, 397 + r * S(a + u)]
-    q(p(-0.018, 3.57, 10.63), p(0.018, 3.57, 10.63), p(0.018, 10, 11.85), p(-0.018, 10, 11.85), brick, 1)
-    if (!(i % 2)) box(307 + 11 * C(a), 397 + 11 * S(a), 0.53, 0.53, 0.35, 2.81, cream)
-  }
-  for (let y of [5.02, 6.57, 8.13, 9.8])
-    disc(307, 397, 10.62 + (y - 3.5) * 0.19, 10.62 + (y - 3.5) * 0.19, y, 0.21, brick)
-  disc(307, 397, 12.3, 12.3, 10, 0.42, stone)
-  disc(307, 397, 10.2, 10.2, 10.42, 1.22, tile)
-  disc(307, 397, 6, 6, 11.64, 0.55, glass)
+  group('学术大讲堂', auditorium.x, auditorium.z, auditorium.top, '朝向大草坪的弧形阶梯通往上层门廊，北面柱廊与启尔桥相接。')
+  buildAuditorium(box, disc, panel)
   group('钟楼', 382, 324, 28, '公开报道高度 57 米。四面深色表盘、钟室三连拱、四角尖塔和金棕色尖顶。')
   box(382, 324, 5.6, 5.6, 0, 18.9, cream)
   for (let i of [0, 1])
@@ -1239,11 +1233,12 @@ export function buildCampus() {
   for (const side of [-1, 1]) line(307 + side * 4.85, 536, 307 + side * 4.85, 562.1, 0.13, 0xb7afa5, 0.079)
   for (let s of [-1, 1]) {
     let x = 307 + s * 7.02
-    let lane = Array.from({ length: 51 }, (_, j) => [x + s * 9 * (j / 50) ** 2, 555 + j])
+    const lane = Array.from({ length: 38 }, (_, j) => [307 + s * laneOffset(555 + j), 555 + j])
     lane.unshift([x, 534.7], [x, 551])
+    const segment = (start, end) => lane.filter(([, z]) => z >= start && z <= end)
     strip(lane, 4.12, 0.065, road, 2)
     for (let d of [-1, 1]) {
-      strip(lane.slice(d === -s ? 13 : 1), 0.079, 0.073, white, 0, 1.84 * d)
+      strip(segment(d === -s ? 566 : 551, 586), 0.079, 0.073, white, 0, 1.84 * d)
       line(x + d * 1.84, 538, x + d * 1.84, 551, 0.079, white, 0.073)
     }
     strip(
@@ -1251,22 +1246,30 @@ export function buildCampus() {
         [307 + s * 12.83, 536],
         [307 + s * 12.83, 551],
         [307 + s * 12, 555],
-        ...lane.slice(4).map(([a, b]) => [a + s * 3.33, b]),
+        ...segment(557, 591).map(([a, b]) => [a + s * 3.33, b]),
       ],
       2.48,
       0.061,
       stone,
     )
-    strip(lane.slice(6), 0.32, 0.068, stone, 0, -s * 2.18)
+    strip(segment(559, 583), 0.32, 0.068, stone, 0, -s * 2.18)
   }
-  for (let j = 0; j < 47; j++) {
-    let edge = (s, t) => [307 + s * 4.89 + 9 * ((t + 3) / 50) ** 2, 0.039, 558 + t]
-    q(edge(-1, j), edge(1, j), edge(1, j + 1), edge(-1, j + 1), 0x89a44b, 3)
+  // Keep the original walkable lawn and X crossing up to the southern
+  // boundary. Beyond it the two kerbs follow their respective lanes.
+  function edge(side, z) {
+    const offset = z <= 566 ? side * 4.89 + 9 * ((z - 555) / 50) ** 2 : side * (laneOffset(z) - 2.13)
+    return [307 + offset, 0.039, z]
   }
-  // Join both ends of the diagonal walks to hard paving instead of
-  // leaving short grass gaps at the forecourt and southern cross road.
-  for (let s of [-1, 1]) line(307 + s * 4.37, 561.8, 307 - s * 9.73, 597.4, 0.92, stone, 0.046 + s * 0.001)
-  flat(307, 601, 31, 8, 0.054, road, 2)
+  for (let z = 558; z < 583; z++) q(edge(-1, z), edge(1, z), edge(1, z + 1), edge(-1, z + 1), 0x89a44b, 3)
+  for (const s of [-1, 1]) {
+    const diagonal = [561.8, 565.5, 566, 568, 571, 574, 577, 580, 583.4].map(z => {
+      const offset = 4.37 - 14.1 * (z - 561.8) / 35.6 - 0.011 * Math.max(0, z - 566) ** 2
+      return [307 + s * offset, z]
+    })
+    strip(diagonal, 0.92, 0.046 + s * 0.001, stone)
+  }
+  group('Haizhou')
+  const backdrop = buildSouthApproach({ box, q: panel, flat, strip, road, stone, white })
   group('Paths')
   function ramp(z, Z, y, Y) {
     let f = (x, t) => [307 + x * 2.2, y + (Y - y) * t, z + (Z - z) * t]
@@ -1389,14 +1392,17 @@ export function buildCampus() {
     for (let i = 2; i < p.length; i += 2) lanes.push([p.slice(i - 2, i), p.slice(i, i + 2), 0.57])
   }
   const trees = []
-  for (const tree of saplings) {
+  const originalCount = saplings.length
+  plantBanks(saplings, R)
+  for (const [i, tree] of saplings.entries()) {
     const [x, z, , h] = tree
     if (!ground.can(x, z, 0.19) || lanes.some((line) => onLane(x, z, line))) continue
     if (trees.some((t) => (x - t[0]) ** 2 + (z - t[1]) ** 2 < 0.25)) continue
     trees.push(tree)
     obstacle(x, z, 0.115, 0.115, 0, h * 0.68)
+    if (i >= originalCount) solids.at(-1).riverTree = true
   }
-  return { vertices, cells, groups, roadStart, routes, lake, walks, solids, buildings, trees, lamps, flagRuns }
+  return { vertices, cells, groups, roadStart, routes, lake, walks, solids, buildings, trees, backdrop, lamps, flagRuns }
 }
 
 function onLane(x, z, [[a, b], [X, Z], margin]) {

@@ -14,11 +14,14 @@ import { complexions, measurements, preset, sculptPoint, hazumiTemplate, hazumiM
 import { dress } from '../engine/avatar/appearance.js'
 import { loadPortraits } from '../engine/avatar/faces.js'
 import { createCrowd, population } from '../gameplay/roaming/pedestrians.js'
+import { createBikes } from '../gameplay/roaming/bikes.js'
 import { createGait, createWalker, strideLength } from '../engine/avatar/walker.js'
 import { loadStudent } from '../engine/avatar/student'
-import { displayHazumi, prepareHazumi, equipHazumi, removeHazumi, cloneDriver } from '../engine/avatar/hazumi'
+import { displayHazumi, prepareHazumi, equipHazumi, removeHazumi } from '../engine/avatar/hazumi'
 import { editPortrait } from '../platform/faceFit'
 import { PlayerVisual } from '../areas/yuquan/src/art/people/playerVisual'
+import { createVehicle } from '../areas/yuquan/src/art/vehicles/vehicles'
+import { vehicleSpecs } from '../areas/yuquan/src/simulation/vehicleSpecs'
 import type { PersonMode } from '../areas/yuquan/src/art/people/people'
 import { trayItem } from '../areas/yuquan/src/art/dining/mealTray'
 import { outfits } from '../areas/yuquan/src/content'
@@ -702,8 +705,6 @@ test('羽澄沿用下载模型的 27 个变形键，独立编辑预览，动作�
     }
   }
   assert.ok(poses.size > 8)
-  const clean = cloneDriver(source, () => source.getObjectByName('Hazumi'))
-  assert.equal(clean, undefined)
   assert.equal(model.parent, source)
   removeHazumi(source)
   assert.equal(student.layers.mask, 1)
@@ -786,6 +787,151 @@ test('漫游角色连续换身形时骨长不累加，骑车时双手和脚掌�
     }
   }
   assert.equal(body.geometry.attributes.position, original)
+})
+
+// Measure in the moving frame, on the actual shoe vertices above the pedal,
+// not on the ankle joint. The scooter has a flat footboard instead.
+function shoeClearance(skin: SkinnedMesh, frame: Object3D, suffix: string, side: number) {
+  const pedal = frame.getObjectsByProperty('name', 'pedal').find(p => p.position.x * side > 0)
+  const support = pedal && frame.worldToLocal(pedal.getWorldPosition(new Vector3()))
+  const soles = (skin.userData.soles[suffix] as number[]).map(id =>
+    frame.worldToLocal(skin.localToWorld(skin.getVertexPosition(id, new Vector3()))))
+  const contact = soles.filter(v => !support || Math.abs(v.z - support.z) < .055 && Math.abs(v.x - support.x) < .055)
+  return Math.min(...contact.map(v => v.y)) - (support ? support.y + .013 : .317)
+}
+
+test('玉泉六种身形的手脚跟随真实把手与踏板，转向限幅和倾斜不脱离', async t => {
+  artwork(t)
+  const avatar = new PlayerVisual()
+  await avatar.prepare(true)
+  for (const build of buildNames.keys()) {
+    const portrait = { ...template(0), build }
+    avatar.select(3, portrait.base, portrait)
+    const actor = avatar.create()
+    const skin = actor.root.getObjectByName('casual-walker')
+    assert.ok(skin instanceof SkinnedMesh)
+    for (const kind of ['bike', 'scooter'] as const) {
+      const v = createVehicle(kind), bar = handlebar[kind], seat = vehicleSpecs[kind].seat
+      const fork = v.root.getObjectByName('steer')!
+      v.root.add(actor.root)
+      actor.root.position.set(seat[0], seat[1] - .78, seat[2])
+      v.root.rotation.set(.13, -1.4, -.21, 'YXZ')
+      let time = 0
+      for (const speed of [0, 4, 11]) for (const steer of [-1, 0, 1]) {
+        v.update(time += .1, speed, steer, false, false)
+        actor.pose(kind === 'bike' ? 'ride' : 'scooter', time, 1, v)
+        v.root.updateMatrixWorld(true)
+        for (const side of [-1, 1]) {
+          const suffix = side > 0 ? '_L' : '_R'
+          const target = fork.localToWorld(new Vector3(side * bar.gripX, bar.gripY, bar.gripZ))
+          const hand = actor.root.getObjectByName('hand' + suffix)!
+          const palm = hand.localToWorld(new Vector3(0, .086, .012))
+          assert.ok(palm.distanceTo(target) < .015, [build, kind, speed, steer, side, palm.distanceTo(target)].join(' '))
+          const gap = shoeClearance(skin, v.root, suffix, side)
+          assert.ok(Math.abs(gap) < .005, [build, kind, speed, steer, side, gap].join(' '))
+        }
+      }
+    }
+    actor.dispose()
+  }
+})
+
+test('之江租车转向、松脚、换车与重借都沿用各自踏板姿态', async t => {
+  artwork(t)
+  const scene = new Scene(), game = new Game(restore(null))
+  const profile = openProfile('zhijiang', () => null, () => true)
+  const { animate, animateCampus, model } = await actors(scene, game, profile)
+  const skin = model.getObjectByName('casual-walker')
+  assert.ok(skin instanceof SkinnedMesh)
+  const bikes = scene.getObjectsByProperty('name', 'bike')
+  const fork = bikes[0].getObjectByName('steer')!, crank = bikes[0].getObjectByName('crank')!
+  function draw() {
+    animateCampus(1 / 60)
+    animate(1 / 60, false, false)
+    scene.updateMatrixWorld(true)
+  }
+  draw()
+  const parked = crank.rotation.x
+  assert.ok(game.borrow(0))
+  draw()
+  assert.equal(crank.rotation.x, parked, '首次上车不跳半圈')
+  for (let i = 0; i < 23; i++) game.step(1 / 60, { forward: 1, right: .5, run: false })
+  draw()
+  assert.ok(Math.abs(fork.rotation.y) > .05)
+  assert.ok(model.quaternion.angleTo(bikes[0].quaternion) < 1e-6)
+  assert.ok(Math.abs(shoeClearance(skin, bikes[0], '_L', 1)) < .005)
+  const coast = { forward: 0, right: .5, run: false }
+  for (let i = 0; i < 12; i++) game.step(1 / 60, coast)
+  draw()
+  const held = crank.rotation.x
+  assert.notEqual(held, parked)
+  game.step(1 / 60, coast)
+  draw()
+  assert.equal(crank.rotation.x, held)
+  assert.ok(Math.abs(shoeClearance(skin, bikes[0], '_R', -1)) < .005)
+  assert.equal(game.ride(), 'foot')
+  draw()
+  assert.equal(fork.rotation.y, 0)
+  assert.ok(game.borrow(3))
+  draw()
+  assert.equal(bikes[1].getObjectByName('crank')!.rotation.x, parked)
+  assert.ok(game.borrow(0))
+  draw()
+  assert.equal(crank.rotation.x, held)
+})
+
+test('五校骑行时人车同轴压弯，手脚贴合把手与踏板，第一人称与下车不残留侧倾', async t => {
+  artwork(t)
+  const scene = new Scene(), walker = createWalker(scene, undefined)
+  await walker.ready
+  const fleet = createBikes(scene, { colliders: [] }, { drivable: () => true }, () => 0,
+    [0, 80, 160].map(x => ['单车', x, 0, Math.PI, 0x299598]))
+  const { root } = walker, skin = root.getObjectByName('casual-walker')
+  const shadow = root.children.find(child => child instanceof Mesh)
+  assert.ok(skin instanceof SkinnedMesh && shadow)
+  const dt = 1 / 60
+  for (const [i, kind] of (['bike', 'scooter', 'board'] as const).entries()) {
+    const vehicle = fleet.bikes[i]
+    const frame = scene.getObjectByName(['校园自行车', '小电驴', '长板'][i])!
+    assert.ok(fleet.enter(vehicle))
+    for (const turn of [-1, 1]) {
+      for (let j = 0; j < 75; j++) fleet.drive(vehicle, dt, 1, turn, false)
+      for (const firstPerson of [false, true, false]) {
+        root.position.copy(vehicle.position)
+        walker.update(dt, 0, vehicle.yaw, firstPerson, null, vehicle, null, null, null)
+        scene.updateMatrixWorld(true)
+        assert.ok(frame.position.distanceTo(root.position) < 1e-6)
+        assert.ok(root.quaternion.angleTo(frame.quaternion) < 1e-6)
+        assert.ok(new Vector3(0, 1, 0).applyQuaternion(shadow.getWorldQuaternion(new Quaternion())).y > .999999)
+        if (kind === 'board') {
+          assert.equal(frame.rotation.z, 0)
+          continue
+        }
+        assert.ok(frame.rotation.z * turn > .1, kind + ' turn')
+        const bar = handlebar[kind]
+        for (const side of [-1, 1]) {
+          const suffix = side > 0 ? '_L' : '_R'
+          const grip = frame.getObjectByName('steer')!.localToWorld(
+            new Vector3(side * bar.gripX, bar.gripY + .04, bar.gripZ - .072))
+          const hand = root.getObjectByName('hand' + suffix)!.getWorldPosition(new Vector3())
+          assert.ok(hand.distanceTo(grip) < .005, kind + ' wrist')
+          assert.ok(Math.abs(shoeClearance(skin, frame, suffix, side)) < .005, kind + ' shoe')
+        }
+      }
+    }
+    assert.ok(fleet.exit(vehicle))
+    walker.update(dt, 0, 0, false, null, null, null, null, null)
+    assert.equal(frame.rotation.z, 0)
+    assert.equal(root.rotation.z, 0)
+    const hand = root.getObjectByName('hand_L')!, foot = root.getObjectByName('foot_R')!
+    const resting = hand.getWorldPosition(new Vector3())
+    for (let j = 0; j < 30; j++) walker.update(dt, 0, 0, false, null, null, null, null, null)
+    assert.ok(resting.distanceTo(hand.getWorldPosition(new Vector3())) > .0001, '下车后恢复待机呼吸')
+    const planted = foot.getWorldPosition(new Vector3())
+    for (let j = 0; j < 18; j++) walker.update(dt, 2, j * dt, false, null, null, null, null, null)
+    assert.ok(planted.distanceTo(foot.getWorldPosition(new Vector3())) > .05, '下车后迈步')
+    assert.equal(root.rotation.z, 0)
+  }
 })
 
 test('六套插画服装独立蒙皮，切换校服、书包及第一人称时同步更新', async t => {

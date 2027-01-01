@@ -2,6 +2,7 @@ import * as T from 'three'
 import { canvasMap, random } from '../../engine/scene/kit.js'
 import { BALL, FLOOR, courtFor, launch, stepShot, timing, shotVelocity, flightPoint } from '../../gameplay/roaming/court.js'
 import { gripPoint } from '../../engine/avatar/shooting.js'
+import { createBallGrip } from '../../engine/avatar/ballGrip.ts'
 import { $, notify } from './widgets.js'
 
 const { smoothstep, clamp } = T.MathUtils
@@ -72,7 +73,7 @@ function web(scene, goal) {
   scene.add(mesh)
   return mesh
 }
-function flightGuide(scene) {
+function flightGuide(scene, grip) {
   const g = new T.BufferGeometry()
   const position = new T.BufferAttribute(new Float32Array(3 * 21), 3)
   g.setAttribute('position', position)
@@ -96,7 +97,8 @@ function flightGuide(scene) {
     const v = shotVelocity(start, goal)
     const duration = horizontal(start, goal.rim) / Math.max(0.01, Math.hypot(v.x, v.z))
     for (let i = 0; i < position.count; i++) {
-      flightPoint(scratch, start, v, (duration * (i + 1)) / (position.count + 1))
+      const t = (duration * (i + 1)) / (position.count + 1)
+      flightPoint(scratch, start, v, t).add(grip.release(t))
       position.setXYZ(i, scratch.x, scratch.y, scratch.z)
     }
     position.needsUpdate = true
@@ -106,7 +108,8 @@ function flightGuide(scene) {
 export function createBasketball(scene, sports, player, language) {
   const tr = language?.tr ?? ((zh) => zh)
   const template = basketball(),
-    guide = flightGuide(scene)
+    grip = createBallGrip(BALL),
+    guide = flightGuide(scene, grip)
   const shadowMap = canvasMap(64, 64, (g) => {
     const rad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
     rad.addColorStop(0, '#170d01d9')
@@ -118,7 +121,8 @@ export function createBasketball(scene, sports, player, language) {
     .filter((s) => s.kind === 'basketball')
     .map((s, i) => {
       const court = courtFor(s)
-      const ball = template.clone()
+      const mesh = template.clone()
+      const ball = new T.Group().add(mesh)
       ball.position.copy(court.home)
       const shadow = new T.Mesh(
         new T.PlaneGeometry(1, 1),
@@ -131,7 +135,7 @@ export function createBasketball(scene, sports, player, language) {
       shadow.rotation.x = -Math.PI / 2
       scene.add(ball, shadow)
       for (const goal of court.goals) goal.net = web(scene, goal)
-      return { ...court, ball, shadow, number: i + 1 }
+      return { ...court, ball, mesh, shadow, number: i + 1 }
     })
   const board = $('#courtHUD'),
     cue = $('#ballCue'),
@@ -172,6 +176,7 @@ export function createBasketball(scene, sports, player, language) {
       p.y = FLOOR + BALL
       if (!current.contains(p)) p.copy(current.home)
     } else current.ball.position.copy(current.home)
+    current.mesh.position.copy(grip.reset())
     for (const g of current.goals) g.net.scale.setScalar(1)
     current = charge = throwTime = attempt = nearby = goal = null
     board.hidden = cue.hidden = true
@@ -317,7 +322,6 @@ export function createBasketball(scene, sports, player, language) {
         pose.raise = smoothstep(charge, 0, 0.31)
         status.textContent = tr('在绿色区松开', 'Release in green')
         gripPoint(origin, { bounce: 1, raise: 1, extend: 1 }, player, heading)
-        guide(origin, goal)
       } else if (throwTime === null) {
         pose.raise = 0
         meter.value = 0
@@ -340,24 +344,34 @@ export function createBasketball(scene, sports, player, language) {
       if (attempt) attemptStep(dt, heading)
       else {
         gripPoint(ball.position, pose, player, heading)
+        catchPoint.copy(ball.position)
         if (delay > 0 && charge === null) {
           delay = Math.max(0, delay - dt)
           ball.position.lerp(origin, 1 - smoothstep(0.3 - delay, 0, 0.3))
         }
       }
-      ball.rotation.z += dt * (attempt ? 9 : 2)
+      current.mesh.rotation.z += dt * (attempt ? 9 : 2)
       meter.style.setProperty('--power', meter.value * 100 + '%')
       shoot.disabled = throwTime !== null
       shoot.classList.toggle('charging', charge !== null)
     }
-    for (const { shadow, ball } of courts) {
-      const p = ball.position
+  }
+  function draw(camera, actor) {
+    if (current) {
+      const offset = current.mesh.position
+      if (attempt && !returnTime) offset.copy(grip.release(attempt.age, actor))
+      else {
+        const t = returnTime ? clamp(returnTime / .68, 0, 1) : smoothstep(.3 - delay, 0, .3)
+        offset.copy(grip.hold(actor, catchPoint, pose)).multiplyScalar(t)
+      }
+      if (charge !== null) guide(origin, goal)
+    }
+    for (const { shadow, ball, mesh } of courts) {
+      const p = screen.addVectors(ball.position, mesh.position)
       shadow.position.set(p.x, FLOOR + 0.009, p.z)
       shadow.scale.setScalar(0.43 + 0.18 * p.y)
       shadow.material.opacity = 0.82 / (1 + p.y * 0.94)
     }
-  }
-  function draw(camera) {
     cue.hidden = true
     if (current && goal && !attempt) {
       screen.copy(goal.rim)

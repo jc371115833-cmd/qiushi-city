@@ -10,6 +10,7 @@ import { lengthOf } from '../../../gameplay/navigation/guidance'
 import { showDirections } from '../../../ui/hud/directions'
 import { icon } from '../../../ui/icons'
 import { metres } from './model.js'
+import { auditorium } from './auditorium.js'
 import { lamps } from './light.js'
 import { places, distance } from './places.js'
 import { localPoint } from './streets.js'
@@ -69,7 +70,14 @@ function basemap(model) {
     c.fillStyle = '#c99078'
     c.fillRect(x - w / 2, z - l / 2, w, l)
   }
-  for (const [x, z, r] of [[307, 397, 12], [377, 301, 15], [382, 324, 4]]) {
+  for (let r = auditorium.stair; r > 12; r -= 1.25) {
+    c.beginPath()
+    c.arc(auditorium.x, auditorium.z, r, 0, Math.PI)
+    c.lineWidth = 0.8
+    c.strokeStyle = '#acaa9c'
+    c.stroke()
+  }
+  for (const [x, z, r] of [[auditorium.x, auditorium.z, 12], [377, 301, 15], [382, 324, 4]]) {
     c.fillStyle = '#e7b791'
     c.beginPath()
     c.arc(x, z, r, 0, 7)
@@ -206,7 +214,9 @@ export function campusMap({ area, scene, ground, model, player, book, open, clos
     }
     box.querySelector('small').textContent = hint
     for (const button of panel.querySelectorAll('.atlas-list [data-row]')) {
-      button.setAttribute('aria-selected', String(button.dataset.id === row?.site.id))
+      const selected = button.dataset.id === row?.site.id
+      button.setAttribute('aria-selected', String(selected))
+      if (selected) button.scrollIntoView({ block: 'nearest' })
     }
   }
   function fitTrip() {

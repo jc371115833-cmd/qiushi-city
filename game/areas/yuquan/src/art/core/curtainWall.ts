@@ -6,6 +6,8 @@ import type {Sky} from './sky'
 import {SX,SZ} from '../../world/buildings/scienceHall'
 import {padY} from '../../world/grades'
 
+export const nearCurtainWall=(p:T.Vector3)=>Math.abs(p.x-SX)<=141&&Math.abs(p.z-SZ)<=150
+
 // A vertical plane acts as the near plane of an off-axis frustum. Its
 // corners fill the target at every angle, so distant sky and passing
 // vehicles stay aligned between panes with a single draw per façade.
@@ -116,7 +118,7 @@ export function curtainWall(root:T.Object3D,g:Geo,sky:T.Texture,faces:Front[],lo
   const frustum=new T.Frustum(),proj=new T.Matrix4()
   return function reflectWall(scene:T.Scene,renderer:T.WebGLRenderer,sky:Sky,c:T.PerspectiveCamera,t:number,q:Quality,fps:number,busy:boolean){
     const p=c.position
-    if(Math.abs(p.x-SX)>141||Math.abs(p.z-SZ)>150)return false
+    if(!nearCurtainWall(p))return false
     c.updateMatrixWorld()
     frustum.setFromProjectionMatrix(proj.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse))
     let best:Mirror|undefined,threshold=0

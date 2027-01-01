@@ -1,5 +1,5 @@
 import {aerialView} from '../../../engine/scene/arrival'
-import {bounds,clamp,type Point,boundary,inside,solids,ground,passable,gates,clock,gallery,trees} from './campus'
+import {bounds,clamp,type Point,boundary,inside,solids,ground,passable,gates,clock,clockDial,gallery,portal,trees} from './campus'
 
 const overhead=aerialView({...bounds,x:0,z:0,size:600})
 const minPitch=-1.54,maxPitch=-.31,minDistance=86
@@ -55,8 +55,8 @@ export function mountainAirspace(){
   const heights=new Map(trees.map(t=>[t.x+','+t.z,t.size*9]))
   const colliders=solids.map(b=>{
     const levels='levels' in b?Number(b.levels):0
-    const crown=heights.get(b.x+','+b.z)
-    const height=levels?levels*4.1+5:crown??(b.w<1&&b.d<1?5:2.4)
+    const top='height' in b?Number(b.height):heights.get(b.x+','+b.z)
+    const height=levels?levels*4.1+5:top??(b.w<1&&b.d<1?5:2.4)
     return {...b,h:ground(b.x,b.z)+height}
   })
   const arch=(b:typeof clock,clearance:number,height:number)=>{
@@ -65,7 +65,14 @@ export function mountainAirspace(){
   }
   return {
     colliders,surfaceHeight:ground,permitted:passable,
-    overhangs:[arch(clock,3.15,25),arch(gallery,2.75,4.3)],
+    // The short wings are already solid. Only the central hall spans the
+    // passage, and only its narrow clock tower rises above the parapet.
+    overhangs:[
+      arch({...clock,w:16.2},portal.clearance,17.54),
+      arch({...clock,w:6.2,d:6.5},17,clockDial.roof),
+      arch({...clock,w:.065,d:.065},clockDial.roof-.2,clockDial.roof+2.55),
+      arch(gallery,2.75,4.3)
+    ],
     airspace:(x:number,z:number)=>inside(x,z,boundary)||gates.some(g=>Math.hypot(g.x-x,g.z-z)<17),
   }
 }

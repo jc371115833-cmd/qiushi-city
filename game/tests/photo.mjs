@@ -32,7 +32,7 @@ async function checkPhotoTurn(page){
 }
 
 // Shared by the release run and standalone checks. Start and finish in free roam.
-export async function checkPhoto(page,area){
+export async function checkPhoto(page,area,shareTest=false){
   const campus=area.shortName??area.name.replace(/校区$/,'')
   const at=selector=>page.locator(selector)
   const key=k=>page.keyboard.press(k)
@@ -80,6 +80,16 @@ export async function checkPhoto(page,area){
   const jpeg=await download('savePicture','-明信片.jpg')
   assert.equal(jpeg.readUInt16BE(0),0xffd8)
   assert.ok(jpeg.length>4000)
+  if(shareTest){
+    const share=at('#album [data-share-card]')
+    assert.equal(await page.evaluate(()=>window.sharedShots.length),0)
+    await share.tap()
+    await page.waitForFunction(()=>window.sharedShots.length===1)
+    const [sent]=await page.evaluate(()=>window.sharedShots)
+    assert.deepEqual(sent,['files','image/jpeg',jpeg.length])
+    assert.ok(await share.isEnabled())
+    await album()
+  }
   const raw=await download('saveClean','.png')
   assert.equal(raw.readUInt32BE(0),0x89504e47)
   assert.deepEqual([raw.readUInt32BE(16),raw.readUInt32BE(20)],size)
@@ -121,14 +131,19 @@ export async function checkPhoto(page,area){
 // main tour so their view preferences never alter the rest of a release test.
 async function checkModes(page){
   for(const [key,mode,expected] of [['2',1,'第一人称'],['3',2,'航拍'],['1',0,'人像']]){
-    await page.keyboard.press(key)
-    if(!mode)await page.keyboard.press('6')
+    // Shortcut and shutter can be handled before the next physics tick.
+    // Do not give an out-of-date third-person camera a frame to catch up.
+    await page.evaluate(key=>{
+      for(const value of key==='1'?['1','6','p']:[key,'p']){
+        const code=value==='p'?'KeyP':'Digit'+value
+        for(const type of ['keydown','keyup'])
+          document.activeElement.dispatchEvent(new KeyboardEvent(type,{key:value,code,bubbles:true,cancelable:true}))
+      }
+    },key)
     const selected=page.locator(`[data-mode="${mode}"][aria-pressed=true]`)
     await selected.waitFor({state:'attached'})
-    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
-    await page.keyboard.press('p')
     await page.waitForFunction(label=>document.querySelector('#photo-target').textContent.includes(label),expected)
-    if(mode===1)assert.equal(await page.locator('#photo [data-act=avatar]').isVisible(),false)
+    if(mode!==2)assert.equal(await page.locator('#photo [data-act=avatar]').isVisible(),mode===0)
     await page.keyboard.press('Enter')
     await page.locator('#album img').waitFor()
     await page.keyboard.press('Enter')
@@ -161,12 +176,23 @@ export async function testPhoto({browser,hosted,catalog},only=[]){
     page.on('pageerror',err=>errors.push(err.message))
     page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
     try{
-      await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined})
-      await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
+      await page.addInitScript(()=>{
+        Element.prototype.requestFullscreen=undefined
+        window.sharedShots=[]
+        Object.defineProperties(navigator,{
+          canShare:{value:data=>data.files?.length===1&&data.files[0] instanceof File},
+          share:{value:async data=>{
+            window.sharedShots.push([...Object.keys(data),data.files[0].type,data.files[0].size])
+            throw new DOMException('Dismissed','AbortError')
+          }},
+        })
+      })
+      const path=area.path.slice(1)+(area.id==='yuquan'?'?travel=yuquan&anchor=gate':'')
+      await page.goto(hosted+path,{waitUntil:'domcontentloaded',timeout:90000})
       await page.locator('[data-boot].done').waitFor({state:'attached',timeout:90000})
-      await page.locator('#title [data-act=start]').tap()
+      if(area.id!=='yuquan')await page.locator('#title [data-act=start]').tap()
       await page.locator('.rotated .hud-radar').waitFor()
-      await checkPhoto(page,area)
+      await checkPhoto(page,area,true)
       if(area.id!=='yuquan')await checkModes(page)
       assert.deepEqual(errors,[])
       console.log('Camera, zoom, downloads, retake and resume',area.id)

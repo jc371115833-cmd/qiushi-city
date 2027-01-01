@@ -2,6 +2,9 @@ import {readLocal as read,writeLocal} from './storage'
 
 // Only an explicitly enabled web build talks to its own origin. No save data.
 type Send=(payload:Record<string,string|number>)=>void
+function randomId(){
+  try{return crypto.randomUUID()}catch{return ''}
+}
 export class PlayStats {
   private play=''
   private attempt?:{id:string,job:string}
@@ -10,11 +13,13 @@ export class PlayStats {
   private elapsed=0
   private seq=0
   private places=new Set<number>()
-  constructor(private send:Send,private id=()=>crypto.randomUUID() as string){}
+  constructor(private send:Send,private id:()=>string=randomId){}
   enter(now:number){
     // Changing outfits or spawns resumes a play. Opt-out discards it.
     if(this.play)return
-    this.play=this.id();this.places.clear();this.elapsed=0;this.seq=0
+    this.play=this.id()
+    if(!this.play)return
+    this.places.clear();this.elapsed=0;this.seq=0
     this.attempt=undefined;this.stamp=now;this.active=true
     this.publish('enter')
   }
@@ -46,7 +51,10 @@ export class PlayStats {
   }
   job(job:string,status:'start'|'win'|'loss'|'abort'|'replace'){
     if(!this.play)return
-    if(status==='start')this.attempt={id:this.id(),job}
+    if(status==='start'){
+      const id=this.id()
+      this.attempt=id?{id,job}:undefined
+    }
     if(this.attempt?.job!==job)return
     this.send({event:'job_'+(status==='replace'?'abort':status),play:this.play,job,attempt:this.attempt.id})
     if(status!=='start')this.attempt=undefined
@@ -55,7 +63,18 @@ export class PlayStats {
 
 const optOut='qiushi.stats.off',browserId='qiushi.stats.id'
 const lifetime=90*86400000
-const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
+// Match the collector's UUID v4 check so a corrupted ID cannot silently
+// invalidate every event for the rest of its lifetime.
+const uuid=/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
+const privacyRequested=()=>navigator.doNotTrack==='1'||(navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl
+
+export function storedVisitor(raw:string|null|undefined,now=Date.now()){
+  const [id,expiry]=(raw??'').split('|')
+  const until=Number(expiry)
+  if(uuid.test(id)&&Number.isSafeInteger(until)&&until>now&&until<=now+lifetime&&raw===id+'|'+until)
+    return {id,until}
+  return undefined
+}
 
 // Areas with a language selector can redraw the optional privacy control
 // without reinitialising analytics or causing any network or storage writes.
@@ -68,42 +87,42 @@ export function enableStats(anchor:Element|null,language?:StatsLanguage):PlaySta
   const area=document.documentElement.dataset.area
   if(!area||!anchor)return
   if(!/^https?:$/.test(location.protocol)||!globalThis.crypto?.randomUUID)return
-  if(navigator.doNotTrack==='1'||(navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl)return
+  if(privacyRequested())return
 
-  let disabled=read(optOut)==='1',visitor='',page='',persistent=false
+  let disabled=read(optOut)==='1',visitor='',page='',persistent=false,expires=0
   const stats=new PlayStats(send)
   const button=document.createElement('button')
   const tr=(zh:string,en:string)=>language?.tr(zh,en)??zh
   const label=()=>{button.textContent=tr('匿名统计 · '+(disabled?'关':'开'),'Analytics · '+(disabled?'Off':'On'))}
 
   function send(fields:Record<string,string|number>){
-    if(disabled||read(optOut)==='1')return
+    if(disabled||privacyRequested()||read(optOut)==='1')return forget()
     // An open tab can miss storage events while frozen. Never reconnect a
     // previous attempt or session to a replacement browser identifier.
-    if(persistent&&read(browserId)?.split('|')[0]!==visitor){
-      forget()
-      return
+    if(visitor&&(Date.now()>=expires||persistent&&read(browserId)!==visitor+'|'+expires)){
+      if(fields.event!=='enter')return forget()
+      visitor='' // A fresh play already has a new ID and can start a new page.
     }
     if(!visitor&&fields.event==='enter')view()
     if(!visitor)return
     try{
-      void fetch('/_qiushi',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
+      void fetch('/_qiushi',{method:'POST',mode:'same-origin',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,
         headers:{'Content-Type':'application/json'},body:JSON.stringify({visitor,page,area,...fields})}).catch(()=>{})
     }catch{/* analytics never blocks the game */}
   }
   function forget(){
     stats.discard()
-    page=visitor='';persistent=false
+    page=visitor='';persistent=false;expires=0
   }
-  function view(){
-    page=crypto.randomUUID()
-    const [id,until]=(read(browserId)??'').split('|')
-    if(Number(until)>Date.now()&&uuid.test(id)){
-      visitor=id;persistent=true
-    }else{
-      visitor=crypto.randomUUID()
-      persistent=writeLocal(browserId,visitor+'|'+(Date.now()+lifetime))
-    }
+  function view(renew=false){
+    if(privacyRequested()||read(optOut)==='1')return forget()
+    // Re-enabling must rotate the ID even if removing it was denied.
+    const stored=renew?undefined:storedVisitor(read(browserId))
+    page=randomId()
+    visitor=stored?.id??randomId()
+    if(!page||!visitor)return forget()
+    expires=stored?.until??Date.now()+lifetime
+    persistent=!!stored||writeLocal(browserId,visitor+'|'+expires)
     send({event:'view'})
   }
   // Only record the action. A character selection, nickname, URL and
@@ -122,17 +141,15 @@ export function enableStats(anchor:Element|null,language?:StatsLanguage):PlaySta
     if(!confirm(question))return
     disabled=!disabled
     forget()
-    try{
-      if(disabled)localStorage.removeItem(browserId)
-      localStorage.setItem(optOut,disabled?'1':'0')
-    }catch{/* in-memory preference */}
-    if(!disabled)view()
+    if(disabled)try{localStorage.removeItem(browserId)}catch{writeLocal(browserId,'')}
+    if(!writeLocal(optOut,disabled?'1':'0')&&read(optOut)==='1')disabled=true
+    if(!disabled)view(true)
     label()
   }
   window.addEventListener('storage',event=>{
     if(event.key!==null&&event.key!==optOut&&event.key!==browserId)return
     if(event.key===optOut)disabled=read(optOut)==='1'
-    if(disabled||read(browserId)?.split('|')[0]!==visitor)forget()
+    if(disabled||read(browserId)!==visitor+'|'+expires)forget()
     label()
   })
   label()

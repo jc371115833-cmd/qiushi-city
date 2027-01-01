@@ -27,13 +27,14 @@ git ls-files --others --exclude-standard
 - 先从[世界手册](game/ui/world.ts)、[档案](game/gameplay/profile.ts)、[旅行](game/gameplay/travel.ts)定位共用行为，再查区域接线。舟山、西溪、华家池和义乌使用[漫游入口](game/ui/roaming/play.js)，西溪和华家池共用[手记入口](game/ui/notebook/play.js)。修改共享流程时用[原四校旅行](game/tests/world-trip.mjs)和[七校往返](game/tests/campus-exchange.mjs)核对角色、天气、存档、双语与七校拼景。
 - 普通漫游使用[共享动作表](game/engine/controls.ts)和[操控约定](docs/explanation/architecture.md#七校操作约定)。校区只在明确进入特色活动时接管必要按键，退出后还原。改公共操作在 `game/` 下跑 `node tests/campus-controls.mjs`。
 - [工坊](docs/how-to/workshop.md)是网页可选内容。查[模块目录](game/gameplay/workshop/catalog.json)、[本机缓存](game/platform/workshop/)与[界面](game/ui/workshop/)。核对未安装、禁用、启用和旧档回退。改机甲另跑 `node tests/lingxiao.mjs` 和 `node tests/lingxiao.mjs --touch`。
+- 角色问题先区分[档案、启用状态和实际穿搭](docs/how-to/gameplay.md#修改角色与菜单)。本机预览可使用用户私有文件。公开构建、选角图、测试截图和文档只用[可分发素材](docs/how-to/workshop.md#本机预览与公开资源)。保留原存档编号和作者署名。
 - 改进度或收集项前查[存档兼容](docs/reference/codebase.md#存档兼容)，保留已有标识与读取旧档的能力。改玩法核对进入、退出和存档。改显示或输入核对桌面与触控。
 - 改地图要区分实景依据与玩法推断。同步检查可见模型、碰撞、路网、楼层、快速旅行和摄影机位。涉及位置的实质变化须按[校核模板](docs/map/README.md#校核记录模板)更新对应分册，写明来源、日期和未核实项。
 - 优先保留现有结构和依赖。避免无关的全文件格式化、删除、历史改写和强制推送。不提交密钥、环境配置、原始参考影像、依赖、生成包、调试截图或其他项目内容。新增可分发资源同步[素材清单](docs/reference/assets.md)和所在区域的 `NOTICE.txt`，公共署名见 [game/NOTICE.txt](game/NOTICE.txt)，遵循[许可](LICENSE)。安全问题按[私下报告流程](SECURITY.md)处理。
 
 ## 每次提交前都要做
 
-1. **先验证**。代码改动至少在 `game/` 运行 `npm run verify` 并做[相关专项](docs/how-to/testing.md)。纯文档修改执行[文档检查](docs/README.md#维护这套文档)。排查失败，写清实际结果、未测项与原因。
+1. **先验证**。代码改动至少在 `game/` 运行 `npm run verify` 并做[相关专项](docs/how-to/testing.md)。纯文档修改执行[文档检查](docs/README.md#维护这套文档)。验收发行候选版用 `npm run release` 重建并[实测网页 ZIP 与离线玉泉](docs/how-to/testing.md#交付包与七校旅行)。排查失败，写清实际结果、未测项与原因。
 2. **按路径核对**。有提交授权时仅暂存本次修改。在根目录检查 `git diff --cached --name-status`、`git diff --cached` 和 `git diff --cached --check`。若混有他人改动，先解决范围问题。
 3. **写好说明**。运行 `node game/tools/commit-note.mjs draft`，编辑打印的草稿。按[示例](docs/how-to/develop-with-ai.md#一个合格的提交)用中文写目的、逐文件行为变化、测试证据、风险与回退，指出 AI 决定和未验证项。覆盖新增、修改、删除和改名。
 4. **先展示再提交**。运行 `node game/tools/commit-note.mjs check`。暂存区变化后重新生成并核对，不用 `--no-verify` 绕过。提交前在聊天里展示完整说明。确认分支和远端后，以同一份说明作为 Git 提交正文，发 PR 时同步填写。

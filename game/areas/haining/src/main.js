@@ -2,7 +2,8 @@ import { reportCampusError } from '../../../platform/recovery'
 import { chooseView, preferredView } from '../../../engine/camera/views'
 import * as T from 'three'
 import { createWalker } from '../../../engine/avatar/walker.js'
-import { prepareCampusPortraits } from '../../../engine/avatar/appearance.js'
+import { prepareCampusHeads } from '../../../engine/avatar/appearance.js'
+import { preparePlayerOutfit } from '../../../ui/session/outfit'
 import { sceneryReady } from '../../../engine/scene/scenery.js'
 import { GameLoop, SIM_STEP } from '../../../engine/timing.ts'
 import { keyLabel } from '../../../engine/controls.ts'
@@ -21,6 +22,7 @@ import { photoStops } from './navigation.js'
 import { campusDay } from '../../../ui/roaming/day.js'
 import { buildCampus, metres } from './model.js'
 import { createFootKit } from '../../../ui/roaming/footKit.js'
+import { paperSignal } from '../../../platform/signals.ts'
 import { bindRoamingFlight } from '../../../ui/workshop/flight'
 import { buildGround, campusAirspace } from './ground.js'
 import { createRoutes } from './routes.js'
@@ -28,6 +30,7 @@ import { openBook } from './book.js'
 import { nearest, byId, places } from './places.js'
 import { lamps } from './light.js'
 import { landscape } from './landscape.js'
+import { birdwatch } from './birdwatch.js'
 import { landmarks } from './landmarks.js'
 import { illuminateLake } from './reflections.js'
 import { showcase } from './showcase.js'
@@ -70,7 +73,9 @@ async function start() {
   const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
   const journal = openBook(ground), { book } = journal
   const walker = createWalker(scene)
-  const [land] = await Promise.all([landscape(scene, model, mobile), walker.ready, prepareCampusPortraits(profile.portrait)])
+  const [land] = await Promise.all([
+    landscape(scene, model, mobile), walker.ready, prepareCampusHeads(profile.portrait), preparePlayerOutfit(profile.portrait),
+  ])
   await sceneryReady()
   if (loop.stopped || document.documentElement.classList.contains('failed')) return loop.stop()
 
@@ -92,6 +97,7 @@ async function start() {
     $('#hud').hidden = !playing() || hidden
     if (playing()) focusGame(canvas)
   })
+  const birds = birdwatch(scene, camera, walker.root, journal, () => report(journal.save()))
   const update = hud(book, player, prompt, toolbar, action)
   const homeFocus = new T.Vector3(321 * metres, 0, 322 * metres)
   let hidden = false, previousHud = -1, elapsed = 0, resized = false
@@ -174,6 +180,7 @@ async function start() {
     return { remaining: book.best.findIndex((value) => !value), message: saveWarning(local) || saveWarning(shared) }
   }
   const atLake = () => book.best.every(Boolean) && player.atLake()
+  const atBay = () => !flight.active && birds.available(player)
   function prompt() {
     if (player.patrol.stopped) return { dialogue: '', vehicle: '' }
     if (player.bike) {
@@ -181,7 +188,8 @@ async function start() {
       return { dialogue: '', vehicle: player.view === 2 ? '' : board ? '下板' : '下车', board }
     }
     const lamp = player.lamp()
-    const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯' : player.canTalk() ? '和志愿者聊聊' : ''
+    const dialogue = lamp >= 0 ? lamps[lamp].name : atLake() ? '湖桥映灯'
+      : atBay() ? '观鸟 ' + (book.egrets?.length ?? 0) + '/3' : player.canTalk() ? '和志愿者聊聊' : ''
     const bike = player.view === 2 ? null : player.nearBike()
     const take = !bike && !flight.active && player.canTake()
     const board = take || bike?.kind === 'board'
@@ -202,7 +210,6 @@ async function start() {
   }
   function action(id, view) {
     if (flight.intercept(id) || flight.active && ['survey', 'show', 'view2'].includes(id)) return
-    if (id === 'reset' && profile.state.keys === 'legacy') id = 'recall'
     if (player.patrol.active && ['anchor', 'setup', 'show', 'survey', 'pin', 'recall'].includes(id)) return notify(player.patrol.blocked())
     if (id.startsWith('world.')) return world(id.slice(6))
     switch (id) {
@@ -220,7 +227,7 @@ async function start() {
         $('#hud').hidden = $('#home').hidden = true
         return surveyor.open(view)
       case 'travel': case 'settings': case 'character': return world(id)
-      case 'weather': return world('settings')
+      case 'weather': return world('weather')
       case 'escape':
         if (player.portrait) return action('selfie')
         if (hidden) { hidden = false; $('#hud').hidden = false; return }
@@ -241,12 +248,13 @@ async function start() {
         player.selfie()
         // P can freeze the HUD before the next throttled refresh.
         return update()
+      case 'birdwatch':
       case 'photo':
         if (!active()) return
         if (!flight.active) player.draw(0, camera, day.evening || day.isNight)
         update() // The camera may have backed out of a blocked portrait.
         map.assist(false)
-        return photo.open()
+        return photo.open(id === 'birdwatch' && atBay() ? birds.shot() : undefined)
       case 'show': if (active()) lake.start(); return
       case 'perspective': case 'view0': case 'view1': case 'view2': {
         const mode = chooseView(player.view, profile.state.camera, id)
@@ -266,6 +274,7 @@ async function start() {
         const site = player.lamp()
         if (site >= 0) return ui.play(site)
         if (atLake()) return lake.start()
+        if (atBay()) return action('birdwatch')
         if (player.canTalk() && player.greet()) return ui.journal()
         if (profile.state.keys === 'legacy' && (player.bike || player.nearBike())) return action('mount')
         return
@@ -293,7 +302,7 @@ async function start() {
   const photo = createRoamingPhoto({
     area, canvas, camera, hud: $('#hud'), actor: walker.root,
     mode: () => player.view, portrait: () => !!player.portrait, stops: photoStops,
-    profile, clear: freeze, notify,
+    profile, clear: freeze, notify, subject: birds.subject,
   })
   const flight = bindRoamingFlight({
     canvas, scene, walker, camera, mobile, active, notify, profile,
@@ -319,6 +328,9 @@ async function start() {
     floor: (x, z) => ground.height(x / metres, z / metres) * metres,
     spots: places.slice(1).map(point => [point.x * metres, point.z * metres]),
     passable: point => ground.can(point.x / metres, point.z / metres),
+    invite: () => player.gesture?.invite,
+    signal: cue => paperSignal(cue, profile.state.volume),
+    free: () => !player.patrol.active,
     allowed: () => !flight.active && player.view !== 2 && !player.bike && !player.portrait &&
       !player.patrol.stopped && !player.attacking && !player.leap.airborne && !lake.show.active && !surveyor.active && !photo.active,
   })
@@ -345,7 +357,7 @@ async function start() {
     place: '海宁 · ' + nearest(player).short,
     task: { name: '书院灯影', detail: '已点亮 ' + book.best.filter(Boolean).length + ' / 3' },
     extras: [['anchor', '本校起点', 'pin'], ['survey', '五景取景台', 'eye'], ['full', '全屏', 'full']],
-  }), action, session.confirmExit)
+  }), world, action, session.confirmExit)
   window.addEventListener('resize', () => {
     resized = true
     if (!playing()) titleControls()
@@ -397,7 +409,8 @@ async function start() {
     shadowFrame(aerial)
     day.placeSun(focus, aerial)
     day.draw(tick, camera, overview || aerial, false)
-    land.update(camera, sun, elapsed, day, screening)
+    land.update(camera, sun, elapsed + birds.watched, day, screening)
+    birds.update(tick, moving && !flight.active && !aerial ? player : null)
     ornaments(Number($('#clock').dataset.minute), elapsed, book.best, day.isNight)
     illuminate(lake.show, camera, book.best, day.isNight, elapsed)
     // The shared fog is tuned for eye height. At the 1.26 km overhead
@@ -407,6 +420,7 @@ async function start() {
     render()
     scene.fog.density = density
   }
+  await player.avatar()
   session.apply()
   const arrival = session.arrival(), resume = consumeResume(area)
   if (arrival !== null || resume) begin(places[arrival] ?? byId(book.anchor))
@@ -416,7 +430,7 @@ async function start() {
   }
   function renderPhoto() {
     player.social.focus()
-    land.update(camera, sun, elapsed, day, false)
+    land.update(camera, sun, elapsed + birds.watched, day, false)
     render()
   }
   let ready = false
@@ -451,6 +465,7 @@ async function start() {
       window.dispatchEvent(new Event('campus-ready'))
       $('[data-boot]').classList.add('done')
       $('[data-boot]').hidden = true
+      void land.refine({ mobile })
     },
   })
 }

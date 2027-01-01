@@ -9,6 +9,12 @@ import { createBody, blinkScale } from '../../../../../engine/avatar/sculpt/body
 import type { Appearance, Clothes, Limb } from '../../../../../engine/avatar/sculpt/peopleClothes'
 import { TAU, PI, clamp, sin, cos, max } from '../../../../../engine/avatar/sculpt/peopleMesh'
 import { Euler, type Group, type SkinnedMesh } from 'three'
+import type { BoardPose } from '../vehicles/boardRide'
+import type { Vehicle } from '../vehicles/vehicles'
+import { crank, handlebar } from '../../../../../engine/vehicles/cycleFit'
+import { vehicleSpecs } from '../../simulation/vehicleSpecs'
+
+type MountedPhase = number | BoardPose | Pick<Vehicle, 'pedalAngle' | 'barAngle'>
 
 export { createCat } from './peopleCat'
 
@@ -25,8 +31,8 @@ export interface Person {
   setCockpit?(inside: boolean): void
   syncModel?(): void
   rightHand: import('three').Bone
-  /** Seconds on a continuous clock. Supply a bicycle's crank angle in radians for exact foot contact. */
-  pose(mode: PersonMode, time: number, amount?: number, pedalAngle?: number, umbrella?: boolean, carried?:number): void
+  /** Accept the current cycle or board pose, or just a crank angle in radians. */
+  pose(mode: PersonMode, time: number, amount?: number, phase?: MountedPhase, umbrella?: boolean, carried?:number): void
   /** Release the skeleton and any custom geometry. Shared bodies and fabric stay pooled. */
   dispose(): void
 }
@@ -113,14 +119,27 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
     rotate(l.hand, -.07, -l.side * (steering ? .42 : 1.33))
   }
 
+  function holdBar(l: Limb, kind: 'bike' | 'scooter', turn: number, lean: number, y: number, x: number) {
+    const bar = handlebar[kind], seat = vehicleSpecs[kind].seat
+    // The grip moves around the steering stem. Grab aims at the base of
+    // the palm, slightly below and behind its centre on this skeleton.
+    const c = cos(turn), s = sin(turn), gx = l.side * bar.gripX, gz = bar.gripZ
+    grab(l, lean, y, l.side * (c * gx + s * gz - x) + .008,
+      bar.gripY - seat[1] + .78 - .01, bar.pivot + c * gz - s * gx - seat[2] - .025)
+  }
+
   let item:ReturnType<typeof holdItem>|undefined
   let canopy:ReturnType<typeof openUmbrella>|undefined
-  function pose(mode: PersonMode, time: number, amount = 1, pedalAngle?: number, umbrella = false, carried = -1) {
+  function pose(mode: PersonMode, time: number, amount = 1, phase?: MountedPhase, umbrella = false, carried = -1) {
     if (state !== mode || time < lastTime) entered = time
     const age = time - entered
     const t = time + offset
     const intensity = clamp(amount)
-    const boardAir = mode === 'board' ? clamp(pedalAngle ?? 0) : 0
+    const cycle = typeof phase === 'object' && 'pedalAngle' in phase ? phase : undefined
+    const pedalAngle = typeof phase === 'number' ? phase : cycle?.pedalAngle
+    const board = mode === 'board' && typeof phase === 'object' && 'lift' in phase ? phase : undefined
+    const boardAir = mode === 'board' ? board?.lift ?? clamp(pedalAngle ?? 0) : 0
+    const twist = board?.twist ?? 0, load = board?.compression ?? 0
     const tick = sin(t * 2.61)
     const running = mode === 'run' || mode === 'panic'
     const moving = mode === 'walk' || running
@@ -198,6 +217,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       z = 0
       lean = pedalling ? .383 : mode === 'scooter' ? .158 : mode === 'read' ? .251 + tick * .013 : mode === 'ask' ? .056 : mode === 'listen' ? .124 + tick*.016 : mode === 'bench' ? .142 : mode === 'drive' ? -.228 : .03
       x = pedalling ? .009 * sin(pedal) * intensity : 0
+      // Let shorter riders reach the outside grip at full steering lock.
+      if (mode === 'scooter' && cycle) lean += .09 * Math.abs(cycle.barAngle)
       turn = 0
       hipsYaw = 0
       tilt = -x
@@ -209,16 +230,16 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       }
       if(mode === 'read') look = sin(1.84*t)*.104
     } else if (mode === 'board') {
-      y = .855 - .083 * intensity + .013 * tick - .159 * boardAir
+      y = .855 - .083 * intensity + .013 * tick - .159 * boardAir - .162 * load
       hipsYaw = -1.42
-      x = .011 * tick
-      lean = .138 + .211 * intensity + .122 * boardAir
-      turn = .554 + .076 * cos(t * 1.23)
-      tilt = -.096 - .067 * sin(t * 2.61)
-      look = .833
-      neck = -.219 - .052 * boardAir
+      x = .011 * tick + .022 * twist
+      lean = .138 + .211 * intensity + .122 * boardAir + .206 * load
+      turn = .554 + .076 * cos(t * 1.23) + .341 * twist
+      tilt = -.096 - .067 * sin(t * 2.61) - .112 * twist
+      look = .833 - .242 * twist
+      neck = -.219 - .052 * boardAir + .216 * Math.abs(twist) - .113 * load
       headRoll = -.086
-      bounce = .045 * tick
+      bounce = .045 * tick + .13 * load
     } else if (mode === 'jump') {
       lean = .088 + .142 * tuck
       turn = .14 * tuck
@@ -307,13 +328,14 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
       }
       if (sitting) {
         if (pedalling) {
-          const toe = .09 - .095 * sin(pedal) * k + max(0, .794 - thigh - shin) * max(0, -k * cos(pedal)) ** 4 / .063
-          plant(l, y - .78 + .603 - k * .166 * cos(pedal) - .085 - .063 * sin(toe),
-            .084 + k * .166 * sin(pedal), toe, k * .057 - x, k * .043)
-          grab(l, lean, y, .25 - k * x, .96, .5)
+          const toe = .09 - .095 * sin(pedal) * k + max(0, .784 - thigh - shin) * max(0, -k * cos(pedal)) ** 4 / .063
+          const drop = vehicleSpecs.bike.seat[1] - crank.y - .01
+          plant(l, y - .78 + drop - k * crank.radius * cos(pedal) - .085 - .063 * sin(toe),
+            .084 + k * crank.radius * sin(pedal), toe, k * .057 - x, k * .043)
+          holdBar(l, 'bike', cycle?.barAngle ?? 0, lean, y, x)
         } else if (mode === 'scooter') {
-          plant(l, y - .78 + .456 - .085, .311, 0, k * .039, k * .117)
-          grab(l, lean, y, .26, 1.03, .49)
+          plant(l, y - .78 + vehicleSpecs.scooter.seat[1] - .317 - .085, .311, 0, k * .039, k * .117)
+          holdBar(l, 'scooter', cycle?.barAngle ?? 0, lean, y, x)
         } else if (mode === 'read') {
           const writing = k < 0 ? sin(2.5*t) : 0
           plant(l, y - .78 + .457 - .085, .416 + k * .037, 0, k * .024, k * .118)
@@ -356,7 +378,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         rotate(l.knee,k<0?1.31*(tuckKick-reach):1.09*tuckKick)
         rotate(l.foot,k<0?.24*tuckKick:-.4*tuckKick,k*.1)
       } else if (mode === 'board') {
-        plant(l, y - .085, -.029 * k + x, 0, .082 * k, k > 0 ? .594 : -.053)
+        const lift = board ? (k > 0 ? board.front : board.rear) : 0
+        plant(l, y - .085 - lift, -.029 * k + x, -k * lift, .082 * k, k > 0 ? .594 : -.053)
       } else if (dance) {
         const lift = max(0, -.93 * k * sin(beat) - .34) * .24
         plant(l, y - .085 - lift, lift + k * .039, lift * .8, k * .073 - x, k * .268)
@@ -498,8 +521,8 @@ export function createPerson(seed: number, hero = false, outfit = 0, appearance?
         spread = 1.723 + .098 * k * cos(t * 1.85)
         out = k * .22
       } else if (mode === 'board') {
-        upper = -.146 - .48 * k
-        spread = .786 + .131 * tick * k + (.691 + .245 * k) * boardAir
+        upper = -.146 - .48 * k + .21 * twist * k
+        spread = .786 + .131 * tick * k + (.691 + .245 * k) * boardAir + .223 * load
         lower = -.329 + .086 * k - .123 * boardAir
         out = k * .133
         hand = .222

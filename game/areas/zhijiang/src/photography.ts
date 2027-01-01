@@ -1,4 +1,4 @@
-import {byId,dist,ground} from './campus'
+import {byId,clock,clockDial,dist,ground} from './campus'
 
 // Positions on the local meshes, not measured architectural dimensions.
 // Start at the matching public viewpoint. Camera axes follow Game: yaw
@@ -9,7 +9,7 @@ export const subjects=[
     x:-29.37,y:1.66,z:206.81,fov:46},
   {id:'clock',title:'罗马字钟',clue:'越过穿堂拱门和竖匾，找罗马数字围成的圆。',
     note:'同怀堂有一座四面钟。站在草坪望向钟楼，表盘下方的竖匾写着「经济学馆」。',
-    x:82,y:ground(82,127)+20.14,z:124.085,fov:24},
+    x:clock.x,y:ground(clock.x,clock.z)+clockDial.height,z:clock.z-clockDial.offset,fov:31},
   {id:'main',title:'白柱上的英文',clue:'看四根柱子托起的门廊，栏杆下藏着主楼的英文堂名。',
     note:'门廊檐口写有 SEVERANCE HALL。退回草坪，能同时看到白柱、石栏和二层中央的拱窗。',
     x:82,y:ground(82,32)+4.61,z:43.62,fov:26},

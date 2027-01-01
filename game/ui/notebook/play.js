@@ -15,7 +15,7 @@ export function playCampus({ campus, nearbyStop, branchTraffic, campusWalks, fur
   const { programs, roomName } = roomModel
   return playRoaming({
     id, name, data, stops, nearbyStop, mapData, permitted, recoverAnchor: campus.recoverAnchor,
-    map: { name, stops, frame, programs, roomName },
+    map: { name, stops, frame, programs, roomName, location: campus.location },
     roomModel: { ...roomModel, furnishedRoom },
     findStart: key => stops.findIndex(stop => stop[6] === key),
     async build({ scene, kit, loader, sports }) {

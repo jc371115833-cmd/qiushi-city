@@ -29,9 +29,10 @@ export function controls(player, active, title, act, sensitivity, prompt) {
     sprint.clear()
     brake.clear()
   }
-  const commands = {}
+  // Legacy R recalls the bookmark. The HUD's reset button always stays nearby.
+  const commands = { reset: () => act(getControlScheme() === 'legacy' ? 'recall' : 'reset') }
   for (const id of ['interact', 'mount', 'jump', 'missions', 'perspective', 'character', 'map', 'travel',
-    'garage', 'buildings', 'weather', 'how', 'photo', 'reset', 'recall', 'escape', 'hideHud', 'full', 'pin',
+    'garage', 'buildings', 'weather', 'how', 'photo', 'recall', 'escape', 'hideHud', 'full', 'pin',
     'view0', 'view1', 'view2', 'selfie', 'life', 'boost', 'item', 'wave', 'punch', 'kick']) commands[id] = () => act(id)
   roamingControls({
     active, keys, clear, commands, shortcuts: {}, release() {},

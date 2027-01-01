@@ -3,9 +3,11 @@ import test from 'node:test'
 import * as T from 'three'
 import { buildCampus, archCentres, metres } from '../src/model.js'
 import { bridgeHeight, lakeFinish } from '../src/bridge.js'
+import { auditorium } from '../src/auditorium.js'
 import { createFlightSpace } from '../../../engine/flight/roamingSpace.ts'
 import { buildGround, campusAirspace, pinLanding } from '../src/ground.js'
 import { readBook } from '../src/book.js'
+import { egretAt } from '../src/birdwatch.js'
 import { places, byId, distance } from '../src/places.js'
 import { bikeSurface, createRoutes, routeLabel } from '../src/routes.js'
 import { stands, walks, fleet, localPoint } from '../src/streets.js'
@@ -19,8 +21,9 @@ import { incline, walkStep } from '../../../engine/physics/walking.ts'
 import { SIM_STEP } from '../../../engine/timing.ts'
 
 const model = buildCampus(), ground = buildGround(model), route = createRoutes(ground)
-test('17 个稳定站点可落脚，四个旅行入口及未知名称回退均正确', () => {
-  assert.equal(places.length, 17)
+test('18 个稳定站点可落脚，四个旅行入口及未知名称回退均正确', () => {
+  assert.equal(places.length, 18)
+  assert.equal(byId('bay').index, 17)
   assert.deepEqual(places.slice(0, 4).map((p) => p.id), ['gate', 'bridge', 'clock', 'college'])
   assert.equal(byId('unknown').id, 'gate')
   assert.equal(new Set(places.map((p) => p.id)).size, places.length)
@@ -179,6 +182,33 @@ test('十五孔拱腹与灯位成对，桥墩不露出可步行的坡面', () =>
   assert.equal(lights.size, 15 * 2 * 2)
 })
 
+test('东南河湾两条飞行路线不越岸，树位变化只校正当次落脚', () => {
+  const old = buildGround({ cells: model.cells, solids: model.solids.filter(s => !s.riverTree) })
+  const trees = model.solids.filter(s => s.riverTree)
+  assert.ok(trees.length > 20)
+  for (const { x, z } of trees) {
+    if (!old.can(x, z)) continue
+    const saved = { x, z, yaw: 1 }
+    const { book } = readBook(JSON.stringify({ pin: saved }), ground)
+    const landing = pinLanding(book.pin, ground)
+    assert.ok(ground.can(landing.x, landing.z))
+    assert.ok(distance(saved, landing) * metres < 1.5)
+    assert.deepEqual(book.pin, saved)
+  }
+  for (const index of [0, 1]) {
+    const states = new Set()
+    let previous = egretAt(0, index)
+    for (let frame = 0; frame < 60 * 40; frame++) {
+      const bird = egretAt(frame / 60, index)
+      assert.ok(!ground.dry(bird.x, bird.z))
+      assert.ok(bird.height >= 0 && distance(bird, previous) * metres * 60 < 19)
+      states.add(bird.pose)
+      previous = bird
+    }
+    assert.deepEqual(states, new Set(['still', 'dip', 'fly']))
+  }
+})
+
 test('环湖和林带树木的树干与碰撞位置一致', () => {
   const trunk = (s) => s.a === 0.115 && s.b === 0.115
   const terrain = buildGround({ cells: model.cells, solids: model.solids.filter((s) => !trunk(s)) })
@@ -237,7 +267,7 @@ test('六道彩旗两端各有贴墙铜托，悬索位于门廊通道上方', ()
   }
 })
 
-test('17 × 17 校内路径不中断，桥堍与大讲堂台阶连续且不会越过水面', () => {
+test('18 × 18 校内路径不中断，桥堍与大讲堂台阶连续且不会越过水面', () => {
   for (const a of places) for (const b of places) {
     const line = route(a, b)
     assert.ok(line.length >= 2)
@@ -251,6 +281,52 @@ test('17 × 17 校内路径不中断，桥堍与大讲堂台阶连续且不会�
         assert.ok(Math.abs(next - last) <= 0.25)
         last = next
       }
+    }
+  }
+})
+
+test('大讲堂从草坪走完二十级石阶，站台和桥头的层高、骑行与机甲净空分离', () => {
+  const { x, z, stair, top } = auditorium
+  const start = byId('hall'), door = { x, z: z + 10.24 }
+  assert.ok(bikeSurface(ground, x, start.z))
+  assert.ok(!bikeSurface(ground, x, z + stair - 0.5))
+  assert.ok(ground.clear(start, door))
+  let last = ground.height(x, start.z)
+  const treads = new Set()
+  for (let Z = z + stair - 0.02; Z >= door.z; Z -= 0.05) {
+    const y = ground.height(x, Z)
+    assert.ok(y >= last && y - last < 0.13)
+    treads.add(y)
+    last = y
+  }
+  assert.equal(treads.size, 20)
+  assert.equal(last, 2.2)
+  assert.ok(!ground.can(x, z + 10))
+  assert.ok(ground.clear({ x, z: 382 }, { x, z: z - 10.24 }))
+  assert.ok(ground.height(x, z - 11.8) <= 0.38)
+  assert.ok(ground.tether({ x, z: z - 11.8, y: 1.16 }, { x, z: z - 11.8, y: 2.6 }) < 0.5)
+  const sky = createFlightSpace(campusAirspace(model, ground, metres, []))
+  const ceiling = (X, Z, y) => sky.ceiling(X * metres, Z * metres, y * metres, top * metres + 1) / metres
+  assert.equal(ceiling(x, z - 11.8, 1.16), 1.91)
+  assert.ok(Math.abs(ceiling(x, z + 10.72, 2.66) - 3.5) < 0.001)
+  assert.equal(ceiling(x, z + 14, 0), Infinity)
+  assert.equal(ceiling(x, z, top + 0.1), Infinity)
+})
+
+test('大讲堂旧存点靠扶手或斜撑时只临时避让，保留原记录和灯影分数', () => {
+  const { x, z } = auditorium
+  for (const side of [-1, 1]) {
+    for (const [angle, r] of [[0.23, 15], [0.72, 14], [3 * Math.PI / 20, 10.43]]) {
+      const pin = { x: x + side * r * Math.sin(angle), z: z + r * Math.cos(angle), yaw: 1.6 }
+      assert.equal(ground.can(pin.x, pin.z), false)
+      const { book } = readBook(JSON.stringify({ pin, anchor: 'hall', best: [100, 84, 0] }), ground)
+      const p = pinLanding(book.pin, ground)
+      assert.ok(p && ground.can(p.x, p.z))
+      assert.ok(Math.hypot(p.x - pin.x, p.z - pin.z) * metres < 1)
+      assert.equal(p.yaw, pin.yaw)
+      assert.deepEqual(book.pin, pin)
+      assert.deepEqual(book.best, [100, 84, 0])
+      assert.equal(book.anchor, 'hall')
     }
   }
 })
@@ -298,14 +374,14 @@ test('共用目录的楼宇、地名别称和可快旅载具都落在室外可�
   player.travel(byId('gate'))
   const book = { best: [84, 0, 0], visited: ['bridge'] }
   const rows = directoryRows(book, player.racks())
-  assert.equal(rows.landmark.length, 17)
+  assert.equal(rows.landmark.length, 18)
   assert.equal(rows.fleet.length, 10)
   assert.equal(rows.fleet[0].status, '单车')
   assert.deepEqual(rows.fleet.slice(0, 3).map(row => row.model), ['bike', 'scooter', 'board'])
   const find = (query, group = '全部') => searchStops(rows, query, group, position(player))
   assert.deepEqual(find(''), rows['全部'])
   for (const [query, id] of [['#04', 'college'], ['浙江大学伊利诺伊', 'zjui'], ['浙大爱丁堡', 'zje'],
-    ['15', 'guantong'], ['qiUzHen', 'lakeside']]) {
+    ['15', 'guantong'], ['qiUzHen', 'lakeside'], ['观鸟', 'bay'], ['白鹭', 'bay'], ['18', 'bay']]) {
     assert.deepEqual(find(query).map(r => r.site.id), [id])
   }
   assert.deepEqual(find('not a campus'), [])
@@ -402,7 +478,7 @@ test('海宁导航以米显示，预览不覆盖目标，上下车重排路线�
   assert.deepEqual(messages.filter((m) => m.startsWith('已到达')), ['已到达 · 启尔桥'])
 })
 
-test('共用取景识别海宁 17 处机位，人像转向和推拉镜头不改变步行朝向', () => {
+test('共用取景识别海宁 18 处机位，人像转向和推拉镜头不改变步行朝向', () => {
   const actor = new T.Group(), camera = new T.PerspectiveCamera(56, 1.6)
   const head = new T.Group()
   head.name = 'head'
@@ -682,7 +758,7 @@ test('从南门骑车，按住奔跑会加速，松开后恢复普通骑行', ()
   assert.ok(ride(true) > ride(false))
 })
 
-test('10 × 17 骑行路线按车身四角避障，下车点能换步行到达原目标', () => {
+test('10 × 18 骑行路线按车身四角避障，下车点能换步行到达原目标', () => {
   const { cycles, floor } = fleet(new T.Scene(), { colliders: [] }, ground)
   const finalWalk = new Set(['bridge', 'north', 'stadium', 'zjui', 'zje'])
   for (const [index, [name, x, z]] of stands.entries()) {

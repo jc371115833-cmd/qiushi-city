@@ -1,8 +1,9 @@
 import { SkinnedMesh, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { guestFiles, guestIndex, type Profile } from '../../platform/identity'
-import { characterAsset } from './characterAsset'
+import { characterAsset, characterTimeout } from './characterAsset'
 import type { bindGuestRig } from '../../expansions/characters/index'
+import type { CycleMount } from '../vehicles/cycleFit'
 
 const modules=guestFiles.map(id=>characterAsset(id,async scene=>{
   if(import.meta.env?.MODE==='portable')throw Error('Requires the web edition')
@@ -10,19 +11,16 @@ const modules=guestFiles.map(id=>characterAsset(id,async scene=>{
   return fitGuest(scene)
 }))
 type Binding = ReturnType<typeof bindGuestRig>
-type Guest = {root?:Object3D,rig?:Binding,driver:Object3D,visible:boolean}
+type Guest = {root?:Object3D,rig?:Binding,driver:Object3D,visible:boolean,release:()=>void}
 const active = new WeakMap<Object3D,Guest>()
 const rigs = new WeakMap<Object3D,Binding>()
 
-// Start while the campus is built, so the first playable frame uses the chosen skin.
-export function prepareProfileGuest(profile?:Profile|null) {
-  const id=guestIndex(profile)
-  if(id===undefined || !modules[id].enabled()) return undefined
-  return prepareGuest(id)
+export function prepareGuest(id:number,budget=characterTimeout): Promise<boolean> {
+  return modules[id]?.prepare(budget) ?? Promise.resolve(false)
 }
 
-export function prepareGuest(id:number): Promise<boolean> {
-  return modules[id]?.prepare() ?? Promise.resolve(false)
+export function guestReady(id:number){
+  return !!modules[id]?.get()
 }
 
 export function guestRigOf(parent:Object3D){
@@ -37,23 +35,32 @@ export function removeGuest(host:Object3D){
   if(!guest)return
   active.delete(host)
   guest.driver.visible=guest.visible
-  guest.root?.removeFromParent()
-  guest.root?.traverse(node=>{if(node instanceof SkinnedMesh)node.skeleton.dispose()})
+  try{
+    guest.rig?.dispose()
+    if(guest.root){
+      rigs.delete(guest.root)
+      guest.root.removeFromParent()
+      guest.root.traverse(node=>{if(node instanceof SkinnedMesh)node.skeleton.dispose()})
+    }
+  }finally{guest.release()}
 }
 
 export function equipGuest(host:Object3D,driver:Object3D,portrait?:Profile|null){
   removeGuest(host)
   const id=guestIndex(portrait)
-  if(id===undefined||!modules[id].enabled())return
-  const guest:Guest={driver,visible:driver.visible}
+  if(id===undefined)return
+  const lease=modules[id].acquire()
+  if(!lease)return
+  const guest:Guest={driver,visible:driver.visible,release:lease.release}
   active.set(host,guest)
   const attach=()=>{
-    const asset=modules[id].get()
-    if(!asset||active.get(host)!==guest)return
-    const root=guest.root=clone(asset.scene)
-    root.name='CampusGuest'
-    host.add(root)
+    if(active.get(host)!==guest)return
+    const asset=lease.get()
+    if(!asset)return removeGuest(host)
     try{
+      const root=guest.root=clone(asset.scene)
+      root.name='CampusGuest'
+      host.add(root)
       guest.rig=asset.bindGuestRig(root,driver)
       guest.rig.sync()
       rigs.set(root,guest.rig)
@@ -63,23 +70,14 @@ export function equipGuest(host:Object3D,driver:Object3D,portrait?:Profile|null)
       console.warn('模型绑定失败',guestFiles[id],error)
     }
   }
-  if(modules[id].get())attach()
-  else void prepareGuest(id).then(attach)
+  if(lease.get())attach()
+  else void lease.ready.then(attach)
 }
 
-export function syncGuest(host:Object3D,blink=0){
-  active.get(host)?.rig?.sync(blink)
+export function syncGuest(host:Object3D,blink=0,mount?:CycleMount){
+  active.get(host)?.rig?.sync(blink,mount)
 }
 
-// Opening the wardrobe clones a walker with its driver. A guest has its own
-// skeleton and must be fitted to the new driver independently.
-export function cloneWithoutGuest<T>(host:Object3D,make:()=>T){
-  const guest=active.get(host)
-  if(!guest?.root)return make()
-  guest.root.removeFromParent()
-  guest.driver.visible=guest.visible
-  try{return make()}finally{
-    guest.driver.visible=false
-    host.add(guest.root)
-  }
+export function animateGuest(host:Object3D,dt:number,mount?:CycleMount){
+  active.get(host)?.rig?.animate(dt,mount)
 }

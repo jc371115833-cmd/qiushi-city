@@ -42,7 +42,7 @@
 }
 
 /* Only replace roaming prompts during a flight. Keep the map, clock, pause and left stick. */
-#hud.lx-active :is(.top-left, #locality, #tips, #context, #prompt, #drive, #actions, .drive-tools, #projected) { display: none }
+#hud.lx-active :is(.top-left, #locality, #paperRally, #context, #prompt, #drive, #actions, .drive-tools, #projected) { display: none }
 /* The view switch stays in the same slot while flying. */
 #hud.lx-active #touch-bar > :not([data-hud-action=perspective]) { visibility: hidden }
 /* Arrival notices must clear the centre of the pilot's close-up. */

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene, Vector3 } from 'three'
 import { createFootKit, paperGlider } from '../ui/roaming/footKit.js'
+import { rallyPlane } from '../engine/scene/glider.js'
 import { keyAction } from '../engine/controls.ts'
 import { WALK, walkStep } from '../engine/physics/walking.ts'
 
@@ -31,11 +32,36 @@ test('纸飞机沿玩家朝向滑翔，遇阻后可以再次投掷，落地后�
   assert.equal(scene.children.length, 1)
 })
 
+test('回传轨迹随地势起落，尾迹不受帧率影响，结束后收起并复用', () => {
+  const scene = new Scene()
+  const draw = rallyPlane(scene)
+  const player = new Vector3(0, 1, 0)
+  const game = { playing: true, partner: { position: new Vector3(0, 1.6, -4) }, stage: 'back' }
+  const [plane, trail] = scene.children
+  const drawAt = progress => draw({ ...game, progress }, player)
+  drawAt(0)
+  assert.equal(plane.position.z, -4)
+  assert.ok(Math.abs(plane.position.y - 3.02) < 1e-6)
+  drawAt(.5)
+  assert.ok(plane.position.y > 3.02 && plane.position.x > .65)
+  const points = trail.geometry.attributes.position.array
+  const snapshot = points.slice()
+  for (let step = 0; step <= 72; step++) drawAt(step / 144)
+  assert.deepEqual(points, snapshot)
+  assert.ok(points.every(Number.isFinite))
+  assert.ok(plane.visible && trail.visible)
+  draw({ stage: 'idle', playing: false }, player)
+  assert.ok(!plane.visible && !trail.visible)
+  drawAt(1)
+  assert.equal(plane.position.z, 0)
+  assert.equal(scene.children.length, 2)
+})
+
 test('机甲、特殊活动和上车切换帧立即拦截旧按钮，重回步行能用 Q 和 X', () => {
   const buttons = {}
-  const hud = { append(button) { buttons[button.id] = button } }
+  const hud = { append(...children) { for (const button of children) buttons[button.id] = button } }
   globalThis.document = {
-    createElement: () => ({ dataset: {}, classList: { toggle() {} }, querySelector: () => ({}), setAttribute() {} }),
+    createElement: () => ({ ...hud, dataset: {}, classList: { toggle() {} }, querySelector: () => ({}), setAttribute() {} }),
     querySelector: () => hud,
   }
   try {

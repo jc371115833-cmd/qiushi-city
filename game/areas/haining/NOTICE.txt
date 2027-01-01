@@ -15,5 +15,7 @@ https://zulg.zju.edu.cn/info/1021/90667.htm
 https://www.archiposition.com/items/20201110093156
 门楣「浙江大学」复用 Ma Shan Zheng 字体轮廓，按 SIL OFL 1.1 使用，字体与许可见公共 assets/fonts。
 桥面与门前广场的石纹由程序生成，复用 Concrete031 的法线和粗糙度。公共人物、天空、树木、草地、砖面及引擎署名见游戏许可全文。
+东南河湾的草木、白鹭和观鸟活动由程序生成，采用项目 MIT 许可。地理位置和鸟类种类参考浙江大学国际校区图书馆《国际校区观鸟小技巧》。
+https://lib.intl.zju.edu.cn/sites/default/files/2024-09/%E9%99%84%E4%BB%B6%EF%BC%9A%E5%9B%BD%E9%99%85%E6%A0%A1%E5%8C%BA%E8%A7%82%E9%B8%9F%E5%B0%8F%E6%8A%80%E5%B7%A7%20Tactics%20on%20bird-watching.pdf
 启尔桥夜景的两张文档对照图取自本项目实机画面。校园示意图、校方公开资料、照片及卫星影像只作校核参考，未随代码分发。
 灯影社、书院灯会、湖桥映灯、荷花分布、通行范围和快旅站号为游戏设计。

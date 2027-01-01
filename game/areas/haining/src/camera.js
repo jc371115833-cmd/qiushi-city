@@ -16,9 +16,19 @@ const slots = ['gate', 'east', 'crossing', 'bridge', 'campus']
 // the title and courtyard framing to be recorded again for the gallery.
 const gallery = new Map([
   ['entrance', [[307, 574, 1.48], [307, 548, 0.38]]],
+  ['south', [[307, 558, 1.07], [307, 584, 0.08]]],
+  ['south-aerial', [[307, 552, 74], [307, 588, 0]]],
   ['shore', [[251, 341, 12.8], [351, 290, 5]]],
   ['college', [[468, 298, 6.8], [455, 286, 2.35]]],
   ['lake', [[249, 318, 9], [340, 323, 5]]],
+  ['hall', [[307, 426, 5.2], [307, 397, 4.1]]],
+  ['hall-bridge', [[307, 364, 4.7], [307, 397, 3.3]]],
+  ['hall-side', [[289, 417, 4.7], [307, 397, 3.6]]],
+  ['hall-roof', [[307, 354, 24], [307, 397, 3]]],
+  ['bay', [[435.3, 541, 1.15], [442, 540.3, 0.39]]],
+  ['bay-bank', [[438, 540, 0.66], [441.4, 541.1, 0.18]]],
+  ['bay-south', [[430.4, 540.2, 1.15], [429.3, 545, 0.36]]],
+  ['bay-aerial', [[443, 572, 22], [434, 531, 0.3]]],
 ])
 const position = ([x, z, h]) => new T.Vector3(x, h, z).multiplyScalar(metres)
 export function survey(camera, canvas, done) {

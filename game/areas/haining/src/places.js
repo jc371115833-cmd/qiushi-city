@@ -18,6 +18,7 @@ const landmarks = [
   ['guantong', '观通书院', 500, 366, 0, '从北侧门厅向北可到达书院之间的步道。', '观通 · Guantong College'],
   ['stadium', '田径场', 412, 196, 0, '环形跑道围绕草坪，西侧是体育馆与看台。', '操场 · Stadium'],
   ['east', '书院路口', 423, 316, 90, '向东经过斑马线，沿步道进入书院。', '东路口 · Crossing'],
+  ['bay', '东南河湾', 438.6, 538.1, 109, '站在草岸上安静等候，记录小白鹭在水边的三种姿态。', '观鸟 · 小白鹭 · 湿地 · 观鸟点 · Little Egret · River Bend'],
 ]
 export const places = landmarks.map(([id, name, x, z, angle, note, aliases], index) => ({
   id, name, x, z, yaw: angle * Math.PI / 180, note, aliases, index,

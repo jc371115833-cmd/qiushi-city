@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {lstatSync,readFileSync} from 'node:fs'
 import {gameDir,localPath} from './areas.mjs'
 
 const bytes=path=>readFileSync(localPath(gameDir,path))
@@ -17,16 +17,32 @@ function embed(html,entry,bundles){
   return html.replace('</head>','<script type="application/json" id="qiushi-modules" data-root="'+prefix(entry)+'">'+json+'</script></head>')
 }
 // Vite dev uses source modules. Only the shipped build installs immutable JS.
-const dev=new Map()
-export function devWorkshop(html,entry){
-  const catalog={}
-  for(const m of modules){
-    const url='expansions/'+m.id+'/'+m.resource
-    if(!dev.has(url))dev.set(url,{...spec(url,bytes(url)),asset:m.resource})
-    catalog[m.id]={entry:'expansions/'+m.source+'/index.ts',files:[dev.get(url)]}
+// A local artist can regenerate a GLB while Vite keeps running. Avoid
+// reading all the models on each campus change, but never pin a stale hash.
+export function createDevWorkshop(root=gameDir,overrides=new Map()){
+  const cache=new Map()
+  return (html,entry)=>{
+    const catalog={}
+    for(const m of JSON.parse(readFileSync(localPath(root,'gameplay/workshop/catalog.json'),'utf8'))){
+      const entry='expansions/'+m.source+'/index.ts'
+      const local=overrides.get(m.id)
+      if(local&&m.source==='characters'&&local.asset===m.resource){
+        catalog[m.id]={entry,files:[local]}
+        continue
+      }
+      const url='expansions/'+m.id+'/'+m.resource
+      const path=localPath(root,url)
+      const {mtimeNs,ctimeNs,size}=lstatSync(path,{bigint:true})
+      const cached=cache.get(url)
+      if(!cached||cached.mtimeNs!==mtimeNs||cached.ctimeNs!==ctimeNs||cached.size!==size){
+        cache.set(url,{mtimeNs,ctimeNs,size,file:{...spec(url,readFileSync(path)),asset:m.resource}})
+      }
+      catalog[m.id]={entry,files:[cache.get(url).file]}
+    }
+    return embed(html,entry,catalog)
   }
-  return embed(html,entry,catalog)
 }
+export const devWorkshop=createDevWorkshop()
 
 export function attachWorkshop(files,output,areas,read=bytes){
   const bundles={}

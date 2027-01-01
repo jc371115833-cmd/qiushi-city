@@ -1,9 +1,53 @@
+import { Color, ExtrudeGeometry, Shape, ShapeGeometry } from 'three'
+
 // South-facing elevations from the UAD campus views. Dimensions are fitted
 // to the walkable model. Keep the two gatehouse entrances in their old order.
 const limestone = 0xf0ebe1
 const iron = 0x303f49
 const coping = 0xbfbab2
 const sides = [-1, 1]
+
+// The low, walkable approach ends before the shuttle loop at z=301.
+// The back edge slips under the original stone planter at z=292.6.
+export function gateLawn({ grouped, surfaces, grass, curb }) {
+  function outline(inset) {
+    const half = 13.25 - inset
+    const front = 298.1 - inset
+    const r = 1.65 - inset
+    const shape = new Shape()
+    shape.moveTo(-half, -292.1)
+    shape.lineTo(half, -292.1)
+    shape.lineTo(half, r - front)
+    shape.quadraticCurveTo(half, -front, half - r, -front)
+    shape.lineTo(r - half, -front)
+    shape.quadraticCurveTo(-half, -front, -half, r - front)
+    shape.closePath()
+    return shape
+  }
+  const edge = new ExtrudeGeometry(outline(0), { depth: 0.12, bevelEnabled: false, curveSegments: 6 })
+  edge.rotateX(-Math.PI / 2).translate(-3, 0.032, 0)
+  const turf = new ShapeGeometry(outline(0.17), 6).rotateX(-Math.PI / 2).translate(-3, 0.163, 0)
+  for (const [surface, material] of [[edge, curb], [turf, grass]]) {
+    surfaces.add(surface)
+    grouped(surface, material, false)
+  }
+}
+
+// Blue and white rails divide the two outer footpaths from the drives.
+// Keep the same lane centres, x=-20.7 and x=14.7, clear in both directions.
+function laneDivider({ box, obstacle }, x) {
+  const start = 292.8, length = 5.44
+  const middle = start + length / 2
+  for (let i = 0; i < 5; i++) {
+    const z = start + i * length / 4
+    box(x, 0.121, z, 0.38, 0.16, 0.37, 0x25436c)
+    box(x, 0.556, z, 0.14, 0.78, 0.14, limestone)
+    for (const y of [0.31, 0.757]) box(x, y, z, 0.15, 0.172, 0.15, 0x245baf)
+    box(x, 0.949, z, 0.178, 0.065, 0.178, 0x244d89)
+  }
+  for (const y of [0.31, 0.757]) box(x, y, middle, 0.086, 0.081, length, limestone)
+  obstacle(x, middle, 0.38, length + 0.37, 0, 0.98)
+}
 
 export function southGate(kit, register) {
   const { box, obstacle, cylinder, roof, brick, stone, sign } = kit
@@ -48,25 +92,28 @@ export function southGate(kit, register) {
       for (let j = 0; j < 15; j++)
         box(x + s * (0.17 + 0.26 * j), 3.892, 291.55, 0.108, 0.113, 0.42, 0x393740)
     }
-    box(x, 3.59, 291, 5.62, 0.22, 0.39, limestone)
-    box(x, 3.467, 291.091, 5.23, 0.051, 0.18, coping)
+    // Keep the projecting lintel above the bilingual gatehouse plaque.
+    box(x, 3.74, 291, 5.62, 0.17, 0.39, limestone)
+    box(x, 3.63, 291.091, 5.23, 0.051, 0.18, coping)
     // The folded gate fits behind the lane markers. Never span the drive.
     for (let i = 0; i < 14; i++) {
       const gx = x - side * (3.53 + 0.105 * i)
       box(gx, 1, 288, 0.052, 1.88, 0.29, i % 2 ? iron : 0x879398)
     }
     for (const y of [0.2, 1.86]) box(x - side * 4.2, y, 288, 1.7, 0.08, 0.37, 0x809099)
-    for (const i of [0, 3]) {
-      const bx = -3 + side * (15.5 + i * 1.55)
-      cylinder(bx, 0.43, 292.8, 0.095, 0.107, 0.84, iron, 12)
-      cylinder(bx, 0.75, 292.8, 0.105, 0.106, 0.09, 0xf1d476, 12)
-      obstacle(bx, 292.8, 0.21, 0.21, 0, 0.84)
-    }
+    obstacle(x - side * 4.2, 288, 1.7, 0.37, 0, 1.94)
+    laneDivider(kit, -3 + side * 20.15)
+    const bx = -3 + side * 15.5
+    cylinder(bx, 0.43, 292.8, 0.095, 0.107, 0.84, iron, 12)
+    cylinder(bx, 0.75, 292.8, 0.105, 0.106, 0.09, 0xf1d476, 12)
+    obstacle(bx, 292.8, 0.21, 0.21, 0, 0.84)
   }
 
   // Nine individual pale slabs on a stepped backing. The lettering plane is
   // slightly forward of both the stone and the vertical reveals.
   box(-3, 0.13, 289.35, 27, 0.26, 6.5, coping)
+  obstacle(-3, 289.35, 27, 6.5, 0, 0.94)
+  obstacle(-3, 288.35, 26, 1.72, 0, 2.45)
   box(-3, 0.25, 291, 26, 0.23, 2.35, 0x5a743d)
   box(-3, 0.65, 288, 26, 1.3, 1.02, stone)
   box(-3, 1.32, 288.59, 20.4, 2.06, 0.76, 0x847c73)
@@ -75,16 +122,17 @@ export function southGate(kit, register) {
     box(-3 + 10.49 * s, 2.095, 288.34, 0.63, 0.064, 1.18, limestone)
   }
   const slab = 20.4 / 9
+  const pale = new Color(1.42, 1.54, 1.74)
+  const shaded = pale.clone().multiplyScalar(0.965)
   for (let i = -4; i <= 4; i++)
-    box(-3 + i * slab, 1.32, 288.993, slab - 0.026, 2.04, 0.095, stone, 0, i % 2 ? 0xfffdf7 : 0xfffbf4)
+    box(-3 + i * slab, 1.32, 288.993, slab - 0.026, 2.04, 0.095, stone, 0, i % 2 ? pale : shaded)
   box(-3, 2.39, 288.64, 20.6, 0.13, 0.94, limestone)
   box(-3, 0.36, 289.07, 20.55, 0.21, 0.22, coping)
   sign('浙江大学', -3, 1.36, 289.075, 15.4, 1.7)
-  obstacle(-3, 289.78, 26.6, 4.94, 0, 2.45)
   for (const s of sides) {
     for (let i = 0; i < 6; i++)
-      box(-3 + s * (13.4 - i * 0.42), 0.48, 292.62, 0.065, 0.91, 0.07, 0x6a7779)
-    for (const z of [290.98, 292.62]) box(-3 + s * 12.35, 0.91, z, 2.24, 0.057, 0.077, 0x939798)
+      box(-3 + s * (13.4 - i * 0.42), 0.57, 292.53, 0.065, 0.68, 0.07, 0x6a7779)
+    box(-3 + s * 12.35, 0.91, 292.53, 2.24, 0.057, 0.077, 0x939798)
   }
 }
 

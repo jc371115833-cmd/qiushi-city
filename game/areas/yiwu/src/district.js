@@ -2,6 +2,7 @@ import * as T from 'three'
 import { canvasMap, local, PI, siteFrame } from '../../../engine/scene/kit.js'
 import { buildCommons } from './commons.js'
 import { buildDiningHall } from './diningHall.js'
+import { buildLibrary } from './library.js'
 import { buildingPanel } from './wayfinding.js'
 
 const ink = 0x253f4e
@@ -56,7 +57,7 @@ function plinth(f, b, height, entries) {
     for (const s of both) base(s * (half + wing / 2), 0, wing, d)
     base(0, -depth / 2, 2 * half, d - depth)
   } else base(0, 0, w, d)
-  if (b.type !== 'dining') block(0, 4.08, 0, w + 0.72, 0.14, d + 0.72, brass)
+  if (b.type !== 'dining' && b.type !== 'library') block(0, 4.08, 0, w + 0.72, 0.14, d + 0.72, brass)
 }
 
 function glassLobby(f, w, v, door, tint = cream, spacing = 5.2) {
@@ -105,39 +106,6 @@ function internationalHall(f, b) {
   }
   block(16, 9.211, -2, 23, 0.12, 23, kit.glass)
   for (let i = -5; i <= 5; i++) block(16 + i * 2.18, 9.285, -2, 0.095, 0.12, 23.2, brass)
-}
-
-function library(f, b) {
-  const { block, kit } = f
-  const { w, d } = b
-  block(0, 11.9, 0, w - 0.38, 15.5, d - 0.38, kit.glass)
-  block(0, 19.63, 0, w + 1.35, 0.61, d + 1.35, cream)
-  block(0, 20.99, 0, w - 3.55, 2.3, d - 3.55, kit.glass)
-  block(0, 22.27, 0, w - 1.84, 0.35, d - 1.84, ink)
-  block(0, 22.53, 0, w - 2.35, 0.2, d - 2.35, rust)
-  block(0, 22.74, 0, 24.4, 0.3, 24.4, cream)
-  block(0, 22.99, 0, 22.9, 0.28, 22.9, kit.glass)
-  for (let i = -5; i <= 5; i++) block(i * 2.01, 23.21, 0, 0.17, 0.26, 22.6, 0x3e555d)
-  f.poster(0, 5.15, d * 0.5 + 3.19, 10.75, 1.91, buildingPanel(b))
-}
-
-function libraryFace(f, w, v) {
-  const { block, kit } = f
-  const panels = Math.round(w / 4.3)
-  for (let i = 0; i < panels; i++) {
-    const span = (w - 0.38) / panels
-    const u = span * (i - (panels - 1) * 0.5)
-    block(u, 11.75, v - 0.09, span, 15.11, 0.24, kit.glass)
-    block(u, 11.71, v + 0.14, 0.093, 14.92, 0.235, ink)
-    for (const s of both)
-      block(u + s * (span * 0.5 - 0.104), 11.74, v + 0.37, 0.2, 15.46, 1.08, 0xd0ab7a)
-    for (let j = 0; j < 3; j++) {
-      block(u, 8.12 + 3.85 * j, v + 0.02, span - 0.15, 0.26, 0.13, 0x45616b)
-      block(u, 7.47 + 3.85 * j, v + 0.032, span - 0.15, 0.091, 0.14, 0x37474f)
-    }
-    block(u, 4.43, v + 0.18, span, 0.54, 1.41, brass)
-    block(u, 19.09, v + 0.18, span, 0.5, 1.41, brass)
-  }
 }
 
 // The lake elevation has a tapered gold cap, recessed balcony and a round
@@ -412,7 +380,6 @@ function facade(f, w, v, type, floors, h, materials, door) {
   if (type === 'admin') return administrativeFace(f,w,v,h,door)
   if (type === 'street') return galleryFace(f,w,v,h)
   if (type === 'tower') return towerFace(f, w, v, arch, materials.lamps)
-  if (type === 'library') return libraryFace(f, w, v)
   if (type === 'arena') return arenaFace(f, w, v, rib, door)
   if (type === 'market') {
     const n = Math.round(w / 4)
@@ -485,7 +452,7 @@ function doorway(f, b) {
     block(side * (span / 2 - 0.71), 2.13, v + 2.26, 0.38, 4.26, 0.38, ink)
     solid(side * (span / 2 - 0.71), v + 2.26, 0.44, 0.44, 4.26)
   }
-  if (['library', 'tower'].includes(type)) return
+  if (type === 'tower') return
   f.poster(0, 5.11, v + 3.19, Math.max(10.2, en.length*.61+1.8), type==='hall' ? 1.68 : 1.9, buildingPanel(b))
 }
 
@@ -504,8 +471,8 @@ export function buildDistrict(kit, scene, campus) {
     const cornice = height - roofRise
     plinth(f, b, height, entries)
     if (type === 'dining') return buildDiningHall(b, i => frame(kit, x, z, angle + PI * i / 2))
+    if (type === 'library') return buildLibrary(b, i => frame(kit, x, z, angle + PI * i / 2), materials.lamps)
     if (type === 'hall') internationalHall(f, b)
-    else if (type === 'library') library(f, b)
     else if (type === 'tower') tower(f, b, materials)
     else upper(f, b, cornice, materials.rib)
     for (let i = 0; i < 4; i++) {

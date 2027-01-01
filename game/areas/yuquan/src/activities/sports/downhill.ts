@@ -1,6 +1,7 @@
 import {groundY} from '../../world/relief'
 import {type Point,type V2,clamp,dist,ease,heading,line,lerp,move,turn,vec,wrap} from '../../math'
 import type {Player,Controls} from '../../state'
+import {hillTarget,type HillChallenge} from './downhillChallenge'
 
 // Centreline along Qiushi North, around the pond, through the two lawns
 // and across the entrance square. The board follows bends. Players choose
@@ -90,6 +91,10 @@ export const totalPages=pages.length
 export const rollGoals=[...pages.map(p=>({x:p.x,z:p.z,r:1.3,label:p.label})),{...coursePoint(courseLength),r:1.93,label:'正门冲线'}]
 export type DescentEvent='leap'|'land'|'page'|'double'|'miss'|'finish'
 export class Downhill{
+  readonly challenge?:HillChallenge
+  constructor(challenge?:HillChallenge){
+    if(challenge)this.challenge=hillTarget(challenge.pages,challenge.centiseconds)
+  }
   d=0
   speed=6.84
   side=0

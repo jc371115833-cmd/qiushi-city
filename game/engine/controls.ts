@@ -7,7 +7,7 @@ const bindings = {
   mount: ['KeyF', 'KeyE', '上下车或船'],
   missions: ['KeyJ', 'KeyN', '任务与手记'],
   perspective: ['KeyC', 'KeyV', '切换镜头'],
-  character: ['KeyK', 'KeyC', '角色与起点'],
+  character: ['KeyK', 'KeyC', '角色与穿搭'],
   map: ['KeyM', 'KeyM', '校园地图'],
   travel: ['KeyY', 'KeyY', '跨校区旅行'],
   garage: ['KeyB', 'KeyI', '车库'],

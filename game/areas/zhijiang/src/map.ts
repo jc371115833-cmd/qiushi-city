@@ -3,7 +3,7 @@ import {destination,ink,label,lime,marker,miniNorth,paper,player,routeLine,yello
 import type {MapRow} from '../../../ui/map/directory'
 import {staff} from './gazette'
 import {grove} from './grove'
-import {boundary,bounds,bridge,walls,terrain,clamp,clock,consoleDesk,dist,gallery,lanes,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
+import {boundary,bounds,bridge,walls,terrain,clamp,clockTree,clockWalls,consoleDesk,dist,gallery,lanes,lawnBed,pitch,places,race,riverBank,riverside,roads,terrace,track,trees,walks,type Point,type Place} from './campus'
 import type {Game} from './game'
 import {Navigation} from './navigation'
 import {callouts,hit,type Pin} from './callouts'
@@ -67,6 +67,8 @@ function base(){
   path(c,riverside,15,'#718585');path(c,riverside,1,'#e8cc85')
   for(const line of roads)path(c,line,8,'#b1b59c')
   for(const line of walks)path(c,line,3.3,'#e0d6af')
+  circle(c,lawnBed,lawnBed.r,'#c6775d')
+  circle(c,clockTree,2.46,'#345943bf')
   for(const t of grove){
     circle(c,t,t.spread/2,t.id==='camphor'?'#206641a6':'#bf6830bf')
     circle(c,t,1.56,'#573e2b')
@@ -93,13 +95,12 @@ function base(){
     c.strokeRect(u-13,v-6,26,12);c.strokeRect(u-13,v-6,13,12)
   }
   c.restore()
-  for(const b of [...walls,clock]){
+  for(const b of [...walls,...clockWalls]){
     c.fillStyle='room' in b&&b.room?'#eaa179':'#9e5e44'
     c.strokeStyle='#f8cb9c';c.lineWidth=1.4
     c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
     c.strokeRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
   }
-  c.fillStyle='#13322f';c.fillRect(79,121,6,12)
   c.font='bold 16px sans-serif';c.fillStyle='#bfe8e0';c.fillText('钱  塘  江',-75,252)
   return map
 }

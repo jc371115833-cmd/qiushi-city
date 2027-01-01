@@ -1,6 +1,6 @@
 # 漫游角色
 
-网页各校区共用的角色模型、贴图和预览头像由 [sadlywo](https://github.com/sadlywo) 在[浙江大学舟山校区三维漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)中制作和改编。本目录合并了舟山、西溪、华家池原有的同一套文件。原始素材的作者与许可列在下方，项目代码及配套文档采用 [MIT 许可](../../../LICENSE)。
+七校共用的基础漫游角色、贴图和预览头像由 [sadlywo](https://github.com/sadlywo) 在[浙江大学舟山校区三维漫游](https://github.com/sadlywo/zju-zhoushan-walk/tree/e4dd448953d64157e32554345469ddae97616ea6)中制作和改编。本目录合并了舟山、西溪、华家池原有的同一套文件。原始素材的作者与许可列在下方，项目代码及配套文档采用 [MIT 许可](../../../LICENSE)。
 
 ## 羽澄 · 纸鹤邮便局
 
@@ -8,9 +8,15 @@
 
 [运行时骨骼](../../expansions/hazumi/hazumiRig.js)将校园动作映射至四肢、领口、披肩与裙摆。[共用材质](../../engine/avatar/illustratedPaint.js)按游戏中的灯光和镜头距离适配。[表情控制](../../expansions/hazumi/index.ts)使用模型原生变形键，工坊、校区与合影分别维护自己的表情和姿态。
 
+## 校园学姐与迷你搭档
+
+[沧澜](../../expansions/deepseek/)、[青梧](../../expansions/chatgpt/)和[栖霞](../../expansions/claude/)分别以 DeepSeek、ChatGPT 和 Claude 为创作主题。每位都有独立的学姐版和 Q 版（后缀 `-mini`）。六款是本项目原创的非官方设计，不含产品官方标识或第三方角色模型。造型、骨架、眼部形变、顶点配色和角色卡随项目采用 [MIT 许可](../../../LICENSE)。
+
+在 `game/` 运行 `node tools/campus-cast/build.mjs` 从[造型源文件](../../tools/campus-cast/)生成六个自带骨架的 GLB，加 `--check` 可只做一致性比对。再运行 `node tools/campus-cast/cards.mjs`，用游戏的待机和招手动作在本地浏览器重新渲染 [9 至 14 号预览](guests/)。生成过程只用本地资源。角色骨架在七校共用[动作适配](../../expansions/characters/index.ts)，编号按[形象档案](../../platform/identity.ts)末尾追加。
+
 ## 写实人物
 
-[头像目录](guests/)包含 9 张工坊缩略图。每套模型和对应的 NOTICE.txt 存放在[各自的扩展目录](../../expansions/)下，由[共用骨架适配](../../expansions/characters/index.ts)映射至游戏动作，保留各自的身高与服装。角色由 [khfsqwe818-jpg](https://github.com/jc371115833-cmd/qiushi-city/pull/25) 适配与整合。
+[头像目录](guests/)中 0 至 8 号是原九款写实造型。每套模型和对应的 NOTICE.txt 存放在[各自的扩展目录](../../expansions/)下，由[共用骨架适配](../../expansions/characters/index.ts)映射至游戏动作，保留各自的身高与服装。角色由 [khfsqwe818-jpg](https://github.com/jc371115833-cmd/qiushi-city/pull/25) 适配与整合。
 
 - [Open Characters](https://github.com/ammosu/open-characters/tree/main/light) 提供 student-knit、student-pleat 和 lanky 的 LOD0，保留蒙皮与表情，移除原动画。模型、纹理和骨架适配使用 CC0 1.0。
 - [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 提供 Business_Male_01、Business_Male_02、Fire_Female_03、Fire_Male_01、Military_Female_01 和 Military_Female_02。已转为 GLB 并压缩纹理，保留原骨架和服装。[许可与署名](../../NOTICE.txt)。
@@ -50,6 +56,7 @@
 - 皮肤、眼球、眉毛和睫毛来自 [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) 中的 CC0 素材。使用 young_asian_male、young_asian_female、young_caucasian_male、young_caucasian_female 的头部贴图区域，high-poly 眼球与 brown_eye 贴图，eyebrow001、002、004、008 和 eyelashes01。
 - 在脚本中混合脸型与五官参数，细分曲面，重映射头部 UV，调整头颈连接，并生成眨眼与微笑的形态键。眉睫、眼睛和皮肤单独着色。发型与首饰由项目绘制，portrait 系列缩略图为角色预览实机渲染。
 - 仓库已附带构建好的模型和贴图。若要重建网格，在舟山原项目根目录执行 `node ./tools/character/bake-faces.mjs <MakeHuman源代码中的makehuman/data目录> <解压的系统素材目录>`。第二个参数下应有 eyes、eyebrows 和 eyelashes 三个子目录。
+- 在本项目 `game/` 下运行 `node tools/pack-heads.mjs <上述导出的 heads.glb> <新输出文件.glb>`。[打包工具](../../tools/pack-heads.mjs)只合并内容与格式均相同的 UV 和三角面索引，保留每张脸独立的顶点、法线与表情。用输出文件更新本目录的 `heads.glb` 后，运行 `node --test tools/pack-heads.test.mjs` 核对。
 
 ## 工坊头模与发型
 
@@ -71,6 +78,6 @@
 ## 七校区中的使用
 
 - [角色外观](../../engine/avatar/appearance.js)沿用原有三套造型，另按玉泉的八套服装配色绘制衣料和配件。四种脸型使用 `skin-*.jpg`、`iris.jpg`、`brow*.png` 和 `lashes.png`。
-- [选角界面](../../ui/world.ts)使用九张写实角色 WebP 和十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
+- [选角界面](../../ui/world.ts)使用九张写实造型和六张主题造型 WebP 和十二张 `portrait-*.jpg`。文件名中的两位数字分别表示头饰与发型组合、脸型。[服装和头像对应表](../../engine/avatar/wardrobe.js)让新增的八套服装也能使用原有头像。
 - 舟山、西溪、华家池和义乌通过[漫游选角](../../ui/roaming/spawn.js)接入人物。[之江角色](../../areas/zhijiang/src/actors.ts)和[海宁玩家](../../areas/haining/src/player.js)也沿用这套外观。[捏脸工作室](../../ui/avatar/studio.ts)将定制参数和穿搭写入[共享档案](../../gameplay/profile.ts)。
-- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)和其他校区共用[角色选择规则](../../engine/avatar/selection.ts)。羽澄与九款整模可在创意工坊分别安装和启用。未启用、加载失败或单文件版显示基础外观，保留已存角色。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。
+- [玉泉玩家](../../areas/yuquan/src/art/people/playerVisual.ts)和其他校区共用[角色选择规则](../../engine/avatar/selection.ts)。羽澄、九款写实造型和六款主题造型可在创意工坊分别安装和启用。未启用、加载失败或单文件版显示基础外观，保留已存角色。单文件版保留 JPEG 头像，导出的许可文本包含[共用角色署名](../../NOTICE.txt)。分发说明见[素材与署名](../../../docs/reference/assets.md)。

@@ -1,6 +1,6 @@
 import {build} from 'vite'
 import {readAreas} from './areas.mjs'
-import {readSite,verifySite} from './site.mjs'
+import {readSite,verifyPublicCast,verifyPublicText,verifySite} from './site.mjs'
 import {releaseDir,single,web,writeRelease} from './release-files.mjs'
 import {zipSync,unzipSync} from 'three/examples/jsm/libs/fflate.module.js'
 import assert from 'node:assert/strict'
@@ -30,9 +30,11 @@ assert.ok(!page.includes('="./assets/')&&!page.includes('url(./assets/'))
 assert.ok(page.includes('data:audio/mpeg;base64,')||page.includes('data:audio/mp3;base64,'))
 assert.ok(page.includes('data:image/webp;base64,'))
 assert.ok(!page.includes('data-destination="'),'离线版本不能提供在线区域入口')
+verifyPublicText(page,single)
 const catalog=readAreas()
 const files=await readSite('dist')
 verifySite(files,catalog)
+verifyPublicCast(files)
 // Filesystem enumeration differs between Windows and Linux. Fix both entry
 // order and ZIP local time so identical site contents produce the same ZIP.
 const names=Object.keys(files).sort()

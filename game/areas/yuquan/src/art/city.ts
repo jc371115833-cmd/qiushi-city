@@ -1,5 +1,6 @@
 import {hydraulics} from './teaching/hydraulics'
 import {PlayerVisual} from './people/playerVisual'
+import {VisitorView} from './people/visitorView'
 import {theatreHall} from './theatre/theatreHall'
 import {pingHall} from './sports/pingHall'
 import {base as pingBase,pingAt,pingLocal,insidePing,hallEnd,entryWidth,passWidth} from '../world/sports/pingHall'
@@ -28,7 +29,8 @@ import {gate} from './streets/gate'
 import {GroundCover} from './landscape/groundcover'
 import {Forest} from './landscape/trees'
 import type {Quality,Weather} from '../environment'
-import {Rain} from './core/weather'
+import {Rain,nearWaterMirror} from './core/weather'
+import {nearCurtainWall} from './core/curtainWall'
 import {street} from './streets/street'
 import {Sky} from './core/sky'
 import {loadCampusArt} from './core/assets'
@@ -38,21 +40,33 @@ import {min} from '../math'
 export type City=Awaited<ReturnType<typeof createCity>>
 const breathe=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto',progress=(_phase:number)=>{}){
+  const art=loadCampusArt()
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
   renderer.setSize(window.innerWidth,window.innerHeight,false)
   renderer.setPixelRatio(min(devicePixelRatio,1.4))
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,innerWidth/innerHeight,.22,2470)
   const world=new Campus()
   progress(.13)
-  const maps=await loadCampusArt()
+  await breathe()
+  const s=new Surfaces(art.maps,world),sky=new Sky(scene,renderer,s)
+  await art.fonts
   progress(.24)
-  const s=new Surfaces(maps,world),sky=new Sky(scene,renderer,s)
   const entry=gate(s)
   const terrain=ground(s,world)
   const ponds=pools(s)
   const lawn=frontLawn(s,world)
   scene.add(terrain.root,entry.root,ponds.root,lawn.root)
   const nets=courtEquipment(scene,s)
+  // Rain and lanterns change the shader even in daylight. Install them
+  // before asking the driver to link the entrance while we build the rest.
+  const rain=new Rain(s,scene,renderer,camera,world,ponds.mirror)
+  const lamps=new Lanterns(world)
+  const light=new ContactLight(renderer)
+  if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    lamps.attach(scene)
+    s.finish(quality==='high',renderer.capabilities.getMaxAnisotropy(),entry.facing)
+    light.compile(scene,camera,quality)
+  }
   await breathe()
   progress(.43)
   const blocks=architecture(s)
@@ -173,16 +187,20 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
     visible.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     return h<7.37&&d<28&&visible.intersectsBox(doors)||h>10.49&&d<28&&visible.intersectsBox(windows)
   }
-  const rain=new Rain(s,scene,renderer,camera,world,ponds.mirror)
-  const lamps=new Lanterns(world)
+  // Also apply the light pass to the newly constructed buildings and props.
   lamps.attach(scene)
-  const light=new ContactLight(renderer)
+  const visitorView=new VisitorView()
   let current=quality,weather:Weather='sun'
   function draw(budget:Quality=current){
     try{
       if(outside.visible)windowGround.begin(camera)
+      // Secondary views reuse the previous shadow map. Cover their entire
+      // range even when this frame's camera happens to face away.
+      if(visitorView.candidates.length&&!nearWaterMirror(camera.position)&&!nearCurtainWall(camera.position)){
+        visitorView.begin(camera,sky.sun)
+      }
       light.render(scene,camera,current,budget,sky.night)
-    }finally{windowGround.end()}
+    }finally{visitorView.end();windowGround.end()}
   }
   function configure(q:Quality){
     if(current!==q)light.reset()
@@ -220,11 +238,12 @@ export async function createCity(canvas:HTMLCanvasElement,quality:Quality='auto'
   }
   configure(quality)
   progress(.8)
+  await art.ready()
   // Keep profiling independent of the order and reparenting of scene nodes.
   const profileRoots=import.meta.env.DEV?{
     ground:terrain.root,gate:entry.root,pools:ponds.root,lawn:lawn.root,blocks:blocks.root,
     street:props.root,blossom:blossom.root,trees:forest.root,grass:groundCover.root,library:blocks.library,gateFoyer:blocks.gateFoyer,
     lecture:blocks.shaw.root,theatre:theatre.root,ping:ping.root,exhibition:exhibition.root
   }:undefined
-  return {scene,renderer,camera,world,s,avatar,theatre,petals:blossom.petals,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
+  return {scene,renderer,camera,world,s,avatar,visitorView,theatre,petals:blossom.petals,profileRoots,shaw:blocks.shaw,exposure:blocks.exposure,terrain,sky,forest,groundCover,entry,nets,update,configure,puddles,draw,light,lamps,windowGround}
 }

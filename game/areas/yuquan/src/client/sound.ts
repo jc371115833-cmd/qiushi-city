@@ -1,5 +1,5 @@
 import {ambienceMix} from '../../../../platform/ambience'
-import {vehicleSignal} from '../../../../platform/horn'
+import {paperSignal,vehicleSignal,type PaperSound} from '../../../../platform/signals'
 import type {ThrusterAudio} from '../../../../engine/flight/thrusterAudio'
 import {poolShow,works as poolSculptures} from '../world/buildings/libraryPools'
 import {jade} from '../world/scenery/jadePond'
@@ -105,6 +105,9 @@ export class AudioBus{
     v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(gain,t+.009);v.gain.exponentialRampToValueAtTime(.0001,t+len)
     source.start(t,Math.random()*.56);source.stop(t+len+.05)
     source.onended=()=>{source.disconnect();filter.disconnect();v.disconnect()}
+  }
+  paper(cue:PaperSound){
+    if(this.master&&this.game.options.volume&&!this.quiet)paperSignal(cue,1,this.master)
   }
   play(name:Sfx,vol=1){
     if(!this.ctx||!this.game.options.volume||this.quiet)return

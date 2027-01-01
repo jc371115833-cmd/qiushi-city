@@ -3,7 +3,6 @@ import {reactionFrame} from '../../../../gameplay/reaction'
 import {guestRigOf} from '../../../../engine/avatar/guests'
 import type {FlightPilot} from '../../../../engine/flight/pilot'
 import {freightYard} from './retail/freightYard'
-import type {Profile} from '../../../../platform/identity'
 import {onCourse} from '../activities/sports/downhill'
 import {cafes} from '../world/streets/highStreet'
 import {indoors} from '../world/shelter'
@@ -26,9 +25,11 @@ import {catchFlower} from './landscape/cherryPetal'
 import type {SpringPortrait} from '../client/springPortrait'
 import {createPerson,createCat,type Person,type PersonMode} from './people/people'
 import {Cockpit} from './vehicles/cockpit'
+import {createGliderHarness} from './vehicles/gliderHarness'
 import {meetingFriend} from '../activities/study/meetup'
 import {vehicleSpecs,type RideKind} from '../simulation/vehicleSpecs'
 import {createVehicle,createDistantVehicle,type Vehicle} from './vehicles/vehicles'
+import {BoardRide,type BoardPose} from './vehicles/boardRide'
 import {Geo,flatMat,shadow,type P3,canvasMap} from './core/mesh'
 import {type V2,PI,sin,cos,abs,dist,move,lerp,clamp,max,min,heading,wrap} from '../math'
 import {ballRadius} from '../world/sports/athletics'
@@ -51,12 +52,13 @@ function enclosesCamera(cam:T.Vector3,t:V2&{yaw:number,deck?:number},kind:RideKi
   const floor=t.deck??walkingSurface(t.x,t.z)
   return cam.y<floor+spec.height+.178&&cam.y>floor-.31
 }
-function sit(actor:Person,v:Vehicle,kind:RideKind,clock:number,speed:number,boardAir=0){
+function sit(actor:Person,v:Vehicle,kind:RideKind,clock:number,speed:number,board?:BoardPose){
   const {seat}=vehicleSpecs[kind]
   actor.root.position.set(seat[0],seat[1]-(kind==='board'?0:.78),seat[2])
   actor.root.rotation.set(0,0,0)
   const mode=kind==='bike'?'ride':kind==='scooter'?'scooter':kind==='board'?'board':kind==='coupe'||kind==='fork'?'drive':'sit'
-  actor.pose(mode,clock,kind==='bike'?clamp(abs(speed)/2):kind==='board'?clamp(.28+abs(speed)/16):1,kind==='board'?boardAir:v.pedalAngle)
+  const phase=kind==='bike'||kind==='scooter'?v:board??v.pedalAngle
+  actor.pose(mode,clock,kind==='bike'?clamp(abs(speed)/2):kind==='board'?clamp(.28+abs(speed)/16):1,phase)
 }
 function mountTo(root:T.Object3D,parent:T.Object3D){
   if(root.parent!==parent)parent.add(root)
@@ -160,15 +162,22 @@ export class Actors {
   private readonly face=new T.Vector3()
   // Frame from the visible pilot's eyes. The hidden driver is the same height
   // for a whole family of different student and uniform meshes.
-  selfieHeight(){
+  private readonly framing:{height:number,mini:boolean,frame?:{crown:number}}={height:1.47,mini:false}
+  selfieFrame(){
     const root=this.hero.root
     const guest=this.city.avatar.guest===undefined?undefined:guestRigOf(root)
-    return guest?clamp(guest.faceCenter(this.face).y-root.position.y-.10,1.15,1.95):undefined
+    if(!guest)return
+    const eye=guest.faceCenter(this.face).y-root.position.y
+    this.framing.height=guest.mini?clamp(eye,.79,1.33):clamp(guest.frame?eye:eye-.048,1.15,1.95)
+    this.framing.mini=guest.mini
+    this.framing.frame=guest.frame
+    return this.framing
   }
   private forest?:ReturnType<typeof canopy>
   flight?:FlightPilot
   private glider=aircraft()
   private goldGlider=aircraft(true)
+  private harness?:ReturnType<typeof createGliderHarness>
   cab?:Cockpit
   private swimmers?:SwimTeam
   private ball=basketball()
@@ -198,8 +207,8 @@ export class Actors {
   private shapes=new T.Group()
   private planes:T.Group[]=[]
   private activeRide:Ride|null=null
+  private readonly board=new BoardRide()
   constructor(private city:City,private game:Game){
-    city.avatar.select(3+game.journal.outfit,0)
     this.avatarRevision=city.avatar.revision
     this.hero=city.avatar.create()
     this.root.add(this.hero.root,this.glider,this.goldGlider,this.heroShade,this.shapes,this.lights,this.lights.target)
@@ -316,9 +325,6 @@ export class Actors {
     this.city.lamps.attach(this.root)
     this.city.scene.add(this.root)
   }
-  setAppearance(look:number,face:number,portrait:Profile|null){
-    this.city.avatar.select(look,face,portrait)
-  }
   private body(r:Ride){
     let body=this.bodies.get(r)
     if(!body){
@@ -336,7 +342,7 @@ export class Actors {
     const light=game.options.quality==='light'
     city.avatar.prepare((!light||city.avatar.usesHazumi||city.avatar.guest!==undefined)&&location.protocol!=='file:','selected')
     this.flight?.restore()
-    if(this.avatarRevision!==city.avatar.revision){
+    if(this.avatarRevision!==city.avatar.revision&&!city.avatar.waitingForOutfit){
       this.cab?.leave()
       this.flight?.invalidate()
       this.guestLoaded=false
@@ -356,7 +362,7 @@ export class Actors {
     }
     this.swimmers?.update(menu?null:game.swim,time)
     const round=menu?null:game.hoops
-    this.ball.update(round);city.nets(round)
+    city.nets(round)
     this.yard.update(p,active?.cargo,time)
     const hero=this.hero,five=active?.meetup?.greeting
     const h=hero.root
@@ -424,7 +430,21 @@ export class Actors {
         h.rotation.z=-p.lean*.75
       }
     }
+    if(!portrait&&!menu&&!p.ride&&h.visible&&(this.glider.visible||this.goldGlider.visible)){
+      if(!this.harness){
+        this.harness=createGliderHarness()
+        this.root.add(this.harness.mesh)
+      }
+      this.harness.mesh.visible=true
+      this.harness.fit(hero,this.glider)
+    }else if(this.harness)this.harness.mesh.visible=false
+    this.ball.update(round,h)
     this.flight?.update(hero,time,p,game.clock,city.camera,hideAvatar)
+    if(this.activeRide?.kind==='board'&&this.activeRide!==p.ride){
+      const mesh=this.bodies.get(this.activeRide)?.v.boardMesh
+      if(mesh)mesh.rotation.y=mesh.position.y=0
+      this.board.reset()
+    }
     for(const [ride,body] of this.bodies)if(!crowd.parked.includes(ride)){
       body.v.root.removeFromParent();body.shade.removeFromParent();this.bodies.delete(ride)
     }
@@ -444,12 +464,17 @@ export class Actors {
       shade.position.set(r.x,ry+.116,r.z);shade.rotation.set(-PI/2-grade(r.x,r.z,r.yaw),PI-r.yaw,-bank,'YZX')
       if(driver){
         mountTo(h,v.root)
-        v.update(time,p.speed,p.steer,p.braking,night,rain,active?.cargo?.lift??game.fork.lift)
+        v.update(time,p.speed,p.steer,p.braking,night,rain,active?.cargo?.lift??game.fork.lift,p.cadence??0)
         if(inside){
           this.cab??=new Cockpit()
           this.cab.update(v,hero,game,time)
         }
-        sit(hero,v,r.kind,time,p.speed,p.grounded?0:clamp((p.y-floor)*.764))
+        if(v.boardMesh){
+          this.board.update(p,p.y-floor,active?.descent?.side)
+          v.boardMesh.rotation.y=this.board.spin
+          v.boardMesh.position.y=-this.board.drop
+        }
+        sit(hero,v,r.kind,time,p.speed,v.boardMesh?this.board:undefined)
       }else if(this.activeRide===r)v.update(time,0,0,false,false)
     }
     this.activeRide=p.ride
@@ -511,6 +536,7 @@ export class Actors {
     }
     // A bounded close-up cast. Spread new skeletons over frames and leave a
     // gap between entry/exit thresholds to avoid rebuilding on camera bob.
+    city.visitorView.candidates.length=0
     let added=false
     for(let i=0;i<this.walkers.length;i++){
       const n=crowd.peers[i],u=this.walkers[i],d=dist(cam,n)
@@ -547,8 +573,12 @@ export class Actors {
         continue
       }
       const mode:PersonMode=menu&&n.npc?'idle':n.talk>0||n.npc&&d<9?'wave':n.panic>0?'panic':!n.moving?'idle':n.running?'run':'walk'
-      if(visitor)visitor.step(speed,dt,mode==='wave'?{kind:'wave',time:n.clock%1.8}:undefined)
-      else u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
+      if(visitor){
+        // Leave falls and other reactions above out of the upright bound.
+        visitor.step(speed,dt,mode==='wave'?{kind:'wave',time:n.clock%1.8}:undefined)
+        // A cockpit mirror samples the previous main pass's shadow map.
+        if(!inside)city.visitorView.candidates.push(u.root)
+      }else u.pose(mode,n.npc?time:n.clock,1,undefined,rain&&mode!=='panic'&&mode!=='run'&&outside(n.x,n.z,foot))
     }
     for(let i=0;i<this.cats.length;i++){
       const c=this.cats[i],v=crowd.pets[i]

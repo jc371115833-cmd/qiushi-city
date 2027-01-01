@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Object3D,PerspectiveCamera} from 'three'
-import {changeLens,lensAngle,lensMm,photoTurnRate} from '../engine/camera/lens'
+import {changeLens,lensAngle,lensMm,photoTurnRate,portraitFov,portraitSpan} from '../engine/camera/lens'
 import {frameCamera,type PhotoStop} from '../engine/camera/roaming'
-import {photoFilename} from '../ui/photo/card'
+import {photoFilename,shareableCard} from '../ui/photo/card'
+
+test('人像镜头按眼睛以上的实际高度留白，手动变焦保持等比',()=>{
+  const span=(distance:number,fov:number)=>2*distance*Math.tan(fov*Math.PI/360)
+  for(const arm of [.95,1.25,1.76]){
+    assert.ok(Math.abs(span(arm,portraitFov(arm,2))-portraitSpan)<1e-6)
+    for(const subject of [{mini:false,frame:{crown:.26}},{mini:true,frame:{crown:.526}}]){
+      const initial=span(arm,portraitFov(arm,2,subject))
+      assert.ok(initial/2>subject.frame.crown+.12)
+      assert.ok(Math.abs(span(arm,portraitFov(arm,2,subject,.72*portraitSpan))-.72*initial)<1e-6)
+    }
+  }
+})
 
 test('photo lens preserves equivalent focal length through rotation and respects the upgrade',()=>{
   for(const aspect of [16/9,844/390,390/844]){
@@ -97,4 +109,24 @@ test('downloads include campus and time and avoid prohibited filename characters
   const shot={area:'yuquan',campus:'玉泉',name:'樱花坡/出发?*\\',time:'08:45'}
   assert.equal(photoFilename(shot,false),'求是之城-玉泉-樱花坡_出发___-0845.png')
   assert.equal(photoFilename(shot,true),'求是之城-玉泉-樱花坡_出发___-0845-明信片.jpg')
+})
+
+test('分享只提供一张明信片，不夹带地址、存档或原图，只有点击才交给系统',async()=>{
+  const shot={area:'haining',campus:'海宁',name:'东南河湾',time:'09:18'}
+  const jpeg='data:image/jpeg;base64,/9j/2Q=='
+  const calls:ShareData[]=[]
+  const share=async(data:ShareData={})=>{calls.push(data)}
+  for(const host of [{},{share},{share,canShare:()=>false},{share,canShare:()=>{throw new Error()}}]){
+    assert.equal(shareableCard(shot,jpeg,host),undefined)
+  }
+  const send=shareableCard(shot,jpeg,{share,canShare:data=>data?.files?.[0].type==='image/jpeg'})
+  assert.ok(send)
+  assert.equal(calls.length,0)
+  await send()
+  assert.equal(calls.length,1)
+  assert.deepEqual(Object.keys(calls[0]),['files'])
+  const files=calls[0].files!
+  assert.equal(files.length,1)
+  assert.equal(files[0].name,'求是之城-海宁-东南河湾-0918-明信片.jpg')
+  assert.deepEqual([...new Uint8Array(await files[0].arrayBuffer())],[255,216,255,217])
 })

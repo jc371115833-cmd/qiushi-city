@@ -46,14 +46,20 @@ export function shell(area) {
   for (const [id, command] of Object.entries({
     missionHub: 'missions', map: 'map', openMap: 'map', shot: 'photo', hudPause: 'escape',
   })) $('#' + id).dataset.act = command
-  const prompt = $('#prompt .prompt-card')
+  const toolbar = bindToolbar(hud)
+  const prompt = $('#prompt .prompt-card'), reset = hud.querySelector('[data-hud-action=reset]')
   function hint() {
-    prompt.innerHTML = movementTip(false, { arrowWalk: getControlScheme() !== 'legacy' })
+    const legacy = getControlScheme() === 'legacy'
+    prompt.innerHTML = movementTip(false, { arrowWalk: !legacy })
+    if (legacy) {
+      reset.title = '就近复位'
+      reset.ariaKeyShortcuts = null
+    }
   }
   hint()
   onControlChange(hint)
   bindTouchHud($('#stage'))
-  return bindToolbar(hud)
+  return toolbar
 }
 
 export function hud(book, player, nextAction, toolbar, action) {
@@ -65,7 +71,7 @@ export function hud(book, player, nextAction, toolbar, action) {
   const gauge = cycleGauge(hud, run, status)
   const prompt = $('#prompt'), social = $('#social')
   const gestures = mountGestures(social, action)
-  let previous = ''
+  let previous = '', learnedMovement = false
   return () => {
     const completed = book.best.filter(Boolean).length
     const next = lamps.find((_, i) => !book.best[i])
@@ -111,6 +117,7 @@ export function hud(book, player, nextAction, toolbar, action) {
     }
     social.hidden = stopped || !!player.bike || aerial
     gestures(!social.hidden)
-    prompt.hidden = !!bike || !!player.portrait || aerial
+    learnedMovement ||= !aerial && !bike && player.speed > 0.32
+    prompt.hidden = learnedMovement || !!bike || !!player.portrait || aerial
   }
 }

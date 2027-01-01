@@ -2,13 +2,11 @@ import {bindHome,createMuteToggle,homeMarkup,openHomeSheet,refreshHome} from '..
 import {notice,version} from '../../../platform/distribution'
 import {bindScopedKeys,gameKey} from '../../../platform/gameKeys'
 import {keyAction,skipShortcut} from '../../../engine/controls'
-import {faces,looks} from '../../../engine/avatar/wardrobe.js'
-import type {WorldTab} from '../../../ui/world'
+import type {WorldRoute} from '../../../ui/world'
 import type {Profile} from '../../../gameplay/profile'
 import {icon} from '../../../ui/icons'
 import {byId,places,type Place} from './campus'
 import type {Game} from './game'
-import {starterOutfit,starters} from './session'
 import {get} from './hud'
 import database from './zhijiang.json'
 import './home.css'
@@ -34,7 +32,7 @@ function credits(){
 
 interface HomeActions {
   portrait:()=>boolean
-  open:(tab:WorldTab)=>void
+  open:(tab:WorldRoute)=>void
   full:()=>void
   cancel:()=>void
   start:(wide:boolean,point:Place)=>void
@@ -43,25 +41,20 @@ interface HomeActions {
   apply:()=>void
 }
 
-// Keep edits local until the player picks a start. Opening the title or
-// cancelling setup must never overwrite a personal bookmark or appearance.
+// The local draft is only a place. The shared editor owns character changes.
 export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
   const home=get('home'),book=game.journal
   home.innerHTML=homeMarkup('zhijiang')+`
-    <section id="setup" data-qs-ui hidden aria-label="之江起点与装束">
+    <section id="setup" data-qs-ui hidden aria-label="选择起点">
       <div class="trail-card">
         <header><div><small>ZHIJIANG　/　月轮山</small><h2>选择起点</h2></div>
+          <button id="startCharacter" type="button" aria-haspopup="dialog">${icon('person',17)}角色与穿搭</button>
           <button id="back" aria-label="返回">${icon('close')}</button></header>
         <div class="trail-body">
           <div class="trail-preview">
             <canvas id="trailMap" width="1100" height="472" aria-label="起点在之江的位置"></canvas>
             <strong id="pickedPlace"></strong>
             <p id="trailNote"></p>
-            <div class="wardrobe">
-              <div id="faces" role="group" aria-label="角色"></div>
-              <div id="looks" role="group" aria-label="穿搭"></div>
-              <small id="lookLabel"></small>
-            </div>
           </div>
           <div id="choices" role="group" aria-label="出发地点"></div>
         </div>
@@ -79,9 +72,8 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
   next.onclick=()=>{if(game.station)actions.resume(game.station)}
   title.querySelector('.home-nav')!.append(next)
   const chart=get<HTMLCanvasElement>('trailMap')
-  let selected=byId(book.anchor),outfit=starterOutfit(profile)
+  let selected=byId(book.anchor)
   const toggleMute=createMuteToggle()
-  let edited=false
   const points=places.map((p,i)=>{
     const button=document.createElement('button')
     button.dataset.point=String(i)
@@ -102,43 +94,13 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     actions.preview(chart,place)
     play.textContent='从这里出发'
   }
-  function select(){
-    const {look,face}=outfit
-    get('lookLabel').textContent=faces[face].name+'　·　'+looks[look].name
-    get('looks').querySelectorAll('button').forEach((b,i)=>{
-      b.setAttribute('aria-pressed',String(i===look))
-      b.disabled=!profile.unlocked(i)
-      if(b.disabled)b.title='完成玉泉毕业巡游解锁'
-      else b.removeAttribute('title')
-    })
-    get('faces').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===face)))
-  }
-  looks.forEach((item,i)=>{
-    const b=document.createElement('button')
-    b.dataset.look=String(i)
-    b.setAttribute('aria-label',item.name)
-    b.style.setProperty('--tint',item.color)
-    b.onclick=()=>{outfit.look=i;edited=true;select()}
-    get('looks').append(b)
-  })
-  faces.forEach((item,i)=>{
-    const b=document.createElement('button')
-    b.textContent=item.name
-    b.dataset.face=String(i)
-    b.onclick=()=>{outfit.face=i;edited=true;select()}
-    get('faces').append(b)
-  })
   const startLabel=play.innerHTML
   function refresh(){
     if(!title.hidden)refreshHome(profile.state.journey.visited.includes('zhijiang'),actions.portrait(),profile.state.volume)
     wide.parentElement!.hidden=!actions.portrait()
   }
-  function resetOutfit(){
-    profile.refresh()
-    edited=false;outfit=starterOutfit(profile)
-  }
   function show(open=false,playing=false,landscape=true){
-    resetOutfit()
+    profile.refresh()
     setup.toggleAttribute('data-playing',playing)
     wide.checked=landscape
     home.hidden=false;title.hidden=open;setup.hidden=!open
@@ -148,7 +110,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
       setup.querySelector('footer')!.append(play)
       get('setupNote').textContent=game.checkpoint>=0?'出发会结束骑行计时':game.station?'校时下一站 · '+game.station.name:
         '已到访 '+book.visited.length+' / '+places.length+' 站'
-      choose(byId(book.anchor));select()
+      choose(byId(book.anchor))
       points[places.indexOf(selected)].scrollIntoView({block:'nearest'})
       get('back').focus({preventScroll:true})
     }else{
@@ -163,15 +125,6 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     setup.removeAttribute('data-playing')
   }
   function go(landscape:boolean){
-    if(!setup.hidden&&edited){
-      if(outfit.save()==='changed'){
-        resetOutfit();select()
-        get('setupNote').textContent='另一页修改了角色，请重新选择'
-        return
-      }
-      const local=starters.indexOf(outfit.look)
-      if(local>=0)book.look=local
-    }
     actions.start(landscape,setup.hidden?byId(book.anchor):selected)
   }
   function act(id:string){
@@ -181,7 +134,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     else if(id==='world.character'||id==='character')actions.open('character')
     else if(id==='travel')actions.open('travel')
     else if(id==='how')actions.open('help')
-    else if(id==='settings'||id==='weather')actions.open('settings')
+    else if(id==='settings'||id==='weather')actions.open(id)
     else if(id==='full')actions.full()
     else if(id==='mute'){
       profile.update({volume:toggleMute(profile.state.volume)})
@@ -193,6 +146,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     if(button)act(button.dataset.act!)
   }
   play.onclick=()=>go(wide.checked)
+  get('startCharacter').onclick=()=>actions.open('character')
   get('back').onclick=()=>{
     if(setup.hasAttribute('data-playing'))return actions.cancel()
     show();title.querySelector<HTMLButtonElement>('[data-home-setup]')!.focus()
@@ -201,6 +155,7 @@ export function hillsideHome(game:Game,profile:Profile,actions:HomeActions){
     if(skipShortcut(e)||e.repeat||document.querySelector('dialog[open]'))return
     if(!setup.hidden){
       if(e.key==='Escape'){e.preventDefault();get('back').click()}
+      else if(keyAction(gameKey(e))==='character'){e.preventDefault();get('startCharacter').click()}
       return
     }
     const command=keyAction(gameKey(e))

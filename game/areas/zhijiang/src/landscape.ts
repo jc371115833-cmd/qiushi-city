@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Art,painted,pi} from './art'
-import {benches,buildings,clock,ground,lamps,librarySteps,random,riverside,roads,
+import {benches,buildings,clock,clockTree,ground,lamps,lawnBed,lawnSign,librarySteps,random,riverside,roads,
   stairs,terrace,terrain,track,trees,walks,type Point} from './campus'
 import {buildWoods} from './woods'
 import {waterfront} from './waterfront'
@@ -48,12 +48,14 @@ function groundMesh(a:Art,mobile:boolean){
       c.fillStyle='#0001'
       for(let j=0;j<6;j++)c.fillRect(x-w/2-j,z-d/2-j,w+j*2,d+j*2)
     }
-    for(const {x,z,size} of [...trees,...grove.map(t=>({...t,size:t.spread/14}))]){
+    for(const {x,z,size} of [...trees,{...clockTree,size:clockTree.height/12.6},...grove.map(t=>({...t,size:t.spread/14}))]){
       const r=size*7
       const grad=c.createRadialGradient(x,z,0,x,z,r)
       grad.addColorStop(0,'#0009');grad.addColorStop(.2,'#0005');grad.addColorStop(1,'#0000')
       c.fillStyle=grad;c.fillRect(x-r,z-r,2*r,2*r)
     }
+    c.fillStyle='#0003'
+    c.beginPath();c.arc(lawnBed.x,lawnBed.z,lawnBed.r+.23,0,2*pi);c.fill()
   })
   mask.colorSpace=T.NoColorSpace
   const mat=new T.MeshLambertMaterial({map:mask})
@@ -184,7 +186,13 @@ function details(a:Art){
     a.rod([x,1.2,173],[x,17.2,137],.25,'#837464')
   }
   lookout(a)
-  for(const [x,z,txt] of [[-18,193,'钟楼  ↗'],[72,112,'←  小礼堂'],[113,29,'图书馆  ↗'],[250,14,'情人桥  →'],[-236,134,'←  食堂'],[67,152,'钟楼  ↑']] as const){
+  // Both approaches see the post. Keep its foot off the shuttle lane.
+  const {x,z,w,d}=lawnSign,y=ground(x,z)
+  a.box(x,y+1.19,z,w,2.39,d,'#623c28')
+  a.box(x,y+2.12,z,2.41,.74,.19,'#6d4931')
+  a.label(x,y+2.12,z+.101,2.32,.66,'小礼堂  ↗',0,true)
+  a.label(x,y+2.12,z-.101,2.32,.66,'↖  钟楼',pi,true)
+  for(const [x,z,txt] of [[-18,193,'钟楼  ↗'],[113,29,'图书馆  ↗'],[250,14,'情人桥  →'],[-236,134,'←  食堂'],[67,152,'钟楼  ↑']] as const){
     const y=ground(x,z)
     a.box(x,y+1.1,z,.17,2.4,.17,'#6b4528')
     a.label(x,y+2.28,z+.1,2.32,.66,txt,0,true)

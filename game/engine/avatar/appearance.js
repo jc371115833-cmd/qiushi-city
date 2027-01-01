@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { removeHazumi, equipHazumi } from './hazumi.ts'
-import { equipGuest, prepareProfileGuest, removeGuest } from './guests.ts'
+import { equipGuest, removeGuest } from './guests.ts'
 import { portraitDetail } from './crowd.js'
-import { faces, defaultFace, loadPortraits, wearFace } from './faces.js'
+import { faces, defaultFace, loadPortraits, releaseFace, wearFace } from './faces.js'
+import { portraitFamily } from './selection.ts'
 import { uniforms as jackets, headStyle } from './wardrobe.js'
 import { complexions } from '../../platform/identity.ts'
 import { tintHair } from '../../platform/faceFit.ts'
@@ -351,35 +352,57 @@ function attach(bone, name, geometry, material) {
 }
 
 const collections = new Map()
-let refining
+let campusFamily, refining
 const outfits = new WeakMap()
 
 // The gameplay loader can start with a lightweight head. The editor still
 // awaits the detailed meshes, which it needs for editing individual features.
-export async function prepareCampusPortraits(portrait, budget = 1500) {
+export async function prepareCampusHeads(portrait, budget = 1500) {
   let timer
-  const illustrated = typeof portrait === 'boolean' ? portrait : !!portrait?.anime
-  const ready = loadPortraits(illustrated).then(() => true, error => {
+  campusFamily = portraitFamily(portrait)
+  const ready = loadPortraits(campusFamily === 'anime', campusFamily).then(() => true, error => {
     console.warn('精细人像暂不可用，保留当前角色与穿搭', error)
     return false
   })
   refining = ready
   ready.then(() => { if (refining === ready) refining = undefined })
-  const selected = typeof portrait === 'boolean' ? undefined : prepareProfileGuest(portrait)
-  await Promise.race([Promise.all([ready, selected]), new Promise(resolve => { timer = setTimeout(resolve, budget) })])
+  await Promise.race([ready, new Promise(resolve => { timer = setTimeout(resolve, budget) })])
   clearTimeout(timer)
+}
+
+// Cancel late face refinement before recycling or disposing the walker.
+export function releaseOutfit(root) {
+  outfits.delete(root)
+  removeGuest(root)
+  const driver = root.getObjectByName('casual-walker')?.parent
+  if (driver) removeHazumi(driver)
+  releaseFace(root)
+  root.userData.appearance = null
+}
+
+export function dressPlayer(root, index, face, portrait) {
+  if (!root.getObjectByName('casual-walker')) return
+  // Other tabs or a disabled workshop module can change the player's face
+  // without ever opening the editor (which preloads the full library).
+  if (campusFamily !== portraitFamily(portrait)) void prepareCampusHeads(portrait)
+  dress(root, index, { face, portrait })
 }
 
 export function dress(root, index, options = {}) {
   const body = root.getObjectByName('casual-walker')
   if (!body) return
   outfits.delete(root)
-  if (refining) {
+  // The hidden driver of a complete model needs no second fitting. Replacing
+  // its skeleton when the campus faces arrive would also reset the live pose.
+  if (refining && options.portrait?.guest == null && !options.portrait?.hazumi) {
     // A newer outfit must win if a player changes clothes during a download.
     const token = {}
     outfits.set(root, token)
     refining.then(ok => {
-      if (ok && outfits.get(root) === token) dress(root, index, options)
+      if (!ok || outfits.get(root) !== token) return
+      // An atlas can arrive after the base face with the same signature.
+      if (options.portrait?.template != null) releaseFace(root)
+      dress(root, index, options)
     })
   }
   const driver = body.parent

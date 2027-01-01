@@ -1,4 +1,6 @@
 import type {ModuleCard} from '../../gameplay/workshop/index'
+import {classicGuestFiles} from '../../platform/identity'
+import {localCast} from '../../platform/workshop/localCast'
 import {guestStudents,hazumiPortrait} from '../portraitMenu'
 import {icon} from '../icons'
 
@@ -6,7 +8,10 @@ export const tr=(zh:string,en:string)=>document.documentElement.lang==='en'?en:z
 export const escapeText=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const title=(card:ModuleCard)=>escapeText(tr(card.name,card.en))
 export const busy=(card:ModuleCard)=>['queued','downloading','checking'].includes(card.status)
-export const isGuest=(card:ModuleCard)=>card.category==='character'&&card.id!=='hazumi'
+export const inClassicPack=(card:ModuleCard)=>card.category==='character'&&classicGuestFiles.some(id=>id===card.id)
+const guestByModule=new Map<string,typeof guestStudents[number]>(guestStudents.map(item=>[item.module,item]))
+export const isThemedGuest=(card:ModuleCard)=>!!guestByModule.get(card.id)?.theme
+export const isLocalGuest=(card:ModuleCard)=>!!localCast[card.id]
 export const action=(name:string,label:string,id='',kind='',disabled=false)=>
   `<button type="button" data-action="${name}" data-id="${escapeText(id)}" class="${kind}"${disabled?' disabled':''}>${label}</button>`
 export function size(bytes:number){
@@ -28,8 +33,8 @@ export function art(card:ModuleCard){
       <path fill="#b4dfed" d="m34 66 8 8h16l8-8-9 17H43Z"/>
       <path fill="#ffda43" d="m17 40-6-12v24l9 18Zm66 0 6-12v24l-9 18Z"/>
     </svg></div>`
-  const src=card.id==='hazumi'?hazumiPortrait:guestStudents.find(student=>student.module===card.id)?.image
-  return `<div class="ws-art">${src?`<img alt="" src="${escapeText(src)}">`:icon('person',36)}</div>`
+  const src=card.id==='hazumi'?hazumiPortrait:guestByModule.get(card.id)?.image
+  return `<div class="ws-art">${src?`<img alt="" src="${escapeText(src)}" loading="lazy" decoding="async">`:icon('person',36)}</div>`
 }
 export function errorMessage(card:ModuleCard){
   return card.error?`<p class="ws-error" role="alert">${escapeText(tr(card.error,card.errorEn||'Operation failed. Please try again.'))}</p>`:''
@@ -40,8 +45,8 @@ function status(card:ModuleCard){
   if(card.status==='queued')return tr('排队中','Queued')
   if(card.error)return tr('操作失败','Failed')
   if(!card.installed)return tr('未安装','Not installed')
-  if(card.active)return tr('使用中','Active')
-  return card.enabled?tr('已启用 · 暂停中','Enabled · paused'):tr('已禁用','Disabled')
+  if(card.active)return tr('已启用','Enabled')
+  return card.enabled?tr('已暂停','Paused'):tr('已禁用','Disabled')
 }
 
 export function progress(card:ModuleCard){
@@ -50,32 +55,40 @@ export function progress(card:ModuleCard){
     <small>${percent}% · ${size(card.loaded)} / ${size(card.bytes)}${card.speed>0?' · '+size(card.speed)+'/s':''}</small>`
 }
 
-function facts(card:ModuleCard,detail=false){
-  const deps=card.dependencies.length?escapeText(card.dependencies.join(', ')):tr('无依赖','No dependencies')
-  return `<div class="ws-facts"><span>${escapeText(card.author)}</span><span>v${escapeText(card.version)}</span>
-    <span>${size(card.bytes)}</span><span>${deps}</span>${detail?`<span>${escapeText(card.license)}</span>`:''}</div>`
+function facts(card:ModuleCard,detail:boolean){
+  const deps=card.dependencies.length?tr('依赖 ','Requires ')+escapeText(card.dependencies.join(', ')):tr('无依赖','No dependencies')
+  const metadata=detail?`<span>v${escapeText(card.version)}</span><span>${deps}</span><span>${escapeText(card.license)}</span>`:''
+  return `<div class="ws-facts"><span>${size(card.bytes)}</span><span>${escapeText(card.author)}</span>${metadata}</div>`
 }
-export function summary(card:ModuleCard,detail=false){
-  const content=`${art(card)}<div class="ws-copy"><div class="ws-line"><strong>${title(card)}</strong>
-    <small class="ws-status" data-on="${card.active}">${status(card)}</small>
-    ${card.update?`<small class="ws-update">${tr('可更新','Update')}</small>`:''}</div>
-    <p>${escapeText(tr(card.description,card.descriptionEn))}</p>${facts(card,detail)}</div>`
+
+export function summary(card:ModuleCard,detail=false,prompt=false){
+  const credits=isLocalGuest(card)?tr('本机精细版 · 非官方同人改编。署名和修改说明见游戏内许可。','Local fan adaptation. See in-game credits for attribution and changes.'):
+    tr('非官方同人原创，与相关品牌无关联。','Original fan art, unaffiliated with the named brands.')
+  const content=`${art(card)}<div class="ws-copy">
+    <div class="ws-state"><small class="ws-status" data-on="${card.active}">${status(card)}</small>
+      ${card.update?`<small class="ws-update">${card.requiresUpdate?tr('需先更新','Update required'):tr('可更新','Update')}</small>`:''}</div>
+    <strong>${title(card)}</strong>
+    <p>${escapeText(tr(card.description,card.descriptionEn))}</p>${facts(card,detail&&!prompt)}
+    ${detail&&!prompt&&isThemedGuest(card)?`<small>${credits}</small>`:''}</div>`
   return detail?`<div class="ws-intro">${content}</div>`:action('detail',content,card.id,'ws-intro')
 }
 
-export function controls(card:ModuleCard,available:boolean,detail=false){
+export function controls(card:ModuleCard,available:boolean,detail=false,allowTry=true){
   const {id}=card
   if(busy(card))return `<div class="ws-meter" data-progress="${escapeText(id)}">${progress(card)}</div>`+
     action('cancel',tr('取消','Cancel'),id)
   const retry=card.error?action('retry',tr('重试','Retry'),id,'ws-primary'):''
-  if(!card.installed)return retry+action('download',tr('只下载','Download only'),id,'',!available)+
-    action('install',tr('下载并启用','Download & enable'),id,'ws-primary',!available)
-  const toggle=switcher(card.enabled?'disable':'enable',tr('启用','Enabled'),card.enabled,id)
-  return toggle+retry+(card.update?action('update',tr('更新','Update'),id,'ws-primary',!available):'')+
-    (detail?action('uninstall',tr('卸载','Uninstall'),id,'ws-danger'):action('manage',tr('管理','Manage'),id))
+  if(!card.installed)return (retry||action('download',tr('只下载','Download only'),id,'',!available))+
+    action('install',tr('下载并启用','Download & enable'),id,retry?'':'ws-primary',!available)
+  const toggle=switcher(card.enabled?'disable':'enable',tr('启用','Enable'),card.enabled,id,card.requiresUpdate&&!card.enabled)
+  const update=card.update?action('update',tr('更新','Update'),id,'ws-primary',!available):''
+  const preview=allowTry&&card.active&&card.category==='character'?action('try',tr('试穿','Try on'),id,'ws-primary'):''
+  const manage=!detail&&!update&&!retry?action('manage',card.category==='suit'?tr('机甲设置','Suit controls'):tr('详情','Details'),id):''
+  return toggle+manage+(retry||update)+preview
 }
+
 export function moduleCard(card:ModuleCard,available:boolean){
-  return `<article data-module="${escapeText(card.id)}">${summary(card)}
+  return `<article class="ws-item" data-module="${escapeText(card.id)}">${summary(card)}
     ${errorMessage(card)}<div class="ws-actions">${controls(card,available)}</div></article>`
 }
 

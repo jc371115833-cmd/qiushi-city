@@ -25,7 +25,7 @@
   #welcome.q-edit{--frame:98vw}
   #welcome.q-edit .q-header{padding:2px max(8px,env(safe-area-inset-left))}
   #welcome.q-edit .q-back{min-height:30px;font-size:13px}
-  #q-studio-slot{min-height:280px;padding-bottom:6px}
+  #q-studio-slot{min-height:234px;padding-bottom:6px}
 }
 @media (pointer:coarse){#welcome .q-portrait-setting{display:inline-block}}
 @media (max-height:760px) and (min-width:761px){
@@ -86,7 +86,7 @@
   #welcome .q-home-copy,#welcome .q-area-copy{margin:auto 5vw;padding:8px 0 13px}
   #welcome.q-landscape h1{font-size:clamp(52px,8vw,72px);margin:5px 0 10px}
   #welcome.q-landscape:after{background:linear-gradient(90deg,#021716bd,transparent 75%),linear-gradient(0deg,#08262391,transparent 26%)}
-  #welcome.q-yuquan:before{background-size:cover;mask-image:none}
+  #welcome.q-yuquan:before{background-size:cover;background-position:62% 45%;mask-image:none}
   #welcome .q-activities{gap:4px}
   #welcome .q-activities button{padding:7px 10px;font-size:12px}
   #welcome .q-area-copy p{margin:6px 0 13px;font-size:13px}

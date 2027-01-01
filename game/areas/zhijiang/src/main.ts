@@ -1,5 +1,5 @@
 import {reportCampusError} from '../../../platform/recovery'
-import {vehicleSignal} from '../../../platform/horn'
+import {paperSignal,vehicleSignal} from '../../../platform/signals'
 import {chooseView,preferredView} from '../../../engine/camera/views'
 import {focusGame} from '../../../platform/gameKeys'
 import {consumeResume} from '../../../ui/menu/home'
@@ -10,8 +10,8 @@ import {mountainAirspace} from './flight'
 import {createRoamingPhoto} from '../../../ui/photo/roaming'
 import {createPauseDialog} from '../../../ui/pause'
 import {GameDisplay,viewport} from '../../../platform/viewport'
-import {openSlot,type SaveStatus} from '../../../platform/storage'
-import type {WorldTab} from '../../../ui/world'
+import {openSlot,readLocal,writeLocal,type SaveStatus} from '../../../platform/storage'
+import {graphics,setGraphics} from '../../../platform/graphics'
 import {createSession} from '../../../ui/session/index'
 import {createPursuitDisplay} from '../../../ui/hud/pursuit'
 import {keyLabel} from '../../../engine/controls'
@@ -65,7 +65,11 @@ async function launch(){
   const loop=new GameLoop(canvas,reportCampusError)
   const hud=mountainHud(game,display.mobile,act)
   const map=campusMap(game,get('locator'))
-  const view=await createView(canvas,game,display.mobile,map.guide,profile,day)
+  // Light is local to the mountain renderer. Preserve the two shared
+  // graphics levels when the player chooses a lighter walk on this map.
+  const lightKey='qiushi.zhijiang.light.1'
+  let low=readLocal(lightKey)==='on'
+  const view=await createView(canvas,game,display.mobile,map.guide,profile,day,low)
   if(loop.stopped||document.documentElement.classList.contains('failed'))return
   const home=hillsideHome(game,profile,{
     portrait:()=>display.portraitMenu,full:fullscreen,
@@ -74,16 +78,12 @@ async function launch(){
     preview:map.preview,apply:applyProfile,
   })
   const stats=home.stats
-  const strike=bell(),chime=()=>strike(profile.state.volume)
-  let landscape=true,low=false,toastUntil=0,celebrate=0,lastVolume=.58,redraw=false
+  const bellKey='qiushi.zhijiang.bell.1'
+  let bellEnabled=readLocal(bellKey)!=='off'
+  const strike=bell(),chime=()=>{if(bellEnabled)strike(profile.state.volume)}
+  let landscape=true,toastUntil=0,celebrate=0,redraw=false
   function refresh(){
     if(!get('home').hidden)home.refresh()
-  }
-  function toggleSound(){
-    if(profile.state.volume)lastVolume=profile.state.volume
-    profile.update({volume:profile.state.volume?0:lastVolume})
-    refresh()
-    if(profile.state.volume)chime()
   }
   let sceneTime=0
   let shot:Shot|undefined
@@ -285,8 +285,7 @@ async function launch(){
       game.pitch=-Math.atan2(1.5,dist(hoop.rim,game))
       shot={start:{x:game.x,z:game.z},target:hoop.rim,success:hit,age:0}
     },
-    quality(){low=!low;view.setLight(low);return low},
-    muted:()=>!profile.state.volume,toggleSound
+    settings:()=>world('settings'),
   })
   function applyCamera(){
     if(game.room||game.film||game.lens||game.voyage||shot||suit.active)return
@@ -312,6 +311,28 @@ async function launch(){
     },
     world:{
       applyPortrait:view.applyPortrait,
+      settings:()=>({
+        graphics:{
+          current:low?'light':graphics(),
+          choices:{light:'流畅',standard:'标准',high:'精细'},
+          change(value){
+            low=value==='light'
+            const next=value==='high'?'high':'standard'
+            const saved=low?writeLocal(lightKey,'on'):setGraphics(next)&&writeLocal(lightKey,'off')
+            document.documentElement.dataset.graphics=low?'standard':graphics()
+            view.setLight(low)
+            return saved?'ok':'blocked'
+          },
+        },
+        switches:[{
+          id:'bell',label:'之江钟声',group:'display',on:bellEnabled,
+          change(on){
+            bellEnabled=on
+            if(on)chime()
+            return writeLocal(bellKey,on?'on':'off')?'ok':'blocked'
+          },
+        }],
+      }),
       blocked:patrol.blocked,
       explore:id=>ui.locationMenu(byId(id),false,'古树寻访'),
       abandon:()=>game.checkpoint>=0?'出发会中止本次骑行计时，原有最佳成绩仍会保留。':undefined,
@@ -327,10 +348,9 @@ async function launch(){
     activity:game.checkpoint>=0?[['stop','结束骑行计时','flag']]:
       game.tour?[['dismount','离开观光车','door']]:[['river','钱塘巡桥','route'],['album','古建复拍','camera']],
     extras:[['anchor','本校起点','pin'],['full','全屏','full']],
-  }),id=>{
+  }),world,id=>{
     switch(id){
       case 'map':ui.locationMenu();break
-      case 'garage':world('garage');break
       case 'missions':ui.journal();break
       case 'how':ui.guide();break
       case 'anchor':chooseOrigin();break
@@ -339,7 +359,6 @@ async function launch(){
       case 'river':ui.voyage();break
       case 'album':ui.album();break
       case 'full':act('full');break
-      default:if(id.startsWith('world.'))world(id.slice(6) as WorldTab)
     }
   },session.confirmExit)
   function chooseOrigin(){
@@ -400,6 +419,9 @@ async function launch(){
   }
   const footKit=createFootKit({
     scene:view.scene,floor:ground,spots:places.slice(1).map(p=>[p.x,p.z]),
+    invite:()=>game.interaction.action?.invite,
+    signal:cue=>paperSignal(cue,profile.state.volume),
+    free:()=>!patrol.active,
     passable:(p:{x:number,z:number})=>passable(p.x,p.z,.06),
     allowed:()=>!suit.active&&!game.inVehicle&&!game.flight&&!game.room&&!game.lens&&!game.film&&!game.voyage&&
       !view.portrait&&!patrol.stopped&&!striking(game.interaction.action)&&!game.leap.airborne&&game.checkpoint<0&&!game.station&&!shot&&!celebrate,
@@ -453,6 +475,7 @@ async function launch(){
       }
     }
     if(!game.room&&(key==='g'||key==='l'||key==='punch')){
+      if(key==='g'&&view.portrait)return game.interaction.portraitWave(game.facing,()=>view.portrait)
       if(game.perform(key==='g'?'wave':key==='l'?'kick':'punch'))view.pose(false)
       return
     }
@@ -468,7 +491,8 @@ async function launch(){
         break
       case 'c':world('character');break
       case 'garage':world('garage');break
-      case 'travel':case 'settings':world(key);break
+      case 'travel':world('travel');break
+      case 'settings':world('weather');break
       case 'hide':
         hideHud=!hideHud
         if(hideHud)get('toast').hidden=true
@@ -650,6 +674,7 @@ async function launch(){
   // A screening, retake or free throw can advance its own controls while
   // the mountain, clock, race and other world state remain frozen.
   function exploring(){return session.playing()&&!home.active&&!ui.open&&!menu.active&&!paused.active&&!photo.active}
+  await view.applyPortrait()
   loop.start({
     stats:stats??undefined,
     clear(){input.reset();suit.clear()},

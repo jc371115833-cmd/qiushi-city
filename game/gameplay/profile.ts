@@ -152,7 +152,7 @@ function migrate(get:typeof readLocal,home:Fields,journey:Journey,portrait:Portr
 
 function restore(raw:string|null|undefined,legacy:()=>Portrait|null):PlayerState|undefined{
   const data=decode(raw)
-  if(data.version!==2||!index(data.revision,Number.MAX_SAFE_INTEGER-1))return
+  if(data.version!==2||!index(data.revision,Number.MAX_SAFE_INTEGER))return
   const journey=readJourney(data.journey)
   const presets:PlayerState['presets']={}
   for(const [area,value] of Object.entries(fields(data.presets))){
@@ -281,6 +281,9 @@ export function openProfile(area:string,get=readLocal,set=writeLocal):Profile{
     if(!next)return 'changed'
     const synced=!sameOutfit(candidate,next)||preferenceKeys.some(k=>candidate[k]!==next[k])
     if(write&&JSON.stringify(next)!==raw){
+      // Older readers reject MAX_SAFE_INTEGER, although they could write it.
+      // Keep either terminal snapshot readable without publishing a bad revision.
+      if(next.revision>=Number.MAX_SAFE_INTEGER-1)return 'changed'
       next.revision++
       const encoded=JSON.stringify(next)
       // Another page may have published a revision while we merged. Do

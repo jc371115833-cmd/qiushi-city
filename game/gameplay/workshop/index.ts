@@ -5,7 +5,7 @@ import {readRecord,writeRecord,usage,scope,download,verified,discard,fileURL,ens
   type FileSpec,type Bundle} from '../../platform/workshop/storage'
 
 export type ModuleCard=Definition&{
-  bytes:number,remaining:number,installed:boolean,enabled:boolean,active:boolean,update:boolean,
+  bytes:number,storedBytes:number,remaining:number,installed:boolean,enabled:boolean,active:boolean,update:boolean,requiresUpdate:boolean,
   status:'idle'|'queued'|'downloading'|'error'|'checking',progress:number,loaded:number,speed:number,
   error:string,errorEn:string,settings:Options
 }
@@ -18,7 +18,16 @@ const browser=typeof document!=='undefined'
 const lock='qiushi-modules:'+scope
 const version=import.meta.env?.QIUSHI_VERSION??'4.4.0'
 const bundles:Record<string,Bundle>=browser?parseBundles(document.getElementById('qiushi-modules')?.textContent||'{}'):{}
+// Vite and a local release can reuse the same host, port and base path.
+// Keep both installation lists. Read the old shared key only until the first
+// change in each environment, without rewriting another build's records.
+const source=import.meta.env?.DEV===true
+const recordId=source?'modules:source':'modules:web'
+async function savedState(){
+  return await readRecord<State>(recordId)??readRecord<State>('modules')
+}
 const available=browser&&location.protocol!=='file:'&&definitions.every(m=>bundles[m.id]?.files?.length)
+let restoring=available,restoreFailed=false
 const cards=new Map<string,ModuleCard>()
 const ready=new Map<string,FileSpec>()
 type Loaded=ActiveModule&{bundle:Bundle}
@@ -36,16 +45,19 @@ function notify(){for(const fn of observers)fn()}
 function describe(id:string){
   const card=cards.get(id)!,bundle=bundles[id],stored=local(id)
   card.installed=!!stored.bundle
+  // An update may be much larger than the copy still installed.
+  card.storedBytes=sum(stored.bundle?.files??[])
   card.enabled=card.installed&&stored.enabled
   card.active=active.has(id)
   card.settings=options(card,stored.settings)
   card.update=!!stored.bundle&&!!bundle&&(!same(stored.bundle,bundle)||stored.version!==card.version)
+  card.requiresUpdate=card.update&&!usable(stored.bundle!,bundle)
   card.remaining=sum((bundle?.files??[]).filter(f=>!ready.has(f.url)))
   return card
 }
 for(const m of definitions){
-  cards.set(m.id,{...m,...idle(),bytes:sum(bundles[m.id]?.files??[]),remaining:0,
-    enabled:false,installed:false,active:false,update:false,settings:options(m)})
+  cards.set(m.id,{...m,...idle(),bytes:sum(bundles[m.id]?.files??[]),storedBytes:0,remaining:0,
+    enabled:false,installed:false,active:false,update:false,requiresUpdate:false,settings:options(m)})
   try{if(localStorage.getItem(lock+':mute:'+m.id)==='1')muted.add(m.id)}catch{/* local only */}
 }
 function problem(id:string,error:unknown){
@@ -63,12 +75,13 @@ function problem(id:string,error:unknown){
   notify()
 }
 async function loadState(){
-  const previous=await readRecord<State>('modules')
+  const previous=await savedState()
   const next:State={master:previous?.master!==false,items:{},revision:previous?.revision}
   for(const m of definitions){
     const item=previous?.items?.[m.id]
     if(!item)continue
-    const bundle=item.bundle&&validBundle(item.bundle,m)?item.bundle:undefined
+    const bundle=item.bundle&&validBundle(item.bundle,m)&&item.bundle.entry.startsWith(source?'expansions/':'assets/')
+      ?item.bundle:undefined
     next.items[m.id]={enabled:!!bundle&&item.enabled===true,bundle,version:item.version,settings:options(m,item.settings??{})}
   }
   return next
@@ -79,13 +92,29 @@ async function removeUnused(files:FileSpec[]){
     await discard(f)
   }
 }
-async function refreshActive(){
+function releaseAssets(assets:Record<string,string>){
+  for(const url of Object.values(assets))if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+}
+async function refreshActive(resuming=false){
   const next=new Map<string,Loaded>()
+  // A failed shared file must surface on every affected card, not only
+  // the first character that removed it from the verified set.
+  const candidates=resuming?new Set(ready.keys()):ready
   const enabled=new Set(definitions.filter(m=>local(m.id).enabled).map(m=>m.id))
   for(const m of definitions){
     const {id}=m,item=local(id),bundle=item.bundle
     if(!state.master||!item.enabled||!bundle||failed.has(id)||!mayEnable(m,enabled)||
-      !accepts(version,m.game)||!usable(bundle,bundles[id])||!bundle.files.every(f=>ready.has(f.url)))continue
+      !accepts(version,m.game)||!usable(bundle,bundles[id])||!bundle.files.every(f=>candidates.has(f.url)))continue
+    // The cache may have changed while the master switch was off. Verify
+    // before exposing the URL, even if a service worker serves the asset.
+    if(resuming){
+      try{
+        if(!await checkFiles(bundle))throw Error('missing')
+      }catch(error){
+        problem(id,error)
+        continue
+      }
+    }
     const settings=options(m,item.settings)
     const prev=active.get(id)
     if(prev&&same(prev.bundle,bundle)){
@@ -93,8 +122,22 @@ async function refreshActive(){
       continue
     }
     const assets:Record<string,string>={}
-    for(const f of bundle.files)if(f.asset)assets[f.asset]=await fileURL(f)
+    try{
+      for(const f of bundle.files)if(f.asset)assets[f.asset]=await fileURL(f)
+    }catch(error){
+      // A cache entry can disappear between verification and activation.
+      releaseAssets(assets)
+      if(error instanceof Error&&error.message==='missing'){
+        for(const f of bundle.files)if(f.asset)ready.delete(f.url)
+      }
+      failed.add(id)
+      problem(id,error)
+      continue
+    }
     next.set(id,{assets,settings,bundle})
+    // Repairing one character can also restore another's shared script.
+    const card=cards.get(id)!
+    if(card.status==='error'&&!describe(id).update)Object.assign(card,idle())
   }
   const old=active
   // A data-only update must invalidate the decoded character or recording
@@ -103,10 +146,17 @@ async function refreshActive(){
   if(retained.size!==old.size)publishModules(retained)
   active=next
   if(old.size!==next.size||[...next].some(([id,e])=>old.get(id)!==e))publishModules(next)
-  for(const [id,entry] of old)if(next.get(id)?.assets!==entry.assets){
-    for(const url of Object.values(entry.assets))if(url.startsWith('blob:'))URL.revokeObjectURL(url)
-  }
+  for(const [id,entry] of old)if(next.get(id)?.assets!==entry.assets)releaseAssets(entry.assets)
   notify()
+}
+async function checkFiles(bundle:Bundle){
+  let complete=true
+  for(const f of bundle.files){
+    ready.delete(f.url)
+    if(await verified(f,true))ready.set(f.url,f)
+    else complete=false
+  }
+  return complete
 }
 async function restore(){
   if(!available)return
@@ -117,19 +167,21 @@ async function restore(){
     const item=local(m.id)
     if(!item.bundle)continue
     try{
-      for(const f of item.bundle.files){
-        const blob=await verified(f)
-        if(!blob)throw Error('missing')
-        ready.set(f.url,f)
+      if(await checkFiles(item.bundle)){
+        if(!jobs.has(m.id)&&!failed.has(m.id))Object.assign(describe(m.id),idle())
+        continue
       }
-      if(!jobs.has(m.id)&&!failed.has(m.id))Object.assign(describe(m.id),idle())
     }catch(error){
-      // An evicted install must never trigger a silent network download.
-      item.enabled=false
-      delete item.bundle
-      changed=true
+      // A temporary read failure is not evidence of eviction.
+      // Don't repeat the same blocked storage wait for every character.
+      if(restoring&&error instanceof DOMException&&error.name==='TimeoutError')throw error
       problem(m.id,error)
+      continue
     }
+    item.enabled=false
+    delete item.bundle
+    changed=true
+    problem(m.id,Error('missing'))
   }
   // Persist evictions under the same lock as installs. Otherwise the next
   // unrelated change merges the invalid record back from IndexedDB.
@@ -137,28 +189,55 @@ async function restore(){
   if(ready.size)await ensureWorker()
   await refreshActive()
 }
-async function locked(fn:()=>Promise<void>){
-  if(typeof navigator!=='undefined'&&navigator.locks)await navigator.locks.request(lock,fn)
-  else await fn()
+async function locked(fn:()=>Promise<void>,initial=false){
+  if(typeof navigator==='undefined'||!navigator.locks)return fn()
+  if(!initial)return navigator.locks.request(lock,fn)
+  // Another tab may still be downloading. Limit the wait for the lock,
+  // never interrupt a transaction after the callback has started.
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),8000)
+  try{
+    await navigator.locks.request(lock,{signal:controller.signal},()=>{
+      clearTimeout(timer)
+      return fn()
+    })
+  }finally{clearTimeout(timer)}
 }
-function refresh(){return boot??=locked(restore).catch(()=>{notify()})}
+function refresh(){
+  // An empty snapshot before the first cache check doesn't mean the player
+  // has no modules. Don't offer to install a second copy during this window.
+  if(boot)return boot
+  restoring=available
+  restoreFailed=false
+  boot=locked(restore,true).catch(()=>{restoreFailed=available}).finally(()=>{
+    restoring=false
+    if(restoreFailed)boot=undefined
+    notify()
+  })
+  notify()
+  return boot
+}
 function enqueue(id:string,fn:()=>Promise<void>){
   const task=async()=>{
     await refresh()
     if(!available)return
+    if(restoreFailed)throw Error('storage')
     await locked(async()=>{
       // A tab that waited for this lock may not have handled the other
       // tab's storage notification yet. Apply the action to the latest item.
-      if(fn!==restore&&(await readRecord<State>('modules'))?.revision!==state.revision)await restore()
+      if(fn!==restore&&(await savedState())?.revision!==state.revision)await restore()
       await fn()
     })
   }
-  chain=chain.then(task).catch(error=>problem(id,error))
-  return chain
+  const result=chain.then(task)
+  chain=result.catch(error=>problem(id,error))
+  // An individual failure has a card to carry the error. The master switch
+  // has no card, so let its caller show feedback without breaking the queue.
+  return !id&&fn!==restore?result:chain
 }
 async function persist(next:State){
   next.revision=Date.now()+'-'+Math.random()
-  await writeRecord('modules',next)
+  await writeRecord(recordId,next)
   try{localStorage.setItem(lock+':revision',next.revision)}catch{/* this tab */}
 }
 async function commit(next:State){
@@ -171,8 +250,9 @@ async function commit(next:State){
   }
   if(next.master===state.master)next.master=latest.master
   await persist(next)
+  const resuming=next.master&&!state.master
   state=next
-  await refreshActive()
+  await refreshActive(resuming)
 }
 const setItem=(id:string,item:Local)=>commit({...state,items:{...state.items,[id]:item}})
 function allowed(card:ModuleCard){
@@ -224,15 +304,17 @@ function install(id:string,enable=true){
       failed.delete(id)
       await setItem(id,{...prev,version:card.version,enabled:enable,bundle})
       await removeUnused(prev.bundle?.files??[])
+      if(failed.has(id))return
       Object.assign(card,idle(),{progress:1,loaded:card.bytes})
       track('success',id)
     }catch(error){
       if(!signal.aborted)problem(id,error)
-    }finally{
-      if(signal.aborted)Object.assign(card,idle())
-      jobs.delete(id)
-      notify()
     }
+  }).finally(()=>{
+    // Even a rejected lock request must release the queued job for retry.
+    if(job.signal.aborted)Object.assign(card,idle())
+    jobs.delete(id)
+    notify()
   })
 }
 
@@ -250,6 +332,8 @@ if(browser){
 }
 export const workshop={
   available,refresh,install,track,
+  get restoring(){return restoring},
+  get restoreFailed(){return restoreFailed},
   get master(){return state.master},
   remaining(ids:string[]){
     const distinct=new Map<string,FileSpec>()
@@ -273,12 +357,12 @@ export const workshop={
     if(enabled){
       allowed(describe(id))
       if(!usable(item.bundle,bundles[id]))throw Error('compatibility')
-      for(const f of item.bundle.files)if(!await verified(f))throw Error('missing')
+      if(!await checkFiles(item.bundle))throw Error('missing')
       failed.delete(id)
     }else if(definitions.some(m=>m.dependencies.includes(id)&&local(m.id).enabled))throw Error('compatibility')
     Object.assign(describe(id),idle())
     await setItem(id,{...item,enabled})
-    track(enabled?'enable':'disable',id)
+    if(!enabled||!failed.has(id))track(enabled?'enable':'disable',id)
   })},
   uninstall(id:string){
     jobs.get(id)?.abort()

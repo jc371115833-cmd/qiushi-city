@@ -48,7 +48,7 @@ export class PhotoStudio{
     const matched=frame>=0&&(!mission||frame===goal.ref)
     const visible=frame>=0?PHOTOS[frame].name:''
     const message=matched?visible:mission?
-      `寻找${goal.label} · ${Math.round(dist(g.p,goal))} 米`:PLACES[g.place].name
+      `寻找${goal.label} · ${Math.round(dist(g.p,goal))} 米`:(this.rig.selfie?'人像 · ':'')+PLACES[g.place].name
     this.finder.frame(message,matched,this.rig.photoFov,this.rig.city.camera.aspect)
   }
   toggle(){
@@ -69,7 +69,7 @@ export class PhotoStudio{
     const time=timeOfDay(session?.light.hour??g.overrideHour??g.hour)
     const matched=goal?.kind==='photo'&&ref===goal.ref
     const caption=matched?'取景成功 · '+goal.label:goal?.kind==='photo'?'目标未入镜 · '+goal.label:
-      session?'春樱纪念 · '+name:ref>=0?'地标摄影 · '+name:name
+      session?'春樱纪念 · '+name:this.rig.selfie?'人像 · '+name:ref>=0?'地标摄影 · '+name:name
     this.finder.shutter(source,{campus:'玉泉',area:'yuquan',name,time,blossom:!!session},caption,()=>{
       flash()
       g.photograph(ref)

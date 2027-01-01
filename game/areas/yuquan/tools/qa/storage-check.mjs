@@ -1,5 +1,5 @@
 import {strict as assert} from 'node:assert'
-import {startSession,live} from '../live.mjs'
+import {startSession,live,mapleJacket} from '../live.mjs'
 
 const {browser,url,close}=await startSession()
 try{
@@ -13,16 +13,28 @@ try{
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
   assert.deepEqual(await savedKeys(),[null,null])
   await tap('settings')
-  await page.locator('[data-world-menu][open]').getByRole('button',{name:'本校设置'}).click()
-  const note=page.locator('#storage-note')
-  assert.match(await note.innerText(),/保存在此浏览器/)
+  const menu=page.locator('[data-world-menu][open]')
+  const note=menu.locator('#storage-note')
+  const warn=note.filter({hasText:'其他页面已更新存档'})
+  await menu.locator('[data-preference=weather]').click()
+  assert.equal(await note.evaluate(el=>el.hidden),true)
 
-  await page.evaluate(()=>{client.g.hour=15.25})
-  await tap('toggle.autoTime')
-  assert.equal(JSON.parse((await savedKeys())[1]).clock,15.25)
+  await menu.locator('input[name=clock]').fill('915')
+  const auto=menu.locator('[data-option=time][value=auto]')
+  for(const on of [true,false]){
+    await auto.click()
+    assert.equal(await auto.getAttribute('aria-pressed'),String(on))
+    const {clock,autoTime}=JSON.parse((await savedKeys())[1])
+    assert.deepEqual([clock,autoTime],[15.25,on])
+    assert.match(await menu.locator('[role=status]:not(#storage-note)').innerText(),/已保存/)
+    assert.equal(await note.evaluate(el=>el.hidden),true)
+  }
 
-  // Both pages must share a storage origin. Let a real garage action write
-  // while the older title screen is still open, then reload the older tab.
+  // The old tab must not overwrite either the new local entry or the shared
+  // outfit. Leave its settings open while the other tab writes both records.
+  const snapshot=()=>page.evaluate(()=>[client.g.journal.intro,client.profile.state.look])
+  assert.deepEqual(await snapshot(),[false,'qiushi-blue'])
+  const clock=await menu.locator('input[name=clock]').elementHandle()
   const other=await page.context().newPage()
   const errors=[]
   other.on('pageerror',error=>errors.push(error.message))
@@ -31,16 +43,21 @@ try{
   await other.locator('[data-act=start]').click()
   await other.keyboard.press('b')
   await other.locator('[data-local-garage]').click()
-  await other.locator('[data-act="section.kit"]').click()
-  await other.locator('[data-act="outfit.3"]').click()
-  await note.filter({hasText:'其他页面已更新存档'}).waitFor()
-  assert.equal(await page.evaluate(()=>client.g.journal.outfit),0)
+  await other.keyboard.press('Escape')
+  await mapleJacket(other)
+  await page.bringToFront()
+  await warn.waitFor()
+  assert.deepEqual(await clock.evaluate(el=>[el.isConnected,el.value]),[true,'915'])
+  await menu.locator('[data-preference=display]').click()
+  await warn.waitFor()
+  assert.equal(JSON.parse((await savedKeys())[0]).intro,true)
+  assert.deepEqual(await snapshot(),[false,'qiushi-blue'])
   await page.reload({waitUntil:'domcontentloaded'})
   await page.locator('#load.done[hidden]').waitFor({state:'attached',timeout:90000})
-  assert.equal(await page.evaluate(()=>client.g.journal.outfit),3)
+  assert.deepEqual(await snapshot(),[true,'maple-red'])
   await tap('settings')
-  await page.locator('[data-world-menu][open]').getByRole('button',{name:'本校设置'}).click()
-  assert.match(await note.innerText(),/保存在此浏览器/)
+  await menu.locator('[data-preference=display][aria-pressed=true]').waitFor()
+  assert.equal(await note.evaluate(el=>el.hidden),true)
   assert.deepEqual(errors,[])
   await other.close()
   await finish()

@@ -4,6 +4,7 @@ export interface Exposure {
   name:string
   time:string
   blossom?:boolean
+  series?:string
   english?:boolean
 }
 
@@ -11,6 +12,25 @@ export function photoFilename({campus,name,time,english}:Exposure,postcard:boole
   const prefix=english?'Qiushi City':'求是之城'
   const title=`${prefix}-${campus}-${name}-${time.replace(':','')}`
   return title.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+(postcard?(english?'-postcard.jpg':'-明信片.jpg'):'.png')
+}
+
+// Sharing is optional even on devices that can share plain links. Probe the
+// actual JPEG, without a second canvas read or any request to a remote server.
+export function shareableCard(shot:Exposure,preview:string,host:Partial<Pick<Navigator,'share'|'canShare'>>=navigator){
+  const prefix='data:image/jpeg;base64,'
+  if(!preview.startsWith(prefix))return
+  try{
+    const send=host.share?.bind(host)
+    if(!send||!host.canShare)return
+    const data=atob(preview.slice(prefix.length))
+    const bytes=new Uint8Array(data.length)
+    for(let i=0;i<bytes.length;i++)bytes[i]=data.charCodeAt(i)
+    const files=[new File([bytes],photoFilename(shot,true),{type:'image/jpeg'})]
+    if(host.canShare({files}))return ()=>send({files})
+  }catch{
+    // Some embedded browsers advertise the API but reject file probes.
+  }
+  return undefined
 }
 
 // Read the canvas in the same render frame, before WebGL discards its backbuffer.
@@ -46,7 +66,8 @@ export function takePicture(source:HTMLCanvasElement,shot:Exposure){
   c.fillText(shot.name+'   /   '+shot.time,w-8*scale,-10*scale,w*.47)
   c.fillStyle='#426271'
   c.font=`800 ${Math.min(15*scale,w*.029)}px Race,Arial`
-  c.fillText(shot.area.toUpperCase()+'   ·   '+(shot.blossom?'CHERRY BLOSSOM':'AFTER CLASS'),w-8*scale,13*scale,w*.47)
+  const series=shot.series??(shot.blossom?'CHERRY BLOSSOM':'AFTER CLASS')
+  c.fillText(shot.area.toUpperCase()+'   ·   '+series,w-8*scale,13*scale,w*.47)
   const preview=paper.toDataURL('image/jpeg',.954)
   if(preview==='data:,')throw new Error('无法生成照片')
   function clean(){

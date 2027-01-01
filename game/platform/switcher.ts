@@ -69,7 +69,7 @@ export function bindSwitcher(button:HTMLButtonElement|null){
   const home=links.find(a=>a.dataset.destination==='yuquan')
   lobby.href=(home?.href??location.href).split(/[?#]/)[0]+'#campuses'
   lobby.dataset.lobby=''
-  lobby.textContent='返回校园大厅 · 编辑角色'
+  lobby.textContent='返回校园大厅'
   picker.append(list)
   if(home||document.documentElement.dataset.area==='yuquan')picker.append(lobby)
   picker.append(cancel)

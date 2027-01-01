@@ -131,9 +131,13 @@ export function fitting(k:Kit,v:Layout){
       for(const a of [.17,1.056,h-.174])k.box(u,y+a,d,.13,.044,l,ink)
       return
     }
-    k.box(u,y+h*.5,d,w,h,l,'#eae5d9')
-    k.box(u,y+.096,d,w+.024,.191,l+.024,'#574942')
-    k.box(u,y+h-.244,d,w+.046,.083,l+.046,'#c5bcae')
+    // The two long side partitions terminate inside the slanted lobby wall.
+    // Keep their far ends and the physical boundary of the closed bays.
+    const trim=level===1&&near<0&&l>w ? .23-near : 0
+    const centre=d+trim/2,length=l-trim
+    k.box(u,y+h*.5,centre,w,h,length,'#eae5d9')
+    k.box(u,y+.096,centre,w+.024,.191,length+.024,'#574942')
+    k.box(u,y+h-.244,centre,w+.046,.083,length+.046,'#c5bcae')
     return
   }
   if(kind==='balcony'){

@@ -2,7 +2,7 @@ import {releaseMouse} from './mouse.mjs'
 import {checkToolbar} from './compact-toolbar.mjs'
 import assert from 'node:assert/strict'
 import {chooseArea} from '../tools/live.mjs'
-import {live} from '../areas/yuquan/tools/live.mjs'
+import {live,mapleJacket} from '../areas/yuquan/tools/live.mjs'
 import {checkJump,testSupercar} from '../areas/zhoushan/tools/release.mjs'
 
 // Hold the actual model requests until input has been exercised. A fixed
@@ -38,6 +38,29 @@ async function enterWhileLoading(page,errors,{hosted,holdModels}){
   console.log('Delayed models: shortcuts ignored, return link available, campus title opened')
 }
 
+// The shared editor sits over the picker. It may save an appearance, but
+// neither opening nor closing it can confirm a location or start a visit.
+async function editFromStart(page,{face,look,anchor},action,touch=false){
+  const click=selector=>touch?page.locator(selector).tap():page.locator(selector).click()
+  const point='#choices [data-point="'+anchor+'"]'
+  if(action!=='read')await click(point)
+  assert.equal(await page.locator(point).getAttribute('aria-pressed'),'true')
+  await click('#startCharacter')
+  const studio=page.locator('#q-avatar[open]')
+  await studio.locator('#q-progress[hidden]').waitFor({state:'attached'})
+  for(const [section,selector] of [
+    ['characters','[data-base="'+face+'"]'],['clothes','[data-world-look="'+look+'"]'],
+  ]){
+    await click('#q-avatar [data-section="'+section+'"]')
+    if(action!=='read')await click('#q-avatar '+selector)
+    assert.equal(await studio.locator(selector).getAttribute('aria-pressed'),'true',selector)
+  }
+  await click(action==='save'?'#q-save':'#q-cancel')
+  await studio.waitFor({state:'detached'})
+  assert.ok(await page.locator('#start[open]').isVisible())
+  assert.equal(await page.locator(point).getAttribute('aria-pressed'),'true')
+}
+
 // Create genuine progress, then visit both pages twice through their menus.
 export async function testTrip(session){
   const {browser,hosted:url,origin,collected,analytics}=session
@@ -51,31 +74,32 @@ export async function testTrip(session){
   await key('Space')
   await page.locator('#album img').waitFor({state:'visible'})
   await tap('photoBack')
-  await key('b');await page.locator('[data-local-garage]').click();await tap('section.kit');await tap('outfit.3')
-  await page.locator('[data-act="outfit.3"].selected').waitFor()
-  await key('Escape')
+  await mapleJacket(page)
   await tap('pause');await tap('leave');await tap('exit')
   const journal=()=>page.evaluate(()=>localStorage.getItem('yuquan.v1.journal'))
   const explorer=()=>page.evaluate(()=>localStorage.getItem('zhoushan.explorer.3'))
   const before=await journal()
+  // A former visitor's island preset must remain readable to an older build.
+  const legacy={face:2,look:0,anchor:'0',custom:null}
+  await page.evaluate(record=>localStorage.setItem('zhoushan.explorer.3',JSON.stringify(record)),legacy)
   await enterWhileLoading(page,errors,session)
   assert.match(await page.locator('[data-home-resume]').innerText(),/玉泉/)
   await page.locator('[data-home-setup]').click()
-  await page.locator('#faces [data-face="3"]').click()
-  await page.locator('#looks [data-look="1"]').click()
-  await page.locator('#choices [data-point="3"]').click()
+  const selected={face:3,look:1,anchor:'3'}
+  await editFromStart(page,selected,'save')
+  assert.deepEqual(JSON.parse(await explorer()),legacy)
   await page.locator('#begin').click()
   assert.equal(await page.evaluate(()=>document.querySelector('#start').contains(document.activeElement)),false)
   const saved=await explorer()
-  assert.deepEqual(JSON.parse(saved),{face:3,look:1,anchor:'3',custom:null})
+  assert.deepEqual(JSON.parse(saved),{...legacy,anchor:'3'})
   assert.equal(await journal(),before)
   await checkJump(page)
   await releaseMouse(page)
   await page.locator('#hudMore').click()
   await page.locator('#personal').click()
   // A draft is not a committed change, even after a cached round trip.
-  await page.locator('#faces [data-face="0"]').click()
-  await page.locator('#choices [data-point="0"]').click()
+  await editFromStart(page,{face:0,look:0,anchor:'0'},'cancel')
+  assert.equal(await explorer(),saved)
   await page.locator('[data-switch-area]').click()
   await page.locator('[data-world-area="yuquan"] [data-world-anchor="gate"]').click()
   await page.locator('[data-world-depart]').click()
@@ -89,19 +113,24 @@ export async function testTrip(session){
   await page.locator('#hud').waitFor()
   await key('h');await tap('progress');await tap('record.picture')
   assert.deepEqual(await page.locator('.postmarks .visited').evaluateAll(nodes=>nodes.map(n=>n.dataset.act)),['viewPhoto.0'])
-  await tap('garage');await tap('section.kit')
-  // The shared island outfit is active. The old Yuquan preset remains available to older builds.
-  assert.equal(await page.locator('.locker .outfit.selected').count(),0)
-  assert.equal(JSON.parse(await journal()).outfit,3)
-  await tap('back');await tap('pause');await tap('leave');await tap('exit')
+  await page.locator('.profile .outfit-view').evaluate(image=>image.decode())
+  await tap('back')
+  // The shared island outfit is active. The old Yuquan preset remains intact.
+  await key('k')
+  const editor=page.locator('#q-avatar[open]')
+  await editor.locator('[data-base="'+selected.face+'"][aria-pressed=true]').waitFor({state:'attached'})
+  await editor.locator('[data-section=clothes]').click()
+  await editor.locator('[data-world-look="'+selected.look+'"][aria-pressed=true]').waitFor()
+  await editor.locator('#q-cancel').click()
+  await editor.waitFor({state:'detached'})
+  assert.equal(JSON.parse(await journal()).outfit,JSON.parse(before).outfit)
+  await tap('pause');await tap('leave');await tap('exit')
   assert.equal(await explorer(),saved)
   const after=await journal()
   await chooseArea(page,'zhoushan')
   await page.locator('#start[open]').waitFor({timeout:90000})
   await page.locator('[data-home-setup]').click()
-  for(const selector of ['#faces [data-face="3"]','#looks [data-look="1"]','#choices [data-point="3"]']){
-    assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',selector)
-  }
+  await editFromStart(page,selected,'read')
   await page.locator('#begin').click()
   await page.locator('#action').filter({hasText:'上艇'}).waitFor()
   assert.equal(await explorer(),saved)
@@ -156,18 +185,17 @@ export async function testHangzhouTrip(session){
     assert.equal(await page.locator('#title h1').textContent(),'GTA：求是之城')
     await page.locator('[data-home-setup]').tap()
   }
+  // A new legacy record stores the original three-colour fallback captured
+  // on arrival. Character edits only affect the shared profile.
   const profiles=[
-    ['xixi','世纪之光',{face:1,look:1,anchor:'1',custom:null}],
-    ['huajiachi','紫藤长廊',{face:2,look:2,anchor:'2',custom:null}]
+    ['xixi','世纪之光',{face:1,look:1,anchor:'1'},{face:0,look:0,anchor:'1',custom:null}],
+    ['huajiachi','紫藤长廊',{face:2,look:2,anchor:'2'},{face:1,look:1,anchor:'2',custom:null}]
   ]
-  const controls=({face,look,anchor})=>[
-    '#faces [data-face="'+face+'"]','#looks [data-look="'+look+'"]','#choices [data-point="'+anchor+'"]'
-  ]
-  for(const [id,name,profile] of profiles){
+  for(const [id,name,profile,local] of profiles){
     const start=collected.length
     await visit(id)
     assert.equal(await explorer(id),null)
-    for(const selector of controls(profile))await page.locator(selector).tap()
+    await editFromStart(page,profile,'save',true)
     // Escape should dismiss only the switcher, without starting a game or
     // losing the player's unconfirmed selection in the dialog underneath.
     await page.locator('[data-switch-area]').tap()
@@ -194,7 +222,7 @@ export async function testHangzhouTrip(session){
     assert.equal(await page.locator('#begin span').textContent(),'从'+name+'出发')
     await page.locator('#begin').tap()
     await page.waitForFunction(label=>document.querySelector('#place')?.textContent===label,name)
-    assert.deepEqual(await explorer(id),profile)
+    assert.deepEqual(await explorer(id),local)
     if(analytics){
       await session.waitForEvents(e=>e.area===id&&e.event==='enter',1,start)
       await session.waitForEvents(e=>e.area===id&&e.event==='place'&&e.place===Number(profile.anchor),1,start)
@@ -202,8 +230,8 @@ export async function testHangzhouTrip(session){
     await checkToolbar(page)
     await page.locator('#hudMore').tap()
     await page.locator('#personal').tap()
-    for(const selector of controls({face:0,look:0,anchor:'0'}))await page.locator(selector).tap()
-    assert.deepEqual(await explorer(id),profile)
+    await editFromStart(page,{face:0,look:0,anchor:'0'},'cancel',true)
+    assert.deepEqual(await explorer(id),local)
     // Discard the unconfirmed draft. The next title link still offers all
     // local starting points, whereas travel in a live game goes directly in.
     await page.reload({waitUntil:'domcontentloaded'})
@@ -214,14 +242,12 @@ export async function testHangzhouTrip(session){
     assert.equal(await page.locator('#begin span').textContent(),'从'+name+'出发')
     // The last confirmed outfit travels. Spawn anchors remain local.
     const {look,face}=profiles.at(-1)[2]
-    for(const selector of controls({...profile,look,face})){
-      assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true',id+' '+selector)
-    }
+    await editFromStart(page,{...profile,look,face},'read',true)
   }
   await visit('zhoushan')
   await chooseArea(page,'yuquan',true)
   await page.locator('html[data-area="yuquan"] #load.done[hidden]').waitFor({state:'attached',timeout:90000})
-  for(const [id,,profile] of profiles)assert.deepEqual(await explorer(id),profile)
+  for(const [id,,,local] of profiles)assert.deepEqual(await explorer(id),local)
   assert.equal(await explorer('zhoushan'),null)
   assert.equal(await stored('yuquan.v1.journal'),journal)
   // Looking at other campuses (or a draft outfit) must not change the last actual visit.
@@ -232,7 +258,7 @@ export async function testHangzhouTrip(session){
   await page.locator('html[data-area=huajiachi] #place').filter({hasText:'紫藤长廊'}).waitFor({timeout:90000})
   assert.equal(page.url(),hosted+'huajiachi/index.html')
   assert.equal(await page.locator('#start[open]').count(),0)
-  for(const [id,,profile] of profiles)assert.deepEqual(await explorer(id),profile)
+  for(const [id,,,local] of profiles)assert.deepEqual(await explorer(id),local)
   assert.ok(requests.every(r=>r.startsWith(hosted)||(analytics&&r===origin+'/_qiushi')))
   await finish()
   console.log('Touch trip: restored Xixi and Huajiachi anchors and one outfit, cancelled picker and resumed the last played campus')

@@ -60,12 +60,14 @@ function musician(slot:'bass'|'lead'|'drums',cloth:T.Material,avatar:PlayerVisua
   const target=vector(),grip=vector(),temp=vector(),tip=vector(),axis=vector(0,1,0)
   const instrument=percussion?null:guitar(bass)
   const sticks:T.Mesh[]=[]
+  let strap:ReturnType<Geo['mesh']>|undefined
   if(instrument){
     chest.add(instrument)
     const band=new Geo()
     band.quad([-.295,-.059,.244],[-.237,-.064,.241],[.184,.523,.133],[.126,.523,.142],'#412535')
     band.quad([.126,.523,.142],[.184,.523,.133],[.177,.507,-.15],[.103,.507,-.156],'#412535')
-    chest.add(band.mesh(flatMat({side:T.DoubleSide}),false,false))
+    strap=band.mesh(flatMat({side:T.DoubleSide}),false,false)
+    chest.add(strap)
   }else{
     for(let i=0;i<2;i++){
       const wood=new Geo()
@@ -119,7 +121,17 @@ function musician(slot:'bass'|'lead'|'drums',cloth:T.Material,avatar:PlayerVisua
     }
     person.syncModel?.()
   }
-  return {root,body,pose,dispose(){person.dispose()}}
+  return {root,body,pose,dispose(){
+    person.dispose()
+    // The shadow material and cloth belong to the stage. Only these props
+    // and the contact plane are rebuilt when the lead returns.
+    pad.geometry.dispose()
+    for(const part of [instrument,strap,...sticks]){
+      if(!part)continue
+      part.geometry.dispose()
+      for(const material of [part.material].flat())material.dispose()
+    }
+  }}
 }
 
 export function ensemble(f:TheatreFinish,avatar:PlayerVisual){
@@ -138,10 +150,16 @@ export function ensemble(f:TheatreFinish,avatar:PlayerVisual){
   kit.root.position.set(.423,.318+.488-.78,-59.94)
   kit.body.scale.set(1,1,1)
   root.add(kit.root,bass.root)
+  function finish(){
+    if(!star)return
+    star.root.removeFromParent()
+    star.dispose()
+    star=undefined
+  }
   const tick=(run:Encore)=>{
     const t=run.time
     if(!star||revision!==avatar.revision){
-      if(star){star.root.removeFromParent();star.dispose()}
+      finish()
       star=musician('lead',textile,avatar)
       star.root.position.set(.574,0,-56.893)
       root.add(star.root)
@@ -155,5 +173,5 @@ export function ensemble(f:TheatreFinish,avatar:PlayerVisual){
     star.pose(t,drive,spice);bass.pose(t,drive,t>=36&&t<44?.991:cue(0));kit.pose(t,drive,spice)
     for(const [i,c] of rig.plates.entries())c.rotation.set(.127+sin(t*TAU*5+i)*(.026+spice*.117),0,(i===1?-.103:.166)+.036*cos(t*TAU*6))
   }
-  return {root,tick}
+  return {root,tick,finish}
 }

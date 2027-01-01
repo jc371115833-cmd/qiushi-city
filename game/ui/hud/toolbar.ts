@@ -38,7 +38,7 @@ export function toolbarMarkup({ thirdView, local }: ToolbarOptions) {
     ['view0', '跟随', 'Follow', 'walk'], ['view1', '第一人称', 'First person', 'eye'], ['view2', thirdView, thirdView === '航拍' ? 'Aerial' : 'Wide view', 'bird'],
   ]
   const secondary: Tool[] = [
-    ['character', '角色穿搭', 'Character', 'wardrobe'],
+    ['character', '角色与穿搭', 'Character', 'wardrobe'],
     ['buildings', '楼宇入口', 'Buildings', 'door', 'buildings'],
     local === 'anchor' ? ['anchor', '本校起点', 'Starting point', 'pin', 'personal'] : ['progress', '本校足迹', 'Campus log', 'medal'],
     ['weather', '时间天气', 'Time and weather', 'sun'], ['full', '全屏', 'Full screen', 'full', 'full'], ['how', '操作指南', 'Controls', 'help', 'help'],

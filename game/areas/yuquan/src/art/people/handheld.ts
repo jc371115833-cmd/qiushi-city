@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Geo,flatMat} from '../core/mesh'
 import {trayItem,trayMesh} from '../dining/mealTray'
 import {flavors} from '../../activities/delivery/errands'
+import {guestRigOf} from '../../../../../engine/avatar/guests'
 
 const cache=new Map<number,T.Mesh>()
 const material=flatMat()
@@ -78,6 +79,15 @@ function chopsticks(){
   g.ellipsoid(0,0,.171,.014,.013,.021,'#ffe1a1',7,4)
   return g.mesh(material,false,false)
 }
+function placeItem(position:T.Vector3,right:T.Vector3,left:T.Vector3,id:number){
+  position.copy(right)
+  if(id>=12||id>2&&id<6){
+    position.lerp(left,.5)
+    position.y+=id>=trayItem ? .021 : id===12 ? .003 : .039
+    position.z+=.014
+  }else{position.x+=.021;position.z+=.041}
+}
+
 export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
   const position=new T.Vector3(),along=new T.Vector3()
   const grip=(bone:T.Bone,at:T.Vector3)=>{
@@ -93,7 +103,7 @@ export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
   return (id:number,bite=-1)=>{
     if(sticks)sticks.visible=bite>=0
     if(bite>=0){
-      if(!sticks){sticks=chopsticks();actor.add(sticks)}
+      if(!sticks){sticks=chopsticks();sticks.name='筷子';actor.add(sticks)}
       grip(right,position)
       sticks.position.copy(position)
       along.set(-.044+.043*bite,1.138+.371*bite,.438-.205*bite)
@@ -109,10 +119,30 @@ export function holdItem(actor:T.SkinnedMesh,right:T.Bone,left:T.Bone){
     }
     if(!mesh)return
     grip(right,position)
-    if(id>=12||id>2&&id<6){
-      grip(left,along)
-      position.lerp(along,.5);position.y+=id>=trayItem?.021:id===12?.003:.039;position.z+=.014
-    }else{position.x+=.021;position.z+=.041}
-    mesh.position.copy(position)
+    if(id>=12||id>2&&id<6)grip(left,along)
+    placeItem(mesh.position,position,along,id)
+  }
+}
+
+// A short guest's hands can be half a metre below the hidden driver. Read
+// the final pose after retargeting, retaining the original prop containers.
+export function guestHandheld(body:T.SkinnedMesh,host:T.Object3D){
+  const right=new T.Vector3(),left=new T.Vector3(),mouth=new T.Vector3(),tip=new T.Vector3(0,0,1)
+  return (id:number)=>{
+    const rig=guestRigOf(host)
+    if(!rig?.illustrated)return
+    body.worldToLocal(rig.right.hand.localToWorld(right.copy(rig.right.palm!)))
+    body.worldToLocal(rig.left.hand.localToWorld(left.copy(rig.left.palm!)))
+    for(const obj of body.children){
+      if(!obj.visible)continue
+      if(obj.name==='雨伞')obj.position.copy(left)
+      if(obj.name==='筷子'){
+        body.worldToLocal(rig.faceCenter(mouth))
+        mouth.y-=rig.mini ? .082 : .055
+        obj.position.copy(right)
+        obj.quaternion.setFromUnitVectors(tip,mouth.sub(right).normalize())
+      }
+      if(obj.name==='手持物'||obj.name==='餐盘')placeItem(obj.position,right,left,id)
+    }
   }
 }

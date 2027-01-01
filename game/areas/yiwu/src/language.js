@@ -4,7 +4,7 @@ import { refreshToolbarTitles } from '../../../ui/hud/toolbar.ts'
 import { keyLabel, onControlChange } from '../../../engine/controls.ts'
 
 // A single live passport owns the preference. Change labels in place so a
-// language switch never respawns the player or resets a draft appearance.
+// language switch never respawns the player or resets the selected starting point.
 export function createLanguage() {
   let passport
   const labels = new Set()
@@ -37,7 +37,6 @@ export function createLanguage() {
 export const language = createLanguage()
 export const { tr } = language
 export const objectName = entry => tr(entry.name,entry.en ?? entry.name)
-export const wardrobeName = entry => tr(entry.name, worldEnglish(entry.name))
 export const stationName = stop => tr(stop[0],stop[7])
 
 // The narrow selector has space for a short caption. The whole name stays
@@ -118,7 +117,7 @@ export function bindLanguage(root) {
   field(picker?.querySelector('h2'),'textContent','Choose a campus')
   field(picker?.querySelector('p'),'textContent',travelNotice)
   field(picker?.querySelector('button'),'textContent','Stay here')
-  field(picker?.querySelector('[data-lobby]'),'textContent','Campus lobby · Edit avatar')
+  field(picker?.querySelector('[data-lobby]'),'textContent','Campus lobby')
   // The shared travel guide reads canonical names from the startup links.
   // Translate only the picker clone, which is the visible set on this page.
   for (const link of picker?.querySelectorAll('[data-destination]') ?? [])

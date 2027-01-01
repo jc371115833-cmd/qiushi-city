@@ -6,7 +6,9 @@ import { crank, handlebar } from '../vehicles/cycleFit.ts'
 export function createRiderRig(root) {
   const bones = new Map()
   root.traverse((o) => {
-    if (o.isBone) bones.set(o.name, o)
+    // The kayak is bound lazily. A costume mounted after the driver can
+    // have its own "head" bone, which must never replace the driver's.
+    if (o.isBone && !bones.has(o.name)) bones.set(o.name, o)
   })
   const hips = bones.get('hips')
   const bag = root.getObjectByName('Daypack')

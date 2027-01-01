@@ -38,7 +38,7 @@ export function bindRoamingActions({
       missions: () => $('#missionHub').click(),
       map: () => $('#map').click(),
       buildings: () => $('#buildings').click(),
-      photo: () => photo.open(),
+      photo,
       async full() {
         try { await display.toggleFullscreen() }
         catch { notify(english() ? 'Full screen is unavailable in this browser.' : '当前浏览器不支持全屏') }

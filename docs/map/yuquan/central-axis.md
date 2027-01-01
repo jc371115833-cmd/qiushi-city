@@ -8,10 +8,11 @@
 
 ## 从玉古路进正门
 
-**2026-12-29　正门细节复核**　按下列正面和斜前方照片检查分缝、柱脚和灯具的相对位置。花盆饰带、花朵形态、反光道钉和格栅间距为美术补充，未作现场测量。未调整门柱碰撞、人车通道、路网、快速旅行点或摄影点。玉泉进入页使用[独立场景概念图](../../reference/assets.md#随游戏使用的资源)。林小满等角色、信件和社团路线为游戏剧情。
+**2026-12-31　正大门（地标 0）**　站在报告树与校门之间面向西。对照[正面近景](https://youimg1.c-ctrip.com/target/0106z120009db0c7bB8CB_W_10000_1200.jpg?proc=autoorient)、[正面全景](https://n.sinaimg.cn/sinacn10015/775/w1905h1270/20191126/8388-iixntzz2853819.jpg)与[斜仰视](https://youimg1.c-ctrip.com/target/100e0w000000kcdmbD0DE.jpg)，可见左柱门牌路名在号码上方，右柱铜匾上方有弧排校名。地址与邮编核对[浙江大学电镜中心联系方式](https://cem.zju.edu.cn/lxwm/list.htm)。原先从正面判断楣下只有两排灯，斜看能看到前后错列，游戏按三排分别布置 5、4、5 盏。石材分缝、灯数、间距和亮度按照片比例与游戏昼夜估算。近景未标拍摄日期，部分照片柱前没有盆栽，游戏保留苏铁和花盆。盆栽品种、饰带和配花均为美术推断。
 
-- [2025 年 9 月的正面照片](https://commons.wikimedia.org/wiki/File:西湖_浙江大学玉泉校区东二门.jpg)、[斜前方视角](https://pic5.40017.cn/i/ori/T4XN4dlpSw_680x_02.jpg)、[铁门近景](https://youimg1.c-ctrip.com/target/100e0w000000kcdmbD0DE.jpg)、[2013 年校内回望](https://commons.wikimedia.org/wiki/File:Yuquan_campus_81.JPG)用于校正浅暖色石材分缝、楣下两排灯、前后立柱、两端浮雕和门扇。图案为观察后手工描摹。正门外报告树以 [OSM 节点](https://www.openstreetmap.org/node/14144012858)定位，形态参考[补种报道](https://tidenews.com.cn/video_detail.html?id=3027457)，不同拍摄时间外观会有差别。
+- [2025 年 9 月的正面照片](https://commons.wikimedia.org/wiki/File:西湖_浙江大学玉泉校区东二门.jpg)、[斜前方视角](https://pic5.40017.cn/i/ori/T4XN4dlpSw_680x_02.jpg)、[2013 年校内回望](https://commons.wikimedia.org/wiki/File:Yuquan_campus_81.JPG)用于校正前后立柱、两端浮雕和门扇。图案为观察后手工描摹。正门外报告树以 [OSM 节点](https://www.openstreetmap.org/node/14144012858)定位，形态参考[补种报道](https://tidenews.com.cn/video_detail.html?id=3027457)，不同拍摄时间外观会有差别。
 - [路口卫星图](https://www.google.com/maps/@30.2635144,120.1210543,20.82z/data=!3m1!1e3)可见广场、两块花坛、南北侧车道和三处过街线。红色花箱根据 2025 年照片沿路缘布置，单元数量、闸机尺寸与灯位为估算。游戏中间铁门会自动打开，方便从初始位置直行。复拍用 `node areas/yuquan/tools/scenery.mjs entOblique entReturn entDark entDrive entCross --people`。测试逐条走过人行闸机，并检查车道和花箱。
+- 正门近景复拍用 `node areas/yuquan/tools/scenery.mjs entFace entLight entCeiling entNumber entBadge entCycad --people`。固定镜头不检查树枝，正面机位设在树池西侧。桌面键盘和模拟横屏触控均从出生点走过中门，快旅 148 后能对准摄影 33。未改碰撞、路网、快旅或摄影点，未在真机复查。玉泉进入页使用[独立场景概念图](../../reference/assets.md#随游戏使用的资源)。林小满等角色、信件和社团路线为游戏剧情。
 
 ## 正大门内的建校 130 周年倒计时
 

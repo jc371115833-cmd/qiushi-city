@@ -222,7 +222,10 @@ export function createDriver({
       b.y = chassisHeight(surfaceHeight, b)
       roadside?.rollOver(car, dt / n)
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
-      if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
+      if (bike) {
+        const stroke = (car.kind ?? 'bike') === 'bike' ? cycle.cadence * dt / n : ds * 1.28
+        car.phase = (car.phase + stroke) % (2 * PI)
+      }
     }
     car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0) + (cycle?.lift ?? 0), b.z)
     car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))

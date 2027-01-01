@@ -108,6 +108,7 @@ function drops(){
   return obj
 }
 
+const reflectionRange=35
 const basins=[
   {x:-7,z:-586,y:waterLevel,r:22},
   ...[sites.fountain,sites.libraryNorth,sites.librarySouth,sites.fei].map((p,i)=>({
@@ -115,6 +116,11 @@ const basins=[
   })),
   ...swimBasins.map(p=>({x:p.x,z:p.z,y:padY(p.x,p.z)+waterY,r:p.length/2+4}))
 ]
+export function nearWaterMirror(p:T.Vector3){
+  for(const b of basins)if((b.x-p.x)**2+(b.z-p.z)**2<(reflectionRange+b.r)**2)return true
+  return false
+}
+
 export class Rain {
   private mirror=new T.PerspectiveCamera()
   private target?:T.WebGLRenderTarget
@@ -167,7 +173,7 @@ export class Rain {
     streaks.visible=rainy&&!shelter
     this.enable.value=0
     this.lake.level.value=-200
-    let priority=35,level=-200
+    let priority=reflectionRange,level=-200
     if(!inside&&abovePad(p)<29){
       const dir=camera.getWorldDirection(this.direction)
       for(const b of basins){

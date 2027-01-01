@@ -33,6 +33,14 @@ node_modules/
 /game/.build-*/
 /game/reference/
 /game/artifacts/
+private-cast/
+__local_cast/
+deepseek-classic.glb
+deepseek-short.glb
+chatgpt-classic.glb
+chatgpt-chibi.glb
+claude-classic.glb
+claude-chibi.glb
 coverage/
 playwright-report/
 test-results/

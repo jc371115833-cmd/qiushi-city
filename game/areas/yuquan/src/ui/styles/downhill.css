@@ -1,3 +1,29 @@
+#title [data-act=downhill]{
+  position:absolute;right:max(3cqw,env(safe-area-inset-right));bottom:max(12cqh,64px);
+  display:flex;align-items:center;gap:12px;padding:12px 14px 12px 10px;
+  background:linear-gradient(116deg,#074c52 0,#0c2534f5 42%);border:1px solid #9ce8db73;
+  border-radius:14px;color:#fffef6;text-align:left;box-shadow:0 5px 18px #02172340;
+}
+#title [data-act=downhill] b{display:block;font-size:clamp(17px,1.45cqw,23px);letter-spacing:.035em;line-height:1.2}
+#title [data-act=downhill] small{display:block;font-size:clamp(12px,.96cqw,15px);margin-top:4px;color:#c9ede6;font-variant-numeric:tabular-nums}
+#title [data-act=downhill] svg:last-child{color:var(--qs-yellow)}
+#title [data-act=downhill]:is(:hover,:focus-visible,.invited){border-color:var(--qs-yellow);color:var(--qs-yellow);background-color:#102936}
+@container home (max-height:590px) or (max-width:900px){
+  #title [data-act=downhill]{padding:8px 6px;gap:6px;border-radius:10px;bottom:max(14cqh,46px)}
+  #title [data-act=downhill] svg:first-child{width:44px;height:38px}
+  #title [data-act=downhill] b{font-size:15px}
+  #title [data-act=downhill] small{font-size:11px;margin-top:2px}
+}
+@container home (orientation:portrait){
+  #title [data-act=downhill]{right:50%;transform:translateX(50%);bottom:calc(max(11cqh,67px) + clamp(52px,7.6cqh,74px) + 64px);white-space:nowrap}
+  #title:has([data-home-resume]:not([hidden])) [data-act=downhill]{margin-bottom:44px}
+}
+@container home (orientation:portrait) and (max-height:610px){
+  #title .mark{top:16cqh;width:min(67cqw,40cqh)}
+  #title .game-logo{font-size:min(16.75cqw,10cqh)}
+  #title [data-act=downhill]{bottom:calc(max(9cqh,48px) + 112px)}
+  #title .home-nav{bottom:max(9cqh,48px)}
+}
 #lane-guide{position:absolute;top:calc(var(--safe-t) + 56px);left:50%;transform:translateX(-50%)}
 .lane-card{--page:#ffe067;display:flex;align-items:center;gap:13px;line-height:1;color:#fff;white-space:nowrap;background:#061b2bea;border:1px solid #ffffff72;box-shadow:0 3px 14px #09202e61;border-radius:12px;padding:7px 13px 7px 7px;font-size:17px}
 .lane-card.blue{--page:#6ffff0}
@@ -23,8 +49,50 @@
  .lane-card em{font-size:16px}
  .roll-score{margin:6px 0;padding:7px;font-size:12px}
 }
-@container (max-width:710px) and (orientation:landscape){#lane-guide{top:calc(var(--safe-t) + 69px)}}
+@container (max-width:1080px) and (orientation:landscape){
+ #hud.downhill:has(#hud-suit:not([hidden])) #lane-guide{top:calc(var(--safe-t) + 54px)}
+}
+@container (max-width:808px) and (orientation:landscape){#hud.downhill #lane-guide{top:calc(var(--safe-t) + 75px)}}
+@container (max-width:610px){
+ #hud.downhill #task{gap:4px;padding:7px 8px}
+ #hud.downhill #task>i{display:none}
+ #hud.downhill #task strong{gap:5px;font-size:13px}
+ #hud.downhill #task b{font-size:15px}
+ .lane-card{gap:5px;padding:4px 6px}
+ .lane-card i{width:21px}
+ .lane-card.now{transform:none}
+}
 @container (orientation:portrait){
  #lane-guide{top:30%}
  .lane-card em{top:auto;bottom:calc(100% + 7px)}
+}
+
+.hill-verdict{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:10px 12px;margin:10px 0;border-radius:9px;background:#85e5dd12;color:#d5ecee;font-size:14px;font-variant-numeric:tabular-nums}
+.hill-verdict b{color:#ffdc69}
+.hill-verdict:is([data-verdict=more],[data-verdict=faster]) b{color:#74edd2}
+.hill-buttons,.hill-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hill-buttons .hill-send{color:#8ef4e1;border-color:#8ef4e18f}
+.hill-invite{padding:18px;display:grid;align-items:center;gap:12px}
+#panel-root.dialog.keepsake:has(.hill-invite){width:min(94cqw,584px)}
+.hill-invite img{border-radius:10px}
+.hill-actions :is(strong,small,input){grid-column:1/-1}
+.hill-actions input{width:100%;padding:10px;border-radius:8px;background:#091e29;color:white;font-size:16px;user-select:text}
+.hill-actions input,.hill-invite img{-webkit-touch-callout:default}
+.hill-actions [role=status]:empty{display:none}
+.hill-actions .btn{padding:8px}
+@container (max-height:580px) and (orientation:landscape){
+ #panel-root.dialog.result:has(.hill-score),#panel-root.dialog.keepsake:has(.hill-invite){width:min(94cqw,840px)}
+ .hill-score{display:grid;grid-template-columns:32% 1fr}
+ .hill-score .finish{flex-direction:column;justify-content:center;text-align:center;padding:12px 6px;gap:8px}
+ .hill-score .result-body{padding:12px 16px}
+ .hill-score .job-values,.hill-score .hill-verdict{margin:5px 0;padding:6px 10px}
+ .hill-score .button-row{margin-top:8px}
+ #panel .hill-score p{font-size:14px;line-height:1.5}
+ .hill-invite{grid-template-columns:minmax(0,1fr) minmax(240px,36%);gap:14px;padding:12px}
+ .hill-invite img[hidden]+.hill-actions{grid-column:1/-1}
+}
+@container (max-width:610px){
+ .hill-verdict{padding:6px 8px;font-size:12px}
+ .hill-score .result-body{padding:12px}
+ .hill-buttons .btn,.hill-actions .btn{font-size:13px;min-height:38px;padding:6px}
 }

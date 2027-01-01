@@ -28,10 +28,12 @@ export class Input{
   suitInput?:{clear():void;poll(input:Controls,run:boolean,yaw:number,pitch:number):Controls}
   private release=false
   private armored=false
+  // As in the roaming HUD, hardware shortcuts on a touch device must not
+  // move the next action button between pointerdown and the native click.
+  private readonly coarse=matchMedia('(pointer:coarse)').matches
   private touchMode=false
-  get touch(){return this.touchMode||this.g.options.touch}
+  get touch(){return this.coarse||this.touchMode||this.g.options.touch}
   constructor(private g:Game,private rig:CameraRig,private mode:()=>Mode,private act:(s:string)=>void,private unlock:()=>void,private lifeAction=()=>false){
-    this.touchMode=matchMedia('(pointer:coarse)').matches
     this.refresh()
     onControlChange(()=>this.clear())
     document.addEventListener('focusin',e=>{
@@ -152,7 +154,8 @@ export class Input{
     this.pointers=scenePointers({
       canvas,stick:el('stick'),
       mouse:{enabled:()=>this.mode()==='game'&&this.g.options.mouseLook&&!this.rig.selfie&&!this.g.hoops&&
-        !this.g.swim&&!this.g.seminar.round&&!this.g.rc.open,notify:hint},
+        !this.g.swim&&!this.g.seminar.round&&!this.g.rc.open,
+        notify:text=>this.mode()==='game'?this.g.toast(text):hint(text)},
       active:()=>!document.querySelector('dialog[open]')&&['game','camera','drone'].includes(this.mode()),
       walk:()=>this.mode()!=='camera',
       turn:(x,y)=>this.rotate(x,y),zoom:delta=>this.scroll(delta)

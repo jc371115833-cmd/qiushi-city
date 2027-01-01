@@ -8,7 +8,7 @@
 
 ## English
 
-Choose **English** on the title screen and press **Play** to start. On a phone, tap **Portrait** to stay upright. Choose **Start point** to customize your visit. Use the arrows beside **Style** to preview outfits. Pick a location and select **Start at**. At Welcome Plaza, approach Xiaoyi in red and press **E**, or open **Global Passport** with **J**. Follow the arrows and stop in the gold ring. Match three messages to campus destinations, find a one-hour call time and connect a light path. Earn three stamps to save a postcard.
+Choose **English** on the title screen and press **Play** to start. On a phone, tap **Portrait** to stay upright. Choose **Start point**, pick a location and tap **Start at**. You can open **Avatar and outfits** without losing your selection. At Welcome Plaza, approach Xiaoyi in red and press **E**, or open **Global Passport** with **J**. Follow the arrows and stop in the gold ring. Match three messages to campus destinations, find a one-hour call time and connect a light path. Earn three stamps to save a postcard.
 
 Select a stop to preview it. **Practice** keeps a separate score. **Current stop** brings you back to your tour.
 
@@ -32,11 +32,13 @@ For the 13 buildings with rooms, choose **Door** for the entrance or **Enter** t
 
 The indoor map uses the same **101** and **102** codes as the doors. Read the full building and room names below the radar. Press **4** for the left room, **5** for the right room and **E** to go outside. Press **B** to find a vehicle and **F** or **0** to get on or off.
 
-To approach a building on foot, choose **15** (Science Gallery, **#20**) or **16** (Administrative Center, **#15**) on the **M** map. Walk straight ahead along the paved path to enter the lobby.
+On **M**, travel to a building at stops **02–04**, **06–11**, **15** or **16**. Keep the arrival heading and walk forward to enter. At **04** (Research Lab C), move right instead to reach Rain Garden.
+
+**Daily book hunt**. In the Library or Science Gallery press **5** or tap **Open Stacks**. Count the rows from the door, follow the clue on the wall and step into the aisle beside the paper plane bookmark. Look for a greeting from abroad. Both rooms share one clue per local day. No stamp is required.
 
 For the three exhibitions, use **I** to go inside and walk straight down the middle of the lobby. At **#16** you can learn four ways to say “thank you” and trace the cities on maps. **#01** shows the time in all four cities when it is 17:00 in Yiwu. At **#19** the kite designs point to their numbered launch stops on the **M** map.
 
-Use **Workshop** on the title or pause screen to download and enable optional characters or the flight suit. Press **K** to open **Avatar**. Choose **Edit face** to adjust your face and nickname while staying in Yiwu. Changing clothes keeps your custom face. Choose **Starting point** there or in **More actions** to reopen the Yiwu location picker. On the title screen, use **Campuses → Campus lobby · Edit avatar**. During play, press **Y** and choose **Lobby · Edit avatar**.
+Use **Workshop** on the title or pause screen to download and enable optional characters or the flight suit. Press **K** to change your character, outfit, face or nickname. **Save avatar** applies the new look across campuses. To change your starting point, press **Y** and choose **Starting point**, or open **More actions**. To return to the lobby, choose **Campuses → Campus lobby** on the title screen or **Y → Campus lobby** during play.
 
 Move the mouse to look around. Hold **Alt** to move the pointer without turning. The backtick key to the left of **1** locks or releases the pointer. Drag to look around when the pointer is free, in Portrait view or on a touchscreen. Click the scene to lock the pointer again. Press **Y** to travel, **T** for time, weather and controls, or **H** for help. Switch languages on the start screen, in Controls or in your passport. On mobile, tap the map and choose **Travel**, or select the matching on-screen controls.
 
@@ -50,7 +52,7 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 | Dilnoza · 塔什干 | 图书馆 | 拖动义乌时间轴，在三个城市都有空时发出一小时的连线邀请 |
 | Mali · 曼谷 | 科研楼 C | 旋转发光方格，连接三角和星标。支持方向键与键盘确认、触屏点按、协作提示 |
 
-点标题栏或角色预览左下角的 English 可切换英文。造型栏两侧的箭头可逐套预览已解锁的衣服。也可以从操作指南、护照、伙伴对话和结算页切换语言。选择即时作用于本区选角、视角、操作指南、校园导览、找车、楼宇与室内导航、运动、任务说明、沿途引导和结算。选中的起点、脸型、造型和缩放状态会保留。
+点标题页或起点页的 English 可切换英文。也可以从操作指南、护照、伙伴对话和结算页切换语言。更改立即生效，已选的起点、保存的形象和活动进度会保留。
 
 三站挑战和自由练习中，随时点顶部的 English / 中文或按 L 切换语言。已投递的留言和误选提示、连线时刻和邀请反馈、光展各格的方向和亮灯状态、旋转与协作次数都会保留，已扣的分数也不变。光展中按 Tab 进入方格区，用方向键移动，按回车旋转。返回护照、关闭挑战或刷新页面会结束本次尝试，已结算的成绩保留。
 
@@ -89,13 +91,13 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 ## 控制与旅行
 
-默认使用[统一键位](../../../docs/player/guide.md#切回原分校键位)。按 T 切换「原分校键位」，操作指南和按键提示同步更新。屏幕上的时段按钮依次切换白天、黄昏与夜间。白天显示所选的晴昼、阵雨、薄雾、春日或金秋。时区任务使用自己的活动时钟，不受天气和校园时钟影响。
+默认使用[统一键位](../../../docs/player/guide.md#切回原分校键位)。按 T，在「操作与镜头」里选择「原分校键位」，操作指南和按键提示同步更新。屏幕上的时段按钮依次切换白天、黄昏与夜间。白天显示所选的晴昼、阵雨、薄雾、春日或金秋。时区任务使用自己的活动时钟，不受天气和校园时钟影响。
 
 按 J 打开护照，原分校键位用 N。活动内按 L 切换语言，自由步行时 L 是飞踢。两种键位、视角和触屏操作见[玩家指南](../../../docs/player/guide.md#随时能用的操作)。
 
-按 K 进入「角色」，点「精细捏脸」可留在义乌编辑形象。选「出生点」或「更多操作 → 本校起点」更换起点。选角页点「切换校区」会打开旅行页。安装可选人物和机甲请用[创意工坊](../../../docs/player/guide.md#求是创意工坊)，检查中英文下的安装状态和切换后返回位置。
+按 K 或在起点页点「角色与穿搭」可直接换装、捏脸和改昵称。保存形象后回到原页面。按 Y 或点「更多操作」，再选「本校起点」更换起点。在起点页切换语言、打开编辑器或取消出发，都不会改写上次确认的起点。安装可选人物和机甲请用[创意工坊](../../../docs/player/guide.md#求是创意工坊)，检查中英文下的安装状态和切换后返回位置。
 
-旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 保存当前步行位置，Shift+R 返回。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「旅行履历」。连续击中行人或高速撞停引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
+旅客从[公共旅行站点](../../areas.json)到达后步行落地，借用的车留在原校区。`gate` 对应国际迎新广场，`hall`、`library` 和 `tower` 分别到达国际馆、图书馆和科研楼 C。未知落点回到迎新广场。到站不改写本校起点。按 O 保存当前步行位置，Shift+R 返回。打开地图可点「旅行」，或按 Esc 暂停，再选择「跨校旅行」或「校园生活」。连续击中行人或高速撞停引发追逐时，须先结束追逐再旅行。若存档不可写或与另一标签页冲突，仍可继续本页探索。
 
 ### 地图与楼号
 
@@ -109,7 +111,9 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 小屏选角使用英文短名，出发按钮与导览显示全称。13 栋开放楼宇的门厅方向牌、房门牌和查楼页使用相同的中英文室名。窄屏或英文界面的室内图用门牌上的 `101`、`102` 区分左右两间房，按 4、5 分别前往。英文界面在雷达下方显示完整的楼名和当前房名。场景里的校名、人物昵称、多语问候、双语标牌和纪念图案保留原文。可选统计开关和确认提示随语言切换。切换语言不会改变统计选择。
 
-从 M 地图第 15 站公共科研街（校图 `#20`）或第 16 站行政中心（校图 `#15`）出发，不转动视角，沿脚下的铺面直行就能走进门厅。
+从 M 地图第 02～04、06～11、15、16 站出发，不转动视角，向前直行就能走进对应楼宇的门厅。第 04 站科研楼 C 还可向右平移，直达听雨草阶的风筝台。
+
+**每日寻书**　进图书馆或公共科研街，按 5 或点「开架书库」。看墙上的线索，从门口数排数，走进指定一侧的过道，靠近金色纸飞机书签，收一条跨城寄语。两地共用一道题，按本地日期轮换。同一天刷新位置不变，找到书签不计分、不写存档。
 
 三站的楼牌、门厅和查楼页沿用同一组校图编号。在门厅按 W 直行到走廊，转动视角看两侧展板。国际馆（`#16`）左侧是四城问候与致谢，右侧是地球上的城市连线。图书馆（`#01`）用四个钟面演示义乌 17 时的当地时间。科研楼 C（`#19`）展示风筝图样和 M 地图对应的放飞站。展板只供参观，交流挑战在楼外进行。
 
@@ -117,10 +121,11 @@ Move the mouse to look around. Hold **Alt** to move the pointer without turning.
 
 [义乌入口](src/main.js)调用共用的 [playRoaming](../../ui/roaming/play.js)。场景建成后，`build` 返回的 `map` 提供楼宇、航线和最佳成绩，`companion` 接管同行的步速、回应和镜头，`cameraActivity` 在放飞期间接管视角。校区玩法与双语文案在义乌目录修改，共用的[天气名称](../../ui/worldEnglish.ts)由漫游时钟读取。
 
-- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[公共标题](../../ui/menu/roaming.ts)、[选角](../../ui/roaming/spawn.js)、[快捷栏](../../ui/hud/toolbar.ts)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](../../ui/map/roaming.js)、[地图译名与指南](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
+- [页面](index.html)、[语言偏好与界面绑定](src/language.js)、[双语布局](src/language.css)、[公共标题](../../ui/menu/roaming.ts)、[本校起点](../../ui/roaming/spawn.js)、[角色与穿搭](../../ui/avatar/studio.ts)、[快捷栏](../../ui/hud/toolbar.ts)、[目标与双语转向提示](src/navigator.js)、[地图与快旅](../../ui/map/roaming.js)、[地图译名与指南](src/ui.js)、[校图编号与搜索](src/mapRows.js)。
 - [固定步长](../../engine/timing.ts)、[渲染循环](../../ui/roaming/loop.js)、[按键](../../engine/controls/roaming.ts)、[鼠标与触控](../../engine/controls/pointer.ts)、[拍照](../../ui/photo/roaming.ts)、[会话](../../ui/session/index.ts)、[漫游接入](../../ui/roaming/session.js)、[昼夜与天气](../../ui/roaming/day.js)、[共享手册](../../ui/world.ts)。
 - [平面坐标和 17 个起点](src/yiwu.js)、[通行边界](../../engine/scene/campus.js)、[建筑](src/district.js)、[展台与湖心桥](src/commons.js)、[交通](src/routes.js)、[车辆](../../gameplay/roaming/traffic.js)、[单车、小电驴与长板](../../gameplay/roaming/bikes.js)、[共享角色与头像](../../assets/character/CREDITS.md)。
 - [任务规则](src/gameRules.js)、[护照任务卡](src/passportBoard.js)、[地图引导和护照界面](src/adventures.js)、[三站玩法与纪念卡](src/games.js)、[样式](src/games.css)。
+- [图书馆立面](src/library.js)、[开架书库与架号图集](src/stacks.js)、[每日线索、书签位置与寄语](src/bookHunt.js)。调整书架间距后用[步行测试](tests/world.test.js)核对两栋楼的六处书签通道和第一人称视线。
 - [共用路面与绿化](../../engine/scene/gardens.js)接收[义乌的远山、花坛和湖面](src/gardens.js)。[双语房间](src/rooms.js)和[楼牌与四城画廊](src/wayfinding.js)使用[共用室内坐标和布局](../../engine/scene/rooms.js)与[家具](../../engine/scene/furniture.js)。
 - [同行路线与存档](src/walkRules.js)、[会合与等候](src/walks.js)、[投影与作品](src/walkSigns.js)、[双语同行界面](src/walks.css)、[本区行人动作](src/pedestrians.js)和[共享碰撞击退](../../gameplay/roaming/knockback.js)。
 - [湖面与浅岸](src/lake.js)、[环湖慢跑带与石岸](src/promenade.js)、[湖岸放飞台](src/festival.js)、[风力和计分](src/kiteRules.js)、[风筝与跟拍](src/kiteArt.js)、[交互控制](src/kiteFlight.js)、[触屏布局](src/kites.css)。
@@ -149,11 +154,11 @@ npm run test:interface -- yiwu
 npm run test:browser -- yiwu:adventure yiwu:walks yiwu:kites
 ```
 
-1. 在标题页切换语言，打开制作与来源、设置后返回，再点「选择起点」。确认全身与近景按钮、校区切换和出发可用。按 K 换装，在「出生点」、H 指南和 J 护照之间切换中英文，在误选和投递后、邀请遇到时间冲突时、光展接通前后分别切换语言，核对提示、进度、焦点和分数。刷新核对印章数、回信和下一站。
+1. 在标题页切换语言，打开制作与来源、设置后返回，再点「选择起点」。选站后按 K 换装，保存或取消应回到同一选点。切换中英文，检查选中的地图标记、列表项和出发按钮保持一致。在 H 指南和 J 护照中切换语言，再分别核对投递反馈、邀请冲突和光展接通前后的提示、进度、焦点与分数。刷新核对印章数、回信和下一站。
 2. 按 M 打开导览，搜索 Nairobi 定位湖心桥，导航后再取消。按 I 搜 `11`，按回车聚焦学生公寓 A，再按回车预览，确认不能传送。按 B 打开车库，点「本校用车」找车，F 或数字 0 上下车。按 I 搜 `＃１６` 进国际馆，按 4、5 切换房间，E 回到室外。按 T 修改天气与键位，切回统一键位后点时段按钮切换昼夜。骑行时按住 Shift 或屏幕上的「加速」，中途切换语言并暂停，恢复后检查体力、刹车和时钟。下车后按 3 航拍、1 回到跟随、6 人像、P 取景，保存明信片和原图。
 3. 按 Y 切换校区，再从四个旅行站点返回，核对到达位置、共享形象、本校起点和印章。先在标题页切换语言后选择「切换校区」，再从漫游中出发，分别模拟禁用存储和其他页面先更新存档，检查失败提示及重试。
 
-- `yiwu:adventure` 专项覆盖桌面、横竖触屏、中英文、大厅与角色工坊入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。
+- `yiwu:adventure` 专项覆盖桌面、横竖触屏、中英文、大厅与「角色与穿搭」入口、两套键位、天气切换、数字 0 上下车、触屏起跳与恢复、共享档案、取消旅行、存储受阻、四城跨日、两种纪念卡、楼前实走、进出房间、英文室内图的长楼名和统计断网。
 - `yiwu:walks` 检查三人实走、等候、投影换边、回应、视角、快旅、续走、暂停、换语与主动结束。竖屏和横屏触控均禁用持久化并用摇杆走完全程。
 - `yiwu:kites` 从现有地点实走到风筝会，检查桌面独立键盘通关、横竖屏摇杆步行和触摸瞄准、语言切换、暂停、收线、重试、成绩与护照互不影响。
 

@@ -1,8 +1,8 @@
 import {flightGuide} from '../../../ui/roaming/guide'
-import { getControlScheme, keyLabel, onControlChange } from '../../../engine/controls.ts'
+import { getControlScheme, keyAction, keyLabel, onControlChange, skipShortcut } from '../../../engine/controls.ts'
 import { notice, version } from '../../../platform/distribution'
 import { viewport } from '../../../platform/viewport.ts'
-import { focusGame } from '../../../platform/gameKeys.ts'
+import { focusGame, gameKey } from '../../../platform/gameKeys.ts'
 import { guideIntro, guideControls, guideTable } from '../../../ui/guide'
 import { icon } from '../../../ui/icons'
 import { openHomeSheet } from '../../../ui/menu/home'
@@ -76,6 +76,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
         else go(byId(place))
         break
       case 'preview': close(); preview(byId(place)); break
+      case 'birds': close(); preview(byId('bay')); break
       case 'stop': player.guide(null); close(); break
       case 'journal': close(); action('world.journal'); break
       case 'lake': watch(); break
@@ -88,6 +89,21 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       <div class="hn-footer"><label><input id="wide" type="checkbox" checked>横屏游玩</label>
       ${book.pin ? '<button id="recall">回到个人存点</button>' : ''}
       <button class="primary" id="depart">从这里出发</button></div>`)
+    // Leave this dialog open beneath the editor. The pending place and the
+    // orientation checkbox only belong to this visit to the start menu.
+    const edit = document.createElement('button')
+    edit.id = 'startCharacter'
+    edit.setAttribute('aria-haspopup', 'dialog')
+    edit.setAttribute('aria-keyshortcuts', keyLabel('character'))
+    edit.textContent = '角色与穿搭'
+    edit.onclick = () => action('character')
+    panel.querySelector('[data-close]').before(edit)
+    panel.querySelector('.hn-panel').onkeydown = (e) => {
+      if (skipShortcut(e) || keyAction(gameKey(e)) !== 'character') return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) edit.click()
+    }
     if ($('#home').hidden) $('#wide').checked = viewport.width >= viewport.height
     let pending = byId(book.anchor)
     const buttons = panel.querySelectorAll('[data-spawn]')
@@ -123,6 +139,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
       ['镜头与取景', ['鼠标', '移动环视，按住 Alt 点按钮。解锁后拖动环视，点画面恢复锁定。'],
         ['反引号', '锁定或释放鼠标'], [keyLabel('perspective'), '在跟随和第一人称间切换。1 跟随、2 第一人称，3 开关航拍'],
         ['6', '人像近景，拖动构图'], ['P', '取景，滚轮或 ± 变焦，空格拍照。可保存明信片和原图。'],
+        [keyLabel('interact'), '到 18 东南河湾下车观鸟，等小白鹭静候、探水或展翼时按快门。'],
         [keyLabel('hideHud'), '显示或隐藏界面']],
       flightGuide(),
       guideControls('取用随身载具，或点「本校用车」找车'),
@@ -144,6 +161,7 @@ export function panels({ player, book, pause, action, go, finish, choose, previe
     const sheet = openHomeSheet('制作与来源')
     sheet.insertAdjacentHTML('beforeend', `<h3>求是之城　v${version}</h3>
       <p>TanPass 提供海宁校园程序化模型与道路。荷花参考<a href="https://zulg.zju.edu.cn/info/1021/90667.htm" target="_blank" rel="noopener noreferrer">校方荷花池报道</a>。花丛位置、灯影活动、院落通道、照明和距离为游戏设计，不用于现实导航。</p>
+      <p>东南河湾参考国际校区图书馆《国际校区观鸟小技巧》。鸟类姿态、飞行路线和岸边植被由游戏模拟。</p>
       <p>道路表面来自 ambientCG，采用 CC0 1.0。<a href="https://www.intl.zju.edu.cn/zh-hans/about/campus-map" target="_blank" rel="noopener noreferrer">校方校园图</a></p>
       <a id="licence" download="YUQUAN.txt">保存许可全文</a>`)
     const link = sheet.querySelector('#licence')

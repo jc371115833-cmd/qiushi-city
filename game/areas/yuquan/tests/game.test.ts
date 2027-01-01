@@ -64,6 +64,24 @@ test('the spawn scooter clears the stone gate on throttle alone',()=>{
   g.toggleRide();assert.equal(g.p.ride,null)
   assert.equal(world.hit(g.p.x,g.p.z,.32),null)
 })
+test('首次试驾立即记入车库，换车中止委托也能保留短途里程',()=>{
+  const g=new Game(world)
+  g.begin()
+  g.events.length=0
+  g.toggleRide()
+  assert.deepEqual(g.journal.rides,['scooter'])
+  assert.ok(g.events.some(e=>e.type==='save'),'短途试驾可能早于下一次定时存档结束')
+  play(g,1.9,{forward:1})
+  g.events.length=0
+  assert.ok(g.start('race'))
+  g.abort()
+  assert.deepEqual(g.journal.rides,['scooter','board'])
+  assert.ok(g.journal.km>.002)
+  assert.ok(g.events.some(e=>e.type==='save'),'委托的第一辆长板也应计入试驾')
+  g.events.length=0
+  g.summon('board',true)
+  assert.ok(!g.events.some(e=>e.type==='save'),'再次使用同车型不重复写盘')
+})
 test('从玉泉标题或旅行到达时，只提示实际到达的地标，旧档重返仍有提示',()=>{
   for(const landing of [0,4,8]){
     const g=new Game(world)

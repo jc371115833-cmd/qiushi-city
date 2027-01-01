@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {SkinnedMesh} from 'three'
-import {preset,measurements} from '../../../platform/identity'
+import {readFileSync} from 'node:fs'
+import {SkinnedMesh,Texture,TextureLoader} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {guestTemplate,hazumiTemplate,naturalTemplate,preset,measurements} from '../../../platform/identity'
+import {prepareGuest} from '../../../engine/avatar/guests'
+import {prepareHazumi} from '../../../engine/avatar/hazumi'
 import {updateFace} from '../../../engine/avatar/sculpt/body'
 import {createPerson} from '../src/art/people/people'
 import {PlayerVisual} from '../src/art/people/playerVisual'
@@ -80,4 +84,100 @@ test('同脸改五官会重建角色，换毕业装保留捏脸，换脸恢复�
   assert.equal(defaultFace.clothing.skin,parseInt(faces[1].tone.slice(1),16))
   defaultFace.dispose()
   graduate.dispose()
+})
+
+test('整套人物入校不依赖隐藏的基础头模，换回普通人物后按需加载，失败只在重新选择后重试',async t=>{
+  const brush=new Proxy({}, {get:()=>()=>{}})
+  const globals={
+    self:globalThis,createImageBitmap:async()=>({}),Path2D:class {},
+    document:{createElement:()=>({getContext:()=>brush})},
+  }
+  for(const [key,value] of Object.entries(globals)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>{
+      if(old)Object.defineProperty(globalThis,key,old)
+      else Reflect.deleteProperty(globalThis,key)
+    })
+  }
+  let heads=0,drivers=0
+  const textures=t.mock.method(TextureLoader.prototype,'loadAsync',async()=>new Texture())
+  const warnings=t.mock.method(console,'warn',()=>{})
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async function(this:GLTFLoader,path:string){
+    if(path==='character/heads.glb'&&++heads<=2)throw Error('missing head')
+    if(path==='character/student.glb'&&++drivers===1)throw Error('missing driver')
+    const file=path.startsWith('character/')?'assets/'+path:path
+    return this.parseAsync(Uint8Array.from(readFileSync(new URL('../../../'+file,import.meta.url))).buffer,'')
+  })
+  const avatar=new PlayerVisual()
+  const prepare=()=>avatar.prepare(true,'selected')
+  const first=hazumiTemplate()
+  avatar.select(4,first.base,first)
+  await prepare()
+  await prepare()
+  assert.equal(drivers,1)
+  assert.equal(avatar.waitingForOutfit,false)
+  const fallback=avatar.create()
+  assert.ok(fallback.body.layers.isEnabled(0))
+  assert.equal(avatar.usesHazumi,true)
+  fallback.dispose()
+  for(const [name,profile,load] of [
+    ['Hazumi',hazumiTemplate(),prepareHazumi],
+    ['CampusGuest',guestTemplate(0),()=>prepareGuest(0)],
+  ] as const){
+    avatar.select(3,profile.base,profile)
+    await Promise.all([prepare(),load()])
+    assert.equal(heads,0)
+    assert.equal(textures.mock.callCount(),0)
+    const player=avatar.create()
+    assert.ok(player.root.getObjectByName(name)?.visible)
+    assert.equal(avatar.waitingForOutfit,false)
+    player.dispose()
+  }
+  assert.equal(drivers,2)
+  assert.equal(warnings.mock.callCount(),1)
+  const peer=createPerson(2)
+  t.after(()=>peer.dispose())
+  // A missing crowd atlas must not replace a lightweight face or retry
+  // on every frame of the six nearest pedestrians.
+  for(let i=0;i<6;i++)assert.equal(avatar.visitor(peer),undefined)
+  await avatar.prepareVisitors()
+  assert.equal(avatar.visitor(peer),undefined)
+  await avatar.prepareVisitors()
+  assert.equal(heads,1)
+  assert.ok(peer.body.layers.isEnabled(0))
+  const natural=async(id:number)=>{
+    const profile=naturalTemplate(id)
+    avatar.select(3,profile.base,profile)
+    await prepare()
+    await prepare()
+    const player=avatar.create()
+    assert.ok(player.root.getObjectByName(id?'FallbackFace':'Skin'))
+    player.dispose()
+  }
+  await natural(1)
+  assert.equal(heads,2)
+
+  // A new scene with a complete outfit warms only the common heads on
+  // demand. The player's revision must not change when the NPC appears.
+  const next=new PlayerVisual(),profile=guestTemplate(0)
+  next.select(3,profile.base,profile)
+  await next.prepare(true,'selected')
+  const revision=next.revision
+  assert.equal(heads,2)
+  assert.equal(next.visitor(peer),undefined)
+  assert.ok(peer.body.layers.isEnabled(0))
+  await next.prepareVisitors()
+  assert.equal(heads,3)
+  const visitor=next.visitor(peer)
+  assert.ok(visitor&&peer.root.getObjectByName('Skin'))
+  assert.equal(peer.root.getObjectByName('FallbackFace'),undefined)
+  assert.equal(next.revision,revision)
+  visitor.release()
+  assert.ok(peer.body.layers.isEnabled(0))
+  await natural(0)
+  assert.equal(heads,3)
+  assert.equal(warnings.mock.callCount(),3)
+  assert.equal(drivers,2)
+  avatar.visitor(peer)!.release()
 })

@@ -95,10 +95,11 @@ export function fitAncient(trunk:Geo,crown:Geo,record:CamphorRecord){
   const stretch=36/(r-l+s-n),rise=(20-3)/(top-3)
   const scale=record.spread/18,dbh=record.diameter/(.8535*scale)
   const trim=record.wall
-  for(const {pos,norm} of [trunk,crown])for(let i=0;i<pos.length;i+=3){
+  const parts=[{pos:trunk.pos,norm:trunk.norm,leaves:false},{pos:p,norm:crown.norm,leaves:true}]
+  for(const {pos,norm,leaves} of parts)for(let i=0;i<pos.length;i+=3){
     const y=pos[i+1]
     const bole=1+(dbh-1)*Math.max(0,Math.min(1,(3-y)/1.24))
-    const factor=pos===p?stretch:bole+(stretch-1)*Math.max(0,Math.min(1,(y-3)*.42))
+    const factor=leaves?stretch:bole+(stretch-1)*Math.max(0,Math.min(1,(y-3)*.42))
     pos[i]*=factor;pos[i+2]*=factor
     if(y>3)pos[i+1]=3+(y-3)*rise
     if(trim&&pos[i+2]<-.58){
@@ -117,8 +118,8 @@ export function fitAncient(trunk:Geo,crown:Geo,record:CamphorRecord){
     let depth=0
     for(let i=2;i<p.length;i+=3)depth=Math.min(depth,p[i])
     const width=(36-s*stretch+depth)/((r-l)*stretch)
-    for(const {pos} of [trunk,crown])for(let i=0;i<pos.length;i+=3){
-      const ramp=pos===p?1:Math.max(0,Math.min(1,(pos[i+1]-3)*.38))
+    for(const {pos,leaves} of parts)for(let i=0;i<pos.length;i+=3){
+      const ramp=leaves?1:Math.max(0,Math.min(1,(pos[i+1]-3)*.38))
       pos[i]*=1+(width-1)*ramp
     }
   }

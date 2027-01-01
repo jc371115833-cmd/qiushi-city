@@ -1,4 +1,4 @@
-import {startSession,live} from '../live.mjs'
+import {startSession,live,mapleJacket} from '../live.mjs'
 import {strict as assert} from 'node:assert'
 const {browser,url,close}=await startSession()
 try{
@@ -19,11 +19,13 @@ try{
  console.log(await state())
  await key('Escape');await snap('pause')
  await tap('abort')
+ await mapleJacket(page,{shot:()=>snap('clothes')})
  await key('b');await page.locator('[data-local-garage]').click();await snap('garage')
- await tap('section.kit');await tap('outfit.3');await snap('clothes')
  await tap('section.buddy');await snap('cats')
  await tap('progress');await snap('badges')
- await tap('settings');await snap('settings')
+ await key('t')
+ await page.locator('[data-world-menu][open] [data-preference=display]').click()
+ await snap('settings');await key('Escape')
  await tap('how');await snap('how')
  await tap('missions');await tap('pickJob.photo');await tap('startJob.photo')
  await page.waitForTimeout(860)
@@ -41,8 +43,8 @@ try{
  assert.ok(await page.evaluate(()=>!client.g.crowd.parked.some(v=>v.temporary)))
 
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#load.done',{state:'attached',timeout:60000})
- const restored=await page.evaluate(()=>({outfit:client.g.journal.outfit,photos:client.g.journal.photos}))
- assert.deepEqual(restored,{outfit:3,photos:[3]})
+ const restored=await page.evaluate(()=>({outfit:client.profile.state.look,photos:client.g.journal.photos}))
+ assert.deepEqual(restored,{outfit:'maple-red',photos:[3]})
  console.log('restored',restored)
  await finish()
 }finally{await close()}

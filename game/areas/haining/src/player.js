@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { vehicleSignal } from '../../../platform/horn.ts'
+import { vehicleSignal } from '../../../platform/signals.ts'
 import { RecoveryTrail } from '../../../engine/physics/recovery.ts'
 import { createJump } from '../../../engine/physics/jump.js'
+import { portraitSpan } from '../../../engine/camera/lens.ts'
 import { WALK, incline, walkStep, clipStride } from '../../../engine/physics/walking.ts'
 import { resetVehicleMotion } from '../../../engine/physics/driver.js'
-import { dress } from '../../../engine/avatar/appearance.js'
-import { visiblePortrait } from '../../../engine/avatar/selection'
+import { dressPlayer } from '../../../engine/avatar/appearance.js'
+import { bindPlayerOutfit } from '../../../ui/session/outfit'
 import { createInteraction, striking } from '../../../gameplay/interaction.ts'
 import { clearPath } from '../../../gameplay/roaming/encounters.js'
 import { createPatrol } from '../../../gameplay/roaming/patrol.js'
@@ -53,14 +54,15 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     // Bridge rails and gate piers use survey units. Parked bicycles use metres.
     clear: (a, b) => visible(a, b) && clearPath(a, b, kit.colliders),
     onStrike() { if (freePlay()) patrol.strike() },
-    react(person, kind, origin) {
+    react(person, kind, origin, returningPaper) {
       if (!social.react(person, kind, origin)) return false
+      if (returningPaper) return
       const reply = kind === 'wave' ? '一起去求真湖看灯吧！' : kind === 'kick' ? '哇！' : '哎呀！'
       notify(person.name + ' · ' + reply)
     },
     notify,
   })
-  let vx = 0, vz = 0, facing = 0, speed = 0, signature = '', refresh = 0
+  let vx = 0, vz = 0, facing = 0, speed = 0, refresh = 0
   let mode = 0, lookAround = 0
   const p = {
     x: 0, z: 0, yaw: 0, pitch: 0, bike: null, leap, social, navigator, patrol,
@@ -89,7 +91,13 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
     get gesture() { return interaction.action },
     get attacking() { return striking(p.gesture) },
     perform(kind) {
-      if (patrol.stopped || p.bike || mode === 2 || leap.airborne || !interaction.begin(kind, p.yaw)) return false
+      if (patrol.stopped || p.bike || mode === 2 || leap.airborne) return false
+      if (p.portrait && kind === 'wave') {
+        const shot = p.portrait
+        interaction.portraitWave(facing, () => p.portrait === shot)
+        return true
+      }
+      if (!interaction.begin(kind, p.yaw)) return false
       p.portrait = null
       p.overview = 0
       if (p.attacking) vx = vz = speed = 0
@@ -100,7 +108,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       if (p.bike || leap.airborne || p.attacking) return notify('下车站稳后再拍人像')
       interaction.cancel()
       p.overview = 0
-      p.portrait = { orbit: 0.14, tilt: -0.045, height: 0.52, distance: 1.25 }
+      p.portrait = { orbit: 0.14, tilt: -0.045, height: portraitSpan, distance: 1.25 }
     },
     turn(dx, dy) {
       if (!dx && !dy) return
@@ -123,14 +131,7 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
         if (delta < 0) p.overview *= factor
       }
     },
-    avatar() {
-      const { look, face } = profile
-      const portrait = visiblePortrait(profile.portrait)
-      const next = JSON.stringify([look, face, portrait])
-      if (signature === next) return
-      dress(walker.root, look, { face, portrait })
-      signature = next
-    },
+    avatar: bindPlayerOutfit(profile, (look, face, portrait) => dressPlayer(walker.root, look, face, portrait)),
     hide() {
       views.clear()
       walker.root.visible = false
@@ -185,7 +186,8 @@ export function visitor(scene, kit, ground, walker, profile, route, onVisit, not
       p.pitch = view.pitch
       p.distance = view.distance
       p.fov = view.fov ?? 52
-      p.overview = mode === 0 && target === places[0] && aspect >= 1.3 &&
+      p.overviewSite = target.id
+      p.overview = mode === 0 && (target === places[0] || target.id === 'hall') && aspect >= 1.3 &&
         !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : 0
       pos.set(p.x * metres, ground.height(p.x, p.z) * metres, p.z * metres)
       p.fly.reset(pos)

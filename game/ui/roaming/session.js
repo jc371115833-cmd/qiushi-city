@@ -60,10 +60,9 @@ export function campusSession({
       name: $('#missionHub b').textContent, detail: $('#missionHub em').textContent,
     } : undefined,
     extras: [['anchor', english() ? 'Starting point' : '本校起点', 'pin']],
-  }), id => {
+  }), open, id => {
     if (id === 'exit') spawn.reopen()
     else if (id === 'anchor') spawn.open()
-    else if (id.startsWith('world.')) open(id.slice(6))
     else apply(id)
   }, () => {
     const reason = session.confirmExit()
@@ -75,14 +74,14 @@ export function campusSession({
     paused.open()
   }
   if ($('#guide .guide[data-title]')) bindGuide()
-  $('#clock').onclick = () => open('settings')
+  $('#clock').onclick = () => open('weather')
   $('#hudPause').onclick = pause
   Object.assign(shortcuts, {
     character: () => open('character'),
     life: () => open('journal'),
     garage: () => open('garage'),
     travel: () => open('travel'),
-    weather: () => open('settings'),
+    weather: () => open('weather'),
     escape: pause,
     perspective: () => camera('perspective'),
     view0: () => camera('view0'), view1: () => camera('view1'), view2: () => camera('view2'),

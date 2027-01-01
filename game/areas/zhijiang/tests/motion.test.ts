@@ -53,6 +53,17 @@ test('凌霄机甲在山地按实际地面高度起飞，保护钟楼和桥廊�
   assert.ok(!terrain.airspace(82,450))
 })
 
+test('机甲能越过钟楼低翼，靠近主楼、表盘与避雷针时仍有实体碰撞',()=>{
+  const sky=createFlightSpace(mountainAirspace()),{x,z}=clock
+  const hit=(u:number,h:number)=>sky.hit(x+u,z,.2,sky.groundY(x,z)+h)
+  for(const side of [-1,1]){
+    assert.ok(hit(side*12,5)&&!hit(side*12,7))
+    assert.ok(hit(side*5,14)&&!hit(side*5,19))
+    assert.ok(hit(side*2,21)&&!hit(side*2,27))
+  }
+  assert.ok(hit(0,28)&&!hit(0,30))
+})
+
 test('草坪行人应答、受击后回到原路，飞踢沿地面前进',()=>{
   for(const kind of ['wave','punch','kick'] as const){
     const g=play()

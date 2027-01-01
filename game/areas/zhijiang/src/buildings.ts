@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Art,painted,pi} from './art'
-import {buildings,clock,gates,ground,lawnFigures,random,sentinels,serviceFloors,type Building} from './campus'
+import {buildings,clock,clockDial,gates,ground,lawnFigures,random,sentinels,serviceFloors,type Building} from './campus'
 import {furniture} from './game'
 import {diningFront,services} from './amenities'
 
@@ -8,6 +8,7 @@ import {cream,sand,wood,slate,facade,roof} from './facade'
 import {gymFront,serviceEntrance,teachingCourt} from './fronts'
 import {cottage} from './cottages'
 import {earlyHall} from './early-halls'
+import {clockHall} from './clock-hall'
 
 const rand=random(965)
 const tilt=(x:number,z=0)=>new T.Quaternion().setFromEuler(new T.Euler(x,0,z))
@@ -16,18 +17,23 @@ function clockFace(){
   return painted(512,512,c=>{
     c.translate(256,256)
     const g=c.createRadialGradient(-60,-60,0,0,0,246)
-    g.addColorStop(0,'#f3eacd');g.addColorStop(.83,'#a7c6c8');g.addColorStop(1,'#54727b')
+    g.addColorStop(0,'#fff6df');g.addColorStop(.83,'#d3e9df');g.addColorStop(1,'#84a2a0')
     c.fillStyle=g;c.beginPath();c.arc(0,0,254,0,2*pi);c.fill()
     c.fillStyle=c.strokeStyle='#242c35'
-    for(const r of [246,226,171,158,112]){
-      c.lineWidth=r===246?16:r===158?6:3
+    for(const r of [246,224,150]){
+      c.lineWidth=r===246?16:7
       c.beginPath();c.arc(0,0,r,0,2*pi);c.stroke()
     }
-    c.textAlign='center';c.textBaseline='middle';c.font='bold 42px Georgia,serif'
+    c.lineWidth=4
+    for(let i=0;i<8;i++){
+      c.beginPath();c.moveTo(0,-150);c.quadraticCurveTo(0,-65,106,-106);c.stroke()
+      c.rotate(pi/4)
+    }
+    c.textAlign='center';c.textBaseline='middle';c.font='bold 58px Georgia,serif'
     const numbers=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']
     for(let i=0;i<60;i++){
-      c.fillRect(-2,-239,4,i%5===0?14:8)
-      if(i%5===0)c.fillText(numbers[i/5],0,-197)
+      c.fillRect(-2,-239,4.5,i%5===0?14:9)
+      if(i%5===0)c.fillText(numbers[i/5],0,-184,83)
       c.rotate(pi/30)
     }
     c.beginPath();c.arc(0,0,16,0,2*pi);c.fill()
@@ -59,90 +65,66 @@ function tower(a:Art){
   const {x,z}=clock,y=ground(x,z)
   const wall=(u:number,v:number,p:number,w:number,h:number,d:number,tint='#fff4ec')=>
     a.box(x+u,y+v,z+p,w,h,d,tint,a.brick)
-  for(const s of [-1,1]){
-    wall(s*5.55,8.5,0,5.1,17,12)
-    wall(s*17.8,2.8,0,19.4,5.6,10)
-    a.box(x+s*17.8,y+.43,z,19.4,.86,10.2,sand,a.stone)
-    a.box(x+s*17.8,y+5.65,z,19.6,.22,10.4,'#6b4a3d')
-    for(let j=0;j<6;j++)wall(s*(8.3+j*3.8),3,0,.44,6,10.6)
-  }
-  wall(0,11.05,0,6,11.9,12)
-  // The opening is real on both sides. Span the gap above a shallow arch.
-  for(let i=0;i<40;i++){
-    const u=(i+.5)/40*6-3,lower=3.32+1.7*Math.sqrt(1-(u/3)**2)
-    wall(u,(lower+5.11)/2,0,.151,5.11-lower,12)
-  }
-  for(const s of [1,-1]){
-    const angle=s>0?0:pi
-    const f=facade(a,x,y,z+s*6,angle)
-    for(const u of [-7.8,-2.85,2.85,7.8]){
-      f.box(u,8.7,.12,.56,17.4,.54,'#ffe2cd',a.brick)
-      f.box(u,16,.18,.85,2.1,.72,'#f6d0b8',a.brick)
-      f.box(u,.49,.22,.86,.98,.7,sand,a.stone)
-    }
-    for(const t of [-1,1]){
-      f.box(t*5.55,.42,.1,5.1,.85,.4,sand,a.stone)
-      for(const [v,h] of [[2.66,2.5],[7.92,2.72],[13.2,3.5]])f.window(t*5.35,v,1.72,h,true)
-    }
-    f.window(0,7.92,1.62,2.72,true)
-    f.box(0,13,.11,1.49,3.97,.31,'#ae917c')
-    a.label(x,y+13,z+6.28*s,1.26,3.68,s<0?'经济学馆':'同怀堂',angle)
-    for(let i=0;i<20;i++){
-      const t=(i+.5)*pi/20
-      a.box(x+3.13*Math.cos(t),y+3.32+1.84*Math.sin(t),z+s*6.15,
-        .36,.55,.43,i===9||i===10?'#edd3aa':'#8c4830',a.stone,tilt(0,Math.atan2(3.13*Math.sin(t),1.84*Math.cos(t))))
-    }
-    for(const side of [-1,1])for(let j=0;j<5;j++)
-      facade(a,x,y,z+5*s,angle).window(side*(10.1+j*3.82),2.75,1.55,2.55,true)
-    const end=facade(a,x+s*8.1,y,z,s*pi/2)
-    for(const u of [-3.5,0,3.5])for(const v of [8,13])end.window(u,v,1.5,2.6,true)
-    a.box(x+s*2.96,y+1.67,z,.12,3.34,12.2,wood)
-  }
-  wall(0,17.45,0,6.2,1.5,6.5)
-  wall(0,20.1,0,5.2,4.6,5.2)
-  wall(0,23.8,0,3.05,2.8,3.05)
-  for(const [v,w] of [[17.92,6.15],[18.35,5.6],[21.96,5.54],[22.31,5.45],[25.24,3.45]]){
+  clockHall(a)
+  const {height,offset:faceDepth,radius:faceRadius,roof}=clockDial
+  wall(0,18.2,0,6.2,2.5,6.5)
+  wall(0,height-.04,0,5.2,4.6,5.2)
+  wall(0,roof-1.53,0,3.05,2.8,3.05)
+  for(const [v,w] of [[19.16,6.15],[19.59,5.6],[23.2,5.54],[23.55,5.45],[roof-.09,3.45]]){
     a.box(x,y+v,z,w,.18,w,'#633a2e')
+  }
+  for(const s of [-1,1]){
+    const g=facade(a,x,y,z+s*3.25,s===1?0:pi)
+    g.box(0,18,.039,1.68,1.69,.14,'#3b1d18')
+    g.box(0,18,.121,1.41,1.47,.052,s>0?'#50616c':'#772f26',s>0?a.glass:a.solid)
+    g.box(0,18,.178,.08,1.61,.09,wood)
+    g.box(0,18.42,.178,1.53,.07,.09,wood)
   }
   const dial=clockFace()
   const faces:ReturnType<typeof hands>[]=[]
+  // Three concentric collars on each of four faces share a single draw.
+  const collars=new T.InstancedMesh(new T.CylinderGeometry(1,1,.18,48),a.solid,12)
+  const rim=new T.Object3D()
+  let index=0
   for(let j=0;j<4;j++){
     const angle=j*pi/2,s=Math.sin(angle),c=Math.cos(angle)
     for(const [radius,offset,tint] of [[1.72,2.61,'#773c28'],[1.57,2.73,'#d6bb90'],[1.46,2.81,'#3f2e24']] as const){
-      const rim=new T.Mesh(new T.CylinderGeometry(radius,radius,.18,48),new T.MeshLambertMaterial({color:tint}))
-      rim.position.set(x+s*offset,y+20.14,z+c*offset)
+      rim.position.set(x+s*offset,y+height,z+c*offset)
       rim.rotation.set(pi/2,angle,0,'YXZ')
-      a.scene.add(rim)
+      rim.scale.set(radius,1,radius);rim.updateMatrix()
+      collars.setMatrixAt(index,rim.matrix);collars.setColorAt(index++,new T.Color(tint))
     }
-    const m=a.panel(x+s*2.915,y+20.14,z+c*2.915,2.87,2.87,dial,angle)
+    const m=a.panel(x+s*faceDepth,y+height,z+c*faceDepth,2*faceRadius,2*faceRadius,dial,angle)
     m.emissiveMap=dial;m.emissive.setScalar(.24)
-    faces.push(hands(a,x+s*2.915,y+20.14,z+c*2.915,angle))
-    const cap=facade(a,x+s*1.54,y,z+c*1.54,angle)
-    cap.box(0,23.8,0,.82,1.8,.11,'#251c17')
-    for(let k=0;k<9;k++)cap.box(0,23.08+.17*k,.08,.78,.06,.09,'#776251')
+    faces.push(hands(a,x+s*faceDepth,y+height,z+c*faceDepth,angle))
+    const cap=facade(a,x+s*1.54,y+roof-1.53,z+c*1.54,angle)
+    cap.box(0,0,0,.82,1.8,.11,'#251c17')
+    for(let k=-4;k<=4;k++)cap.box(0,.17*k,.08,.78,.06,.09,'#776251')
+    for(const t of [-1,1])cap.box(t*.54,.07,.095,.18,2.64,.28,'#ffded2',a.brick)
   }
+  a.scene.add(collars)
   for(const s of [-1,1])for(const t of [-1,1]){
-    a.rod([x+s*2.3,y+22,z+t*2.3],[x+s*2.3,y+24.7,z+t*2.3],.07,'#433733')
+    a.rod([x+s*2.3,y+roof-3.3,z+t*2.3],[x+s*2.3,y+roof-.48,z+t*2.3],.07,'#433733')
   }
-  a.rod([x,y+25,z],[x,y+28,z],.065,'#342f2e')
+  a.rod([x,y+roof-.2,z],[x,y+roof+2.55,z],.065,'#342f2e')
   // Creepers at the brick piers and small beds flank the path. The centre
   // remains open for the view from the lawn through the vaulted gateway.
   for(const s of [-1,1]){
-    for(const u of [7.8,12.1,19.7,23.5]){
-      const h=u===7.8?6.9:4.8
+    for(const u of [12.1,19.7,23.5,27.22]){
+      const h=u===27.22?3.35:2.17
       for(let j=0;j<150;j++){
         const v=rand()*h,w=(1-v/h)*1.46+.12
-        a.part('rock',x+s*u+Math.sin(v*1.6)*.24+(rand()-.5)*w,y+v,z-(u===7.8?6.52:5.4),
-          .17+rand()*.32,.18+rand()*.24,.19,['#365933','#608335','#75913a','#96a43c'][j%4])
+        a.part('rock',x+s*u+Math.sin(v*1.6)*.14+(rand()-.5)*w*.61,y+v,z-5.93,
+          .09+rand()*.18,.11+rand()*.14,.16,['#365933','#608335','#75913a','#96a43c'][j%4])
       }
     }
     for(let j=0;j<58;j++){
-      const u=x+s*(4.2+j*.39)
-      a.part('rock',u,y+.46,z-6.85-rand()*.58,1.35,.74+rand()*.77,1.45,
+      const u=x+s*(9+j*.31)
+      a.part('rock',u,y+.21,z-6.2-rand()*.33,.82,.37+rand()*.4,.78,
         ['#345520','#476a37','#687a2b'][j%3])
       for(let k=0;k<6;k++){
-        const p=rand()*1.1
-        a.part('orb',u+rand()*.38,y+.44+rand()*.39,z-7.7-p,.18,.17,.16,
+        const p=rand()*.5
+        a.part('rock',u+rand()*.32,y+.22+rand()*.25,z-6.4-p,.095,.085,.096,
           ['#db3e20','#ffa625','#fe7561','#fff3bd'][j%4])
       }
     }

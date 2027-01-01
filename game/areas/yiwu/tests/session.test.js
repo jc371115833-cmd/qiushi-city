@@ -14,7 +14,7 @@ import { activityCheckpoints, createPassport } from '../src/gameRules.js'
 import { kiteRecords, launches } from '../src/kiteRules.js'
 import { walkJournal } from '../src/walkRules.js'
 import { gameKey } from '../../../platform/gameKeys.ts'
-import { keyHints, language, wardrobeName } from '../src/language.js'
+import { keyHints, language } from '../src/language.js'
 import { campus, stops, nearbyStop } from '../src/locations.js'
 import { campuses, campusName, landingIndex } from '../../../gameplay/campuses.ts'
 
@@ -73,7 +73,7 @@ test('旧义乌形象可迁入共享衣柜，新衣服跨校区可用，切换�
   assert.equal(p.ride('m4'),'ok')
   assert.equal(p.update({keys:'legacy',clock:21,autoTime:false,weather:'rain'}),'ok')
   const explorer = openExplorer('yiwu',get,save)
-  const legacy = localOutfit(explorer.profile,p.look,p.face,true)
+  const legacy = localOutfit(explorer.profile,p.look,p.face)
   assert.equal(explorer.save({...legacy,anchor:'3'}),'ok')
   assert.deepEqual(read(anchorKey),{...local,anchor:'3'})
   const remote = openProfile('xixi',get,save)
@@ -301,12 +301,9 @@ test('两套键位的指南、标题和 HUD 跟随偏好，英文包含四张面
       assert.equal(keyAction('KeyE',true),layout === 'legacy' ? 'mount' : 'interact')
     }
     for (const entries of [faces,looks]) {
-      assert.deepEqual(entries.map(wardrobeName),entries.map(entry=>entry.name))
-      language.toggle()
-      const labels = entries.map(wardrobeName)
+      const labels = entries.map(entry => worldEnglish(entry.name))
       assert.equal(new Set(labels).size, entries.length)
       assert.ok(labels.every(name=>/^[a-zA-Z]/.test(name)))
-      language.toggle()
     }
   } finally {
     setControlScheme('unified')
@@ -323,16 +320,15 @@ test('共享手册的控制、旅行、车库、角色和接力名称可切换�
     ...seaJobs.map(job => job.name),
     ...['legacy', 'unified'].flatMap(scheme => controlHelp(scheme).flatMap(action => [action.label, action.key])),
     '航拍', '指定时刻', '旅行', '本校任务', '校园履历',
-    '返回大厅 · 编辑角色', '返回校园大厅', '校园大厅', '编辑角色或选择校区',
+    '角色与穿搭', '返回校园大厅', '校园大厅', '确认角色，选择校区',
     '返回前会保存进度。借用的载具留在原校区。',
-    '找到了多套旧穿搭。跳过会保留自定义脸型和各校原来的衣服，之后仍可在角色页选择。',
+    '旧穿搭 · 可随时选回', '按住查看旧存档中的角色',
     ...cuts, ...shapeGroups.map(group => group.name), ...Object.values(measurements), ...faces.map(face => face.name),
-    '角色工坊', '前往大厅工坊', '重新捏脸后选择校区', '按住对比', '编辑前的外观', '直接捏脸',
+    '选择角色', '使用校园配色', '按住对比', '编辑前的外观', '直接捏脸',
     '撤销', '重做', '点击数值可还原单项', '还原', '还原本组', '拖动亮点调整五官 · 拖动空白处旋转',
-    '预览光线', '预览角度', '按住查看编辑前的角色', '还原进入工坊时的外观', '随机生成一套造型',
+    '预览光线', '预览角度', '按住查看编辑前的角色', '随机生成一套造型',
     '左右拖动或按左右方向键旋转，滚轮、双指或上下方向键缩放', '双指缩放', '滚轮缩放',
-    '精细捏脸', '自定', '恢复原脸', '保存形象', '取消编辑', '怎么称呼你？',
-    '已保存角色形象。换装会保留捏脸，换脸可切回其他预设。',
+    '自定', '恢复原脸', '保存形象', '取消编辑', '怎么称呼你？',
     '另一页已改过角色，请刷新后再编辑。', '3D 预览未能启动。请检查 WebGL 2 或刷新重试。',
   ]
   for (const label of labels) {

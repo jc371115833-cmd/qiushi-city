@@ -50,7 +50,6 @@ import {el,bar,update,wipe} from './ui'
 import {duration,meters} from '../format'
 
 const key=(k:string)=>`<kbd>${k}</kbd>`
-const bind=(k:string,t:string)=>`<div>${key(k)}${t}</div>`
 const prompt=(body:string)=>body?`<div class="prompt-card">${body}</div>`:''
 function studyHint(g:Game,hall:StudyHall){
   const {u,d}=studyLocal(hall,g.p),level=studyFloor(hall,g.p)
@@ -99,6 +98,7 @@ export class Hud{
   private touchLabels=''
   private oldMode=''
   private rideAt=-100
+  private walked=false
   constructor(public g:Game,public rig:CameraRig,public map:Cartography){
     const wave=el('social').querySelector<HTMLButtonElement>('[data-gesture=wave]')!
     const refresh=()=>{
@@ -112,6 +112,9 @@ export class Hud{
   event(e:Event){
     switch(e.type){
       case 'place':{
+        // The spawn camera frames the inscription itself. The minimap already
+        // names the gate, and the place event still reaches the journey log.
+        if(e.placeId===0&&!e.first)break
         if(!this.g.active&&!this.g.heatLevel){
           const n=el('locality')
           n.innerHTML=`<div><small>${e.first?'发现地标 · +25 灵感':e.zone}</small><b>${e.name}</b></div>`
@@ -173,6 +176,8 @@ export class Hud{
     this.toolbar.selectView(g.cameraMode===2?1:g.cameraMode===1?2:0)
     const sceneHour=g.overrideHour??g.hour
     updateClock(el('clock'),sceneHour,true)
+    // Free-ride controls no longer apply once the lane challenge takes over.
+    if(a?.descent&&!el('hud').classList.contains('downhill'))wipe(el('messages'))
     el('hud').classList.toggle('downhill',!!a?.descent)
     el('hud').classList.toggle('ollie',!!a?.descent?.cue&&p.grounded)
     el('hud').classList.toggle('cycling',!!a?.climb)
@@ -218,6 +223,11 @@ export class Hud{
       if(a.descent){
         const b=a.descent
         summary=`讲义 ${b.count} / ${totalPages}　${b.count<PAGE_TARGET?PAGE_TARGET+' 页过关':b.count<12?'12 页银牌':b.count<16?'16 页金牌':b.count<totalPages?'还差最后一页':'全收集！'}`
+        if(b.challenge){
+          label=`同学挑战 · ${b.count}/${totalPages} 页`
+          tally=`<b class="${rest<13?'urgent':''}">${(Math.floor(a.elapsed*10)/10).toFixed(1)}s</b>`
+          summary=`目标 ${b.challenge.pages} 页 · ${(b.challenge.centiseconds/100).toFixed(2)} 秒`
+        }
         meter=taskProgress(b.d,courseLength,'#ffcf52')
       }
       if(a.cargo){
@@ -316,6 +326,7 @@ export class Hud{
     update(el('context'),interactionMarkup(chapterAction||talk?.label||'',touch?'':vehicle,chapterAction?'person':glyph,mountIcon))
     const mode=p.gliding?'wings':r||'foot'
     if(mode!==this.oldMode){this.oldMode=mode;this.rideAt=t}
+    if(!isDriving&&g.currentSpeed>.4)this.walked=true
     let help=''
     if(g.park.charge>0)help=`<b>${g.park.nearBall(p)?'射门':'纸飞机'}</b><span class="power">${bar(g.park.charge,'#ffda45')}</span>${Math.round(g.park.charge*100)}%`
     else if(act?.kind==='spray'&&g.spray>0&&!g.heatLevel){
@@ -412,8 +423,9 @@ export class Hud{
       }else if(!p.grounded&&!p.gliding&&p.y-groundY(p.x,p.z)>1.58)help=touch?'点纸翼展开滑翔':`${key('G')} 展开纸翼`
       else if(!r&&g.park.nearBall(p))help=touch?'按住射门蓄力':`${key('Q')} 蓄力射门`
       else if(r&&g.soundwave&&t-this.rideAt<4)help=g.echo>.1?'扩音铃冷却 '+g.echo.toFixed(1)+' 秒':touch?'鸣笛触发扩音铃':`${key('Q')} 扩音铃 · 震飞路锥和纸箱`
-      else if(g.introTime>39)help=movementTip(touch,g.options)
-      else if(isDriving&&t-this.rideAt>3.46&&t-this.rideAt<9.15&&!touch)help=p.gliding?'A / D 转弯 · Shift 爬升':`${key('Shift')} 加速 ${key('空格')} ${r==='board'?'跳跃':'手刹'} ${key(keyLabel('mount'))} 下车`
+      else if(!isDriving&&!chapterAction&&!talk&&g.introTime>39&&!this.walked)help=movementTip(touch,g.options)
+      else if(!isDriving&&!chapterAction&&!talk&&g.introTime>54&&!touch)help=`${key('Shift')} 奔跑　${key('空格')} 跳跃`
+      else if(isDriving&&r!=='board'&&t-this.rideAt>3.46&&t-this.rideAt<9.15&&!touch)help=p.gliding?'A / D 转弯 · Shift 爬升':`${key('Shift')} 加速 ${key('空格')} 手刹`
     }
     update(el('prompt'),prompt(help))
     update(el('combo'),g.chain?`<b>${g.combo} ×${g.chain}</b><span>${g.trick}</span>${bar(g.comboTTL/3.6,'#ffda45')}`:'')
@@ -426,9 +438,6 @@ export class Hud{
       update(el('drive'),gauge(km,r?rides[r].name:'纸翼滑翔',mode,hill,meter))
     }else update(el('drive'),'')
     const canThrow=!this.rig.selfie&&(id==='football'||g.canThrowPlane)
-    update(el('tips'),isDriving||touch||a?'':(g.introTime>25?
-      bind('Shift','奔跑')+bind('空格','跳跃')+(canThrow?bind('Q','纸飞机'):'')+bind(keyLabel('garage'),'叫车'):
-      `<button data-act="garage">${key(keyLabel('garage'))}装备</button><button data-act="how">${key(keyLabel('how'))}操作</button>`))
     if(touch){
       const ball=g.park.nearBall(p)
       const labels=[r?'下车':target==='board'?'长板':'上车',r&&r!=='board'?'刹车':'跳跃',a?.climb?(a.climb.autoSprint?'冲刺中':'冲刺'):p.gliding?'爬升':r?'加速':'奔跑',a?.climb?'车铃':r?'鸣笛':ball?'射门':'纸机',p.gliding?'收翼':'纸翼']

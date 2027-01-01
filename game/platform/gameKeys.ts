@@ -47,6 +47,12 @@ export function typingIn(target:EventTarget|null){
   return !!target.closest('[role=textbox]')
 }
 
+// Some IMEs send the candidate's last Enter or Escape after compositionend.
+// Keep code 229 scoped to text fields. It can be a physical key on canvas.
+export function composingText(e:KeyboardEvent){
+  return e.isComposing||e.keyCode===229&&typingIn(e.target)
+}
+
 export function focusGame(canvas:HTMLCanvasElement){
   canvas.tabIndex=-1
   canvas.setAttribute('inputmode','none')
@@ -59,7 +65,7 @@ export function bindScopedKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void,
   options:AddEventListenerOptions={},target:Window|Document=window){
   target.addEventListener('keydown',event=>{
     const e=event as KeyboardEvent
-    if(active()&&!e.defaultPrevented&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)route(e)
+    if(active()&&!e.defaultPrevented&&!composingText(e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey)route(e)
   },options)
 }
 
@@ -86,5 +92,12 @@ export function bindPlayKeys(active:()=>boolean,route:(e:KeyboardEvent)=>void){
     route(e)
     e.stopPropagation()
   },true)
-  window.addEventListener('keydown',e=>{if(!e.cancelBubble)route(e)})
+  window.addEventListener('keydown',e=>{
+    if(e.cancelBubble)return
+    // A player tabbing to a HUD action uses the native button keys. Space
+    // on the canvas still jumps or brakes, even if a pointer was used first.
+    if((e.key===' '||e.key==='Enter')&&e.target instanceof HTMLButtonElement&&
+      e.target.matches('#hud button:focus-visible'))return
+    route(e)
+  })
 }

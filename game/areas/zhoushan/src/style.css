@@ -62,6 +62,57 @@
   background: #ffffff40;
   border: 1px solid #0a31392e;
 }
+#glowStart, #glowFinish button {
+  min-height: 36px;
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cffbff;
+  border: 1px solid #5adfff82;
+  border-radius: 10px;
+  background: linear-gradient(105deg, #104866, #105383);
+}
+#glowStart {
+  width: 100%;
+}
+#glowStart::before {
+  content: '';
+  height: 9px;
+  width: 9px;
+  border: 2px solid #a7fff5;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #23faff, inset 0 0 4px #3ca5ff;
+}
+#glowStart:hover, #glowFinish button:hover {
+  border-color: #bcfffe;
+}
+#glowFinish {
+  display: flex;
+  gap: 5px;
+}
+#glowFinish button { flex: 1 }
+#boatCard.glowing, #gateGuide.glowing {
+  background: linear-gradient(120deg, #08283ff5, #072047e8);
+  border: 1px solid #51d9fd99;
+  color: #e1ffff;
+}
+#gateGuide.glowing i { color: #65fff4 }
+#glowStats {
+  margin: 6px 0 9px;
+  color: #84fff6;
+  font-weight: bold;
+  font-size: 15px;
+}
+#glowStats::after {
+  content: '';
+  display: block;
+  margin-top: 7px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg,#2b8bff,#84fff6);
+  transform-origin: left;
+  transform: scaleX(var(--remaining));
+}
 #gateGuide {
   position: absolute;
   pointer-events: none;
@@ -89,12 +140,22 @@
   #waterHint { font-size: 11px; margin: 5px 0 8px }
   #challenge { font-size: 12px; padding: 9px }
   #challenge kbd { display: none }
+  #glowStart, #glowFinish button { font-size: 12px; margin-top: 5px }
+  #glowStats { font-size: 12px; margin: 5px 0 2px }
   #gateGuide { font-size: 11px; gap: 5px; padding: 5px 8px }
 }
 @container (max-height: 520px) and (orientation: landscape) {
   #waterHint { display: none }
   #challenge { margin-top: 6px }
   #gateGuide { left: clamp(25%, var(--marker-x), 100% - var(--safe-r) - 259px) }
+}
+@container (max-height: 380px) and (orientation: landscape) {
+  #boatCard { padding: 5px 8px }
+  #challenge { margin-top: 3px; padding: 7px }
+  #glowStart, #glowFinish button { min-height: 31px; margin-top: 4px }
+  #glowStats { margin: 3px 0 }
+  #glowStats::after { margin-top: 3px }
+  #boatCard:has(#glowFinish:not([hidden])) #glowStats { display: none }
 }
 @container (orientation: portrait) {
   #boatCard { top: calc(var(--safe-t) + 134px) }

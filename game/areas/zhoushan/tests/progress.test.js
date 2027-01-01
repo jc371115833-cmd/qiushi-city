@@ -7,8 +7,8 @@ const profile = { look: 1, face: 3, anchor: '3', custom: null }
 test('只修改锚点或穿跨校服装不会覆盖分校旧造型', () => {
   const local = { look: 1, face: 3 }
   assert.deepEqual(localOutfit(profile, 0, 2), local)
-  assert.deepEqual(localOutfit(profile, 5, 1, true), local)
-  assert.deepEqual(localOutfit(profile, 0, 2, true), { look: 0, face: 2 })
+  assert.deepEqual(localOutfit(profile, 5, 1), local)
+  assert.deepEqual(localOutfit(profile, 2, 0), local)
   assert.deepEqual(localOutfit({}, 3, 1), { look: 0, face: 1 })
 })
 

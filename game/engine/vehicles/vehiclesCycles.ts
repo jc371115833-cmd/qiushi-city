@@ -102,7 +102,7 @@ export function bicycle(rig: Rig, paint: number) {
     [-.185, .866, .064, .032], [-.096, .87, .036, .026], [-.073, .871, .021, .016]], tire)
   rig.tail.box([0, .585, -.787], [.079, .044, .027], red, .01, [.46, 0, 0])
 
-  const drive = rig.joint('crank', [0, crank.y, crank.z], 1.12)
+  const drive = rig.joint('crank', [0, crank.y, crank.z])
   for (const s of sides) {
     drive.body.rod([s * .111, 0, 0], [s * .111, crank.radius * s, 0], .015, trim)
     const pedal = drive.joint('pedal', [s * crank.pedalX, crank.radius * s, 0])

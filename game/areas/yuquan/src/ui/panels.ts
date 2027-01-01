@@ -10,11 +10,10 @@ import {StreetPanel} from './streetUI'
 import {PlaceFinder} from './finder'
 import type {Result,Event} from '../state'
 import type {Cartography} from './map/map'
-import type {SaveStatus} from '../save'
 import {canteenCard} from '../activities/dining/tables'
 import {achievements,badgeStatus,level} from '../progress'
 import {bikeInfo,cycleResult} from './games/cycleUI'
-import {JOBS,JOB_TARGET,portraitOrder,rideOrder,rides,outfits,jobFor,type Job,type JobId} from '../content'
+import {JOBS,JOB_TARGET,portraitOrder,rideOrder,rides,jobFor,type Job,type JobId} from '../content'
 import {CATS,PHOTOS,PINS,PLACES,TROPHY,SEALS,approachPitch,shotView} from '../world/places'
 import {bar,btn,el,hint,flash,download} from './ui'
 import {duration,meters,timeOfDay} from '../format'
@@ -32,39 +31,33 @@ import {PrintPanel} from './games/printUI'
 import {EaglePanel} from './games/eagleUI'
 import {LunchPanel} from './games/lunchUI'
 import {flightCount,labStop} from '../activities/flight/shots'
-import {weatherNames,qualityNames,nextWeather,isWeather,isQuality} from '../environment'
 import {estimatedPlots} from '../world/scenery/gardenLayout'
 import {poolTime} from '../activities/sports/swim'
 import {lapTime} from '../activities/remote/rcCourse'
 import {passMark} from '../activities/study/defense'
 import {HOOPS_TARGET} from '../activities/sports/hoops'
 import {LUNCH_TARGET} from '../activities/dining/lunch'
+import {hillInvite,hillVerdict,invitePanel,showHillInvite} from './media/downhillInvite'
 
-export type Tab='pause'|'map'|'missions'|'garage'|'progress'|'how'|'settings'|'credits'|'offer'|'result'|'keepsake'|'talk'|'leave'|'print'|'eagle'|'lunch'|'season'|'shop'|'latte'|'street'|'library'
+export type Tab='pause'|'map'|'missions'|'garage'|'progress'|'how'|'credits'|'offer'|'result'|'keepsake'|'talk'|'leave'|'print'|'eagle'|'lunch'|'season'|'shop'|'latte'|'street'|'library'
 type Talk=Extract<Event,{type:'talk'}>
 type PanelHooks={
-  currentOutfit?:()=>number
-  outfit?:(index:number)=>void
   meetupCard:(result:Result)=>string
+  portrait:()=>string|number
   home:()=>boolean;resume:()=>void;exit:()=>string|undefined;clear:()=>void;configure:()=>void;save:()=>void;touch:()=>boolean
 }
 const tabs:[Tab,string,string,GameAction?][]=[
-  ['map','地图','map','map'],['missions','委托','book','missions'],['garage','装备','bag','garage'],['progress','足迹','medal'],['how','操作','gamepad','how'],['settings','设置','gear']
+  ['map','地图','map','map'],['missions','委托','book','missions'],['garage','装备','bag','garage'],['progress','足迹','medal'],['how','操作','gamepad','how']
 ]
 const sheet=(name:string,index:number,length:number)=>`<i class="sprite ${name}" style="background-position:${100*index/(length-1)}% center"></i>`
 const stars=(n:number)=>`<span class="rank">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`
 const plus=(score:number)=>`<span class="award">${icon('stars',16)} +${score}</span>`
-const subhead=(name:string,tail='')=>`<div class="subhead"><h3>${name}</h3><span>${tail}</span></div>`
-const storageNotes:Record<SaveStatus,string>={
-  ok:'进度保存在此浏览器中，包含纪录、签名、收藏和衣橱。',
-  blocked:'无法写入存档，本次进度只能保留至关闭页面。',
-  changed:'其他页面已更新存档。为保留新进度，本页暂停保存。请关闭多余页面，刷新读取最新存档。'
-}
 export class Panels{
   current:Tab|null=null
   private previous:Tab|null=null
   private job:Job=JOBS[0]
   private result?:Result
+  private invite?:ReturnType<typeof hillInvite>
   private keepsake=''
   get cargoResult(){return this.current==='result'&&this.result?.cargo?this.result:undefined}
   get hillResult(){return this.current==='result'&&(this.result?.hill||this.result?.climb)?this.result:undefined}
@@ -73,7 +66,6 @@ export class Panels{
   private section='ride'
   private recordTab='badge'
   private root=el('panel-root')
-  private storage:SaveStatus='ok'
   private selection=0
   private shopId=0
   private latte?:LattePanel
@@ -94,23 +86,6 @@ export class Panels{
       this.mapBox()
     },()=>this.action('travel'))
     map.onSelect=()=>{this.finder.hide();this.mapBox()}
-    el('panel').addEventListener('input',e=>{
-      const target=e.target
-      if(!(target instanceof HTMLInputElement)||target.type!=='range')return
-      const value=target.valueAsNumber
-      if(target.name==='volume')game.options.volume=value*.01
-      if(target.name==='sensitivity')game.options.sensitivity=value*.01
-      if(target.name==='clock'){
-        game.options.clock=game.hour=value/60
-        game.options.autoTime=false
-        this.game.overrideHour=null;this.game.fireworks=0
-        const switcher=this.root.querySelector('[data-act="toggle.autoTime"]') as HTMLButtonElement
-        switcher.classList.remove('on');switcher.setAttribute('aria-pressed','false')
-      }
-      const output=el('read-'+target.name)
-      if(output)output.textContent=target.name==='clock'?timeOfDay(value/60):value+'%'
-      this.hook.configure()
-    })
   }
   open(tab:Tab){
     this.hook.clear()
@@ -136,7 +111,8 @@ export class Panels{
   close(){
     if(this.latte){this.latte=undefined;this.root.replaceChildren()}
     if(this.print){this.print=undefined;this.root.replaceChildren()}
-    if(this.keepsake){this.keepsake='';this.root.replaceChildren()}
+    if(this.keepsake||this.current==='keepsake'){this.keepsake='';this.root.replaceChildren()}
+    this.invite=undefined
     this.current=this.previous=null
     this.finder.hide(true)
     this.map.full=false
@@ -150,7 +126,6 @@ export class Panels{
     if(this.current==='map'&&this.finder.visible){this.finder.hide();return}
     if(this.current==='keepsake'){this.open('result');return}
     if(this.current==='leave'){this.open('pause');return}
-    if(this.current==='credits'&&this.previous==='settings'){this.open('settings');return}
     if(this.current==='offer'&&this.previous==='map'){this.open('map');return}
     if(this.current==='result'&&!this.result?.win){this.close();return}
     this.close()
@@ -201,6 +176,7 @@ export class Panels{
   }
   showResult(result:Result){
     this.keepsake=''
+    this.invite=hillInvite(result,location.href)
     this.result=result;this.job=result.job;this.open('result')
   }
   speak(talk:Talk){this.talk=talk;this.open('talk')}
@@ -293,7 +269,7 @@ export class Panels{
   private garage(){
     const {game:g,section}=this,j=g.journal
     const catUnlocked=!!j.jobs.cats
-    const tabs=[['ride','叫车','car'],['kit','衣橱','wardrobe'],['buddy','校园猫','paw'],['toy','小实验','bolt']]
+    const tabs=[['ride','叫车','car'],['buddy','校园猫','paw'],['toy','小实验','bolt']]
     let area=''
     if(section==='ride'){
       const lock=(k:string)=>k==='fork'&&!j.jobs.cargo?'cargo':k==='patrol'&&!j.jobs.escape?'escape':null
@@ -303,10 +279,6 @@ export class Panels{
       <div class="mech">${['速度','提速','灵活'].map((v,i)=>`<span>${v}${bar([r.top/28,r.power/13,r.turn/3][i],r.color)}</span>`).join('')}</div></div>
       <div class="button-row">${required?btn('offer.'+required,'完成「'+jobFor(required).title+'」解锁','lock'):btn('summon',g.lockedIn?'本次委托指定载具':!g.p.grounded?'落地后可使用':'现在上车','bolt','primary',g.lockedIn||!g.p.grounded)}
       ${g.p.ride&&!g.lockedIn?btn('dismount','下车'):''}</div></div></div>`
-    }else if(section==='kit'){
-      const worn=this.hook.currentOutfit?.()??j.outfit
-      area=`<div class="button-row">${btn('world.character','查看全部造型与面容','person')}</div><div class="locker">${outfits.map((name,i)=>`<button class="outfit ${i===worn?'selected':''}" data-act="outfit.${i}">${sheet('outfit-view',i,8)}<b>${i===7&&!j.jobs.finale?icon('lock',16):i===worn?icon('check',16):''} ${name}</b></button>`).join('')}</div>
-      <p class="muted">${j.jobs.finale?'全套服装已解锁。':'完成毕业巡游，解锁最后一件纪念外套。'}</p>`
     }else if(section==='buddy'){
       area=`<div class="locker pets">${CATS.map((v,i)=>`<button class="outfit ${i===j.buddy?'selected':''}" data-act="buddy.${i}">${sheet('kitten',i,8)}<b>${j.cats.includes(i)?icon('paw',16):''} ${v.name} ${j.buddy===i?'· 同行':''}</b></button>`).join('')}</div>
       <div class="button-row">${catUnlocked?btn('buddy.-1','让跟班休息','paw','',j.buddy===-1):btn('offer.cats','完成寻猫委托解锁同行','lock')}<p class="muted">${catUnlocked?'点一只猫带它散步，靠近没见过的猫可以摸摸它。':'点一只猫可查看它在校园里的位置。'}</p></div>`
@@ -333,7 +305,9 @@ export class Panels{
     const g=this.game,j=g.journal,idx=level(j)
     const metrics=[['行程',j.km.toFixed(2)+' km'],['最高时速',j.topSpeed.toFixed(1)+' km/h'],['最长飞跃',j.longJump.toFixed(1)+' m'],['连击纪录',j.bestCombo+' 分'],['摆脱追逐',j.escaped+' 次'],['游玩时间',Math.round(j.hours*60)+' 分钟']]
     const total=Object.keys(j.jobs).length
-    const info=`<div class="profile"><div>${sheet('outfit-view',j.outfit,8)}<div><small>灵感 ${j.score.toLocaleString('zh-CN')}</small><h2>${TROPHY[idx]}</h2><small>委托 ${total} / ${JOBS.length}　·　纪念章 ${j.seals.length} / ${SEALS.length}</small></div></div>
+    const face=this.hook.portrait()
+    const portraitCard=typeof face==='number'?sheet('outfit-view',face,8):`<img class="outfit-view" alt="" src="${face}">`
+    const info=`<div class="profile"><div>${portraitCard}<div><small>灵感 ${j.score.toLocaleString('zh-CN')}</small><h2>${TROPHY[idx]}</h2><small>委托 ${total} / ${JOBS.length}　·　纪念章 ${j.seals.length} / ${SEALS.length}</small></div></div>
     <div class="stats">${metrics.map(([key,value])=>`<span><small>${key}</small><b>${value}</b></span>`).join('')}</div></div>`
     let area=''
     if(this.recordTab==='badge'){
@@ -371,51 +345,24 @@ export class Panels{
   private toggle(key:string,title:string,desc:string,yes:boolean,disabled=false){
     return `<button data-act="toggle.${key}" class="setting ${yes?'on':''}" aria-pressed="${yes}" ${disabled?'disabled':''}><span><b>${title}</b><small>${desc}</small></span><i class="switch"></i></button>`
   }
-  private settings(){
-    const g=this.game,o=g.options
-    const slider=(name:string,title:string,value:number,max:number,min=0,step=1,off=false)=>`<label class="setting range"><span><b>${title}</b><output id="read-${name}">${name==='clock'?timeOfDay(value/60):value+'%'}</output></span><input aria-label="${title}" type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" ${off?'disabled':''}></label>`
-    return `<div class="configuration"><div>
-    ${subhead('画面与光照')}
-    <div class="quality">${Object.entries(qualityNames).map(([key,label])=>`<button data-act="quality.${key}" aria-pressed="${o.quality===key}" class="${o.quality===key?'selected':''}">${label}</button>`).join('')}</div>
-    <p class="muted">自动模式按帧率调整清晰度。精细模式加强路面、石材、树影和雨天反射。流畅模式减少动态阴影。</p>
-    ${subhead('天气',this.hook.touch()?'选择校园景色':'按 T 切换')}
-      <div class="quality">${Object.entries(weatherNames).map(([key,label])=>`<button data-act="weather.${key}" class="${o.weather===key?'selected':''}">${label}</button>`).join('')}</div>
-      ${this.toggle('autoTime','日夜流转','约 29 分钟经历一天',o.autoTime)}
-    ${slider('clock','校园时间',Math.round(g.hour*60),1439,0,1,g.active?.job.id==='finale')}
-    ${subhead('音乐与声音')}
-    ${slider('volume','总音量',Math.round(o.volume*100),100)}
-    ${this.toggle('music','玉泉电台','骑行曲和追逐曲随情境切换',o.music)}</div>
-    <div>${subhead('操作与辅助')}
-    ${this.toggle('arrowWalk','方向键移动','开启时方向键和 WASD 都能走路。关闭后方向键转视角。',o.arrowWalk)}
-    ${this.toggle('mouseLook','鼠标跟随','自动隐藏并锁定鼠标，按住 Alt 可点按钮。关闭后按住拖动环视。',o.mouseLook)}
-    ${slider('sensitivity','镜头灵敏度',Math.round(o.sensitivity*100),210,35,5)}
-    ${this.toggle('assist','路线辅助','地面指引、镜头跟随、单车爬坡和叉车对位',o.assist)}
-    ${this.toggle('shake','镜头震动','撞击时轻微晃动',o.shake)}
-    ${this.toggle('touch','显示触屏按键','触屏设备默认开启，键盘输入可隐藏',o.touch)}
-    <div class="button-row">${btn('full','全屏','full')}${btn('credits','制作与来源','book')}</div>
-    <p id="storage-note" class="muted" role="status">${storageNotes[this.storage]}</p></div></div>`
-  }
-  storageStatus(status:SaveStatus){
-    if(this.storage===status)return
-    this.storage=status
-    const note=document.getElementById('storage-note')
-    if(note)note.textContent=storageNotes[status]
-  }
   private resultView(){
     const r=this.result!,j=r.job,g=this.game
+    const invite=this.invite
     const unlocked=r.win&&r.first&&g.progress===JOB_TARGET&&j.id!=='finale'
     const finale=r.win&&j.id==='finale'
     const reward=unlocked?'签名集齐，毕业巡游开启':r.win&&r.first?({cargo:'解锁玉泉小铲 · 在车库叫叉车',flight:'解锁平地起飞',escape:'解锁巡游体验车',cats:'解锁校园猫同行',finale:'解锁毕业纪念外套'} as Record<string,string>)[j.id]||'签名 +1':r.win&&r.best?'个人新纪录':''
-    return `<div class="score-card ${!r.win?'fail':''}"><div class="finish"><b>${icon(r.win?'trophy':'retry',36)}</b><div><small>${j.title}</small><h2>${r.hill?`接到 ${r.hill.pages} / 17 页`:finale?'毕业快乐！':r.win?'委托完成！':'再试一次？'}</h2></div></div>
+    return `<div class="score-card ${!r.win?'fail':''} ${r.hill?'hill-score':''}"><div class="finish"><b>${icon(r.win?'trophy':'retry',36)}</b><div><small>${j.title}</small><h2>${r.hill?`接到 ${r.hill.pages} / 17 页`:finale?'毕业快乐！':r.win?'委托完成！':'再试一次？'}</h2></div></div>
       <div class="result-body"><p>${r.reason}</p>
       ${r.win?`<div class="job-values">${stars(r.medal)}<b>${duration(r.time,true)}</b>${plus(r.prize)}</div>`:`<p class="muted">${this.task(j)}</p>`}
       ${r.cargo?`<div class="roll-score"><span>码放 <b>${r.cargo.delivered} / 3 层</b></span><span>对准 <b>${r.cargo.accuracy} 分</b></span><span>精准 <b>${r.cargo.perfect} 次</b></span></div>`:''}
       ${r.climb?cycleResult(r.climb,r.time,r.win):''}
       ${r.hill?`<div class="roll-score"><span>最多连收 <b>${r.hill.chain} 页</b></span><span>极速 <b>${r.hill.peak.toFixed(1)} km/h</b></span></div>`:''}
+      ${hillVerdict(r)}
       ${reward?`<p class="unlock">${icon('stars',17)} ${reward}</p>`:''}
       ${finale?`<div class="album-replay">${btn('groupSave','保存毕业合影','download')}${btn('groupPlay','重拍','camera')}</div>`:''}
-        <div class="button-row">${r.win?btn('back',finale?'去看烟花':'继续探索','play','primary'):''}
+        <div class="button-row${invite?' hill-buttons':''}">${r.win?btn('back',finale?'去看烟花':'继续探索','play','primary'):''}
         ${btn('startJob.'+j.id,'重新挑战','retry',r.win?'':'primary')}
+        ${invite?btn('hillInvite',document.documentElement.lang==='en'?'Challenge friends':'挑战同学','plane','hill-send'):''}
         ${r.win?r.cargo?btn('cargoSave','保存交接单','download'):r.hill||r.climb?btn('rollSave','保存成绩卡','download'):j.id==='meetup'?btn('meetView','查看合影','camera'):btn('missions','委托册','book'):btn('back','自由探索','home')}</div></div></div>`
   }
   private pause(){
@@ -423,11 +370,10 @@ export class Panels{
     const activity:NonNullable<PauseState['activity']>=[]
     if(a)activity.push(['startJob.'+a.job.id,'重新挑战','retry'],['abort','离开委托','close'])
     if(g.parcels)activity.push(['stopParcels','结束取件','close'])
-    if(!a&&!g.lockedIn&&!g.heatLevel)activity.push(['life','校园生活','book'])
     return pauseSheet({
       place:PLACES[g.place].name+' · '+timeOfDay(g.overrideHour??g.hour),
       task:a?{name:a.job.title,detail:this.task(a.job)}:undefined,
-      activity,extras:[['progress','本校足迹','medal'],['settings','本校设置','gear']],
+      activity,extras:[['progress','本校足迹','medal'],['credits','制作与来源','book']],
     })
   }
   private draw(){
@@ -439,12 +385,11 @@ export class Panels{
         case 'missions':return this.missions()
         case 'garage':return this.garage()
         case 'progress':return this.profile()
-        case 'settings':return this.settings()
         case 'credits':return credits()
         case 'how':return manual(this.hook.touch())
         case 'offer':return taskDetail(this.jobDetail(this.job,true))
         case 'result':return this.resultView()
-        case 'keepsake':return `<img alt="两座科工楼和 302 门口的毕业合影"><div class="button-row">${btn('meetSave','保存合影','download','primary')}${btn('back','返回结算','close')}</div>`
+        case 'keepsake':return this.invite?invitePanel():`<img alt="两座科工楼和 302 门口的毕业合影"><div class="button-row">${btn('meetSave','保存合影','download','primary')}${btn('back','返回结算','close')}</div>`
         case 'pause':return this.pause()
         case 'library':return this.library!.html(this.hook.touch())
         case 'street':return this.street!.html(this.hook.touch())
@@ -459,7 +404,7 @@ export class Panels{
       }
     }
     const modal=['offer','result','keepsake','talk','leave','pause','print','eagle','lunch','season','shop','latte','street','library'].includes(tab)
-    const header=home||tab==='credits'?`<strong>${tab==='credits'?'制作与来源':tab==='settings'?'游戏设置':'操作指南'}</strong>`:
+    const header=home||tab==='credits'?`<strong>${tab==='credits'?'制作与来源':'操作指南'}</strong>`:
       `<nav>${tabs.map(([k,title,sym,key])=>`<button class="${tab===k?'selected':''}" data-act="${k}">${icon(sym)}${title}${key?`<kbd>${keyLabel(key)}</kbd>`:''}</button>`).join('')}</nav>`
     this.root.className=modal?'dialog '+tab:'book'
     this.root.hidden=tab==='map'
@@ -474,7 +419,10 @@ export class Panels{
       this.root.scrollTop=0
       this.root.querySelector<HTMLButtonElement>('.lib-lift .next')?.focus({preventScroll:true})
     }
-    if(tab==='keepsake')this.root.querySelector('img')!.src=this.keepsake
+    if(tab==='keepsake'){
+      if(this.invite)void showHillInvite(this.root,this.invite)
+      else this.root.querySelector('img')!.src=this.keepsake
+    }
     if(tab==='latte')this.latte!.paint(this.root)
     if(tab==='print')this.print!.paint(this.root)
     if(tab==='street')this.map.inset(el<HTMLCanvasElement>('street-preview'),this.street!.path)
@@ -547,11 +495,14 @@ export class Panels{
       else if(op==='lunchStart'){this.lunch.start();this.draw();this.lunch.order()}
       return
     }
-    if((['pause','settings','how','garage','map','missions','progress','credits','leave'] as string[]).includes(op)){
+    if((['pause','how','garage','map','missions','progress','credits','leave'] as string[]).includes(op)){
       this.open(op as Tab);return
     }
     switch(op){
       case 'back':this.back();return
+      case 'hillInvite':
+        if(this.current==='result'&&this.invite)this.open('keepsake')
+        return
       case 'meetView':
         if(this.current==='result'&&this.result?.job.id==='meetup'&&this.result.win){
           try{
@@ -576,7 +527,8 @@ export class Panels{
       case 'startJob':{
         const job=jobFor(param as JobId)
         if(g.isLocked(job)){hint('还需 '+(JOB_TARGET-g.progress)+' 枚签名');return}
-        this.close();g.start(job.id);flash(true);return
+        const challenge=this.current==='result'?this.hillResult?.hill?.challenge:g.active?.descent?.challenge
+        this.close();g.start(job.id,challenge);flash(true);return
       }
       case 'pickJob':{
         const page=this.root.querySelector<HTMLElement>('.pages.tab-missions')
@@ -620,9 +572,6 @@ export class Panels{
       case 'section':this.section=param;break
       case 'record':this.recordTab=param;break
       case 'vehicle':this.selectedRide=+param;break
-      case 'outfit':
-        if(+param===7&&!j.jobs.finale){hint('完成毕业巡游即可穿上');return}
-        j.outfit=+param;this.hook.outfit?.(j.outfit);this.hook.save();break
       case 'buddy':{
         const n=+param
         if(!j.jobs.cats&&n>=0){
@@ -638,16 +587,6 @@ export class Panels{
       }
       case 'dismount':this.close();g.toggleRide();return
       case 'useWings':this.close();g.toggleWings();return
-      case 'weather':{
-        // T has no argument. Only the settings tab advertises this shortcut.
-        if(this.current!=='settings')return
-        const weather=param??nextWeather(g.options.weather)
-        if(!isWeather(weather))return
-        g.options.weather=weather;this.hook.configure();break
-      }
-      case 'quality':
-        if(this.current!=='settings'||!isQuality(param))return
-        g.options.quality=param;this.hook.configure();break
       case 'toggle':{
         if(param==='gold'){
           if(g.journal.paperBest>=passMark)g.seminar.gold=!g.seminar.gold
@@ -655,10 +594,8 @@ export class Panels{
           const k=param as 'moon'|'endless'|'friendly'|'paintStorm'|'soundwave'|'spring'
           if(k==='friendly'&&g.active?.job.id==='escape'){hint('本次追逐结束后可切换');return}
           g[k]=!g[k];if(g.friendly)g.clearHeat()
-        }else{
-          const k=param as 'autoTime'|'shake'|'music'|'assist'|'touch'|'stunts'|'arrowWalk'|'mouseLook'
-          g.options[k]=!g.options[k]
-          if(k==='autoTime'&&!g.options.autoTime)g.options.clock=g.hour
+        }else if(param==='stunts'){
+          g.options.stunts=!g.options.stunts
           this.hook.configure()
         }
         break

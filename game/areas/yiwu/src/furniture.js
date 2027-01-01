@@ -1,5 +1,7 @@
+import { MeshBasicMaterial } from 'three'
 import { bookExhibit, createFurnisher, drawBook, lessonColumns } from '../../../engine/scene/furniture.js'
 import { destinations, yiwu, eventClock } from './cities.js'
+import { openStacks } from './stacks.js'
 
 // ljy6978's bilingual exhibition uses the same clock as the passport.
 function drawExchange({ g, w, h, title, subtitle, text, rect }) {
@@ -34,7 +36,7 @@ function drawExchange({ g, w, h, title, subtitle, text, rect }) {
   })
 }
 
-export const furnish = createFurnisher({
+const standardRoom = createFurnisher({
   label: 'YIWU',
   layouts: ['reading', 'student', 'dorm2', 'teaching', 'lab', 'canteen', 'office', 'hotel', 'sport', 'exchange'],
   sky: '#b7d5ca',
@@ -44,7 +46,6 @@ export const furnish = createFurnisher({
     jogging: '环湖晨跑', residence: '义乌晨光',
   },
   periodicals: '阅见世界',
-  stacks: ['医学与人文', 'MEDICINE    /    HUMANITIES'],
   lesson: ['国际医学讲堂', 'CAMPUS ORIENTATION'],
   notes: ['校园词汇', 'CAMPUS DICTIONARY'],
   office: '综合办公室',
@@ -76,3 +77,17 @@ export const furnish = createFurnisher({
   drawEmblem: drawBook,
   buildExhibit: bookExhibit,
 })
+
+export function furnish(kit, kind, side) {
+  if (kind === 'reading' && side > 0) return openStacks(kit)
+  standardRoom(kit, kind, side)
+  if (kind !== 'reading') return
+  // Twin reading lights over the existing desk dividers. The room keeps
+  // its original furniture, chair clearances and shared ceiling lights.
+  const light = new MeshBasicMaterial({ color: 0xfff2ca, toneMapped: false })
+  for (const x of [-2.18, 2.18]) for (const z of [-2.1, 1.55]) {
+    for (const s of [-1, 1]) kit.box(x + s * .91, 1.194, z, .032, .266, .033, 0x38474c)
+    kit.box(x, 1.346, z, 2.12, .062, .224, 0xb4c8c4)
+    kit.box(x, 1.308, z, 2.04, .022, .189, light, 0, 0xffffff, false)
+  }
+}

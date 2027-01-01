@@ -161,7 +161,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   for(const [width,height] of [[844,390],[568,320],[390,844]]){
     await page.setViewportSize({width,height})
     const hidden=await page.evaluate(()=>{
-      const selectors=['#begin','#outfit','#looks','#faces','#wide','#start [data-switch-area]','#choices']
+      const selectors=['#begin','#startCharacter','#saveHere','#chart','#wide','#start [data-switch-area]','#choices']
       return selectors.filter(selector=>{
         const r=document.querySelector(selector).getBoundingClientRect()
         return !r.width||!r.height||r.left<0||r.top<0||r.bottom>innerHeight||r.right>innerWidth
@@ -216,7 +216,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   const before=events.length
   await page.setViewportSize(options.viewport)
   await page.locator('#wide').uncheck()
-  await tap('#outfit')
+  await tap('#begin')
   await layout(false,false)
   await tap('#hudMore')
   await tap('#personal')
@@ -225,7 +225,7 @@ export async function testRelease({browser,hosted,analytics,data}){
   await other.goto(hosted+'YUQUAN.txt')
   await other.evaluate(()=>localStorage.setItem('zhoushan.explorer.3',JSON.stringify({look:2,face:1,anchor:'0',custom:null})))
   await other.close()
-  await tap('#outfit')
+  await tap('#begin')
   await page.locator('#toast').filter({hasText:'其他页面更新了存档'}).waitFor()
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('zhoushan.explorer.3')).face),1)
   await tap('#hudMore')
@@ -261,7 +261,7 @@ export async function testRelease({browser,hosted,analytics,data}){
     await page.locator('#hudMore').tap()
     await page.locator('#personal').tap()
     await page.locator('#wide').uncheck()
-    await page.locator('#outfit').tap()
+    await page.locator('#begin').tap()
     await checkJump(page,true)
     await page.setViewportSize({width:568,height:320})
     await page.locator('#missionHub').tap()

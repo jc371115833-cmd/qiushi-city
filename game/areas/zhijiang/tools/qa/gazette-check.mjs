@@ -40,7 +40,8 @@ async function visit(touch){
     if(touch)await click('#missionHub')
     else await key('j')
     await click('[data-task-pick=paper]')
-    await click('#paper')
+    assert.equal(await page.locator('#paper').count(),1,'纸飞机与校刊不得共用 DOM id')
+    await click('#readGazette')
   }
   async function speak(name){
     await page.locator('#action').filter({hasText:'校刊 · 找'+name}).waitFor()

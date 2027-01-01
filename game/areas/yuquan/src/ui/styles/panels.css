@@ -31,7 +31,8 @@
 .subhead{display:flex;justify-content:space-between;align-items:center;margin:0 0 11px}
 .sprite{display:block;background-repeat:no-repeat;pointer-events:none;flex-shrink:0}
 .actor{background-image:url('../../textures/faces.webp');aspect-ratio:1;background-size:1000% auto}
-.outfit-view{aspect-ratio:4/5;background-size:800% auto;background-image:url('../../textures/outfits.webp')}
+.outfit-view{aspect-ratio:4/5;object-fit:cover;object-position:center 25%}
+.sprite.outfit-view{background-size:800% auto;background-image:url('../../textures/outfits.webp')}
 .kitten{aspect-ratio:1;background-size:800% auto;background-image:url('../../textures/kittens.webp')}
 .ride{background-image:url('../../textures/garage.webp');aspect-ratio:1.66;background-size:800% auto;filter:drop-shadow(0 7px 5px #0512183f)}
 .rank{font-size:16px;letter-spacing:1px;color:var(--sun);white-space:nowrap}
@@ -80,7 +81,7 @@
 .locker{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:19px}
 .outfit .sprite{width:min(78%,16cqh)}
 .outfit b{padding:3px 6px 0;min-height:1em;white-space:nowrap}
-.outfit-view{border-radius:0 0 8px 8px}
+.outfit-view{border-radius:9px}
 .pets .outfit .sprite{width:min(80%,19cqh)}
 .sandbox{padding:23px 28px;background:#ffffff06;border-radius:14px}
 .sandbox p{font-size:14px;color:var(--soft);margin:8px 0 14px}

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {createLandscape} from '../../../engine/scene/landscape.js'
-import {terrain,roadside,random,trees} from './campus'
+import {clockTree,lawnBed,terrain,roadside,random,trees} from './campus'
 import type {Art,painted} from './art'
 
 const pi=Math.PI
@@ -84,17 +84,27 @@ export function buildWoods(a:Pick<Art,'scene'|'bark'|'part'|'stone'>,paint:typeo
       ['#fff0cc','#e38744','#e3ba3d','#f4d2bd'][i%4])
   }
   for(let i=0;i<85;i++)tree(-558+rand()*158,15+rand()*31,.56+rand()*.84,true)
+  const {x,z,r}=lawnBed,y=terrain(x,z)
+  a.part('post',x,y+.16,z,2*r-.17,.32,2*r-.17,'#ac946d',a.stone)
+  a.part('post',x,y+.35,z,2*r,.1,2*r,'#eae2ca',a.stone)
+  a.part('post',x,y+.41,z,2*r-.46,.14,2*r-.46,'#365225')
+  // Keep the original two flower draws interleaved with the distant
+  // hillside. Re-centre them in a single bed on the lawn axis.
   for(const s of [-1,1]){
     for(let i=0;i<120;i++)tree((s===1?485:-564)+s*rand()*40,rand()*410-196,1.2+rand(),true)
-    const x=82+s*7.9
-    a.part('post',x,16.21,83,5.6,.43,5.6,'#d4c59f',a.stone)
-    a.part('post',x,16.44,83,5.1,.1,5.1,'#426427')
     for(let i=0;i<170;i++){
-      const v=rand()*pi*2,r=Math.sqrt(rand())*2.38
-      const u=x+Math.sin(v)*r,z=83+Math.cos(v)*r
-      a.part('rock',u,16.49+rand()*.29,z,.34,.26,.32,
-        ['#fe6940','#c92e2d','#ffbe3e','#f6e6cc','#f59849'][i%5])
+      const v=rand()*pi*2,d=Math.sqrt(rand())*(r-.42)
+      a.part('rock',x+Math.sin(v)*d,y+.47+rand()*.2,z+Math.cos(v)*d,.34,.26,.32,
+        d>2.13?'#ffd2be':['#ff6046','#ba343c','#e2322e','#ed7868','#eb5336'][i%5])
     }
+  }
+  // Append the landmark tree so it cannot reshuffle the old woods.
+  const treeBase=terrain(clockTree.x,clockTree.z)
+  forest.tree(clockTree.x,clockTree.z,clockTree.height,'camphor',treeBase-.12)
+  for(let i=0;i<30;i++){
+    const angle=i*pi*.763,d=Math.sqrt(i/30)*1.12
+    a.part('rock',clockTree.x+d*Math.cos(angle),treeBase+.045,clockTree.z+d*Math.sin(angle),
+      .6,.41-d*.24,.57,['#426623','#617a35','#425d30'][i%3])
   }
   forest.finish(undefined,false)
   return {canopy,update:forest.update}

@@ -2,6 +2,7 @@ import {campusName,campuses} from '../../gameplay/campuses'
 import {times,type Edition} from '../../gameplay/postcards'
 import {invitationURL,type Destination} from '../../gameplay/travel'
 import {invitationCard} from './card'
+import {bindInviteLink} from './link'
 import {worldEnglish} from '../worldEnglish'
 import './style.css'
 
@@ -47,9 +48,6 @@ export function showInvitation(body:HTMLElement,here:string,links:Destination[],
   styles.setAttribute('aria-label',tr('卡片配色','Card colours'))
   fields.append(area,stop,styles)
   const preview=element('img'),note=element('p'),fallback=element('input')
-  fallback.readOnly=true
-  fallback.setAttribute('aria-label',tr('玩家链接','Game link'))
-  fallback.onclick=()=>fallback.select()
   const save=element('a'),copy=element('button',tr('复制链接','Copy link')),share=element('button',tr('分享链接','Share link'))
   save.dataset.inviteSave=''
   copy.dataset.inviteCopy=''
@@ -66,9 +64,7 @@ export function showInvitation(body:HTMLElement,here:string,links:Destination[],
     const title=campus+' · '+place
     const url=invitationURL(choices.get(area.value)!,stop.value,location.href)
     notify('')
-    fallback.hidden=true
-    fallback.value=url??''
-    copy.hidden=share.hidden=!url
+    bindInviteLink({copy,share,fallback,notify,active},url,title,english)
     versions.forEach((node,i)=>node.setAttribute('aria-pressed',String(times[i]===edition)))
     try{
       const {png,scannable}=invitationCard({area:area.value,campus,stop:place,edition,url,english})
@@ -85,30 +81,6 @@ export function showInvitation(body:HTMLElement,here:string,links:Destination[],
       preview.removeAttribute('src')
       save.removeAttribute('href')
       note.textContent=tr('生成卡片失败，请切换配色重试。','Could not draw the card. Choose another colour to retry.')
-    }
-    if(!url){copy.onclick=share.onclick=null;return}
-    copy.onclick=async()=>{
-      try{
-        await navigator.clipboard.writeText(url)
-        if(active())notify(tr('已复制本站链接','Link copied'))
-      }catch{
-        if(!active())return
-        fallback.hidden=false
-        notify(tr('长按或按 Ctrl+C 复制链接。','Press and hold or use Ctrl+C to copy.'))
-        fallback.focus()
-        fallback.select()
-        fallback.scrollIntoView({block:'nearest'})
-      }
-    }
-    const data={title:tr('GTA：求是之城','Qiushi City'),text:title,url}
-    try{
-      share.hidden=!navigator.share||navigator.canShare?.(data)===false
-    }catch{share.hidden=true}
-    share.onclick=async()=>{
-      try{await navigator.share(data)}catch(error){
-        if(active()&&!(error instanceof Error&&error.name==='AbortError'))
-          notify(tr('分享未完成，可以复制链接再试。','Sharing unavailable. Copy the link instead.'),true)
-      }
     }
   }
   area.onchange=()=>{loadStops();render()}

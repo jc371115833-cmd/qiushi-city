@@ -122,6 +122,40 @@ function lettering(w, h, draw) {
   return new T.MeshLambertMaterial({ map })
 }
 
+// The welcome scene uses the temporary cloth seen in the south gate panorama.
+// Both faces share a texture, with only faint ink showing through on the back.
+function welcomeBanner(grouped) {
+  const fabric = lettering(1280, 152, (ctx, text, fill) => {
+    fill(0, 0, 1280, 152, '#d4251b')
+    for (const y of [1, 73, 77, 149]) fill(0, y, 1280, 2, '#ae1b13')
+    const message = '浙江大学舟山校区欢迎您'
+    for (let i = 0; i < message.length; i++) {
+      const x = 640 + (i - (message.length - 1) / 2) * 102
+      text(message[i], x, 39, 54, '#ffdf70')
+      ctx.save()
+      ctx.translate(1280 - x, 115)
+      ctx.scale(-1, 1)
+      text(message[i], 0, 0, 54, '#dc3923')
+      ctx.restore()
+    }
+  })
+  const width = 25.8
+  for (const back of [false, true]) {
+    const cloth = new T.PlaneGeometry(width, 1.48, 56, 3)
+    if (back) cloth.rotateY(PI)
+    const { position, uv } = cloth.attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i)
+      const slack = 1 - (2 * x / width) ** 2
+      const crease = slack * (0.12 + 0.049 * Math.sin(x * 2.4 + y))
+      position.setXYZ(i, x - 3, 4.68 + y - 0.17 * slack, 288.6 + crease)
+      uv.setY(i, (uv.getY(i) + (back ? 0 : 1)) / 2)
+    }
+    cloth.computeVertexNormals()
+    grouped(cloth, fabric, false)
+  }
+}
+
 // Draw the displayed campus plan from the same local outlines used for navigation.
 function informationPanel(data) {
   return lettering(1440, 640, (ctx, text, fill) => {
@@ -187,6 +221,7 @@ export function addCampusDetails(scene, kit, data, ground) {
   const { place, flush } = batches(scene)
   const rand = random(6204)
   const { box, obstacle, grouped } = kit
+  welcomeBanner(grouped)
   const panel = informationPanel(data)
   const parking = lettering(1024, 96, (_, text, fill) => {
     fill(0, 0, 1024, 96, '#21566b')
@@ -267,6 +302,8 @@ export function addCampusDetails(scene, kit, data, ground) {
     [-11.7, 73, PI / 2],
     [3.7, 146, -PI / 2],
     [-11.7, 239, PI / 2],
+    [-31.4, 296.7, PI / 2],
+    [25.4, 296.7, -PI / 2],
     [32, 48, 0],
     [55, 16, PI],
     [269, 154, -PI / 2],
@@ -423,8 +460,9 @@ function entryGardens(kit, place, flush, rand) {
     }
   })
   for (const [x, z, w] of [
-    [-29.42, 292.48, 3.38],
-    [23.42, 292.48, 3.38],
+    // Leave the whole 2.26 m glass doorway clear, including the planter lip.
+    [-30.55, 292.48, 3.38],
+    [24.55, 292.48, 3.38],
     [-18, 40, 3.26],
     [9.7, 40, 3.26],
   ]) {

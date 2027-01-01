@@ -8,9 +8,11 @@
 
 ## 海宁国际校区
 
-[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路模型](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁场景加载。新增南门五孔拱门、书院庭院、湖桥、石面纹理、灯影、荷花、桥孔倒影、荷灯与地图为程序绘制。桥面与南门广场复用 Concrete031 的法线和粗糙度，树木复用[近景树](../../game/engine/scene/landscape.js)与[远景林带](../../game/engine/scene/forest.js)。绘制依据和游戏化处理见[海宁分册](../map/haining.md)。
+[TanPass](https://github.com/TanPass) 在 [PR #7](https://github.com/jc371115833-cmd/qiushi-city/pull/7) 贡献[海宁道路模型](../../game/areas/haining/README.md)。模型与道路定义遵循 MIT，[素材清单](../../game/areas/haining/NOTICE.txt)列出 ambientCG 的 Asphalt015、Concrete031 和 PavingStones036。三组贴图采用 [CC0 1.0](https://docs.ambientcg.com/license/)，仅由海宁场景加载。新增南门五孔拱门、书院庭院、湖桥、石面纹理、灯影、荷花、桥孔倒影、荷灯与地图为程序绘制。桥面与南门广场复用 Concrete031 的法线和粗糙度，树木复用[近景树](../../game/engine/scene/landscape.js)与[远景林带](../../game/engine/scene/forest.js)。东南河湾的[白鹭骨骼和羽毛](../../game/engine/scene/egret.js)、[芦苇和浅滩](../../game/areas/haining/src/reeds.js)、[飞行和倒影](../../game/areas/haining/src/birdwatch.js)均为原创程序绘制。绘制依据和游戏化处理见[海宁分册](../map/haining.md)。
 
 ## 随游戏使用的资源
+
+沧澜（DeepSeek）、青梧（ChatGPT）、栖霞（Claude）是本项目原创的非官方主题角色，学姐与 Q 版各有独立的模型、骨架和预览。六款公开模型和[建模源码](../../game/tools/campus-cast/)使用项目的 MIT 许可。模型无需外部贴图，选角图直接渲染游戏中的角色和动作。本机专用素材不在分发范围内，见[本机预览与公开资源](../how-to/workshop.md#本机预览与公开资源)和[生成与校验](../../game/assets/character/CREDITS.md#校园学姐与迷你搭档)。
 
 网页版的九款[写实角色](../../game/expansions/)保留各自的身高、服装和装备，头像由模型渲染。三款学生模型来自 Open Characters（CC0 1.0），六款商务、消防和军人模型来自 Microsoft Rocketbox（MIT）。游戏按选择加载 GLB，由[骨骼适配模块](../../game/expansions/characters/index.ts)驱动七校共用动作。详见[角色来源](../../game/assets/character/CREDITS.md)和[许可与署名](../../game/NOTICE.txt)。
 
@@ -18,15 +20,13 @@
 
 机甲的穿脱、推进和双炮使用本地音效文件 `game/expansions/lingxiao/suit.mp3`。音源由 OpenAI Sound 生成，经过分段、滤波、分层合成和无缝循环处理。各段由[机甲音效控制器](../../game/engine/flight/thrusterAudio.ts)按动作进度触发。
 
-林川和苏禾的角色卡由工坊中的三维模型渲染。默认身形按 Open Characters 的两位成年大学生原模重定向，测量数据见[骨架与网格尺寸](../../game/platform/studentMeasurements.ts)。面部使用已有的中性头模和写实皮肤图集，发束、衣物与配饰由程序生成，详见[角色来源](../../game/assets/character/CREDITS.md)。七校区共用的「凌霄」的[分件装甲](../../game/engine/flight/skyArmor.ts)、[穿甲光效](../../game/engine/flight/armorAssembly.ts)、[喷焰与尾迹](../../game/engine/flight/jetEffects.ts)和[双炮与靶环](../../game/engine/flight/flightView.ts)均由程序绘制。
+林川和苏禾是可直接编辑的基础人物，无需下载工坊模块。默认身形按 Open Characters 的两位成年大学生原模重定向，测量数据见[骨架与网格尺寸](../../game/platform/studentMeasurements.ts)。面部使用已有的中性头模和写实皮肤图集，发束、衣物与配饰由程序生成，详见[角色来源](../../game/assets/character/CREDITS.md)。
 
-角色工坊的羽澄来自 cclodty 提供的 [Hazumi 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，使用原生面部变形键，在游戏中绑定身体动作。[原始模型与角色卡](../../game/assets/character/CREDITS.md)适用 [MIT 许可](../../game/NOTICE.txt)。明远和书宁用同一模型的面部网格与 27 个表情重新塑形，沿用学生骨架，分别搭配程序生成的发束、服装和配饰。离线单文件保留轻量角色。
+羽澄来自 cclodty 提供的 [Hazumi 示例](https://github.com/cclodty/blender-anime-reconstruction/tree/main/examples/hazumi)，使用原生面部变形键，在游戏中绑定身体动作。[原始模型与角色卡](../../game/assets/character/CREDITS.md)适用 [MIT 许可](../../game/NOTICE.txt)。明远和书宁用同一模型的面部网格与 27 个表情重新塑形，沿用学生骨架，分别搭配程序生成的发束、服装和配饰。离线单文件保留轻量角色。
 
-角色工坊的明远和书宁头像（`anime-0.webp` 和 `anime-1.webp`）由实机模型渲染，使用 OpenAI 图像生成工具制作的双人面部纹理 `dawn.png`。眼睑、鼻翼和嘴角按中性网格定位，独立的瞳孔、高光、耳饰和分层发束随三维头部旋转。旧版原画头像（`face-0.webp` 至 `face-5.webp`）和写实头像（`natural-0.webp` 至 `natural-5.webp`）均由游戏中的三维角色渲染。网页版的写实皮肤图集 `portrait-atlas.png` 由 OpenAI 图像生成工具为六位虚构的成年角色生成，眼球与睫毛单独渲染。头部使用 MakeHuman 形变库生成六套中性网格，标准脸使用分层三维发束、沿发束走向绘制的细丝纹理和随五官一起变形的皮肤着色。加载时单独平滑下颌与颧骨，轮廓描线与皮肤共用网格和表情权重。原画穿搭在原有骨架上绑定独立衣片、袖口、裤装或裙摆。轻量模式使用简化的剪裁和配色。人物均为虚构的成年角色。详见[工坊头模与发型来源](../../game/assets/character/CREDITS.md)。
+明远和书宁的角色卡（`anime-0.webp` 和 `anime-1.webp`）由实机模型渲染。实机优先读取 `scholar-head.glb`，加载失败时使用双人面部纹理 `dawn.png`。这张备用纹理由 OpenAI 图像生成工具制作。网页版的写实皮肤图集 `portrait-atlas.png` 由 OpenAI 图像生成工具为六位虚构的成年角色生成，眼球与睫毛单独渲染。头部使用 MakeHuman 形变库生成六套中性网格，标准脸使用分层三维发束、沿发束走向绘制的细丝纹理和随五官一起变形的皮肤着色。加载时单独平滑下颌与颧骨，轮廓描线与皮肤共用网格和表情权重。原画穿搭在原有骨架上绑定独立衣片、袖口、裤装或裙摆。轻量模式使用简化的剪裁和配色。人物均为虚构的成年角色。详见[工坊头模与发型来源](../../game/assets/character/CREDITS.md)。
 
 造型研究参考公开人像的发型、侧面轮廓和布光。中国组参考[侧面光影](https://ameblo.jp/meixiang99/entry-12840461470.html)与[自然光人像](https://www.cosmopolitan.com/tw/entertainment/celebrity-gossip/g63925230/zhang-ruo-nan-story/)，日本组参考[ゆーりんプロ](https://yu-rin.com/talent-man)与[Deview](https://deview.co.jp/BestSelection/Production?am_ko=navi&am_selection_id=18)，韩国组参考[GOLDMEDALIST](https://www.goldmedalist.com/en)与[Filmmakers](https://www.filmmakers.co.kr/actorProfiles/23501574)。照片仅供观察，未用作贴图或头像，未随游戏分发。
-
-[校园大厅](../../game/areas/yuquan/src/entrance/) 的四张校园场景概念图由 OpenAI 图像生成工具制作。紫金港参考[南大门设计](https://www.zju.edu.cn/2016/0627/c33493a1513551/page.htm)和[校方展示](https://lx.zju.edu.cn/about.aspx)，玉泉参考[正门实景](https://you.ctrip.com/sight/hangzhou14/5137791.html)，之江参考[钟楼档案](https://www.zju.edu.cn/2016/1209/c32807a1515312/pagem.htm)，海宁参考[国际校区湖畔](https://www.intl.zju.edu.cn/index.php/en/news/11818)。图中建筑、光照和人物经过艺术处理，仅用于进入场景或预览。四个已开放校区的选区卡片使用本游戏实机截图。参考网页的照片不随包分发。
 
 [sadlywo](https://github.com/sadlywo) 为舟山、西溪、华家池提供的同一套角色、头像和场景素材现存放在 [game/assets/](../../game/assets/)。[ljy6978](https://github.com/ljy6978) 在 [PR #9](https://github.com/jc371115833-cmd/qiushi-city/pull/9) 中贡献之江和义乌的场景、任务、图文与六校旅行，在 [PR #14](https://github.com/jc371115833-cmd/qiushi-city/pull/14) 和 [PR #15](https://github.com/jc371115833-cmd/qiushi-city/pull/15) 中接入海宁与七校拼景，扩展之江和义乌活动。网页版各校区共用人物模型，舟山、西溪和华家池共用场景贴图与[灯塔图标](../../game/assets/tower.svg)。玉泉和之江共享四张地表与树干贴图。
 
@@ -35,7 +35,7 @@
 | [角色与头像](../../game/assets/character/CREDITS.md) | 身体与骨架改编自 tevy.dev 的 [Casual Walker v1](https://tevy.dev/models/casual-walker)，头部、五官和皮肤取自 MakeHuman 的 [hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) 与[系统素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，均为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。重新制作步态、脸型与表情，头像为角色预览渲染 |
 | [天空与地表纹理](../../game/assets/textures/) | [Poly Haven · CC0](https://polyhaven.com/license) 素材转为 JPEG。天空使用 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)，地表与立面使用 [Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01)、[Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 
-[选角界面](../../game/ui/world.ts)从十二张 JPEG 头像中选择预览。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。玉泉的[玩家角色](../../game/areas/yuquan/src/art/people/playerVisual.ts)在进入游戏后按需加载模型，已安装并启用的羽澄和写实整模随选角加载。加载失败或单文件版保留基础外观。两种显示方式沿用同一份造型选择。[形象工作室](../../game/ui/avatar/studio.ts)通过[五官参数](../../game/platform/faceFit.ts)调整人物，预设头像仍作基础面容预览。
+[角色与穿搭](../../game/ui/avatar/studio.ts)的经典角色卡从十二张 JPEG 头像中选择预览。[穿搭页](../../game/ui/avatar/outfits.ts)用模型配色生成外套图标。原有的晴海、松风、落樱和玉泉八套服装共用[四种脸型](../../game/engine/avatar/wardrobe.js)。整套角色的加载和回退见[进校与换装](../explanation/architecture.md#进校与换装)。[三维预览](../../game/ui/avatar/portrait.ts)通过[五官参数](../../game/platform/faceFit.ts)调整人物，预设头像仍作基础面容预览。
 
 ### 玉泉校区
 
@@ -49,15 +49,15 @@
 | [玉泉场景模型](../../game/areas/yuquan/src/art/)和[共用题字](../../game/assets/fonts/inscription.json) | 项目以代码构建楼体、树木、标牌、轻量人物、车辆和贴花。地标形制及估算项在对应地图分册中说明 |
 | [纹理](../../game/areas/yuquan/src/textures/) | `asphalt`、`brick`、`plaster`、`sky` 以及[公共纹理](../../game/assets/textures/)里的 `bark`、`granite`、`grass`、`paving` 使用经处理的 [Poly Haven CC0 素材](https://polyhaven.com/license)。`faces.webp`、`kittens.webp`、`garage.webp` 和 `outfits.webp` 分别由项目中的人物、猫、载具和服装模型渲染 |
 | [音频](../../game/areas/yuquan/src/audio/) | Sound 为本游戏生成的原创内容。`summer.mp3`《放学路上》，`rush.mp3`《最后一圈》，`garden.mp3` 校园环境声，`theatre.mp3`《散场前再来一首》。脚步、车辆、猫叫和道具声由 [Web Audio](../../game/areas/yuquan/src/client/sound.ts) 实时合成 |
-| [字体](../../game/assets/fonts/) | Ma Shan Zheng 用于题字。玉泉、海宁和义乌共用「浙江大学」四字的轮廓，取自同一套字库。Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/assets/fonts/brush-lic.txt)和 [Barlow 许可](../../game/assets/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
+| [字体](../../game/assets/fonts/) | Ma Shan Zheng 用于题字。玉泉、西溪、海宁和义乌共用「浙江大学」四字的轮廓，取自同一套字库。Barlow Condensed 用于数字与拉丁文字。随附 [Ma Shan Zheng 许可](../../game/assets/fonts/brush-lic.txt)和 [Barlow 许可](../../game/assets/fonts/race-lic.txt)，均为 SIL OFL 1.1 |
 
 ### 渲染依赖与文档图片
 
 | 资源 | 来源和处理 |
 | --- | --- |
 | Three.js | 渲染依赖采用 MIT 许可。构建时读取安装包内的 LICENSE。开发、测试与打包依赖见 [package.json](../../game/package.json) 和[锁文件](../../game/package-lock.json) |
-| [邀请卡](../../game/ui/invitation/card.ts) | 项目原创的校区景片和纸飞机。[uqr](https://github.com/unjs/uqr) 在本机生成二维码。多校网页包的署名文件收录 Project Nayuki 与 Anthony Fu 的 MIT 许可全文 |
-| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼、[西溪世纪之光](../images/screenshots/xixi-century.jpg)、[华家池和平岛](../images/screenshots/huajiachi-island.jpg)、义乌迎新广场和海宁湖桥，玩家指南含情人坡、舟山试驾及校区选择菜单，地图分册收录舟山南门、之江钟楼草坪、义乌国际馆和海宁启尔桥的同机位对照。后面三组在 1440 × 864 视口截取，使用项目现有游戏素材，沿用各校区署名。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
+| [邀请卡](../../game/ui/invitation/card.ts) | 项目原创的校区景片和纸飞机。[uqr](https://github.com/unjs/uqr) 在本机生成二维码。校园邀请卡和玉泉长板挑战卡只在网页使用二维码，网页包和离线版均保留 Project Nayuki 与 Anthony Fu 的 MIT 许可全文 |
+| [文档截图](../images/) | 本项目实机画面。首页为正门、长板、驾驶、田径场、永谦演出、舟山皮划艇、之江钟楼、[西溪世纪之光](../images/screenshots/xixi-century.jpg)、[华家池和平岛](../images/screenshots/huajiachi-island.jpg)、义乌迎新广场和海宁湖桥，玩家指南含情人坡、舟山试驾、暂停菜单与角色编辑器，地图分册收录舟山南门、之江钟楼草坪、义乌国际馆和海宁启尔桥的同机位对照。后面三组在 1440 × 864 视口截取，使用项目现有游戏素材，沿用各校区署名。版本、技术栈与许可徽章由项目自绘，构建状态由 GitHub Actions 提供 |
 
 ## 舟山校区
 
@@ -73,7 +73,7 @@
 
 ## 西溪与华家池
 
-[西溪](../../game/areas/xixi/README.md)与[华家池](../../game/areas/huajiachi/README.md)由 [sadlywo](https://github.com/sadlywo) 维护。两校区的场景、校园手记、小游戏和明信片来自[同一份开发记录](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)，本次贡献的原创代码与文档采用本仓库的 MIT 许可。门楼、藤架、路牌及手记插图由程序绘制。西溪世纪之光、华家池曲桥、六角亭和石塔均由项目代码生成，照片来源与估算见两区校核记录。由上述贡献抽出的[室内陈设](../../game/engine/scene/furniture.js)、[交通路线](../../game/engine/scene/routes.js)、[手记存档](../../game/gameplay/notebook.js)与[明信片](../../game/ui/notebook/postcard.js)保留原作者署名。校方照片、手绘地图和三维示意图用于核对比例和位置，未随游戏打包。
+[西溪](../../game/areas/xixi/README.md)与[华家池](../../game/areas/huajiachi/README.md)由 [sadlywo](https://github.com/sadlywo) 维护。两校区的场景、校园手记、小游戏和明信片来自[同一份开发记录](https://github.com/sadlywo/zju-zhoushan-walk/tree/8628db8bd4002e988b30f795a5efdb1c1105745e)，本次贡献的原创代码与文档采用本仓库的 MIT 许可。门楼、藤架、路牌及手记插图由程序绘制。西溪世纪之光、西溪图书馆南楼与升旗台、华家池曲桥、六角亭、石塔和图书馆均由项目代码生成，照片来源与估算见两区校核记录。由上述贡献抽出的[室内陈设](../../game/engine/scene/furniture.js)、[交通路线](../../game/engine/scene/routes.js)、[手记存档](../../game/gameplay/notebook.js)与[明信片](../../game/ui/notebook/postcard.js)保留原作者署名。校方照片、手绘地图和三维示意图用于核对比例和位置，未随游戏打包。
 
 | 资源 | 来源和处理 |
 | --- | --- |
@@ -95,7 +95,7 @@
 
 - **源码和衍生版本**　保留根目录 [LICENSE](../../LICENSE)、[公共署名](../../game/NOTICE.txt)、[玉泉署名](../../game/areas/yuquan/NOTICE.txt)、[舟山署名](../../game/areas/zhoushan/NOTICE.txt)、[西溪署名](../../game/areas/xixi/NOTICE.txt)、[华家池署名](../../game/areas/huajiachi/NOTICE.txt)、[之江署名](../../game/areas/zhijiang/NOTICE.txt)、[义乌署名](../../game/areas/yiwu/NOTICE.txt)、[海宁署名](../../game/areas/haining/NOTICE.txt)以及相关字体、数据库和依赖的原许可。运行游戏所需的项目图集和 Sound 生成的录音随工程提供。独立提取或再授权素材时，应另行核对来源和权利范围。
 - **网页包**　保留 `YUQUAN.txt`、`yuquan-osm-odbl.json`、`zhoushan-osm-odbl.json`、`xixi-osm-odbl.json`、`huajiachi-osm-odbl.json` 和 `zhijiang-osm-odbl.json`。修改并公开分发改编数据库时继续提供可获取的数据、ODbL 许可链接和署名。
-- **单文件版**　仅含玉泉。单文件版在[共用素材目录](../../game/assets/catalog.js)中只选取 `portrait-*.jpg`，其制作来源随[共用角色署名](../../game/NOTICE.txt)一同嵌入。标题页的「制作与来源」可导出玉泉地图数据和许可文本。离线文件不需要另行请求模型、地图、字体或声音资源。
+- **单文件版**　仅含玉泉。轻量角色从[共用素材目录](../../game/assets/catalog.js)读取 `portrait-*.jpg`，选角界面另内嵌[角色卡](../../game/ui/portraitMenu.ts)。沿用[共用角色署名](../../game/NOTICE.txt)，不带可安装的整模或机甲。标题页的「制作与来源」可导出玉泉地图数据和许可文本。离线文件不需要另行请求模型、地图、字体或声音资源。
 
 ## 维护方式
 

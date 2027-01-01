@@ -8,6 +8,7 @@ import { bladeAngle } from './wipers'
 import { distant } from './vehiclesDistance'
 
 import {vehicleSpecs, type RideKind} from '../../simulation/vehicleSpecs'
+import {pedalCadence} from '../../../../../engine/physics/wheels'
 
 const factory: Record<RideKind, (rig: Rig, paint: number) => void> = {
   fork: forklift, bike: bicycle, scooter, board: longboard, coupe, van,
@@ -52,10 +53,15 @@ export function createDistantVehicle(kind: RideKind, paint?: string) {
 
 export interface Vehicle {
   root: T.Group
+  /** Turn the deck and its wheels independently of the rider and camera. */
+  readonly boardMesh?: T.LOD
   /** Continuous pedalling phase in radians; shared with the rider's leg IK. */
   readonly pedalAngle: number
-  /** Elapsed seconds, metres/second, steering from −1 (left) to +1 (right). */
-  update(time: number, speed: number, steer: number, brake: boolean, lights: boolean, raining?: boolean, lift?: number): void
+  /** Actual handlebar rotation after steering limits, in the vehicle's frame. */
+  readonly barAngle: number
+  /** Elapsed seconds, metres/second, steering from −1 (left) to +1 (right).
+   * A player supplies crank rad/s, including zero when coasting. NPCs omit it. */
+  update(time: number, speed: number, steer: number, brake: boolean, lights: boolean, raining?: boolean, lift?: number, cadence?: number): void
 }
 
 export function createVehicle(kind: RideKind, paint?: string): Vehicle {
@@ -75,11 +81,13 @@ export function createVehicle(kind: RideKind, paint?: string): Vehicle {
   const bulbs = (name: string) => named(name) as T.Mesh[]
   const front = bulbs('head'), tail = bulbs('tail'), left = bulbs('amberA'), right = bulbs('amberB')
   const lamp = lampMaterials
-  let previous = NaN, distance = 0, angle = 0
+  let previous = NaN, distance = 0, angle = 0, pedalSpeed = 0
   return {
     root,
+    boardMesh: kind === 'board' ? lod : undefined,
     get pedalAngle() { return angle },
-    update(time, speed, steer, brake, lights, raining = false, lift = 0) {
+    get barAngle() { return knuckles[0]?.rotation.y ?? 0 },
+    update(time, speed, steer, brake, lights, raining = false, lift = 0, cadence) {
       if (carriage) {
         carriage.position.y = lift
         rails.position.y = lift * .5
@@ -97,7 +105,8 @@ export function createVehicle(kind: RideKind, paint?: string): Vehicle {
       for (const knuckle of knuckles) knuckle.rotation.y = -turn * knuckle.userData.factor
       if (wheel) wheel.rotation.z = turn * 2.75
       if (crank) {
-        angle += Math.min(10.5, Math.max(0, speed) / crank.userData.factor) * dt
+        pedalSpeed = cadence ?? pedalCadence(pedalSpeed, speed, 1, brake, dt)
+        angle += pedalSpeed * dt
         crank.rotation.x = angle
         for (const pedal of pedals) pedal.rotation.x = -angle
       }

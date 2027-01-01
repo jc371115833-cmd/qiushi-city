@@ -35,6 +35,14 @@ export default [
   ['hall11',[-3.1,1.9,-93,27,7.1,-96,12.45,57]],
   ['hall12',[-3.1,1.9,-93,-27,6.1,-97,12.45,57]],
   ['entire',[7,158,69,1,35,-342,9.3,55,false,'high']],
+  // Fixed lenses bypass the chase camera's branch check. Stand west of
+  // the cedar bed to keep the lintel unobstructed.
+  ['entFace',[0,1.73,19.6,0,4.1,3,10.3,48,true,'high']],
+  ['entLight',[0,1.73,19.6,0,4.1,3,10.3,48,true,'light']],
+  ['entCeiling',[0,1.73,9.33,0,6.1,2.1,10,74,false,'high']],
+  ['entNumber',[-7.56,1.74,9.5,-7.69,3.16,4.8,10.4,37,false,'high']],
+  ['entBadge',[6.6,1.74,9.67,7.63,3.26,4.81,10.4,39,false,'high']],
+  ['entCycad',[6.445,1.73,8.514,7.8,1.1,5.281,10,51,false,'high']],
   ['entOblique',[-12.67,1.597,21.671,1.832,4.079,3.001,10,50,true,'high']],
   ['entReturn',[1.614,1.849,-31.201,.259,3.879,1.731,17,39,true,'high']],
   ['entView',[-14.564,1.983,59.544,.08,4.359,4.784,12.135,29,false,'high']],

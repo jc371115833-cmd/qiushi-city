@@ -6,38 +6,41 @@ import {checkPhoto} from './photo.mjs'
 
 // Some engines keep the original contacts when the OS takes over from CSS
 // rotation. A stale move cannot steer again until the player touches down.
-async function checkHeldRotation(page){
+async function checkHeldRotation(page,yuquan=false){
   const cdp=await page.context().newCDPSession(page)
+  const pad=yuquan?'#stick':'#joystick'
+  const stage=yuquan?'#viewport':'#stage'
+  const stop=yuquan?'#actions [data-key=Space]':'#brake'
   const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   const point=async(selector,id)=>{
     const r=await page.locator(selector).boundingBox()
     return {id,x:r.x+r.width/2,y:r.y+r.height/2}
   }
   const released=async()=>{
-    assert.equal(await page.locator('#joystick.active,#brake.held').count(),0)
-    assert.equal(await page.locator('#joystick > div').evaluate(el=>el.style.transform),'')
+    assert.equal(await page.locator(pad+'.active,'+stop+'.held').count(),0)
+    assert.equal(await page.locator(pad).evaluate(el=>el.firstElementChild.style.transform),'')
   }
   try{
-    const stick=await point('#joystick',1),brake=await point('#brake',2)
+    const stick=await point(pad,1),brake=await point(stop,2)
     await touch('touchStart',[stick,brake])
     await touch('touchMove',[{...stick,x:stick.x+34},brake])
-    await page.locator('#joystick.active').waitFor()
-    await page.locator('#brake.held').waitFor()
+    await page.locator(pad+'.active').waitFor()
+    await page.locator(stop+'.held').waitFor()
     await page.setViewportSize({width:844,height:390})
-    await page.locator('#stage:not(.rotated)').waitFor()
+    await page.locator(stage+':not(.rotated)').waitFor()
     await released()
-    await touch('touchMove',[await point('#joystick',1),await point('#brake',2)])
+    await touch('touchMove',[await point(pad,1),await point(stop,2)])
     await released()
     await touch('touchEnd',[])
-    await touch('touchStart',[await point('#joystick',3)])
-    await page.locator('#joystick.active').waitFor()
+    await touch('touchStart',[await point(pad,3)])
+    await page.locator(pad+'.active').waitFor()
     await touch('touchEnd',[])
     await released()
   }finally{
     await cdp.detach()
   }
   await page.setViewportSize({width:390,height:844})
-  await page.locator('#stage.rotated').waitFor()
+  await page.locator(stage+'.rotated').waitFor()
 }
 
 // Exercise the same public controls in Vite and in both production packages.
@@ -68,6 +71,17 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
     const atlas='#atlas'
     const world='dialog[data-world-menu][open]'
     const visible=selector=>at(selector).waitFor()
+    const studio='#q-avatar[open]'
+    const clothes=async()=>{
+      await tap('#startCharacter')
+      await tap(studio+' [data-section=clothes]')
+      await visible(studio+' .q-looks')
+    }
+    const cancelClothes=async()=>{
+      await key('Escape')
+      await closed(studio)
+      await visible('#startCharacter')
+    }
     const hold=async selector=>{
       await visible(selector)
       await hit(selector)
@@ -90,12 +104,26 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
     }
     try{
       if(lake)await page.addInitScript(()=>localStorage.setItem('qiushi.last-area.1','yuquan'))
+      if(area.id==='yuquan')await page.addInitScript(()=>{
+        // Observe the real audio elements without changing their playback.
+        window.campusAudio=[]
+        window.Audio=new Proxy(window.Audio,{construct(target,args){
+          const audio=new target(...args)
+          window.campusAudio.push(audio)
+          return audio
+        }})
+      })
       await page.addInitScript(()=>{Element.prototype.requestFullscreen=undefined})
       await page.goto(hosted+area.path.slice(1),{waitUntil:'domcontentloaded',timeout:90000})
       await at(lake?'[data-boot][hidden]':'[data-boot].done').waitFor({state:'attached',timeout:90000})
       await visible(title)
       const seal=area.shortName??area.name.replace(/校区$/,'')
       assert.equal(await at('#title .seal').textContent(),seal)
+      await at(title).focus()
+      await key('t')
+      await visible(world+' [data-preference=weather][aria-pressed=true]')
+      await key('Escape')
+      await closed(world)
       if(lake){
         // In the analytics package, the survey makes a third footer action.
         // Wrapping it on a small phone used to cover the resume shortcut.
@@ -107,7 +135,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         ),'海宁标题页底部的按钮不能遮挡继续上次')
         await page.setViewportSize({width:390,height:844})
         await tap('#title [data-act=settings]')
-        await at(world+' input[aria-label="音量"]').evaluate(input=>{
+        await at(world+' input[name=volume]').evaluate(input=>{
           input.value='15'
           input.dispatchEvent(new Event('change',{bubbles:true}))
         })
@@ -142,16 +170,29 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         assert.equal(await licence.evaluate(async link=>(await fetch(link.href)).text()),notices(catalog))
         await tap('dialog[data-home-sheet][open] button[aria-label="返回主菜单"]')
         await closed('dialog[data-home-sheet][open]')
-        await tap('#title [data-home-setup]')
+      }
+      await tap('#title [data-home-setup]')
+      if(area.id==='yuquan'){
+        const sheet='dialog[data-home-sheet][open]'
+        await tap(sheet+' input[type=checkbox]')
+        await clothes()
+        await cancelClothes()
+        assert.equal(await at(sheet+' input[type=checkbox]').isChecked(),false,'换装不应重置起点页的屏幕方向')
+        await key('Escape')
+        await closed(sheet)
       }
       if(area.id!=='yuquan'&&!lake){
         await page.setViewportSize({width:320,height:480})
-        await hit(mountain?'#begin,#wide,#back':'#inspect,#begin,#wide,#start [data-switch-area]')
+        await hit(mountain?'#begin,#wide,#back,#startCharacter':'#startCharacter,#begin,#wide,#start [data-switch-area]')
         await page.setViewportSize({width:390,height:844})
       }
       if(lake){
-        assert.equal(await at('#activity [data-spawn]').count(),17)
+        assert.equal(await at('#activity [data-spawn]').count(),18)
+        await visible('#activity [data-spawn=bay]')
         await tap('#activity [data-spawn=bridge]')
+        await visible('#activity [data-spawn=bridge][aria-pressed=true]')
+        await clothes()
+        await cancelClothes()
         await visible('#activity [data-spawn=bridge][aria-pressed=true]')
         await tap('#activity [data-close]')
         await visible(title)
@@ -160,21 +201,26 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
           await visible('#setup #choices')
           assert.equal(await at('#choices [data-point]').count(),32)
           const picked=at('#choices [aria-pressed=true]')
-          const look=at('#looks [aria-pressed=true]')
+          const look=at(studio+' [data-world-look][aria-pressed=true]')
           const start=await picked.getAttribute('data-spawn')
-          const before=await look.getAttribute('data-look')
           await tap('#choices [data-spawn=main]')
-          await at('#looks [data-look][aria-pressed=false]:enabled').first().tap()
-          assert.notEqual(await look.getAttribute('data-look'),before)
+          await clothes()
+          const before=await look.getAttribute('data-world-look')
+          await at(studio+' [data-world-look][aria-pressed=false]:enabled').first().tap()
+          assert.notEqual(await look.getAttribute('data-world-look'),before)
+          await cancelClothes()
+          assert.equal(await picked.getAttribute('data-spawn'),'main')
           await tap('#back')
           await visible(title)
           await tap('#title [data-home-setup]')
           assert.equal(await picked.getAttribute('data-spawn'),start)
-          assert.equal(await look.getAttribute('data-look'),before)
+          await clothes()
+          assert.equal(await look.getAttribute('data-world-look'),before)
+          await cancelClothes()
         }
         if(passport){
           assert.equal(await at('#choices [data-point]').count(),17)
-          await hit('#studio #chooseLanguage,#prevLook,#nextLook,#inspect')
+          await hit('#studio #chooseLanguage,#startCharacter')
         }
         await visible('#choices button[data-point="0"]')
         await at('#choices button[data-point="0"]').tap({trial:true})
@@ -189,32 +235,28 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
             return a.top>=b.top-1&&a.bottom<=b.bottom+1
           }),'点选起点图钉后应看得到对应列表项')
         }
-        const reward=at('#looks [data-look="10"]')
+        const reward=at(studio+' [data-world-look="10"]')
+        await clothes()
         assert.ok(await reward.isDisabled())
-        assert.match(await reward.getAttribute('title'),/完成玉泉毕业巡游/)
+        assert.match(await reward.getAttribute('title'),/玉泉完成毕业巡游/)
+        await cancelClothes()
         await tap('#back')
         await visible(title)
-        // Emulate another tab finishing the finale in this isolated save.
+        // Another tab finishes the finale. Reopening the shared editor must
+        // unlock the jacket and replace its lock message in either language.
         await page.evaluate(()=>localStorage.setItem('yuquan.v1.journal',
           JSON.stringify({jobs:{finale:{time:200,best:194,count:1,medal:1}}})))
-        await tap('#title [data-home-setup]')
-        assert.ok(await reward.isEnabled())
-        // Yiwu keeps the full localized name as a tooltip for clipped labels.
-        // It must replace the lock hint, including after a language switch.
-        assert.equal(await reward.getAttribute('title'),passport?'毕业限定':null)
-        if(passport){
-          await tap('#back')
-          await tap('#title #chooseLanguage')
+        for(const [index,label] of (passport?['毕业限定','Graduation','毕业限定']:['毕业限定']).entries()){
+          if(index)await tap('#title #chooseLanguage')
           await tap('#title [data-home-setup]')
+          await clothes()
           assert.ok(await reward.isEnabled())
-          assert.equal(await reward.getAttribute('title'),'Graduation')
+          assert.equal(await reward.getAttribute('title'),null)
+          assert.equal(await reward.locator('span').textContent(),label)
+          await cancelClothes()
           await tap('#back')
-          await tap('#title #chooseLanguage')
-          await tap('#title [data-home-setup]')
-          assert.equal(await reward.getAttribute('title'),'毕业限定')
+          await visible(title)
         }
-        await tap('#back')
-        await visible(title)
       }
       await tap(title)
       await closed(titlePanel)
@@ -242,10 +284,12 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       assert.equal(await at(pause).count(),0,'关闭快捷操作不应进入暂停')
       await tap('#hudMore')
       await tap('#hudShortcuts [data-hud-action=character]')
-      await visible(world+' [data-world-tab=character][aria-pressed=true]')
+      await visible(studio+' [data-section=characters]')
       await closed('#hudShortcuts')
-      await key('Escape')
       await closed(world)
+      await key('Escape')
+      await closed(studio)
+      await closed(pause)
       if(mountain){
         await tap('#hudMore')
         await tap('#personal')
@@ -266,8 +310,14 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       }
       await tap('#clock')
       await visible(world+' [data-world-tab=settings][aria-pressed=true]')
+      await visible(world+' [data-preference=weather][aria-pressed=true]')
       await key('Escape')
       await closed(world)
+      await at(pauseButton).focus()
+      await key('Space')
+      await visible(pause)
+      await key('Escape')
+      await closed(pause)
       await tap(pauseButton)
       await visible(pause)
       if(analytics){
@@ -275,9 +325,19 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         const [suspended]=await reports('pause')
         assert.equal(suspended.play,play.play)
       }
-      assert.deepEqual(await at(pause+' .qp-grid button').evaluateAll(bs=>bs.map(b=>b.dataset.act)),
-        ['map','missions','world.character','garage','world.journal','world.travel','world.settings','how'])
+      assert.deepEqual(await at(pause+' .qp-grid button').evaluateAll(bs=>bs.map(b=>b.hasAttribute('data-workshop')?'workshop':b.dataset.act)),
+        ['map','missions','world.travel','world.character','world.garage','workshop','world.journal','world.settings','how'])
       await hit(pause+' .qp-grid button')
+      await tap(pause+' [data-act="world.settings"]')
+      await visible(world+' [data-preference=display][aria-pressed=true]')
+      await key('t')
+      await visible(world+' [data-preference=weather][aria-pressed=true]')
+      await key('Escape')
+      await visible(pause)
+      await key('t')
+      await visible(world+' [data-preference=weather][aria-pressed=true]')
+      await key('Escape')
+      await visible(pause+' [data-act="world.settings"]:focus')
       await tap(pause+' [data-act=map]')
       await visible(atlas)
       await hit('#landmarkTab,#buildingTab,#fleetTab,[data-map-panel],[data-map-travel],.atlas-close')
@@ -315,7 +375,8 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await at('#map-box strong').filter({hasText:'情人桥'}).waitFor()
         await at('#map-box [data-act=travel]').tap({trial:true})
       }else if(lake){
-        assert.equal(await at('#places button[data-row]').count(),17)
+        assert.equal(await at('#places button[data-row]').count(),18)
+        await visible('#places button[data-id=bay]')
         await tap('#find-open')
         await at('#find-query').fill("Qi'er")
         await at('#find-rows [data-row]').filter({hasText:'启尔桥'}).tap()
@@ -323,6 +384,15 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
         await at('#map-box [data-act=travel]').tap({trial:true})
       }
       await tap('[data-map-travel]')
+      await visible(world+' [data-world-tab=travel][aria-pressed=true]')
+      await key('ArrowRight')
+      await visible(world+' [data-world-tab=journal][aria-pressed=true]')
+      await key('ArrowLeft')
+      await visible(world+' [data-world-tab=travel][aria-pressed=true]')
+      await key('k')
+      await visible(studio)
+      await key('Escape')
+      await closed(studio)
       await visible(world+' [data-world-tab=travel][aria-pressed=true]')
       if(catalog.areas.length>1){
         await tap('[data-invite-open]')
@@ -384,10 +454,16 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await visible(board)
       await key('Escape')
       await closed(board)
-      if(area.id!=='yuquan'){
-        // A rotated phone must leave all riding actions reachable. A held
-        // boost or brake must be released before the next walk starts.
-        await key('b')
+      // A rotated phone must leave all riding actions reachable. A held
+      // boost or brake must be released before the next walk starts.
+      await key('b')
+      if(area.id==='yuquan'){
+        await tap('[data-borrow=bike]')
+        await visible('#drive .gauge')
+        await checkHeldRotation(page,true)
+        await tap('#actions [data-key=KeyF]')
+        await closed('#drive .gauge')
+      }else{
         await tap('[data-local-garage]')
         await visible('#fleetTab[aria-pressed=true]')
         await at('#fleet button[data-status=单车]').first().tap()
@@ -409,7 +485,7 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await page.setViewportSize({width:1024,height:600})
       await closed('.rotated')
       await key('h')
-      const guide=mountain?'#quality':passport?'#guideLanguage':'.guide .key-card >> nth=0'
+      const guide=mountain?'#guide-settings':passport?'#guideLanguage':'.guide .key-card >> nth=0'
       await visible(guide)
       const intro=at('.welcome:visible')
       await intro.waitFor()
@@ -446,10 +522,17 @@ export async function testInterface({browser,hosted,catalog,analytics,waitForEve
       await key('Escape')
       await visible(pause)
       await key('k')
-      await visible(world+' [data-world-tab=character][aria-pressed=true]')
-      await key('Escape')
+      await visible(studio+' [data-section=characters]')
       await closed(world)
+      await key('Escape')
+      await closed(studio)
+      await visible(pause)
+      await key('Escape')
       await closed(pause)
+      if(area.id==='yuquan'){
+        assert.ok(await page.evaluate(()=>window.campusAudio.some(audio=>audio.loop&&!audio.paused)),
+          '从角色页返回暂停再继续游戏后，玉泉环境声仍被挂起')
+      }
       assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('dialog:not([open])')),false,
         '关闭手册后焦点不能滞留在隐藏的按钮上')
       await key('Escape')

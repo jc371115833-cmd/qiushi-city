@@ -6,6 +6,7 @@ import { metres } from './model.js'
 import { localPoint } from './streets.js'
 import { lamps } from './light.js'
 import { places, number } from './places.js'
+import { poses } from './river.js'
 
 // The terrain solver works in survey units. The atlas, chevrons, camera
 // and shared direction card all measure the same path in metres.
@@ -36,7 +37,7 @@ export function navigation(route, arrived) {
 }
 
 const buildings = new Set(['clock', 'college', 'library', 'hall', 'zjui', 'zje', 'student', 'laitong', 'guantong'])
-const lake = new Set(['bridge', 'north', 'lakeside', 'south'])
+const lake = new Set(['bridge', 'north', 'lakeside', 'south', 'bay'])
 const topics = searchTopics(places)
 export const groups = ['全部', '灯影', '湖岸', '楼宇', '载具', ...topics.keys()]
 
@@ -55,7 +56,9 @@ export function directoryRows(book, racks) {
     const lamp = lamps.findIndex((light) => light.place === site.id)
     const entry = section === 'building'
     const kind = site.bike?.kind
-    const hint = kind ? (kind === 'board' ? '停放 · 上板后按空格起跳' : '停放 · 到车旁上车') : entry ? '楼前或院落 · 室外参观'
+    const album = site.id === 'bay' && Object.entries(poses).map(([id, name]) =>
+      (book.egrets?.includes(id) ? '✓ ' : '') + name).join(' · ')
+    const hint = album ? '观鸟 · ' + album : kind ? (kind === 'board' ? '停放 · 上板后按空格起跳' : '停放 · 到车旁上车') : entry ? '楼前或院落 · 室外参观'
       : lamp >= 0 ? lamps[lamp].name + (book.best[lamp] ? ' · 已点亮' : ' · 待点亮') : site.note
     return {
       site, section, index: site.index, name: site.name, at: position(site), hint,

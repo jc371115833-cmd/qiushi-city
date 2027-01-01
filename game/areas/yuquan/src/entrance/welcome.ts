@@ -2,14 +2,15 @@ import './welcome.css'
 import './studio.css'
 import {installWorkshop} from '../../../../ui/workshop/index'
 import {icon as sharedIcon} from '../../../../ui/icons'
-import {animeTemplate,guestTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
+import {animeTemplate,guestFiles,guestTemplate,hazumiTemplate,naturalTemplate} from '../../../../platform/identity'
 import {lastArea} from '../../../../gameplay/travel'
 import {readLocal} from '../../../../platform/storage'
 import {openProfile,hasWardrobe,type Profile} from '../../../../gameplay/profile'
 import {graphics,qualityLabels,setGraphics,type Graphics,skies,type Climate} from '../../../../platform/graphics'
 import {destinations,type Link} from './directory'
 import {icon} from './symbols'
-import {studio} from '../../../../ui/avatar/studio'
+import {openStudio,studio} from '../../../../ui/avatar/studio'
+import {outfitPreview} from '../../../../ui/portraitMenu'
 import {bindScopedKeys} from '../../../../platform/gameKeys'
 import {enterGameFullscreen,exitGameFullscreen} from '../../../../platform/gameScreen'
 import zhijiang from '../../../../assets/gallery/zhijiang.jpg'
@@ -52,8 +53,26 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   const returning=()=>hasWardrobe(shared.state)
   let status='',destroy:(()=>void)|undefined
   let mode=graphics(),selected=0
+  let studioBack:string|undefined
   let portraitMode=false
   const find=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!
+  let endPreview:(()=>void)|undefined
+  if(!offline)window.addEventListener('qiushi-try-outfit',event=>{
+    // An open editor owns its draft and handles the event itself.
+    if(endPreview||root.querySelector('#q-studio'))return
+    const preview=outfitPreview(event.detail.id)
+    if(!preview)return
+    shared.refresh()
+    endPreview=openStudio(root,shared,shared.state,shared.look,shared.face,result=>{
+      if(!endPreview)return
+      endPreview=undefined
+      if(!result)return event.detail.resume?.()
+      find('#q-profile span').textContent=shared.state.portrait?.name||'编辑角色'
+      const enter=root.querySelector<HTMLAnchorElement>('#q-enter')
+      if(enter)enter.hash='campuses'
+      if(result==='blocked')dialog('尚未写入存档','<p>形象已在本页生效，请检查浏览器的存储空间。</p>','知道了').showModal()
+    },false,preview,{allowLegacy:true})
+  },{signal})
   function header(left:string){
     return `<header class="q-header">${left}<div class="q-tools">
       ${offline?'':`<button type="button" data-workshop aria-label="求是创意工坊" title="求是创意工坊">${sharedIcon('parcel')}<span>创意工坊</span></button>`}
@@ -130,6 +149,12 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
   function preview(c:typeof cards[number]){
     root.className='q-landscape q-preview-area q-'+c.id
     const open=c.id==='yuquan'
+    // Yuquan and Zhijiang have their own entrance art. Reuse the directory
+    // photos for other web campuses without embedding a second offline copy.
+    if(!open&&c.id!=='zhijiang'&&photos[c.id]){
+      root.classList.add('q-preview-photo')
+      root.style.setProperty('--image',`url("${photos[c.id]}")`)
+    }
     const info=c.state==='offline'?'离线版只含玉泉校区。请在网页版的校区大厅查看开放情况。':'当前展示的是场景概念图。漫游地图和任务暂未开放。'
     root.innerHTML=header(previous('#campuses','选择校区'))+`<section class="q-area-copy">
       <div class="q-overline">${c.en} <i></i> CAMPUS</div>
@@ -172,16 +197,25 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
     return true
   }
   function route(){
+    const stop=endPreview
+    endPreview=undefined
+    stop?.()
     destroy?.();destroy=undefined
     const url=new URL(location.href)
     const student=url.searchParams.get('student')
-    const guest=student&&/^guest[0-8]$/.test(student)?Number(student.slice(5)):undefined
+    const slot=guestFiles.findIndex((id,i)=>student===id||student==='guest'+i)
+    const guest=slot>=0?slot:undefined
     const page=location.hash.slice(1)||(guest===undefined?'':'studio')
     if(!page||page.startsWith('play?')){location.reload();return}
     const which=cards.find(c=>'campuses/'+c.id===page)
+    root.style.removeProperty('--image')
+    // Cancel returns to the panel the player opened. Deep links have no
+    // previous lobby panel. Confirming a character always opens the directory.
+    if(page!=='studio')studioBack=which?'#campuses/'+which.id:page==='campuses'?'#campuses':'#home'
     if(page==='studio'){
       root.className='q-edit'
-      root.innerHTML=header(previous(returning()?'#campuses':'#home','返回')+'<span class="q-studio-label">求是之城</span><span id="q-model" role="status"></span>')+'<div id="q-studio-slot"></div>'
+      const back=studioBack??(returning()?'#campuses':'#home')
+      root.innerHTML=header(previous(back,'返回')+'<span class="q-studio-label">求是之城</span><span id="q-model" role="status"></span>')+'<div id="q-studio-slot"></div>'
       find('#q-profile').hidden=true
       find('#q-settings').hidden=true
       // A direct link previews a template once. Saving is still explicit,
@@ -200,15 +234,15 @@ export function welcome(play:(options:URLSearchParams,profile:Profile)=>void){
         history.replaceState(history.state,'',url)
       }
       const opened=shared.state
-      destroy=studio(find('#q-studio-slot'),opened,shared.face,p=>{
-        const result=shared.sculpt(p,undefined,opened)
+      destroy=studio(find('#q-studio-slot'),opened,shared.face,(p,look)=>{
+        const result=shared.sculpt(p,look,opened)
         if(result==='changed')return result
         status=result==='blocked'?'角色暂未保存。换校时会重试，也可在本页进入玉泉。':''
         location.hash='campuses'
         return result
       },shared.look,undefined,false,preview??(!returning()?animeTemplate(0):undefined))
       if(offline&&(guest!==undefined||shared.portrait?.guest!==undefined))find('#q-warning').textContent='整套角色仅在网页版提供，原存档会保留到你主动保存。'
-      else if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用这张脸，服装仍按校区保留。可在角色页选回旧穿搭。'
+      else if(shared.state.choice!=='shared')find('#q-warning').textContent='捏脸后各校使用同一张脸。未选新配色时沿用各校原搭配。'
       else if(shared.state.portrait&&!shared.state.portrait.anime&&!shared.state.portrait.natural)find('#q-warning').textContent='已保留旧角色，确认后才会保存修改。'
     }else if(page==='campuses')select()
     else if(which&&(which.id==='yuquan'||!which.href))preview(which)

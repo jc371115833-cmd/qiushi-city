@@ -38,12 +38,23 @@ interface Model { top: number, power: number, reverse: number, turn: number, gri
 export interface WheelState {
   vx: number, vz: number, speed: number, yaw: number, steer: number, lean: number, boost: number,
   grounded: boolean, braking: boolean, boosting: boolean, sliding: boolean
+  /** Bicycle crank speed in rad/s. Runtime animation only, independent of tyre rotation. */
+  cadence?: number
 }
 interface Controls { forward: number, x: number, fast: boolean, brake: boolean }
 
 export function stopWheels(p: WheelState) {
   p.vx = p.vz = p.speed = p.steer = p.lean = 0
+  if (p.cadence !== undefined) p.cadence = 0
   p.braking = p.boosting = p.sliding = false
+}
+
+// The freewheel lets the last fraction of a stroke settle in at most .15 s.
+// Limit sprint cadence to ~100 rpm. Braking or reversing holds the pedals.
+export function pedalCadence(previous: number, speed: number, gas: number, braking: boolean, dt: number) {
+  if (braking || speed <= 0 || gas < -.04) return 0
+  const target = gas > .04 ? min(10.5, speed * 1.28) : 0
+  return clamp(target, previous - 70 * dt, previous + 46 * dt)
 }
 
 // Map adapters supply the ground probe. Yuquan also has ramps, launch pads
@@ -186,5 +197,6 @@ export function driveWheels(
     p.vx=fx*v+rx*lateral;p.vz=fz*v+rz*lateral
   }
   p.speed=v
+  if(kind==='bike')p.cadence=pedalCadence(p.cadence??0,v,gas,p.braking||!p.grounded,dt)
   p.lean=ease(p.lean,p.steer*clamp(v*.071,-.6,1)*(slim?.31:board?.23:-.049),9,dt)
 }

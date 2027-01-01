@@ -56,19 +56,16 @@ html.q-landing:not(.failed) #load,html.q-landing #viewport{display:none!importan
 #welcome .q-portrait-setting{margin-left:1em;font-size:13px;display:none}
 #welcome .q-portrait-setting input{accent-color:var(--gold)}
 #welcome.q-zhijiang{--image:url('./zhijiang.webp')}
-#welcome.q-preview-area:is(.q-zhoushan,.q-xixi,.q-huajiachi){background:#102931}
-#welcome.q-preview-area.q-xixi{--image:url('./xixi.webp')}
-#welcome.q-preview-area.q-zhoushan{--image:url('./zhoushan.webp')}
-#welcome.q-preview-area.q-huajiachi{--image:url('./huajiachi.webp')}
-#welcome.q-preview-area:is(.q-zhoushan,.q-xixi,.q-huajiachi):after{background:linear-gradient(100deg,#051b21ed,transparent 130%)}
+#welcome.q-preview-photo{background:#102931}
+#welcome.q-preview-photo:after{background:linear-gradient(100deg,#051b21ed,transparent 130%)}
 #welcome.q-edit,#welcome.q-list{background:radial-gradient(90% 115% at 15% 0%,#e0eee5 0%,transparent 67%),linear-gradient(135deg,#fbfaf5,#edf1ea)}
 #welcome .q-directory{width:min(100% - 2 * var(--edge),1460px);margin:auto;flex-shrink:0;padding:20px 0 max(34px,env(safe-area-inset-bottom))}
 #welcome .q-directory .q-overline{color:var(--jade);font-size:15px}
 #welcome .q-directory h1{font-size:clamp(34px,3.55vw,61px);letter-spacing:.015em;line-height:1.15;margin:13px 0 30px}
 #welcome .q-open,#welcome .q-future{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.25vw,22px)}
 #welcome .q-open a{display:flex;align-items:flex-start;justify-content:space-between;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;background:var(--jade);width:100%;min-width:0;height:clamp(265px,min(46vh,31vw),540px);padding:clamp(17px,1.65vw,30px);border-radius:19px;color:#fff;box-shadow:0 6px 16px #0a37360c}
-#welcome .q-open a:after,#welcome .q-open img{content:'';position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .65s}
-#welcome .q-open a:after{z-index:-1;background:linear-gradient(0deg,#071f26f2 0,#071f2661 34%,transparent 60%,#071f2620 100%)}
+#welcome .q-open a:after,#welcome .q-open img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .65s}
+#welcome .q-open a:after{content:'';z-index:-1;background:linear-gradient(0deg,#071f26f2 0,#071f2661 34%,transparent 60%,#071f2620 100%)}
 #welcome .q-open a:first-child img{object-position:81% 50%}
 #welcome .q-open a:nth-child(3) img{object-position:24% 50%}
 #welcome .q-open b{font:800 19px QRace,sans-serif;background:#112d32ba;backdrop-filter:blur(9px);padding:6px 10px;border-radius:8px;letter-spacing:.04em}

@@ -1,22 +1,12 @@
-import * as T from 'three'
+import { foldedGlider } from '../../engine/scene/glider.js'
 import { icon } from '../icons'
 import { createBoost } from './boost.js'
+import { createPaperRally } from './paperRally.js'
 
 // One reusable, folded paper glider. Flight starts in camera space and then
 // follows a world-space arc independently of subsequent camera movement.
 export function paperGlider(scene, floor, passable = () => true) {
-  const geometry = new T.BufferGeometry()
-  const nose = [0, .04, -.54], keel = [0, -.09, .34]
-  const vertices = []
-  for (const side of [-1, 1]) {
-    const fold = [side * .064, .02, .32]
-    vertices.push(...nose, ...fold, side * .42, .085, .39, ...nose, ...keel, ...fold)
-  }
-  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geometry.computeVertexNormals()
-  const plane = new T.Mesh(geometry, new T.MeshLambertMaterial({ color: 0xfff3bd, side: T.DoubleSide }))
-  plane.name = '纸飞机'
-  plane.visible = false
+  const plane = foldedGlider()
   scene.add(plane)
   let t = 0, yaw = 0, vy = 0
   function launch(pos, angle) {
@@ -46,9 +36,21 @@ export function paperGlider(scene, floor, passable = () => true) {
 
 // Yuquan's Q already has charged throws, football and contextual minigames.
 // Share its desktop button, leaving the native touch arc and release logic intact.
-export function createFootKit({ scene, floor, spots, language = undefined, allowed, passable = (_point) => true, native = false }) {
+/**
+ * @param {{
+ *   scene: T.Scene, floor: (x: number, z: number, y: number) => number, spots?: number[][],
+ *   allowed: () => boolean, native?: boolean, free?: () => boolean,
+ *   passable?: (point: T.Vector3) => boolean,
+ *   invite?: () => import('../../gameplay/interaction').PaperPartner | undefined,
+ *   signal?: (cue: import('../../platform/signals').PaperSound) => void,
+ *   language?: { tr(zh: string, en: string): string, watch(render: () => void): void }
+ * }} options
+ */
+export function createFootKit(options) {
+  const { scene, floor, spots, language, allowed, passable, native = false, invite, signal, free = () => true } = options
   const boost = createBoost(scene, floor, spots, language, allowed)
   const glider = native ? null : paperGlider(scene, floor, passable)
+  const rally = invite && createPaperRally({ scene, invite, signal, reward: boost.reward, allowed: () => allowed() && free() })
   const button = document.createElement('button')
   button.id = 'paper'
   button.className = 'glass'
@@ -61,21 +63,25 @@ export function createFootKit({ scene, floor, spots, language = undefined, allow
   }
   if (language?.watch) language.watch(label)
   else label()
-  document.querySelector('#hud').append(button)
+  const tools = document.createElement('div')
+  tools.id = 'foot-kit'
+  tools.append(button, boost.button)
+  document.querySelector('#hud').append(tools)
   let origin, angle
   function launch() {
-    return !!origin && allowed() && !!glider?.launch(origin, angle)
+    return !!origin && allowed() && !!(rally?.tap() || glider?.launch(origin, angle))
   }
   if (native) button.dataset.key = 'KeyQ'
   else button.onclick = launch
   function update(dt, pos, yaw, walking, moving) {
     const available = walking && allowed()
     glider?.step(dt)
+    rally?.update(dt, pos, available && !glider?.flying)
     origin = available ? pos : undefined
     angle = yaw
     if (button.hidden === available && (!native || !button.classList.contains('held'))) button.hidden = !available
     if (button.disabled !== !!glider?.flying) button.disabled = !!glider?.flying
     return boost.update(dt, pos, available, moving)
   }
-  return { activate: boost.activate, launch, update }
+  return { activate: boost.activate, launch, update, intercept: rally?.intercept }
 }

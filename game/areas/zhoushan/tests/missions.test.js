@@ -317,16 +317,16 @@ test('两个点灯窗口选择较快的成绩，旧委托仍写入原键', () =>
   assert.equal(open().score, 220)
 })
 
-test('同一艘船完成委托时只记委托成绩，随后自由挑战才更新自由纪录', async t => {
+test('同一艘艇的委托、自由挑战与追光成绩分开，菜单暂停追光', async t => {
   const data = new Map(), elements = new Map()
   function find(selector) {
     if (!elements.has(selector)) elements.set(selector, {
-      querySelector: find, classList: { add() {}, remove() {} },
+      querySelector: find, classList: { add() {}, remove() {}, toggle() {} }, style: { setProperty() {} },
     })
     return elements.get(selector)
   }
   const globals = {
-    document: { querySelector: find, querySelectorAll: () => [] },
+    document: { querySelector: key => key === 'dialog[open]' ? null : find(key), querySelectorAll: () => [] },
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
   }
@@ -340,7 +340,9 @@ test('同一艘船完成委托时只记委托成绩，随后自由挑战才更�
   const boat = water.boats[0]
   const journal = openMissionJournal()
   journal.start('regatta')
+  water.bindActivities(() => {}, () => !!journal.run)
   assert(water.enter(boat))
+  assert(!water.startGlow())
   for (const assigned of [true, false]) {
     water.challenge()
     water.update(dt, 1, 0, assigned)
@@ -357,6 +359,27 @@ test('同一艘船完成委托时只记委托成绩，随后自由挑战才更�
     assert.equal(data.get('zhoushan.paddle.six.1'), assigned ? undefined : String(water.race.elapsed))
     assert.match(find('#waterHint').textContent, assigned ? /委托成绩/ : /自由计时最佳/)
   }
+  const time = data.get('zhoushan.paddle.six.1')
+  assert(water.startGlow())
+  water.drive(boat, 3, 1, 0, false)
+  find('#hud').inert = true
+  water.drive(boat, 28, 1, 0, true)
+  assert(water.route.elapsed < 3.01)
+  find('#hud').inert = false
+  water.drive(boat, 28, 1, 0, false)
+  water.update(dt, 31, 0, false)
+  assert(water.route.done)
+  assert.equal(find('#glowFinish').hidden, false)
+  assert.equal(data.get('zhoushan.glow.1'), String(water.route.score))
+  assert.equal(data.get('zhoushan.paddle.six.1'), time)
+  assert.equal(openMissionJournal().score, 100)
+  water.challenge()
+  assert.equal(water.route.next, 0)
+  assert.equal(find('#glowFinish').hidden, true)
+  water.challenge()
+  assert(!water.glowing)
+  assert(!water.timing)
+  assert.equal(water.race.next, -1)
 })
 
 test('旅行前重试未保存的点灯成绩，合并较快成绩且不重复发放积分', () => {

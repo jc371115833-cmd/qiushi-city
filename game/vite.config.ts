@@ -2,7 +2,8 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {defineConfig,normalizePath,type Plugin} from 'vite'
 import {gameDir,linksFor,notices,readAreas} from './tools/areas.mjs'
-import {devWorkshop} from './tools/workshop.mjs'
+import {createDevWorkshop,devWorkshop} from './tools/workshop.mjs'
+import {readLocalCast} from './tools/local-cast.mjs'
 import {version} from './package.json'
 
 type Catalog=ReturnType<typeof readAreas>
@@ -11,7 +12,8 @@ const read=(name:string)=>readFileSync(resolve(gameDir,name),'utf8')
 
 // The public URL and source path are distinct. Hand Vite the correct URL
 // before it computes preload, CSS, asset and dynamic import paths.
-function areaPages(catalog:Catalog):Plugin{
+function areaPages(catalog:Catalog,localMode:boolean):Plugin{
+  let local:ReturnType<typeof readLocalCast>,workshop=devWorkshop
   const byEntry=new Map(catalog.areas.map(area=>[normalizePath(resolve(gameDir,area.entry)),area]))
   const byUrl=new Map(catalog.areas.map(area=>['/'+area.entry,area]))
   function render(area:Area){
@@ -30,6 +32,18 @@ function areaPages(catalog:Catalog):Plugin{
   return {
     name:'campus-pages',
     enforce:'pre',
+    config(config){
+      if(!localMode||config.server?.host!=='127.0.0.1')return
+      local=readLocalCast()
+      if(!local)return
+      workshop=createDevWorkshop(gameDir,local.models)
+      return {server:{cors:false},define:{
+        'import.meta.env.QIUSHI_LOCAL_CAST':JSON.stringify(local.cards),
+        'import.meta.env.QIUSHI_NOTICE':JSON.stringify(notices(catalog)+'\n\n'+local.notice),
+        'import.meta.env.VITE_WORKSHOP_CDN':'""',
+        'import.meta.env.VITE_ANALYTICS':'"0"',
+      }}
+    },
     resolveId(id){return byEntry.has(normalizePath(id))?normalizePath(id):null},
     load(id){
       // Vite and the Node-based checks read the same file. The portable
@@ -47,6 +61,7 @@ function areaPages(catalog:Catalog):Plugin{
       return render(area)
     },
     configureServer(server){
+      if(local)server.middlewares.use(local.serve)
       server.middlewares.use(async(req,res,next)=>{
         try{
           const url=new URL(req.url??'/','http://localhost')
@@ -63,7 +78,7 @@ function areaPages(catalog:Catalog):Plugin{
           }
           const area=byUrl.get(path.endsWith('/')?path+'index.html':path)
           if(!area)return next()
-          const body=await server.transformIndexHtml('/'+area.entry,devWorkshop(render(area),area.entry),req.url)
+          const body=await server.transformIndexHtml('/'+area.entry,workshop(render(area),area.entry),req.url)
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'})
           res.end(body)
         }catch(error){next(error)}
@@ -82,7 +97,7 @@ function webChunk(id:string){
   if(/\/(ui|platform|gameplay)\/workshop\/[^/]+\.ts$/.test(id))return 'world'
   // The wardrobe, editor and gesture timing feed the shared menu and simulation.
   // Keep these out of the renderer chunk so neither chunk imports itself via the other.
-  if(/\/ui\/avatar\/(studio|expressions)\.ts$/.test(id)||
+  if(/\/ui\/avatar\/(studio|expressions|outfits|wardrobeDraft)\.ts$/.test(id)||
      /\/engine\/avatar\/(wardrobe\.js|gestures\.js|physique\.ts|selection\.ts)$/.test(id))return 'world'
   if(/\/engine\/avatar\/[^/]+$/.test(id))return 'character'
   if(/\/(engine|gameplay|ui|platform)\/[^/]+\.[jt]s$/.test(id)&&!id.includes('/areas/'))return 'world'
@@ -103,8 +118,19 @@ export default defineConfig(({mode,command,isPreview})=>{
   const input=Object.fromEntries(catalog.areas.map(a=>[a.id,resolve(gameDir,a.entry)]))
   return {
     root:gameDir,base:'./',appType:'mpa',publicDir:false,
-    plugins:[areaPages(catalog)],
-    server:{watch:{ignored:['**/.build-*','**/.build-*/**','**/dist/**','**/artifacts/**']}},
+    // Running the public browser tests must not invalidate an open local
+    // wardrobe's optimized imports (Vite 504 "Outdated Optimize Dep").
+    cacheDir:mode==='private-cast'?'node_modules/.vite-local-cast':'node_modules/.vite',
+    plugins:[areaPages(catalog,command==='serve'&&!isPreview&&mode==='private-cast')],
+    server:{
+      // Also keep local recordings and intermediate model files out of the
+      // HTTP file server. Watch exclusions alone don't stop direct requests.
+      fs:{deny:[
+        '.env','.env.*','*.{crt,pem}','**/.git/**','**/artifacts/**','**/reference/**','**/private-cast/**',
+        '**/{deepseek,chatgpt,claude}-{classic,short,chibi}.{glb,webp}',
+      ]},
+      watch:{ignored:['**/.build-*','**/.build-*/**','**/dist/**','**/artifacts/**']},
+    },
     define:{
       'import.meta.env.QIUSHI_VERSION':JSON.stringify(version),
       'import.meta.env.QIUSHI_NOTICE':JSON.stringify(notices(catalog)),

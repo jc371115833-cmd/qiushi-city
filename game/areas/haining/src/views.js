@@ -11,7 +11,7 @@ import { photoStops } from './navigation.js'
 
 const { clamp, damp } = T.MathUtils
 const stops = photoStops.map((point, i) => [...point, undefined,
-  places[i].id === 'clock' ? 0.519 : places[i].id === 'gate' ? 0.086 : -0.055])
+  places[i].id === 'clock' ? 0.519 : places[i].id === 'gate' ? 0.086 : places[i].id === 'bay' ? -0.172 : -0.055])
 const gateDistance = stopView(stops, 0, 1).distance
 const forecourt = places[0].z - southGate.inscriptionZ
 const bounds = aerialView({
@@ -76,12 +76,16 @@ export function campusCamera(scene, kit, ground, floor, walker) {
     const kick = gesture?.kind === 'kick' ? gesture : null
     const mode = portrait ? 0 : p.view
     const yaw = mode === 2 ? fly.yaw : rideYaw(p.yaw, !!bike && p.rear)
-    const pitch = mode === 2 ? fly.pitch : p.pitch
-    // Frame the five openings together on arrival. Recompute for rotation,
-    // and blend only the render camera so a wheel zoom remains the player's.
+    // Frame the full landmark on arrival and blend only the render camera
+    // so a wheel zoom or manual turn remains the player's.
+    let pitch = mode === 2 ? fly.pitch : p.pitch
     let distance = p.distance, angle = p.fov
-    if (!mode && !portrait && p.overview) {
-      const wide = T.MathUtils.smootherstep(p.overview, 0, 1)
+    const wide = !mode && !portrait ? T.MathUtils.smootherstep(p.overview, 0, 1) : 0
+    if (wide && p.overviewSite === 'hall') {
+      pitch += 0.16 * wide
+      distance = Math.min(12, distance + 5 * wide)
+      angle = T.MathUtils.lerp(p.fov, 76, wide)
+    } else if (wide) {
       // Step back further on 4:3 tablets. Allow space for the floating
       // radar and touch buttons outside the lamps on wider phones.
       const boom = T.MathUtils.lerp(12, 10.15, T.MathUtils.smoothstep(camera.aspect, 1.33, 1.6))

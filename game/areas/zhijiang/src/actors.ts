@@ -6,11 +6,11 @@ import {loadStudentModel} from '../../../engine/avatar/studentModel'
 import {createJumpPose} from '../../../engine/physics/jump.js'
 import {walkingBuild} from '../../../engine/avatar/physique'
 import {syncHazumi} from '../../../engine/avatar/hazumi'
-import {syncGuest} from '../../../engine/avatar/guests'
-import {visiblePortrait} from '../../../engine/avatar/selection'
-import {dress,prepareCampusPortraits} from '../../../engine/avatar/appearance.js'
+import {animateGuest} from '../../../engine/avatar/guests'
+import {bindPlayerOutfit,preparePlayerOutfit} from '../../../ui/session/outfit'
+import {dress,dressPlayer,prepareCampusHeads} from '../../../engine/avatar/appearance.js'
 import {createGesture} from '../../../engine/avatar/gestures.js'
-import {createGait,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
+import {createGait,firstPersonArms,firstPersonLimbs,footPlant,MODEL_SCALE,strideLength} from '../../../engine/avatar/walker.js'
 import {updatePortrait} from '../../../engine/avatar/faces.js'
 import type {Profile} from '../../../gameplay/profile'
 import {ground,dist,type Point} from './campus'
@@ -21,7 +21,9 @@ import type {Game} from './game'
 import {staff,reporter,type Desk} from './gazette'
 
 export async function actors(scene:T.Scene,g:Game,profile:Profile){
-  const [{create,animations}]=await Promise.all([loadStudentModel(),prepareCampusPortraits(profile.portrait)])
+  const [{create,animations}]=await Promise.all([
+    loadStudentModel(),prepareCampusHeads(profile.portrait),preparePlayerOutfit(profile.portrait),
+  ])
   function student(proportion=1){
     const root=create()
     root.scale.setScalar(MODEL_SCALE*proportion)
@@ -80,37 +82,35 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   function resetPose(){
     rig.reset();gesture.reset();left.restore();right.restore();leap.reset();build.restore()
   }
-  let sleeves:ReturnType<typeof firstPersonLimbs>|undefined,legs:typeof sleeves
+  const arms=firstPersonArms(model,scene)
+  let legs:ReturnType<typeof firstPersonLimbs>|undefined
   scene.add(model)
-  let signature=''
-  // A sculpt may change without changing the outfit or base face. Resolve
-  // the whole appearance on profile refresh, never in the animation loop.
-  function applyPortrait(){
-    const {look,face}=profile
-    const portrait=visiblePortrait(profile.portrait)
-    const next=JSON.stringify([look,face,portrait])
-    if(signature===next)return
+  const applyPortrait=bindPlayerOutfit(profile,(look,face,portrait)=>{
     resetPose()
-    dress(model,look,{face,portrait})
-    signature=next
-  }
-  applyPortrait()
+    dressPlayer(model,look,face,portrait)
+  })
+  await applyPortrait()
   const orient=(o:T.Object3D,p:Point,yaw:number)=>{
     const {x,z}=p
     const dy=ground(x+Math.sin(yaw)*.55,z-Math.cos(yaw)*.55)-ground(x-Math.sin(yaw)*.55,z+Math.cos(yaw)*.55)
     o.position.set(x,ground(x,z)+.01,z)
     o.rotation.set(-Math.atan2(dy,1.1),Math.PI-yaw,0,'YXZ')
   }
+  let previousRide=-1
   function animateCampus(dt:number){
-    const crank=g.rolled*1.28
     cycles.forEach(({root,update},i)=>{
       const bike=g.bikes[i]
-      if(g.riding!==i){orient(root,bike,bike.yaw);return}
+      if(g.riding!==i){
+        orient(root,bike,bike.yaw)
+        if(i===previousRide)update(bike.rolled/wheelRadius[bike.kind],0,bike.phase)
+        return
+      }
       orient(root,g,g.facing)
       root.position.y+=g.lift
       root.rotation.z=g.cycle.lean
-      update(g.rolled/wheelRadius[bike.kind],g.steer,crank)
+      update(g.rolled/wheelRadius[bike.kind],g.steer,bike.phase)
     })
+    previousRide=g.riding
     let n=0
     const pedestrian=(x:number,y:number,z:number,yaw:number,distance:number,phase?:number,
       action?:Response,fleeing=false)=>{
@@ -145,14 +145,12 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
   }
   function animate(dt:number,hide:boolean,firstPerson:boolean,cart?:T.Group,pilotYaw?:number){
     const {motion,running,phase}=gait.step(g.inVehicle||pilotYaw!==undefined?0:Math.abs(g.speed),dt)
-    const crank=g.rolled*1.28
     model.visible=!hide
     const action=g.interaction.action
     const riding=g.onBike&&Math.cos(g.facing-g.yaw)>.78
     const hands=firstPerson&&(!!action||riding),feet=hands&&(action?.kind==='kick'||g.rideKind==='board')
-    if(hands)sleeves??=firstPersonLimbs(model,scene,/^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
     if(feet)legs??=firstPersonLimbs(model,scene,/^(thigh|calf|foot|toe)/)
-    if(!hands)sleeves?.(false)
+    if(!hands)arms(false,undefined)
     if(!feet)legs?.(false)
     if(hide&&!hands)return
     resetPose()
@@ -177,7 +175,7 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
       model.position.copy(cart.position);model.quaternion.copy(cart.quaternion)
     }else if(g.onBike){
       const vehicle=cycles[g.riding].root
-      rig.apply(crank,g.steer,g.rideKind)
+      rig.apply(g.bikes[g.riding].phase,g.steer,g.rideKind)
       model.position.copy(vehicle.position);model.quaternion.copy(vehicle.quaternion)
     }else{
       leap.apply(g.lift,g.leap.tuck,compression)
@@ -187,11 +185,11 @@ export async function actors(scene:T.Scene,g:Game,profile:Profile){
         model.updateMatrixWorld(true)
         left.solve();right.solve()
       }
-      if(action)gesture.apply(action.kind,action.time,firstPerson)
+      if(action)gesture.apply(action.kind,action.time,firstPerson,!!action.posing)
     }
     syncHazumi(body)
-    syncGuest(model)
-    if(hands)sleeves?.(true)
+    animateGuest(model,dt,g.onBike ? {kind:g.bikes[g.riding].kind,phase:g.bikes[g.riding].phase,steer:g.steer} : undefined)
+    if(hands)arms(true,g.rideKind)
     if(feet)legs?.(true)
   }
   return {animate,animateCampus,applyPortrait,model,staffAt}

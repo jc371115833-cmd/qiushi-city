@@ -3,6 +3,7 @@ import campus from './osm.json' with { type: 'json' }
 import { inside } from './grounds.js'
 
 import { PIER } from './locations.js'
+import { createGlowRun, stepGlow, glowSeconds } from './glowRun.js'
 
 const shore = campus.water[0].points
 export const WATER = 0.072
@@ -172,6 +173,7 @@ export function crossed(g, x, z, p) {
 export function createPaddling() {
   const boats = createBoats()
   let current = null
+  let glow = null
   const race = { next: -1, elapsed: 0, started: false }
   const reset = (next = -1) => Object.assign(race, { next, elapsed: 0, started: false })
   function enter(boat) {
@@ -185,17 +187,27 @@ export function createPaddling() {
     if (current === boat) {
       moor(boat)
       reset()
+      glow = null
       current = null
     }
     return landing(boat)
   }
   function challenge() {
-    if (!current) return
+    if (!current || glow) return
     if (gates[race.next]) reset()
     else {
       moor(current)
       reset(0)
     }
+  }
+  function startGlow() {
+    if (!current || gates[race.next] || (glow && !glow.done)) return false
+    moor(current)
+    // Same starting line for all three boats, in front of the moorings.
+    current.position.set(PIER.x, WATER, 220.2)
+    reset()
+    glow = createGlowRun(current.position)
+    return true
   }
   function drive(boat, delta, v, u, brake) {
     if (boat !== current || !boat) return
@@ -203,9 +215,16 @@ export function createPaddling() {
       dt = delta / steps
     const p = boat.position
     for (let i = 0; i < steps; i++) {
+      if (glow?.done) break
       const x = p.x,
         z = p.z
-      advance(boat, dt, v, u, brake, boats)
+      const step = glow ? Math.min(dt, glowSeconds - glow.elapsed) : dt
+      advance(boat, step, v, u, brake, boats)
+      if (glow) {
+        stepGlow(glow, step, p, !brake && Math.abs(v) > 0)
+        if (glow.done) boat.speed = boat.steer = boat.effort = 0
+        continue
+      }
       const target = gates[race.next]
       if (!target) continue
       if (!race.started && (boat.distance > 0 || Math.abs(boat.steer) > 0.02)) race.started = true
@@ -222,6 +241,9 @@ export function createPaddling() {
     drive,
     race,
     challenge,
+    startGlow,
+    stopGlow() { glow = null },
+    get glow() { return glow },
     get current() {
       return current
     },

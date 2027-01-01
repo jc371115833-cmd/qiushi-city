@@ -35,11 +35,12 @@ async function run(touch){
   await start()
   if(!touch&&capture){
     for(let i=0;i<3;i++){
-      if(i){
-        await key('k');await page.getByRole('button',{name:'出生点',exact:true}).click()
-        await click('#looks [data-look="'+[1,6,3][i]+'"]');await click('#begin')
-        await releaseMouse(page)
-      }
+      await key('k')
+      await page.locator('#q-avatar[open] #q-progress[hidden]').waitFor({state:'attached'})
+      await click('#q-avatar [data-section=clothes]')
+      await click('#q-avatar [data-world-look="'+[1,6,3][i]+'"]')
+      await click('#q-save')
+      await page.locator('#q-avatar').waitFor({state:'detached'})
       await page.waitForTimeout(380)
       await photo('coat'+i)
     }

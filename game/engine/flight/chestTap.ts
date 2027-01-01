@@ -32,7 +32,10 @@ export class ChestTap {
     const opposite = point(guest?.left.arm ?? other)
     const forward = opposite.clone().sub(origin).cross(new Vector3(0, 1, 0)).normalize()
     const id = root.userData.appearance?.guest
-    const thickness = guest ? (id === 5 || id === 6 ? .205 : id >= 7 ? .185 : .148) : controls ? .16 : .142
+    // The illustrated jackets have their own shoulder-to-fastener depths.
+    // A workshop guest in the preview may not carry the profile index.
+    const thickness = guest?.illustrated ? (guest.mini ? .164 : .194)
+      : guest ? (id === 5 || id === 6 ? .205 : id >= 7 ? .185 : .148) : controls ? .16 : .142
     let chest = origin.clone().lerp(opposite, .5).addScaledVector(forward, thickness)
     chest.y -= .079
     const hinge = point(guest?.right.elbow ?? elbow)

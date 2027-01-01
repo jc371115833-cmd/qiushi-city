@@ -30,6 +30,7 @@ import {studyCourses,studyName} from './world/buildings/studyDesks'
 import {roomSeats,wingAt} from './world/buildings/studyWings'
 import {Climb,isClimb} from './activities/sports/cycling'
 import {Downhill,PAGE_TARGET,rollMap} from './activities/sports/downhill'
+import type {HillChallenge} from './activities/sports/downhillChallenge'
 import {guideposts,nearbyGuide} from './navigation/wayfinding'
 import {HighFive} from './activities/study/highFive'
 import {Meetup,meetingFriend} from './activities/study/meetup'
@@ -59,7 +60,7 @@ import {clamp,dist,abs,cos,sin,PI,max,min,hypot,heading,point,xy,move,wrap,vec,r
 import {underCherries} from './world/scenery/cherryBank'
 import {advanceHour} from '../../../engine/daylight'
 import {approachPitch,driveEntrances,PINS,PLACES,PHOTOS,SEALS,CATS,blossomShot} from './world/places'
-import {JOBS,JOB_TARGET,idleLines,jobFor,rides,type Job,type JobId} from './content'
+import {JOBS,JOB_TARGET,idleLines,jobFor,rides,boardHint,type Job,type JobId} from './content'
 import {type Journal,type Options,fresh,defaults} from './save'
 import {addOnce,badgeCount,achievements} from './progress'
 import {type Controls,type Event,type Sfx,type Ride,type Season,type Action,type SolidProp,spawnPlayer,neutral} from './state'
@@ -316,10 +317,13 @@ export class Game{
     }
     return changed
   }
-  begin(landing=0){
+  begin(landing=0,quickRide?:{challenge?:HillChallenge}){
     // A direct arrival must never announce the gate before its real stop.
     // As with map travel, the first simulation step records the visit.
     this.gateCheck=0
+    // A quick ride goes straight to the library. Save the introduction for
+    // the player's first ordinary arrival at the gate.
+    if(quickRide){this.start('downhill',quickRide.challenge);return}
     const stop=PLACES[landing]
     const arrived=landing>0&&stop&&this.travel(stop,stop.yaw,false,approachPitch[landing])
     if(!arrived){
@@ -344,12 +348,17 @@ export class Game{
     this.nav.setParking(this.crowd.parked,r)
     this.face(r.yaw);this.park.charge=0
     if(this.waypoint){this.marked='';this.updateRoute()}
-    addOnce(this.journal.rides,r.kind)
+    // Short rides can end before autosave. Capture the vehicle while it is
+    // still mounted so the shared profile and the local journal agree.
+    if(addOnce(this.journal.rides,r.kind))this.save()
     this.sfx('start',.69)
     if(announce){
       this.introTime=0
       const key=keyLabel('mount')
-      this.toast(rides[r.kind].name,r.kind==='fork'?(this.touch?'货叉对准纸箱 · 点叉起和抛出':'空格升降货叉 · Q 抛出纸箱 · '+key+' 下车'):this.touch?(r.kind==='board'?'上推摇杆滑行 · 点跳跃起跳':'上推摇杆加油 · 向下刹车或倒车'):r.kind==='board'?'空格起跳 · Shift 加速 · '+key+' 收板':'W 加速 · S 刹车或倒车 · '+key+' 下车','ok')
+      if(r.kind==='board')this.toast(...boardHint(this.touch),'ok')
+      else this.toast(rides[r.kind].name,r.kind==='fork'
+        ? this.touch?'货叉对准纸箱 · 点叉起和抛出':'空格升降货叉 · Q 抛出纸箱 · '+key+' 下车'
+        : this.touch?'上推摇杆加油 · 向下刹车或倒车':'W 加速 · S 刹车或倒车 · '+key+' 下车','ok')
     }
     if(this.active?.job.id==='cats')this.toast('到猫附近先下车',this.touch?'靠近后点摸猫按钮':'步行靠近后按 E 摸猫')
   }
@@ -565,7 +574,7 @@ export class Game{
       return
     }
     if(p.ride?.kind==='fork')this.fork.release(p)
-    if(a?.descent){this.start('downhill');return}
+    if(a?.descent){this.start('downhill',a.descent.challenge);return}
     if(a?.climb){
       if(this.resettle>0||a.countdown)return
       this.resettle=1.3
@@ -602,7 +611,7 @@ export class Game{
     if(p.ride)Object.assign(p.ride,spot,{yaw:angle,deck:undefined})
     this.toast('回到最近的道路','已扶正朝向')
   }
-  start(id:JobId){
+  start(id:JobId,challenge?:HillChallenge){
     if(this.stopRemaining){this.toast('请等待停车劝导结束');return false}
     const j=jobFor(id)
     if(this.isLocked(j)){this.toast('毕业展还差 '+(JOB_TARGET-this.progress)+' 枚签名','完成不同委托可以获得签名');return false}
@@ -617,7 +626,7 @@ export class Game{
     if(id==='meetup')this.active.meetup=new Meetup()
     if(id==='cargo'){this.active.cargo=new StackRun();this.face(yaw,.581)}
     if(isClimb(id))this.active.climb=new Climb(id,this.journal.bikeRuns[id])
-    if(j.id==='downhill'){this.active.descent=new Downhill();this.p.boost=0}
+    if(j.id==='downhill'){this.active.descent=new Downhill(challenge);this.p.boost=0}
     if(j.id==='escape')this.park.startCourse()
     if(j.id==='football')this.resetBall()
     if(j.id==='flight'){
@@ -662,7 +671,7 @@ export class Game{
     if(!a)return
     const {job,elapsed}=a
     const record=this.journal.jobs[job.id],first=!record
-    const b=a.descent,hill=b?{pages:b.count,peak:b.peak,chain:b.bestChain,missed:b.missed}:undefined
+    const b=a.descent,hill=b?{pages:b.count,peak:b.peak,chain:b.bestChain,missed:b.missed,challenge:b.challenge}:undefined
     const cargo=a.cargo?.score(elapsed)
     const climb=a.climb?.score(record?.best)
     const best=win&&(!record||(b&&b.count!==this.journal.hillPages?b.count>this.journal.hillPages:record.best>elapsed))
@@ -839,7 +848,7 @@ export class Game{
     if(this.nearCheck<=0){this.nearCheck=.22;this.nearby()}
     if(finished||a.remaining<=0){
       const won=finished&&b.count>=PAGE_TARGET
-      this.end(won,won?a.job.outro:finished?'还差 '+(PAGE_TARGET-b.count)+' 页。先瞄准金色讲义，松手就能回中。':'下课铃响了，再试一趟吧。')
+      this.end(won,won?a.job.outro:finished?'离过关还差 '+(PAGE_TARGET-b.count)+' 页。先瞄准金色讲义，松手就能回中。':'下课铃响了，再试一趟吧。')
     }
   }
   private updateRoute(){

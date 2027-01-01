@@ -14,7 +14,7 @@ export const islandMap = {
     '南门广场': '正门 校门',
     '启真塔': '灯塔 登塔 山顶',
     '地下停车场': 'B1 地库 车库',
-    '皮划艇码头': '划艇 湖上训练 水上赛道',
+    '皮划艇码头': '划艇 湖上训练 水上赛道 蓝眼泪 追光',
     '大学精神石': '竺可桢',
     '知味馆': '食堂 餐厅',
     '校医院': '医务楼',
@@ -76,7 +76,7 @@ export const islandMap = {
           g.fillRect(114 + 3 * i, z - 2, 2.4, 4)
         }
     }
-    if (course && course.gates[course.next]) {
+    if (course && !course.done && course.gates[course.next]) {
       path(
         course.gates.map((g) => [g.x, g.z]),
         '#d9f5f6',
@@ -93,7 +93,7 @@ export const islandMap = {
   },
   location({ x, z, under, course }) {
     if (under) return 'B1 · 地下停车场'
-    if (course) return '湖上训练'
+    if (course) return course.glow ? '蓝眼泪 · 追光' : '湖上训练'
     if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4) return zhihaiDoor.name
     if (Math.hypot(x - STONE.x, z - STONE.z) < 10) return innerWidth < 650 ? STONE.name : '竺可桢 · ' + STONE.name
     if (Math.abs(x + 4) < 32 && z > 110 && z < 263) return '校园中轴'

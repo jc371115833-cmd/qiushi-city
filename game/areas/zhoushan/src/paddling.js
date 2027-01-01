@@ -143,6 +143,18 @@ function buoyancyVest() {
   return finish()
 }
 
+// Raise the shorter paddler inside the cockpit. The blades still meet the
+// original water samples, including during a reverse stroke.
+function boosterSeat() {
+  const { add, finish } = assembly('皮划艇增高垫', 0.81)
+  add(new T.CylinderGeometry(.17, .166, .177, 24).scale(1, 1, 1.1).translate(0, .221, .148), navy)
+  add(new T.CylinderGeometry(.171, .171, .012, 24).scale(1, 1, 1.1).translate(0, .283, .148), blaze)
+  for (const sign of [-1, 1]) {
+    add(new T.BoxGeometry(.124, .052, .19).translate(sign * .105, .084, .49), binding)
+  }
+  return finish()
+}
+
 export function createPaddler(root, scene) {
   const { bones, bag, start, reset: restore, torso, reach, aim, grasp } = createRiderRig(root)
   const paddle = doublePaddle(),
@@ -159,10 +171,12 @@ export function createPaddler(root, scene) {
     hint = new T.Vector3()
   const basis = new T.Matrix4()
   const chest = bones.get('chest')
+  let seat
 
   function reset() {
     restore()
     vest.visible = paddle.visible = false
+    if (seat) seat.visible = false
   }
   reset()
 
@@ -199,13 +213,23 @@ export function createPaddler(root, scene) {
     grasp(s, suffix)
   }
 
-  function apply(boat, firstPerson) {
+  function apply(boat, firstPerson, mini = false) {
     const { phase, steer } = boat
     const effort = amplitude(boat.effort)
     const twist = -0.51 * cos(phase) * effort
     const lean = -0.115 * sin(phase) * effort + 0.075 * steer
     const pitch = 0.105 + 0.052 * effort + 0.025 * effort * cos(phase * 2)
-    start(0, 0.248, 0)
+    if (mini && !seat) {
+      seat = boosterSeat()
+      scene.add(seat)
+    }
+    if (seat) {
+      seat.visible = mini
+      seat.position.copy(root.position)
+      seat.quaternion.copy(root.quaternion)
+    }
+    if (mini) start(0, .392, .157)
+    else start(0, 0.248, 0)
     if (bag) bag.visible = false
     torso('hips', 0.16, 0.092 * twist, 0)
     torso('spine', pitch, 0.38 * twist, lean * 0.32)
@@ -236,5 +260,17 @@ export function createPaddler(root, scene) {
       chest.matrixWorld.decompose(vest.position, vest.quaternion, vest.scale)
     }
   }
-  return { apply, reset }
+  function fitGuest({ left, right, mini }) {
+    const grip = mini ? .19 : .27
+    left.reach(1, paddle.localToWorld(goal.set(grip, 0, 0)), left.palm)
+    right.reach(1, paddle.localToWorld(goal.set(-grip, 0, 0)), right.palm)
+    if (mini) {
+      left.plant(1, root.localToWorld(goal.set(.102, .225, .573)), left.sole)
+      right.plant(1, root.localToWorld(goal.set(-.102, .225, .573)), right.sole)
+    }
+    vest.scale.setScalar(mini ? .7 : .91)
+    left.arm.getWorldPosition(vest.position).lerp(right.arm.getWorldPosition(goal), .5)
+    vest.position.add(goal.set(0, -.138 * vest.scale.y, 0).applyQuaternion(vest.quaternion))
+  }
+  return { apply, reset, fitGuest }
 }

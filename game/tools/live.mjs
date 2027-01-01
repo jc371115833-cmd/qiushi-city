@@ -15,9 +15,10 @@ export const startBrowser=()=>{
 
 // A self-contained Vite instance prevents a local dev server (or another
 // checkout on its port) from affecting the test. Always release both handles.
-export async function startSession(id){
+export async function startSession(id,{localCast=false}={}){
   const area=byId(readAreas(),id)
-  const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false,watch:null},logLevel:'error'})
+  const server=await createServer({mode:localCast?'private-cast':'development',
+    server:{host:'127.0.0.1',port:0,hmr:false,watch:null},logLevel:'error'})
   try{
     await server.listen()
     const base=server.resolvedUrls.local[0]

@@ -4,15 +4,16 @@ import test,{type TestContext} from 'node:test'
 import {Mesh,PerspectiveCamera,PointLight,Scene,SkinnedMesh,Texture,TextureLoader,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {openProfile,usesDuo} from '../gameplay/profile'
-import {animeTemplate,naturalTemplate,hazumiTemplate,guestTemplate,guestIndex,guestNames,guestFiles,template,decodeProfile} from '../platform/identity'
+import {animeTemplate,naturalTemplate,hazumiTemplate,guestTemplate,guestIndex,guestNames,guestFiles,classicGuestFiles,template,decodeProfile} from '../platform/identity'
 import {editPortrait} from '../platform/faceFit'
-import {guestStudents,portraitOptions,requestCharacter} from '../ui/portraitMenu'
+import {guestGroups,guestStudents,naturalStudents,students,requestCharacter,outfitPreview,portraitImage} from '../ui/portraitMenu'
 import {publishModules} from '../platform/workshop/access'
 import {visiblePortrait,characterModule} from '../engine/avatar/selection'
 import {prepareHazumi} from '../engine/avatar/hazumi'
 import {loadPortraits} from '../engine/avatar/faces.js'
 import {PlayerVisual} from '../areas/yuquan/src/art/people/playerVisual'
-import {dress,prepareCampusPortraits} from '../engine/avatar/appearance.js'
+import {dress,dressPlayer,prepareCampusHeads} from '../engine/avatar/appearance.js'
+import {preparePlayerOutfit} from '../ui/session/outfit'
 import {guestRigOf,prepareGuest} from '../engine/avatar/guests'
 import {createWalker} from '../engine/avatar/walker.js'
 import {createChaseCamera} from '../engine/camera/chase.js'
@@ -25,11 +26,30 @@ function storage(){
   })
 }
 
-test('九个整模在七校共享，同性别的不同造型不会相互覆盖',()=>{
+test('角色分组不改存档下标，学姐与迷你搭档沿用女性底模但彼此独立',()=>{
+  assert.deepEqual(classicGuestFiles,['student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2'])
+  assert.deepEqual(guestFiles,[...classicGuestFiles,'deepseek','deepseek-mini','chatgpt','chatgpt-mini','claude','claude-mini'])
+  assert.deepEqual(guestGroups.map(group=>group.items.map(item=>item.guest)),[
+    [9,11,13],[10,12,14],[0,1,2,3,4,5,6,7,8],
+  ])
+  for(const item of guestStudents.slice(9)){
+    assert.equal(item.base,2)
+    assert.ok(item.theme&&item.en)
+    const picked=outfitPreview(item.module)!
+    assert.equal(characterModule(picked),item.module)
+    assert.equal(picked.guest,item.guest)
+    assert.equal(portraitImage(3,2,picked),item.image)
+  }
+  assert.equal(outfitPreview('lingxiao'),undefined)
+  assert.equal(portraitImage(3,2,{...guestTemplate(7),guest:999}),naturalStudents[1].image)
+})
+
+test('整套角色在七校共享，同性别的不同造型不会相互覆盖',()=>{
   const options=guestStudents
   const open=storage()
   assert.deepEqual(options.map(p=>p.name),guestNames)
-  assert.equal(new Set(guestFiles).size,9)
+  assert.deepEqual(options.map(p=>p.module),guestFiles)
+  assert.equal(new Set(guestFiles).size,15)
   for(const [i,item] of options.entries()){
     const draft={...guestTemplate(i),name:'新同学'}
     assert.equal(item.base,draft.base)
@@ -39,7 +59,7 @@ test('九个整模在七校共享，同性别的不同造型不会相互覆盖',
       assert.deepEqual(state.portrait,draft)
       assert.equal(guestIndex(state.portrait),i)
     }
-    for(const guest of [-1,.5,9,null,'0',draft.base===2?2:0]){
+    for(const guest of [-1,.5,guestFiles.length,null,'0',draft.base===2?2:0]){
       assert.equal(decodeProfile(JSON.stringify({...draft,guest}))?.guest,undefined)
     }
   }
@@ -48,9 +68,9 @@ test('九个整模在七校共享，同性别的不同造型不会相互覆盖',
 })
 
 test('林川和苏禾保留原始编号，日常、原画及旧写实存档保持独立',()=>{
-  const options=portraitOptions(true,false,true)
+  const options=naturalStudents
   assert.deepEqual(options.map(p=>[p.name,p.base]),[['林川',0],['苏禾',2]])
-  assert.deepEqual(portraitOptions(true).map(p=>p.name),['明远','书宁'])
+  assert.deepEqual(students.map(p=>p.name),['明远','书宁'])
   const decode=(value:unknown)=>decodeProfile(JSON.stringify(value))
   for(const id of [0,1]){
     const saved=naturalTemplate(id)
@@ -129,6 +149,7 @@ test('玉泉首次进入保留完整经典人像，切换日常才取备用脸�
   const visual=new PlayerVisual()
   const count=(file:string)=>requests.filter(p=>p==='character/'+file).length
   await visual.prepare(true,'selected')
+  await prepareCampusHeads(null)
   const classic=visual.create()
   assert.ok(classic.root.getObjectByName('Skin'))
   classic.dispose()
@@ -137,6 +158,11 @@ test('玉泉首次进入保留完整经典人像，切换日常才取备用脸�
   await loadPortraits(false,'study')
   assert.equal(count('portrait-atlas.png'),0)
   visual.select(3,2,naturalTemplate(1))
+  // A portrait selected in another tab bypasses the editor's preloading.
+  const walker=createWalker(new Scene(),undefined)
+  await walker.ready
+  dressPlayer(walker.root,3,2,naturalTemplate(1))
+  assert.equal(count('portrait-atlas.png'),1)
   const stale=visual.prepare(true,'selected')
   const pending=visual.create()
   assert.ok(!(pending.root.getObjectByName('Skin') as Mesh).geometry.attributes.studyUv)
@@ -144,6 +170,7 @@ test('玉泉首次进入保留完整经典人像，切换日常才取备用脸�
   visual.select(3,0,null)
   const revision=visual.revision
   await Promise.all([stale,visual.prepare(true,'selected')])
+  assert.ok((walker.root.getObjectByName('Skin') as Mesh).geometry.attributes.studyUv,'延迟贴图到达后要重新贴合')
   assert.equal(visual.revision,revision+1,'迟到的人像不应让当前角色再重建一次')
   visual.select(3,2,naturalTemplate(1))
   await visual.prepare(true,'selected')
@@ -162,7 +189,10 @@ test('同一整模独立驱动漫游与玉泉，骑行、换回日常和迟到�
   const walker=createWalker(new Scene(),undefined)
   const visual=new PlayerVisual()
   visual.select(3,portrait.base,portrait)
-  await Promise.all([walker.ready,prepareCampusPortraits(portrait),visual.prepare(true)])
+  const preparing=visual.prepare(true)
+  assert.ok(visual.waitingForOutfit)
+  await Promise.all([walker.ready,prepareCampusHeads(portrait),preparePlayerOutfit(portrait),preparing])
+  assert.equal(visual.waitingForOutfit,false)
   const actor=visual.create()
   t.after(()=>actor.dispose())
   const wear=(p:typeof portrait)=>dress(walker.root,3,{face:p.base,portrait:p})
@@ -386,4 +416,50 @@ test('未安装角色不下载或改档，启用、禁用、卸载后保留七�
   enable(id)
   assert.equal(await prepareGuest(0),true)
   assert.equal(loader.mock.callCount(),2)
+})
+
+test('玉泉六套插画外观手持物跟随实际手掌，换骑和离开用餐时无残留',async t=>{
+  loadAssets(t)
+  const visual=new PlayerVisual()
+  await visual.prepare(true)
+  for(const index of [9,10,11,12,13,14]){
+    const portrait=guestTemplate(index)
+    visual.select(3,portrait.base,portrait)
+    assert.ok(await prepareGuest(index))
+    const hero=visual.create(),rig=guestRigOf(hero.root)
+    assert.ok(rig?.illustrated)
+    hero.root.position.set(-35,8,441)
+    hero.root.rotation.y=1.52
+    const hand=(side:typeof rig.left)=>side.hand.localToWorld(side.palm!.clone())
+    const prop=(name:string)=>hero.body.getObjectByName(name)!
+    const at=(name:string)=>prop(name).getWorldPosition(new Vector3())
+    let time=0
+    for(const id of [0,3,7,9,12,13]){
+      const single=id===0||id===7||id===9
+      for(const mode of ['idle','walk','run'] as const){
+        hero.pose(mode,time+=.23,.8,undefined,single,id)
+        const target=hand(rig.right)
+        if(single){
+          assert.ok(prop('雨伞').visible)
+          assert.ok(at('雨伞').distanceTo(hand(rig.left))<.002)
+        }else{
+          assert.ok(!prop('雨伞').visible)
+          target.lerp(hand(rig.left),.5)
+        }
+        const gap=target.distanceTo(at(id===13?'餐盘':'手持物'))
+        assert.ok(gap<.053,guestFiles[index]+' '+mode+' '+id+' gap '+gap)
+      }
+    }
+    hero.pose('dine',time+=.23)
+    assert.ok(at('筷子').distanceTo(hand(rig.right))<.002)
+    hero.pose('ride',time+=.23,1,{pedalAngle:1.2,barAngle:.21})
+    assert.equal(prop('手持物'),undefined)
+    assert.equal(prop('餐盘'),undefined)
+    assert.equal(prop('筷子').visible,false)
+    assert.equal(prop('雨伞').visible,false)
+    assert.equal(!!hero.root.getObjectByName('CampusGuestFootrests'),rig.mini)
+    hero.stride!(1.4,.05)
+    assert.equal(hero.root.getObjectByName('CampusGuestFootrests'),undefined)
+    hero.dispose()
+  }
 })

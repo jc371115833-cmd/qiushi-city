@@ -52,6 +52,7 @@ export const icons:Record<string,string>={
   target:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
   music:'<path d="M9 17V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/>',
+  share:'<path d="M9 6l3-3 3 3m-3-3v12M7 9H4v12h16V9h-3"/>',
   lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/>',
   wardrobe:'<path d="m2 6 6-3q4 6 8 0l6 3-2 6-3-1v10H7V11l-3 1z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',

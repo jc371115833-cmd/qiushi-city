@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { makePersonal } from '../../engine/vehicles/personal.ts'
-import { wheelRadius } from '../../engine/vehicles/cycleFit.ts'
+import { ridingBank, wheelRadius } from '../../engine/vehicles/cycleFit.ts'
 import { personalKind, personalName } from '../../engine/physics/wheels.ts'
 import { clearPath } from './encounters.js'
 import { driving } from './traffic.js'
@@ -8,10 +8,10 @@ import { createBikeImpacts } from '../../engine/vehicles/bikeImpact.js'
 
 const PI = Math.PI
 
-// The wheel contact line is the model origin. Roll about the frame's
-// centre instead, keeping its horizontal footprint on the collision body.
+// Only falling bikes pivot about the frame centre. A ridden bike leans
+// around the tyre contact line, without translating the collision body.
 function pose(group, bike) {
-  group.rotation.set(0, bike.body.rot, bike.roll, 'YXZ')
+  group.rotation.set(0, bike.body.rot, bike.roll || ridingBank(bike), 'YXZ')
   group.position.copy(bike.position)
   group.position.y += bike.lift
   const shift = 0.58 * Math.sin(bike.roll)

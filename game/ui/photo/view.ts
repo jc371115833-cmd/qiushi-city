@@ -1,6 +1,6 @@
 import {lensMm} from '../../engine/camera/lens'
 import {icon} from '../icons'
-import {takePicture,type Exposure} from './card'
+import {shareableCard,takePicture,type Exposure} from './card'
 import './photo.css'
 
 const tool=(action:string,label:string,symbol:string)=>
@@ -68,10 +68,19 @@ export class PhotoView {
   }
   avatar(hidden:boolean,available=true){
     this.person.hidden=!available
+    this.person.dataset.act='avatar'
     this.person.setAttribute('aria-pressed',String(hidden))
     this.person.title=hidden?this.tr('显示人物','Show character'):this.tr('隐藏人物','Hide character')
     this.person.setAttribute('aria-label',this.person.title)
     this.person.innerHTML=icon(hidden?'eye':'person')
+  }
+  recenter(){
+    this.person.hidden=false
+    this.person.dataset.act='recenter'
+    this.person.removeAttribute('aria-pressed')
+    this.person.title=this.tr('重新对准主体','Recenter subject')
+    this.person.setAttribute('aria-label',this.person.title)
+    this.person.innerHTML=icon('target')
   }
   frame(label:string,recognized:boolean,fov:number,aspect:number){
     const lens=(fov<19.999?this.tr('长焦  ','Tele  '):'')+Math.round(lensMm(fov,aspect))+' mm'
@@ -92,10 +101,12 @@ export class PhotoView {
     // Mission rewards are only committed once the pixels are safely copied.
     const retake=commit?.()??true
     this.camera.hidden=true
+    const share=shareableCard(shot,this.picture.preview)
     this.review.innerHTML=`<div class="photo-print">
       <img><div class="shot-info">${icon('camera',18)}</div>
       <div class="photo-actions">
         ${action('savePicture',this.tr('保存明信片','Postcard'),'download')}
+        ${share?`<button type="button" data-share-card>${icon('share',18)}${this.tr('分享','Share')}</button>`:''}
         ${action('saveClean',this.tr('原图','Original'),'download')}
         ${retake?action('retake',this.tr('重拍','Retake'),'retry'):''}
         ${action('photoBack',this.tr('返回校园','Back'),'check')}
@@ -105,6 +116,16 @@ export class PhotoView {
     image.alt=shot.campus+this.tr('校园纪念照 · ',' postcard · ')+shot.name
     image.src=this.picture.preview
     this.review.querySelector('.shot-info')!.append(caption)
+    const button=this.review.querySelector<HTMLButtonElement>('[data-share-card]')
+    if(button&&share)button.onclick=async()=>{
+      if(button.disabled||!button.isConnected)return
+      button.disabled=true
+      try{await share()}catch(error){
+        if(button.isConnected&&!(error instanceof Error&&error.name==='AbortError')){
+          this.notify(this.tr('无法分享，请先保存明信片','Sharing unavailable. Save the postcard instead.'))
+        }
+      }finally{button.disabled=false}
+    }
     this.review.hidden=false
   }
   save(postcard:boolean){

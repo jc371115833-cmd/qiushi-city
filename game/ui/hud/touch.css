@@ -2,7 +2,7 @@
    Floating-stick input replaces left/top only, in logical pixels. */
 #touch { display: none }
 .touch #touch { display: block }
-.touch .map-key, .touch #tips, .touch #hud kbd { display: none }
+.touch .map-key, .touch #hud kbd { display: none }
 .hud-stick {
   position: absolute;
   bottom: calc(var(--safe-b) + 10px);

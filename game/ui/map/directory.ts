@@ -1,4 +1,4 @@
-import {gameKey} from '../../platform/gameKeys'
+import {composingText,gameKey} from '../../platform/gameKeys'
 import {icon} from '../icons'
 import type {Position} from './projection'
 
@@ -126,7 +126,7 @@ export class MapDirectory{
       this.refresh()
     })
     this.input.addEventListener('keydown',e=>{
-      if(e.isComposing||e.keyCode===229)return
+      if(composingText(e))return
       if(e.key==='Enter'){
         e.preventDefault()
         if(this.results.length)this.choose(this.results[this.at])
@@ -138,7 +138,7 @@ export class MapDirectory{
       }
     })
     window.addEventListener('keydown',e=>{
-      if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||
+      if(e.defaultPrevented||composingText(e)||e.altKey||e.ctrlKey||e.metaKey||
         this.atlas.hidden||this.atlas instanceof HTMLDialogElement&&!this.atlas.open)return
       if(e.key==='Escape'&&(this.visible||e.target===this.entry)){
         e.preventDefault();e.stopImmediatePropagation()
@@ -157,7 +157,7 @@ export class MapDirectory{
     },true)
     this.entry.oninput=()=>this.drawList()
     if(source.matchesEntry)this.entry.onkeydown=e=>{
-      if(e.isComposing||e.keyCode===229||e.key!=='Enter')return
+      if(composingText(e)||e.key!=='Enter')return
       e.preventDefault()
       byId('entryList').querySelector<HTMLButtonElement>('button')?.focus()
     }

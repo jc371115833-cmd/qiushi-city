@@ -34,7 +34,7 @@ export function campusInteraction(g:Game,onStrike:()=>void){
     people:()=>actors.filter(({peer})=>(!peer.npc||!g.active)&&dist(peer,g.p)<6.3),
     clear:(a,b)=>traceSight(g.world,{...a,y:a.y+1.1},{...b,y:b.y+1.1})>=dist(a,b)-.01,
     onStrike,
-    react:({peer:n},kind,from)=>{
+    react:({peer:n},kind,from,returningPaper)=>{
       n.angle=heading(n,from)
       n.moving=false
       n.talk=n.panic=0
@@ -45,6 +45,7 @@ export function campusInteraction(g:Game,onStrike:()=>void){
         previous=y
         return true
       })
+      if(returningPaper)return
       g.send({type:'bubble',x:n.x,y:2.16,z:n.z,text:kind==='wave'?'嗨，同学！':kind==='hit'?'哎哟！':'这招体育课教过吗？'})
       g.sfx(kind==='wave'?'pop':kind==='hit'?'clap':'kick',.63)
     },

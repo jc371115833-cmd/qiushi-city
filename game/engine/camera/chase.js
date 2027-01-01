@@ -2,6 +2,8 @@ import * as T from 'three'
 import { solidAt } from '../physics/levels.js'
 import { grandTourers } from '../vehicles/drivetrain.js'
 import { riderEyes } from './views.ts'
+import { portraitFov } from './lens.ts'
+import { ridingBank } from '../vehicles/cycleFit.ts'
 
 // First-person, portrait, drone and chase views use the same colliders as walking.
 // A campus may supply a sloped floor, an enclosed deck or a low ceiling.
@@ -9,6 +11,7 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
   const driverEye = new T.Vector3()
   const vertical = new T.Vector3(0, 1, 0)
   const focus = new T.Vector3()
+  let portraitHeight = 0
   // Shorten the camera boom before a wall, gatepost or slope hides the player.
   function boomLength(pos, room, distance, tight, sz, co, tilt) {
     const dx = -sz * Math.cos(tilt),
@@ -51,6 +54,7 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
     pos, yaw, pitch, bodyAngle, mode, room, deck, basement, tight, vehicle, cramped,
     distance, fly, drone, selfie, kick, leap, s, c,
   }) {
+    portraitHeight = 0
     const slope = vehicle && mode !== 2 ? (landscape.grade?.(pos.x, pos.z) ?? 0) * -Math.cos(yaw) : 0
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
@@ -69,8 +73,20 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
         if (vehicle.bike) {
           const seat = riderEyes[vehicle.kind] ?? riderEyes.bike
           if (rear) driverEye.set(0, Math.max(1.47, seat.y), -.47 * seat.length)
-          else driverEye.set(seat.x, seat.y, seat.z)
+          else {
+            // The seated walker reaches forward over the bars. Keep the eye
+            // ahead of the shoulder seam without losing sight of the grips.
+            const reach = vehicle.kind === 'bike' ? .135 : vehicle.kind === 'scooter' ? .11 : 0
+            driverEye.set(seat.x, seat.y, seat.z + reach)
+          }
           driverEye.y += .072
+          // Stay between the shoulders without rolling the horizon or bobbing.
+          // Keep the eye inside the collision footprint even at full steering.
+          const lean = ridingBank(vehicle)
+          if (lean) {
+            const limit = Math.max(0, (vehicle.body?.w ?? .74) / 2 - .08)
+            driverEye.x -= T.MathUtils.clamp(driverEye.y * Math.sin(lean), -limit, limit)
+          }
         } else if (rear) {
           driverEye.set(0, Math.max(1.47, vehicle.model.h), -.47 * vehicle.model.d)
         } else driverEye.fromArray(grandTourers[vehicle.type].eye)
@@ -94,9 +110,7 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
         camera.position.set(pos.x, pos.y + 1.62, pos.z)
         return false
       } else {
-        const height = Math.max(selfie.height, 0.34 / camera.aspect)
-        camera.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * len)))
-        camera.updateProjectionMatrix()
+        portraitHeight = selfie.height
         camera.position.set(
           -Math.sin(angle) * len * Math.cos(tilt),
           -len * Math.sin(tilt),
@@ -156,6 +170,12 @@ export function createChaseCamera(camera, walls, surfaceHeight, landscape) {
   }
 
   function portrait(head, fill, evening, guest) {
+    // The rig is known after the walker's pose is sampled. The larger head
+    // needs more room above the eyes; keep the player's own zoom untouched.
+    if (portraitHeight) {
+      camera.fov = portraitFov(camera.position.length(), camera.aspect, guest, portraitHeight)
+      camera.updateProjectionMatrix()
+    }
     if (guest) guest.faceCenter(focus)
     else {
       head.getWorldPosition(focus)

@@ -1,4 +1,5 @@
 import {studentMeasurements} from './studentMeasurements'
+import {localCast} from './workshop/localCast'
 
 /** Read-only import from the original character editor. New edits go through openProfile. */
 export const profileKey='qiushi.avatar.v1'
@@ -96,12 +97,22 @@ export function naturalTemplate(index:number):Profile{
 }
 // These IDs are persisted separately from the two hidden motion drivers.
 // Append future outfits, never renumber the existing selections.
-export const guestNames=['短发学生·针织衫','短发学生·百褶裙','高个学生','商务男 01','商务男 02','消防女 03','消防男 01','军人女 01','军人女 02'] as const
-export const guestFiles=['student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2'] as const
+const defaultGuestNames=[
+  '短发学生·针织衫','短发学生·百褶裙','高个学生','商务男 01','商务男 02','消防女 03','消防男 01','军人女 01','军人女 02',
+  '沧澜','沧澜 Q版','青梧','青梧 Q版','栖霞','栖霞 Q版',
+] as const
+// A pack is an explicit list of downloads. New characters never silently
+// increase its size or join its enable/cancel operations.
+export const classicGuestFiles=[
+  'student-knit','student-pleat','lanky','business-1','business-2','fire-f','fire-m','military-1','military-2',
+] as const
+const themedGuestFiles=['deepseek','deepseek-mini','chatgpt','chatgpt-mini','claude','claude-mini'] as const
+export const guestFiles=[...classicGuestFiles,...themedGuestFiles] as const
+export const guestNames=defaultGuestNames.map((name,i)=>localCast[guestFiles[i]]?.label??name)
+const femaleGuests=new Set<string>(['student-knit','student-pleat','fire-f','military-1','military-2',...themedGuestFiles])
 export function guestTemplate(index:number):Profile{
   const guest=Number.isInteger(index)&&guestNames[index]?index:0
-  const female=[0,1,5,7,8].includes(guest)
-  return {...naturalTemplate(female?1:0),guest}
+  return {...naturalTemplate(femaleGuests.has(guestFiles[guest])?1:0),guest}
 }
 // 林川 and 苏禾 keep their original slots. Only an explicit guest selection
 // replaces the student mesh. An invalid or legacy selection needs no GLB.

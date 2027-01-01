@@ -2,9 +2,13 @@ import { inDonghai } from '../src/donghai.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Vector3, PlaneGeometry } from 'three'
+import { Scene, Vector3, PlaneGeometry } from 'three'
+import { mockSurfaces } from './sceneFixture.js'
+import { makeKit } from '../../../engine/scene/kit.js'
 import { architecture } from '../src/architecture.js'
-import { ground, inside, makeSurfaceIndex } from '../src/grounds.js'
+import { addCampusDetails } from '../src/campusDetails.js'
+import { ground, grounds, inside, makeSurfaceIndex, northCampusRoutes } from '../src/grounds.js'
+import { driving } from '../src/traffic.js'
 import { inNorthPlaza } from '../src/northGate.js'
 import { nearbyStop, stops, starts, STONE } from '../src/locations.js'
 import { stoneGeometry } from '../src/spiritStone.js'
@@ -104,13 +108,46 @@ test('精神石题字面朝向锚点，每个直达链接都对应唯一的出�
 test('南门校名墙挡住直行路线，两侧仍然可通行', () => {
   const p = new Vector3(-3, 0, 319)
   moveWithCollisions(p, 0, -48, walls)
-  assert(p.z >= 292 && p.z < 293)
+  // The player must clear the stone planter but still receive the gate hint.
+  assert(p.z >= 292.6 + 0.38 - 1e-5 && p.z < 293)
   for (const x of [-20.7, 14.7]) {
     const q = new Vector3(x, 0, 319)
     moveWithCollisions(q, 0, -58, walls)
     assert(Math.abs(q.z - 261) < 0.01)
     assert(Math.abs(q.x - x) < 0.01)
+    moveWithCollisions(q, 0, 58, walls)
+    assert(Math.abs(q.z - 319) < 0.01)
   }
+})
+test('南门草坪和路缘支撑鞋底，灯杆不穿门房，分流栏让出两侧车道和接驳线', (t) => {
+  mockSurfaces(t)
+  const scene = new Scene(), kit = makeKit(scene, null)
+  const data = northCampusRoutes(campus)
+  const gates = architecture(kit, data, ground).filter(e => e.kind === 'gate')
+  const { surfaceHeight } = grounds(scene, kit, data)
+  addCampusDetails(scene, kit, data, ground)
+  const { blocked } = driving(kit, data, surfaceHeight, [])
+  assert(Math.abs(surfaceHeight(-3, 295) - 0.163) < 1e-5)
+  assert(Math.abs(surfaceHeight(-3, 298) - 0.152) < 1e-5)
+  assert.equal(gates.length, 2)
+  for (const gate of gates) {
+    const inRoof = b => Math.abs(b.x - gate.x) < 4.225 && Math.abs(b.z - (gate.z - gate.d / 2)) < 3.75
+    assert(!kit.colliders.some(b => b.roadside && inRoof(b)), gate.name)
+    const door = new Vector3(gate.x, 0, 301)
+    moveWithCollisions(door, 0, -10, kit.colliders)
+    assert(Math.abs(door.z - 291) < 1e-5)
+  }
+  for (const side of [-1, 1]) {
+    assert(surfaceHeight(-3 + side * 13.2, 298) < 0.07)
+    const x = -3 + side * 20.15
+    const p = new Vector3(x, 0, 301)
+    moveWithCollisions(p, 0, -6, kit.colliders)
+    assert(p.z > 298.4 && p.z < 299)
+    for (let z = 282; z <= 303; z += 0.5)
+      assert(!blocked({ x: -3 + side * 17.7, z, w: 2.1, d: 5, rot: 0 }, null, []))
+  }
+  for (let x = -24; x <= 18; x += 0.5)
+    assert(!blocked({ x, z: 301, rot: Math.PI / 2, w: 2.14, d: 6.65 }, null, []))
 })
 test('图书馆庭院通道可达，旁边的砖墙不能穿越', () => {
   const p = new Vector3(0, 0, 45)

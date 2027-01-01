@@ -3,6 +3,7 @@ import '../hud/roaming'
 import { scenePointers } from '../../engine/controls/pointer.ts'
 import { WALK, incline, walkStep, clipStride } from '../../engine/physics/walking.ts'
 import { striking } from '../../gameplay/interaction'
+import { portraitSpan } from '../../engine/camera/lens'
 import { getControlScheme, moveAxes, setControlScheme } from '../../engine/controls.ts'
 import { createPursuitDisplay } from '../hud/pursuit'
 import { interactionButtons } from '../hud/interaction'
@@ -17,7 +18,8 @@ import { RenderPace } from '../../platform/renderPace.ts'
 import { mountRoamingHome } from '../menu/roaming'
 import { createJump } from '../../engine/physics/jump.js'
 import * as T from 'three'
-import { dress, prepareCampusPortraits } from '../../engine/avatar/appearance.js'
+import { prepareCampusHeads } from '../../engine/avatar/appearance.js'
+import { preparePlayerOutfit } from '../session/outfit'
 import { guestRigOf } from '../../engine/avatar/guests'
 import { encounters, separatePeople } from '../../gameplay/roaming/encounters.js'
 import { createSpawn } from './spawn.js'
@@ -40,7 +42,7 @@ import { $, notify } from './widgets.js'
 import { createChaseCamera } from '../../engine/camera/chase.js'
 import { driverFov, preferredView, rideYaw } from '../../engine/camera/views'
 import { drivingButtons } from '../hud/driving'
-import { vehicleSignal } from '../../platform/horn'
+import { paperSignal, vehicleSignal } from '../../platform/signals'
 import { anchorView, aerialView, roomView, stopView } from '../../engine/scene/arrival.ts'
 import { setupRoamingMap } from '../map/roaming.js'
 
@@ -75,7 +77,9 @@ export async function playRoaming(campus) {
     const loop = new GameLoop(canvas, failed)
     const walker = createWalker(scene, campus.createPaddler)
     const model = campus.prepare?.()
-    const loader = loadCampus(loading, [walker.ready, prepareCampusPortraits(profile.portrait)], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
+    const loader = loadCampus(loading, [
+      walker.ready, prepareCampusHeads(profile.portrait), preparePlayerOutfit(profile.portrait),
+    ], campus.sceneName ?? campus.name, language, campus.sceneNameEn)
     const sky = sceneryTexture('sky')
     sky.mapping = T.EquirectangularReflectionMapping
     const dusk = sceneryTexture('dusk')
@@ -108,6 +112,9 @@ export async function playRoaming(campus) {
     const boost = createFootKit({
       scene, floor: surfaceHeight, spots: world.boosts, language,
       passable: point => permitted(point.x, point.z),
+      invite: () => social.action?.invite,
+      signal: cue => paperSignal(cue, profile.state.volume),
+      free: () => freePlay() && !patrol.active && !deck,
       allowed: () => !rides.vehicle && mode !== 2 && !room && !selfie && !basketball.playing &&
         !patrol.stopped && !striking(social.action) && !leap.airborne && !flight.active &&
         !cameraActivity?.active && !observation?.cinematic && !photo.active,
@@ -156,7 +163,7 @@ export async function playRoaming(campus) {
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (rides.vehicle || mode === 2) return notify(tr('请先回到步行状态', 'Return to walking first.'))
       if (mode !== 0) setMode(0)
-      selfie = { orbit: 0.14, tilt: -0.045, height: 0.52 }
+      selfie = { orbit: 0.14, tilt: -0.045, height: portraitSpan }
       $('#selfie').setAttribute('aria-pressed', 'true')
     }
     function setMode(to) {
@@ -326,6 +333,10 @@ export async function playRoaming(campus) {
       if (leap.airborne || companion?.active) return
       if (basketball.playing) return notify(tr('请先按 E 放球', 'Press E to drop the ball first.'))
       if (mode !== 2 && !rides.vehicle && active()) {
+        if (selfie && kind === 'wave') {
+          const shot = selfie
+          return social.portraitWave(bodyAngle, () => selfie === shot)
+        }
         if (social.begin(kind, yaw) && striking(social.action)) velocity.set(0, 0)
       }
     }
@@ -368,6 +379,13 @@ export async function playRoaming(campus) {
       else if (room && room.e === lookout?.entry) observation.enter()
       else if (room) visit(room.e, 'outside')
       else if (near) visit(near, 'inside')
+    }
+    // Direct rides and local activities use the same boarding path. A saved
+    // aerial view must not veto a direct start or turn it into a dismount.
+    function board() {
+      if (rides.vehicle) return
+      if (mode === 2) setMode(0)
+      mount()
     }
     function mount(kind) {
       if (flight?.active) return
@@ -548,7 +566,7 @@ export async function playRoaming(campus) {
       frameTime = time
       day.tick(playing ? dt : 0, observation?.night ?? false)
       reframeStop()
-      const { evening, isNight } = day
+      const { isNight } = day
       if (cameraActivity?.active) {
         // A local activity owns the camera and input until the player exits.
         // Keep its background alive without advancing the grounded character.
@@ -678,19 +696,6 @@ export async function playRoaming(campus) {
       const cramped = !vehicle && Boolean(room || near)
       tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
       runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, WALK.speed, WALK.sprint) : 0, 7, dt)
-      const indoorFov = views.indoorFov?.(camera.aspect) ?? 67
-      const lens = mode === 0 && !vehicle && !room && companion ? companion.viewFov(normalFov, camera.aspect) : normalFov
-      const nextFov = mode === 1 && vehicle && !vehicle.kayak
-        ? driverFov(vehicle.kind ?? vehicle.type, camera.aspect, vehicle.speed, vehicle.cycle?.boosting ?? vehicle.boosting)
-        : lens +
-        (mode === 0 ? tight * (indoorFov - lens) : 0) +
-        runBlend * 3.2 +
-        (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, WALK.sprint, 15.5) : 0) +
-        (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
-      if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
-        camera.fov = nextFov
-        camera.updateProjectionMatrix()
-      }
       world.adjustHeight?.(pos)
       kayaking?.update(dt, time, mode, missions.regattaActive)
       if (vehicle) pos.copy(vehicle.position)
@@ -726,34 +731,10 @@ export async function playRoaming(campus) {
         const turn = social.action.angle - yaw
         yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12))
       }
-      const cameraYaw = rideYaw(yaw, drivePad.pressed || driving() && keys.has('KeyX'))
-      if (!view.aim({
-        pos, yaw: cameraYaw, pitch, bodyAngle, mode, room, deck, basement, tight, vehicle, cramped,
-        distance, fly, drone, selfie, kick, leap, s: Math.sin(cameraYaw), c: Math.cos(cameraYaw),
-      })) {
-        endPortrait()
-        notify(tr('面前空间不足，请走到开阔处再拍人像', 'Move to an open space for a portrait.'))
-      }
-      walker.update(
-        dt,
-        speed,
-        bodyAngle,
-        (vehicle && !vehicle.bike && !vehicle.kayak) ||
-          mode === 1 ||
-          (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
-        social.action,
-        vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
-        basketball.pose,
-        vehicle?.kayak ? vehicle : null,
-        leap,
-      )
-      if (selfie) {
-        fill.distance = 2.8
-        view.portrait(head, fill, evening, guestRigOf(walker.root))
-      }
+      poseCamera(dt, basement)
       drawSurroundings(dt, target)
       social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby, companion?.pin())
-      basketball.draw(camera)
+      basketball.draw(camera, walker.root)
       kayaking?.draw(camera, yaw)
       missions.update(dt, { pos, yaw, mode, room, near, deck, isNight, active: playing, airborne: leap.airborne })
       map.mark(missions.goal, missions.active)
@@ -774,6 +755,51 @@ export async function playRoaming(campus) {
           basketball.playing,
       )
     }
+    // A mode change and P can arrive between physics steps. Pose the same
+    // camera and rig the next frame would show, without simulating another tick.
+    function poseCamera(dt, basement) {
+      const vehicle = rides.vehicle
+      const cramped = !vehicle && Boolean(room || near)
+      const kick = social.action?.kind === 'kick' ? social.action : null
+      const indoorFov = views.indoorFov?.(camera.aspect) ?? 67
+      const lens = mode === 0 && !vehicle && !room && companion ? companion.viewFov(normalFov, camera.aspect) : normalFov
+      const nextFov = mode === 1 && vehicle && !vehicle.kayak
+        ? driverFov(vehicle.kind ?? vehicle.type, camera.aspect, vehicle.speed, vehicle.cycle?.boosting ?? vehicle.boosting)
+        : lens +
+        (mode === 0 ? tight * (indoorFov - lens) : 0) +
+        runBlend * 3.2 +
+        (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, WALK.sprint, 15.5) : 0) +
+        (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
+      if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
+        camera.fov = nextFov
+        camera.updateProjectionMatrix()
+      }
+      const cameraYaw = rideYaw(yaw, drivePad.pressed || driving() && keys.has('KeyX'))
+      if (!view.aim({
+        pos, yaw: cameraYaw, pitch, bodyAngle, mode, room, deck, basement, tight, vehicle, cramped,
+        distance, fly, drone, selfie, kick, leap, s: Math.sin(cameraYaw), c: Math.cos(cameraYaw),
+      }) && endPortrait()) {
+        notify(tr('面前空间不足，请走到开阔处再拍人像', 'Move to an open space for a portrait.'))
+        return poseCamera(dt, basement)
+      }
+      walker.update(
+        dt,
+        speed,
+        bodyAngle,
+        (vehicle && !vehicle.bike && !vehicle.kayak) ||
+          mode === 1 ||
+          (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
+        social.action,
+        vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
+        basketball.pose,
+        vehicle?.kayak ? vehicle : null,
+        leap,
+      )
+      if (selfie) {
+        fill.distance = 2.8
+        view.portrait(head, fill, day.evening, guestRigOf(walker.root))
+      }
+    }
     function drawSurroundings(dt, target) {
       day.placeSun(target, mode === 2)
       pedestrians.update(dt, camera)
@@ -784,10 +810,10 @@ export async function playRoaming(campus) {
       const { x, y, z } = mode === 2 ? fly : pos
       map(x, z, yaw, false, mode === 2 ? null : room, deck, kayaking?.route, mode !== 2 && below(x, z, y))
     }
-    await Promise.all([loader.finish(), sceneryReady()])
+    await loader.finish()
+    await sceneryReady()
     if (loop.stopped || document.documentElement.classList.contains('failed')) return
     const head = walker.root.getObjectByName('head')
-    dress(walker.root, 0)
     const pedestrians = world.pedestrians(walker)
     const host = pedestrians.guide
     const exhibit = () => !room && world.exhibit?.at(pos)
@@ -832,11 +858,12 @@ export async function playRoaming(campus) {
         }
       },
     })
+    await spawn.apply()
     companion = world.companion?.({
       people: pedestrians.people, player: pos, travelTo, changed: () => missions.reset(),
     })
     missions = world.missions({
-      blocked: () => patrol.blocked(), stats, hud, travelTo, setPosition, rides, notify, scene, surfaceHeight, companion,
+      blocked: () => patrol.blocked(), stats, hud, travelTo, setPosition, board, rides, notify, scene, surfaceHeight, companion,
       setNight: () => day.tick(0, true),
     })
     observation = lookout?.bind({ $, notify, hud, endPortrait, clearInput, visit, missions, day })
@@ -871,7 +898,12 @@ export async function playRoaming(campus) {
     const apply = bindRoamingActions({
       active, keys, shortcuts, clear: clearInput, restoreView: endPortrait,
       basketball, takeOff, perform, visitSide, interact, mount, recover,
-      boost, spawn, photo, display, english, challenge: kayaking ? challenge : undefined,
+      boost, spawn, display, english, challenge: kayaking ? challenge : undefined,
+      photo() {
+        if (!flight.active && !cameraActivity?.active && !observation?.cinematic && !photo.active)
+          poseCamera(0, below(pos.x, pos.z, pos.y))
+        photo.open()
+      },
       driving, horn,
       mountTarget: () => {
         if (getControlScheme() !== 'legacy' || basketball.playing) return false
@@ -893,7 +925,7 @@ export async function playRoaming(campus) {
       Object.assign(window, { client: { profile, session, day, patrol, spawn, missions, rides, pos, walker, flight, map, photo, apply, travelTo, mode: () => mode } })
     }
     runScene({
-      loop, session, hud, canvas, loading, stats, spawn, pos, sample, clearInput,
+      loop, session, hud, canvas, loading, stats, pos, sample, clearInput,
       render() {
         if (photo.active) {
           pedestrians.focus()
@@ -913,11 +945,6 @@ export async function playRoaming(campus) {
         const index = car || bike || start === 'gate' ? 0 : campus.findStart(start)
         if (index === -1) return spawn.open()
         spawn.startAt(index)
-        // A saved aerial camera must never veto a direct ride or kayak link.
-        function board() {
-          if (mode === 2) setMode(0)
-          mount()
-        }
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

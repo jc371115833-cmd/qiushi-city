@@ -1,18 +1,23 @@
 import { AnimationMixer, Group, MathUtils, SkinnedMesh, type Color } from 'three'
 import { loadStudentModel } from './studentModel'
-import { dress } from './appearance.js'
-import { removeHazumi, syncHazumi } from './hazumi'
-import { equipGuest, removeGuest, syncGuest } from './guests'
+import { dress, releaseOutfit } from './appearance.js'
+import { syncHazumi } from './hazumi'
+import { animateGuest, equipGuest, removeGuest, syncGuest } from './guests'
 import { fitSpine, walkingBuild } from './physique'
 import { guestIndex, type Profile } from '../../platform/identity'
-import { loadPortraits, updatePortrait, releaseFace } from './faces.js'
+import { loadPortraits, updatePortrait } from './faces.js'
 import { bindStudentPose, type PoseControls } from './pose'
 import { createGait, footPlant, MODEL_SCALE } from './walker.js'
 import { createGesture } from './gestures.js'
+import type { CycleMount } from '../vehicles/cycleFit'
 
 /** Load the shared art once. The live player and a photo cast need independent skeletons. */
-export async function loadStudent(illustrated = true, family = 'library') {
-  const [{ create, animations }] = await Promise.all([loadStudentModel(), loadPortraits(illustrated,family)])
+export async function loadStudent(illustrated = true, family = 'library', completeOutfit = false) {
+  // A complete outfit hides the student. Its animation driver needs only
+  // the skeleton and clips, so a stalled face atlas must not delay entry.
+  const [{ create, animations }] = await Promise.all([
+    loadStudentModel(), !completeOutfit && loadPortraits(illustrated,family),
+  ])
   return (controls: PoseControls, look: number, face: number, portrait: Profile | null = null,
     visitor?: {shirt:Color,gear:string}) => {
     const model = create()
@@ -33,7 +38,7 @@ export async function loadStudent(illustrated = true, family = 'library') {
     if (host !== model) equipGuest(host, model, portrait)
     const rig = host !== model ? {
       ...driver,
-      sync() { driver.sync(); syncGuest(host, 1 - controls.eyes.scale.y) },
+      sync(mount?: CycleMount) { driver.sync(); syncGuest(host, 1 - controls.eyes.scale.y, mount) },
     } : portrait?.hazumi ? {
       ...driver,
       sync() { driver.sync(); syncHazumi(model) },
@@ -53,7 +58,7 @@ export async function loadStudent(illustrated = true, family = 'library') {
         build.restore()
       }
       return {
-        step(speed:number, dt:number, action?:{kind:'wave'|'punch'|'kick'|'hit',time:number}){
+        step(speed:number, dt:number, action?:{kind:'wave'|'punch'|'kick'|'hit',time:number,posing?:()=>boolean}){
           if(!active){
             rest.forEach(restore=>restore())
             for(const clip of [idle,walk,run,look])clip.play().paused=true
@@ -80,9 +85,9 @@ export async function loadStudent(illustrated = true, family = 'library') {
             right.solve()
           }
           updatePortrait(model,dt,action?.kind==='wave')
-          if(action)gesture.apply(action.kind,action.time)
+          if(action)gesture.apply(action.kind,action.time,false,!!action.posing)
           if(portrait?.hazumi)syncHazumi(model)
-          if(host!==model)syncGuest(host)
+          if(host!==model)animateGuest(host,dt)
         },
         stop(){
           if(!active)return
@@ -104,16 +109,15 @@ export async function loadStudent(illustrated = true, family = 'library') {
       model: host,
       rig,
       createStride,
-      animate(time: number, greeting: boolean) {
-        rig.sync()
+      animate(time: number, greeting: boolean, mount?: CycleMount) {
+        rig.sync(mount)
         if (!portrait?.hazumi) updatePortrait(model, Math.max(0, Math.min(.1, time - last)), greeting)
         last = time
       },
       dispose() {
         host.removeFromParent()
-        removeGuest(host)
-        removeHazumi(model)
-        releaseFace(model)
+        if(host!==model)removeGuest(host)
+        releaseOutfit(model)
         body.skeleton.dispose()
         // dress() allocates the colour attribute per body. The decal, base head,
         // hair, backpack, materials and textures stay in the shared caches.

@@ -102,8 +102,9 @@ function walls(k:Kit,f:Floor){
   }
   for(const s of flights)if(s.top===f)rail(k,s)
   if(f===1){
-    k.box(0,5.083,6.27,42.83,.179,13.414,'#eee6d8')
-    k.box(0,4.771,.062,42.813,.679,.211,'#ebded1')
+    // Recess the ceiling edge behind the skewed south façade at both ends.
+    k.box(0,5.083,6.65,42.83,.179,12.654,'#eee6d8')
+    k.box(0,4.771,.375,42.813,.679,.211,'#ebded1')
     k.box(0,3.957,0,5.972,.743,.244,'#e3dcd1')
     for(const sign of [-1,1]){
       k.box(sign*9.911,.391,0,13.847,.791,.092,'#807466')
@@ -123,7 +124,7 @@ function walls(k:Kit,f:Floor){
     k.box(0,3.696,0,6.203,.212,.35,ash)
     k.print(0,3.708,-.182,2.909,.213,'浙江大学图书馆  ·  玉泉分馆',pale,ink)
     k.print(0,3.708,.182,1.78,.213,'出  口   ↓',pale,jade,PI)
-    for(let i=-4;i<=4;i++)k.box(i*4.06,4.862,5.941,.223,.246,12.121,'#fcf5e8')
+    for(let i=-4;i<=4;i++)k.box(i*4.06,4.862,6.156,.223,.246,11.691,'#fcf5e8')
     for(let i=0;i<=5;i++)k.box(0,4.857,.347+i*2.37,33.67,.226,.221,'#fcf5e8')
     k.box(0,2.908,20.33,7.891,2.695,.251,'#d8c4ad')
     for(const side of [-1,1]){

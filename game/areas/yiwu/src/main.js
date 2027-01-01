@@ -6,7 +6,7 @@ import { createBikes } from '../../../gameplay/roaming/bikes.js'
 import { mountRoamingHome } from '../../../ui/menu/roaming'
 import { openSlot } from '../../../platform/storage.ts'
 import { campus, stops, nearbyStop } from './locations.js'
-import { language, bindLanguage, stationName, compactStation, wardrobeName, objectName, tr } from './language.js'
+import { language, bindLanguage, stationName, compactStation, objectName, tr } from './language.js'
 import { campusMap } from './ui.js'
 import * as roomModel from './rooms.js'
 import { createPassport } from './gameRules.js'
@@ -47,7 +47,7 @@ playRoaming({
     landmarkName: label => stationName(stops.find(stop => stop[0] === label)),
   },
   labels: {
-    stationName, compactStation, wardrobeName,
+    stationName, compactStation,
     stationTitle: stop => stationName(stop) + ' · ' + tr(stop[7], stop[0]),
     car: () => tr('迎新蓝 M4 旁', 'Blue M4'),
     carShort: () => tr('迎新蓝 M4', 'Blue M4'),

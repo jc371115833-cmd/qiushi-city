@@ -6,13 +6,14 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {dirname,join} from 'node:path'
 import assert from 'node:assert/strict'
 import {gameDir,notices,readAreas} from './areas.mjs'
-import {checksums,collectOutput,readSite,sums,verifySite} from './site.mjs'
+import {checksums,collectOutput,readSite,sums,verifyPublicCast,verifySite} from './site.mjs'
 
 process.chdir(gameDir)
 const catalog=readAreas()
 const {output}=await build({build:{write:false}})
 const files=collectOutput(output,catalog)
 attachWorkshop(files,output,catalog.areas)
+verifyPublicCast(files)
 files['YUQUAN.txt']=Buffer.from(notices(catalog))
 for(const {id,dir} of catalog.areas){
   const url=new URL('../'+dir+'/tools/database.ts',import.meta.url)

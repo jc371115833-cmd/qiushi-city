@@ -3,9 +3,9 @@ import {strict as assert} from 'node:assert'
 const {browser,url,close}=await startSession()
 try{
  const {page,tap,snap,key,state,finish}=await live(browser,{url})
+ const menu=page.locator('[data-world-menu][open]')
  const weather=async name=>{
    await key('t')
-   const menu=page.locator('[data-world-menu][open]')
    await menu.locator('[data-world-tab=settings][aria-pressed=true]').waitFor()
    await menu.getByRole('button',{name,exact:true}).click()
    await key('Escape')
@@ -27,24 +27,24 @@ try{
  await key('g')
  assert.deepEqual(await page.evaluate(()=>[client.panel.current,client.g.options.weather]),['pause','fall'])
  await key('t')
- const shared=page.locator('[data-world-menu][open]')
- await shared.locator('[data-world-tab=settings][aria-pressed=true]').waitFor()
+ await menu.locator('[data-world-tab=settings][aria-pressed=true]').waitFor()
  assert.equal(await page.evaluate(()=>client.g.options.weather),'fall')
  await key('Escape')
- await shared.waitFor({state:'hidden'})
+ await menu.waitFor({state:'hidden'})
  await key('Escape')
- await tap('settings');await snap('weatherMenu')
  await key('t')
- assert.deepEqual(await page.evaluate(()=>[
-   client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
-   document.querySelector('[data-act="weather.spring"]').classList.contains('selected')
- ]),['spring','spring',true])
- await key('t')
- assert.deepEqual(await page.evaluate(()=>[
-   client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
-   document.querySelector('[data-act="weather.sun"]').classList.contains('selected')
- ]),['sun','sun',true])
- await tap('weather.rain');await key('Escape')
+ await menu.locator('[data-preference=weather][aria-pressed=true]').waitFor()
+ await snap('weatherMenu')
+ for(const id of ['spring','sun','rain']){
+   const option=menu.locator('[data-option=weather][value='+id+']')
+   await option.click()
+   assert.equal(await option.getAttribute('aria-pressed'),'true')
+   assert.deepEqual(await page.evaluate(()=>[
+     client.g.options.weather,JSON.parse(localStorage.getItem('yuquan.v1.options')).weather,
+     JSON.parse(localStorage.getItem('qiushi.profile.2')).weather,
+   ]),[id,id,id])
+ }
+ await key('Escape')
  await page.waitForTimeout(240)
  assert.equal(await page.evaluate(()=>client.g.options.weather),'rain')
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#load.done',{state:'attached',timeout:60000})

@@ -1,12 +1,13 @@
 import catalog from './catalog.json'
 import type {Options} from '../../platform/workshop/access'
+import {localCast} from '../../platform/workshop/localCast'
 
 export type Definition={
   id:string,name:string,en:string,description:string,descriptionEn:string,author:string,license:string,
   version:string,game:string,category:'suit'|'character'|'vehicle'|'graphics'|'map',
   capabilities:string[],dependencies:string[],conflicts:string[],source:string,resource:string,defaults?:Options
 }
-export const definitions=catalog as Definition[]
+export const definitions=(catalog as Definition[]).map(m=>({...m,...localCast[m.id]?.details}))
 export function accepts(game:string,range:string){
   const tuple=(v:string)=>v.split('.').map(Number)
   const cmp=(v:string)=>tuple(game).reduce((d,n,i)=>d||n-tuple(v)[i],0)

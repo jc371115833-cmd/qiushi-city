@@ -217,5 +217,119 @@
     "conflicts": [],
     "source": "characters",
     "resource": "military-2.glb"
+  },
+  {
+    "id": "deepseek",
+    "name": "DeepSeek · 沧澜学姐",
+    "en": "DeepSeek · Canglan",
+    "description": "蓝白水手外套，发束像一朵卷起的浪花。",
+    "descriptionEn": "Campus senior. A blue-and-white sailor jacket and wave-shaped hair ties.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "deepseek.glb"
+  },
+  {
+    "id": "deepseek-mini",
+    "name": "DeepSeek · 沧澜 Q版",
+    "en": "DeepSeek · Canglan Mini",
+    "description": "迷你搭档。穿上水手外套，去舟山码头吹海风。",
+    "descriptionEn": "Mini companion. Wear a sailor jacket to the pier in Zhoushan.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "deepseek-mini.glb"
+  },
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT · 青梧学姐",
+    "en": "ChatGPT · Qingwu",
+    "description": "薄荷绿搭白色，双发髻配金边圆眼镜。",
+    "descriptionEn": "Campus senior. Mint and white, twin buns and round gold glasses.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "chatgpt.glb"
+  },
+  {
+    "id": "chatgpt-mini",
+    "name": "ChatGPT · 青梧 Q版",
+    "en": "ChatGPT · Qingwu Mini",
+    "description": "迷你搭档。扶好圆眼镜，去西溪树下乘凉。",
+    "descriptionEn": "Mini companion. Round glasses and a shady walk in Xixi.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "chatgpt-mini.glb"
+  },
+  {
+    "id": "claude",
+    "name": "Claude · 栖霞学姐",
+    "en": "Claude · Qixia",
+    "description": "戴着柿橙贝雷帽，带上画册去写生。",
+    "descriptionEn": "Campus senior. A persimmon beret and a sketchbook for drawing on campus.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "claude.glb"
+  },
+  {
+    "id": "claude-mini",
+    "name": "Claude · 栖霞 Q版",
+    "en": "Claude · Qixia Mini",
+    "description": "迷你搭档。戴上橙色贝雷帽，和之江红枫合张影。",
+    "descriptionEn": "Mini companion. Pair her orange beret with Zhijiang’s red maples.",
+    "author": "求是之城",
+    "license": "MIT",
+    "version": "1.0.0",
+    "game": ">=4.4.0 <5.0.0",
+    "category": "character",
+    "capabilities": [
+      "appearance"
+    ],
+    "dependencies": [],
+    "conflicts": [],
+    "source": "characters",
+    "resource": "claude-mini.glb"
   }
 ]

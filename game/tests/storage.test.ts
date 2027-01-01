@@ -16,6 +16,19 @@ test('independent slots reject stale tabs, including create and delete races',()
   assert.equal(data.get('b'),'{"n":2}')
 })
 
+test('整理本校档案时另一页先保存，原页和后续重试都不能覆盖它',()=>{
+  let raw='{"count":1}'
+  const open=()=>openSlot('journal',()=>raw,(_,next)=>{raw=next;return true})
+  const first=open(),other=open()
+  const replay={toJSON(){
+    assert.equal(other.save({count:42}),'ok')
+    return {count:2}
+  }}
+  assert.equal(first.save(replay),'changed')
+  assert.equal(first.retry({count:3}),'changed')
+  assert.equal(raw,'{"count":42}')
+})
+
 test('denied storage and invalid JSON are recoverable without writing a different key',()=>{
   assert.equal(readLocal('unavailable'),undefined)
   assert.equal(writeLocal('unavailable','v'),false)

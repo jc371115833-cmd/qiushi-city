@@ -406,7 +406,9 @@ function waterEffects(scene) {
       triangle(i, i + 2, i + 3)
     }
   }
-  return (boat, dt, time) => {
+  return (boat, dt, time, glowing) => {
+    foam.material.color.setHex(glowing ? 0x3ceaff : 0xd1fcff)
+    foam.material.blending = glowing ? T.AdditiveBlending : T.NormalBlending
     if (last.distanceToSquared(boat.position) > 2.25) {
       trail.length = splashes.length = 0
       wet.fill(false)
@@ -488,13 +490,13 @@ export function createKayakModel(scene, color = 0xf57919, number = 1) {
   root.add(hull)
   scene.add(root)
   const updateWater = waterEffects(scene)
-  function update(boat, dt, time) {
+  function update(boat, dt, time, glowing = false) {
     root.position.copy(boat.position)
     root.rotation.y = PI - boat.yaw
     hull.rotation.x = 0.005 * sin(1.8 * time + number) + 0.006 * boat.effort * sin(boat.phase * 2)
     hull.rotation.z =
       0.012 * sin(2.15 * time + number) - 0.023 * boat.effort * sin(boat.phase) - 0.021 * boat.steer
-    updateWater(boat, dt, time)
+    updateWater(boat, dt, time, glowing)
   }
   return { root, update }
 }

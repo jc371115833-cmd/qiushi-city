@@ -1,4 +1,4 @@
-import {startSession,live} from '../live.mjs'
+import {startSession,live,mapleJacket} from '../live.mjs'
 import {strict as assert} from 'node:assert'
 const {browser,url,close}=await startSession()
 try{
@@ -24,8 +24,10 @@ try{
     await tap('map');await shot('map')
     await tap('missions');await shot('jobs')
     await tap('garage');await shot('garage')
-    await tap('section.kit');await shot('kit')
-    await tap('settings');await shot('settings')
+    await tap('back');await tap('pause')
+    await mapleJacket(page,{touch:true,shot:()=>shot('kit')})
+    await tap('world.settings');await shot('settings')
+    await page.locator('[data-world-menu][open] .qw-close').tap()
     await tap('how');await shot('how')
     await tap('back')
     await tap('photo');await shot('camera')

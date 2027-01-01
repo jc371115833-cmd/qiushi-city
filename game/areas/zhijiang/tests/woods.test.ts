@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {passable,terrain,trees} from '../src/campus'
+import {clockTree,lawnBed,passable,terrain,trees} from '../src/campus'
 import {grove} from '../src/grove'
 import {buildWoods} from '../src/woods'
 
@@ -24,11 +24,13 @@ test('共享树林沿用山地树位、碰撞和远景随机序列，镜头靠�
       if(kind==='rock'&&w===.34)flowers.push([x,z])
     },
   },(_w,_h,paint)=>{paint(ctx);return new T.CanvasTexture(document.createElement('canvas'))})
-  // Fixed samples from the original ridge and clock-tower beds. An extra
+  // Fixed samples from the original ridge and lawn flower pattern. An extra
   // draw in the near-tree generator would move all subsequent scenery.
   assert.equal(ridge.length,945)
   assert.deepEqual(ridge[0].map(Math.fround),[-89.223989,-230.908905].map(Math.fround))
-  assert.deepEqual(flowers.at(-1)!.map(Math.fround),[88.687702,83.147637].map(Math.fround))
+  assert.deepEqual(flowers.at(-1)!.map(Math.fround),[80.787702,83.147637].map(Math.fround))
+  assert.equal(flowers.length,340)
+  for(const [x,z] of flowers)assert.ok(Math.hypot(x-lawnBed.x,z-lawnBed.z)<lawnBed.r-.4)
   const batches=scene.children.filter((m):m is T.InstancedMesh=>m instanceof T.InstancedMesh)
   const count=(suffix:string)=>batches.reduce((n,m)=>n+(m.name.endsWith(suffix)?m.count:0),0)
   const key=(x:number,z:number)=>Math.fround(x)+','+Math.fround(z)
@@ -41,7 +43,8 @@ test('共享树林沿用山地树位、碰撞和远景随机序列，镜头靠�
       positions.set(key(p[12],p[14]),p[13])
     }
   }
-  assert.equal(positions.size,1534)
+  assert.equal(positions.size,1535)
+  assert.equal(positions.get(key(clockTree.x,clockTree.z)),Math.fround(terrain(clockTree.x,clockTree.z)-.12))
   for(const {x,z} of trees){
     assert.equal(positions.get(key(x,z)),Math.fround(terrain(x,z)-.23))
     assert.ok(!passable(x,z))

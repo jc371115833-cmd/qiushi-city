@@ -1,4 +1,4 @@
-import {startSession,live} from '../live.mjs'
+import {startSession,live,mapleJacket} from '../live.mjs'
 import {strict as assert} from 'node:assert'
 const {browser,url,close}=await startSession()
 try{
@@ -76,7 +76,10 @@ try{
     else await key('Escape')
     await seated('coupe')
     if(!touch){
-      await page.evaluate(()=>{client.g.hour=20.26;client.g.options.weather='rain';client.g.journal.outfit=3})
+      await mapleJacket(page)
+      await page.waitForFunction(()=>client.city.avatar.look===6)
+      await seated('coupe')
+      await page.evaluate(()=>{client.g.hour=20.26;client.g.options.weather='rain'})
       await page.waitForFunction(()=>client.actors.cab.live.glass.unit.visible)
       const blade=()=>page.evaluate(()=>client.actors.cab.active.root.getObjectByName('wiper').rotation.z)
       const angle=await blade()

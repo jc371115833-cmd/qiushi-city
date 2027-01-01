@@ -35,11 +35,13 @@ const {clamp,lerp}=T.MathUtils
 // The studio can be opened several times in one visit. Cache the neutral
 // assets only. A cancelled editor must never share a fitted mesh with play.
 let loading:Promise<StudentFactory|undefined>|undefined
-async function prepare(){
+async function prepare(completeOutfit:boolean){
   if(import.meta.env.MODE==='portable')return
-  return loading??=import('../../engine/avatar/student')
-    .then(({loadStudent})=>loadStudent())
-    .catch(()=>{loading=undefined;return undefined})
+  const load=()=>import('../../engine/avatar/student')
+    .then(({loadStudent})=>loadStudent(true,'library',completeOutfit))
+  // A driver-only factory does not mean the editable heads are ready.
+  if(completeOutfit)return load().catch(()=>undefined)
+  return loading??=load().catch(()=>{loading=undefined;return undefined})
 }
 
 export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,points:HTMLElement,hooks:Hooks){
@@ -128,7 +130,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   const focus=new T.Vector3(),level=new T.Quaternion()
   let exhibit:ReturnType<typeof turntable>|undefined
   const pointers=new Map<number,T.Vector2>()
-  let factory:StudentFactory|undefined
+  let factory:StudentFactory|undefined,driverOnly=false
   function previewFigure(p:Profile,native=false){
     // Use the same disposable control bones as the portable rig. Never share
     // fitted faces or articulated limbs between either actor and gameplay.
@@ -160,7 +162,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   let hazumiReady=false
   let guest:ReturnType<typeof guestRigOf>
   let request=0,waiting=false,failed=false
-  let closed=false,frame=0,style='',changed=true,loaded=false
+  let closed=false,frame=0,style='',changed=true,loaded=false,modelChanged=false
   let angle=0,target=0,full=false,wide=0,zoom=1.17,magnification=1.17,offset=0
   let half=false,bust=0,art=false,pose=0
   let clearPose:(()=>void)|undefined
@@ -228,7 +230,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     if(figure){figure.root.removeFromParent();figure.dispose()}
   }
   function refresh(){
-    const key=[profile.guest,profile.original,!!factory,profile.hazumi,hazumiReady&&profile.hazumi,profile.base,profile.template,profile.build,profile.uniform,profile.realistic,profile.natural,profile.anime,profile.glasses,profile.hair,profile.dye,profile.skin].join('/')
+    const key=[look,profile.guest,profile.original,!!factory,profile.hazumi,hazumiReady&&profile.hazumi,profile.base,profile.template,profile.build,profile.uniform,profile.realistic,profile.natural,profile.anime,profile.glasses,profile.hair,profile.dye,profile.skin].join('/')
     if(style!==key){
       release()
       // The studio owns its display mesh. A pending or unavailable model must
@@ -252,8 +254,6 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       light(lightMode)
       guest=guestRigOf(figure.root)
       editor=courier||guest?undefined:editPortrait(figure.root)
-      const id=guestIndex(profile)
-      if(id!==undefined)hooks.guest?.(id,guest?'ready':'error')
       pins.bind(editor)
       // Freeze a neutral frame of the playable rig and level its head so
       // comparing changes and dragging vertices never inherits the idle sway.
@@ -264,7 +264,7 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       head.parent!.getWorldQuaternion(head.quaternion).invert()
       level.copy(head.quaternion)
       figure.syncModel?.()
-      hooks.model(!!editor||!!courier||!!guest,courier||guest?characterModule(profile):undefined)
+      modelChanged=true
     }else if(!editor&&!courier&&!guest&&!profile.original)updateFace(figure,profile)
     courier?.update(profile)
     if(!profile.original)editor?.update(profile)
@@ -333,6 +333,14 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
       scene.backgroundIntensity=lightMode==='shade'?.61:lightMode==='evening'?.7:.86
     }
     renderer.render(scene,camera)
+    // Building the rig is not a visible frame. Keep the cover until the
+    // selected mesh has also reached this canvas, including on the stage.
+    if(modelChanged){
+      modelChanged=false
+      const id=guestIndex(profile)
+      if(id!==undefined)hooks.guest?.(id,guest?'ready':'error')
+      hooks.model(!!editor||!!courier||!!guest,courier||guest?characterModule(profile):undefined)
+    }
     if(!exhibit&&!courier&&!guest)pins.project(figure.controls.head,camera,angle,w,h,art||full||half||wide+bust+pose>.1)
     if(loaded&&!changed){
       loaded=false
@@ -340,12 +348,21 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     }
   }
   function studioCamera(h:number){
-    const midBody=clamp(.79-(420-h)*.00145,.54,.79)
+    // The short illustrated rig has a larger head in proportion to its
+    // standing height. Frame the eyes and the feet independently.
+    const mini=guest?.mini
+    const frame=guest?.frame
+    const frameScale=frame?frame.height/1.76:mini ? .76 : 1
+    const midBody=clamp(.79-(420-h)*.00145,.54,.79)*frameScale
     const x=focus.x*(1-wide-bust),z=focus.z*(1-wide-bust)
-    const y=lerp(focus.y+.024+offset-.032*pose,midBody,wide)-bust*(.312+.0003*clamp(510-h,0,180))
-    const close=guest?Math.max(1.46,.99/camera.aspect):courier||editor?.skin.userData.scholar?Math.max(1.19,.79/camera.aspect):Math.max(1.095,.68/camera.aspect)
-    const far=Math.max(4.85,4.15/(1-Math.min(.4,clamp(.25*h,148,220)/h)),1.9/camera.aspect)
-    const distance=(lerp(close,far,wide)+(Math.max(2.54,1.46/camera.aspect)-close)*bust)/magnification
+    const y=lerp(focus.y+.024+offset-.032*pose,midBody,wide)-bust*((mini ? .157 : .312)+.0003*clamp(510-h,0,180))
+    const crown=frame?.crown??0
+    const close=guest?Math.max(mini?1.72:1.46,crown*6.05,Math.max(mini?1.29:.99,crown*5.2)/camera.aspect):courier||editor?.skin.userData.scholar?Math.max(1.19,.79/camera.aspect):Math.max(1.095,.68/camera.aspect)
+    // The compact controls sit at the corners. Reserve the central lower
+    // row for camera angles, without shrinking the figure twice on phones.
+    const gutter=clamp(.25*h,94,220)
+    const far=Math.max(4.85,4.15/(1-Math.min(.4,gutter/h)),1.9/camera.aspect)*frameScale
+    const distance=(lerp(close,far,wide)+(Math.max(2.54,crown*6.43,1.46/camera.aspect)-close)*bust)/magnification
     camera.position.set(x,y+lerp(.038,.19,wide),z+distance)
     camera.lookAt(x,y,z)
   }
@@ -418,12 +435,19 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
   light('day')
   // Let the portable model render immediately. Loading the student is optional
   // and a late result must never resurrect a studio that has already closed.
-  const prepared=prepare().then(student=>{
-    if(closed)return
-    factory=student
-    loaded=changed=true
-    schedule()
-  })
+  function prepareFigure(ticket:number,completeOutfit=false){
+    if(factory&&(!driverOnly||completeOutfit))return
+    factory=undefined
+    // prepare() shares an in-flight load and clears its cache on failure.
+    // A new card selection can retry without reopening the whole editor.
+    return prepare(completeOutfit).then(student=>{
+      if(closed||ticket!==request)return
+      factory=student
+      driverOnly=completeOutfit
+      loaded=changed=true
+      schedule()
+    })
+  }
   function loadSelection(){
     const id=guestIndex(profile)
     const ticket=++request
@@ -431,15 +455,19 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     hazumiReady=false
     waiting=id!==undefined||!!profile.hazumi
     if(profile.hazumi){
-      void Promise.all([prepared,prepareHazumi()]).then(([,ok])=>{
+      // The native studio mesh has its own pose, independent of the student
+      // skeleton. A stalled face atlas must not block a ready Hazumi.
+      void prepareHazumi().then(ok=>{
         if(closed||ticket!==request)return
         waiting=false
         hazumiReady=ok
+        if(!ok)void prepareFigure(ticket)
         loaded=changed=true
         schedule()
       })
       return
     }
+    const prepared=prepareFigure(ticket,id!==undefined)
     if(id===undefined){schedule();return}
     hooks.guest?.(id,'loading')
     void Promise.all([prepared,prepareGuest(id)]).then(([,ok])=>{
@@ -461,11 +489,13 @@ export function portrait(canvas:HTMLCanvasElement,initial:Profile,look:number,po
     schedule()
   }
   return {
-    change(next:Profile){
+    change(next:Profile,nextLook=look){
+      look=nextLook
       const prev=guestIndex(profile),wasCourier=profile.hazumi
       profile={...next}
       changed=true
-      if(wasCourier!==profile.hazumi||prev!==guestIndex(profile)||(prev!==undefined&&(failed||!guest&&!waiting))){
+      if(wasCourier!==profile.hazumi||prev!==guestIndex(profile)||
+        profile.hazumi&&!waiting&&!hazumiReady||prev!==undefined&&(failed||!guest&&!waiting)){
         leaveStage()
         loaded=true
         loadSelection()

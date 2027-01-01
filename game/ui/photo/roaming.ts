@@ -1,5 +1,5 @@
 import {gameKey} from '../../platform/gameKeys'
-import type {Object3D,PerspectiveCamera} from 'three'
+import type {Object3D,PerspectiveCamera,Vector3} from 'three'
 import {keyAction,skipShortcut} from '../../engine/controls'
 import {scenePointers} from '../../engine/controls/pointer'
 import {frameCamera,type PhotoStop} from '../../engine/camera/roaming'
@@ -23,11 +23,17 @@ interface RoamingPhoto {
   profile:Profile
   clear:()=>void
   notify:(text:string)=>void
+  subject?:()=>{name:string;caption:string;series?:string;capture:()=>void}|undefined
+}
+
+interface FollowShot {
+  mm:number
+  target:(dt:number)=>Vector3
 }
 
 export function createRoamingPhoto({
   area,canvas,camera,hud,actor,mode,portrait,stops,profile,clear,notify,
-  campusEn,english=()=>false,landmarkName=name=>name,
+  campusEn,english=()=>false,landmarkName=name=>name,subject,
 }:RoamingPhoto){
   const home=campusName(area)
   const campus=()=>english()&&campusEn?campusEn:home
@@ -35,6 +41,7 @@ export function createRoamingPhoto({
   document.getElementById('stage')!.insertAdjacentHTML('beforeend',photoMarkup(home))
   const view=new PhotoView(notify,english)
   let rig:ReturnType<typeof frameCamera>|undefined
+  let follow:FollowShot|undefined
   let dirty=false,pending=false
   const arrows=new Set<string>()
   const blocked=()=>document.hidden||!!document.querySelector('dialog[open]')
@@ -44,13 +51,19 @@ export function createRoamingPhoto({
     turn(dx,dy){rig?.turn(dx,dy,profile.state.sensitivity);dirty=true},
     zoom(delta){if(delta)zoom(Math.sign(delta))},
   })
-  function open(){
+  function open(shot?:FollowShot){
     if(rig||hud.inert||blocked())return
     clear()
     hud.inert=true
-    rig=frameCamera(camera,actor)
+    follow=shot
+    rig=frameCamera(camera,actor,!!follow)
+    if(follow){
+      if(!rig.hidden)rig.toggle()
+      rig.follow(follow.target(0),follow.mm)
+    }
     view.show(campusEn?campus():undefined)
-    view.avatar(rig.hidden,rig.canHide)
+    if(follow)view.recenter()
+    else view.avatar(rig.hidden,rig.canHide)
     dirty=true
   }
   function close(){
@@ -59,6 +72,7 @@ export function createRoamingPhoto({
     view.close()
     rig.restore()
     rig=undefined
+    follow=undefined
     clear()
     hud.inert=false
   }
@@ -74,7 +88,8 @@ export function createRoamingPhoto({
       if(command==='savePicture'||command==='saveClean')view.save(command==='savePicture')
       return
     }
-    if(command==='avatar'){
+    if(command==='recenter'&&follow)rig.follow(follow.target(0),follow.mm)
+    if(command==='avatar'&&!follow){
       rig.toggle()
       view.avatar(rig.hidden,rig.canHide)
       dirty=true
@@ -123,25 +138,31 @@ export function createRoamingPhoto({
   document.addEventListener('visibilitychange',release)
 
   function frame(render:()=>void,redraw:boolean,dt:number){
-    if(!rig||view.album||!(arrows.size||pending||dirty||redraw)||blocked())return
+    if(!rig||view.album||!(follow||arrows.size||pending||dirty||redraw)||blocked())return
     if(arrows.size){
       const x=Number(arrows.has('ArrowRight'))-Number(arrows.has('ArrowLeft'))
       const y=Number(arrows.has('ArrowDown'))-Number(arrows.has('ArrowUp'))
       rig.turn(x*dt*447,y*dt*300,profile.state.sensitivity)
     }
+    if(follow)rig.follow(follow.target(pending?0:dt))
     const selfie=portrait(),aerial=mode()===2
+    const shot=!selfie&&!aerial?subject?.():undefined
     const landmark=selfie?undefined:rig.landmark(stops,aerial)
     const en=english()
-    const name=landmark?landmarkName(landmark):place.textContent?.trim()||campus()+(en?'':'校区')
+    const name=shot?.name??(landmark?landmarkName(landmark):place.textContent?.trim()||campus()+(en?'':'校区'))
     const kind=selfie?(en?'Portrait':'人像'):aerial?(en?'Aerial':'航拍'):mode()===1?(en?'First person':'第一人称'):''
-    const label=kind?kind+' · '+name:name
-    view.frame(label,!!landmark,camera.fov,camera.aspect)
+    const label=kind&&!shot?kind+' · '+name:name
+    view.frame(label,!!landmark||!!shot,camera.fov,camera.aspect)
     render()
     dirty=false
     if(!pending)return
     release()
     const time=clock.textContent?.trim()||''
-    view.shutter(canvas,{campus:campus(),area,name,time,english:en},(landmark?(en?'Landmark · ':'地标摄影 · '):'')+label)
+    const caption=shot?.caption??(landmark?(en?'Landmark · ':'地标摄影 · '):'')+label
+    view.shutter(canvas,{campus:campus(),area,name,time,english:en,series:shot?.series},caption,()=>{
+      shot?.capture()
+      return true
+    })
   }
   return {open,close,frame,get active(){return !!rig}}
 }

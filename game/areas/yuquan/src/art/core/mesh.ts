@@ -9,8 +9,9 @@ export const UP:P3=[0,1,0]
 const cache=new Map<string|number,T.Color>()
 export function rgb(c:Color){
   if(c instanceof T.Color)return c
-  if(!cache.has(c))cache.set(c,new T.Color(c))
-  return cache.get(c)!
+  let value=cache.get(c)
+  if(!value){value=new T.Color(c);cache.set(c,value)}
+  return value
 }
 export function tint(c:Color,v:number){return rgb(c).clone().multiplyScalar(v)}
 const originUV:[number,number,number,number]=[0,0,1,1]
@@ -20,12 +21,35 @@ function normal(a:P3,b:P3,c:P3):P3 {
   return [i*d,j*d,k*d]
 }
 export class Geo {
-  pos:number[]=[];norm:number[]=[];col:number[]=[];uv:number[]=[];idx:number[]=[]
+  idx:number[]=[]
+  private count=0
+  private positions=new Float64Array(0)
+  private normals=new Float32Array(0)
+  private colors=new Float32Array(0)
+  private coords=new Float64Array(0)
+  // Geometry builders edit positions and UVs in world metres before the
+  // final float32 upload. Only expose the filled part of each buffer.
+  get pos(){return this.positions.subarray(0,this.count*3)}
+  get norm(){return this.normals.subarray(0,this.count*3)}
+  get col(){return this.colors.subarray(0,this.count*3)}
+  get uv(){return this.coords.subarray(0,this.count*2)}
+  private grow(){
+    const capacity=Math.max(32,this.count*2)
+    const pos=new Float64Array(capacity*3),uv=new Float64Array(capacity*2)
+    const normals=new Float32Array(capacity*3),colors=new Float32Array(capacity*3)
+    pos.set(this.positions);uv.set(this.coords)
+    normals.set(this.normals);colors.set(this.colors)
+    this.positions=pos;this.coords=uv
+    this.normals=normals;this.colors=colors
+  }
   vert(p:P3,n:P3,c:Color,u:number,v:number){
-    const color=rgb(c)
-    this.pos.push(p[0],p[1],p[2]);this.norm.push(n[0],n[1],n[2])
-    this.col.push(color.r,color.g,color.b);this.uv.push(u,v)
-    return this.pos.length/3-1
+    const color=rgb(c),i=this.count*3,j=this.count*2
+    if(i===this.positions.length)this.grow()
+    this.positions[i]=p[0];this.positions[i+1]=p[1];this.positions[i+2]=p[2]
+    this.normals[i]=n[0];this.normals[i+1]=n[1];this.normals[i+2]=n[2]
+    this.colors[i]=color.r;this.colors[i+1]=color.g;this.colors[i+2]=color.b
+    this.coords[j]=u;this.coords[j+1]=v
+    return this.count++
   }
   quad(a:P3,b:P3,c:P3,d:P3,color:Color,uv=originUV,n?:P3){
     const [u0,v0,u1,v1]=uv
@@ -59,7 +83,7 @@ export class Geo {
   floor(p:Point[],y:number,c:Color,tile=1){
     const pts=p.map(([x,z])=>new T.Vector2(x,z))
     const faces=T.ShapeUtils.triangulateShape(pts,[])
-    const base=this.pos.length/3
+    const base=this.count
     for(const {x,y:z} of pts)this.vert([x,y,z],UP,c,x/tile,-z/tile)
     for(const [i,j,k] of faces){
       const a=pts[i],b=pts[j],d=pts[k]
@@ -85,7 +109,7 @@ export class Geo {
     const dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz)
     if(len<1e-4)return
     const nx=-dz*width/(len*2),nz=dx*width/(len*2),u=dx/len*extend,v=dz/len*extend
-    const i=this.pos.length/3
+    const i=this.count
     for(const [x,z] of [[a[0]+nx-u,a[1]+nz-v],[b[0]+nx+u,b[1]+nz+v],[b[0]-nx+u,b[1]-nz+v],[a[0]-nx-u,a[1]-nz-v]]){
       this.vert([x,y,z],UP,c,x/tile,-z/tile)
     }
@@ -104,7 +128,7 @@ export class Geo {
     const kx=dx/len,ky=dy/len,kz=dz/len,l=hypot(dx,dz)
     const ax=l?dz/l:1,az=l?-dx/l:0
     const bx=ky*az,by=kz*ax-kx*az,bz=-ky*ax
-    const i=this.pos.length/3
+    const i=this.count
     for(let j=0;j<=n;j++){
       const th=j/n*TAU,s=sin(th),c=cos(th)
       const x=c*ax+s*bx,y=s*by,z=c*az+s*bz,nn:P3=[x,y,z]
@@ -119,7 +143,7 @@ export class Geo {
     }
   }
   ellipsoid(x:number,y:number,z:number,rx:number,ry:number,rz:number,color:Color,n=9,m=6){
-    const i=this.pos.length/3
+    const i=this.count
     for(let j=0;j<=m;j++){
       const v=j/m*PI-PI/2,dy=sin(v),ring=j===0||j===m?0:cos(v)
       for(let l=0;l<=n;l++){
@@ -137,15 +161,16 @@ export class Geo {
   }
   private vertices(ao:boolean){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3))
+    const pos=this.pos
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('normal',new T.Float32BufferAttribute(this.norm,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.col,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
     if(ao){
-      const uv=new Float32Array(this.pos.length/3*2)
-      for(let i=0,j=0;i<this.pos.length;i+=3){
-        uv[j++]=(this.pos[i]+550)/1536
-        uv[j++]=1-(this.pos[i+2]+1152)/1376
+      const uv=new Float32Array(this.count*2)
+      for(let i=0,j=0;i<pos.length;i+=3){
+        uv[j++]=(pos[i]+550)/1536
+        uv[j++]=1-(pos[i+2]+1152)/1376
       }
       g.setAttribute('uv1',new T.BufferAttribute(uv,2))
     }
@@ -166,7 +191,7 @@ export class Geo {
     const pt=new T.Vector3(),pos=base.attributes.position
     const group=new T.Group()
     for(let j=0;j<this.idx.length;j+=3){
-      const i=this.idx[j]*3,x=this.pos[i],z=this.pos[i+2]
+      const i=this.idx[j]*3,x=this.positions[i],z=this.positions[i+2]
       const key=radial?Math.floor((Math.atan2(z+308,x-190)/TAU+.5)*cell):
         Math.round(x/cell)*8192+Math.round(z/cell)
       let chunk=chunks.get(key)

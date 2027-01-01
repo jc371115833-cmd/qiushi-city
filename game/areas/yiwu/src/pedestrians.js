@@ -4,7 +4,7 @@ import { createCrowd, population } from '../../../gameplay/roaming/pedestrians.j
 // Campus visitors volunteer their own greetings. Keep them independent of
 // clothing, skin tone and the three named exchange partners.
 const greetings = [
-  ['Rui', 'Olá!'], ['Emi', 'こんにちは！'], ['Mina', 'Hi!', '一起去图书馆吧！', 'Let’s visit the library!'],
+  ['Rui', 'Olá!'], ['Emi', 'こんにちは！'], ['Mina', 'Hi!', '图书馆开架书库藏了纸飞机！', 'Find a paper plane in Open Stacks!'],
   ['Amir', 'Salom!'], ['Inès', 'Bonjour !'], ['Lina', '¡Hola!'],
   ['Jonas', 'Hallo!'], ['Pim', 'สวัสดี!'], ['Nia', 'Jambo!'],
 ]
