@@ -97,7 +97,7 @@ export class CallView{
       this.towers=Array.from({length:5},relay)
       this.root.add(...this.towers.map(t=>t.group))
     }
-    if(kind==='intercept'&&!this.drones){
+    if((kind==='intercept'||kind==='storm')&&!this.drones){
       this.drones=Array.from({length:5},drone)
       this.root.add(...this.drones)
     }
@@ -162,7 +162,7 @@ export class CallView{
       this.falcon.root.visible=!call.failed
       this.falcon.update(call.boss,p,time,call.settled)
     }
-    if(call.kind==='intercept')this.drones!.forEach((obj,i)=>{
+    if(call.combat)this.drones!.forEach((obj,i)=>{
       const target=call.targets[i]
       obj.visible=!call.boss&&!!target&&!target.cool
       if(obj.visible){
@@ -173,8 +173,8 @@ export class CallView{
       }
     })
     const site=call.goal
-    this.focus.visible=this.guide.visible=this.column.visible=this.pulse.visible=!!site&&call.kind!=='intercept'
-    if(!site||call.kind==='intercept')return
+    this.focus.visible=this.guide.visible=this.column.visible=this.pulse.visible=!!site&&!call.combat
+    if(!site||call.combat)return
     const dist=Math.hypot(site.x-p.x,site.z-p.z)
     const color=call.hold?green:call.carrying?blue:gold
     const h=call.kind==='cargo'?32:17

@@ -120,6 +120,12 @@ export function bindGameMouse(canvas:HTMLCanvasElement,active:()=>boolean,
   canvas.addEventListener('qiushi:aim',()=>{
     if(desktop())request()
   })
+  // Reopening dispatch may predate the queued pointerlockchange from closing
+  // it. Drop the pending request here so the next close can lock again.
+  canvas.addEventListener('qiushi:release-aim',()=>{
+    if(mode==='requesting'||mode==='locked')release('ready')
+    else if(locked())document.exitPointerLock()
+  })
   function accept(){
     if(!playing()){release('ready');return}
     mode='locked'

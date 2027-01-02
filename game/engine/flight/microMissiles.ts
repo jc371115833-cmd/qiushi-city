@@ -114,7 +114,7 @@ export class ShoulderRack{
     this.track(s,camera,ray,0)
     const b=this.target
     this.assigned=b
-    this.jammed=!!b&&s.call?.boss===b&&s.call.boss.evade()
+    this.jammed=!!b&&!!s.call?.evade(b)
     this.firedYaw=Math.atan2(ray.x,-ray.z)
     if(b)this.aim.set(b.x,b.y,b.z)
     else{

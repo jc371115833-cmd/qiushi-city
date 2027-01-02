@@ -2,6 +2,7 @@ import type {CallKind,FlightCall} from '../../engine/flight/flightCall'
 import './missionResult.css'
 
 const thanks:Record<CallKind,[string,string]>={
+  storm:['备用电源保住了，师生全部平安！谢谢你守住校园！','Shelter power secured. Everyone is safe. Thank you!'],
   cargo:['三台水泵都到了！谢谢你，赶在大雨前帮了大忙！','All three pumps are here! Thanks for beating the storm!'],
   relay:['信号回来了！谢谢你，让大家又能报平安了！','We’re back online! Now we can let our families know we’re safe.'],
   intercept:['谢谢你，同学！多亏有你，校园又安全了！','Thanks for looking out for us! Our campus is safe again.'],
@@ -93,7 +94,8 @@ export function mountResult(root:HTMLElement){
     el.querySelector('strong')!.textContent=task.failed?(en?'Mission failed':'任务失败'):(en?'Mission complete':'任务完成')
     el.querySelector('p')!.textContent=task.timedOut?
       (en?'Time is up. We believe in you! Press F2 to retry.':'时间耗尽。别灰心，同学！按 F2 再试一次。'):task.failed?
-      (en?'Armor depleted. We’re with you! Press F2 → 3 to retry.':'装甲耐久耗尽。我们给你加油！按 F2 → 3 重新挑战。'):thanks[task.kind][en?1:0]
+      (task.kind==='storm'?(en?'Armor depleted. Press F2 → 4 to regroup.':'装甲耗尽，防守中断。整备后按 F2 → 4 重新挑战！'):
+      (en?'Armor depleted. We’re with you! Press F2 → 3 to retry.':'装甲耐久耗尽。我们给你加油！按 F2 → 3 重新挑战。')):thanks[task.kind][en?1:0]
     if(!art.firstChild)art.innerHTML=crowd()
   }
 }
