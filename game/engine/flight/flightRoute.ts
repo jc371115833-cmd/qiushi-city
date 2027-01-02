@@ -14,6 +14,7 @@ const plans:Record<CallKind,{bearing:number,legs:number[],heights:number[]}>={
   cargo:{bearing:1.1,legs:[370,430,520,410,480,440],heights:[0,0,0,0,0,0]},
   relay:{bearing:-.35,legs:[460,520,420,570,480],heights:[29,57,36,74,45]},
   intercept:{bearing:.45,legs:[405,610,540,510],heights:[38,52,65,70]},
+  storm:{bearing:-1.32,legs:[430,530,580],heights:[45,59,68]},
 }
 
 function clear(host:FlightHost,x:number,z:number,alt:number,patrol:boolean){
@@ -43,6 +44,7 @@ function clear(host:FlightHost,x:number,z:number,alt:number,patrol:boolean){
 }
 
 export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
+  const combat=kind==='intercept'||kind==='storm'
   const {legs,heights,bearing}=plans[kind]
   const sites:Site[]=[]
   const stops=(host.landmarks??[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))
@@ -54,7 +56,7 @@ export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
       100*(1-Math.cos(Math.atan2(p.x-from.x,from.z-p.z)-angle))
     const choices=stops.filter(p=>!sites.some(s=>s.name===p.name)).sort((a,b)=>score(a)-score(b))
     const suitable=(p:Horizontal,min:number)=>distance(from,p)>=min&&distance(from,p)<=900&&
-      distance(host.p,p)>=120&&sites.every(s=>distance(s,p)>=(kind==='intercept'?220:125))
+      distance(host.p,p)>=120&&sites.every(s=>distance(s,p)>=(combat?220:125))
     function seek(min:number):Site|undefined{
       for(const p of choices){
         if(!suitable(p,min))continue
@@ -64,7 +66,7 @@ export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
             const a=j*Math.PI/5
             const x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a)
             if(!suitable({x,z},min))continue
-            const y=clear(host,x,z,heights[i],kind==='intercept')
+            const y=clear(host,x,z,heights[i],combat)
             if(y!==undefined)return {x,y,z,name:p.name,en:p.en}
           }
         }
@@ -76,7 +78,7 @@ export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
           const a=angle+k*2.39996,x=from.x+d*Math.sin(a),z=from.z-d*Math.cos(a)
           const point={x,z}
           if(!suitable(point,min))continue
-          const y=clear(host,x,z,heights[i],kind==='intercept')
+          const y=clear(host,x,z,heights[i],combat)
           if(y===undefined)continue
           // Measure from the pad independently of the previous leg's flight score.
           let near:Landmark|undefined,closest=65
@@ -89,7 +91,7 @@ export function sitesFor(host:FlightHost,kind:CallKind,yaw:number){
       }
       return
     }
-    const next=seek(kind==='intercept'?350:300)??seek(225)
+    const next=seek(combat?350:300)??seek(225)
     if(!next)return
     sites.push(next)
   }

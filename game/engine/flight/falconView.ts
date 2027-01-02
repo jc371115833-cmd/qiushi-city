@@ -1,11 +1,13 @@
 import * as T from 'three'
 import type {Falcon} from './falcon'
 import type {FlightPlayer} from './flightSuit'
+import {StormView} from './stormView'
 
 // Forward is +Z. Twin swept nacelles frame the hot, exposed central lens.
 export class FalconView{
   readonly root=new T.Group()
   private body=new T.Group()
+  private trial?:StormView
   private rotors:T.Group[]=[]
   private hot=new T.MeshBasicMaterial({color:0xff422e,toneMapped:false})
   private white=new T.MeshBasicMaterial({color:0xfff9d9,toneMapped:false})
@@ -75,6 +77,14 @@ export class FalconView{
     this.root.add(this.body,this.beam,this.shock)
   }
   update(b:Falcon,p:FlightPlayer,t:number,settled:number){
+    if(b.storm){
+      if(!this.trial){
+        this.trial=new StormView()
+        this.body.add(this.trial.armor)
+        this.root.add(this.trial.root)
+      }
+      this.trial.update(b,t)
+    }else if(this.trial)this.trial.root.visible=this.trial.armor.visible=false
     this.body.position.set(b.x,b.y,b.z)
     this.body.visible=!!b.hp
     this.shock.visible=!b.hp&&settled<.86
@@ -87,11 +97,11 @@ export class FalconView{
     this.body.rotateZ(b.dodging?.43:Math.sin(t*2)*.065)
     this.rotors.forEach((r,i)=>r.rotation.z=t*(i?1:-1)*(b.charging?11:3))
     this.shell.emissive.setHex(0xff5c30).multiplyScalar(Math.max(0,b.flash-.25)*2.4)
-    this.hot.color.setHex(b.vulnerable?0x45faff:b.fierce?0xff185a:0xff6831)
+    this.hot.color.setHex(b.vulnerable?0x45faff:b.storm?[0xba85ff,0xff4097,0xff341d][b.storm.form]:b.fierce?0xff185a:0xff6831)
     this.glow.material.color.copy(this.hot.color)
     this.glow.scale.setScalar(b.charging?2.45-b.warning*.58:1.36+.13*Math.sin(6*t))
     const firing=b.stage==='beam'
-    this.beam.visible=!!b.hp&&(b.charging||firing)
+    this.beam.visible=!!b.hp&&(b.charging||firing)&&(!b.storm||b.storm.attack==='lance')
     if(!this.beam.visible)return
     const v=this.axis.set(b.aim.x,b.aim.y,b.aim.z).sub(this.body.position)
     const d=v.length()

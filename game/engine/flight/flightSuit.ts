@@ -1,6 +1,6 @@
 import {CannonMouse} from './cannonMouse'
 import {ShoulderRack} from './microMissiles'
-import {FlightCall,type CallKind} from './flightCall'
+import {FlightCall,type CallKind,type Difficulty} from './flightCall'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
 const ease=(a:number,b:number,rate:number,dt:number)=>a+(b-a)*(1-Math.exp(-rate*dt))
@@ -197,10 +197,10 @@ export class FlightSuit{
   }
   get position(){return this.game.p}
   call?:FlightCall
-  dispatch(kind?:CallKind){
+  dispatch(kind?:CallKind,difficulty:Difficulty='easy'){
     if(this.phase!=='equip'&&this.phase!=='ready'&&this.phase!=='fly')return false
     const yaw=this.phase==='equip'?this.game.p.yaw:this.missiles.heading*Math.PI/180
-    const call=kind&&FlightCall.plan(this.game,kind,yaw)
+    const call=kind&&FlightCall.plan(this.game,kind,yaw,difficulty)
     if(kind&&!call)return false
     this.cancelInput()
     this.missiles.clear()
@@ -313,7 +313,7 @@ export class FlightSuit{
       const boss=this.call.boss
       const hull=boss?.hull
       const lost=this.call.failed
-      this.call.update(p,this.phase==='fly',dt,!this.piloting)
+      this.call.update(p,this.phase==='fly',dt,!this.piloting,this.charge)
       if(boss&&hull!==boss.hull){
         this.shake(.15)
         g.sfx('impact',.95)

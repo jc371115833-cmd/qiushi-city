@@ -186,6 +186,28 @@ test('自由瞄准按点击时的射线落点发射，转动镜头不会让第�
   assert.equal(suit.hits,0)
 })
 
+test('雷枭被锁定时，双弹共享一次 30% 判定，散热也能放出诱饵',()=>{
+  for(const roll of [.2999,.3]){
+    const {suit,rack,run,bursts}=range()
+    assert.ok(suit.dispatch('storm'))
+    suit.power=1
+    for(let i=0;i<7;i++)suit.strike(suit.targets.find(t=>!t.cool)!,'palm')
+    const b=suit.call!.boss!
+    Object.assign(b,{x:0,y:4.6,z:-62,stage:'vent'})
+    let rolls=0
+    const evade=b.evade.bind(b)
+    b.evade=()=>evade(()=>{rolls++;return roll})
+    suit.toggleMissileAim()
+    run(.5)
+    assert.equal(rack.lock,1)
+    suit.salvo()
+    run(1.9)
+    assert.equal(rolls,1)
+    assert.equal(b.hp,roll<.3?1327:1500)
+    assert.equal(bursts.length,roll<.3?2:0)
+  }
+})
+
 test('玄隼被完全锁定后按整轮判定一次，甩脱时两枚都落空，追踪命中也只扣一次',()=>{
   for(const evades of [false,true]){
     const {suit,rack,run,camera,bursts}=range()

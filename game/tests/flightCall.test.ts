@@ -223,6 +223,81 @@ test('超时与最后一击同帧时不结算胜利，提前击落则剩余时�
   }
 })
 
+function stormDuel(level:'easy'|'hard'='hard'){
+  const rig=setup(),{suit,p}=rig
+  assert.ok(suit.dispatch('storm',level))
+  const job=suit.call!
+  for(const n of [3,4]){
+    assert.equal(job.targets.length,n)
+    for(const mark of [...job.targets]){
+      job.hit(mark,'palm',0)
+      assert.equal(mark.cool,0)
+      job.hit(mark,'palm',1)
+    }
+  }
+  assert.equal(job.done,7)
+  const boss=job.boss!
+  Object.assign(p,{x:job.station!.x,y:job.station!.y-1,z:job.station!.z+80})
+  return {...rig,job,boss}
+}
+
+test('风暴守校两档各自计时，守卫三处地标后才结算，旧任务时限不变',()=>{
+  for(const mode of ['easy','hard'] as const){
+    const {job,boss,p}=stormDuel(mode)
+    assert.equal(job.remaining,mode==='easy'?330:120)
+    assert.equal(job.scoreKey,mode==='easy'?'storm':'stormHard')
+    assert.ok(job.legs.every(d=>d>=350))
+    assert.equal(boss.hp,1500)
+    job.hit(boss,'palm',0)
+    job.hit(boss,'chest',0)
+    assert.equal(boss.hp,1489)
+    for(let i=0;i<10;i++)job.hit(boss,'chest',1)
+    assert.equal(job.done,8)
+    job.update(p,true,1)
+    assert.ok(job.showResult&&job.finished&&!job.failed)
+  }
+  const {job,p}=stormDuel()
+  job.update(p,true,120)
+  assert.ok(job.timedOut&&job.failed&&!job.finished)
+})
+
+test('雷枭三形态的不同攻击均可主动避开，不闪避会吃到完整伤害',()=>{
+  for(const form of [0,1,2])for(const evade of [true,false]){
+    const {job,boss,p}=stormDuel()
+    for(let i=0;i<[0,4,7][form];i++)job.hit(boss,'chest',1)
+    const w=boss.storm!
+    assert.equal(w.form,form)
+    for(let i=0;i<300&&boss.stage!=='fixed';i++)job.update(p,true,.02)
+    assert.equal(boss.stage,'fixed')
+    assert.equal(w.attack,['lance','bolt','pulse'][form])
+    if(evade){
+      if(form===0)p.x+=15
+      if(form===1)p.z-=14
+      if(form===2)p.y+=5
+    }
+    for(let i=0;i<120&&!boss.vulnerable;i++)job.update(p,true,.02)
+    assert.equal(boss.hull,evade?100:100-[36,44,56][form])
+    assert.ok(boss.vulnerable)
+  }
+})
+
+test('雷枭对蓄力做出侧闪反应，三形态加快并缩短散热，散热期同样会放诱饵',()=>{
+  const {job,p,boss}=stormDuel()
+  job.update(p,true,.05)
+  job.update(p,true,.05,false,.66)
+  assert.ok(boss.dodging)
+  const w=boss.storm!
+  const timing=[]
+  for(const count of [0,4,3]){
+    for(let i=0;i<count;i++)job.hit(boss,'chest',1)
+    timing.push(w.dashSeconds+w.vent)
+  }
+  assert.ok(timing[0]>timing[1]&&timing[1]>timing[2])
+  for(let i=0;i<300&&!boss.vulnerable;i++)job.update(p,true,.02)
+  assert.ok(boss.vulnerable)
+  assert.equal(Array.from({length:100},(_,n)=>job.evade(boss,()=>n/100)).filter(x=>!x).length,30)
+})
+
 test('玄隼只有进入交战距离才索敌，锁定后可以横移闪避，墙壁能阻挡光束',()=>{
   for(const avoid of ['move','wall','none']){
     const {job,boss,host,p}=duel()
